@@ -26,3 +26,6 @@ backup_*.sql
 
 # Old data folder
 old-data/
+
+# Old version folder
+old-version/

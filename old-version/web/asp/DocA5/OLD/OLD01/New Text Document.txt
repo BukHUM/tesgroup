@@ -1,3 +1,0 @@
-pause
-start http://192.168.1.156:8010/eqmPDF/DocA5/Default2.aspx
-pause

@@ -91,7 +91,7 @@ git add .
 git commit -m "Initial commit"
 
 # เชื่อมต่อ repository นี้ด้วย token
-git remote add origin https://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@github.com/BukHUM/somapapattana.git
+git remote add origin https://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@github.com/BukHUM/tesgroup.git
 
 # ตั้งค่า upstream branch
 git branch -M main

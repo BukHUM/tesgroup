@@ -1,4 +1,0 @@
-﻿  select		distinct a.updated_by as id,u.full_name as name
-  from			tb_tank_request_change a 
-  left join		tb_user u on u.id = a.updated_by and u.inactive = 0
-  where			a.inactive = 0 and a.status = 0

@@ -1,3 +1,0 @@
-class ImagesDocA5Model{
-  
-}

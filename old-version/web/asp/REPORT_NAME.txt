@@ -1,7 +1,0 @@
-﻿เอกสาร ตช. ต่างๆ | REPORT_DOCA5 | date,hos,docno;
-ใบตรวจน้ำหนักมูลฝอย | REPORT_DOCA5_DTL | date,docno,hos,zone,fac,driver;
-รายงานสรุปรวมน้ำหนักมูลฝอย | REPORT_MANIFEST_REPORT1 | date,docno,hos,zone,fac,driver,worker,car,waste;
-รายงานจำนวนถังมูลฝอยตามสถานที่ต่างๆ | REPORT_TANK_POS_BY_NAME | hos,zone,fac,car;
-รายงานติดตาม / ตรวจสอบ ถังมูลฝอย | REPORT_TANK_POS_BY_QRCODE | hos,zone,fac,car;
-รายงานคิวอาร์โค้ดถังมูลฝอยในระบบทั้งหมด | REPORT_TANK_POS_FIRST_WEIGHT | ;
-รายงานการนำถังขึ้นรถเก็บขน | REPORT_PICK_TO_CAR | date,car;
