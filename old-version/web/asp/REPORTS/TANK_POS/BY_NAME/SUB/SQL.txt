@@ -1,0 +1,17 @@
+﻿select				a.*
+from (
+select				a.qr_id
+					,a.qr
+					,a.dt_group
+					,a.group_id
+					,q.onsite
+					,format(a.update_at,'dd/MM/yyyy hh:mm') as last_date
+from				tb_tank_no_scan a
+left join			tb_tank_qrcde q on q.inactive = 0 and a.qr_id = q.id
+where				a.inactive = 0
+					and a.id in (select max(id) as id from tb_tank_no_scan where inactive = 0 group by qr_id) --,dt_group,group_id)
+					and q.onsite is not null
+) a
+--where				a.dt_group = 'hos' and a.group_id = 260
+--@where
+order by			a.onsite,a.qr

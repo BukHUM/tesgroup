@@ -1,0 +1,28 @@
+﻿INSERT INTO tb_tank_no_scan
+           (
+           tn_id
+           ,qr_id
+           ,qr
+           ,dt_group
+           ,group_id
+           ,latitude
+           ,longitude
+           ,update_by
+           ,tndtl_id
+		   )
+     VALUES
+           (
+           @tn_id
+           ,@qr_id
+           ,'@qrcode'
+           ,'@dt_group'
+           ,@group_id
+           ,0
+           ,0
+           ,0
+           ,0
+           );
+
+update tb_tank_request_change set [status] = @status where id = @id;
+
+select 2 as updated

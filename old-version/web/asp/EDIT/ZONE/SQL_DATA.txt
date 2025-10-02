@@ -1,0 +1,5 @@
+﻿select a.id,a.qrcode,a.hospital_id,hos.hospital_name,a.onsite
+from tb_tank_qrcde a
+left join tb_hospital hos on hos.id = a.hospital_id and hos.inactive = 0
+where a.inactive = 0 and a.onsite <> '' --and1 --and2
+order by a.qrcode

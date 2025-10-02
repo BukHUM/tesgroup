@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1400" height="2000" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <style>
+      .title { font-family: 'Arial', sans-serif; font-size: 24px; font-weight: bold; fill: #2c3e50; }
+      .step-box { fill: #3498db; stroke: #2980b9; stroke-width: 2; rx: 10; }
+      .scan-box { fill: #e74c3c; stroke: #c0392b; stroke-width: 2; rx: 10; }
+      .process-box { fill: #27ae60; stroke: #229954; stroke-width: 2; rx: 10; }
+      .end-box { fill: #9b59b6; stroke: #8e44ad; stroke-width: 2; rx: 10; }
+      .decision-box { fill: #f39c12; stroke: #e67e22; stroke-width: 2; rx: 10; }
+      .step-text { font-family: 'Arial', sans-serif; font-size: 11px; fill: white; text-anchor: middle; }
+      .step-number { font-family: 'Arial', sans-serif; font-size: 14px; font-weight: bold; fill: white; text-anchor: middle; }
+      .arrow { stroke: #34495e; stroke-width: 3; fill: none; marker-end: url(#arrowhead); }
+      .equipment-text { font-family: 'Arial', sans-serif; font-size: 9px; fill: #2c3e50; text-anchor: middle; }
+      .sub-step-text { font-family: 'Arial', sans-serif; font-size: 10px; fill: white; text-anchor: middle; }
+    </style>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#34495e" />
+    </marker>
+  </defs>
+  
+  <!-- Title -->
+  <text x="700" y="40" class="title" text-anchor="middle">ขั้นตอนการทำงานของการเก็บขนมูลฝอย</text>
+  
+  <!-- Step 1: Start -->
+  <rect x="500" y="80" width="200" height="60" class="end-box"/>
+  <text x="600" y="100" class="step-number">1</text>
+  <text x="600" y="120" class="step-text">เริ่มต้น</text>
+  
+  <!-- Arrow 1 -->
+  <line x1="600" y1="140" x2="600" y2="180" class="arrow"/>
+  
+  <!-- Step 2: Plan Assignment -->
+  <rect x="450" y="180" width="300" height="60" class="step-box"/>
+  <text x="600" y="200" class="step-number">2</text>
+  <text x="600" y="220" class="step-text">เจ้าหน้าที่กำหนดแผนงานเก็บขน</text>
+  
+  <!-- Arrow 2 -->
+  <line x1="600" y1="240" x2="600" y2="280" class="arrow"/>
+  
+  <!-- Step 3: Login & Scan Employee Card -->
+  <rect x="450" y="280" width="300" height="60" class="scan-box"/>
+  <text x="600" y="300" class="step-number">3</text>
+  <text x="600" y="320" class="step-text">เข้าระบบ App และสแกนบัตรพนักงาน</text>
+  
+  <!-- Arrow 3 -->
+  <line x1="600" y1="340" x2="600" y2="380" class="arrow"/>
+  
+  <!-- Step 4: Scan Equipment -->
+  <rect x="450" y="380" width="300" height="80" class="scan-box"/>
+  <text x="600" y="400" class="step-number">4</text>
+  <text x="600" y="420" class="step-text">สแกนอุปกรณ์ในการปฏิบัติงาน</text>
+  
+  <!-- Equipment List -->
+  <text x="500" y="440" class="equipment-text">• ยานพาหนะ</text>
+  <text x="600" y="440" class="equipment-text">• เครื่องชั่งน้ำหนัก</text>
+  <text x="500" y="455" class="equipment-text">• เครื่อง printer</text>
+  <text x="600" y="455" class="equipment-text">• Inverter</text>
+  
+  <!-- Arrow 4 -->
+  <line x1="600" y1="460" x2="600" y2="500" class="arrow"/>
+  
+  <!-- Step 5: Scan Tanks Loading -->
+  <rect x="450" y="500" width="300" height="60" class="scan-box"/>
+  <text x="600" y="520" class="step-number">5</text>
+  <text x="600" y="540" class="step-text">สแกนถังขึ้นรถ ระบุโรงกำจัด</text>
+  
+  <!-- Arrow 5 -->
+  <line x1="600" y1="560" x2="600" y2="600" class="arrow"/>
+  
+  <!-- Step 6: Drive to Collection Points -->
+  <rect x="450" y="600" width="300" height="60" class="process-box"/>
+  <text x="600" y="620" class="step-number">6</text>
+  <text x="600" y="640" class="step-text">รถออกวิ่งไปตามแผนงาน</text>
+  
+  <!-- Arrow 6 -->
+  <line x1="600" y1="660" x2="600" y2="700" class="arrow"/>
+  
+  <!-- Step 7: Scan Tanks Unloading -->
+  <rect x="450" y="700" width="300" height="60" class="scan-box"/>
+  <text x="600" y="720" class="step-number">7</text>
+  <text x="600" y="740" class="step-text">สแกนถังลง จำนวนถังที่กำหนด</text>
+  
+  <!-- Arrow 7 -->
+  <line x1="600" y1="760" x2="600" y2="800" class="arrow"/>
+  
+  <!-- Step 8: Scan Employee Card -->
+  <rect x="450" y="800" width="300" height="60" class="scan-box"/>
+  <text x="600" y="820" class="step-number">8</text>
+  <text x="600" y="840" class="step-text">สแกนบัตรพนักงานรถเก็บขน</text>
+  
+  <!-- Arrow 8 -->
+  <line x1="600" y1="860" x2="600" y2="900" class="arrow"/>
+  
+  <!-- Step 9: Weighing Process -->
+  <rect x="450" y="900" width="300" height="80" class="process-box"/>
+  <text x="600" y="920" class="step-number">9</text>
+  <text x="600" y="940" class="step-text">ชั่งน้ำหนักและตรวจสอบร่วมกับ</text>
+  <text x="600" y="955" class="step-text">เจ้าหน้าที่โรงพยาบาล พร้อมลงชื่อ</text>
+  
+  <!-- Arrow 9 -->
+  <line x1="600" y1="980" x2="600" y2="1020" class="arrow"/>
+  
+  <!-- Step 10: Load Waste -->
+  <rect x="450" y="1020" width="300" height="60" class="process-box"/>
+  <text x="600" y="1040" class="step-number">10</text>
+  <text x="600" y="1060" class="step-text">พนักงานเก็บขนยกถังขึ้นรถ</text>
+  
+  <!-- Arrow 10 -->
+  <line x1="600" y1="1080" x2="600" y2="1120" class="arrow"/>
+  
+  <!-- Step 11: Print Documents -->
+  <rect x="450" y="1120" width="300" height="60" class="process-box"/>
+  <text x="600" y="1140" class="step-number">11</text>
+  <text x="600" y="1160" class="step-text">พิมพ์เอกสาร ตช. 01/1 และใบบันทึกน้ำหนัก</text>
+  
+  <!-- Arrow 11 -->
+  <line x1="600" y1="1180" x2="600" y2="1220" class="arrow"/>
+  
+  <!-- Step 12: Complete Daily Collection -->
+  <rect x="450" y="1220" width="300" height="60" class="process-box"/>
+  <text x="600" y="1240" class="step-number">12</text>
+  <text x="600" y="1260" class="step-text">นำมูลฝอยติดเชื้อเข้าศูนย์ตามกำหนด</text>
+  
+  <!-- Arrow 12 -->
+  <line x1="600" y1="1280" x2="600" y2="1320" class="arrow"/>
+  
+  <!-- Step 13: Scan Tanks Unloading at Center -->
+  <rect x="450" y="1320" width="300" height="80" class="scan-box"/>
+  <text x="600" y="1340" class="step-number">13</text>
+  <text x="600" y="1360" class="step-text">สแกนถังลงจากยานพาหนะทั้งหมด</text>
+  <text x="600" y="1375" class="step-text">พร้อมลงนามรับน้ำหนักและถังทั้งหมด</text>
+  
+  <!-- Arrow 13 -->
+  <line x1="600" y1="1400" x2="600" y2="1440" class="arrow"/>
+  
+  <!-- Step 14: Print Center Documents -->
+  <rect x="450" y="1440" width="300" height="60" class="process-box"/>
+  <text x="600" y="1460" class="step-number">14</text>
+  <text x="600" y="1480" class="step-text">ศูนย์กำจัดพิมพ์ใบ ตช.03,05</text>
+  
+  <!-- Arrow 14 -->
+  <line x1="600" y1="1500" x2="600" y2="1540" class="arrow"/>
+  
+  <!-- Step 15: Return Equipment -->
+  <rect x="450" y="1540" width="300" height="80" class="scan-box"/>
+  <text x="600" y="1560" class="step-number">15</text>
+  <text x="600" y="1580" class="step-text">สแกนอุปกรณ์คืนคลัง</text>
+  
+  <!-- Equipment List -->
+  <text x="500" y="1600" class="equipment-text">• ยานพาหนะ</text>
+  <text x="600" y="1600" class="equipment-text">• เครื่องชั่งน้ำหนัก</text>
+  <text x="500" y="1615" class="equipment-text">• เครื่อง printer</text>
+  <text x="600" y="1615" class="equipment-text">• Inverter</text>
+  
+  <!-- Arrow 15 -->
+  <line x1="600" y1="1620" x2="600" y2="1660" class="arrow"/>
+  
+  <!-- Step 16: End Work -->
+  <rect x="500" y="1660" width="200" height="60" class="end-box"/>
+  <text x="600" y="1680" class="step-number">16</text>
+  <text x="600" y="1700" class="step-text">สแกนบัตรพนักงานออกงาน</text>
+  
+  <!-- Arrow 16 -->
+  <line x1="600" y1="1720" x2="600" y2="1760" class="arrow"/>
+  
+  <!-- Step 17: Complete -->
+  <rect x="500" y="1760" width="200" height="60" class="end-box"/>
+  <text x="600" y="1780" class="step-number">17</text>
+  <text x="600" y="1800" class="step-text">จบการทำงาน</text>
+  
+  <!-- Legend -->
+  <rect x="50" y="100" width="200" height="200" fill="white" stroke="#34495e" stroke-width="2" rx="10"/>
+  <text x="150" y="130" class="title" text-anchor="middle" font-size="16">คำอธิบาย</text>
+  
+  <rect x="70" y="150" width="30" height="20" class="step-box"/>
+  <text x="120" y="165" class="equipment-text">ขั้นตอนหลัก</text>
+  
+  <rect x="70" y="180" width="30" height="20" class="scan-box"/>
+  <text x="120" y="195" class="equipment-text">การสแกน</text>
+  
+  <rect x="70" y="210" width="30" height="20" class="process-box"/>
+  <text x="120" y="225" class="equipment-text">กระบวนการ</text>
+  
+  <rect x="70" y="240" width="30" height="20" class="end-box"/>
+  <text x="120" y="255" class="equipment-text">จุดเริ่มต้น/สิ้นสุด</text>
+  
+</svg>

@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Laravel\Sanctum\HasApiTokens;
+
+class MyUser extends Model
+{
+    use HasApiTokens;
+    
+    protected $table = 'tb_user';
+    
+    protected $fillable = [
+        'inactive',
+        'uname',
+        'full_name',
+        'phone',
+        'email',
+        'note',
+        'password',
+        'user_img',
+        'user_level',
+        'user_code',
+        'qrcode',
+        'buy_id',
+        'update_by',
+        'gen_lot',
+        'seq',
+        'old_uid',
+    ];
+
+    protected $casts = [
+        'inactive' => 'integer',
+        'buy_id' => 'integer',
+        'update_by' => 'integer',
+        'seq' => 'integer',
+    ];
+
+    protected $hidden = [
+        'password',
+    ];
+}

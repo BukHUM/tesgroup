@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class TransactionSign extends Model
+{
+    use HasFactory;
+
+    protected $table = 'tb_transaction_sign';
+
+    protected $fillable = [
+        'id',
+        'transaction_id',
+        'inactive',
+        'seq',
+        'sign_name',
+        'sign_image',
+        'latitude',
+        'longitude',
+        'chk_address',
+        'update_by',
+        'created_at',
+        'updated_at',
+    ];
+
+    protected $casts = [
+        'inactive' => 'boolean',
+        'seq' => 'integer',
+        'update_by' => 'integer',
+    ];
+
+    public function transaction()
+    {
+        return $this->belongsTo(Transaction::class, 'transaction_id');
+    }
+
+    public function updater()
+    {
+        return $this->belongsTo(User::class, 'update_by');
+    }
+}

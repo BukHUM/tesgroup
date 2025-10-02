@@ -1,0 +1,567 @@
+@import 'tailwindcss';
+
+/* 
+ * Tailwind CSS v4 Directives
+ * These @source and @theme directives are valid Tailwind CSS v4 syntax
+ * They tell Tailwind which files to scan for classes
+ */
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@theme {
+    --font-sans: 'Prompt', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    
+    /* UI Standard Colors */
+    --color-primary-50: #eff6ff;
+    --color-primary-100: #dbeafe;
+    --color-primary-200: #bfdbfe;
+    --color-primary-300: #93c5fd;
+    --color-primary-400: #60a5fa;
+    --color-primary-500: #3b82f6;
+    --color-primary-600: #2563eb;
+    --color-primary-700: #1d4ed8;
+    --color-primary-800: #1e40af;
+    --color-primary-900: #1e3a8a;
+    
+    --color-gray-50: #f9fafb;
+    --color-gray-100: #f3f4f6;
+    --color-gray-200: #e5e7eb;
+    --color-gray-300: #d1d5db;
+    --color-gray-400: #9ca3af;
+    --color-gray-500: #6b7280;
+    --color-gray-600: #4b5563;
+    --color-gray-700: #374151;
+    --color-gray-800: #1f2937;
+    --color-gray-900: #111827;
+    
+    --color-success: #10b981;
+    --color-warning: #f59e0b;
+    --color-error: #ef4444;
+    --color-info: #3b82f6;
+}
+
+/* Custom CSS Classes for UI Standards */
+.bg-primary-600 {
+    background-color: #2563eb !important;
+}
+
+/* Border Colors */
+.border-blue-200 {
+    border-color: #bfdbfe !important;
+}
+
+.border-blue-300 {
+    border-color: #93c5fd !important;
+}
+
+.border-gray-200 {
+    border-color: #e5e7eb !important;
+}
+
+.border-gray-300 {
+    border-color: #d1d5db !important;
+}
+
+/* Background Colors */
+.bg-blue-50 {
+    background-color: #eff6ff !important;
+}
+
+.bg-blue-100 {
+    background-color: #dbeafe !important;
+}
+
+.bg-gray-50 {
+    background-color: #f9fafb !important;
+}
+
+.bg-gray-100 {
+    background-color: #f3f4f6 !important;
+}
+
+/* Text Colors */
+.text-blue-600 {
+    color: #2563eb !important;
+}
+
+.text-blue-700 {
+    color: #1d4ed8 !important;
+}
+
+.text-gray-600 {
+    color: #4b5563 !important;
+}
+
+.text-gray-700 {
+    color: #374151 !important;
+}
+
+.text-gray-900 {
+    color: #111827 !important;
+}
+
+/* Hover Colors */
+.hover\:bg-blue-50:hover {
+    background-color: #eff6ff !important;
+}
+
+.hover\:bg-blue-100:hover {
+    background-color: #dbeafe !important;
+}
+
+.hover\:bg-gray-100:hover {
+    background-color: #f3f4f6 !important;
+}
+
+.hover\:text-blue-700:hover {
+    color: #1d4ed8 !important;
+}
+
+.hover\:text-blue-800:hover {
+    color: #1e40af !important;
+}
+
+/* ===== DARK MODE STYLES ===== */
+.dark {
+    color-scheme: dark;
+}
+
+.dark body {
+    background-color: #111827 !important;
+    color: #f9fafb !important;
+}
+
+.dark .bg-white {
+    background-color: #1f2937 !important;
+}
+
+.dark .bg-gray-50 {
+    background-color: #374151 !important;
+}
+
+.dark .bg-gray-100 {
+    background-color: #4b5563 !important;
+}
+
+.dark .text-gray-900 {
+    color: #f9fafb !important;
+}
+
+.dark .text-gray-800 {
+    color: #e5e7eb !important;
+}
+
+.dark .text-gray-700 {
+    color: #d1d5db !important;
+}
+
+.dark .text-gray-600 {
+    color: #9ca3af !important;
+}
+
+.dark .text-gray-500 {
+    color: #6b7280 !important;
+}
+
+.dark .border-gray-200 {
+    border-color: #4b5563 !important;
+}
+
+.dark .border-gray-300 {
+    border-color: #6b7280 !important;
+}
+
+.dark .hover\:bg-gray-100:hover {
+    background-color: #4b5563 !important;
+}
+
+.dark .hover\:bg-gray-50:hover {
+    background-color: #374151 !important;
+}
+
+/* Dark Mode for Sidebar */
+.dark #sidebar {
+    background-color: #1f2937 !important;
+    border-color: #374151 !important;
+}
+
+.dark #sidebar nav a {
+    color: #d1d5db !important;
+}
+
+.dark #sidebar nav a:hover {
+    background-color: #374151 !important;
+    color: #f9fafb !important;
+}
+
+.dark #sidebar nav a.bg-primary-600 {
+    background-color: #2563eb !important;
+    color: white !important;
+}
+
+.dark .sidebar-text {
+    color: #d1d5db !important;
+}
+
+/* Dark Mode for Header */
+.dark header {
+    background-color: #1f2937 !important;
+    border-color: #374151 !important;
+}
+
+.dark header h1 {
+    color: #f9fafb !important;
+}
+
+.dark header p {
+    color: #9ca3af !important;
+}
+
+.dark header a:hover {
+    opacity: 0.8 !important;
+}
+
+/* Dark Mode for Cards */
+.dark .bg-white {
+    background-color: #1f2937 !important;
+}
+
+.dark .shadow-sm {
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3) !important;
+}
+
+.dark .shadow-lg {
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* Dark Mode for Forms */
+.dark input {
+    background-color: #374151 !important;
+    border-color: #4b5563 !important;
+    color: #f9fafb !important;
+}
+
+.dark input:focus {
+    border-color: #60a5fa !important;
+    box-shadow: 0 0 0 1px #60a5fa !important;
+}
+
+.dark input::placeholder {
+    color: #9ca3af !important;
+}
+
+/* Dark Mode for Buttons */
+.dark .bg-blue-600 {
+    background-color: #2563eb !important;
+}
+
+.dark .bg-blue-600:hover {
+    background-color: #1d4ed8 !important;
+}
+
+.dark .bg-green-600 {
+    background-color: #059669 !important;
+}
+
+.dark .bg-green-600:hover {
+    background-color: #047857 !important;
+}
+
+.dark .bg-red-600 {
+    background-color: #dc2626 !important;
+}
+
+.dark .bg-red-600:hover {
+    background-color: #b91c1c !important;
+}
+
+/* Dark Mode for Tables */
+.dark table {
+    background-color: #1f2937 !important;
+}
+
+.dark th {
+    background-color: #374151 !important;
+    color: #f9fafb !important;
+}
+
+.dark td {
+    background-color: #1f2937 !important;
+    color: #d1d5db !important;
+    border-color: #4b5563 !important;
+}
+
+.dark tr:hover td {
+    background-color: #374151 !important;
+}
+
+/* Dark Mode for Notification Dropdown */
+.dark #notificationDropdown {
+    background-color: #1f2937 !important;
+    border-color: #374151 !important;
+}
+
+.dark .notification-header {
+    background: linear-gradient(to right, #1e3a8a, #3730a3) !important;
+    border-color: #4b5563 !important;
+}
+
+.dark .notification-footer {
+    background-color: #374151 !important;
+    border-color: #4b5563 !important;
+}
+
+.dark .notification-item {
+    border-color: #4b5563 !important;
+}
+
+.dark .notification-item:hover {
+    background-color: #374151 !important;
+}
+
+.dark .notification-item.bg-blue-50 {
+    background-color: #1e3a8a !important;
+}
+
+/* Dark Mode for User Menu */
+.dark #userMenu {
+    background-color: #1f2937 !important;
+    border-color: #374151 !important;
+}
+
+.dark #userMenu a {
+    color: #d1d5db !important;
+}
+
+.dark #userMenu a:hover {
+    background-color: #374151 !important;
+}
+
+/* Dark Mode Transitions */
+* {
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease !important;
+}
+
+.text-primary-600 {
+    color: #2563eb !important;
+}
+
+.hover\:bg-primary-700:hover {
+    background-color: #1d4ed8 !important;
+}
+
+.bg-primary-100 {
+    background-color: #dbeafe !important;
+}
+
+.text-primary-600 {
+    color: #2563eb !important;
+}
+
+/* Sidebar Active State */
+nav a.bg-primary-600 {
+    background-color: #2563eb !important;
+    color: white !important;
+}
+
+nav a.bg-primary-600 i {
+    color: white !important;
+}
+
+nav a.bg-primary-600 .sidebar-text {
+    color: white !important;
+}
+
+/* Sidebar Hover State */
+nav a:hover:not(.bg-primary-600) {
+    background-color: #f3f4f6 !important;
+    color: #374151 !important;
+}
+
+/* Force Active State Styles */
+.text-white.bg-primary-600 {
+    background-color: #2563eb !important;
+    color: white !important;
+}
+
+.text-white.bg-primary-600 i {
+    color: white !important;
+}
+
+.text-white.bg-primary-600 .sidebar-text {
+    color: white !important;
+}
+
+/* Ensure Active State Override */
+#sidebar nav a.text-white.bg-primary-600 {
+    background-color: #2563eb !important;
+    color: white !important;
+}
+
+#sidebar nav a.text-white.bg-primary-600 i {
+    color: white !important;
+}
+
+#sidebar nav a.text-white.bg-primary-600 .sidebar-text {
+    color: white !important;
+}
+
+.bg-success-100 {
+    background-color: #d1fae5 !important;
+}
+
+.text-success-600 {
+    color: #10b981 !important;
+}
+
+.bg-warning-100 {
+    background-color: #fef3c7 !important;
+}
+
+.text-warning-600 {
+    color: #f59e0b !important;
+}
+
+.bg-error-100 {
+    background-color: #fee2e2 !important;
+}
+
+.text-error-600 {
+    color: #ef4444 !important;
+}
+
+.bg-info-100 {
+    background-color: #dbeafe !important;
+}
+
+.text-info-600 {
+    color: #3b82f6 !important;
+}
+
+/* Custom styles for login page */
+.font-prompt {
+    font-family: 'Prompt', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* UI Standard Responsive Design */
+@media (max-width: 768px) {
+    /* Mobile Grid Adjustments */
+    .grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-4 {
+        grid-template-columns: repeat(1, minmax(0, 1fr));
+    }
+    
+    /* Mobile Table Responsive */
+    .overflow-x-auto {
+        -webkit-overflow-scrolling: touch;
+    }
+    
+    /* Mobile Button Adjustments */
+    .flex.space-x-2 > * + * {
+        margin-left: 0.25rem;
+    }
+    
+    /* Mobile Form Adjustments */
+    .flex-col.md\\:flex-row {
+        flex-direction: column;
+    }
+    
+    .flex-col.md\\:flex-row > * + * {
+        margin-top: 0.5rem;
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 1024px) {
+    /* Tablet Grid Adjustments */
+    .grid-cols-1.md\\:grid-cols-2.lg\\:grid-cols-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Standard Transition Classes */
+.transition-standard {
+    transition: all 0.3s ease-in-out;
+}
+
+.transition-sidebar {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.transition-button {
+    transition: all 0.2s ease-in-out;
+}
+
+/* Hover Effects */
+.hover-shadow-md {
+    transition: box-shadow 0.3s ease-in-out;
+}
+
+.hover-shadow-md:hover {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.hover-scale-105 {
+    transition: transform 0.2s ease-in-out;
+}
+
+.hover-scale-105:hover {
+    transform: scale(1.05);
+}
+
+/* Chart Enhancements */
+.chart-container {
+    position: relative;
+    transition: all 0.3s ease-in-out;
+}
+
+.chart-container:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+}
+
+.chart-container canvas {
+    transition: all 0.3s ease-in-out;
+}
+
+.chart-container:hover canvas {
+    filter: brightness(1.05);
+}
+
+/* Chart Tooltip Enhancements */
+.chartjs-tooltip {
+    background: rgba(31, 41, 55, 0.95) !important;
+    border: 1px solid #374151 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05) !important;
+    backdrop-filter: blur(8px) !important;
+}
+
+/* Chart Animation Enhancements */
+@keyframes chartBarGrow {
+    from {
+        transform: scaleY(0);
+        transform-origin: bottom;
+    }
+    to {
+        transform: scaleY(1);
+        transform-origin: bottom;
+    }
+}
+
+.chart-bar-animate {
+    animation: chartBarGrow 0.8s ease-out;
+}
+
+/* Chart Hover Effects */
+.chart-hover-effect {
+    transition: all 0.2s ease-in-out;
+}
+
+.chart-hover-effect:hover {
+    transform: scale(1.02);
+    filter: brightness(1.1);
+}

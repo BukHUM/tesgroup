@@ -1,0 +1,30 @@
+﻿select			0 as [no]
+				,h.zone_id
+				,h.id as hospital_id
+				,h.hospital_code
+				,h.hospital_name
+				,format(sum(a.tank_weight),'#,##0.00') as tank_weight
+				,format(sum(a.waste_weight),'#,##0.00') as waste_weight
+				,format(sum(a.tank_waste_weight),'#,##0.00') as tank_waste_weight
+from			(select transection_id
+				,sum(tank_weight) as tank_weight
+				,sum(waste_weight) as waste_weight
+				,sum(tank_waste_weight) as tank_waste_weight
+				from tb_transection_dtl where inactive = 0 group by transection_id) a
+left join		tb_transection b on a.transection_id = b.id
+left join		tb_waste_type t on b.waste_type_id = t.id and t.inactive = 0
+left join		tb_hospital h on b.hospital_id = h.id and h.inactive = 0
+where			b.inactive = 0
+				--@docdate and b.doc_date >= '@FDATE' and b.doc_date <= '@TDATE'  -- 2020-08-21
+				--@docno and b.id = @docno
+				--@hosid and b.hospital_id = @hosid
+				--@facid and b.factory_id = @facid
+				--@zoneid and h.zone_id = '@zoneid'
+				--@dvid and b.driver_id = @dvid
+				--@carid and b.car_id = @carid
+				--@wasteid and b.waste_type_id = @wasteid 
+				--@wkid and (b.worker_id1 = @wkid or b.worker_id2 = @wkid or b.worker_id3 = @wkid or b.worker_id4 = @wkid or b.worker_id5 = @wkid)
+group by		h.zone_id
+				,h.id
+				,h.hospital_code
+				,h.hospital_name

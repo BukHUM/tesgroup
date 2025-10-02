@@ -1,0 +1,529 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
+use App\Models\Transaction;
+use App\Models\Hospital;
+use App\Models\Factory;
+use App\Models\WasteType;
+use App\Models\User;
+use App\Models\Car;
+use Carbon\Carbon;
+
+class ReportController extends Controller
+{
+    /**
+     * Display reports index page
+     */
+    public function index()
+    {
+        return view('reports.index');
+    }
+
+    /**
+     * Generate daily transaction report
+     */
+    public function dailyReport(Request $request)
+    {
+        $date = $request->get('date', Carbon::today()->format('Y-m-d'));
+        $hospitalId = $request->get('hospital_id');
+        $factoryId = $request->get('factory_id');
+        
+        // Build query with performance optimization
+        $query = Transaction::with(['hospital', 'factory', 'wasteType', 'driver', 'car', 'details'])
+            ->whereDate('doc_date', $date)
+            ->where('inactive', 0);
+
+        if ($hospitalId) {
+            $query->where('hospital_id', $hospitalId);
+        }
+
+        if ($factoryId) {
+            $query->where('factory_id', $factoryId);
+        }
+
+        $transactions = $query->orderBy('doc_date', 'desc')
+            ->orderBy('time_in', 'asc')
+            ->get();
+
+        // Calculate statistics
+        $stats = $this->calculateTransactionStats($transactions);
+
+        // Cache the results for 5 minutes
+        $cacheKey = 'daily_report_' . $date . '_' . $hospitalId . '_' . $factoryId;
+        Cache::put($cacheKey, [
+            'transactions' => $transactions,
+            'stats' => $stats,
+            'date' => $date
+        ], 300);
+
+        return view('reports.daily', compact('transactions', 'stats', 'date', 'hospitalId', 'factoryId'));
+    }
+
+    /**
+     * Generate monthly transaction report
+     */
+    public function monthlyReport(Request $request)
+    {
+        $year = $request->get('year', Carbon::now()->year);
+        $month = $request->get('month', Carbon::now()->month);
+        $hospitalId = $request->get('hospital_id');
+        $factoryId = $request->get('factory_id');
+
+        $startDate = Carbon::create($year, $month, 1)->startOfMonth();
+        $endDate = Carbon::create($year, $month, 1)->endOfMonth();
+
+        // Use raw query for better performance with large datasets
+        $query = DB::table('tb_transaction as t')
+            ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
+            ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
+            ->leftJoin('tb_waste_type as w', 't.waste_type_id', '=', 'w.id')
+            ->leftJoin('tb_user as u', 't.driver_id', '=', 'u.id')
+            ->leftJoin('tb_car as c', 't.car_id', '=', 'c.id')
+            ->whereBetween('t.doc_date', [$startDate, $endDate])
+            ->where('t.inactive', 0)
+            ->select([
+                't.*',
+                'h.hospital_name',
+                'f.full_name as factory_name',
+                'w.waste_name',
+                'u.full_name as driver_name',
+                'c.car_no'
+            ]);
+
+        if ($hospitalId) {
+            $query->where('t.hospital_id', $hospitalId);
+        }
+
+        if ($factoryId) {
+            $query->where('t.factory_id', $factoryId);
+        }
+
+        $transactions = $query->orderBy('t.doc_date', 'desc')
+            ->orderBy('t.time_in', 'asc')
+            ->get();
+
+        // Get detailed statistics
+        $stats = $this->calculateMonthlyStats($startDate, $endDate, $hospitalId, $factoryId);
+
+        // Cache the results for 10 minutes
+        $cacheKey = 'monthly_report_' . $year . '_' . $month . '_' . $hospitalId . '_' . $factoryId;
+        Cache::put($cacheKey, [
+            'transactions' => $transactions,
+            'stats' => $stats,
+            'year' => $year,
+            'month' => $month
+        ], 600);
+
+        return view('reports.monthly', compact('transactions', 'stats', 'year', 'month', 'hospitalId', 'factoryId'));
+    }
+
+    /**
+     * Generate waste type distribution report
+     */
+    public function wasteTypeReport(Request $request)
+    {
+        $startDate = $request->get('start_date', Carbon::now()->startOfMonth()->format('Y-m-d'));
+        $endDate = $request->get('end_date', Carbon::now()->endOfMonth()->format('Y-m-d'));
+        $hospitalId = $request->get('hospital_id');
+        $factoryId = $request->get('factory_id');
+
+        // Get waste type distribution with performance optimization
+        $wasteTypeStats = DB::table('tb_transaction as t')
+            ->join('tb_waste_type as w', 't.waste_type_id', '=', 'w.id')
+            ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
+            ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
+            ->whereBetween('t.doc_date', [$startDate, $endDate])
+            ->where('t.inactive', 0)
+            ->when($hospitalId, function($query) use ($hospitalId) {
+                return $query->where('t.hospital_id', $hospitalId);
+            })
+            ->when($factoryId, function($query) use ($factoryId) {
+                return $query->where('t.factory_id', $factoryId);
+            })
+            ->select([
+                'w.id',
+                'w.waste_name',
+                DB::raw('COUNT(t.id) as transaction_count'),
+                DB::raw('SUM(t.qty) as total_qty'),
+                DB::raw('AVG(t.qty) as avg_qty'),
+                DB::raw('MIN(t.qty) as min_qty'),
+                DB::raw('MAX(t.qty) as max_qty')
+            ])
+            ->groupBy('w.id', 'w.waste_name')
+            ->orderBy('transaction_count', 'desc')
+            ->get();
+
+        // Get hospital-wise distribution
+        $hospitalStats = DB::table('tb_transaction as t')
+            ->join('tb_hospital as h', 't.hospital_id', '=', 'h.id')
+            ->join('tb_waste_type as w', 't.waste_type_id', '=', 'w.id')
+            ->whereBetween('t.doc_date', [$startDate, $endDate])
+            ->where('t.inactive', 0)
+            ->when($hospitalId, function($query) use ($hospitalId) {
+                return $query->where('t.hospital_id', $hospitalId);
+            })
+            ->when($factoryId, function($query) use ($factoryId) {
+                return $query->where('t.factory_id', $factoryId);
+            })
+            ->select([
+                'h.hospital_name',
+                'w.waste_name',
+                DB::raw('COUNT(t.id) as transaction_count'),
+                DB::raw('SUM(t.qty) as total_qty')
+            ])
+            ->groupBy('h.hospital_name', 'w.waste_name')
+            ->orderBy('transaction_count', 'desc')
+            ->get();
+
+        // Cache the results for 15 minutes
+        $cacheKey = 'waste_type_report_' . $startDate . '_' . $endDate . '_' . $hospitalId . '_' . $factoryId;
+        Cache::put($cacheKey, [
+            'wasteTypeStats' => $wasteTypeStats,
+            'hospitalStats' => $hospitalStats,
+            'startDate' => $startDate,
+            'endDate' => $endDate
+        ], 900);
+
+        return view('reports.waste-type', compact('wasteTypeStats', 'hospitalStats', 'startDate', 'endDate', 'hospitalId', 'factoryId'));
+    }
+
+    /**
+     * Generate performance report with detailed analytics
+     */
+    public function performanceReport(Request $request)
+    {
+        $startDate = $request->get('start_date', Carbon::now()->subMonths(3)->format('Y-m-d'));
+        $endDate = $request->get('end_date', Carbon::now()->format('Y-m-d'));
+        $hospitalId = $request->get('hospital_id');
+        $factoryId = $request->get('factory_id');
+
+        // Performance metrics
+        $performanceMetrics = $this->calculatePerformanceMetrics($startDate, $endDate, $hospitalId, $factoryId);
+
+        // Daily trends
+        $dailyTrends = DB::table('tb_transaction')
+            ->whereBetween('doc_date', [$startDate, $endDate])
+            ->where('inactive', 0)
+            ->when($hospitalId, function($query) use ($hospitalId) {
+                return $query->where('hospital_id', $hospitalId);
+            })
+            ->when($factoryId, function($query) use ($factoryId) {
+                return $query->where('factory_id', $factoryId);
+            })
+            ->select([
+                DB::raw('DATE(doc_date) as date'),
+                DB::raw('COUNT(*) as total_transactions'),
+                DB::raw('SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed'),
+                DB::raw('SUM(CASE WHEN time_in IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress'),
+                DB::raw('SUM(CASE WHEN time_in IS NULL THEN 1 ELSE 0 END) as pending'),
+                DB::raw('AVG(CASE WHEN time_in IS NOT NULL AND time_out IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, CONCAT(doc_date, " ", time_in), CONCAT(doc_date, " ", time_out)) ELSE NULL END) as avg_duration_minutes')
+            ])
+            ->groupBy(DB::raw('DATE(doc_date)'))
+            ->orderBy('date', 'asc')
+            ->get();
+
+        // Hospital performance
+        $hospitalPerformance = DB::table('tb_transaction as t')
+            ->join('tb_hospital as h', 't.hospital_id', '=', 'h.id')
+            ->whereBetween('t.doc_date', [$startDate, $endDate])
+            ->where('t.inactive', 0)
+            ->when($hospitalId, function($query) use ($hospitalId) {
+                return $query->where('t.hospital_id', $hospitalId);
+            })
+            ->when($factoryId, function($query) use ($factoryId) {
+                return $query->where('t.factory_id', $factoryId);
+            })
+            ->select([
+                'h.hospital_name',
+                DB::raw('COUNT(t.id) as total_transactions'),
+                DB::raw('SUM(CASE WHEN t.time_out IS NOT NULL THEN 1 ELSE 0 END) as completed'),
+                DB::raw('ROUND(SUM(CASE WHEN t.time_out IS NOT NULL THEN 1 ELSE 0 END) * 100.0 / COUNT(t.id), 2) as completion_rate'),
+                DB::raw('AVG(CASE WHEN t.time_in IS NOT NULL AND t.time_out IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, CONCAT(t.doc_date, " ", t.time_in), CONCAT(t.doc_date, " ", t.time_out)) ELSE NULL END) as avg_duration_minutes')
+            ])
+            ->groupBy('h.hospital_name')
+            ->orderBy('completion_rate', 'desc')
+            ->get();
+
+        // Cache the results for 20 minutes
+        $cacheKey = 'performance_report_' . $startDate . '_' . $endDate . '_' . $hospitalId . '_' . $factoryId;
+        Cache::put($cacheKey, [
+            'performanceMetrics' => $performanceMetrics,
+            'dailyTrends' => $dailyTrends,
+            'hospitalPerformance' => $hospitalPerformance,
+            'startDate' => $startDate,
+            'endDate' => $endDate
+        ], 1200);
+
+        return view('reports.performance', compact('performanceMetrics', 'dailyTrends', 'hospitalPerformance', 'startDate', 'endDate', 'hospitalId', 'factoryId'));
+    }
+
+    /**
+     * Export report to CSV
+     */
+    public function exportReport(Request $request)
+    {
+        $reportType = $request->get('type');
+        $params = $request->except(['type', '_token']);
+
+        switch ($reportType) {
+            case 'daily':
+                return $this->exportDailyReport($params);
+            case 'monthly':
+                return $this->exportMonthlyReport($params);
+            case 'waste_type':
+                return $this->exportWasteTypeReport($params);
+            case 'performance':
+                return $this->exportPerformanceReport($params);
+            default:
+                return redirect()->back()->with('error', 'ประเภทรายงานไม่ถูกต้อง');
+        }
+    }
+
+    /**
+     * Calculate transaction statistics
+     */
+    private function calculateTransactionStats($transactions)
+    {
+        return [
+            'total' => $transactions->count(),
+            'pending' => $transactions->where('time_in', null)->count(),
+            'in_progress' => $transactions->where('time_in', '!=', null)->where('time_out', null)->count(),
+            'completed' => $transactions->where('time_out', '!=', null)->count(),
+            'total_qty' => $transactions->sum('qty'),
+            'avg_qty' => $transactions->avg('qty'),
+            'hospitals_count' => $transactions->pluck('hospital_id')->unique()->count(),
+            'factories_count' => $transactions->pluck('factory_id')->unique()->count(),
+        ];
+    }
+
+    /**
+     * Calculate monthly statistics
+     */
+    private function calculateMonthlyStats($startDate, $endDate, $hospitalId = null, $factoryId = null)
+    {
+        $query = DB::table('tb_transaction')
+            ->whereBetween('doc_date', [$startDate, $endDate])
+            ->where('inactive', 0);
+
+        if ($hospitalId) {
+            $query->where('hospital_id', $hospitalId);
+        }
+
+        if ($factoryId) {
+            $query->where('factory_id', $factoryId);
+        }
+
+        return [
+            'total_transactions' => $query->count(),
+            'total_qty' => $query->sum('qty'),
+            'avg_qty_per_transaction' => $query->avg('qty'),
+            'completed_transactions' => $query->whereNotNull('time_out')->count(),
+            'completion_rate' => $query->count() > 0 ? round($query->whereNotNull('time_out')->count() * 100.0 / $query->count(), 2) : 0,
+            'unique_hospitals' => $query->distinct('hospital_id')->count('hospital_id'),
+            'unique_factories' => $query->distinct('factory_id')->count('factory_id'),
+        ];
+    }
+
+    /**
+     * Calculate performance metrics
+     */
+    private function calculatePerformanceMetrics($startDate, $endDate, $hospitalId = null, $factoryId = null)
+    {
+        $query = DB::table('tb_transaction')
+            ->whereBetween('doc_date', [$startDate, $endDate])
+            ->where('inactive', 0);
+
+        if ($hospitalId) {
+            $query->where('hospital_id', $hospitalId);
+        }
+
+        if ($factoryId) {
+            $query->where('factory_id', $factoryId);
+        }
+
+        $total = $query->count();
+        $completed = $query->whereNotNull('time_out')->count();
+
+        return [
+            'total_transactions' => $total,
+            'completed_transactions' => $completed,
+            'completion_rate' => $total > 0 ? round($completed * 100.0 / $total, 2) : 0,
+            'avg_duration_hours' => $query->whereNotNull('time_in')->whereNotNull('time_out')
+                ->selectRaw('AVG(TIMESTAMPDIFF(HOUR, CONCAT(doc_date, " ", time_in), CONCAT(doc_date, " ", time_out))) as avg_hours')
+                ->value('avg_hours'),
+            'total_qty' => $query->sum('qty'),
+            'avg_qty_per_transaction' => $query->avg('qty'),
+        ];
+    }
+
+    /**
+     * Export daily report to CSV
+     */
+    private function exportDailyReport($params)
+    {
+        $date = $params['date'] ?? Carbon::today()->format('Y-m-d');
+        
+        $transactions = Transaction::with(['hospital', 'factory', 'wasteType', 'driver', 'car'])
+            ->whereDate('doc_date', $date)
+            ->where('inactive', 0)
+            ->orderBy('doc_date', 'desc')
+            ->get();
+
+        $filename = 'daily_report_' . $date . '.csv';
+        
+        return $this->generateCSV($transactions, $filename, 'daily');
+    }
+
+    /**
+     * Export monthly report to CSV
+     */
+    private function exportMonthlyReport($params)
+    {
+        $year = $params['year'] ?? Carbon::now()->year;
+        $month = $params['month'] ?? Carbon::now()->month;
+        
+        $startDate = Carbon::create($year, $month, 1)->startOfMonth();
+        $endDate = Carbon::create($year, $month, 1)->endOfMonth();
+
+        $transactions = Transaction::with(['hospital', 'factory', 'wasteType', 'driver', 'car'])
+            ->whereBetween('doc_date', [$startDate, $endDate])
+            ->where('inactive', 0)
+            ->orderBy('doc_date', 'desc')
+            ->get();
+
+        $filename = 'monthly_report_' . $year . '_' . str_pad($month, 2, '0', STR_PAD_LEFT) . '.csv';
+        
+        return $this->generateCSV($transactions, $filename, 'monthly');
+    }
+
+    /**
+     * Export waste type report to CSV
+     */
+    private function exportWasteTypeReport($params)
+    {
+        $startDate = $params['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
+        $endDate = $params['end_date'] ?? Carbon::now()->endOfMonth()->format('Y-m-d');
+
+        $wasteTypeStats = DB::table('tb_transaction as t')
+            ->join('tb_waste_type as w', 't.waste_type_id', '=', 'w.id')
+            ->whereBetween('t.doc_date', [$startDate, $endDate])
+            ->where('t.inactive', 0)
+            ->select([
+                'w.waste_name',
+                DB::raw('COUNT(t.id) as transaction_count'),
+                DB::raw('SUM(t.qty) as total_qty'),
+                DB::raw('AVG(t.qty) as avg_qty')
+            ])
+            ->groupBy('w.id', 'w.waste_name')
+            ->orderBy('transaction_count', 'desc')
+            ->get();
+
+        $filename = 'waste_type_report_' . $startDate . '_to_' . $endDate . '.csv';
+        
+        return $this->generateCSV($wasteTypeStats, $filename, 'waste_type');
+    }
+
+    /**
+     * Export performance report to CSV
+     */
+    private function exportPerformanceReport($params)
+    {
+        $startDate = $params['start_date'] ?? Carbon::now()->subMonths(3)->format('Y-m-d');
+        $endDate = $params['end_date'] ?? Carbon::now()->format('Y-m-d');
+
+        $performanceData = DB::table('tb_transaction as t')
+            ->join('tb_hospital as h', 't.hospital_id', '=', 'h.id')
+            ->whereBetween('t.doc_date', [$startDate, $endDate])
+            ->where('t.inactive', 0)
+            ->select([
+                'h.hospital_name',
+                DB::raw('COUNT(t.id) as total_transactions'),
+                DB::raw('SUM(CASE WHEN t.time_out IS NOT NULL THEN 1 ELSE 0 END) as completed'),
+                DB::raw('ROUND(SUM(CASE WHEN t.time_out IS NOT NULL THEN 1 ELSE 0 END) * 100.0 / COUNT(t.id), 2) as completion_rate'),
+                DB::raw('SUM(t.qty) as total_qty')
+            ])
+            ->groupBy('h.hospital_name')
+            ->orderBy('completion_rate', 'desc')
+            ->get();
+
+        $filename = 'performance_report_' . $startDate . '_to_' . $endDate . '.csv';
+        
+        return $this->generateCSV($performanceData, $filename, 'performance');
+    }
+
+    /**
+     * Generate CSV file
+     */
+    private function generateCSV($data, $filename, $type)
+    {
+        $headers = [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ];
+
+        $callback = function() use ($data, $type) {
+            $file = fopen('php://output', 'w');
+            
+            // Add BOM for UTF-8
+            fwrite($file, "\xEF\xBB\xBF");
+
+            switch ($type) {
+                case 'daily':
+                case 'monthly':
+                    fputcsv($file, [
+                        'รหัสรายการ', 'วันที่', 'โรงพยาบาล', 'โรงงาน', 'ประเภทขยะ', 
+                        'คนขับรถ', 'รถ', 'จำนวนรายการ', 'เวลาเข้า', 'เวลาออก', 'สถานะ'
+                    ]);
+                    foreach ($data as $transaction) {
+                        fputcsv($file, [
+                            $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT),
+                            $transaction->doc_date->format('d/m/Y'),
+                            $transaction->hospital->hospital_name ?? 'ไม่ระบุ',
+                            $transaction->factory->full_name ?? 'ไม่ระบุ',
+                            $transaction->wasteType->waste_name ?? 'ไม่ระบุ',
+                            $transaction->driver->full_name ?? 'ไม่ระบุ',
+                            $transaction->car->car_no ?? 'ไม่ระบุ',
+                            $transaction->qty,
+                            $transaction->time_in ?? '-',
+                            $transaction->time_out ?? '-',
+                            $transaction->time_out ? 'เสร็จสิ้น' : ($transaction->time_in ? 'กำลังดำเนินการ' : 'รอการดำเนินการ')
+                        ]);
+                    }
+                    break;
+                    
+                case 'waste_type':
+                    fputcsv($file, ['ประเภทขยะ', 'จำนวนรายการ', 'จำนวนรวม', 'ค่าเฉลี่ย']);
+                    foreach ($data as $stat) {
+                        fputcsv($file, [
+                            $stat->waste_name,
+                            $stat->transaction_count,
+                            $stat->total_qty,
+                            round($stat->avg_qty, 2)
+                        ]);
+                    }
+                    break;
+                    
+                case 'performance':
+                    fputcsv($file, ['โรงพยาบาล', 'จำนวนรายการทั้งหมด', 'เสร็จสิ้น', 'อัตราความสำเร็จ (%)', 'จำนวนรวม']);
+                    foreach ($data as $stat) {
+                        fputcsv($file, [
+                            $stat->hospital_name,
+                            $stat->total_transactions,
+                            $stat->completed,
+                            $stat->completion_rate,
+                            $stat->total_qty
+                        ]);
+                    }
+                    break;
+            }
+            
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+}

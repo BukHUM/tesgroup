@@ -1,0 +1,110 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class AuditLog extends Model
+{
+    use HasFactory;
+
+    protected $table = 'audit_logs';
+
+    protected $fillable = [
+        'user_id',
+        'action',
+        'model_type',
+        'model_id',
+        'old_values',
+        'new_values',
+        'ip_address',
+        'user_agent',
+        'description',
+    ];
+
+    protected $casts = [
+        'old_values' => 'array',
+        'new_values' => 'array',
+    ];
+
+    /**
+     * Get the user that owns the audit log.
+     */
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * Create an audit log entry.
+     */
+    public static function createLog($action, $model = null, $oldValues = null, $newValues = null, $description = null, $userId = null)
+    {
+        $request = request();
+        
+        return self::create([
+            'user_id' => $userId ?? auth()->id(),
+            'action' => $action,
+            'model_type' => $model ? get_class($model) : null,
+            'model_id' => $model ? $model->id : null,
+            'old_values' => $oldValues,
+            'new_values' => $newValues,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'description' => $description,
+        ]);
+    }
+
+    /**
+     * Log user login.
+     */
+    public static function logLogin($userId, $description = 'User logged in')
+    {
+        return self::createLog('login', null, null, null, $description, $userId);
+    }
+
+    /**
+     * Log user logout.
+     */
+    public static function logLogout($userId, $description = 'User logged out')
+    {
+        return self::createLog('logout', null, null, null, $description, $userId);
+    }
+
+    /**
+     * Log model creation.
+     */
+    public static function logCreate($model, $description = null)
+    {
+        $description = $description ?? 'Created ' . class_basename($model);
+        return self::createLog('create', $model, null, $model->toArray(), $description);
+    }
+
+    /**
+     * Log model update.
+     */
+    public static function logUpdate($model, $oldValues, $description = null)
+    {
+        $description = $description ?? 'Updated ' . class_basename($model);
+        return self::createLog('update', $model, $oldValues, $model->toArray(), $description);
+    }
+
+    /**
+     * Log model deletion.
+     */
+    public static function logDelete($model, $description = null)
+    {
+        $description = $description ?? 'Deleted ' . class_basename($model);
+        return self::createLog('delete', $model, $model->toArray(), null, $description);
+    }
+
+    /**
+     * Log view action.
+     */
+    public static function logView($model, $description = null)
+    {
+        $description = $description ?? 'Viewed ' . class_basename($model);
+        return self::createLog('view', $model, null, null, $description);
+    }
+}

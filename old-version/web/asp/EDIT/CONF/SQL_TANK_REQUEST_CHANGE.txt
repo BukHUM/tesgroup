@@ -1,0 +1,17 @@
+﻿select		a.*
+            ,IIF(a.data_type='car',(select 'ทะเบียนรถ ' + car_no as name from tb_car where inactive = 0 and id = a.data_id),
+            IIF(a.data_type='hos',(select hospital_name as name from tb_hospital where inactive = 0 and id = a.data_id),
+            IIF(a.data_type='fac',(select shot_name as name from tb_factory where inactive = 0 and id = a.data_id),
+            IIF(a.data_type='zon',(select distinct 'สาย ' + zone_id as name from tb_hospital where inactive = 0 and zone_id = a.data_id),
+            null)))) as data_name
+			,u.full_name
+			,format(a.updated_at,'dd/MM/yyyy hh:mm:ss') as updated_at1
+			,(select		IIF(s.dt_group='car',(select 'ทะเบียนรถ ' + car_no as name from tb_car where inactive = 0 and id = s.group_id),
+							IIF(s.dt_group='hos',(select hospital_name as name from tb_hospital where inactive = 0 and id = s.group_id),
+							IIF(s.dt_group='fac',(select shot_name as name from tb_factory where inactive = 0 and id = s.group_id),
+							null))) as old_pos
+				from		tb_tank_no_scan s 
+				where		s.inactive = 0 and s.id = (select max(s.id) as id from tb_tank_no_scan s where s.inactive = 0 and s.qr_id = a.qr_id group by s.qr_id)) as old_pos
+from		tb_tank_request_change a 
+left join	tb_user u on u.id = a.updated_by and u.inactive = 0
+where		a.inactive = 0 and a.status = 0 and ( a.created_by = @UID or a.updated_by = @UID )

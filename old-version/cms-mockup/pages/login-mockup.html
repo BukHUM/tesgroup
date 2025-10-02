@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Mockup - TES Group Mobile App</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .login-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 40px;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .logo {
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 20px;
+            background: #4CAF50;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .program-name-1 {
+            font-size: 24px;
+            color: #81C784;
+            margin-bottom: 5px;
+        }
+
+        .program-name-2 {
+            font-size: 28px;
+            color: #81C784;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .company-name {
+            font-size: 12px;
+            color: #BDBDBD;
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 15px 15px 15px 50px;
+            border: 2px solid #E0E0E0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #4CAF50;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #4CAF50;
+            font-size: 20px;
+        }
+
+        .alert-message {
+            color: #F44336;
+            font-size: 12px;
+            margin: 15px 0;
+            min-height: 20px;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 15px 28px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-login {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-login:hover {
+            background: #45a049;
+        }
+
+        .btn-clear {
+            background: transparent;
+            color: #4CAF50;
+            border: 2px solid #4CAF50;
+        }
+
+        .btn-clear:hover {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .btn-manual {
+            width: 100%;
+            padding: 12px 63px;
+            background: transparent;
+            color: #FF9800;
+            border: 2px solid #FF9800;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 25px;
+        }
+
+        .btn-manual:hover {
+            background: #FF9800;
+            color: white;
+        }
+
+        .version-info {
+            font-size: 10px;
+            color: #FF9800;
+            margin-top: 25px;
+        }
+
+        /* Mobile responsive */
+        @media (max-width: 480px) {
+            .login-container {
+                padding: 30px 20px;
+                margin: 10px;
+            }
+            
+            .button-row {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .btn {
+                width: 100%;
+            }
+        }
+
+        /* Animation for loading state */
+        .loading {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        .loading::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            margin: -10px 0 0 -10px;
+            border: 2px solid #4CAF50;
+            border-top: 2px solid transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <!-- Logo -->
+        <div class="logo">TES</div>
+        
+        <!-- Program Name -->
+        <div class="program-name-1">โปรแกรม</div>
+        <div class="program-name-2">บริหารจัดการมูลฝอย</div>
+        <div class="company-name">บริษัท เทส กรุ๊ป จำกัด</div>
+        
+        <!-- Login Form -->
+        <form id="loginForm">
+            <!-- Username Input -->
+            <div class="input-group">
+                <span class="input-icon">👤</span>
+                <input type="text" class="input-field" placeholder="ไอดีพนักงาน" id="username" required>
+            </div>
+            
+            <!-- Password Input -->
+            <div class="input-group">
+                <span class="input-icon">🔑</span>
+                <input type="password" class="input-field" placeholder="รหัสผ่าน" id="password" required>
+            </div>
+            
+            <!-- Alert Message -->
+            <div class="alert-message" id="alertMessage"></div>
+            
+            <!-- Button Row -->
+            <div class="button-row">
+                <button type="submit" class="btn btn-login">เข้าสู่ระบบ</button>
+                <button type="button" class="btn btn-clear" onclick="clearForm()">เคลียร์</button>
+            </div>
+            
+            <!-- Manual Button -->
+            <button type="button" class="btn-manual" onclick="goToManual()">ทำรายการฉุกเฉิน!!!</button>
+            
+            <!-- Version Info -->
+            <div class="version-info">Mobile Application v.1.0.0 (beta)</div>
+        </form>
+    </div>
+
+    <script>
+        // Form submission
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const alertMessage = document.getElementById('alertMessage');
+            
+            // Show loading state
+            const container = document.querySelector('.login-container');
+            container.classList.add('loading');
+            
+            // Simulate API call
+            setTimeout(() => {
+                container.classList.remove('loading');
+                
+                if (username === 'admin' && password === '123456') {
+                    alertMessage.textContent = '';
+                    alert('เข้าสู่ระบบสำเร็จ!');
+                    // Redirect to dashboard
+                    // window.location.href = 'dashboard.html';
+                } else {
+                    alertMessage.textContent = '* ไอดีพนักงานหรือรหัสผ่านไม่ถูกต้อง!!!';
+                    document.getElementById('password').value = '';
+                }
+            }, 1500);
+        });
+        
+        // Clear form
+        function clearForm() {
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            document.getElementById('alertMessage').textContent = '';
+        }
+        
+        // Manual page
+        function goToManual() {
+            alert('ไปยังหน้าทำรายการฉุกเฉิน');
+            // window.location.href = 'manual.html';
+        }
+        
+        // Auto-focus on username field
+        document.getElementById('username').focus();
+    </script>
+</body>
+</html>

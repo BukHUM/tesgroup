@@ -1,0 +1,197 @@
+{
+  "board": {
+    "title": "Waste Collection Flow",
+    "description": "ขั้นตอนการเก็บขน (ตาม App ขนส่ง)",
+    "template": "flowchart"
+  },
+  "elements": [
+    {
+      "type": "shape",
+      "content": "เริ่มต้น",
+      "style": {
+        "backgroundColor": "#9b59b6",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 100}
+    },
+    {
+      "type": "shape",
+      "content": "เจ้าหน้าที่กำหนดแผนงานเก็บขน",
+      "style": {
+        "backgroundColor": "#3498db",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 200}
+    },
+    {
+      "type": "shape",
+      "content": "เข้าระบบ App และสแกนบัตรพนักงาน",
+      "style": {
+        "backgroundColor": "#e74c3c",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 300}
+    },
+    {
+      "type": "shape",
+      "content": "สแกนอุปกรณ์ในการปฏิบัติงาน\n• ยานพาหนะ\n• เครื่องชั่งน้ำหนัก\n• เครื่อง printer\n• Inverter",
+      "style": {
+        "backgroundColor": "#e74c3c",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 400}
+    },
+    {
+      "type": "shape",
+      "content": "สแกนถังขึ้นรถ ระบุโรงกำจัด",
+      "style": {
+        "backgroundColor": "#e74c3c",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 500}
+    },
+    {
+      "type": "shape",
+      "content": "รถออกวิ่งไปตามแผนงาน",
+      "style": {
+        "backgroundColor": "#27ae60",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 600}
+    },
+    {
+      "type": "shape",
+      "content": "สแกนถังลง จำนวนถังที่กำหนด",
+      "style": {
+        "backgroundColor": "#e74c3c",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 700}
+    },
+    {
+      "type": "shape",
+      "content": "สแกนบัตรพนักงานรถเก็บขน",
+      "style": {
+        "backgroundColor": "#e74c3c",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 800}
+    },
+    {
+      "type": "shape",
+      "content": "ชั่งน้ำหนักและตรวจสอบร่วมกับ\nเจ้าหน้าที่โรงพยาบาล พร้อมลงชื่อ",
+      "style": {
+        "backgroundColor": "#27ae60",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 900}
+    },
+    {
+      "type": "shape",
+      "content": "พนักงานเก็บขนยกถังขึ้นรถ",
+      "style": {
+        "backgroundColor": "#27ae60",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 1000}
+    },
+    {
+      "type": "shape",
+      "content": "พิมพ์เอกสาร ตช. 01/1 และใบบันทึกน้ำหนัก",
+      "style": {
+        "backgroundColor": "#27ae60",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 1100}
+    },
+    {
+      "type": "shape",
+      "content": "นำมูลฝอยติดเชื้อเข้าศูนย์ตามกำหนด",
+      "style": {
+        "backgroundColor": "#27ae60",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 1200}
+    },
+    {
+      "type": "shape",
+      "content": "สแกนถังลงจากยานพาหนะทั้งหมด\nพร้อมลงนามรับน้ำหนักและถังทั้งหมด",
+      "style": {
+        "backgroundColor": "#e74c3c",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 1300}
+    },
+    {
+      "type": "shape",
+      "content": "ศูนย์กำจัดพิมพ์ใบ ตช.03,05",
+      "style": {
+        "backgroundColor": "#27ae60",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 1400}
+    },
+    {
+      "type": "shape",
+      "content": "สแกนอุปกรณ์คืนคลัง\n• ยานพาหนะ\n• เครื่องชั่งน้ำหนัก\n• เครื่อง printer\n• Inverter",
+      "style": {
+        "backgroundColor": "#e74c3c",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 1500}
+    },
+    {
+      "type": "shape",
+      "content": "สแกนบัตรพนักงานออกงาน",
+      "style": {
+        "backgroundColor": "#9b59b6",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 1600}
+    },
+    {
+      "type": "shape",
+      "content": "จบการทำงาน",
+      "style": {
+        "backgroundColor": "#9b59b6",
+        "textColor": "#ffffff",
+        "shape": "rectangle"
+      },
+      "position": {"x": 100, "y": 1700}
+    }
+  ],
+  "connections": [
+    {"from": 1, "to": 2},
+    {"from": 2, "to": 3},
+    {"from": 3, "to": 4},
+    {"from": 4, "to": 5},
+    {"from": 5, "to": 6},
+    {"from": 6, "to": 7},
+    {"from": 7, "to": 8},
+    {"from": 8, "to": 9},
+    {"from": 9, "to": 10},
+    {"from": 10, "to": 11},
+    {"from": 11, "to": 12},
+    {"from": 12, "to": 13},
+    {"from": 13, "to": 14},
+    {"from": 14, "to": 15},
+    {"from": 15, "to": 16},
+    {"from": 16, "to": 17}
+  ]
+}

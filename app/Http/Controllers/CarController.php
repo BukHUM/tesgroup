@@ -1,0 +1,297 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Car;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class CarController extends Controller
+{
+    /**
+     * Display a listing of the resource.
+     */
+    public function index(Request $request)
+    {
+        // Use cached query builder for better performance
+        $query = Car::query();
+
+        // Search functionality with optimized indexes
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('car_no', 'like', "%{$search}%")
+                  ->orWhere('brand', 'like', "%{$search}%")
+                  ->orWhere('model', 'like', "%{$search}%")
+                  ->orWhere('note', 'like', "%{$search}%")
+                  ->orWhere('qrcode', 'like', "%{$search}%");
+            });
+        }
+
+        // Status filter using scopes
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                $query->active();
+            } elseif ($request->status === 'inactive') {
+                $query->inactive();
+            } elseif ($request->status === 'maintenance') {
+                $query->maintenance();
+            }
+        }
+
+        // Filter by factory (last checkout location) - Optimized
+        if ($request->filled('factory')) {
+            $query->whereExists(function($subQuery) use ($request) {
+                $subQuery->select(DB::raw(1))
+                    ->from('tb_transaction')
+                    ->whereColumn('tb_transaction.car_id', 'tb_car.id')
+                    ->where('tb_transaction.factory_id', $request->factory)
+                    ->whereNotNull('tb_transaction.time_out')
+                    ->orderBy('tb_transaction.time_out', 'desc')
+                    ->limit(1);
+            });
+        }
+
+        // Optimize query - only load essential data first with better pagination
+        $cars = $query->select('id', 'car_no', 'brand', 'model', 'note', 'qrcode', 'mile_number', 'inactive', 'gen_lot')
+            ->orderBy('car_no')
+            ->paginate(15, ['*'], 'page', $request->get('page', 1));
+
+        // Load checkout data separately for better performance - Only if needed
+        $carIds = $cars->pluck('id');
+        $checkoutData = collect();
+        $factories = collect();
+        
+        // Only load checkout data if we have cars and need to show factory info
+        if ($carIds->isNotEmpty()) {
+            $checkoutData = DB::table('tb_transaction')
+                ->select('car_id', 'factory_id', 'time_out')
+                ->whereIn('car_id', $carIds)
+                ->whereNotNull('time_out')
+                ->whereNotNull('factory_id')
+                ->orderBy('time_out', 'desc')
+                ->get()
+                ->groupBy('car_id')
+                ->map(function($transactions) {
+                    return $transactions->first(); // Get latest transaction
+                });
+
+            // Load factory data only if we have checkout data
+            $factoryIds = $checkoutData->pluck('factory_id')->filter()->unique();
+            if ($factoryIds->isNotEmpty()) {
+                $factories = DB::table('tb_factory')
+                    ->select('id', 'shot_name', 'address')
+                    ->whereIn('id', $factoryIds)
+                    ->get()
+                    ->keyBy('id');
+            }
+        }
+
+        // Attach checkout data to cars
+        $cars->getCollection()->transform(function($car) use ($checkoutData, $factories) {
+            $latestTransaction = $checkoutData->get($car->id);
+            if ($latestTransaction) {
+                $car->lastCheckoutTransaction = (object) [
+                    'factory' => $factories->get($latestTransaction->factory_id),
+                    'time_out' => $latestTransaction->time_out
+                ];
+            }
+            return $car;
+        });
+
+        // Cache stats calculation to improve performance
+        $stats = cache()->remember('vehicles_stats', 300, function() { // Cache for 5 minutes
+            return [
+                'total' => Car::count(),
+                'active' => Car::active()->count(),
+                'inactive' => Car::inactive()->count(),
+                'maintenance' => Car::maintenance()->count(),
+            ];
+        });
+
+        // Cache factory list for dropdown
+        $factories = cache()->remember('factories_list', 600, function() { // Cache for 10 minutes
+            return \App\Models\Factory::select('id', 'shot_name')
+                ->where('inactive', 0)
+                ->orderBy('shot_name')
+                ->get();
+        });
+
+        // Add query performance logging in development
+        if (config('app.debug')) {
+            \Log::info('Vehicles Index Query Performance', [
+                'total_cars' => $cars->total(),
+                'current_page' => $cars->currentPage(),
+                'checkout_data_count' => $checkoutData->count(),
+                'factories_count' => $factories->count(),
+                'memory_usage' => memory_get_usage(true) / 1024 / 1024 . ' MB'
+            ]);
+        }
+
+        return view('vehicles.index', compact('cars', 'stats', 'factories'));
+    }
+
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create()
+    {
+        return view('vehicles.create');
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(Request $request)
+    {
+        $request->validate([
+            'car_no' => 'required|string|max:20|unique:tb_car,car_no',
+            'brand' => 'nullable|string|max:100',
+            'model' => 'nullable|string|max:100',
+            'note' => 'nullable|string|max:255',
+            'qrcode' => 'nullable|string|max:50',
+            'mile_number' => 'nullable|integer|min:0',
+            'gen_lot' => 'nullable|string|max:50',
+        ]);
+
+        Car::create([
+            'car_no' => $request->car_no,
+            'brand' => $request->brand,
+            'model' => $request->model,
+            'note' => $request->note,
+            'qrcode' => $request->qrcode,
+            'mile_number' => $request->mile_number,
+            'gen_lot' => $request->gen_lot,
+            'inactive' => $request->inactive ?? 0,
+            'update_by' => auth()->id(),
+        ]);
+
+        // Clear cache when data changes
+        cache()->forget('vehicles_stats');
+
+        return redirect()->route('vehicles.index')
+            ->with('success', 'เพิ่มข้อมูลรถเรียบร้อยแล้ว');
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(Car $car)
+    {
+        $car->load(['lastCheckoutTransaction.factory']);
+        return view('vehicles.show', compact('car'));
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(Car $car)
+    {
+        return view('vehicles.edit', compact('car'));
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, Car $car)
+    {
+        $request->validate([
+            'car_no' => 'required|string|max:20|unique:tb_car,car_no,' . $car->id,
+            'brand' => 'nullable|string|max:100',
+            'model' => 'nullable|string|max:100',
+            'note' => 'nullable|string|max:255',
+            'qrcode' => 'nullable|string|max:50',
+            'mile_number' => 'nullable|integer|min:0',
+            'gen_lot' => 'nullable|string|max:50',
+        ]);
+
+        $car->update([
+            'car_no' => $request->car_no,
+            'brand' => $request->brand,
+            'model' => $request->model,
+            'note' => $request->note,
+            'qrcode' => $request->qrcode,
+            'mile_number' => $request->mile_number,
+            'gen_lot' => $request->gen_lot,
+            'inactive' => $request->inactive ?? 0,
+            'update_by' => auth()->id(),
+        ]);
+
+        // Clear cache when data changes
+        cache()->forget('vehicles_stats');
+
+        return redirect()->route('vehicles.show', $car)
+            ->with('success', 'อัปเดตข้อมูลรถเรียบร้อยแล้ว');
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(Car $car)
+    {
+        $car->delete();
+
+        // Clear cache when data changes
+        cache()->forget('vehicles_stats');
+
+        return redirect()->route('vehicles.index')
+            ->with('success', 'ลบข้อมูลรถเรียบร้อยแล้ว');
+    }
+
+    /**
+     * Toggle vehicle status
+     */
+    public function toggleStatus(Car $car)
+    {
+        $car->update([
+            'inactive' => $car->inactive ? 0 : 1,
+            'update_by' => auth()->id(),
+        ]);
+
+        // Clear cache when data changes
+        cache()->forget('vehicles_stats');
+
+        $status = $car->inactive ? 'ระงับ' : 'เปิดใช้งาน';
+        
+        return response()->json([
+            'success' => true,
+            'message' => "{$status}รถเรียบร้อยแล้ว",
+            'status' => $car->inactive ? 'inactive' : 'active'
+        ]);
+    }
+
+    /**
+     * Search for vehicles (AJAX)
+     */
+    public function search(Request $request)
+    {
+        $query = $request->get('q', '');
+        
+        if (strlen($query) < 2) {
+            return response()->json([]);
+        }
+
+        $cars = Car::where('inactive', 0)
+            ->where(function($q) use ($query) {
+                $q->where('car_no', 'like', "%{$query}%")
+                  ->orWhere('brand', 'like', "%{$query}%")
+                  ->orWhere('model', 'like', "%{$query}%")
+                  ->orWhere('note', 'like', "%{$query}%");
+            })
+            ->limit(10)
+            ->get();
+
+        $suggestions = $cars->map(function($car) {
+            return [
+                'name' => $car->car_no,
+                'brand' => $car->brand,
+                'model' => $car->model,
+                'note' => $car->note,
+                'status' => $car->inactive ? 'ระงับ' : 'ใช้งาน',
+                'url' => route('vehicles.show', $car->id)
+            ];
+        });
+
+        return response()->json($suggestions);
+    }
+}

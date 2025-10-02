@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Inverter extends Model
+{
+    use HasFactory;
+
+    protected $table = 'tb_inverters';
+
+    protected $fillable = [
+        'brand',
+        'model',
+        'serial_number',
+        'inverter_type',
+        'power_rating',
+        'input_voltage',
+        'output_voltage',
+        'frequency',
+        'efficiency',
+        'hospital_id',
+        'department',
+        'location_detail',
+        'status',
+        'qr_code',
+        'notes',
+    ];
+
+    protected $casts = [
+        'power_rating' => 'decimal:2',
+        'input_voltage' => 'decimal:1',
+        'output_voltage' => 'decimal:1',
+        'frequency' => 'decimal:1',
+        'efficiency' => 'decimal:2',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+    ];
+
+    // Relationships
+    public function hospital()
+    {
+        return $this->belongsTo(Hospital::class);
+    }
+
+    // Scopes
+    public function scopeActive($query)
+    {
+        return $query->where('status', 'active');
+    }
+
+    public function scopeMaintenance($query)
+    {
+        return $query->where('status', 'maintenance');
+    }
+
+    public function scopeInactive($query)
+    {
+        return $query->where('status', 'inactive');
+    }
+
+    public function scopeWithQR($query)
+    {
+        return $query->whereNotNull('qr_code');
+    }
+
+    // Accessors
+    public function getStatusTextAttribute()
+    {
+        return match($this->status) {
+            'active' => 'ใช้งาน',
+            'maintenance' => 'ซ่อมบำรุง',
+            'inactive' => 'หยุดใช้งาน',
+            default => 'ไม่ระบุ'
+        };
+    }
+
+    public function getBrandTextAttribute()
+    {
+        return match($this->brand) {
+            'schneider' => 'Schneider Electric',
+            'abb' => 'ABB',
+            'siemens' => 'Siemens',
+            'mitsubishi' => 'Mitsubishi Electric',
+            'omron' => 'Omron',
+            'delta' => 'Delta Electronics',
+            'yaskawa' => 'Yaskawa',
+            'fuji' => 'Fuji Electric',
+            default => ucfirst($this->brand)
+        };
+    }
+
+    public function getInverterTypeTextAttribute()
+    {
+        return match($this->inverter_type) {
+            'ac_drive' => 'AC Drive (VFD)',
+            'dc_drive' => 'DC Drive',
+            'servo_drive' => 'Servo Drive',
+            'frequency_converter' => 'Frequency Converter',
+            'power_inverter' => 'Power Inverter',
+            'ups_inverter' => 'UPS Inverter',
+            default => ucfirst($this->inverter_type)
+        };
+    }
+
+    public function getPowerRatingFormattedAttribute()
+    {
+        return number_format($this->power_rating, 1) . ' kW';
+    }
+
+    public function getEfficiencyFormattedAttribute()
+    {
+        return number_format($this->efficiency, 1) . '%';
+    }
+
+    // Methods
+    public function generateQRCode()
+    {
+        if (!$this->qr_code) {
+            $this->qr_code = 'QR-I' . str_pad($this->id, 3, '0', STR_PAD_LEFT);
+            $this->save();
+        }
+        return $this->qr_code;
+    }
+
+    public function isActive()
+    {
+        return $this->status === 'active';
+    }
+
+    public function isMaintenance()
+    {
+        return $this->status === 'maintenance';
+    }
+
+    public function isInactive()
+    {
+        return $this->status === 'inactive';
+    }
+}

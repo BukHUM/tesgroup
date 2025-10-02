@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Printer extends Model
+{
+    use HasFactory;
+
+    protected $table = 'tb_printers';
+
+    protected $fillable = [
+        'brand',
+        'model',
+        'serial_number',
+        'printer_type',
+        'hospital_id',
+        'department',
+        'location_detail',
+        'print_speed',
+        'resolution',
+        'paper_size',
+        'connectivity',
+        'status',
+        'qr_code',
+        'notes',
+    ];
+
+    protected $casts = [
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+    ];
+
+    // Relationships
+    public function hospital()
+    {
+        return $this->belongsTo(Hospital::class);
+    }
+
+    // Scopes
+    public function scopeActive($query)
+    {
+        return $query->where('status', 'active');
+    }
+
+    public function scopeMaintenance($query)
+    {
+        return $query->where('status', 'maintenance');
+    }
+
+    public function scopeInactive($query)
+    {
+        return $query->where('status', 'inactive');
+    }
+
+    public function scopeWithQR($query)
+    {
+        return $query->whereNotNull('qr_code');
+    }
+
+    // Accessors
+    public function getStatusTextAttribute()
+    {
+        return match($this->status) {
+            'active' => 'ใช้งาน',
+            'maintenance' => 'ซ่อมบำรุง',
+            'inactive' => 'หยุดใช้งาน',
+            default => 'ไม่ระบุ'
+        };
+    }
+
+    public function getBrandTextAttribute()
+    {
+        return match($this->brand) {
+            'hp' => 'HP',
+            'canon' => 'Canon',
+            'epson' => 'Epson',
+            'brother' => 'Brother',
+            'samsung' => 'Samsung',
+            'xerox' => 'Xerox',
+            default => ucfirst($this->brand)
+        };
+    }
+
+    public function getPrinterTypeTextAttribute()
+    {
+        return match($this->printer_type) {
+            'laser' => 'Laser Printer',
+            'inkjet' => 'Inkjet Printer',
+            'dot_matrix' => 'Dot Matrix Printer',
+            'thermal' => 'Thermal Printer',
+            'multifunction' => 'Multifunction Printer',
+            default => ucfirst($this->printer_type)
+        };
+    }
+
+    // Methods
+    public function generateQRCode()
+    {
+        if (!$this->qr_code) {
+            $this->qr_code = 'QR-P' . str_pad($this->id, 3, '0', STR_PAD_LEFT);
+            $this->save();
+        }
+        return $this->qr_code;
+    }
+
+    public function isActive()
+    {
+        return $this->status === 'active';
+    }
+
+    public function isMaintenance()
+    {
+        return $this->status === 'maintenance';
+    }
+
+    public function isInactive()
+    {
+        return $this->status === 'inactive';
+    }
+}

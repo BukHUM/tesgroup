@@ -1,0 +1,279 @@
+@extends('layouts.app')
+
+@section('title', 'เพิ่มโรงพยาบาล - TES Group')
+
+@section('content')
+<div class="p-6">
+    <!-- Page Header -->
+    <div class="mb-8">
+        <div class="flex items-center justify-between">
+            <div>
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">เพิ่มโรงพยาบาล</h2>
+                <p class="text-gray-600">เพิ่มโรงพยาบาลใหม่เข้าร่วมโครงการ</p>
+            </div>
+            <a href="{{ route('hospitals.index') }}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
+                <i class="fas fa-arrow-left mr-2"></i>
+                กลับ
+            </a>
+        </div>
+    </div>
+
+    <!-- Form -->
+    <div class="max-w-4xl mx-auto">
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+            <div class="p-6 border-b border-gray-200">
+                <h3 class="text-lg font-semibold text-gray-900">ข้อมูลโรงพยาบาล</h3>
+            </div>
+            
+            <form action="{{ route('hospitals.store') }}" method="POST" class="p-6">
+                @csrf
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- ชื่อโรงพยาบาล -->
+                    <div class="md:col-span-2">
+                        <label for="hospital_name" class="block text-sm font-medium text-gray-700 mb-2">
+                            ชื่อโรงพยาบาล <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" 
+                               id="hospital_name" 
+                               name="hospital_name" 
+                               value="{{ old('hospital_name') }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('hospital_name') border-red-500 @enderror"
+                               placeholder="กรอกชื่อโรงพยาบาล"
+                               required>
+                        @error('hospital_name')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- เบอร์โทรศัพท์ -->
+                    <div>
+                        <label for="tel" class="block text-sm font-medium text-gray-700 mb-2">
+                            เบอร์โทรศัพท์ <span class="text-red-500">*</span>
+                        </label>
+                        <input type="tel" 
+                               id="tel" 
+                               name="tel" 
+                               value="{{ old('tel') }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('tel') border-red-500 @enderror"
+                               placeholder="02-123-4567"
+                               required>
+                        @error('tel')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- อีเมลหลัก -->
+                    <div>
+                        <label for="email011" class="block text-sm font-medium text-gray-700 mb-2">
+                            อีเมลหลัก <span class="text-red-500">*</span>
+                        </label>
+                        <input type="email" 
+                               id="email011" 
+                               name="email011" 
+                               value="{{ old('email011') }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('email011') border-red-500 @enderror"
+                               placeholder="info@hospital.com"
+                               required>
+                        @error('email011')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- อีเมลสำรอง -->
+                    <div>
+                        <label for="email012" class="block text-sm font-medium text-gray-700 mb-2">
+                            อีเมลสำรอง
+                        </label>
+                        <input type="email" 
+                               id="email012" 
+                               name="email012" 
+                               value="{{ old('email012') }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('email012') border-red-500 @enderror"
+                               placeholder="backup@hospital.com">
+                        @error('email012')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- รหัสโรงพยาบาล -->
+                    <div>
+                        <label for="hospital_code" class="block text-sm font-medium text-gray-700 mb-2">
+                            รหัสโรงพยาบาล
+                        </label>
+                        <input type="text" 
+                               id="hospital_code" 
+                               name="hospital_code" 
+                               value="{{ old('hospital_code') }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('hospital_code') border-red-500 @enderror"
+                               placeholder="HOS001">
+                        @error('hospital_code')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- ประเภทโรงพยาบาล -->
+                    <div>
+                        <label for="hospital_type" class="block text-sm font-medium text-gray-700 mb-2">
+                            ประเภทโรงพยาบาล <span class="text-red-500">*</span>
+                        </label>
+                        <select id="hospital_type" 
+                                name="hospital_type" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('hospital_type') border-red-500 @enderror"
+                                required>
+                            <option value="">เลือกประเภทโรงพยาบาล</option>
+                            <option value="รัฐบาล" {{ old('hospital_type') == 'รัฐบาล' ? 'selected' : '' }}>รัฐบาล</option>
+                            <option value="เอกชน" {{ old('hospital_type') == 'เอกชน' ? 'selected' : '' }}>เอกชน</option>
+                            <option value="มหาวิทยาลัย" {{ old('hospital_type') == 'มหาวิทยาลัย' ? 'selected' : '' }}>มหาวิทยาลัย</option>
+                            <option value="ทหาร" {{ old('hospital_type') == 'ทหาร' ? 'selected' : '' }}>ทหาร</option>
+                        </select>
+                        @error('hospital_type')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- เขตพื้นที่ -->
+                    <div>
+                        <label for="parent_zone_id" class="block text-sm font-medium text-gray-700 mb-2">
+                            เขตพื้นที่ <span class="text-red-500">*</span>
+                        </label>
+                        <select id="parent_zone_id" 
+                                name="parent_zone_id" 
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('parent_zone_id') border-red-500 @enderror"
+                                required>
+                            <option value="">เลือกเขตพื้นที่</option>
+                            @foreach($parentZones as $zone)
+                                <option value="{{ $zone->id }}" {{ old('parent_zone_id') == $zone->id ? 'selected' : '' }}>
+                                    {{ $zone->parent_zone_name }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('parent_zone_id')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- พิกัด GPS -->
+                    <div>
+                        <label for="latitude" class="block text-sm font-medium text-gray-700 mb-2">
+                            ละติจูด
+                        </label>
+                        <input type="text" 
+                               id="latitude" 
+                               name="latitude" 
+                               value="{{ old('latitude') }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('latitude') border-red-500 @enderror"
+                               placeholder="13.7563">
+                        @error('latitude')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="longitude" class="block text-sm font-medium text-gray-700 mb-2">
+                            ลองจิจูด
+                        </label>
+                        <input type="text" 
+                               id="longitude" 
+                               name="longitude" 
+                               value="{{ old('longitude') }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('longitude') border-red-500 @enderror"
+                               placeholder="100.5018">
+                        @error('longitude')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- เวลาทำการ -->
+                    <div>
+                        <label for="time_in" class="block text-sm font-medium text-gray-700 mb-2">
+                            เวลาเปิด
+                        </label>
+                        <input type="time" 
+                               id="time_in" 
+                               name="time_in" 
+                               value="{{ old('time_in') }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('time_in') border-red-500 @enderror">
+                        @error('time_in')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label for="time_out" class="block text-sm font-medium text-gray-700 mb-2">
+                            เวลาปิด
+                        </label>
+                        <input type="time" 
+                               id="time_out" 
+                               name="time_out" 
+                               value="{{ old('time_out') }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('time_out') border-red-500 @enderror">
+                        @error('time_out')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- หมายเหตุ -->
+                    <div class="md:col-span-2">
+                        <label for="note" class="block text-sm font-medium text-gray-700 mb-2">
+                            หมายเหตุ
+                        </label>
+                        <textarea id="note" 
+                                  name="note" 
+                                  rows="3"
+                                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('note') border-red-500 @enderror"
+                                  placeholder="หมายเหตุเพิ่มเติม">{{ old('note') }}</textarea>
+                        @error('note')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+
+                <!-- Submit Buttons -->
+                <div class="flex items-center justify-end space-x-4 mt-8 pt-6 border-t border-gray-200">
+                    <a href="{{ route('hospitals.index') }}" class="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors">
+                        ยกเลิก
+                    </a>
+                    <button type="submit" class="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors">
+                        <i class="fas fa-save mr-2"></i>
+                        บันทึกข้อมูล
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+    // Form validation and submission
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.querySelector('form');
+        
+        form.addEventListener('submit', function(e) {
+            // Basic validation
+            const requiredFields = form.querySelectorAll('[required]');
+            let isValid = true;
+            
+            requiredFields.forEach(field => {
+                if (!field.value.trim()) {
+                    isValid = false;
+                    field.classList.add('border-red-500');
+                } else {
+                    field.classList.remove('border-red-500');
+                }
+            });
+            
+            if (!isValid) {
+                e.preventDefault();
+                Swal.fire({
+                    title: 'ข้อมูลไม่ครบถ้วน',
+                    text: 'กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน',
+                    icon: 'warning'
+                });
+            }
+        });
+    });
+</script>
+@endpush

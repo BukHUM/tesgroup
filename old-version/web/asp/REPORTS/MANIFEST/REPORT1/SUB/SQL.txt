@@ -1,0 +1,38 @@
+﻿select			0 as [no]
+				,b.doc_date
+				,b.ref_no
+				,format((b.id),'000000000') as doc_no
+				,format((a.tank_weight),'#,##0.00') as tank_weight
+				,format((a.waste_weight),'#,##0.00') as waste_weight
+				,format((a.tank_waste_weight),'#,##0.00') as tank_waste_weight
+				,format(b.doc_date,'dd/MM/yyyy') as doc_date1
+				,isnull(dv.full_name,'') as driver_name
+				,isnull(wk1.full_name,'') as worker1_name
+				,isnull(wk2.full_name,'') as worker2_name
+				,isnull(wk3.full_name,'') as worker3_name
+				,isnull(wk4.full_name,'') as worker4_name
+				,isnull(wk5.full_name,'') as worker5_name
+				--other
+from			(select transection_id
+				,sum(tank_weight) as tank_weight
+				,sum(waste_weight) as waste_weight
+				,sum(tank_waste_weight) as tank_waste_weight
+				from tb_transection_dtl where inactive = 0 group by transection_id) a
+left join		tb_transection b on a.transection_id = b.id
+left join		tb_user dv on b.driver_id = dv.id and dv.inactive = 0
+left join		tb_user wk1 on b.worker_id1 = wk1.id and wk1.inactive = 0
+left join		tb_user wk2 on b.worker_id2 = wk2.id and wk2.inactive = 0
+left join		tb_user wk3 on b.worker_id3 = wk3.id and wk3.inactive = 0
+left join		tb_user wk4 on b.worker_id4 = wk4.id and wk4.inactive = 0
+left join		tb_user wk5 on b.worker_id5 = wk5.id and wk5.inactive = 0
+left join		tb_hospital h on b.hospital_id = h.id and h.inactive = 0
+where			b.inactive = 0
+				--@docdate and b.doc_date >= '@FDATE' and b.doc_date <= '@TDATE'  -- 2020-08-21
+				--@docno and b.id = @docno
+				--@hosid and b.hospital_id = @hosid
+				--@facid and b.factory_id = @facid
+				--@zoneid and h.zone_id = '@zoneid'
+				--@dvid and b.driver_id = @dvid
+				--@carid and b.car_id = @carid
+				--@wkid and (b.worker_id1 = @wkid or b.worker_id2 = @wkid or b.worker_id3 = @wkid or b.worker_id4 = @wkid or b.worker_id5 = @wkid)
+order by		b.doc_date,b.id

@@ -1,0 +1,33 @@
+﻿insert into tb_transection_dtl
+		   (transection_id
+           ,seq
+           ,waste_type_id
+           ,qr_id
+           ,tank_weight
+           ,waste_weight
+           ,tank_waste_weight
+           ,qrcode
+           ,is_scan
+           ,update_by)
+		VALUES 
+		   (@transection_id
+           ,@seq
+           ,@waste_type_id
+           ,@qr_id
+           ,@tank_weight
+           ,@waste_weight
+           ,@tank_waste_weight
+           ,'@qrcode'
+           ,'@is_scan'
+           ,@update_by);
+
+declare @TNID bigint;
+select @TNID = id from tb_transection_dtl where inactive = 0 and transection_id = @transection_id and seq = @seq;
+
+update tb_transection_manual set tn_dtl_id = @TNID where id = @MNID;
+
+
+--@tb_tank_no_scan_to_hos
+
+--@tb_tank_no_scan_to_car
+

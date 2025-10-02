@@ -1,0 +1,20 @@
+﻿select				a.*
+					,case when isnull(a.dt_group,'def') = 'def' then 'ค่าเริ่มต้น'
+					 when isnull(a.dt_group,'def') = 'fac' then 'ศูนย์กำจัดมูลฝอย'
+					 when isnull(a.dt_group,'def') = 'hos' then 'โรงพยาบาล'
+					 when isnull(a.dt_group,'def') = 'car' then 'รถเก็บขน' else '-' end as group_type
+					,case when isnull(a.dt_group,'def') = 'def' then 'ค่าเริ่มต้น'
+					 when isnull(a.dt_group,'def') = 'fac' then f.full_name
+					 when isnull(a.dt_group,'def') = 'hos' then h.hospital_name
+					 when isnull(a.dt_group,'def') = 'car' then cr.car_no else '-' end as name
+					,format(a.update_at,'dd/MM/yyyy hh:mm') as last_date
+					,q.onsite
+					,q.tank_weight
+from				tb_tank_no_scan a
+left join			tb_tank_qrcde q on q.inactive = 0 and a.qr_id = q.id
+left join			tb_factory f on f.inactive = 0 and a.group_id = f.id
+left join			tb_hospital h on h.inactive = 0 and a.group_id = h.id
+left join			tb_car cr on cr.inactive = 0 and a.group_id = cr.id
+where				a.inactive = 0 
+					and a.qr_id = @QR_ID
+order by			a.id desc

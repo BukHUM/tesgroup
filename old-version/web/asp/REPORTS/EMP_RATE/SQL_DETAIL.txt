@@ -1,0 +1,120 @@
+﻿
+--////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+select				a.doc_date
+					,a.doc_date1
+					,a.tn_id
+					,a.hospital_id
+					,a.ref_no
+					,a.seq
+					,a.dt_group
+					,a.emp_id
+					,a.waste_weight
+					,ISNULL(a.waste_weight_pre_rate,0) as waste_weight_pre_rate
+					,ISNULL(a.driver_rate,0) as driver_rate
+					,ISNULL(a.worker_rate,0) as worker_rate
+					,a.do_driver
+					,a.do_worker
+					,a.order_driver
+					,a.order_worker
+
+					,IIF(a.dt_group='driver',
+					 IIF(a.waste_weight=0,0,CONVERT(DECIMAL(10,2),CASE WHEN a.do_worker = 1 AND a.do_worker < a.order_worker THEN a.worker_rate/2 ELSE IIF(a.do_driver=0,0,a.driver_rate) END) )
+					,IIF(a.waste_weight=0,0,CONVERT(DECIMAL(10,2),
+						CASE WHEN a.do_worker < a.order_worker THEN (((a.order_worker-a.do_worker)*a.worker_rate)/a.do_worker) + a.worker_rate ELSE IIF(a.do_worker=0,0,a.worker_rate) END +
+						CASE WHEN a.do_driver = 0 THEN a.driver_rate / a.do_worker ELSE 0 END )
+					)) as rate
+
+					,ISNULL(a.waste_weight/a.waste_weight_pre_rate,0) as weight_amnt
+
+					,ISNULL(CONVERT(DECIMAL(10,2), IIF(a.dt_group='driver',
+						IIF(a.waste_weight=0,0,CONVERT(DECIMAL(10,2),CASE WHEN a.do_worker = 1 AND a.do_worker < a.order_worker THEN a.worker_rate/2 ELSE IIF(a.do_driver=0,0,a.driver_rate) END) )
+						,IIF(a.waste_weight=0,0,CONVERT(DECIMAL(10,2),
+							CASE WHEN a.do_worker < a.order_worker THEN (((a.order_worker-a.do_worker)*a.worker_rate)/a.do_worker) + a.worker_rate ELSE IIF(a.do_worker=0,0,a.worker_rate) END +
+							CASE WHEN a.do_driver = 0 THEN a.driver_rate / a.do_worker ELSE 0 END )
+						)) * a.waste_weight/a.waste_weight_pre_rate
+					),0) as amnt
+					--col_zone
+from (
+select				a.doc_date
+					,format(a.doc_date,'dd/MM/yyyy') as doc_date1
+					,format(a.id,'000000000') as tn_id
+					,a.hospital_id
+					,a.ref_no
+					,a.seq
+					,a.dt_group
+					,a.emp_id
+					--,dtl.waste_weight
+					,IIF(CASE 
+						WHEN a.emp_id = em0.qr_id THEN 0
+						WHEN a.emp_id = em1.qr_id THEN 0
+						WHEN a.emp_id = em2.qr_id THEN 0
+						WHEN a.emp_id = em3.qr_id THEN 0
+						WHEN a.emp_id = em4.qr_id THEN 0
+						WHEN a.emp_id = em5.qr_id THEN 0
+						ELSE 1 
+					 END = 1 , 0 , dtl.waste_weight) as waste_weight
+					,(select top 1 waste_weight from tb_employment_rate where inactive = 0 and zone_id = h.zone_id and start_at <= a.doc_date order by start_at desc) as waste_weight_pre_rate
+					,(select top 1 driver_rate from tb_employment_rate where inactive = 0 and zone_id = h.zone_id and start_at <= a.doc_date order by start_at desc) as driver_rate
+					,(select top 1 worker_rate from tb_employment_rate where inactive = 0 and zone_id = h.zone_id and start_at <= a.doc_date order by start_at desc) as worker_rate
+					
+					,IIF(ISNULL(em0.qr_id,0)=0,0,1) as do_driver
+					,(IIF(ISNULL(em1.qr_id,0)=0,0,1) +
+					  IIF(ISNULL(em2.qr_id,0)=0,0,1) + 
+					  IIF(ISNULL(em3.qr_id,0)=0,0,1) + 
+					  IIF(ISNULL(em4.qr_id,0)=0,0,1) + 
+					  IIF(ISNULL(em5.qr_id,0)=0,0,1)
+					  ) as do_worker
+
+
+					 ,IIF(ISNULL(a.driver_id,0)=0,0,1) as order_driver
+					 ,IIF(ISNULL(a.worker_id1,0)=0,0,1) +
+					  IIF(ISNULL(a.worker_id2,0)=0,0,1) +
+					  IIF(ISNULL(a.worker_id3,0)=0,0,1) +
+					  IIF(ISNULL(a.worker_id4,0)=0,0,1) +
+					  IIF(ISNULL(a.worker_id5,0)=0,0,1) as order_worker
+from (
+
+--////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+select				a.*,'driver' as dt_group,a.driver_id as emp_id,0 as seq
+from				tb_transection a where a.inactive = 0 and ISNULL(a.driver_id,'') <> '' and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+union all
+select				a.*,'worker' as dt_group,a.worker_id1 as emp_id,1 as seq
+from				tb_transection a where a.inactive = 0 and ISNULL(a.worker_id1,'') <> '' and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+union all
+select				a.*,'worker' as dt_group,a.worker_id2 as emp_id,2 as seq
+from				tb_transection a where a.inactive = 0 and ISNULL(a.worker_id2,'') <> '' and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+union all
+select				a.*,'worker' as dt_group,a.worker_id3 as emp_id,3 as seq
+from				tb_transection a where a.inactive = 0 and ISNULL(a.worker_id3,'') <> '' and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+union all
+select				a.*,'worker' as dt_group,a.worker_id4 as emp_id,4 as seq
+from				tb_transection a where a.inactive = 0 and ISNULL(a.worker_id4,'') <> '' and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+union all
+select				a.*,'worker' as dt_group,a.worker_id5 as emp_id,5 as seq
+from				tb_transection a where a.inactive = 0 and ISNULL(a.worker_id5,'') <> '' and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+--order by			doc_date,id,dt_group
+--////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+) a
+left join			tb_hospital h on h.inactive = 0 and h.id = a.hospital_id
+left join			tb_transection_emp em0 on em0.inactive = 0 and a.id = em0.tn_id and a.driver_id = em0.qr_id and em0.dt_group = 'driver'
+left join			tb_transection_emp em1 on em1.inactive = 0 and a.id = em1.tn_id and a.worker_id1 = em1.qr_id and em1.dt_group = 'worker'
+left join			tb_transection_emp em2 on em2.inactive = 0 and a.id = em2.tn_id and a.worker_id2 = em2.qr_id and em2.dt_group = 'worker'
+left join			tb_transection_emp em3 on em3.inactive = 0 and a.id = em3.tn_id and a.worker_id3 = em3.qr_id and em3.dt_group = 'worker'
+left join			tb_transection_emp em4 on em4.inactive = 0 and a.id = em4.tn_id and a.worker_id4 = em4.qr_id and em4.dt_group = 'worker'
+left join			tb_transection_emp em5 on em5.inactive = 0 and a.id = em5.tn_id and a.worker_id5 = em5.qr_id and em5.dt_group = 'worker'
+left join			(select transection_id,sum(waste_weight) as waste_weight from tb_transection_dtl where inactive = 0 group by transection_id) dtl on dtl.transection_id = a.id
+
+--order by			a.doc_date,a.id,a.seq
+
+) a
+
+--join_zone
+
+--whereEMP				a.emp_id = @EMP_ID
+
+--whereZONE
+
+--order by			a.doc_date,a.tn_id,a.seq
+--////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+

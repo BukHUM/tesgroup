@@ -1,0 +1,235 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Transaction extends Model
+{
+    protected $table = 'tb_transaction';
+    
+    protected $fillable = [
+        'inactive',
+        'doc_date',
+        'ref_no',
+        'hospital_id',
+        'factory_id',
+        'driver_id',
+        'worker_id1',
+        'worker_id2',
+        'worker_id3',
+        'worker_id4',
+        'worker_id5',
+        'car_id',
+        'waste_type_id',
+        'tank_ids',
+        'note',
+        'ref_transaction_id',
+        'created_by',
+        'request_edit_by',
+        'approve_edit_by',
+        'edit_by',
+        'new_transaction_id',
+        'time_in',
+        'time_out',
+        'tankcar',
+        'qty',
+        'plan_id',
+        'plan_group',
+        'contract_id',
+        'tn_contract_id',
+        'update_by',
+    ];
+
+    protected $casts = [
+        'inactive' => 'integer',
+        'doc_date' => 'date',
+        'hospital_id' => 'integer',
+        'factory_id' => 'integer',
+        'driver_id' => 'integer',
+        'worker_id1' => 'integer',
+        'worker_id2' => 'integer',
+        'worker_id3' => 'integer',
+        'worker_id4' => 'integer',
+        'worker_id5' => 'integer',
+        'car_id' => 'integer',
+        'waste_type_id' => 'integer',
+        'ref_transaction_id' => 'integer',
+        'created_by' => 'integer',
+        'request_edit_by' => 'integer',
+        'approve_edit_by' => 'integer',
+        'edit_by' => 'integer',
+        'new_transaction_id' => 'integer',
+        'qty' => 'integer',
+        'plan_id' => 'integer',
+        'contract_id' => 'integer',
+        'tn_contract_id' => 'integer',
+        'update_by' => 'integer',
+    ];
+
+    // Relationships
+    public function hospital()
+    {
+        return $this->belongsTo(Hospital::class, 'hospital_id');
+    }
+
+    public function factory()
+    {
+        return $this->belongsTo(Factory::class, 'factory_id');
+    }
+
+    public function wasteType()
+    {
+        return $this->belongsTo(WasteType::class, 'waste_type_id');
+    }
+
+    public function car()
+    {
+        return $this->belongsTo(Car::class, 'car_id');
+    }
+
+    public function driver()
+    {
+        return $this->belongsTo(User::class, 'driver_id');
+    }
+
+    public function worker1()
+    {
+        return $this->belongsTo(User::class, 'worker_id1');
+    }
+
+    public function worker2()
+    {
+        return $this->belongsTo(User::class, 'worker_id2');
+    }
+
+    public function worker3()
+    {
+        return $this->belongsTo(User::class, 'worker_id3');
+    }
+
+    public function worker4()
+    {
+        return $this->belongsTo(User::class, 'worker_id4');
+    }
+
+    public function worker5()
+    {
+        return $this->belongsTo(User::class, 'worker_id5');
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function updater()
+    {
+        return $this->belongsTo(User::class, 'update_by');
+    }
+
+    public function details()
+    {
+        return $this->hasMany(TransactionDtl::class, 'transaction_id');
+    }
+
+    public function signatures()
+    {
+        return $this->hasMany(\App\Models\TransactionSign::class, 'transaction_id');
+    }
+
+    // Scopes
+    public function scopeActive($query)
+    {
+        return $query->where('inactive', 0);
+    }
+
+    public function scopePending($query)
+    {
+        return $query->where('inactive', 0)->whereNull('time_out');
+    }
+
+    public function scopeInProgress($query)
+    {
+        return $query->where('inactive', 0)->whereNotNull('time_in')->whereNull('time_out');
+    }
+
+    public function scopeCompleted($query)
+    {
+        return $query->where('inactive', 0)->whereNotNull('time_out');
+    }
+
+    public function scopeCancelled($query)
+    {
+        return $query->where('inactive', 1);
+    }
+
+    public function scopeByStatus($query, $status)
+    {
+        switch ($status) {
+            case 'pending':
+                return $query->where('inactive', 0)->whereNull('time_out');
+            case 'in_progress':
+                return $query->where('inactive', 0)->whereNotNull('time_in')->whereNull('time_out');
+            case 'completed':
+                return $query->where('inactive', 0)->whereNotNull('time_out');
+            case 'cancelled':
+                return $query->where('inactive', 1);
+            default:
+                return $query;
+        }
+    }
+
+    public function scopeByDateRange($query, $startDate, $endDate)
+    {
+        return $query->whereBetween('doc_date', [$startDate, $endDate]);
+    }
+
+    public function scopeByHospital($query, $hospitalId)
+    {
+        return $query->where('hospital_id', $hospitalId);
+    }
+
+    public function scopeByFactory($query, $factoryId)
+    {
+        return $query->where('factory_id', $factoryId);
+    }
+
+    public function scopeByWasteType($query, $wasteTypeId)
+    {
+        return $query->where('waste_type_id', $wasteTypeId);
+    }
+
+    public function scopeByDriver($query, $driverId)
+    {
+        return $query->where('driver_id', $driverId);
+    }
+
+    public function scopeByCar($query, $carId)
+    {
+        return $query->where('car_id', $carId);
+    }
+
+    public function scopeRecent($query, $days = 30)
+    {
+        return $query->where('doc_date', '>=', now()->subDays($days)->toDateString());
+    }
+
+    public function scopeWithDetails($query)
+    {
+        return $query->with(['details' => function($q) {
+            $q->where('inactive', 0)->whereNull('delete_at');
+        }]);
+    }
+
+    public function scopeWithRelations($query)
+    {
+        return $query->with([
+            'hospital:id,hospital_name',
+            'factory:id,full_name',
+            'wasteType:id,waste_name',
+            'driver:id,full_name',
+            'car:id,car_no'
+        ]);
+    }
+}

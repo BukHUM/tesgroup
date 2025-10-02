@@ -1,0 +1,31 @@
+﻿select			top 1000
+				0 as no
+				,a.id as doc_no
+				,a.doc_date
+				,a.ref_no
+				,FORMAT(isnull(b.tank_weight,0),'#,##0.00') as tank_weight
+				,FORMAT(isnull(b.waste_weight,0),'#,##0.00') as waste_weight
+				,FORMAT(isnull(b.tank_waste_weight,0),'#,##0.00') as tank_waste_weight
+				,t.waste_name
+				,t.waste_name + ' (' + FORMAT(a.id,'000000000') + ')' as note
+				,FORMAT(a.doc_date,'dd/MM/yyyy') as doc_date1
+				,h.hospital_name
+from			tb_transection a
+left join		(select aa.transection_id
+						,sum(aa.tank_weight) as tank_weight
+						,sum(aa.waste_weight) as waste_weight
+						,sum(aa.tank_waste_weight) as tank_waste_weight 
+						from tb_transection_dtl aa where aa.inactive = 0 
+						group by aa.transection_id)
+				b on a.id = b.transection_id
+left join		tb_waste_type t on a.waste_type_id = t.id and t.inactive = 0
+left join		tb_hospital h on a.hospital_id = h.id and h.inactive = 0
+where			a.inactive = 0
+				--@docdate and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'  -- 2020-08-21
+				--@docno and a.id = @docno
+				--@hosid and a.hospital_id = @hosid
+				--@facid and a.factory_id = @facid
+				--@zoneid and h.zone_id = '@zoneid'
+				--@dvid and a.driver_id = @dvid
+				--@wkid and (a.worker_id1 = @wkid or a.worker_id2 = @wkid or a.worker_id3 = @wkid or a.worker_id4 = @wkid or a.worker_id5 = @wkid)
+order by		a.doc_date, a.id

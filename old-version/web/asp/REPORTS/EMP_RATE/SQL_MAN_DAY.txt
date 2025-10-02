@@ -1,0 +1,62 @@
+﻿select				a.emp_id
+					,count(a.total_day) as total_day
+					,sum(IIF(a.man_order=0,0,1)) as man_day
+					,sum(a.total_order) as total_order
+					,sum(a.man_order) as man_order
+from (
+--////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+select				a.driver_id as emp_id,(FORMAT(a.doc_date,'dd/MM/yyyy')) as total_day,count(a.id) as total_order,sum(ISNULL(e.emp,0)) as man_order
+from				tb_transection a
+left join			(select distinct tn_id,qr_id,1 as emp from tb_transection_emp where inactive = 0 and dt_group = 'driver') e on e.tn_id = a.id 
+					and e.qr_id = a.driver_id
+where				a.inactive = 0 and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+					and ISNULL(a.driver_id,'') <> ''
+group by			a.driver_id ,FORMAT(a.doc_date,'dd/MM/yyyy')
+
+union all
+select				a.worker_id1 as emp_id,(FORMAT(a.doc_date,'dd/MM/yyyy')) as total_day,count(a.id) as total_order,sum(ISNULL(e.emp,0)) as man_order
+from				tb_transection a
+left join			(select distinct tn_id,qr_id,1 as emp from tb_transection_emp where inactive = 0 and dt_group = 'worker') e on e.tn_id = a.id
+					and e.qr_id = a.worker_id1
+where				a.inactive = 0 and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+					and ISNULL(a.worker_id1,'') <> ''
+group by			a.worker_id1 ,FORMAT(a.doc_date,'dd/MM/yyyy')
+
+union all
+select				a.worker_id2 as emp_id,(FORMAT(a.doc_date,'dd/MM/yyyy')) as total_day,count(a.id) as total_order,sum(ISNULL(e.emp,0)) as man_order
+from				tb_transection a
+left join			(select distinct tn_id,qr_id,1 as emp from tb_transection_emp where inactive = 0 and dt_group = 'worker') e on e.tn_id = a.id
+					and e.qr_id = a.worker_id2
+where				a.inactive = 0 and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+					and ISNULL(a.worker_id2,'') <> ''
+group by			a.worker_id2 ,FORMAT(a.doc_date,'dd/MM/yyyy')
+
+union all
+select				a.worker_id3 as emp_id,(FORMAT(a.doc_date,'dd/MM/yyyy')) as total_day,count(a.id) as total_order,sum(ISNULL(e.emp,0)) as man_order
+from				tb_transection a
+left join			(select distinct tn_id,qr_id,1 as emp from tb_transection_emp where inactive = 0 and dt_group = 'worker') e on e.tn_id = a.id
+					and e.qr_id = a.worker_id3
+where				a.inactive = 0 and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+					and ISNULL(a.worker_id3,'') <> ''
+group by			a.worker_id3 ,FORMAT(a.doc_date,'dd/MM/yyyy')
+
+union all
+select				a.worker_id4 as emp_id,(FORMAT(a.doc_date,'dd/MM/yyyy')) as total_day,count(a.id) as total_order,sum(ISNULL(e.emp,0)) as man_order
+from				tb_transection a
+left join			(select distinct tn_id,qr_id,1 as emp from tb_transection_emp where inactive = 0 and dt_group = 'worker') e on e.tn_id = a.id
+					and e.qr_id = a.worker_id4
+where				a.inactive = 0 and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+					and ISNULL(a.worker_id4,'') <> ''
+group by			a.worker_id4 ,FORMAT(a.doc_date,'dd/MM/yyyy')
+
+union all
+select				a.worker_id5 as emp_id,(FORMAT(a.doc_date,'dd/MM/yyyy')) as total_day,count(a.id) as total_order,sum(ISNULL(e.emp,0)) as man_order
+from				tb_transection a
+left join			(select distinct tn_id,qr_id,1 as emp from tb_transection_emp where inactive = 0 and dt_group = 'worker') e on e.tn_id = a.id
+					and e.qr_id = a.worker_id5
+where				a.inactive = 0 and a.doc_date >= '@FDATE' and a.doc_date <= '@TDATE'
+					and ISNULL(a.worker_id5,'') <> ''
+group by			a.worker_id5 ,FORMAT(a.doc_date,'dd/MM/yyyy')
+--////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+) a
+group by			a.emp_id

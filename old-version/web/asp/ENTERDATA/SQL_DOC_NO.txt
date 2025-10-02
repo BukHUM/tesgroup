@@ -1,0 +1,8 @@
+﻿
+SELECT			a.id as tn_id
+FROM			tb_transection a
+where			a.id not in (select distinct transection_id from tb_transection_dtl where inactive = 0)
+				and a.inactive = 0
+				and a.hospital_id = @HOSID
+				and a.driver_id = @DRVID
+

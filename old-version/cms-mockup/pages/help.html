@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ช่วยเหลือ - TES Group</title>
+    <link rel="stylesheet" href="../assets/css/tailwind.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* ===== SIDEBAR TRANSITIONS ===== */
+        .sidebar-transition {
+            transition: all 0.3s ease-in-out;
+        }
+        .sidebar-collapsed {
+            width: 4rem;
+        }
+        .sidebar-expanded {
+            width: 16rem;
+        }
+        .main-content-transition {
+            transition: margin-left 0.3s ease-in-out;
+        }
+
+        /* ===== SIDEBAR NAVIGATION ===== */
+        .nav-item-collapsed {
+            position: relative;
+            justify-content: center !important;
+            padding: 0.75rem !important;
+        }
+        .nav-item-collapsed i {
+            margin-right: 0 !important;
+        }
+
+        /* ===== TOOLTIP STYLES ===== */
+        .sidebar-collapsed .nav-item-collapsed::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            left: 100%;
+            top: 50%;
+            transform: translateY(-50%);
+            margin-left: 0.75rem;
+            background-color: #1f2937;
+            color: white;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.375rem;
+            font-size: 0.875rem;
+            white-space: nowrap;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.2s ease-in-out;
+            z-index: 50;
+            pointer-events: none;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .sidebar-collapsed .nav-item-collapsed::before {
+            content: '';
+            position: absolute;
+            left: 100%;
+            top: 50%;
+            transform: translateY(-50%);
+            margin-left: 0.5rem;
+            border: 5px solid transparent;
+            border-right-color: #1f2937;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.2s ease-in-out;
+            z-index: 50;
+        }
+        .sidebar-collapsed .nav-item-collapsed:hover::after,
+        .sidebar-collapsed .nav-item-collapsed:hover::before {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        /* ===== MOBILE RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            #sidebarToggle {
+                display: none !important;
+            }
+            #sidebar {
+                width: 4rem !important;
+            }
+            #mainContent {
+                margin-left: 4rem !important;
+            }
+            .sidebar-text {
+                display: none !important;
+            }
+            nav a {
+                color: #374151 !important;
+                justify-content: center !important;
+                padding: 0.75rem !important;
+            }
+            nav a.bg-primary-600 {
+                color: white !important;
+            }
+            nav a.bg-primary-600 .sidebar-text {
+                color: white !important;
+            }
+            .sidebar-collapsed .nav-item-collapsed::after,
+            .sidebar-collapsed .nav-item-collapsed::before {
+                opacity: 0 !important;
+                visibility: hidden !important;
+            }
+            .sidebar-collapsed .nav-item-collapsed:hover::after,
+            .sidebar-collapsed .nav-item-collapsed:hover::before {
+                opacity: 1 !important;
+                visibility: visible !important;
+            }
+        }
+
+        /* ===== SIDEBAR TEXT COLORS ===== */
+        .sidebar-text {
+            color: #374151 !important;
+        }
+        #sidebar * {
+            color: #374151 !important;
+        }
+        #sidebar i {
+            color: inherit !important;
+        }
+        #sidebar nav a.bg-primary-600 {
+            color: white !important;
+        }
+        #sidebar nav a.bg-primary-600 .sidebar-text {
+            color: white !important;
+        }
+
+        /* ===== ICON COLORS ===== */
+        #sidebar nav a i.text-blue-600 { color: #2563eb !important; }
+        #sidebar nav a i.text-green-600 { color: #059669 !important; }
+        #sidebar nav a i.text-orange-600 { color: #ea580c !important; }
+        #sidebar nav a i.text-red-600 { color: #dc2626 !important; }
+        #sidebar nav a i.text-purple-600 { color: #9333ea !important; }
+        #sidebar nav a i.text-indigo-600 { color: #4f46e5 !important; }
+        #sidebar nav a i.text-teal-600 { color: #0d9488 !important; }
+        #sidebar nav a i.text-gray-600 { color: #4b5563 !important; }
+        #sidebar nav a i.text-white { color: white !important; }
+
+    </style>
+</head>
+<body class="font-prompt bg-gray-50">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-gray-200 fixed top-0 left-0 right-0 z-40">
+        <div class="flex items-center justify-between px-4 py-3">
+            <div class="flex items-center space-x-4">
+                <button id="sidebarToggle" class="p-2 rounded-lg hover:bg-gray-100 transition-colors">
+                    <i class="fas fa-bars text-gray-600"></i>
+                </button>
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-recycle text-blue-600 text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-semibold text-gray-900">TES Group</h1>
+                        <p class="text-sm text-gray-500">ศูนย์ช่วยเหลือ</p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="hidden md:block relative">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <i class="fas fa-search text-gray-400"></i>
+                    </div>
+                    <input type="text" placeholder="ค้นหาคำช่วยเหลือ..." 
+                           class="w-64 pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent">
+                </div>
+                <div class="relative">
+                    <button class="p-2 rounded-lg hover:bg-gray-100 transition-colors relative">
+                        <i class="fas fa-bell text-yellow-600"></i>
+                        <span class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">3</span>
+                    </button>
+                </div>
+                <div class="relative">
+                    <button id="userMenuToggle" class="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-100 transition-colors">
+                        <img src="https://placehold.co/32x32/6366f1/ffffff?text=U" alt="User" class="w-8 h-8 rounded-full">
+                        <div class="hidden md:block text-left">
+                            <p class="text-sm font-medium text-gray-900" id="currentUser">ผู้ดูแลระบบ</p>
+                            <p class="text-xs text-gray-500">admin@tesgroup.com</p>
+                        </div>
+                        <i class="fas fa-chevron-down text-gray-400"></i>
+                    </button>
+                    
+                    <!-- User Dropdown Menu -->
+                    <div id="userMenu" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1">
+                        <a href="#" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                            <i class="fas fa-user mr-3 text-blue-600"></i>
+                            โปรไฟล์
+                        </a>
+                        <a href="#" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                            <i class="fas fa-cog mr-3 text-gray-600"></i>
+                            ตั้งค่า
+                        </a>
+                        <hr class="my-1">
+                        <a href="#" id="logoutBtn" class="flex items-center px-4 py-2 text-sm text-red-600 hover:bg-red-50">
+                            <i class="fas fa-sign-out-alt mr-3 text-red-600"></i>
+                            ออกจากระบบ
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar-transition sidebar-expanded fixed left-0 top-16 h-screen bg-white shadow-lg border-r border-gray-200 z-30">
+        <div class="h-full flex flex-col">
+            <!-- Navigation Menu -->
+            <nav class="flex-1 px-4 py-6 space-y-2">
+                <!-- Dashboard -->
+                <a href="dashboard.html" class="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg" data-tooltip="แดชบอร์ด">
+                    <i class="fas fa-tachometer-alt mr-3 text-gray-600"></i>
+                    <span class="sidebar-text">แดชบอร์ด</span>
+                </a>
+
+                <!-- User Management -->
+                <a href="users.html" class="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg" data-tooltip="จัดการผู้ใช้">
+                    <i class="fas fa-users mr-3 text-blue-600"></i>
+                    <span class="sidebar-text">จัดการผู้ใช้</span>
+                </a>
+
+                <!-- Hospital Management -->
+                <a href="hospitals.html" class="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg" data-tooltip="โรงพยาบาล">
+                    <i class="fas fa-hospital mr-3 text-green-600"></i>
+                    <span class="sidebar-text">โรงพยาบาล</span>
+                </a>
+
+                <!-- Factory Management -->
+                <a href="factories.html" class="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg" data-tooltip="โรงกำจัดมูลฝอย">
+                    <i class="fas fa-industry mr-3 text-orange-600"></i>
+                    <span class="sidebar-text">โรงกำจัดมูลฝอย</span>
+                </a>
+
+                <!-- Waste Type Management -->
+                <a href="waste-types.html" class="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg" data-tooltip="ประเภทมูลฝอย">
+                    <i class="fas fa-trash mr-3 text-red-600"></i>
+                    <span class="sidebar-text">ประเภทมูลฝอย</span>
+                </a>
+
+                <!-- Transaction Management -->
+                <a href="transactions.html" class="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg" data-tooltip="บันทึกรายการ">
+                    <i class="fas fa-clipboard-list mr-3 text-purple-600"></i>
+                    <span class="sidebar-text">บันทึกรายการ</span>
+                </a>
+
+                <!-- QR Code Management -->
+                <a href="qr-codes.html" class="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg" data-tooltip="QR Code">
+                    <i class="fas fa-qrcode mr-3 text-indigo-600"></i>
+                    <span class="sidebar-text">QR Code</span>
+                </a>
+
+                <!-- Reports -->
+                <a href="reports.html" class="flex items-center px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 rounded-lg" data-tooltip="รายงาน">
+                    <i class="fas fa-chart-bar mr-3 text-teal-600"></i>
+                    <span class="sidebar-text">รายงาน</span>
+                </a>
+
+                <!-- Help -->
+                <a href="help.html" class="flex items-center px-3 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg" data-tooltip="ช่วยเหลือ">
+                    <i class="fas fa-question-circle mr-3 text-white"></i>
+                    <span class="sidebar-text">ช่วยเหลือ</span>
+                </a>
+            </nav>
+
+            <!-- Sidebar Footer -->
+            <div class="p-4 border-t border-gray-200">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-primary-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-info-circle text-primary-600"></i>
+                    </div>
+                    <div class="sidebar-text">
+                        <p class="text-xs text-gray-500">เวอร์ชัน 1.0.0</p>
+                        <p class="text-xs text-gray-400">© 2024 TES Group</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main id="mainContent" class="main-content-transition ml-64 pt-16 min-h-screen">
+        <div class="p-6">
+            <!-- Page Header -->
+            <div class="mb-8">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-900 mb-2">ศูนย์ช่วยเหลือ</h2>
+                        <p class="text-gray-600">คู่มือการใช้งานและคำตอบสำหรับคำถามที่พบบ่อย</p>
+                    </div>
+                    <div class="flex space-x-3">
+                        <button class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">
+                            <i class="fas fa-phone mr-2"></i>
+                            ติดต่อฝ่ายสนับสนุน
+                        </button>
+                        <button class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                            <i class="fas fa-download mr-2"></i>
+                            ดาวน์โหลดคู่มือ
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Help Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                <!-- Getting Started -->
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-play-circle text-blue-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="text-lg font-semibold text-gray-900">เริ่มต้นใช้งาน</h3>
+                            <p class="text-sm text-gray-500">คู่มือสำหรับผู้ใช้ใหม่</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <a href="#getting-started" class="block text-sm text-blue-600 hover:text-blue-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            การเข้าสู่ระบบครั้งแรก
+                        </a>
+                        <a href="#dashboard-overview" class="block text-sm text-blue-600 hover:text-blue-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            ภาพรวมแดชบอร์ด
+                        </a>
+                        <a href="#basic-navigation" class="block text-sm text-blue-600 hover:text-blue-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            การนำทางพื้นฐาน
+                        </a>
+                    </div>
+                </div>
+
+                <!-- User Management -->
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-users text-green-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="text-lg font-semibold text-gray-900">จัดการผู้ใช้</h3>
+                            <p class="text-sm text-gray-500">การเพิ่มและจัดการผู้ใช้</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <a href="#add-user" class="block text-sm text-green-600 hover:text-green-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            เพิ่มผู้ใช้ใหม่
+                        </a>
+                        <a href="#edit-user" class="block text-sm text-green-600 hover:text-green-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            แก้ไขข้อมูลผู้ใช้
+                        </a>
+                        <a href="#user-roles" class="block text-sm text-green-600 hover:text-green-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            การกำหนดสิทธิ์
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Hospital Management -->
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-hospital text-orange-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="text-lg font-semibold text-gray-900">จัดการโรงพยาบาล</h3>
+                            <p class="text-sm text-gray-500">การเพิ่มและจัดการโรงพยาบาล</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <a href="#add-hospital" class="block text-sm text-orange-600 hover:text-orange-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            เพิ่มโรงพยาบาลใหม่
+                        </a>
+                        <a href="#hospital-status" class="block text-sm text-orange-600 hover:text-orange-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            จัดการสถานะโรงพยาบาล
+                        </a>
+                        <a href="#hospital-contacts" class="block text-sm text-orange-600 hover:text-orange-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            จัดการข้อมูลติดต่อ
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Factory Management -->
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-industry text-red-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="text-lg font-semibold text-gray-900">จัดการโรงกำจัดมูลฝอย</h3>
+                            <p class="text-sm text-gray-500">การจัดการโรงกำจัดมูลฝอย</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <a href="#add-factory" class="block text-sm text-red-600 hover:text-red-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            เพิ่มโรงกำจัดมูลฝอย
+                        </a>
+                        <a href="#factory-capacity" class="block text-sm text-red-600 hover:text-red-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            จัดการความจุโรงงาน
+                        </a>
+                        <a href="#factory-status" class="block text-sm text-red-600 hover:text-red-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            ติดตามสถานะโรงงาน
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Transaction Management -->
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-clipboard-list text-purple-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="text-lg font-semibold text-gray-900">บันทึกรายการ</h3>
+                            <p class="text-sm text-gray-500">การบันทึกและจัดการรายการขยะ</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <a href="#add-transaction" class="block text-sm text-purple-600 hover:text-purple-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            เพิ่มรายการขยะใหม่
+                        </a>
+                        <a href="#track-transaction" class="block text-sm text-purple-600 hover:text-purple-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            ติดตามสถานะการขนส่ง
+                        </a>
+                        <a href="#transaction-history" class="block text-sm text-purple-600 hover:text-purple-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            ดูประวัติรายการ
+                        </a>
+                    </div>
+                </div>
+
+                <!-- QR Code Management -->
+                <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-qrcode text-indigo-600 text-xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <h3 class="text-lg font-semibold text-gray-900">QR Code</h3>
+                            <p class="text-sm text-gray-500">การสร้างและจัดการ QR Code</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <a href="#create-qr" class="block text-sm text-indigo-600 hover:text-indigo-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            สร้าง QR Code ใหม่
+                        </a>
+                        <a href="#print-qr" class="block text-sm text-indigo-600 hover:text-indigo-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            พิมพ์ QR Code
+                        </a>
+                        <a href="#qr-tracking" class="block text-sm text-indigo-600 hover:text-indigo-800">
+                            <i class="fas fa-arrow-right mr-2"></i>
+                            ติดตาม QR Code
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FAQ Section -->
+            <div class="mb-8">
+                <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900">คำถามที่พบบ่อย (FAQ)</h3>
+                        <p class="text-sm text-gray-500">คำตอบสำหรับคำถามที่พบบ่อยในการใช้งานระบบ</p>
+                    </div>
+                    <div class="p-6">
+                        <div class="space-y-4">
+                            <!-- FAQ Item 1 -->
+                            <div class="border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                                <button class="faq-question w-full px-4 py-3 text-left flex justify-between items-center">
+                                    <span class="font-medium text-gray-900">วิธีการเข้าสู่ระบบครั้งแรก?</span>
+                                    <i class="fas fa-chevron-down text-gray-400 transition-transform"></i>
+                                </button>
+                                <div class="faq-answer px-4 pb-3 max-h-0 overflow-hidden transition-all duration-300">
+                                    <p class="text-sm text-gray-600">
+                                        1. เปิดเว็บไซต์และคลิก "เข้าสู่ระบบ"<br>
+                                        2. กรอกชื่อผู้ใช้และรหัสผ่านที่ได้รับจากผู้ดูแลระบบ<br>
+                                        3. คลิก "เข้าสู่ระบบ" เพื่อเข้าสู่หน้าหลัก
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- FAQ Item 2 -->
+                            <div class="border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                                <button class="faq-question w-full px-4 py-3 text-left flex justify-between items-center">
+                                    <span class="font-medium text-gray-900">วิธีการเพิ่มโรงพยาบาลใหม่?</span>
+                                    <i class="fas fa-chevron-down text-gray-400 transition-transform"></i>
+                                </button>
+                                <div class="faq-answer px-4 pb-3 max-h-0 overflow-hidden transition-all duration-300">
+                                    <p class="text-sm text-gray-600">
+                                        1. ไปที่เมนู "โรงพยาบาล"<br>
+                                        2. คลิกปุ่ม "เพิ่มโรงพยาบาลใหม่"<br>
+                                        3. กรอกข้อมูลโรงพยาบาลให้ครบถ้วน<br>
+                                        4. คลิก "บันทึก" เพื่อเพิ่มโรงพยาบาล
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- FAQ Item 3 -->
+                            <div class="border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                                <button class="faq-question w-full px-4 py-3 text-left flex justify-between items-center">
+                                    <span class="font-medium text-gray-900">วิธีการสร้าง QR Code สำหรับถังขยะ?</span>
+                                    <i class="fas fa-chevron-down text-gray-400 transition-transform"></i>
+                                </button>
+                                <div class="faq-answer px-4 pb-3 max-h-0 overflow-hidden transition-all duration-300">
+                                    <p class="text-sm text-gray-600">
+                                        1. ไปที่เมนู "QR Code"<br>
+                                        2. คลิก "สร้าง QR Code ใหม่"<br>
+                                        3. เลือกประเภทถังขยะและโรงพยาบาล<br>
+                                        4. คลิก "สร้าง" และพิมพ์ QR Code
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- FAQ Item 4 -->
+                            <div class="border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                                <button class="faq-question w-full px-4 py-3 text-left flex justify-between items-center">
+                                    <span class="font-medium text-gray-900">วิธีการติดตามสถานะการขนส่งขยะ?</span>
+                                    <i class="fas fa-chevron-down text-gray-400 transition-transform"></i>
+                                </button>
+                                <div class="faq-answer px-4 pb-3 max-h-0 overflow-hidden transition-all duration-300">
+                                    <p class="text-sm text-gray-600">
+                                        1. ไปที่เมนู "บันทึกรายการ"<br>
+                                        2. ค้นหารายการที่ต้องการติดตาม<br>
+                                        3. คลิกดูรายละเอียดเพื่อดูสถานะปัจจุบัน<br>
+                                        4. สถานะจะอัปเดตแบบเรียลไทม์
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- FAQ Item 5 -->
+                            <div class="border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+                                <button class="faq-question w-full px-4 py-3 text-left flex justify-between items-center">
+                                    <span class="font-medium text-gray-900">วิธีการสร้างรายงาน?</span>
+                                    <i class="fas fa-chevron-down text-gray-400 transition-transform"></i>
+                                </button>
+                                <div class="faq-answer px-4 pb-3 max-h-0 overflow-hidden transition-all duration-300">
+                                    <p class="text-sm text-gray-600">
+                                        1. ไปที่เมนู "รายงาน"<br>
+                                        2. เลือกประเภทรายงานที่ต้องการ<br>
+                                        3. กำหนดช่วงวันที่และเงื่อนไขการกรอง<br>
+                                        4. คลิก "สร้างรายงาน" และดาวน์โหลด
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contact Support -->
+            <div class="mb-8">
+                <div class="bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg shadow-lg text-white">
+                    <div class="p-8">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-2xl font-bold mb-2">ต้องการความช่วยเหลือเพิ่มเติม?</h3>
+                                <p class="text-blue-100 mb-4">ทีมสนับสนุนของเราพร้อมช่วยเหลือคุณตลอด 24 ชั่วโมง</p>
+                                <div class="flex space-x-4">
+                                    <button class="bg-white text-blue-600 px-6 py-2 rounded-lg hover:bg-gray-100 transition-colors">
+                                        <i class="fas fa-phone mr-2"></i>
+                                        โทรศัพท์: 02-123-4567
+                                    </button>
+                                    <button class="bg-white text-blue-600 px-6 py-2 rounded-lg hover:bg-gray-100 transition-colors">
+                                        <i class="fas fa-envelope mr-2"></i>
+                                        อีเมล: support@tesgroup.com
+                                    </button>
+                                    <button class="bg-white text-blue-600 px-6 py-2 rounded-lg hover:bg-gray-100 transition-colors">
+                                        <i class="fas fa-comments mr-2"></i>
+                                        แชทสด
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="hidden md:block">
+                                <i class="fas fa-headset text-6xl text-blue-200"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Video Tutorials -->
+            <div class="mb-8">
+                <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900">วิดีโอแนะนำการใช้งาน</h3>
+                        <p class="text-sm text-gray-500">เรียนรู้การใช้งานผ่านวิดีโอแนะนำ</p>
+                    </div>
+                    <div class="p-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <!-- Video 1 -->
+                            <div class="bg-gray-100 rounded-lg p-4 text-center">
+                                <div class="w-full h-32 bg-gray-300 rounded-lg flex items-center justify-center mb-3">
+                                    <i class="fas fa-play-circle text-4xl text-gray-500"></i>
+                                </div>
+                                <h4 class="font-medium text-gray-900 mb-1">การเริ่มต้นใช้งานระบบ</h4>
+                                <p class="text-sm text-gray-500">เรียนรู้พื้นฐานการใช้งาน</p>
+                                <button class="mt-2 text-blue-600 hover:text-blue-800 text-sm">
+                                    <i class="fas fa-play mr-1"></i>
+                                    ดูวิดีโอ
+                                </button>
+                            </div>
+
+                            <!-- Video 2 -->
+                            <div class="bg-gray-100 rounded-lg p-4 text-center">
+                                <div class="w-full h-32 bg-gray-300 rounded-lg flex items-center justify-center mb-3">
+                                    <i class="fas fa-play-circle text-4xl text-gray-500"></i>
+                                </div>
+                                <h4 class="font-medium text-gray-900 mb-1">การจัดการผู้ใช้และสิทธิ์</h4>
+                                <p class="text-sm text-gray-500">เรียนรู้การจัดการผู้ใช้</p>
+                                <button class="mt-2 text-blue-600 hover:text-blue-800 text-sm">
+                                    <i class="fas fa-play mr-1"></i>
+                                    ดูวิดีโอ
+                                </button>
+                            </div>
+
+                            <!-- Video 3 -->
+                            <div class="bg-gray-100 rounded-lg p-4 text-center">
+                                <div class="w-full h-32 bg-gray-300 rounded-lg flex items-center justify-center mb-3">
+                                    <i class="fas fa-play-circle text-4xl text-gray-500"></i>
+                                </div>
+                                <h4 class="font-medium text-gray-900 mb-1">การสร้างและจัดการ QR Code</h4>
+                                <p class="text-sm text-gray-500">เรียนรู้การใช้งาน QR Code</p>
+                                <button class="mt-2 text-blue-600 hover:text-blue-800 text-sm">
+                                    <i class="fas fa-play mr-1"></i>
+                                    ดูวิดีโอ
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Requirements -->
+            <div class="mb-8">
+                <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                    <div class="p-6 border-b border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-900">ข้อกำหนดระบบ</h3>
+                        <p class="text-sm text-gray-500">ข้อมูลเกี่ยวกับข้อกำหนดระบบและเบราว์เซอร์ที่รองรับ</p>
+                    </div>
+                    <div class="p-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <h4 class="font-medium text-gray-900 mb-3">เบราว์เซอร์ที่รองรับ</h4>
+                                <ul class="space-y-2 text-sm text-gray-600">
+                                    <li class="flex items-center">
+                                        <i class="fas fa-check text-green-500 mr-2"></i>
+                                        Google Chrome เวอร์ชัน 90+
+                                    </li>
+                                    <li class="flex items-center">
+                                        <i class="fas fa-check text-green-500 mr-2"></i>
+                                        Mozilla Firefox เวอร์ชัน 88+
+                                    </li>
+                                    <li class="flex items-center">
+                                        <i class="fas fa-check text-green-500 mr-2"></i>
+                                        Safari เวอร์ชัน 14+
+                                    </li>
+                                    <li class="flex items-center">
+                                        <i class="fas fa-check text-green-500 mr-2"></i>
+                                        Microsoft Edge เวอร์ชัน 90+
+                                    </li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h4 class="font-medium text-gray-900 mb-3">ข้อกำหนดระบบ</h4>
+                                <ul class="space-y-2 text-sm text-gray-600">
+                                    <li class="flex items-center">
+                                        <i class="fas fa-check text-green-500 mr-2"></i>
+                                        RAM อย่างน้อย 4 GB
+                                    </li>
+                                    <li class="flex items-center">
+                                        <i class="fas fa-check text-green-500 mr-2"></i>
+                                        ความเร็วอินเทอร์เน็ต 10 Mbps+
+                                    </li>
+                                    <li class="flex items-center">
+                                        <i class="fas fa-check text-green-500 mr-2"></i>
+                                        หน้าจอความละเอียด 1024x768+
+                                    </li>
+                                    <li class="flex items-center">
+                                        <i class="fas fa-check text-green-500 mr-2"></i>
+                                        JavaScript เปิดใช้งาน
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /* ===== AUTHENTICATION ===== */
+        if (sessionStorage.getItem('isLoggedIn') !== 'true') {
+            sessionStorage.setItem('isLoggedIn', 'true');
+            sessionStorage.setItem('currentUser', 'admin');
+        }
+        const currentUser = sessionStorage.getItem('currentUser') || 'ผู้ดูแลระบบ';
+        document.getElementById('currentUser').textContent = currentUser;
+
+        /* ===== SIDEBAR MANAGEMENT ===== */
+        const sidebarToggle = document.getElementById('sidebarToggle');
+        const sidebar = document.getElementById('sidebar');
+        const mainContent = document.getElementById('mainContent');
+        const sidebarTexts = document.querySelectorAll('.sidebar-text');
+        let sidebarCollapsed = false;
+
+        sidebarToggle.addEventListener('click', () => {
+            if (window.innerWidth < 768) return;
+            sidebarCollapsed = !sidebarCollapsed;
+            
+            if (sidebarCollapsed) {
+                sidebar.classList.remove('sidebar-expanded');
+                sidebar.classList.add('sidebar-collapsed');
+                mainContent.classList.remove('ml-64');
+                mainContent.classList.add('ml-16');
+                sidebarTexts.forEach(text => {
+                    text.style.display = 'none';
+                    text.style.color = '#374151';
+                });
+                
+                const navItems = document.querySelectorAll('nav a');
+                navItems.forEach(item => {
+                    item.classList.add('nav-item-collapsed');
+                    const icon = item.querySelector('i');
+                    if (icon) {
+                        const originalColor = icon.className.match(/text-(\w+)-(\d+)/);
+                        if (originalColor) {
+                            icon.className = icon.className.replace(/text-\w+-\d+/, originalColor[0]);
+                        }
+                    }
+                });
+            } else {
+                sidebar.classList.remove('sidebar-collapsed');
+                sidebar.classList.add('sidebar-expanded');
+                mainContent.classList.remove('ml-16');
+                mainContent.classList.add('ml-64');
+                sidebarTexts.forEach(text => {
+                    text.style.display = 'block';
+                    text.style.color = '#374151';
+                });
+                
+                const navItems = document.querySelectorAll('nav a');
+                navItems.forEach(item => {
+                    item.classList.remove('nav-item-collapsed');
+                });
+            }
+        });
+
+        /* ===== USER MENU ===== */
+        const userMenuToggle = document.getElementById('userMenuToggle');
+        const userMenu = document.getElementById('userMenu');
+
+        userMenuToggle.addEventListener('click', () => {
+            userMenu.classList.toggle('hidden');
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!userMenuToggle.contains(e.target) && !userMenu.contains(e.target)) {
+                userMenu.classList.add('hidden');
+            }
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            if (confirm('คุณต้องการออกจากระบบหรือไม่?')) {
+                sessionStorage.removeItem('isLoggedIn');
+                sessionStorage.removeItem('currentUser');
+                window.location.href = '../index.html';
+            }
+        });
+
+        /* ===== MOBILE RESPONSIVE ===== */
+        function handleResize() {
+            if (window.innerWidth < 768) {
+                sidebar.classList.remove('sidebar-expanded');
+                sidebar.classList.add('sidebar-collapsed');
+                mainContent.classList.remove('ml-64');
+                mainContent.classList.add('ml-16');
+                sidebarTexts.forEach(text => {
+                    text.style.display = 'none';
+                    text.style.color = '#374151';
+                });
+                
+                const navItems = document.querySelectorAll('nav a');
+                navItems.forEach(item => {
+                    item.classList.add('nav-item-collapsed');
+                    item.style.color = '#374151';
+                    
+                    const icon = item.querySelector('i');
+                    if (icon) {
+                        const originalColor = icon.className.match(/text-(\w+)-(\d+)/);
+                        if (originalColor) {
+                            icon.className = icon.className.replace(/text-\w+-\d+/, originalColor[0]);
+                        }
+                    }
+                });
+                
+                const hamburger = document.getElementById('sidebarToggle');
+                if (hamburger) hamburger.style.display = 'none';
+                sidebarCollapsed = true;
+            } else {
+                const hamburger = document.getElementById('sidebarToggle');
+                if (hamburger) hamburger.style.display = 'block';
+                
+                if (!sidebarCollapsed) {
+                    sidebar.classList.remove('sidebar-collapsed');
+                    sidebar.classList.add('sidebar-expanded');
+                    mainContent.classList.remove('ml-16');
+                    mainContent.classList.add('ml-64');
+                    sidebarTexts.forEach(text => {
+                        text.style.display = 'block';
+                        text.style.color = '#374151';
+                    });
+                    
+                    const navItems = document.querySelectorAll('nav a');
+                    navItems.forEach(item => {
+                        item.classList.remove('nav-item-collapsed');
+                        item.style.color = '';
+                    });
+                }
+            }
+        }
+
+        window.addEventListener('resize', handleResize);
+        handleResize();
+
+        /* ===== FAQ FUNCTIONALITY ===== */
+        document.addEventListener('DOMContentLoaded', function() {
+            const faqQuestions = document.querySelectorAll('.faq-question');
+            
+            faqQuestions.forEach(question => {
+                question.addEventListener('click', () => {
+                    const answer = question.nextElementSibling;
+                    const icon = question.querySelector('i');
+                    
+                    // Close all other FAQ items
+                    faqQuestions.forEach(otherQuestion => {
+                        if (otherQuestion !== question) {
+                            const otherAnswer = otherQuestion.nextElementSibling;
+                            const otherIcon = otherQuestion.querySelector('i');
+                            otherAnswer.style.maxHeight = '0';
+                            otherIcon.style.transform = 'rotate(0deg)';
+                        }
+                    });
+                    
+                    // Toggle current FAQ item
+                    if (answer.style.maxHeight === '0px' || answer.style.maxHeight === '') {
+                        answer.style.maxHeight = '200px';
+                        icon.style.transform = 'rotate(180deg)';
+                    } else {
+                        answer.style.maxHeight = '0';
+                        icon.style.transform = 'rotate(0deg)';
+                    }
+                });
+            });
+
+            // Force sidebar text colors
+            setTimeout(() => {
+                const sidebarTexts = document.querySelectorAll('.sidebar-text');
+                sidebarTexts.forEach(text => {
+                    text.style.color = '#374151';
+                });
+                
+                const sidebarElements = document.querySelectorAll('#sidebar *');
+                sidebarElements.forEach(element => {
+                    if (!element.tagName.toLowerCase().includes('i') && 
+                        !element.classList.contains('bg-primary-600') &&
+                        !element.closest('.bg-primary-600')) {
+                        element.style.color = '#374151';
+                    }
+                });
+            }, 100);
+        });
+    </script>
+</body>
+</html>

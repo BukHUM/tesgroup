@@ -1,0 +1,47 @@
+﻿select				a.*
+from (
+select				
+					c.group_id as id
+					,c.dt_group
+					,c.group_id
+					,case when c.dt_group = 'hos' then h.hospital_name
+					 when c.dt_group = 'fac' then f.full_name
+					 when c.dt_group = 'car' then cr.car_no
+					 else '-' end as name
+					,c.qty
+					,case when c.dt_group = 'hos' then h.zone_id else '' end as zone_id
+					,c.onsite
+from (
+select				
+					b.dt_group
+					,b.group_id
+					,sum(1) as qty
+					,b.onsite
+from (
+select				a.qr_id
+					,a.qr
+					,a.dt_group
+					,a.group_id
+					,q.onsite
+from				tb_tank_no_scan a
+left join			tb_tank_qrcde q on q.inactive = 0 and a.qr_id = q.id
+where				a.inactive = 0
+					and a.id in (select max(id) as id from tb_tank_no_scan where inactive = 0 group by qr_id) --,dt_group,group_id)
+					and q.onsite is not null
+--order by			a.dt_group
+--					,a.group_id
+--					,a.qr_id
+) b
+
+group by			b.dt_group, b.group_id, b.onsite
+) c
+left join			tb_hospital h on h.inactive = 0 and h.id = c.group_id
+left join			tb_factory f on f.inactive = 0 and f.id = c.group_id
+left join			tb_car cr on cr.inactive = 0 and cr.id = c.group_id
+) a
+--@where
+--@zoneid
+--@facid
+--@hosid
+--@carid
+order by			a.onsite,a.zone_id,a.name

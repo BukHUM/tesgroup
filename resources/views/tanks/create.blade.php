@@ -1,0 +1,221 @@
+@extends('layouts.app')
+
+@section('title', 'เพิ่มถังใหม่ - TES Group')
+
+@section('content')
+<div class="p-6">
+    <!-- Page Header -->
+    <div class="mb-8">
+        <h2 class="text-2xl font-bold text-gray-900 mb-2">เพิ่มถังใหม่</h2>
+        <p class="text-gray-600">เพิ่มข้อมูลถังขยะและ QR Code</p>
+    </div>
+
+    <!-- Form -->
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <form action="{{ route('tanks.store') }}" method="POST" class="space-y-6">
+            @csrf
+            
+            <!-- Basic Information -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="tank_code" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-hashtag mr-2 text-blue-600"></i>
+                        รหัสถัง *
+                    </label>
+                    <input type="text" id="tank_code" name="tank_code" 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                           placeholder="รหัสถังขยะ" required>
+                </div>
+
+                <div>
+                    <label for="qrcode" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-qrcode mr-2 text-blue-600"></i>
+                        QR Code
+                    </label>
+                    <div class="flex gap-2">
+                        <input type="text" id="qrcode" name="qrcode" 
+                               class="flex-1 px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('qrcode') border-red-500 @enderror"
+                               placeholder="รหัส QR Code" readonly>
+                        <button type="button" onclick="generateQRCode()" class="px-4 py-2 bg-primary-600 text-white rounded-xl hover:bg-primary-700 transition-colors">
+                            <i class="fas fa-sync-alt mr-2"></i>
+                            Generate
+                        </button>
+                    </div>
+                    @error('qrcode')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                    
+                    <!-- QR Code Preview -->
+                    <div id="qr-preview" class="mt-4 hidden">
+                        <div class="bg-white p-4 rounded-lg border border-gray-200 text-center">
+                            <div id="qr-code-display" class="inline-block"></div>
+                            <p class="text-sm text-gray-600 mt-2">QR Code Preview</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tank Details -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="tank_name" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-tag mr-2 text-blue-600"></i>
+                        ชื่อถัง *
+                    </label>
+                    <input type="text" id="tank_name" name="tank_name" 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('tank_name') border-red-500 @enderror"
+                           placeholder="ชื่อถังขยะ" required>
+                    @error('tank_name')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="capacity" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-expand-arrows-alt mr-2 text-blue-600"></i>
+                        ความจุ (ลิตร) *
+                    </label>
+                    <input type="number" id="capacity" name="capacity" min="0" step="0.01"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('capacity') border-red-500 @enderror"
+                           placeholder="ความจุถัง" required>
+                    @error('capacity')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+
+            <!-- Material and Color -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="material" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-cube mr-2 text-blue-600"></i>
+                        วัสดุ *
+                    </label>
+                    <input type="text" id="material" name="material" 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('material') border-red-500 @enderror"
+                           placeholder="วัสดุถัง" required>
+                    @error('material')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="color" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-palette mr-2 text-blue-600"></i>
+                        สี *
+                    </label>
+                    <input type="text" id="color" name="color" 
+                           class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('color') border-red-500 @enderror"
+                           placeholder="สีถัง" required>
+                    @error('color')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+
+            <!-- Status and Notes -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="inactive" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-info-circle mr-2 text-blue-600"></i>
+                        สถานะ *
+                    </label>
+                    <select id="inactive" name="inactive" 
+                            class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('inactive') border-red-500 @enderror" required>
+                        <option value="0">ใช้งาน</option>
+                        <option value="1">หยุดใช้งาน</option>
+                        <option value="2">ซ่อมบำรุง</option>
+                        <option value="3">เสียหาย</option>
+                    </select>
+                    @error('inactive')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="note" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-file-alt mr-2 text-blue-600"></i>
+                        หมายเหตุ
+                    </label>
+                    <textarea id="note" name="note" rows="3" 
+                              class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('note') border-red-500 @enderror"
+                              placeholder="หมายเหตุเพิ่มเติม"></textarea>
+                    @error('note')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="flex justify-end space-x-4">
+                <a href="{{ route('tanks.index') }}" class="bg-white text-gray-700 px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors">
+                    <i class="fas fa-times mr-2"></i>
+                    ยกเลิก
+                </a>
+                <button type="submit" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
+                    <i class="fas fa-save mr-2"></i>
+                    บันทึก
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+    function generateQRCode() {
+        const tankCode = document.getElementById('tank_code').value;
+        if (!tankCode) {
+            alert('กรุณาใส่รหัสถังก่อน');
+            return;
+        }
+        
+        // Generate QR Code based on tank code and timestamp
+        const timestamp = Date.now();
+        const qrData = `QR-T${tankCode}_${timestamp}`;
+        
+        // Set QR code value
+        document.getElementById('qrcode').value = qrData;
+        
+        // Generate QR Code image using qrcode-generator
+        const qrDisplay = document.getElementById('qr-code-display');
+        qrDisplay.innerHTML = ''; // Clear previous QR code
+        
+        try {
+            // Generate QR Code using QR Server API
+            const qrCodeURL = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrData)}`;
+            
+            // Create image element
+            const img = document.createElement('img');
+            img.src = qrCodeURL;
+            img.alt = 'QR Code';
+            img.style.width = '200px';
+            img.style.height = '200px';
+            img.style.border = '1px solid #ddd';
+            img.style.borderRadius = '8px';
+            
+            // Handle image load error
+            img.onerror = function() {
+                // Fallback to alternative QR service
+                img.src = `https://chart.googleapis.com/chart?chs=200x200&cht=qr&chl=${encodeURIComponent(qrData)}`;
+            };
+            
+            qrDisplay.appendChild(img);
+            
+            // Show QR preview
+            document.getElementById('qr-preview').classList.remove('hidden');
+        } catch (error) {
+            console.error('QR Code generation error:', error);
+            alert('เกิดข้อผิดพลาดในการสร้าง QR Code');
+        }
+    }
+    
+    // Auto-generate QR code when tank_code changes
+    document.getElementById('tank_code').addEventListener('input', function() {
+        if (this.value && !document.getElementById('qrcode').value) {
+            generateQRCode();
+        }
+    });
+</script>
+@endpush
