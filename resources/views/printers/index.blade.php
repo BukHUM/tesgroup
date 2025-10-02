@@ -172,7 +172,6 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">รุ่น/ยี่ห้อ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">หมายเลขซีเรียล</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ตำแหน่งที่ตั้ง</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
                     </tr>
@@ -207,10 +206,6 @@
                             <div class="text-sm text-gray-900">{{ $printer->serial_number }}</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">{{ $printer->hospital->name ?? 'ไม่ระบุ' }}</div>
-                            <div class="text-sm text-gray-500">{{ $printer->department ?? 'ไม่ระบุ' }}</div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
                             @if($printer->status === 'active')
                                 <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
                                     ใช้งาน
@@ -238,7 +233,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="5" class="px-6 py-4 text-center text-gray-500">
                             <div class="flex flex-col items-center">
                                 <i class="fas fa-print text-4xl text-gray-300 mb-2"></i>
                                 <p class="text-lg font-medium">ไม่พบข้อมูลปริ๊นเตอร์</p>

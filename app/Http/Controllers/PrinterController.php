@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Printer;
-use App\Models\Hospital;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -11,7 +10,7 @@ class PrinterController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Printer::with('hospital');
+        $query = Printer::query();
 
         // Search functionality
         if ($request->filled('search')) {
@@ -48,8 +47,7 @@ class PrinterController extends Controller
 
     public function create()
     {
-        $hospitals = Hospital::orderBy('hospital_name')->get();
-        return view('printers.create', compact('hospitals'));
+        return view('printers.create');
     }
 
     public function store(Request $request)
@@ -59,7 +57,6 @@ class PrinterController extends Controller
             'model' => 'required|string|max:255',
             'serial_number' => 'required|string|max:255|unique:tb_printers,serial_number',
             'printer_type' => 'required|string|max:255',
-            'hospital_id' => 'required|exists:hospitals,id',
             'status' => 'required|in:active,maintenance,inactive',
         ]);
 
@@ -86,14 +83,12 @@ class PrinterController extends Controller
 
     public function show(Printer $printer)
     {
-        $printer->load('hospital');
         return view('printers.show', compact('printer'));
     }
 
     public function edit(Printer $printer)
     {
-        $hospitals = Hospital::orderBy('hospital_name')->get();
-        return view('printers.edit', compact('printer', 'hospitals'));
+        return view('printers.edit', compact('printer'));
     }
 
     public function update(Request $request, Printer $printer)
@@ -103,7 +98,6 @@ class PrinterController extends Controller
             'model' => 'required|string|max:255',
             'serial_number' => 'required|string|max:255|unique:tb_printers,serial_number,' . $printer->id,
             'printer_type' => 'required|string|max:255',
-            'hospital_id' => 'required|exists:hospitals,id',
             'status' => 'required|in:active,maintenance,inactive',
         ]);
 

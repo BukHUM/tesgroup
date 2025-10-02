@@ -57,31 +57,6 @@
                 </div>
             </div>
 
-            <!-- Location Information -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <i class="fas fa-map-marker-alt text-primary-600 mr-2"></i>
-                    ข้อมูลตำแหน่งที่ตั้ง
-                </h3>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">โรงพยาบาล</label>
-                        <p class="text-sm text-gray-900">{{ $printer->hospital->name ?? 'ไม่ระบุ' }}</p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">แผนก/หน่วยงาน</label>
-                        <p class="text-sm text-gray-900">{{ $printer->department ?? 'ไม่ระบุ' }}</p>
-                    </div>
-                    
-                    <div class="md:col-span-2">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">รายละเอียดตำแหน่งที่ตั้ง</label>
-                        <p class="text-sm text-gray-900">{{ $printer->location_detail ?? 'ไม่ระบุ' }}</p>
-                    </div>
-                </div>
-            </div>
-
             <!-- Technical Specifications -->
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
