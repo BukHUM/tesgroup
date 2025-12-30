@@ -83,21 +83,40 @@ class SystemHealthController extends Controller
         try {
             $stats = [];
             
-            // Table sizes
+            // Table sizes - use cache to avoid slow count queries
             $tables = ['tb_transaction', 'tb_transaction_dtl', 'tb_transaction_sign', 'tb_user', 'tb_hospital', 'tb_factory'];
             foreach ($tables as $table) {
-                $count = DB::table($table)->count();
+                $cacheKey = 'table_count_' . $table;
+                $count = Cache::remember($cacheKey, 300, function () use ($table) {
+                    // Use approximate count for large tables to improve performance
+                    if ($table === 'tb_transaction_dtl') {
+                        try {
+                            // Try to get approximate count from information_schema (faster)
+                            $result = DB::select("SELECT table_rows FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?", [$table]);
+                            if (!empty($result) && isset($result[0]->table_rows)) {
+                                return (int) $result[0]->table_rows;
+                            }
+                        } catch (\Exception $e) {
+                            // Fallback to actual count if information_schema fails
+                        }
+                    }
+                    return DB::table($table)->count();
+                });
                 $stats['tables'][$table] = $count;
             }
             
-            // Recent activity
-            $stats['recent_transactions'] = DB::table('tb_transaction')
-                ->where('created_at', '>=', now()->subHours(24))
-                ->count();
+            // Recent activity - cache for 1 minute
+            $stats['recent_transactions'] = Cache::remember('recent_transactions_24h', 60, function () {
+                return DB::table('tb_transaction')
+                    ->where('created_at', '>=', now()->subHours(24))
+                    ->count();
+            });
             
-            $stats['recent_users'] = DB::table('tb_user')
-                ->where('updated_at', '>=', now()->subHours(24))
-                ->count();
+            $stats['recent_users'] = Cache::remember('recent_users_24h', 60, function () {
+                return DB::table('tb_user')
+                    ->where('updated_at', '>=', now()->subHours(24))
+                    ->count();
+            });
             
             return $stats;
         } catch (\Exception $e) {
@@ -348,12 +367,25 @@ class SystemHealthController extends Controller
 
     /**
      * Get database connections
+     * Uses static variable to avoid duplicate queries in the same request
      */
     private function getDatabaseConnections()
     {
+        static $cachedConnections = null;
+        
+        if ($cachedConnections !== null) {
+            return $cachedConnections;
+        }
+        
         try {
-            $connections = DB::select("SHOW STATUS LIKE 'Threads_connected'");
-            return $connections[0]->Value ?? 0;
+            // Cache for 30 seconds to avoid duplicate queries
+            $cacheKey = 'db_connections_count';
+            $cachedConnections = Cache::remember($cacheKey, 30, function () {
+                $connections = DB::select("SHOW STATUS LIKE 'Threads_connected'");
+                return (int) ($connections[0]->Value ?? 0);
+            });
+            
+            return $cachedConnections;
         } catch (\Exception $e) {
             return 0;
         }

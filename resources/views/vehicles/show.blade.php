@@ -180,6 +180,11 @@
                 qrDisplay.appendChild(img);
             } catch (error) {
                 console.error('QR Code display error:', error);
+                Swal.fire({
+                    title: 'เกิดข้อผิดพลาด',
+                    text: 'เกิดข้อผิดพลาดในการแสดง QR Code',
+                    icon: 'error'
+                });
             }
         }
     });

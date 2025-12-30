@@ -9,6 +9,14 @@
         <h2 class="text-2xl font-bold text-gray-900 mb-2">เพิ่มรถใหม่</h2>
         <p class="text-gray-600">เพิ่มข้อมูลรถเก็บขนมูลฝอย</p>
     </div>
+    
+    <!-- Success Message -->
+    @if(session('success'))
+        <div class="mb-6 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg">
+            <i class="fas fa-check-circle mr-2"></i>
+            {{ session('success') }}
+        </div>
+    @endif
 
     <!-- Form -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
@@ -167,7 +175,7 @@
                     <i class="fas fa-times mr-2"></i>
                     ยกเลิก
                 </a>
-                <button type="submit" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
+                <button type="button" onclick="confirmSave()" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
                     <i class="fas fa-save mr-2"></i>
                     บันทึก
                 </button>
@@ -182,7 +190,12 @@
     function generateQRCode() {
         const carNo = document.getElementById('car_no').value;
         if (!carNo) {
-            alert('กรุณาใส่ป้ายทะเบียนก่อน');
+            Swal.fire({
+                title: 'ข้อมูลไม่ครบถ้วน',
+                text: 'กรุณาใส่ป้ายทะเบียนก่อน',
+                icon: 'warning',
+                confirmButtonText: 'ตกลง'
+            });
             return;
         }
         
@@ -220,9 +233,22 @@
             
             // Show QR preview
             document.getElementById('qr-preview').classList.remove('hidden');
+            
+            // Show success message
+            Swal.fire({
+                title: 'สร้าง QR Code สำเร็จ!',
+                text: 'QR Code ถูกสร้างเรียบร้อยแล้ว',
+                icon: 'success',
+                timer: 2000,
+                showConfirmButton: false
+            });
         } catch (error) {
             console.error('QR Code generation error:', error);
-            alert('เกิดข้อผิดพลาดในการสร้าง QR Code');
+            Swal.fire({
+                title: 'เกิดข้อผิดพลาด',
+                text: 'เกิดข้อผิดพลาดในการสร้าง QR Code',
+                icon: 'error'
+            });
         }
     }
     
@@ -232,5 +258,59 @@
             generateQRCode();
         }
     });
+    
+    // Show success message if exists
+    @if(session('success'))
+        Swal.fire({
+            title: 'บันทึกสำเร็จ!',
+            text: '{{ session('success') }}',
+            icon: 'success',
+            timer: 3000,
+            showConfirmButton: false
+        });
+    @endif
+    
+    // Confirm save function
+    function confirmSave() {
+        const carNo = document.getElementById('car_no').value;
+        
+        if (!carNo) {
+            Swal.fire({
+                title: 'ข้อมูลไม่ครบถ้วน',
+                text: 'กรุณากรอกป้ายทะเบียนรถก่อนบันทึก',
+                icon: 'warning',
+                confirmButtonText: 'ตกลง'
+            });
+            return;
+        }
+        
+        Swal.fire({
+            title: 'ยืนยันการบันทึก',
+            text: `คุณต้องการบันทึกข้อมูลรถป้ายทะเบียน ${carNo} หรือไม่?`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'บันทึก',
+            cancelButtonText: 'ยกเลิก',
+            confirmButtonColor: '#3b82f6',
+            cancelButtonColor: '#6b7280'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                // Show loading
+                Swal.fire({
+                    title: 'กำลังบันทึก...',
+                    text: 'กรุณารอสักครู่',
+                    icon: 'info',
+                    allowOutsideClick: false,
+                    showConfirmButton: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+                
+                // Submit form
+                document.querySelector('form').submit();
+            }
+        });
+    }
 </script>
 @endpush

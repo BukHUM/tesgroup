@@ -17,6 +17,22 @@
             </a>
         </div>
     </div>
+    
+    <!-- Success Message -->
+    @if(session('success'))
+        <div class="mb-6 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg">
+            <i class="fas fa-check-circle mr-2"></i>
+            {{ session('success') }}
+        </div>
+    @endif
+    
+    <!-- Error Message -->
+    @if(session('error'))
+        <div class="mb-6 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg">
+            <i class="fas fa-exclamation-circle mr-2"></i>
+            {{ session('error') }}
+        </div>
+    @endif
 
     <!-- Form -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
@@ -176,7 +192,7 @@
                     <i class="fas fa-times mr-2"></i>
                     ยกเลิก
                 </a>
-                <button type="submit" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
+                <button type="button" onclick="confirmUpdate()" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
                     <i class="fas fa-save mr-2"></i>
                     บันทึกการแก้ไข
                 </button>
@@ -191,7 +207,12 @@
     function generateQRCode() {
         const carNo = document.getElementById('car_no').value;
         if (!carNo) {
-            alert('กรุณาใส่ป้ายทะเบียนก่อน');
+            Swal.fire({
+                title: 'ข้อมูลไม่ครบถ้วน',
+                text: 'กรุณาใส่ป้ายทะเบียนก่อน',
+                icon: 'warning',
+                confirmButtonText: 'ตกลง'
+            });
             return;
         }
         
@@ -229,9 +250,22 @@
             
             // Show QR preview
             document.getElementById('qr-preview').classList.remove('hidden');
+            
+            // Show success message
+            Swal.fire({
+                title: 'สร้าง QR Code สำเร็จ!',
+                text: 'QR Code ถูกสร้างเรียบร้อยแล้ว',
+                icon: 'success',
+                timer: 2000,
+                showConfirmButton: false
+            });
         } catch (error) {
             console.error('QR Code generation error:', error);
-            alert('เกิดข้อผิดพลาดในการสร้าง QR Code');
+            Swal.fire({
+                title: 'เกิดข้อผิดพลาด',
+                text: 'เกิดข้อผิดพลาดในการสร้าง QR Code',
+                icon: 'error'
+            });
         }
     }
     
@@ -263,8 +297,109 @@
                 qrDisplay.appendChild(img);
             } catch (error) {
                 console.error('QR Code display error:', error);
+                Swal.fire({
+                    title: 'เกิดข้อผิดพลาด',
+                    text: 'เกิดข้อผิดพลาดในการแสดง QR Code',
+                    icon: 'error'
+                });
             }
         }
+        
+        // Show success message if exists
+        @if(session('success'))
+            Swal.fire({
+                title: 'แก้ไขสำเร็จ!',
+                text: '{{ session('success') }}',
+                icon: 'success',
+                timer: 3000,
+                showConfirmButton: false
+            });
+        @endif
+        
+        // Show error message if exists
+        @if(session('error'))
+            Swal.fire({
+                title: 'เกิดข้อผิดพลาด',
+                text: '{{ session('error') }}',
+                icon: 'error',
+                confirmButtonText: 'ตกลง'
+            });
+        @endif
     });
+    
+    // Confirm update function
+    function confirmUpdate() {
+        const carNo = document.getElementById('car_no').value;
+        
+        // Check CSRF token
+        const csrfToken = document.querySelector('meta[name="csrf-token"]');
+        if (!csrfToken) {
+            Swal.fire({
+                title: 'เกิดข้อผิดพลาด',
+                text: 'ไม่พบ CSRF Token กรุณาโหลดหน้าใหม่',
+                icon: 'error',
+                confirmButtonText: 'ตกลง'
+            }).then(() => {
+                location.reload();
+            });
+            return;
+        }
+        
+        if (!carNo) {
+            Swal.fire({
+                title: 'ข้อมูลไม่ครบถ้วน',
+                text: 'กรุณากรอกป้ายทะเบียนรถก่อนบันทึก',
+                icon: 'warning',
+                confirmButtonText: 'ตกลง'
+            });
+            return;
+        }
+        
+        Swal.fire({
+            title: 'ยืนยันการแก้ไข',
+            text: `คุณต้องการบันทึกการแก้ไขข้อมูลรถป้ายทะเบียน ${carNo} หรือไม่?`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: 'บันทึก',
+            cancelButtonText: 'ยกเลิก',
+            confirmButtonColor: '#3b82f6',
+            cancelButtonColor: '#6b7280'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                // Show loading
+                Swal.fire({
+                    title: 'กำลังบันทึก...',
+                    text: 'กรุณารอสักครู่',
+                    icon: 'info',
+                    allowOutsideClick: false,
+                    showConfirmButton: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+                
+                // Submit form with delay to ensure loading is shown
+                setTimeout(() => {
+                    const form = document.querySelector('form');
+                    if (form) {
+                        // Check if form is still valid before submitting
+                        const csrfToken = form.querySelector('input[name="_token"]');
+                        if (!csrfToken) {
+                            Swal.fire({
+                                title: 'เกิดข้อผิดพลาด',
+                                text: 'Session หมดอายุ กรุณาเข้าสู่ระบบใหม่',
+                                icon: 'error',
+                                confirmButtonText: 'ตกลง'
+                            }).then(() => {
+                                window.location.href = '/login';
+                            });
+                            return;
+                        }
+                        form.submit();
+                    }
+                }, 500);
+            }
+        });
+    }
 </script>
 @endpush

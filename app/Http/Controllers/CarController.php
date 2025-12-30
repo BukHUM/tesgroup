@@ -152,6 +152,17 @@ class CarController extends Controller
             'qrcode' => 'nullable|string|max:50',
             'mile_number' => 'nullable|integer|min:0',
             'gen_lot' => 'nullable|string|max:50',
+        ], [
+            'car_no.required' => 'กรุณากรอกป้ายทะเบียนรถ',
+            'car_no.unique' => 'ป้ายทะเบียนรถนี้มีอยู่แล้ว',
+            'car_no.max' => 'ป้ายทะเบียนรถต้องไม่เกิน 20 ตัวอักษร',
+            'brand.max' => 'ยี่ห้อรถต้องไม่เกิน 100 ตัวอักษร',
+            'model.max' => 'รุ่นรถต้องไม่เกิน 100 ตัวอักษร',
+            'note.max' => 'หมายเหตุต้องไม่เกิน 255 ตัวอักษร',
+            'qrcode.max' => 'QR Code ต้องไม่เกิน 50 ตัวอักษร',
+            'mile_number.integer' => 'ไมล์ต้องเป็นตัวเลขเท่านั้น',
+            'mile_number.min' => 'ไมล์ต้องไม่น้อยกว่า 0',
+            'gen_lot.max' => 'รุ่น/ล็อตต้องไม่เกิน 50 ตัวอักษร',
         ]);
 
         Car::create([
@@ -195,6 +206,11 @@ class CarController extends Controller
      */
     public function update(Request $request, Car $car)
     {
+        // Check if user is authenticated
+        if (!auth()->check()) {
+            return redirect()->route('login')->with('error', 'กรุณาเข้าสู่ระบบใหม่');
+        }
+
         $request->validate([
             'car_no' => 'required|string|max:20|unique:tb_car,car_no,' . $car->id,
             'brand' => 'nullable|string|max:100',
@@ -203,39 +219,66 @@ class CarController extends Controller
             'qrcode' => 'nullable|string|max:50',
             'mile_number' => 'nullable|integer|min:0',
             'gen_lot' => 'nullable|string|max:50',
+        ], [
+            'car_no.required' => 'กรุณากรอกป้ายทะเบียนรถ',
+            'car_no.unique' => 'ป้ายทะเบียนรถนี้มีอยู่แล้ว',
+            'car_no.max' => 'ป้ายทะเบียนรถต้องไม่เกิน 20 ตัวอักษร',
+            'brand.max' => 'ยี่ห้อรถต้องไม่เกิน 100 ตัวอักษร',
+            'model.max' => 'รุ่นรถต้องไม่เกิน 100 ตัวอักษร',
+            'note.max' => 'หมายเหตุต้องไม่เกิน 255 ตัวอักษร',
+            'qrcode.max' => 'QR Code ต้องไม่เกิน 50 ตัวอักษร',
+            'mile_number.integer' => 'ไมล์ต้องเป็นตัวเลขเท่านั้น',
+            'mile_number.min' => 'ไมล์ต้องไม่น้อยกว่า 0',
+            'gen_lot.max' => 'รุ่น/ล็อตต้องไม่เกิน 50 ตัวอักษร',
         ]);
 
-        $car->update([
-            'car_no' => $request->car_no,
-            'brand' => $request->brand,
-            'model' => $request->model,
-            'note' => $request->note,
-            'qrcode' => $request->qrcode,
-            'mile_number' => $request->mile_number,
-            'gen_lot' => $request->gen_lot,
-            'inactive' => $request->inactive ?? 0,
-            'update_by' => auth()->id(),
-        ]);
+        try {
+            $car->update([
+                'car_no' => $request->car_no,
+                'brand' => $request->brand,
+                'model' => $request->model,
+                'note' => $request->note,
+                'qrcode' => $request->qrcode,
+                'mile_number' => $request->mile_number,
+                'gen_lot' => $request->gen_lot,
+                'inactive' => $request->inactive ?? 0,
+                'update_by' => auth()->id(),
+            ]);
 
-        // Clear cache when data changes
-        cache()->forget('vehicles_stats');
+            // Clear cache when data changes
+            cache()->forget('vehicles_stats');
 
-        return redirect()->route('vehicles.show', $car)
-            ->with('success', 'อัปเดตข้อมูลรถเรียบร้อยแล้ว');
+            return redirect()->route('vehicles.show', $car)
+                ->with('success', 'อัปเดตข้อมูลรถเรียบร้อยแล้ว');
+        } catch (\Exception $e) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: ' . $e->getMessage());
+        }
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Car $car)
+    public function destroy($id)
     {
-        $car->delete();
+        try {
+            $car = Car::findOrFail($id);
+            $car->delete();
 
-        // Clear cache when data changes
-        cache()->forget('vehicles_stats');
+            // Clear cache when data changes
+            cache()->forget('vehicles_stats');
 
-        return redirect()->route('vehicles.index')
-            ->with('success', 'ลบข้อมูลรถเรียบร้อยแล้ว');
+            return response()->json([
+                'success' => true,
+                'message' => 'ลบข้อมูลรถเรียบร้อยแล้ว'
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาดในการลบข้อมูล: ' . $e->getMessage()
+            ], 500);
+        }
     }
 
     /**

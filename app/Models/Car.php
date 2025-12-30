@@ -8,6 +8,8 @@ class Car extends Model
 {
     protected $table = 'tb_car';
     
+    protected $primaryKey = 'id';
+    
     protected $fillable = [
         'inactive',
         'car_no',

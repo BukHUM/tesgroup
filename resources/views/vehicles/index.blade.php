@@ -606,63 +606,127 @@
                     }, 500);
                 };
                 img.onerror = function() {
-                    alert('เกิดข้อผิดพลาดในการโหลด QR Code สำหรับพิมพ์');
+                    Swal.fire({
+                        title: 'เกิดข้อผิดพลาด',
+                        text: 'เกิดข้อผิดพลาดในการโหลด QR Code สำหรับพิมพ์',
+                        icon: 'error'
+                    });
                 };
             };
             
         } catch (error) {
             console.error('QR Code generation error:', error);
-            alert('เกิดข้อผิดพลาดในการสร้าง QR Code สำหรับพิมพ์');
+            Swal.fire({
+                title: 'เกิดข้อผิดพลาด',
+                text: 'เกิดข้อผิดพลาดในการสร้าง QR Code สำหรับพิมพ์',
+                icon: 'error'
+            });
         }
     }
 
     function deleteVehicle(id) {
-        if (confirm('คุณต้องการลบรถคันนี้หรือไม่?')) {
-            fetch(`/vehicles/${id}`, {
-                method: 'DELETE',
-                headers: {
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                    'Content-Type': 'application/json',
-                },
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    location.reload();
-                } else {
-                    alert('เกิดข้อผิดพลาดในการลบข้อมูล');
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('เกิดข้อผิดพลาดในการลบข้อมูล');
-            });
-        }
+        Swal.fire({
+            title: 'ยืนยันการลบ',
+            text: 'คุณต้องการลบรถคันนี้หรือไม่?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'ลบ',
+            cancelButtonText: 'ยกเลิก',
+            confirmButtonColor: '#ef4444',
+            cancelButtonColor: '#6b7280'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                fetch(`/vehicles/${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                        'Content-Type': 'application/json',
+                    },
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        Swal.fire({
+                            title: 'ลบสำเร็จ!',
+                            text: 'รถถูกลบเรียบร้อยแล้ว',
+                            icon: 'success',
+                            timer: 2000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            title: 'เกิดข้อผิดพลาด',
+                            text: 'เกิดข้อผิดพลาดในการลบข้อมูล',
+                            icon: 'error'
+                        });
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    Swal.fire({
+                        title: 'เกิดข้อผิดพลาด',
+                        text: 'เกิดข้อผิดพลาดในการลบข้อมูล',
+                        icon: 'error'
+                    });
+                });
+            }
+        });
     }
 
     function toggleVehicleStatus(id, currentStatus) {
         const action = currentStatus ? 'เปิดใช้งาน' : 'ระงับ';
-        if (confirm(`คุณต้องการ${action}รถคันนี้หรือไม่?`)) {
-            fetch(`/vehicles/${id}/toggle-status`, {
-                method: 'POST',
-                headers: {
-                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                    'Content-Type': 'application/json',
-                },
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    location.reload();
-                } else {
-                    alert('เกิดข้อผิดพลาดในการเปลี่ยนสถานะ');
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('เกิดข้อผิดพลาดในการเปลี่ยนสถานะ');
-            });
-        }
+        const actionText = currentStatus ? 'เปิดใช้งาน' : 'ระงับ';
+        
+        Swal.fire({
+            title: `ยืนยันการ${actionText}`,
+            text: `คุณต้องการ${actionText}รถคันนี้หรือไม่?`,
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonText: actionText,
+            cancelButtonText: 'ยกเลิก',
+            confirmButtonColor: currentStatus ? '#10b981' : '#f59e0b',
+            cancelButtonColor: '#6b7280'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                fetch(`/vehicles/${id}/toggle-status`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                        'Content-Type': 'application/json',
+                    },
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        Swal.fire({
+                            title: `${actionText}สำเร็จ!`,
+                            text: `รถถูก${actionText}เรียบร้อยแล้ว`,
+                            icon: 'success',
+                            timer: 2000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            title: 'เกิดข้อผิดพลาด',
+                            text: 'เกิดข้อผิดพลาดในการเปลี่ยนสถานะ',
+                            icon: 'error'
+                        });
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    Swal.fire({
+                        title: 'เกิดข้อผิดพลาด',
+                        text: 'เกิดข้อผิดพลาดในการเปลี่ยนสถานะ',
+                        icon: 'error'
+                    });
+                });
+            }
+        });
     }
 
     // Performance optimization

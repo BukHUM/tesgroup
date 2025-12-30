@@ -933,8 +933,6 @@ function scrollToDatabasePerformance() {
 
 // Handle refresh button click
 function handleRefresh() {
-    console.log('Refresh button clicked');
-    
     const refreshBtn = document.getElementById('refresh-btn');
     if (!refreshBtn) {
         console.error('Refresh button not found!');
@@ -952,8 +950,6 @@ function handleRefresh() {
     refreshBtn.classList.add('opacity-50', 'cursor-not-allowed');
     icon.classList.add('animate-spin');
     
-    console.log('Starting refresh process...');
-    
     // Call refresh functions
     Promise.all([
         refreshData(),
@@ -961,7 +957,6 @@ function handleRefresh() {
         loadDatabasePerformance(),
         loadSlowQueries()
     ]).finally(() => {
-        console.log('Refresh process completed');
         // Remove loading state
         refreshBtn.disabled = false;
         refreshBtn.classList.remove('opacity-50', 'cursor-not-allowed');
@@ -971,7 +966,6 @@ function handleRefresh() {
 
 // Main refresh function
 function refreshData() {
-    console.log('Refreshing data...');
     return fetch('{{ route("system-health.data") }}')
         .then(response => {
             if (!response.ok) {
@@ -980,8 +974,6 @@ function refreshData() {
             return response.json();
         })
         .then(data => {
-            console.log('Data refreshed:', data);
-            
             // Update timestamp
             const lastUpdateElement = document.getElementById('last-update');
             if (lastUpdateElement) {
@@ -1023,8 +1015,6 @@ function refreshData() {
 }
 
 function updateMetric(metricName, value) {
-    console.log(`Updating metric: ${metricName} = ${value}`);
-    
     // Find elements by looking for specific text content
     const allElements = document.querySelectorAll('*');
     let found = false;
@@ -1038,7 +1028,6 @@ function updateMetric(metricName, value) {
                 if (valueElement) {
                     valueElement.textContent = value || 'N/A';
                     found = true;
-                    console.log(`Updated ${metricName} to ${value}`);
                 }
             }
         }
@@ -1050,8 +1039,6 @@ function updateMetric(metricName, value) {
 }
 
 function updateProgressBar(type, percentage, value) {
-    console.log(`Updating progress bar: ${type} = ${percentage}%`);
-    
     // Find progress bars by looking for specific patterns
     const progressBars = document.querySelectorAll('.bg-primary-600, .bg-success-600');
     let found = false;
@@ -1060,7 +1047,6 @@ function updateProgressBar(type, percentage, value) {
         if (bar.style.width !== undefined) {
             bar.style.width = percentage + '%';
             found = true;
-            console.log(`Updated progress bar to ${percentage}%`);
         }
     });
     
@@ -1080,19 +1066,9 @@ function updateProgressBar(type, percentage, value) {
 
 // Initialize everything when page loads
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('DOM Content Loaded - Initializing System Health Dashboard');
-    
-    // Test if routes are working
-    console.log('Testing routes...');
-    console.log('System Health Data Route:', '{{ route("system-health.data") }}');
-    console.log('Performance Chart Route:', '{{ route("system-health.performance-chart") }}');
-    console.log('Database Performance Route:', '{{ route("system-health.database-performance") }}');
-    console.log('Slow Queries Route:', '{{ route("system-health.slow-queries") }}');
-    
     // Initialize chart
     try {
         initializeChart();
-        console.log('Chart initialized successfully');
     } catch (error) {
         console.error('Error initializing chart:', error);
     }
@@ -1102,21 +1078,17 @@ document.addEventListener('DOMContentLoaded', function() {
         loadPerformanceChart();
         loadDatabasePerformance();
         loadSlowQueries();
-        console.log('Initial data loaded');
     } catch (error) {
         console.error('Error loading initial data:', error);
     }
     
     // Start auto-refresh
     refreshInterval = setInterval(() => {
-        console.log('Auto-refresh triggered');
         refreshData();
         loadPerformanceChart();
         loadDatabasePerformance();
         loadSlowQueries();
     }, 30000); // 30 seconds
-    
-    console.log('System Health Dashboard initialized successfully');
 });
 
 // Stop auto-refresh when page is hidden

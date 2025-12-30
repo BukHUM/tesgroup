@@ -27,8 +27,11 @@ Route::get('/suppliers/search', [\App\Http\Controllers\SupplierController::class
 Route::get('/vehicles/search', [\App\Http\Controllers\CarController::class, 'search'])->name('vehicles.search');
 Route::get('/transactions/search', [\App\Http\Controllers\TransactionController::class, 'search'])->name('transactions.search');
 
+// Global search route
+Route::get('/api/global-search', [\App\Http\Controllers\GlobalSearchController::class, 'search'])->name('api.global-search');
+
 // Protected Routes (require authentication)
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth'])->group(function () {
     // Dashboard Route
     Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
     Route::post('/dashboard/clear-cache', [\App\Http\Controllers\DashboardController::class, 'clearCache'])->name('dashboard.clear-cache');
@@ -63,6 +66,9 @@ Route::middleware('auth')->group(function () {
     // Vehicle Routes
     Route::resource('vehicles', \App\Http\Controllers\CarController::class)->parameters(['vehicles' => 'car']);
     Route::post('/vehicles/{car}/toggle-status', [\App\Http\Controllers\CarController::class, 'toggleStatus'])->name('vehicles.toggle-status');
+    
+    // Explicit DELETE route for debugging
+    Route::delete('/vehicles/{id}', [\App\Http\Controllers\CarController::class, 'destroy'])->name('vehicles.destroy.explicit');
 
     // Tank Routes
     Route::resource('tanks', \App\Http\Controllers\TankController::class);
