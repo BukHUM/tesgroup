@@ -1,0 +1,15 @@
+{
+  "search.exclude": {
+    "**/old-version/**": true
+  },
+  "files.exclude": {
+    "**/old-version/**": true
+  },
+  "files.watcherExclude": {
+    "**/old-version/**": true
+  },
+  "dart.analysisExcludedFolders": [
+    "old-version"
+  ]
+}
+

@@ -30,82 +30,8 @@
     <!-- Stats Cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         @php
-            // Create base query for stats (without status filter)
-            $statsQuery = \App\Models\Transaction::query()
-                ->where('doc_date', '>=', $startDate)
-                ->where('doc_date', '<=', $endDate);
-            
-            // Apply search filter if exists
-            if ($request->filled('search')) {
-                $searchTerm = $request->search;
-                $statsQuery->where(function($query) use ($searchTerm) {
-                    $query->where('ref_no', 'like', "%{$searchTerm}%")
-                          ->orWhereHas('hospital', function($q) use ($searchTerm) {
-                              $q->where('hospital_name', 'like', "%{$searchTerm}%");
-                          })
-                          ->orWhereHas('factory', function($q) use ($searchTerm) {
-                              $q->where('full_name', 'like', "%{$searchTerm}%");
-                          })
-                          ->orWhereHas('driver', function($q) use ($searchTerm) {
-                              $q->where('full_name', 'like', "%{$searchTerm}%");
-                          });
-                });
-            }
-            
-            // Apply other filters except status
-            if ($request->filled('hospital_id')) {
-                $statsQuery->where('hospital_id', $request->hospital_id);
-            }
-            if ($request->filled('factory_id')) {
-                $statsQuery->where('factory_id', $request->factory_id);
-            }
-            if ($request->filled('driver_id')) {
-                $statsQuery->where('driver_id', $request->driver_id);
-            }
-            if ($request->filled('waste_type_id')) {
-                $statsQuery->where('waste_type_id', $request->waste_type_id);
-            }
-            
-            $stats = [
-                [
-                    'title' => 'รายการทั้งหมด',
-                    'value' => $statsQuery->where('inactive', 0)->count(),
-                    'icon' => 'fas fa-clipboard-list',
-                    'color' => 'primary',
-                    'subtitle' => $startDate == $endDate ? 
-                        \Carbon\Carbon::parse($startDate)->format('d/m/Y') : 
-                        \Carbon\Carbon::parse($startDate)->format('d/m/Y') . ' - ' . \Carbon\Carbon::parse($endDate)->format('d/m/Y'),
-                    'description' => 'รายการขนส่งมูลฝอยทั้งหมดในระบบ',
-                    'filter_value' => ''
-                ],
-                [
-                    'title' => 'รอการดำเนินการ',
-                    'value' => $statsQuery->where('inactive', 0)->whereNull('time_in')->count(),
-                    'icon' => 'fas fa-clock',
-                    'color' => 'warning',
-                    'subtitle' => 'รายการ',
-                    'description' => 'ยังไม่ได้เช็คอินที่โรงพยาบาล • รอพนักงานขับรถเริ่มงาน',
-                    'filter_value' => 'pending'
-                ],
-                [
-                    'title' => 'กำลังดำเนินการ',
-                    'value' => $statsQuery->where('inactive', 0)->whereNotNull('time_in')->whereNull('time_out')->count(),
-                    'icon' => 'fas fa-truck',
-                    'color' => 'info',
-                    'subtitle' => 'รายการ',
-                    'description' => 'เช็คอินแล้ว • กำลังลงถัง/เก็บขน/สแกน QR Code',
-                    'filter_value' => 'in_progress'
-                ],
-                [
-                    'title' => 'เสร็จสิ้น',
-                    'value' => $statsQuery->where('inactive', 0)->whereNotNull('time_out')->count(),
-                    'icon' => 'fas fa-check-circle',
-                    'color' => 'success',
-                    'subtitle' => 'รายการ',
-                    'description' => 'ลงลายเซ็นแล้ว หรือ Admin บันทึกเวลาออกแล้ว',
-                    'filter_value' => 'completed'
-                ]
-            ];
+            $stats = $indexStats['cards'] ?? [];
+            $statsTotalForPct = $indexStats['total_for_percent'] ?? 0;
         @endphp
         
         @foreach($stats as $stat)
@@ -132,7 +58,7 @@
                 @if($stat['title'] !== 'รายการทั้งหมด')
                 <div class="w-full bg-gray-200 rounded-full h-1.5">
                     @php
-                        $total = $statsQuery->where('inactive', 0)->count();
+                        $total = $statsTotalForPct;
                         $percentage = $total > 0 ? round(($stat['value'] / $total) * 100, 1) : 0;
                     @endphp
                     <div class="bg-{{ $stat['color'] }}-500 h-1.5 rounded-full transition-all duration-500 progress-bar" 
@@ -437,7 +363,11 @@
                     <tr class="hover:bg-gray-50 transaction-row">
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">{{ $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</div>
-                            <div class="text-sm text-gray-500">ID: {{ $transaction->id }}</div>
+                            <div class="text-sm text-gray-500">ID: {{ $transaction->id }}
+                                @if(!empty($transaction->is_archived))
+                                    <span class="ml-1 text-xs text-slate-500">(Archive)</span>
+                                @endif
+                            </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm text-gray-900">{{ $transaction->hospital->hospital_name ?? 'ไม่ระบุโรงพยาบาล' }}</div>
@@ -509,10 +439,14 @@
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
+                            <div class="flex flex-wrap gap-x-2 gap-y-1 items-center">
                                 <a href="{{ route('transactions.show', $transaction->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('transactions.edit', $transaction->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
-                                <button onclick="deleteTransaction({{ $transaction->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
+                                @if(empty($transaction->is_archived))
+                                    <a href="{{ route('transactions.edit', $transaction->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                    <button type="button" onclick="deleteTransaction({{ $transaction->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
+                                @else
+                                    <span class="text-xs text-gray-400">Archive</span>
+                                @endif
                             </div>
                         </td>
                     </tr>

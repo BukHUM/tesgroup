@@ -8,6 +8,7 @@ use App\Models\Factory;
 use App\Models\WasteType;
 use App\Models\User;
 use App\Models\Car;
+use App\Support\TransactionTables;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -18,8 +19,10 @@ class TransactionPerformanceService
      */
     public function getStats()
     {
-        return Cache::remember('transaction_stats', config('transaction.cache.duration', 300), function() {
-            return Transaction::selectRaw('
+        return Cache::remember('transaction_stats', config('transaction.cache.duration', 300), function () {
+            $t = TransactionTables::allTransactions();
+
+            return DB::table($t)->selectRaw('
                 COUNT(*) as total,
                 SUM(CASE WHEN inactive = 0 AND time_out IS NULL THEN 1 ELSE 0 END) as pending,
                 SUM(CASE WHEN inactive = 0 AND time_in IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress,

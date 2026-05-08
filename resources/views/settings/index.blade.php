@@ -107,7 +107,7 @@
             </div>
             <h3 class="text-lg font-semibold text-gray-900 mb-2">บำรุงรักษา</h3>
             <p class="text-gray-600 text-sm mb-4">เครื่องมือสำหรับบำรุงรักษาระบบ</p>
-            <a href="#" class="inline-flex items-center text-red-600 hover:text-red-700 font-medium">
+            <a href="{{ route('settings.maintenance') }}" class="inline-flex items-center text-red-600 hover:text-red-700 font-medium">
                 ไปใช้
                 <i class="fas fa-arrow-right ml-2"></i>
             </a>

@@ -107,7 +107,7 @@ class User extends Authenticatable
      */
     public function roles()
     {
-        return $this->belongsToMany(\App\Models\Role::class, 'user_roles', 'user_id', 'role_id');
+        return $this->belongsToMany(\App\Models\Role::class, 'tb_user_roles', 'user_id', 'role_id');
     }
 
 

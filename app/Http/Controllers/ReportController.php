@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use App\Models\Transaction;
+use App\Models\TransactionArchive;
+use App\Support\TransactionTables;
 use App\Models\Hospital;
 use App\Models\Factory;
 use App\Models\WasteType;
@@ -32,22 +34,36 @@ class ReportController extends Controller
         $hospitalId = $request->get('hospital_id');
         $factoryId = $request->get('factory_id');
         
-        // Build query with performance optimization
-        $query = Transaction::with(['hospital', 'factory', 'wasteType', 'driver', 'car', 'details'])
-            ->whereDate('doc_date', $date)
-            ->where('inactive', 0);
+        $with = ['hospital', 'factory', 'wasteType', 'driver', 'car', 'details'];
+        $baseQuery = function () use ($with, $date, $hospitalId, $factoryId) {
+            $q = Transaction::with($with)
+                ->whereDate('doc_date', $date)
+                ->where('inactive', 0);
+            if ($hospitalId) {
+                $q->where('hospital_id', $hospitalId);
+            }
+            if ($factoryId) {
+                $q->where('factory_id', $factoryId);
+            }
 
-        if ($hospitalId) {
-            $query->where('hospital_id', $hospitalId);
-        }
+            return $q;
+        };
 
-        if ($factoryId) {
-            $query->where('factory_id', $factoryId);
-        }
+        $transactions = $baseQuery()->get()->concat(
+            TransactionArchive::with($with)
+                ->whereDate('doc_date', $date)
+                ->where('inactive', 0)
+                ->when($hospitalId, fn ($q) => $q->where('hospital_id', $hospitalId))
+                ->when($factoryId, fn ($q) => $q->where('factory_id', $factoryId))
+                ->get()
+        )->sort(function ($a, $b) {
+            $dc = strcmp((string) $b->doc_date, (string) $a->doc_date);
+            if ($dc !== 0) {
+                return $dc;
+            }
 
-        $transactions = $query->orderBy('doc_date', 'desc')
-            ->orderBy('time_in', 'asc')
-            ->get();
+            return strcmp((string) ($a->time_in ?? ''), (string) ($b->time_in ?? ''));
+        })->values();
 
         // Calculate statistics
         $stats = $this->calculateTransactionStats($transactions);
@@ -77,7 +93,8 @@ class ReportController extends Controller
         $endDate = Carbon::create($year, $month, 1)->endOfMonth();
 
         // Use raw query for better performance with large datasets
-        $query = DB::table('tb_transaction as t')
+        $txTable = TransactionTables::allTransactions();
+        $query = DB::table($txTable.' as t')
             ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
             ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
             ->leftJoin('tb_waste_type as w', 't.waste_type_id', '=', 'w.id')
@@ -131,8 +148,10 @@ class ReportController extends Controller
         $hospitalId = $request->get('hospital_id');
         $factoryId = $request->get('factory_id');
 
+        $txTable = TransactionTables::allTransactions();
+
         // Get waste type distribution with performance optimization
-        $wasteTypeStats = DB::table('tb_transaction as t')
+        $wasteTypeStats = DB::table($txTable.' as t')
             ->join('tb_waste_type as w', 't.waste_type_id', '=', 'w.id')
             ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
             ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
@@ -158,7 +177,7 @@ class ReportController extends Controller
             ->get();
 
         // Get hospital-wise distribution
-        $hospitalStats = DB::table('tb_transaction as t')
+        $hospitalStats = DB::table($txTable.' as t')
             ->join('tb_hospital as h', 't.hospital_id', '=', 'h.id')
             ->join('tb_waste_type as w', 't.waste_type_id', '=', 'w.id')
             ->whereBetween('t.doc_date', [$startDate, $endDate])
@@ -204,8 +223,10 @@ class ReportController extends Controller
         // Performance metrics
         $performanceMetrics = $this->calculatePerformanceMetrics($startDate, $endDate, $hospitalId, $factoryId);
 
+        $txTable = TransactionTables::allTransactions();
+
         // Daily trends
-        $dailyTrends = DB::table('tb_transaction')
+        $dailyTrends = DB::table($txTable)
             ->whereBetween('doc_date', [$startDate, $endDate])
             ->where('inactive', 0)
             ->when($hospitalId, function($query) use ($hospitalId) {
@@ -227,7 +248,7 @@ class ReportController extends Controller
             ->get();
 
         // Hospital performance
-        $hospitalPerformance = DB::table('tb_transaction as t')
+        $hospitalPerformance = DB::table($txTable.' as t')
             ->join('tb_hospital as h', 't.hospital_id', '=', 'h.id')
             ->whereBetween('t.doc_date', [$startDate, $endDate])
             ->where('t.inactive', 0)
@@ -305,26 +326,30 @@ class ReportController extends Controller
      */
     private function calculateMonthlyStats($startDate, $endDate, $hospitalId = null, $factoryId = null)
     {
-        $query = DB::table('tb_transaction')
+        $tx = TransactionTables::allTransactions();
+        $base = DB::table($tx)
             ->whereBetween('doc_date', [$startDate, $endDate])
             ->where('inactive', 0);
 
         if ($hospitalId) {
-            $query->where('hospital_id', $hospitalId);
+            $base->where('hospital_id', $hospitalId);
         }
 
         if ($factoryId) {
-            $query->where('factory_id', $factoryId);
+            $base->where('factory_id', $factoryId);
         }
 
+        $totalCount = (clone $base)->count();
+        $completedCount = (clone $base)->whereNotNull('time_out')->count();
+
         return [
-            'total_transactions' => $query->count(),
-            'total_qty' => $query->sum('qty'),
-            'avg_qty_per_transaction' => $query->avg('qty'),
-            'completed_transactions' => $query->whereNotNull('time_out')->count(),
-            'completion_rate' => $query->count() > 0 ? round($query->whereNotNull('time_out')->count() * 100.0 / $query->count(), 2) : 0,
-            'unique_hospitals' => $query->distinct('hospital_id')->count('hospital_id'),
-            'unique_factories' => $query->distinct('factory_id')->count('factory_id'),
+            'total_transactions' => $totalCount,
+            'total_qty' => (clone $base)->sum('qty'),
+            'avg_qty_per_transaction' => (clone $base)->avg('qty'),
+            'completed_transactions' => $completedCount,
+            'completion_rate' => $totalCount > 0 ? round($completedCount * 100.0 / $totalCount, 2) : 0,
+            'unique_hospitals' => (clone $base)->distinct('hospital_id')->count('hospital_id'),
+            'unique_factories' => (clone $base)->distinct('factory_id')->count('factory_id'),
         ];
     }
 
@@ -333,30 +358,31 @@ class ReportController extends Controller
      */
     private function calculatePerformanceMetrics($startDate, $endDate, $hospitalId = null, $factoryId = null)
     {
-        $query = DB::table('tb_transaction')
+        $tx = TransactionTables::allTransactions();
+        $base = DB::table($tx)
             ->whereBetween('doc_date', [$startDate, $endDate])
             ->where('inactive', 0);
 
         if ($hospitalId) {
-            $query->where('hospital_id', $hospitalId);
+            $base->where('hospital_id', $hospitalId);
         }
 
         if ($factoryId) {
-            $query->where('factory_id', $factoryId);
+            $base->where('factory_id', $factoryId);
         }
 
-        $total = $query->count();
-        $completed = $query->whereNotNull('time_out')->count();
+        $total = (clone $base)->count();
+        $completed = (clone $base)->whereNotNull('time_out')->count();
 
         return [
             'total_transactions' => $total,
             'completed_transactions' => $completed,
             'completion_rate' => $total > 0 ? round($completed * 100.0 / $total, 2) : 0,
-            'avg_duration_hours' => $query->whereNotNull('time_in')->whereNotNull('time_out')
+            'avg_duration_hours' => (clone $base)->whereNotNull('time_in')->whereNotNull('time_out')
                 ->selectRaw('AVG(TIMESTAMPDIFF(HOUR, CONCAT(doc_date, " ", time_in), CONCAT(doc_date, " ", time_out))) as avg_hours')
                 ->value('avg_hours'),
-            'total_qty' => $query->sum('qty'),
-            'avg_qty_per_transaction' => $query->avg('qty'),
+            'total_qty' => (clone $base)->sum('qty'),
+            'avg_qty_per_transaction' => (clone $base)->avg('qty'),
         ];
     }
 
@@ -367,11 +393,17 @@ class ReportController extends Controller
     {
         $date = $params['date'] ?? Carbon::today()->format('Y-m-d');
         
-        $transactions = Transaction::with(['hospital', 'factory', 'wasteType', 'driver', 'car'])
+        $with = ['hospital', 'factory', 'wasteType', 'driver', 'car'];
+        $transactions = Transaction::with($with)
             ->whereDate('doc_date', $date)
             ->where('inactive', 0)
-            ->orderBy('doc_date', 'desc')
-            ->get();
+            ->get()
+            ->concat(
+                TransactionArchive::with($with)
+                    ->whereDate('doc_date', $date)
+                    ->where('inactive', 0)
+                    ->get()
+            )->sortByDesc('doc_date')->values();
 
         $filename = 'daily_report_' . $date . '.csv';
         
@@ -389,11 +421,17 @@ class ReportController extends Controller
         $startDate = Carbon::create($year, $month, 1)->startOfMonth();
         $endDate = Carbon::create($year, $month, 1)->endOfMonth();
 
-        $transactions = Transaction::with(['hospital', 'factory', 'wasteType', 'driver', 'car'])
+        $with = ['hospital', 'factory', 'wasteType', 'driver', 'car'];
+        $transactions = Transaction::with($with)
             ->whereBetween('doc_date', [$startDate, $endDate])
             ->where('inactive', 0)
-            ->orderBy('doc_date', 'desc')
-            ->get();
+            ->get()
+            ->concat(
+                TransactionArchive::with($with)
+                    ->whereBetween('doc_date', [$startDate, $endDate])
+                    ->where('inactive', 0)
+                    ->get()
+            )->sortByDesc('doc_date')->values();
 
         $filename = 'monthly_report_' . $year . '_' . str_pad($month, 2, '0', STR_PAD_LEFT) . '.csv';
         
@@ -408,7 +446,9 @@ class ReportController extends Controller
         $startDate = $params['start_date'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
         $endDate = $params['end_date'] ?? Carbon::now()->endOfMonth()->format('Y-m-d');
 
-        $wasteTypeStats = DB::table('tb_transaction as t')
+        $txTable = TransactionTables::allTransactions();
+
+        $wasteTypeStats = DB::table($txTable.' as t')
             ->join('tb_waste_type as w', 't.waste_type_id', '=', 'w.id')
             ->whereBetween('t.doc_date', [$startDate, $endDate])
             ->where('t.inactive', 0)
@@ -435,7 +475,9 @@ class ReportController extends Controller
         $startDate = $params['start_date'] ?? Carbon::now()->subMonths(3)->format('Y-m-d');
         $endDate = $params['end_date'] ?? Carbon::now()->format('Y-m-d');
 
-        $performanceData = DB::table('tb_transaction as t')
+        $txTable = TransactionTables::allTransactions();
+
+        $performanceData = DB::table($txTable.' as t')
             ->join('tb_hospital as h', 't.hospital_id', '=', 'h.id')
             ->whereBetween('t.doc_date', [$startDate, $endDate])
             ->where('t.inactive', 0)

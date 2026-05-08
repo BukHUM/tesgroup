@@ -9,6 +9,12 @@ use App\Models\Department;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Cache;
+use Carbon\Carbon;
+use App\Services\TransactionArchiveService;
+use App\Models\AuditLog;
+use Illuminate\Support\Str;
 
 class SettingsController extends Controller
 {
@@ -21,6 +27,223 @@ class SettingsController extends Controller
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
         
         return view('settings.index', compact('user', 'departments'));
+    }
+
+    /**
+     * Display maintenance tools page.
+     */
+    public function maintenance()
+    {
+        $telescopePruneHours = (int) env('TELESCOPE_PRUNE_HOURS', 48);
+
+        $archiveCandidates = [
+            '3_months' => 0,
+            '6_months' => 0,
+            '1_year' => 0,
+            '2_years' => 0,
+        ];
+        try {
+            $archiveSvc = app(TransactionArchiveService::class);
+            $archiveCandidates = [
+                '3_months' => $archiveSvc->countCandidates(now()->subMonths(3)),
+                '6_months' => $archiveSvc->countCandidates(now()->subMonths(6)),
+                '1_year' => $archiveSvc->countCandidates(now()->subYear()),
+                '2_years' => $archiveSvc->countCandidates(now()->subYears(2)),
+            ];
+        } catch (\Throwable $e) {
+            // หน้านี้ต้องแสดงปุ่มได้เสมอ แม้นับจำนวนล่วงหน้าจะล้มเหลว
+        }
+
+        return view('settings.maintenance', [
+            'telescopePruneHours' => $telescopePruneHours,
+            'archiveCandidates' => $archiveCandidates,
+        ]);
+    }
+
+    /**
+     * Archive completed transactions older than the preset cutoff (doc_date &lt; cutoff, time_out set).
+     */
+    public function archiveTransactions(Request $request)
+    {
+        $request->validate([
+            'preset' => 'required|string|in:3_months,6_months,1_year,2_years',
+            'batch_size' => 'nullable|integer|min:50|max:2000',
+        ]);
+
+        $batch = max(50, min(2000, (int) ($request->input('batch_size') ?: 120)));
+
+        $cutoff = $this->archiveCutoffFromPreset($request->preset);
+
+        try {
+            $service = app(TransactionArchiveService::class);
+            $result = $service->archiveBefore($cutoff, $batch);
+
+            AuditLog::createLog('archive', null, null, [
+                'preset' => $request->preset,
+                'cutoff' => $cutoff->toDateString(),
+                'moved_transactions' => $result['moved_transactions'],
+                'batches' => $result['batches'],
+            ], 'Archived '.$result['moved_transactions'].' transaction(s); cutoff '.$cutoff->toDateString());
+
+            Cache::forget('transaction_stats');
+            cache()->forget('dashboard_stats_'.now()->format('Y-m-d'));
+
+            return response()->json([
+                'success' => true,
+                'message' => 'ย้ายไป Archive แล้ว '.$result['moved_transactions'].' รายการ (วันที่เอกสารก่อน '.$cutoff->format('d/m/Y').'; เฉพาะรายการเสร็จสิ้นแล้ว)',
+                'moved_transactions' => $result['moved_transactions'],
+                'batches' => $result['batches'],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Start a chunked archive run (progress via archiveTransactionsStep).
+     */
+    public function archiveTransactionsStart(Request $request)
+    {
+        $request->validate([
+            'preset' => 'required|string|in:3_months,6_months,1_year,2_years',
+            'batch_size' => 'nullable|integer|min:50|max:2000',
+        ]);
+
+        $batchSize = max(50, min(2000, (int) ($request->input('batch_size') ?: 120)));
+        $cutoff = $this->archiveCutoffFromPreset($request->preset);
+
+        try {
+            $service = app(TransactionArchiveService::class);
+            $total = $service->countCandidates($cutoff);
+
+            if ($total === 0) {
+                return response()->json([
+                    'success' => true,
+                    'total' => 0,
+                    'run_id' => null,
+                    'message' => 'ไม่มีรายการที่เข้าเกณฑ์',
+                ]);
+            }
+
+            $runId = (string) Str::uuid();
+            $cacheKey = 'archive_progress:'.$runId;
+
+            Cache::put($cacheKey, [
+                'total' => $total,
+                'processed' => 0,
+                'cutoff' => $cutoff->toDateString(),
+                'preset' => $request->preset,
+                't0' => microtime(true),
+                'batch_size' => $batchSize,
+            ], now()->addHours(2));
+
+            return response()->json([
+                'success' => true,
+                'run_id' => $runId,
+                'total' => $total,
+                'cutoff' => $cutoff->format('d/m/Y'),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Process one archive batch and return progress (%, ETA).
+     */
+    public function archiveTransactionsStep(Request $request)
+    {
+        $request->validate([
+            'run_id' => 'required|uuid',
+        ]);
+
+        $key = 'archive_progress:'.$request->run_id;
+        $state = Cache::get($key);
+
+        if (! $state || ! is_array($state)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ไม่พบงาน archive หรือหมดอายุ — ลองเริ่มใหม่',
+            ], 422);
+        }
+
+        $cutoff = Carbon::parse($state['cutoff'])->startOfDay();
+        $batchSize = (int) ($state['batch_size'] ?? 120);
+
+        try {
+            $service = app(TransactionArchiveService::class);
+            $result = $service->archiveNextBatch($cutoff, $batchSize);
+
+            $state['processed'] = ((int) ($state['processed'] ?? 0)) + $result['moved'];
+
+            $elapsed = microtime(true) - (float) ($state['t0'] ?? microtime(true));
+            $rate = ($elapsed > 0.001 && (int) $state['processed'] > 0)
+                ? ((int) $state['processed'] / $elapsed)
+                : null;
+            $remaining = max(0, (int) $state['total'] - (int) $state['processed']);
+            $etaSeconds = ($rate !== null && $rate > 0)
+                ? round($remaining / $rate, 1)
+                : null;
+
+            $percent = min(100.0, round(((int) $state['processed'] / max(1, (int) $state['total'])) * 100, 1));
+
+            if ($result['done']) {
+                AuditLog::createLog('archive', null, null, [
+                    'preset' => $state['preset'] ?? null,
+                    'cutoff' => $cutoff->toDateString(),
+                    'moved_transactions' => (int) $state['processed'],
+                ], 'Archived '.(int) $state['processed'].' transaction(s); cutoff '.$cutoff->toDateString());
+
+                Cache::forget($key);
+                Cache::forget('transaction_stats');
+                cache()->forget('dashboard_stats_'.now()->format('Y-m-d'));
+
+                return response()->json([
+                    'success' => true,
+                    'done' => true,
+                    'processed' => (int) $state['processed'],
+                    'total' => (int) $state['total'],
+                    'percent' => 100,
+                    'eta_seconds' => 0,
+                    'moved_this_step' => $result['moved'],
+                    'message' => 'ย้ายไป Archive แล้ว '.(int) $state['processed'].' รายการ (วันที่เอกสารก่อน '.$cutoff->format('d/m/Y').'; เฉพาะรายการเสร็จสิ้นแล้ว)',
+                ]);
+            }
+
+            Cache::put($key, $state, now()->addHours(2));
+
+            return response()->json([
+                'success' => true,
+                'done' => false,
+                'processed' => (int) $state['processed'],
+                'total' => (int) $state['total'],
+                'percent' => $percent,
+                'eta_seconds' => $etaSeconds,
+                'moved_this_step' => $result['moved'],
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    private function archiveCutoffFromPreset(string $preset): Carbon
+    {
+        return match ($preset) {
+            '3_months' => Carbon::now()->subMonths(3)->startOfDay(),
+            '6_months' => Carbon::now()->subMonths(6)->startOfDay(),
+            '1_year' => Carbon::now()->subYear()->startOfDay(),
+            '2_years' => Carbon::now()->subYears(2)->startOfDay(),
+            default => Carbon::now()->subMonths(3)->startOfDay(),
+        };
     }
 
     /**
@@ -267,7 +490,7 @@ class SettingsController extends Controller
      */
     public function auditLog(Request $request)
     {
-        $query = DB::table('audit_logs')
+        $query = DB::table('tb_audit_logs')
             ->select('*')
             ->orderBy('created_at', 'desc');
 
@@ -352,6 +575,120 @@ class SettingsController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'เกิดข้อผิดพลาดในการล้าง cache: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Clear all caches / compiled files (alias for optimize:clear).
+     */
+    public function optimizeClear()
+    {
+        try {
+            Artisan::call('optimize:clear');
+
+            return response()->json([
+                'success' => true,
+                'message' => 'ล้าง cache/compiled files เรียบร้อยแล้ว',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Restart queue workers (useful after deploy/config change).
+     */
+    public function queueRestart()
+    {
+        try {
+            Artisan::call('queue:restart');
+
+            return response()->json([
+                'success' => true,
+                'message' => 'สั่ง restart queue workers เรียบร้อยแล้ว',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Clear application logs (laravel.log + performance log) safely.
+     */
+    public function clearLogs()
+    {
+        try {
+            $paths = [
+                storage_path('logs/laravel.log'),
+                storage_path('logs/performance-' . now()->format('Y-m-d') . '.log'),
+            ];
+
+            foreach ($paths as $path) {
+                if (File::exists($path)) {
+                    File::put($path, '');
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'ล้างไฟล์ log เรียบร้อยแล้ว',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Prune Telescope entries older than N hours.
+     */
+    public function telescopePrune(Request $request)
+    {
+        $hours = (int) ($request->input('hours') ?? env('TELESCOPE_PRUNE_HOURS', 48));
+        if ($hours <= 0) {
+            $hours = 48;
+        }
+
+        try {
+            Artisan::call('telescope:prune', ['--hours' => $hours]);
+
+            return response()->json([
+                'success' => true,
+                'message' => "Prune Telescope เรียบร้อยแล้ว (ลบข้อมูลที่เก่ากว่า {$hours} ชั่วโมง)",
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Clear all Telescope entries (dangerous: removes all Telescope history).
+     */
+    public function telescopeClear()
+    {
+        try {
+            Artisan::call('telescope:clear');
+
+            return response()->json([
+                'success' => true,
+                'message' => 'เคลียร์ข้อมูล Telescope ทั้งหมดเรียบร้อยแล้ว',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: ' . $e->getMessage(),
             ], 500);
         }
     }

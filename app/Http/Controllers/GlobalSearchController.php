@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Support\TransactionTables;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 
@@ -164,8 +165,8 @@ class GlobalSearchController extends Controller
                 ];
             });
 
-        // Search in Transactions
-        $transactions = DB::table('tb_transaction')
+        // Search in Transactions (live + archive)
+        $transactions = DB::table(TransactionTables::allTransactions())
             ->where('inactive', 0)
             ->where(function($q) use ($searchTerm) {
                 $q->where('ref_no', 'LIKE', $searchTerm)

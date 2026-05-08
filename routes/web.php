@@ -112,12 +112,21 @@ Route::middleware(['auth'])->group(function () {
 
     // Settings Routes
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+    Route::get('/settings/maintenance', [SettingsController::class, 'maintenance'])->name('settings.maintenance');
     Route::post('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications');
     Route::post('/settings/display', [SettingsController::class, 'updateDisplay'])->name('settings.display');
     Route::post('/settings/security', [SettingsController::class, 'updateSecurity'])->name('settings.security');
     Route::get('/settings/export-data', [SettingsController::class, 'exportData'])->name('settings.export-data');
     Route::post('/settings/clear-data', [SettingsController::class, 'clearData'])->name('settings.clear-data');
     Route::post('/settings/clear-cache', [SettingsController::class, 'clearCache'])->name('settings.clear-cache');
+    Route::post('/settings/maintenance/optimize-clear', [SettingsController::class, 'optimizeClear'])->name('settings.maintenance.optimize-clear');
+    Route::post('/settings/maintenance/queue-restart', [SettingsController::class, 'queueRestart'])->name('settings.maintenance.queue-restart');
+    Route::post('/settings/maintenance/clear-logs', [SettingsController::class, 'clearLogs'])->name('settings.maintenance.clear-logs');
+    Route::post('/settings/maintenance/telescope/prune', [SettingsController::class, 'telescopePrune'])->name('settings.maintenance.telescope.prune');
+    Route::post('/settings/maintenance/telescope/clear', [SettingsController::class, 'telescopeClear'])->name('settings.maintenance.telescope.clear');
+    Route::post('/settings/maintenance/archive-transactions', [SettingsController::class, 'archiveTransactions'])->name('settings.maintenance.archive-transactions');
+    Route::post('/settings/maintenance/archive-transactions/start', [SettingsController::class, 'archiveTransactionsStart'])->name('settings.maintenance.archive-transactions-start');
+    Route::post('/settings/maintenance/archive-transactions/step', [SettingsController::class, 'archiveTransactionsStep'])->name('settings.maintenance.archive-transactions-step');
     
     
     // Backup Management Routes

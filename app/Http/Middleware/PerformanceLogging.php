@@ -19,6 +19,12 @@ class PerformanceLogging
      */
     public function handle(Request $request, Closure $next)
     {
+        // Avoid adding overhead unless explicitly enabled.
+        // Enable in local/dev via APP_DEBUG=true or PERF_LOGGING_ENABLED=true.
+        if (!config('app.debug') && !env('PERF_LOGGING_ENABLED', false)) {
+            return $next($request);
+        }
+
         $startTime = microtime(true);
         $startMemory = memory_get_usage(true);
         
@@ -32,8 +38,12 @@ class PerformanceLogging
             'timestamp' => now()->format('Y-m-d H:i:s'),
         ];
 
-        // Count database queries before request
-        $queryCountBefore = $this->getQueryCount();
+        // Count executed queries for this request (without query log).
+        $queriesExecuted = 0;
+        $listener = function () use (&$queriesExecuted) {
+            $queriesExecuted++;
+        };
+        DB::listen($listener);
         
         // Process the request
         $response = $next($request);
@@ -44,8 +54,6 @@ class PerformanceLogging
         
         $responseTime = round(($endTime - $startTime) * 1000, 2); // Convert to milliseconds
         $memoryUsed = $endMemory - $startMemory;
-        $queryCountAfter = $this->getQueryCount();
-        $queriesExecuted = $queryCountAfter - $queryCountBefore;
         
         // Prepare performance data
         $performanceData = array_merge($requestData, [
@@ -173,16 +181,4 @@ class PerformanceLogging
         }
     }
 
-    /**
-     * Get current query count
-     */
-    private function getQueryCount()
-    {
-        try {
-            $queries = DB::getQueryLog();
-            return count($queries);
-        } catch (\Exception $e) {
-            return 0;
-        }
-    }
 }

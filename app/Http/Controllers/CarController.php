@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Car;
+use App\Support\TransactionTables;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -41,13 +42,14 @@ class CarController extends Controller
 
         // Filter by factory (last checkout location) - Optimized
         if ($request->filled('factory')) {
-            $query->whereExists(function($subQuery) use ($request) {
+            $tx = TransactionTables::allTransactions();
+            $query->whereExists(function ($subQuery) use ($request, $tx) {
                 $subQuery->select(DB::raw(1))
-                    ->from('tb_transaction')
-                    ->whereColumn('tb_transaction.car_id', 'tb_car.id')
-                    ->where('tb_transaction.factory_id', $request->factory)
-                    ->whereNotNull('tb_transaction.time_out')
-                    ->orderBy('tb_transaction.time_out', 'desc')
+                    ->from($tx.' as tr')
+                    ->whereColumn('tr.car_id', 'tb_car.id')
+                    ->where('tr.factory_id', $request->factory)
+                    ->whereNotNull('tr.time_out')
+                    ->orderBy('tr.time_out', 'desc')
                     ->limit(1);
             });
         }
@@ -64,7 +66,8 @@ class CarController extends Controller
         
         // Only load checkout data if we have cars and need to show factory info
         if ($carIds->isNotEmpty()) {
-            $checkoutData = DB::table('tb_transaction')
+            $tx = TransactionTables::allTransactions();
+            $checkoutData = DB::table($tx)
                 ->select('car_id', 'factory_id', 'time_out')
                 ->whereIn('car_id', $carIds)
                 ->whereNotNull('time_out')

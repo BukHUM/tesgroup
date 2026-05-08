@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Transaction;
 use App\Models\TransactionDtl;
+use App\Support\TransactionTables;
 
 class TransactionController extends Controller
 {
@@ -47,7 +48,8 @@ class TransactionController extends Controller
                 throw new \Exception("Table tb_transaction does not exist");
             }
             
-            // Simple query to avoid memory issues
+            // Simple query to avoid memory issues (live + archive)
+            $tx = TransactionTables::allTransactions();
             $data = DB::select("
                 SELECT 
                     a.id,
@@ -61,7 +63,7 @@ class TransactionController extends Controller
                     a.created_by,
                     a.created_at,
                     a.updated_at
-                FROM tb_transaction a
+                FROM {$tx} a
                 LEFT JOIN tb_hospital b ON a.hospital_id = b.id AND b.inactive = 0
                 LEFT JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
                 WHERE a.inactive = 0
@@ -225,8 +227,9 @@ class TransactionController extends Controller
         
         try {
             $date = $request->date;
+            $tbl = TransactionTables::allTransactions();
             $data = DB::select("
-                SELECT * FROM tb_transaction
+                SELECT * FROM {$tbl}
                 WHERE doc_date = ? AND inactive = 0
             ", [$date]);
         } catch (\Throwable $e) {
@@ -374,7 +377,8 @@ class TransactionController extends Controller
                 ], 200);
             }
             
-            // Search transactions by ref_no or id
+            $tx = TransactionTables::allTransactions();
+            // Search transactions by ref_no or id (live + archive)
             $transactions = DB::select("
                 SELECT 
                     id,
@@ -383,7 +387,7 @@ class TransactionController extends Controller
                         WHEN ref_no IS NOT NULL AND ref_no != '' THEN ref_no
                         ELSE CONCAT('TN-', LPAD(id, 6, '0'))
                     END as display_ref_no
-                FROM tb_transaction 
+                FROM {$tx} 
                 WHERE inactive = 0 
                 AND (
                     ref_no LIKE ? 

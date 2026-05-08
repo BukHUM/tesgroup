@@ -14,7 +14,7 @@ class Role extends Model
      *
      * @var string
      */
-    protected $table = 'roles';
+    protected $table = 'tb_roles';
 
     /**
      * The attributes that are mass assignable.
@@ -48,6 +48,6 @@ class Role extends Model
      */
     public function users()
     {
-        return $this->belongsToMany(User::class, 'user_roles', 'role_id', 'user_id');
+        return $this->belongsToMany(User::class, 'tb_user_roles', 'role_id', 'user_id');
     }
 }

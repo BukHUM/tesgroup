@@ -136,8 +136,8 @@ class SystemHealthController extends Controller
             $errors = [];
             
             if (file_exists($logFile)) {
-                $lines = file($logFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-                $recentLines = array_slice($lines, -50); // Last 50 lines
+                // Avoid loading huge log files into memory.
+                $recentLines = $this->tailFileLines($logFile, 300);
                 
                 foreach ($recentLines as $line) {
                     if (strpos($line, 'ERROR') !== false || strpos($line, 'CRITICAL') !== false) {
@@ -154,6 +154,59 @@ class SystemHealthController extends Controller
         } catch (\Exception $e) {
             Log::error('Recent errors check failed: ' . $e->getMessage());
             return [];
+        }
+    }
+
+    /**
+     * Read the last N lines from a file efficiently.
+     *
+     * @return array<int, string>
+     */
+    private function tailFileLines(string $path, int $lines = 200): array
+    {
+        if ($lines <= 0) {
+            return [];
+        }
+
+        $fp = @fopen($path, 'rb');
+        if ($fp === false) {
+            return [];
+        }
+
+        try {
+            $buffer = '';
+            $chunkSize = 8192;
+            $pos = -1;
+            $lineCount = 0;
+
+            // Jump to end of file.
+            fseek($fp, 0, SEEK_END);
+            $fileSize = ftell($fp);
+            if ($fileSize === false || $fileSize === 0) {
+                return [];
+            }
+
+            $pos = $fileSize;
+
+            while ($pos > 0 && $lineCount <= $lines) {
+                $readSize = $pos >= $chunkSize ? $chunkSize : $pos;
+                $pos -= $readSize;
+                fseek($fp, $pos);
+                $chunk = fread($fp, $readSize);
+                if ($chunk === false) {
+                    break;
+                }
+
+                $buffer = $chunk . $buffer;
+                $lineCount = substr_count($buffer, "\n");
+            }
+
+            $allLines = preg_split("/\r\n|\n|\r/", $buffer) ?: [];
+            $allLines = array_values(array_filter($allLines, static fn ($l) => $l !== ''));
+
+            return array_slice($allLines, -$lines);
+        } finally {
+            fclose($fp);
         }
     }
 

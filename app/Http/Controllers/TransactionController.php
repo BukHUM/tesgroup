@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Transaction;
+use App\Models\TransactionArchive;
 use App\Models\TransactionDtl;
 use App\Models\Hospital;
 use App\Models\Factory;
@@ -11,6 +12,9 @@ use App\Models\WasteType;
 use App\Models\User;
 use App\Models\Car;
 use App\Services\TransactionPerformanceService;
+use App\Services\TransactionUnifiedQueryService;
+use App\Support\TransactionTables;
+use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\NotificationController;
 
 class TransactionController extends Controller
@@ -25,107 +29,68 @@ class TransactionController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(Request $request)
+    public function index(Request $request, TransactionUnifiedQueryService $unified)
     {
-        // Default to today's date if no date filter is provided, but allow empty dates for search
         $startDate = $request->get('start_date');
         $endDate = $request->get('end_date');
-        
-        // If no dates provided, use today as default
-        if (!$startDate) {
+
+        if (! $startDate) {
             $startDate = now()->format('Y-m-d');
         }
-        if (!$endDate) {
+        if (! $endDate) {
             $endDate = now()->format('Y-m-d');
         }
-        
-        // Optimize query with selective loading and proper indexing
-        $query = Transaction::select([
-            'id', 'ref_no', 'doc_date', 'hospital_id', 'factory_id', 'waste_type_id',
-            'time_in', 'time_out', 'inactive', 'qty', 'note', 'created_at'
-        ])->with([
-            'hospital:id,hospital_name',
-            'factory:id,full_name', 
-            'wasteType:id,waste_name',
-            'details' => function($query) {
-                $query->select('id', 'transaction_id', 'tank_waste_weight', 'inactive')
-                      ->where('inactive', 0)
-                      ->whereNull('delete_at');
-            }
-        ]);
 
-        // Filter by date range - show transactions between start and end date
-        // Skip date filter if search is provided (to show all dates)
-        if (!$request->filled('search')) {
-            $query->whereBetween('doc_date', [$startDate, $endDate]);
+        $indexStats = $unified->indexStats($request, $startDate, $endDate);
+
+        $dtlTable = TransactionTables::allTransactionDtl();
+        $weightSub = DB::table($dtlTable)
+            ->selectRaw('transaction_id, SUM(tank_waste_weight) as dw_sum')
+            ->where('inactive', 0)
+            ->whereNull('delete_at')
+            ->groupBy('transaction_id');
+
+        $query = $unified->baseTableAlias('t')
+            ->leftJoinSub($weightSub, 'dw', 'dw.transaction_id', '=', 't.id')
+            ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
+            ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
+            ->selectRaw('t.*, h.hospital_name, f.full_name as factory_name, dw.dw_sum as details_sum_weight');
+
+        $unified->applyIndexFilters($query, $request, $startDate, $endDate, 't');
+
+        $transactions = $query->orderBy('t.created_at', 'desc')->paginate(15)->withQueryString();
+
+        $wasteTypeIds = $transactions->pluck('waste_type_id')->unique()->filter()->values();
+        $wasteTypesById = WasteType::whereIn('id', $wasteTypeIds)->get()->keyBy('id');
+        $liveIdSet = Transaction::whereIn('id', $transactions->pluck('id'))->pluck('id')->flip();
+
+        foreach ($transactions as $row) {
+            $row->hospital = (object) ['hospital_name' => $row->hospital_name ?? null];
+            $row->factory = (object) ['full_name' => $row->factory_name ?? null];
+            $row->wasteType = $wasteTypesById[$row->waste_type_id] ?? null;
+            $sum = (float) ($row->details_sum_weight ?? 0);
+            $row->details = collect([(object) ['inactive' => 0, 'tank_waste_weight' => $sum]]);
+            $row->is_archived = ! $liveIdSet->has($row->id);
         }
 
-        // Search functionality with optimized queries
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('ref_no', 'like', "%{$search}%")
-                  ->orWhere('id', 'like', "%{$search}%")
-                  ->orWhereRaw("CONCAT('TN-', LPAD(id, 8, '0')) LIKE ?", ["%{$search}%"])
-                  ->orWhere('note', 'like', "%{$search}%")
-                  ->orWhereHas('hospital', function($q) use ($search) {
-                      $q->where('hospital_name', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('factory', function($q) use ($search) {
-                      $q->where('full_name', 'like', "%{$search}%");
-                  })
-                  ->orWhereHas('wasteType', function($q) use ($search) {
-                      $q->where('waste_name', 'like', "%{$search}%");
-                  });
-            });
-        }
-
-        // Filter by status with optimized index usage
-        if ($request->filled('status')) {
-            $status = $request->status;
-            if ($status === 'pending') {
-                $query->where('inactive', 0)->whereNull('time_in');
-            } elseif ($status === 'in_progress') {
-                $query->where('inactive', 0)->whereNotNull('time_in')->whereNull('time_out');
-            } elseif ($status === 'completed') {
-                // ใช้ time_out เป็นตัวกำหนดว่าเสร็จสิ้น
-                $query->where('inactive', 0)->whereNotNull('time_out');
-            } elseif ($status === 'overdue') {
-                // รายการคงค้าง: วันที่ผ่านมาแล้วแต่ยังไม่เสร็จ
-                $query->where('inactive', 0)
-                      ->whereNull('time_out')
-                      ->where('doc_date', '<', now()->format('Y-m-d'));
-            } elseif ($status === 'cancelled') {
-                $query->where('inactive', 1);
-            }
-        }
-
-        // Filter by waste type
-        if ($request->filled('waste_type')) {
-            $query->where('waste_type_id', $request->waste_type);
-        }
-
-        // Filter by hospital
-        if ($request->filled('hospital_id')) {
-            $query->where('hospital_id', $request->hospital_id);
-        }
-
-        // Filter by factory
-        if ($request->filled('factory_id')) {
-            $query->where('factory_id', $request->factory_id);
-        }
-
-        // Order by created_at desc for better performance with index
-        $transactions = $query->orderBy('created_at', 'desc')->paginate(15);
-        
-        // Use performance service for optimized data
         $stats = $this->performanceService->getStats();
         $hospitals = $this->performanceService->getHospitals();
         $factories = $this->performanceService->getFactories();
         $wasteTypes = $this->performanceService->getWasteTypes();
         $cars = $this->performanceService->getCars();
 
-        return view('transactions.index', compact('transactions', 'stats', 'hospitals', 'factories', 'wasteTypes', 'cars', 'startDate', 'endDate', 'request'));
+        return view('transactions.index', compact(
+            'transactions',
+            'stats',
+            'hospitals',
+            'factories',
+            'wasteTypes',
+            'cars',
+            'startDate',
+            'endDate',
+            'request',
+            'indexStats'
+        ));
     }
 
     /**
@@ -246,32 +211,38 @@ class TransactionController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Transaction $transaction)
+    public function show($transaction)
     {
-        // Optimize loading with selective fields and relationships
-        $transaction->load([
+        $id = (int) $transaction;
+
+        $relations = [
             'hospital:id,hospital_name',
             'factory:id,full_name',
             'wasteType:id,waste_name',
             'driver:id,full_name',
             'car:id,car_no',
             'worker1:id,full_name',
-            'worker2:id,full_name', 
+            'worker2:id,full_name',
             'worker3:id,full_name',
             'worker4:id,full_name',
             'worker5:id,full_name',
-            'details' => function($query) {
-                $query->select('id', 'transaction_id', 'seq', 'waste_type_id', 'qr_id', 
-                             'tank_weight', 'waste_weight', 'tank_waste_weight', 
-                             'qrcode', 'is_scan', 'inactive')
-                      ->where('inactive', 0)
-                      ->whereNull('delete_at')
-                      ->with('wasteType:id,waste_name')
-                      ->orderBy('seq');
+            'details' => function ($query) {
+                $query->select('id', 'transaction_id', 'seq', 'waste_type_id', 'qr_id',
+                    'tank_weight', 'waste_weight', 'tank_waste_weight',
+                    'qrcode', 'is_scan', 'inactive')
+                    ->where('inactive', 0)
+                    ->whereNull('delete_at')
+                    ->with('wasteType:id,waste_name')
+                    ->orderBy('seq');
             },
-        ]);
-        
-        return view('transactions.show', compact('transaction'));
+        ];
+
+        $model = Transaction::with($relations)->find($id)
+            ?? TransactionArchive::with($relations)->findOrFail($id);
+
+        $isArchived = $model instanceof TransactionArchive;
+
+        return view('transactions.show', compact('isArchived'))->with('transaction', $model);
     }
 
     /**
@@ -601,13 +572,14 @@ class TransactionController extends Controller
                 ], 200);
             }
             
-            // Search transactions by ref_no or id using Eloquent
-            $transactions = Transaction::select('id', 'ref_no')
+            $tbl = TransactionTables::allTransactions();
+            $transactions = DB::table($tbl)
+                ->select('id', 'ref_no')
                 ->where('inactive', 0)
-                ->where(function($q) use ($query) {
+                ->where(function ($q) use ($query) {
                     $q->where('ref_no', 'LIKE', "%{$query}%")
-                      ->orWhere('id', 'LIKE', "%{$query}%")
-                      ->orWhereRaw("CONCAT('TN-', LPAD(id, 8, '0')) LIKE ?", ["%{$query}%"]);
+                        ->orWhere('id', 'LIKE', "%{$query}%")
+                        ->orWhereRaw("CONCAT('TN-', LPAD(id, 8, '0')) LIKE ?", ["%{$query}%"]);
                 })
                 ->orderBy('id', 'desc')
                 ->limit($limit)

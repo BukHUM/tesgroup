@@ -7,6 +7,7 @@ use App\Models\Transaction;
 use App\Models\Hospital;
 use App\Models\Factory;
 use App\Models\User;
+use App\Support\TransactionTables;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
@@ -16,11 +17,10 @@ class DashboardController extends Controller
      */
     public function index()
     {
-        // Cache dashboard data for 5 minutes to improve performance
-        $cacheKey = 'dashboard_stats_' . now()->format('Y-m-d-H');
-        $stats = cache()->remember($cacheKey, 300, function() {
-            return $this->calculateDashboardStats();
-        });
+        // Cache dashboard data to reduce repeated heavy aggregates.
+        // Keyed by date because many widgets are "today/week/month" based.
+        $cacheKey = 'dashboard_stats_' . now()->format('Y-m-d');
+        $stats = cache()->remember($cacheKey, 300, fn () => $this->calculateDashboardStats());
         
         // Get live users statistics (simulated for now)
         $live_stats = [
@@ -29,14 +29,10 @@ class DashboardController extends Controller
         ];
         
         // Get recent activities (cache for 2 minutes)
-        $recent_activities = cache()->remember('dashboard_activities', 120, function() {
-            return $this->getRecentActivities();
-        });
+        $recent_activities = cache()->remember('dashboard_activities', 120, fn () => $this->getRecentActivities());
         
         // Get alerts (cache for 1 minute)
-        $alerts = cache()->remember('dashboard_alerts', 60, function() {
-            return $this->getAlerts();
-        });
+        $alerts = cache()->remember('dashboard_alerts', 60, fn () => $this->getAlerts());
         
         return view('dashboard.index', compact('stats', 'recent_activities', 'alerts', 'live_stats'));
     }
@@ -99,7 +95,8 @@ class DashboardController extends Controller
             ->where('inactive', 0)
             ->first();
         
-        $allStats = DB::table('tb_transaction')
+        $txAll = TransactionTables::allTransactions();
+        $allStats = DB::table($txAll)
             ->selectRaw('
                 SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed_all,
                 SUM(CASE WHEN time_in IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_all,
@@ -269,7 +266,7 @@ class DashboardController extends Controller
      */
     public function clearCache()
     {
-        cache()->forget('dashboard_stats_' . now()->format('Y-m-d-H'));
+        cache()->forget('dashboard_stats_' . now()->format('Y-m-d'));
         cache()->forget('dashboard_activities');
         cache()->forget('dashboard_alerts');
         

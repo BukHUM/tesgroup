@@ -6,12 +6,19 @@
 <div class="p-6">
     <!-- Page Header -->
     <div class="mb-8">
+        @if(!empty($isArchived))
+            <div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                <i class="fas fa-archive mr-2"></i>
+                รายการนี้อยู่ใน Archive (อ่านอย่างเดียว) — ข้อมูลยังปรากฏในรายงานเมื่อเลือกช่วงวันที่ที่ครอบคลุม
+            </div>
+        @endif
         <div class="flex items-center justify-between">
             <div>
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">รายละเอียดการขนส่ง</h2>
                 <p class="text-gray-600">รหัสรายการ: {{ $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</p>
             </div>
             <div class="flex flex-wrap gap-3">
+                @unless(!empty($isArchived))
                 @if($transaction->request_edit_by && !$transaction->approve_edit_by)
                     <span class="bg-yellow-100 text-yellow-800 px-4 py-2 rounded-lg border border-yellow-200">
                         <i class="fas fa-clock mr-2"></i>
@@ -52,6 +59,7 @@
                     <i class="fas fa-signature mr-2"></i>
                     เพิ่มลายเซ็นต์
                 </button>
+                @endunless
                 
                 <a href="{{ route('transactions.index') }}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-200 transition-colors shadow-sm">
                     <i class="fas fa-arrow-left mr-2"></i>

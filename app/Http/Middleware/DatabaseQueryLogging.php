@@ -19,30 +19,16 @@ class DatabaseQueryLogging
      */
     public function handle(Request $request, Closure $next)
     {
-        // Enable query logging
-        DB::enableQueryLog();
-        
-        // Process the request
-        $response = $next($request);
-        
-        // Get executed queries
-        $queries = DB::getQueryLog();
-        
-        // Analyze queries
-        $this->analyzeQueries($queries, $request);
-        
-        return $response;
-    }
+        // Avoid adding overhead unless explicitly enabled.
+        // Enable in local/dev via APP_DEBUG=true or DB_QUERY_LOGGING_ENABLED=true.
+        if (!config('app.debug') && !env('DB_QUERY_LOGGING_ENABLED', false)) {
+            return $next($request);
+        }
 
-    /**
-     * Analyze executed queries
-     */
-    private function analyzeQueries(array $queries, Request $request)
-    {
         $slowQueries = [];
-        $duplicateQueries = [];
+        $queryHashes = [];
         $queryStats = [
-            'total_queries' => count($queries),
+            'total_queries' => 0,
             'total_time' => 0,
             'slow_queries' => 0,
             'duplicate_queries' => 0,
@@ -50,16 +36,19 @@ class DatabaseQueryLogging
             'queries_by_type' => [],
         ];
 
-        foreach ($queries as $query) {
-            $executionTime = $query['time'];
-            $queryStats['total_time'] += $executionTime;
-            
-            // Check for slow queries (more than 100ms)
-            if ($executionTime > 100) {
+        // Listen to queries executed during this request without storing full query logs.
+        DB::listen(function ($query) use (&$slowQueries, &$queryHashes, &$queryStats, $request) {
+            $queryStats['total_queries']++;
+            $queryStats['total_time'] += $query->time;
+
+            $sql = $query->sql;
+
+            // Slow query threshold (ms)
+            if ($query->time > 100) {
                 $slowQueries[] = [
-                    'sql' => $query['query'],
-                    'bindings' => $query['bindings'],
-                    'time' => $executionTime,
+                    'sql' => $sql,
+                    'bindings' => $query->bindings,
+                    'time' => $query->time,
                     'url' => $request->fullUrl(),
                     'method' => $request->method(),
                     'user_id' => auth()->id(),
@@ -67,37 +56,43 @@ class DatabaseQueryLogging
                 ];
                 $queryStats['slow_queries']++;
             }
-            
-            // Analyze query type and table
-            $this->analyzeQueryStructure($query, $queryStats);
-        }
 
-        // Check for duplicate queries
-        $queryHashes = [];
-        foreach ($queries as $query) {
-            $hash = md5($query['query']);
-            if (isset($queryHashes[$hash])) {
+            // Duplicate tracking (by normalized SQL)
+            $hash = md5($sql);
+            if (!isset($queryHashes[$hash])) {
+                $queryHashes[$hash] = [
+                    'sql' => $sql,
+                    'count' => 0,
+                    'total_time' => 0,
+                ];
+            }
+            $queryHashes[$hash]['count']++;
+            $queryHashes[$hash]['total_time'] += $query->time;
+
+            // Analyze structure for stats
+            $this->analyzeQueryStructure(['query' => $sql, 'time' => $query->time], $queryStats);
+        });
+        
+        // Process the request
+        $response = $next($request);
+
+        // Derive duplicates summary
+        $duplicateQueries = [];
+        foreach ($queryHashes as $data) {
+            if ($data['count'] > 1) {
                 $duplicateQueries[] = [
-                    'sql' => $query['query'],
-                    'count' => $queryHashes[$hash]['count'] + 1,
-                    'total_time' => $queryHashes[$hash]['total_time'] + $query['time'],
+                    'sql' => $data['sql'],
+                    'count' => $data['count'],
+                    'total_time' => $data['total_time'],
                     'url' => $request->fullUrl(),
                     'method' => $request->method(),
                     'user_id' => auth()->id(),
                     'timestamp' => now()->format('Y-m-d H:i:s'),
                 ];
-                $queryHashes[$hash]['count']++;
-                $queryHashes[$hash]['total_time'] += $query['time'];
                 $queryStats['duplicate_queries']++;
-            } else {
-                $queryHashes[$hash] = [
-                    'count' => 1,
-                    'total_time' => $query['time'],
-                ];
             }
         }
 
-        // Log slow queries
         if (!empty($slowQueries)) {
             Log::warning('Slow queries detected', [
                 'request_url' => $request->fullUrl(),
@@ -105,9 +100,9 @@ class DatabaseQueryLogging
                 'user_id' => auth()->id(),
                 'slow_queries' => $slowQueries,
             ]);
+            $this->storeSlowQueries($slowQueries);
         }
 
-        // Log duplicate queries
         if (!empty($duplicateQueries)) {
             Log::warning('Duplicate queries detected', [
                 'request_url' => $request->fullUrl(),
@@ -117,13 +112,9 @@ class DatabaseQueryLogging
             ]);
         }
 
-        // Store query statistics
         $this->storeQueryStats($queryStats, $request);
         
-        // Store slow queries for dashboard
-        if (!empty($slowQueries)) {
-            $this->storeSlowQueries($slowQueries);
-        }
+        return $response;
     }
 
     /**
