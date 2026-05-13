@@ -6,6 +6,7 @@ import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/localdata.services.dart' as local_data_sv;
 import 'package:flutterapp/utils/map_launch_util.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class HospitalService {
   // HospitalService();
@@ -18,7 +19,7 @@ class HospitalService {
     hosCode = [];
     final sv = Services();
 
-    //sv.setGlobalVariable(sv.keyUserID, '21').then((value){}).catchError((onError){print(onError);});
+    //sv.setGlobalVariable(sv.keyUserID, '21').then((value){}).catchError((onError){appDebugLog(onError);});
     //return null;
 
     // await sv.getGlobalVariable(sv.keyUserID).then((id) async {
@@ -26,28 +27,28 @@ class HospitalService {
       final params = {"id": ""};
       sv.apiUrl = 'api/mobiletransection/hos';
       await sv.postData(params,context,null).then((res) {
-        //print(value);
-        //print('-');print('-');print('-');
+        //appDebugLog(value);
+        //appDebugLog('-');appDebugLog('-');appDebugLog('-');
         if (res['statusCode'] == 200) {
           final body = jsonDecode(res['body']);
-          //print(body['data']);
-          // print(body['hoscode']);
+          //appDebugLog(body['data']);
+          // appDebugLog(body['hoscode']);
           if (body['fnsuccess'] == 'true') {
             final x = HospitalsModel();
             listData = x.toMyLIST(body['data'], null,'hos');
             hosCode = body['hoscode'];
-            //print(listData.length);
+            //appDebugLog(listData.length);
           } else {
-            print(res['body']);
+            appDebugLog(res['body']);
           }
         } else {
-          print(res['body']);
+          appDebugLog(res['body']);
         }
       }).catchError((onError) {
-        print('err->HospitalService.getTransection():  $onError');
+        appDebugLog('err->HospitalService.getTransection():  $onError');
       });
     // }).catchError((onError) {
-    //   print('err->HospitalService.getGlobalVariable():  ' + onError.toString());
+    //   appDebugLog('err->HospitalService.getGlobalVariable():  ' + onError.toString());
     // });
     return listData;
   }
@@ -57,7 +58,7 @@ Future<String> scanQrCODE(BuildContext context) async {
     try {
       qrcode = (await scanBarcodeOrQr(context)) ?? '';
     } catch (e) {
-      print('Error scanQrCODE: $e');
+      appDebugLog('Error scanQrCODE: $e');
     }
     return qrcode;
   }
@@ -75,7 +76,7 @@ Future<String> scanQrCODE(BuildContext context) async {
 
   test(){
     var a = local_data_sv.LocalDataServices();
-    a.getLocalCheckIN().then((value) => print(value));
+    a.getLocalCheckIN().then((value) => appDebugLog(value));
   }
 
 

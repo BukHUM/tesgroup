@@ -7,6 +7,7 @@ import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 
 
@@ -35,7 +36,7 @@ class _ScanQrEmpState extends State<ScanQrEmp> {
       final result = await scanBarcodeOrQr(context);
       if (!mounted) return;
       var qrcode = result ?? '';
-      print(">>>>>>>>>>>>> scan: $qrcode");
+      appDebugLog(">>>>>>>>>>>>> scan: $qrcode");
       if (qrcode=='' && Services().runOnMobliePhone==true){
         Navigator.pop(context,null);
         return false;
@@ -78,7 +79,7 @@ class _ScanQrEmpState extends State<ScanQrEmp> {
     .then((res) {
       if (!mounted) return;
       pr.hide();
-      //print('checkQrcode: '+ res.toString());
+      //appDebugLog('checkQrcode: '+ res.toString());
       Navigator.pop(context,res);
     })
     .catchError((onError) {

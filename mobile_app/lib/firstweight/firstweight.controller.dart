@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'firstweight.model.dart';
 import 'hospitals/firstweight.hospital.model.dart';
 import 'hospitals/firstweight.hospital.page.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class FirstWeightController{
   String paramsdatatype = '';
@@ -25,7 +26,7 @@ class FirstWeightController{
   void setParamsDataType(String paramsdatatype,context,setState){
     GeoLocateServices().getUserLocation().then((value) {
       gps = value;
-      print(gps);
+      appDebugLog(gps);
     });
     paramsdatatype = paramsdatatype;
     if(paramsdatatype=='setposition'){
@@ -40,7 +41,7 @@ class FirstWeightController{
           .push(materialPageRoute) //เร้าท์นี้จะทำให้มีปุ่ม backButton
           .then((value) {
             FirstWeightHospitalModel res = value;
-            // print(res);
+            // appDebugLog(res);
             setState((){
               if(dataType.toLowerCase()=="hos"){
                 host.id = res.id;
@@ -99,7 +100,7 @@ class FirstWeightController{
     try {
       final scanResult = await scanBarcodeOrQr(context as BuildContext);
       qrcode = scanResult ?? '';
-      //print("scan: " + qrcode);
+      //appDebugLog("scan: " + qrcode);
       if(Services().runOnMobliePhone==false){
         if (qrcode==''){
           qrcode='01-0000003'; // ถัง
@@ -135,28 +136,28 @@ class FirstWeightController{
   void saveBinFirstWeightByHospital(context,setState,String qrcode, String tankweight) async{
     Services sv = Services();
     final params = {"hosid": host.id,"qrcode": qrcode,"tankweight": tankweight,"onsite":host.onsiteid,"number":fieldBinNumber.text};
-    // print(params);
+    // appDebugLog(params);
     sv.apiUrl = 'api/firstweight/binsbyhospital/save';
     await sv.postData(params,context,null).then((res) {
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        print(body);
+        appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           setState((){
           datas = FirstWeightModel().toMyLIST(body['data']);
           });
         } else {
-          print('Error3!!! ${res['body']}');
+          appDebugLog('Error3!!! ${res['body']}');
           String err = body['err'].toString().trim();
           if(err!=""){
             Services().alertOK(context, "ผิดพลาด!!! #$qrcode", body['message'].toString());
           }
         }
       } else {
-        print('Error2!!! ${res['body']}');
+        appDebugLog('Error2!!! ${res['body']}');
       }
     }).catchError((onError) {
-      print('Error1!!! getTransection():  $onError');
+      appDebugLog('Error1!!! getTransection():  $onError');
     });    
   }  
 
@@ -164,28 +165,28 @@ class FirstWeightController{
   void saveBinPositionHosFac(context,setState,String qrcode, String tankweight) async{
     Services sv = Services();
     final params = {"hosid": host.id,"qrcode": qrcode,"onsite":host.onsiteid,"lat":gps.latitude.toString(),"lng":gps.longitude.toString()};
-    // print(params);
+    // appDebugLog(params);
     sv.apiUrl = 'api/firstweight/binsbyhospital/position_hos_fac/save';
     await sv.postData(params,context,null).then((res) {
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        print(body);
+        appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           setState((){
           datas = FirstWeightModel().toMyLIST(body['data']);
           });
         } else {
-          print('Error3!!! ${res['body']}');
+          appDebugLog('Error3!!! ${res['body']}');
           String err = body['err'].toString().trim();
           if(err!=""){
             sv.alertOK(context, "ผิดพลาด!!! #$qrcode", body['message'].toString());
           }
         }
       } else {
-        print('Error2!!! ${res['body']}');
+        appDebugLog('Error2!!! ${res['body']}');
       }
     }).catchError((onError) {
-      print('Error1!!! getTransection():  $onError');
+      appDebugLog('Error1!!! getTransection():  $onError');
     });    
   }  
 
@@ -196,25 +197,25 @@ class FirstWeightController{
     onsiteid = paramsdatatype;
   }
   final params = {"hosid": host.id,"onsiteid":onsiteid};
-  print(params);
+  appDebugLog(params);
     sv.apiUrl = 'api/firstweight/binsbyhospital/get';
     await sv.postData(params,context,null).then((res) {
-      // print(res);
+      // appDebugLog(res);
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        // print(body);
+        // appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           setState((){
           datas = FirstWeightModel().toMyLIST(body['data']);
           });
         } else {
-          print('Error3!!! ${res['body']}');
+          appDebugLog('Error3!!! ${res['body']}');
         }
       } else {
-        print('Error2!!! ${res['body']}');
+        appDebugLog('Error2!!! ${res['body']}');
       }
     }).catchError((onError) {
-      print('Error1!!! getTransection():  $onError');
+      appDebugLog('Error1!!! getTransection():  $onError');
     });    
   }
 
@@ -228,25 +229,25 @@ class FirstWeightController{
     .then((conf) async{
       if(conf==true){
           final params = {"qrid": data.qrid,"hosid": host.id,"onsite":host.onsiteid};
-            print(params);
+            appDebugLog(params);
             sv.apiUrl = 'api/firstweight/binsbyhospital/delete';
             await sv.postData(params,context,null).then((res) {
               if (res['statusCode'] == 200) {
                 final body = json.decode(res['body']);
-                // print(body);
+                // appDebugLog(body);
                 if (body['fnsuccess'] == 'true') {
                   sv.flushBarAlert(context, "ลบรายการ", "ลบรายการน้ำหนักถัง #${data.qrcode} เรียบร้อยแล้ว.", 10, true);
                   setState((){
                   datas = FirstWeightModel().toMyLIST(body['data']);
                   });
                 } else {
-                  print('Error3!!! ${res['body']}');
+                  appDebugLog('Error3!!! ${res['body']}');
                 }
               } else {
-                print('Error2!!! ${res['body']}');
+                appDebugLog('Error2!!! ${res['body']}');
               }
             }).catchError((onError) {
-              print('Error1!!! deleteQrCodeScan():  $onError');
+              appDebugLog('Error1!!! deleteQrCodeScan():  $onError');
             }); 
       }
     });

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'firstweight.hospital.model.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class FirstWeightHospitalController{
   TextEditingController editingController = TextEditingController();
@@ -45,7 +46,7 @@ void getHospitalALL(context, setState, String hosid,String zoneid) async {
     await sv.postData(params,context,null).then((res) {
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        // print(body);
+        // appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           final x = FirstWeightHospitalModel();
           List<FirstWeightHospitalModel> dummyListData = <FirstWeightHospitalModel>[];
@@ -54,15 +55,15 @@ void getHospitalALL(context, setState, String hosid,String zoneid) async {
           setState((){
             host.addAll(dummyListData);
           });
-          print(host.length);
+          appDebugLog(host.length);
         } else {
-          print('Error3!!! ${res['body']}');
+          appDebugLog('Error3!!! ${res['body']}');
         }
       } else {
-        print('Error2!!! ${res['body']}');
+        appDebugLog('Error2!!! ${res['body']}');
       }
     }).catchError((onError) {
-      print('Error1!!! getTransection():  $onError');
+      appDebugLog('Error1!!! getTransection():  $onError');
     });
 }
 
@@ -74,7 +75,7 @@ void getDataOnSite(context, setState, String hosid,String zoneid) async {
     await sv.postData(params,context,null).then((res) {
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        // print(body);
+        // appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           final x = FirstWeightHospitalModel();
           List<FirstWeightHospitalModel> dummyListData = <FirstWeightHospitalModel>[];
@@ -83,15 +84,15 @@ void getDataOnSite(context, setState, String hosid,String zoneid) async {
           setState((){
             host.addAll(dummyListData);
           });
-          print(host.length);
+          appDebugLog(host.length);
         } else {
-          print('Error3!!! ${res['body']}');
+          appDebugLog('Error3!!! ${res['body']}');
         }
       } else {
-        print('Error2!!! ${res['body']}');
+        appDebugLog('Error2!!! ${res['body']}');
       }
     }).catchError((onError) {
-      print('Error1!!! getTransection():  $onError');
+      appDebugLog('Error1!!! getTransection():  $onError');
     });
 }
 

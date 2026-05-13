@@ -7,6 +7,7 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 
 
@@ -15,8 +16,8 @@ class TankChangeService {
 
 
   Future<ResultGroupData> getTankChange(String dtgroup,String dtgroupID,BuildContext context,String tnid) async {
-    //print(dtgroup);
-    //print(dtgroupID);
+    //appDebugLog(dtgroup);
+    //appDebugLog(dtgroupID);
 
     List<TankChangeModel> listDataGroup1 = <TankChangeModel>[];
     List<TankChangeModel> listDataGroup2 = <TankChangeModel>[];
@@ -35,11 +36,11 @@ class TankChangeService {
           if (!context.mounted) return;
           //int gid2 = int.parse(id);
           final params = {"group1": dtgroup, "gid1": dtgroupID, "group2": "car", "gid2": carIDVal, "tnid": tnid};
-          print(params);
+          appDebugLog(params);
           sv.apiUrl = 'api/mobiletankforchange';
           await sv.postData(params,context,null).then((res) {
             if (!context.mounted) return;
-            // print(res);
+            // appDebugLog(res);
             if (res['statusCode'] == 200) {
               final body = jsonDecode(res['body']);
               if (body['fnsuccess'] == 'true') {
@@ -49,17 +50,17 @@ class TankChangeService {
                 listDataGroup1 = x.toMyLIST(data['group1'], null);
                 listDataGroup2 = x.toMyLIST(data['group2'], null);
               } else {
-                print(res['body']);
+                appDebugLog(res['body']);
               }
             } else {
-              print(res['body']);
+              appDebugLog(res['body']);
             }
           }).catchError((onError) {
-            print('err1->TankChangeService.getTransection():  $onError');
+            appDebugLog('err1->TankChangeService.getTransection():  $onError');
           });
       }
     }).catchError((onError) {
-      print('err2->TankChangeService.getGlobalVariable():  $onError');
+      appDebugLog('err2->TankChangeService.getGlobalVariable():  $onError');
     });
     if(carID!=''){listData = ResultGroupData(group1: listDataGroup1, group2: listDataGroup2, qtyscan: qtyscan);}
     return listData ?? ResultGroupData(group1: <TankChangeModel>[], group2: <TankChangeModel>[], qtyscan: '0');
@@ -113,7 +114,7 @@ class TankChangeService {
               "lat":pos.latitude.toString(),
               "lng":pos.longitude.toString()
             }; 
-            print('params: $params');
+            appDebugLog('params: $params');
             sv.apiUrl = 'api/savetanknoscanqrcode';
             await sv.postData(params,context,null)
             .then((res){
@@ -134,12 +135,12 @@ class TankChangeService {
             })
             .catchError((onError){
               pr.hide();
-              print('err-3!!! scanQr(): $onError');
+              appDebugLog('err-3!!! scanQr(): $onError');
               newData = null;
             });
           })
           .catchError((onError){
-            print('err-1!!! scanQr(): $onError');
+            appDebugLog('err-1!!! scanQr(): $onError');
               newData = null;
           });
         } else {
@@ -147,7 +148,7 @@ class TankChangeService {
         }
       }
     } catch (e) {
-      print('err-2!!! ScanQr(): $e');
+      appDebugLog('err-2!!! ScanQr(): $e');
       newData = null;
     }
     return newData;
@@ -157,8 +158,8 @@ class TankChangeService {
   bool hasQrCode(String qr,List<TankChangeModel> dataGroup12){
     bool found = false;
     for(var d in dataGroup12) { 
-      // print('hasQrCode---------------------');
-      // print(d.qr);
+      // appDebugLog('hasQrCode---------------------');
+      // appDebugLog(d.qr);
       if(d.qr==qr){found=true;break;}
     }
     return found;

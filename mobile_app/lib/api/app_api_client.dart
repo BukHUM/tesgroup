@@ -9,11 +9,22 @@ import 'package:http/http.dart' as http;
 /// Every request uses a **timeout** so the UI does not hang indefinitely on a
 /// bad network. Automatic **retry** for POST is intentionally omitted to avoid
 /// duplicate side effects — add explicit idempotent retry at call sites if needed.
+///
+/// The underlying [http.Client] is lazily created and can be [dispose]d when the
+/// app process detaches to release sockets (see [main] lifecycle observer).
 class AppApiClient {
   AppApiClient._();
   static final AppApiClient instance = AppApiClient._();
 
-  final http.Client _client = http.Client();
+  http.Client? _client;
+
+  http.Client _ensureClient() => _client ??= http.Client();
+
+  /// Close the shared client. The next request will create a new [http.Client].
+  void dispose() {
+    _client?.close();
+    _client = null;
+  }
 
   /// Default for GET (list / small payloads).
   static const Duration defaultGetTimeout = Duration(seconds: 45);
@@ -33,7 +44,7 @@ class AppApiClient {
     Map<String, String>? headers,
     Duration? timeout,
   }) {
-    return _client
+    return _ensureClient()
         .get(_uri(relativePath), headers: headers ?? const {})
         .timeout(timeout ?? defaultGetTimeout);
   }
@@ -44,7 +55,7 @@ class AppApiClient {
     Object? body,
     Duration? timeout,
   }) {
-    return _client
+    return _ensureClient()
         .post(
           _uri(relativePath),
           headers: headers ?? const {},

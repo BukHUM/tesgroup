@@ -4,6 +4,7 @@ import 'package:flutterapp/damage/captuebins/capture.page.dart';
 import 'package:flutterapp/damage/damage.model.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class DamageController{
 List<DamageModel> datas = <DamageModel>[];
@@ -15,19 +16,19 @@ List<DamageModel> datas = <DamageModel>[];
     await sv.postData(params,context,null).then((res) {
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        // print(body);
+        // appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           setState((){
           datas = DamageModel().toMyLIST(body['data']);
           });
         } else {
-          print('Error3!!! ${res['body']}');
+          appDebugLog('Error3!!! ${res['body']}');
         }
       } else {
-        print('Error2!!! ${res['body']}');
+        appDebugLog('Error2!!! ${res['body']}');
       }
     }).catchError((onError) {
-      print('Error1!!! getBinsWaitApprove():  $onError');
+      appDebugLog('Error1!!! getBinsWaitApprove():  $onError');
     });    
   }
 
@@ -47,20 +48,20 @@ List<DamageModel> datas = <DamageModel>[];
             await sv.postData(params,context,null).then((res) {
               if (res['statusCode'] == 200) {
                 final body = json.decode(res['body']);
-                // print(body);
+                // appDebugLog(body);
                 if (body['fnsuccess'] == 'true') {
                   sv.flushBarAlert(context, "ลบรายการ", "ลบรายการถังชำรุด #${data.qrcode} เรียบร้อยแล้ว.", 10, true);
                   setState((){
                   datas = DamageModel().toMyLIST(body['data']);
                   });
                 } else {
-                  print('Error3!!! ${res['body']}');
+                  appDebugLog('Error3!!! ${res['body']}');
                 }
               } else {
-                print('Error2!!! ${res['body']}');
+                appDebugLog('Error2!!! ${res['body']}');
               }
             }).catchError((onError) {
-              print('Error1!!! deleteQrCodeScan():  $onError');
+              appDebugLog('Error1!!! deleteQrCodeScan():  $onError');
             }); 
       }
     });
@@ -74,7 +75,7 @@ List<DamageModel> datas = <DamageModel>[];
       Navigator.of(context)
           .push(materialPageRoute) //เร้าท์นี้จะทำให้มีปุ่ม backButton
           .then((value) {
-            // print(value);
+            // appDebugLog(value);
             if(value!=null){
               setState((){
                 // ...
@@ -89,11 +90,11 @@ List<DamageModel> datas = <DamageModel>[];
     try {
       final scanResult = await scanBarcodeOrQr(context as BuildContext);
       String qrcode = scanResult ?? '';
-      print(qrcode);
+      appDebugLog(qrcode);
       if(Services().runOnMobliePhone==false){qrcode='01-0000001';}
       if(qrcode!=''){saveStatus(context,setState,qrcode);}
     } catch (e) {
-      print(e);
+      appDebugLog(e);
     }
   }
 
@@ -103,10 +104,10 @@ List<DamageModel> datas = <DamageModel>[];
   final params = {"qrcode": qrcode, "status":"1"};
     sv.apiUrl = 'api/damage/binswaitapprove/save';
     await sv.postData(params,context,null).then((res) {
-      print(res);
+      appDebugLog(res);
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        // print(body);
+        // appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           setState((){
           datas = DamageModel().toMyLIST(body['data']);
@@ -115,13 +116,13 @@ List<DamageModel> datas = <DamageModel>[];
           if(body['qrid'].toString()==''){
             Services().alertOK(context, 'ผิดพลาด!!!', body['message'].toString());
           }
-          print('Error3!!! ${res['body']}');
+          appDebugLog('Error3!!! ${res['body']}');
         }
       } else {
-        print('Error2!!! ${res['body']}');
+        appDebugLog('Error2!!! ${res['body']}');
       }
     }).catchError((onError) {
-      print('Error1!!! getBinsWaitApprove():  $onError');
+      appDebugLog('Error1!!! getBinsWaitApprove():  $onError');
     });    
   }
 

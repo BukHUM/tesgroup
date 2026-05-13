@@ -4,12 +4,12 @@ import 'dart:convert';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutterapp/api/app_api_client.dart';
+import 'package:flutterapp/utils/token_secure_store.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Keys must stay in sync with [Services.keyToken] and [Services.keyLogIdentity].
-const String _prefTokenKey = 'LocalToken';
+/// Keys must stay in sync with [Services.keyLogIdentity].
 const String _prefLogIdentityKey = 'LocalLogIdentity';
 
 /// Batched upload to Laravel `POST api/mobile/logs` (Sanctum). Does not use
@@ -71,17 +71,9 @@ class MobileServerLogSink {
   }
 
   Future<String?> _bearerToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefTokenKey) ?? '';
-    if (raw.isEmpty) return null;
-    try {
-      final map = json.decode(raw) as Map<String, dynamic>;
-      final plain = map['original_token'];
-      if (plain != null && plain.toString().trim().isNotEmpty) {
-        return plain.toString();
-      }
-    } catch (_) {}
-    return null;
+    final t = await TokenSecureStore.instance.readBearerPlain();
+    if (t.isEmpty) return null;
+    return t;
   }
 
   Future<Map<String, dynamic>> _deviceBlock() async {

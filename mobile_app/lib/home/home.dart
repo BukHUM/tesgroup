@@ -53,7 +53,7 @@
 //     var param = {"where": "5", "txt": "2020/05/04", "uname": "123"};
 //     var response = await sv.postData(param);
 //     if (response.statusCode == 200) {
-//       //print(response.body);
+//       //appDebugLog(response.body);
 //       var map = json.decode(response.body);
 //       for (var item in map) {
 //         _transections.add(TransectionModel.fromJson(item));

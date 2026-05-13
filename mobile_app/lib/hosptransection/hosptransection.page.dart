@@ -15,6 +15,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 
 
@@ -228,7 +229,7 @@ class _HospTransctionState extends State<HospTransction> {
                         SizedBox(width: 14,child: Text( data.seq,style:AppTheme.prompt(fontSize: fontSizeData),textAlign: TextAlign.right,),),
                       ],
                     ), onTap: () {
-                  print('Selected ${data.seq}');
+                  appDebugLog('Selected ${data.seq}');
                 }),
                 DataCell(
                     Text(
@@ -237,7 +238,7 @@ class _HospTransctionState extends State<HospTransction> {
                           AppTheme.prompt(fontSize: fontSizeData),
                       textAlign: TextAlign.center,
                     ), onTap: () {
-                  print('Selected ${data.qrcode}');
+                  appDebugLog('Selected ${data.qrcode}');
                 }),
                 DataCell(
                     Text(
@@ -246,7 +247,7 @@ class _HospTransctionState extends State<HospTransction> {
                           AppTheme.prompt(fontSize: fontSizeData),
                       textAlign: TextAlign.center,
                     ), onTap: () {
-                  print('Selected ${data.tankweight}');
+                  appDebugLog('Selected ${data.tankweight}');
                 }),
                 DataCell(
                     Text(
@@ -255,7 +256,7 @@ class _HospTransctionState extends State<HospTransction> {
                           AppTheme.prompt(fontSize: fontSizeData),
                       textAlign: TextAlign.center,
                     ), onTap: () {
-                  print('Selected ${data.wasteweight}');
+                  appDebugLog('Selected ${data.wasteweight}');
                 }),
                 DataCell(
                     Row(
@@ -286,7 +287,7 @@ class _HospTransctionState extends State<HospTransction> {
                     ],
                     ),
                 onTap: () {
-                  print('Selected ${data.tankwasteweight}');
+                  appDebugLog('Selected ${data.tankwasteweight}');
                 }),
               ],
             ),
@@ -319,7 +320,7 @@ class _HospTransctionState extends State<HospTransction> {
                 alignment: Alignment.center,
                 padding: EdgeInsets.all(0.0),
                 icon: Icon(Icons.report,color: Colors.orange,size: 25,),
-                onPressed: () {print('****'); print(data.moveto); changeTankCAR(data);},
+                onPressed: () {appDebugLog('****'); appDebugLog(data.moveto); changeTankCAR(data);},
               ),
             );    
           }
@@ -333,7 +334,7 @@ class _HospTransctionState extends State<HospTransction> {
               alignment: Alignment.center,
               padding: EdgeInsets.all(0.0),
               icon: Icon(Icons.local_shipping,color: AppTheme.primary600,size: 25,),
-              onPressed: () {Services().alertOK(context, "ผิดพลาด!!!", "ระบบถูกต้้งค่า-ต้องขนย้ายถังขึ้นรถ!!!");print(data.moveto);},
+              onPressed: () {Services().alertOK(context, "ผิดพลาด!!!", "ระบบถูกต้้งค่า-ต้องขนย้ายถังขึ้นรถ!!!");appDebugLog(data.moveto);},
             ),
           );         
         } else {
@@ -346,7 +347,7 @@ class _HospTransctionState extends State<HospTransction> {
                 alignment: Alignment.center,
                 padding: EdgeInsets.all(0.0),
                 icon: Icon(Icons.report,color: Colors.orange,size: 25,),
-                onPressed: () {Services().alertOK(context, "ผิดพลาด!!!", "ระบบถูกต้้งค่า-ไม่อนุญาตขนย้ายถัง!!!");print(data.moveto);},
+                onPressed: () {Services().alertOK(context, "ผิดพลาด!!!", "ระบบถูกต้้งค่า-ไม่อนุญาตขนย้ายถัง!!!");appDebugLog(data.moveto);},
               ),
             );             
           } else {
@@ -358,7 +359,7 @@ class _HospTransctionState extends State<HospTransction> {
                 alignment: Alignment.center,
                 padding: EdgeInsets.all(0.0),
                 icon: Icon(Icons.report,color: Colors.orange,size: 25,),
-                onPressed: () {Services().alertOK(context, "ผิดพลาด!!!", "ไม่พบการตั้งค่าโปรดติดต่อออฟฟิต!!!");print(data.moveto);},
+                onPressed: () {Services().alertOK(context, "ผิดพลาด!!!", "ไม่พบการตั้งค่าโปรดติดต่อออฟฟิต!!!");appDebugLog(data.moveto);},
               ),
             ); 
           }
@@ -369,7 +370,7 @@ class _HospTransctionState extends State<HospTransction> {
   
 
   changeTankCAR(HospTransectionModel dt){
-    // print(dt.moveto);
+    // appDebugLog(dt.moveto);
     HospTransctionCtrl().saveTankChangeToCAR(context,widget, dt)
     .then((value){
       setState(() {
@@ -496,8 +497,8 @@ class _HospTransctionState extends State<HospTransction> {
       curve: Curves.bounceIn,
       overlayColor: Colors.black,
       overlayOpacity: 0.5,
-      onOpen: () => print('OPENING DIAL'),
-      onClose: () => print('DIAL CLOSED'),
+      onOpen: () => appDebugLog('OPENING DIAL'),
+      onClose: () => appDebugLog('DIAL CLOSED'),
       tooltip: 'Speed Dial',
       heroTag: 'speed-dial-hero-tag',
       backgroundColor: AppTheme.success,
@@ -568,7 +569,7 @@ class _HospTransctionState extends State<HospTransction> {
       ),
     );
     Navigator.of(context).push(materialPageRoute).then((value) {
-      print(value);
+      appDebugLog(value);
     });
   }
 
@@ -611,10 +612,10 @@ class _HospTransctionState extends State<HospTransction> {
     );    
   }
   subScanQrCode(String qrCode){
-    // print('subScanQrCode: <<<<<<<<<<<<<<<<' );
+    // appDebugLog('subScanQrCode: <<<<<<<<<<<<<<<<' );
     _scanQrBin.subScanConfirm(context, qrCode, datas, widget.parameters,_qrcodecanover,posGPS!)
     .then((res){
-      //print(json.encode(res));
+      //appDebugLog(json.encode(res));
       if(res=='<[callagain]>'){
         subScanQrCode(qrCode);
       }else{
@@ -627,10 +628,10 @@ class _HospTransctionState extends State<HospTransction> {
   }
 
   checkQRcodeOnSite(String qrCode){
-    // print(qrCode);
-    // print('tank_hos---------------------------');
-    // print(tank_hos);
-    // print(tank_hos[0]["qr"]);
+    // appDebugLog(qrCode);
+    // appDebugLog('tank_hos---------------------------');
+    // appDebugLog(tank_hos);
+    // appDebugLog(tank_hos[0]["qr"]);
     // return;
     bool found = false;
     String onsite = '';
@@ -648,7 +649,7 @@ class _HospTransctionState extends State<HospTransction> {
     if(found==false){
       if(widget.parameters.tankcar=='Y'){
         qrCode = '';
-        // print('ไม่มีคิวอาร์โค้ดในโรงพยาบาลนี้!!!');
+        // appDebugLog('ไม่มีคิวอาร์โค้ดในโรงพยาบาลนี้!!!');
         Services().alertOK(context, 'คิวอาร์โค้ดผิดพลาด!!!', 'ไม่มีคิวอาร์โค้ดในโรงพยาบาลนี้!!!');
       } else {
         found = true;
@@ -658,8 +659,8 @@ class _HospTransctionState extends State<HospTransction> {
     if(found==true){
       String paramzoneid = widget.parameters.zoneid;
       if(qrCode=='01-0000000'){paramzoneid=onsite;}
-      // print(param_zoneid);
-      // print(onsite);
+      // appDebugLog(param_zoneid);
+      // appDebugLog(onsite);
       if(paramzoneid==onsite){
         subScanQrCode(qrCode);
             } else {
@@ -713,7 +714,7 @@ class _HospTransctionState extends State<HospTransction> {
           Services().flushBarAlert(context, 'คำเตือน!!!', 'เนื่องจากลงลายเซ็นต์แล้ว ไม่สามารถทำรายการนี้ได้อีก!!!', 10, true);
           return;
         }
-        print('คีย์มือ'); 
+        appDebugLog('คีย์มือ'); 
         gotoEnterDataPage();
             },
     );
@@ -726,7 +727,7 @@ class _HospTransctionState extends State<HospTransction> {
             .push(materialPageRoute)
             .then((Object? value) {
               if (!mounted) return;
-              print(value);
+              appDebugLog(value);
               if (value == null) return;
               totalTankWeight = 0;
               totalWasteWeight = 0;
@@ -754,7 +755,7 @@ class _HospTransctionState extends State<HospTransction> {
           Services().flushBarAlert(context, 'คำเตือน!!!', 'เนื่องจากลงลายเซ็นต์แล้ว ไม่สามารถทำรายการนี้ได้อีก!!!', 10, true);
           return;
         }
-        print('ไม่มีมูลฝอย');
+        appDebugLog('ไม่มีมูลฝอย');
         saveNoData();
       },
     );
@@ -786,14 +787,14 @@ class _HospTransctionState extends State<HospTransction> {
     HospTransctionCtrl().getData(context, widget.parameters)
     .then((res){
       if (!mounted) return;
-      // print(res);
+      // appDebugLog(res);
       if(res==null){
         Navigator.of(context).pop();
         return;
       }
       // _tankcar = res['tank_car'];
       _tankhos = res['tank_hos'];
-      // print(tank_hos);
+      // appDebugLog(tank_hos);
       totalTankWeight = 0;
       totalWasteWeight = 0;
       setState(() {
@@ -807,12 +808,12 @@ class _HospTransctionState extends State<HospTransction> {
       });
     })
     .catchError((onError){
-      print('Error!!! getData():  $onError');
+      appDebugLog('Error!!! getData():  $onError');
     });
   }
 
   deleteTransection(HospTransectionModel data){
-    // print(data.qrcode);
+    // appDebugLog(data.qrcode);
     //_sign=0;
     if(_sign>1){
       Services().flushBarAlert(context, 'ผิดพลาด!!!', 'เนื่องจากลงลายเซ็นต์แล้ว จึงไม่สามารถลบรายการได้!!!', 10,true);
@@ -825,7 +826,7 @@ class _HospTransctionState extends State<HospTransction> {
           HospTransctionCtrl().deleteAndinsertTransectionDTL(context, data.transectionid, data.seq, data.qrcode)
           .then((res) {
             if (!mounted) return;
-            // print(res);
+            // appDebugLog(res);
             setState(() {
               if (res != null) {
                 datas = res;

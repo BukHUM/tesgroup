@@ -20,11 +20,13 @@ class AppFileLogger {
       ..write(s.substring(s.length - (_maxChars ~/ 2)));
   }
 
-  Future<void> log(String message, {String level = 'I'}) async {
+  Future<void> log(String message, {String level = 'I', bool enqueueRemote = true}) async {
     final ts = DateTime.now().toIso8601String();
     final line = '[$ts][$level] $message\n';
     debugPrint(line.trimRight());
-    MobileServerLogSink.instance.enqueue(message, level: level);
+    if (enqueueRemote) {
+      MobileServerLogSink.instance.enqueue(message, level: level);
+    }
     _buf.write(line);
     _trim();
   }

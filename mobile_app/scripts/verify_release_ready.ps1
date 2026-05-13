@@ -8,3 +8,4 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 flutter test
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 Write-Host "OK: pub get, analyze, and all tests passed."
+Write-Host "Optional: release APK with obfuscation + symbols -> scripts\build_release_apk.ps1 (set API_BASE_URL first)."

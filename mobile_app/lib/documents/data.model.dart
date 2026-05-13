@@ -1,6 +1,7 @@
 
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class PrintDataModel{
 
@@ -9,7 +10,7 @@ class PrintDataModel{
     HospitalsModel trans = widget.parameters;
     ResultTransectionEMP emp = widget.resultTransectionEMP;
 
-    print('emp.hos_sign_name: ${emp.hossignname}');
+    appDebugLog('emp.hos_sign_name: ${emp.hossignname}');
 
     FeildData feildData = FeildData() ;
     feildData.bookno = trans.refno;

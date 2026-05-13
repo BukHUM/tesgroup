@@ -8,6 +8,7 @@ import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class EmpScan extends StatefulWidget {
   final HospitalsModel parameters;
@@ -40,7 +41,7 @@ class _EmpScanState extends State<EmpScan> {
 
   @override
   Widget build(BuildContext context) {
-    //print(widget.parameters.toJson());
+    //appDebugLog(widget.parameters.toJson());
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) {
@@ -188,7 +189,7 @@ class _EmpScanState extends State<EmpScan> {
                         color: EmpSacnController().setColor(data),
                       ),
                     ), onTap: () {
-                  print('Selected ${data.prename}');
+                  appDebugLog('Selected ${data.prename}');
                 }),
                 DataCell(
                     Text(
@@ -198,7 +199,7 @@ class _EmpScanState extends State<EmpScan> {
                       ),
                       textAlign: TextAlign.center,
                     ), onTap: () {
-                  print('Selected ${data.localname}');
+                  appDebugLog('Selected ${data.localname}');
                 }),
                 DataCell(
                     Text(
@@ -208,7 +209,7 @@ class _EmpScanState extends State<EmpScan> {
                       ),
                       textAlign: TextAlign.center,
                     ), onTap: () {
-                  print('Selected ${data.scandate}');
+                  appDebugLog('Selected ${data.scandate}');
                 }),
                 DataCell(
                     //Text('',)
@@ -221,7 +222,7 @@ class _EmpScanState extends State<EmpScan> {
                       ),
                     )
                     , onTap: () {
-                  print('delete');
+                  appDebugLog('delete');
                   showDialogDelete(data);
                 }),
               ],
@@ -239,12 +240,12 @@ class _EmpScanState extends State<EmpScan> {
     var param2 = {"dt_group": dtgroup, "transection_id": widget.parameters.id};
     EmpSacnController emp = EmpSacnController();
     emp.gotoScanPage(widget.parameters, param2, context).then((res) {
-      print("gotoScan() : $res");
+      appDebugLog("gotoScan() : $res");
       if (res != null) {
         setValue(emp.fillData(res));
       }
     }).catchError((err) {
-      print('error!!! gotoScan() : $err');
+      appDebugLog('error!!! gotoScan() : $err');
     });
   }
 
@@ -264,7 +265,7 @@ class _EmpScanState extends State<EmpScan> {
     }).catchError((err) {
       if (!mounted) return;
       pr.hide();
-      print('error4!!! getData(): $err');
+      appDebugLog('error4!!! getData(): $err');
     });
   }
 
@@ -301,25 +302,25 @@ class _EmpScanState extends State<EmpScan> {
     }).catchError((err) {
       if (!mounted) return;
       pr.hide();
-      print('error!!! deleteData():  $err');
+      appDebugLog('error!!! deleteData():  $err');
     });
   }
 
   void gotoHospTransectionPage(){
     // Services().getGlobalVariable(Services().keyCarID).then((value){
-    //   print('value---------------------------');
-    //   print(value);
+    //   appDebugLog('value---------------------------');
+    //   appDebugLog(value);
     // });
     if(resultTransectionEMP.countCAR=='0' || resultTransectionEMP.countDRIVER=='0' || resultTransectionEMP.countWORKER=='0'){
       Services().alertOK(context, 'สแกนบัตร!!!', 'โปรดสแกนให้ครบ!!!');
     } else {
 
       // EmpScanModel aaa = resultTransectionEMP.datas[0];
-      // print(aaa.dt_group);
-      // print(aaa.pre_name);
-      // print(aaa.local_name);
-      // print('***********************************************');
-      // print(widget.parameters.tankcar);
+      // appDebugLog(aaa.dt_group);
+      // appDebugLog(aaa.pre_name);
+      // appDebugLog(aaa.local_name);
+      // appDebugLog('***********************************************');
+      // appDebugLog(widget.parameters.tankcar);
 
       MaterialPageRoute materialPageRoute =
           MaterialPageRoute(builder: (BuildContext context) => HospTransction(parameters: widget.parameters, resultTransectionEMP:resultTransectionEMP));

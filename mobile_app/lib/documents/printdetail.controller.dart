@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:flutter/services.dart';
 import 'data.model.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 
 class PrintDetail {
@@ -436,7 +437,7 @@ class PrintDetail {
     );
   }
   List<pw.Widget> getTableDetailBody(int seq){
-    print('seq: $seq');
+    appDebugLog('seq: $seq');
     List<pw.Widget> dt = [];
     double height = 11;
     for(int i=(datas.length-seq)-1;i>=0;i--){
@@ -469,7 +470,7 @@ class PrintDetail {
       ]);
       dt.add(tmp);
     }
-    // print(dt.length);
+    // appDebugLog(dt.length);
     return dt;
   }
 

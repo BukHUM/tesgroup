@@ -49,6 +49,25 @@ subprojects {
         }
     }
 }
+
+// Force a modern compileSdk on all Android library modules (e.g. flutter_bluetooth_serial)
+// so merged resources do not reference android:attr/lStar without a defining SDK.
+subprojects {
+    afterEvaluate {
+        val androidExt = extensions.findByName("android") ?: return@afterEvaluate
+        try {
+            androidExt.javaClass.getMethod("setCompileSdkVersion", Int::class.javaPrimitiveType)
+                .invoke(androidExt, 36)
+        } catch (_: Throwable) {
+            try {
+                androidExt.javaClass.getMethod("setCompileSdk", Int::class.javaPrimitiveType)
+                    .invoke(androidExt, 36)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+}
+
 subprojects {
     project.evaluationDependsOn(":app")
 }

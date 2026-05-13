@@ -196,7 +196,7 @@ class _ManualPageState extends State<ManualPage> {
                       return Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(onPressed: () {
-                        // print(contrl.host[index].hospital_name);
+                        // appDebugLog(contrl.host[index].hospital_name);
                         // Navigator.pop(context, contrl.host[index]);
                         setState(() {
                           contrl.dataid = contrl.allPOS[index].id;

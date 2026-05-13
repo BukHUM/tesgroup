@@ -5,6 +5,7 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'checkinprepare.model.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 
 
@@ -39,14 +40,14 @@ class CheckInPrepareController {
     sv.loadingService(context).show();
     await sv.postData(params,context,null)
     .then((res) async {
-      // print(res); 
+      // appDebugLog(res); 
       setResultTodatas(res,context,setState);
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        //  print(body);
+        //  appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           var data = body['data'];
-          // print(body['tankcar']);
+          // appDebugLog(body['tankcar']);
 
           setState((){
             int inewscan = 0;
@@ -56,7 +57,7 @@ class CheckInPrepareController {
             }
             newscan = inewscan.toString();
           });
-          // print(data);
+          // appDebugLog(data);
           for(int i=0;i<data.length;i++){
             var dt1 = data[i];
             d = SelectFactory();
@@ -68,16 +69,16 @@ class CheckInPrepareController {
           //getTransection(context);
         } else {
           dt = <SelectFactory>[];
-          print('Error3!!! ${res['body']}');
+          appDebugLog('Error3!!! ${res['body']}');
         }
       } else {
         dt = <SelectFactory>[];
-        print('Error2!!! ${res['body']}');
+        appDebugLog('Error2!!! ${res['body']}');
       }
     })
     .catchError((onError){
       dt = <SelectFactory>[];
-      print(onError.toString());
+      appDebugLog(onError.toString());
       Services().flushBarAlert(context, "error!!!", onError.toString(), 15, true);
     });
 
@@ -107,23 +108,23 @@ class CheckInPrepareController {
     sv1.showLoading = false;
     sv1.apiUrl = 'api/mobiletransection/hos';
     await sv1.postData(params,context,null).then((res) {
-      //print(res);
-      //print('-');print('-');print('-');
+      //appDebugLog(res);
+      //appDebugLog('-');appDebugLog('-');appDebugLog('-');
       if (res['statusCode'] == 200) {
         final body = jsonDecode(res['body']);
-        //print(body['data']);
+        //appDebugLog(body['data']);
         if (body['fnsuccess'] == 'true') {
           final x = HospitalsModel();
           listData = x.toMyLIST(body['data'], null,'hos');
-          //print(listData.length);
+          //appDebugLog(listData.length);
         } else {
-          print(res['body']);
+          appDebugLog(res['body']);
         }
       } else {
-        print(res['body']);
+        appDebugLog(res['body']);
       }
     }).catchError((onError) {
-      print('err->HospitalService.getTransection():  $onError');
+      appDebugLog('err->HospitalService.getTransection():  $onError');
     });
     tranSection = listData;
     
@@ -144,31 +145,31 @@ class CheckInPrepareController {
     Services sv = Services();
     TankChangeServiceResultGroupData datasGroup = TankChangeServiceResultGroupData();
       final params = {"group1": "fac", "gid1": facID, "group2": "car", "gid2": carID};
-      // print(params);
+      // appDebugLog(params);
       sv.apiUrl = 'api/mobiletankforchange';
       sv.postData(params,context,null).then((res) {
-        // print('/////////////////////////////////////////////////////////////////');
-        // print(res);
+        // appDebugLog('/////////////////////////////////////////////////////////////////');
+        // appDebugLog(res);
         if (res['statusCode'] == 200) {
           final body = jsonDecode(res['body']);
           if (body['fnsuccess'] == 'true') {
-            // print(body['data']);
+            // appDebugLog(body['data']);
             var data = body['data'];
-            // print(data['group1']);
+            // appDebugLog(data['group1']);
             datasGroup.group1 = TankChangeServiceModel.toMyLIST(data['group1'], null);
             datasGroup.group2 = TankChangeServiceModel.toMyLIST(data['group2'], null);
           } else {
-            print(res['body']);
+            appDebugLog(res['body']);
           }
         } else {
-          print(res['body']);
+          appDebugLog(res['body']);
         }
         setState((){
           dataBin.group1 = datasGroup.group1;
           dataBin.group2 = datasGroup.group2;
         });
       }).catchError((onError) {
-        print('err1->CheckInPrepareController.getDTchange():  $onError');
+        appDebugLog('err1->CheckInPrepareController.getDTchange():  $onError');
       });
   }
 
@@ -182,7 +183,7 @@ class CheckInPrepareController {
     try {
       final scanResult = await scanBarcodeOrQr(context as BuildContext);
       qrcode = scanResult ?? '';
-      //print("scan: " + qrcode);
+      //appDebugLog("scan: " + qrcode);
       if(Services().runOnMobliePhone==false){
         if (qrcode==''){
 
@@ -202,8 +203,8 @@ class CheckInPrepareController {
             }
         }
       }
-      // print('----------------------------------------------');
-      // print('OK');
+      // appDebugLog('----------------------------------------------');
+      // appDebugLog('OK');
     } catch (e) {
       qrcode='';
       Services().alertOK(context, 'Unknown error', 'Unknown error: $e');
@@ -213,8 +214,8 @@ class CheckInPrepareController {
     if(qrcode!=''){
       bool isSAVE = true;
       if(typeProcess=='tanktocar'){isSAVE = checkBinInFAC(qrcode);}
-      // print('----------------------------------------------');
-      // print(isSAVE);
+      // appDebugLog('----------------------------------------------');
+      // appDebugLog(isSAVE);
       if(isSAVE){
         saveDATA(qrcode,context,setState,typeProcess);
       } else {
@@ -254,12 +255,12 @@ class CheckInPrepareController {
 
   bool chkBinOnSite(String qrcode){
     bool found = false;
-    // print('///////////////////////////////////////////////////////');
-    // print(tranSection.length);
+    // appDebugLog('///////////////////////////////////////////////////////');
+    // appDebugLog(tranSection.length);
     for (var tn in tranSection) {
       for (var bn in dataBin.group1) {
         if(qrcode==bn.qr){
-          print('${tn.zoneid}/${bn.onsite}');
+          appDebugLog('${tn.zoneid}/${bn.onsite}');
           if(tn.zoneid==bn.onsite){found=true;break;}
         }
       }
@@ -313,11 +314,11 @@ class CheckInPrepareController {
               };      
     }
 
-    // print(param);
+    // appDebugLog(param);
 
     sv.postData(param,context,null).then((res) {
       // Loading dialog is closed in [Services.postData] when [showLoading] is true (default).
-      // print(res);
+      // appDebugLog(res);
       if(typeProcess=='checkin'){setResultTodatas(res,context,setState);}
       if(typeProcess=='tanktocar'){ setResultSaveTodataBin(res,context,setState);}
     }).catchError((onError) {
@@ -326,8 +327,8 @@ class CheckInPrepareController {
   }
 
   setResultTodatas(res,context,setState){
-    //  print(res);
-      // print(res["body"]);
+    //  appDebugLog(res);
+      // appDebugLog(res["body"]);
       //dataChkin=[];
       dynamic dataChkin = [];
       if (res["statusCode"].toString() == '200') {
@@ -373,15 +374,15 @@ class CheckInPrepareController {
           }
         }
       } else {
-        print(res["statusCode"]);
+        appDebugLog(res["statusCode"]);
         try {
           final body = json.decode(res["body"].toString());
-          print(body["message"]);
+          appDebugLog(body["message"]);
         } catch (_) {}
       }
 
 
-      // print(dataChkin);
+      // appDebugLog(dataChkin);
   }
 
   setResultSaveTodataBin(res,context,setState){
@@ -393,8 +394,8 @@ class CheckInPrepareController {
       }
       // var bin_fac = body["bin_fac"];  
       // var bin_car = body["bin_car"];
-      // print(bin_fac);
-      // print(bin_car);
+      // appDebugLog(bin_fac);
+      // appDebugLog(bin_car);
       newscan = '0';
       setState((){
         dataBin.group1 = TankChangeServiceModel.toMyLIST(body['bin_fac'], null);

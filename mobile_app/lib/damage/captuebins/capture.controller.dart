@@ -6,6 +6,7 @@ import 'package:flutterapp/utils/services.dart';
 import 'opencamera.page.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class CaptureBinController {
   String qrid = '';
@@ -83,7 +84,7 @@ class CaptureBinController {
       });
     }).catchError((onError) {
       if (!context.mounted) return;
-      print(onError);
+      appDebugLog(onError);
       Services().alertYesNo(
           context, 'ผิดพลาด!!!', onError.toString().substring(0, 50));
     });
@@ -98,7 +99,7 @@ class CaptureBinController {
     sv.postData(params, context, null).then((res) {
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        print(body);
+        appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           setState(() {
             String urlIMG1 = body['img1'].toString();
@@ -131,13 +132,13 @@ class CaptureBinController {
               ..add(urlIMG5);
           });
         } else {
-          print('Error3!!! getImageServer():  ${res['body']}');
+          appDebugLog('Error3!!! getImageServer():  ${res['body']}');
         }
       } else {
-        print('Error2!!! getImageServer():  ${res['body']}');
+        appDebugLog('Error2!!! getImageServer():  ${res['body']}');
       }
     }).catchError((onError) {
-      print('Error1!!! getImageServer():  $onError');
+      appDebugLog('Error1!!! getImageServer():  $onError');
     });
   }
 
@@ -149,23 +150,23 @@ class CaptureBinController {
     final params = {'qrcode': qrcode, 'no': no.toString(), 'img': strIMG64};
     sv.apiUrl = 'api/damage/binswaitapprove/image/save';
     await sv.postData(params, context, null).then((res) {
-      print(res);
+      appDebugLog(res);
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        print(body);
+        appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
         } else {
-          print('Error3!!! seveIMAGE():  ${res['body']}');
+          appDebugLog('Error3!!! seveIMAGE():  ${res['body']}');
           String err = body['err'].toString().trim();
           if (err != '') {
             Services().alertOK(context, 'ผิดพลาด!!!', body['message'].toString());
           }
         }
       } else {
-        print('Error2!!! seveIMAGE():  ${res['body']}');
+        appDebugLog('Error2!!! seveIMAGE():  ${res['body']}');
       }
     }).catchError((onError) {
-      print('Error1!!! seveIMAGE():  $onError');
+      appDebugLog('Error1!!! seveIMAGE():  $onError');
     });
     success = true;
     return success;

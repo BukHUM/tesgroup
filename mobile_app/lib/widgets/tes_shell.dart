@@ -2,20 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Home dashboard header: light primary tint + app mark + optional menu action.
+/// Home dashboard header: light blue strip (same family as [AppTheme.primaryContainer] / app bar) + title + optional tagline.
 class TesHomeTopStrip extends StatelessWidget {
   const TesHomeTopStrip({
     super.key,
     required this.headline,
-    required this.meta,
+    this.subtitle,
+    this.meta,
     this.leading,
     this.trailing,
   });
 
   final String headline;
-  final Widget meta;
+  /// Second line under [headline] (e.g. product name in English).
+  final String? subtitle;
+  /// Optional extra block below title/tagline (rare; omit for compact header).
+  final Widget? meta;
   final Widget? leading;
   final Widget? trailing;
+
+  static const EdgeInsets _padding = EdgeInsets.fromLTRB(
+    AppTheme.screenPaddingH,
+    8,
+    AppTheme.screenPaddingH,
+    10,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -37,14 +48,9 @@ class TesHomeTopStrip extends StatelessWidget {
             bottom: BorderSide(color: AppTheme.gray200, width: 1),
           ),
         ),
-        padding: const EdgeInsets.fromLTRB(
-          AppTheme.screenPaddingH,
-          AppTheme.topBarPaddingT,
-          AppTheme.screenPaddingH,
-          AppTheme.topBarPaddingB,
-        ),
+        padding: _padding,
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             if (leading != null) ...[
               leading!,
@@ -52,6 +58,7 @@ class TesHomeTopStrip extends StatelessWidget {
             ],
             Expanded(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -59,14 +66,30 @@ class TesHomeTopStrip extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.prompt(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.primary700,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.gray800,
                       height: 1.2,
                     ),
                   ),
-                  SizedBox(height: AppTheme.gapMd),
-                  meta,
+                  if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle!.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.prompt(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.gray600,
+                        height: 1.25,
+                      ),
+                    ),
+                  ],
+                  if (meta != null) ...[
+                    const SizedBox(height: 8),
+                    meta!,
+                  ],
                 ],
               ),
             ),

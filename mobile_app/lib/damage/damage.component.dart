@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/damage/damage.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class DamageComponents {
   Widget tableQrCodeAndWeight(context, contrl, setState) {
@@ -86,7 +87,7 @@ class DamageComponents {
                           ],
                         ),
                         onTap: () {
-                          print('Selected ${data.seq}');
+                          appDebugLog('Selected ${data.seq}');
                         },
                       ),
                       DataCell(
@@ -99,7 +100,7 @@ class DamageComponents {
                           textAlign: TextAlign.center,
                         ),
                         onTap: () {
-                          print('Selected ${data.qrcode}');
+                          appDebugLog('Selected ${data.qrcode}');
                         },
                       ),
                       DataCell(
@@ -112,7 +113,7 @@ class DamageComponents {
                           textAlign: TextAlign.center,
                         ),
                         onTap: () {
-                          print('Selected ${data.tankweight}');
+                          appDebugLog('Selected ${data.tankweight}');
                         },
                       ),
                       DataCell(
@@ -128,7 +129,7 @@ class DamageComponents {
                           ),
                         ),
                         onTap: () {
-                          print('Selected ${data.createdate}');
+                          appDebugLog('Selected ${data.createdate}');
                         },
                       ),
                       DataCell(

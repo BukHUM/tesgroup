@@ -4,6 +4,7 @@ import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class HospTransctionCtrl {
   Future<List<HospTransectionModel>?> deleteAndinsertTransectionDTL(
@@ -19,26 +20,26 @@ class HospTransctionCtrl {
       "qrcode": qrcode,
       "dt_group": "car"
     };
-    print('param: $param');
+    appDebugLog('param: $param');
     sv.apiUrl = 'api/transectiondtl/del';
     await sv.postData(param, context, null).then((res) {
       if (res['statusCode'].toString() == '200') {
         final body = json.decode(res['body']);
-        print(body);
+        appDebugLog(body);
         if (body['fnsuccess'].toString() == 'true') {
           final jsn = json.decode(json.encode(body['data']));
           result = HospTransectionModel().toMyLIST(jsn, null);
         } else {
           result = null;
-          print('Error3!!! deleteTransectionDTL():  ${res['msg']}');
+          appDebugLog('Error3!!! deleteTransectionDTL():  ${res['msg']}');
         }
       } else {
         result = null;
-        print('Error2!!! deleteTransectionDTL():  ${res['statusCode']}');
+        appDebugLog('Error2!!! deleteTransectionDTL():  ${res['statusCode']}');
       }
     }).catchError((onError) {
       result = null;
-      print('Error1!!! deleteTransectionDTL():  $onError');
+      appDebugLog('Error1!!! deleteTransectionDTL():  $onError');
     });
     return result;
   }
@@ -94,7 +95,7 @@ class HospTransctionCtrl {
       }
     }).catchError((onError) {
       dataRES = null;
-      print('error!!! saveTankChangeToCAR(): $onError');
+      appDebugLog('error!!! saveTankChangeToCAR(): $onError');
     });
     return dataRES;
   }
@@ -136,16 +137,16 @@ class HospTransctionCtrl {
           sign = int.parse(body['sign'].toString());
           qrcodecanover = body['qrcode_can_over'];
         } else {
-          print('Error3!!! msg: ${body['fnsuccess']}');
+          appDebugLog('Error3!!! msg: ${body['fnsuccess']}');
         }
       } else {
-        print('Error2!!! statusCode: ${res['statusCode']}');
+        appDebugLog('Error2!!! statusCode: ${res['statusCode']}');
       }
     }).catchError((onError) {
       sign = 0;
       datas = <HospTransectionModel>[];
       qrcodecanover = null;
-      print('Error1!!! getData(): $onError');
+      appDebugLog('Error1!!! getData(): $onError');
     });
     return {
       "data": datas,

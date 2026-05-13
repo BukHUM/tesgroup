@@ -35,11 +35,13 @@ class AppFileLogger {
   }
 
   /// [level] single letter e.g. I, W, E
-  Future<void> log(String message, {String level = 'I'}) async {
+  Future<void> log(String message, {String level = 'I', bool enqueueRemote = true}) async {
     final ts = DateTime.now().toIso8601String();
     final line = '[$ts][$level] $message\n';
     debugPrint(line.trimRight());
-    MobileServerLogSink.instance.enqueue(message, level: level);
+    if (enqueueRemote) {
+      MobileServerLogSink.instance.enqueue(message, level: level);
+    }
     try {
       final f = await _ensureFile();
       await f.writeAsString(line, mode: FileMode.append);

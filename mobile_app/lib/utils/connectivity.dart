@@ -11,15 +11,15 @@
 //     String res='';
    
 //     await conn.checkConnectivity().then((ConnectivityResult result){
-//       print('-----------------------------------------------------------');
-//       print('ConnectivityResult: ' + result.index.toString());
-//       // //print('ConnectivityResult.wifi: ' + ConnectivityResult.wifi.toString());
+//       appDebugLog('-----------------------------------------------------------');
+//       appDebugLog('ConnectivityResult: ' + result.index.toString());
+//       // //appDebugLog('ConnectivityResult.wifi: ' + ConnectivityResult.wifi.toString());
 //       // switch (result) {
 //       //   case ConnectivityResult.mobile: {res='cellular';} break;
 //       //   case ConnectivityResult.wifi: {
 //       //     res='wifi';
-//       //     // conn.getWifiBSSID().then((value){print('getWifiBSSID: ' + value);});
-//       //     // conn.getWifiIP().then((value){print('getWifiIP: ' + value);});
+//       //     // conn.getWifiBSSID().then((value){appDebugLog('getWifiBSSID: ' + value);});
+//       //     // conn.getWifiIP().then((value){appDebugLog('getWifiIP: ' + value);});
 //       //     } break;
 //       //   case ConnectivityResult.none: {res='non';} break;
 //       //   default: {res='Cellular';} break;
@@ -31,10 +31,10 @@
 
 //     if(res=='wifi'){
 //       await conn.getWifiIP().then((value){
-//         print('-----------------------------------------------------------');
-//         print('getWifiIP: '+value);
+//         appDebugLog('-----------------------------------------------------------');
+//         appDebugLog('getWifiIP: '+value);
 //       if(printerIP!=value){res='';}
-//       //print('getWifiIP: ' + value);
+//       //appDebugLog('getWifiIP: ' + value);
 //       });
 //     }
 

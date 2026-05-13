@@ -14,6 +14,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'bluetooth.controller.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 
 class HospTransectionEnterData extends StatefulWidget {
@@ -369,7 +370,7 @@ saveData(){
           .then((res){
             if (!mounted) return;
             prDialog.hide();
-            // print('saved: '+res.toString());
+            // appDebugLog('saved: '+res.toString());
             if(res==null){
               Services().flushBarAlert(context, 'ผิดพลาด!!!', 'โปรดตรวจสอบข้อมูลและลองใหม่อีกครั้ง', 15,true);
             } else {
@@ -390,7 +391,7 @@ saveData(){
 
   bool checkQrcodeCanOver(){
   String qrcode = fieldQrcode.text;
-  print(qrcode);
+  appDebugLog(qrcode);
   bool res = true;
     for(int i=0;i<datas.length;i++){
       String qr = datas[i].qrcode;
@@ -401,7 +402,7 @@ saveData(){
     }
 
     if(res==false){
-      print(widget.qrcodecanover);
+      appDebugLog(widget.qrcodecanover);
       if(widget.qrcodecanover!=null){
           for(int i=0;i<widget.qrcodecanover.length;i++){
             dynamic qrcanover = widget.qrcodecanover[i];
@@ -425,7 +426,7 @@ saveData(){
 
     // Services sv = Services();
     // var param = {"transection_id":widget.parameters.id};
-    // print('param: '+param.toString());
+    // appDebugLog('param: '+param.toString());
     // sv.apiUrl = 'api/gettransectiondtl';
     // sv.postData(param)
     // .then((res){
@@ -433,23 +434,23 @@ saveData(){
     //   pr.hide();
     //   if(res['statusCode'].toString()=='200'){
     //     var body = json.decode(res['body']);
-    //     print(body);
+    //     appDebugLog(body);
     //     if(body['fnsuccess'].toString()=='true'){
     //       var jsn = json.decode(json.encode(body['data']));
     //       setState(() {
     //         datas = HospTransectionModel().toMyLIST(jsn, null);
     //       });
     //     } else {
-    //       print('Error!!! msg: '+body['fnsuccess'].toString());
+    //       appDebugLog('Error!!! msg: '+body['fnsuccess'].toString());
     //     }
     //   } else {
-    //     print('Error!!! statusCode: '+res['statusCode'].toString());
+    //     appDebugLog('Error!!! statusCode: '+res['statusCode'].toString());
     //   }
     // })
     // .catchError((onError){
     //   datas = List();
     //   pr.hide();
-    //   print('Error!!! getData(): '+onError.toString());
+    //   appDebugLog('Error!!! getData(): '+onError.toString());
     // });
     datas = widget.datas;
   }  
@@ -460,7 +461,7 @@ saveData(){
     try {
       qrcode = (await scanBarcodeOrQr(context)) ?? '';
     } catch (e) {
-      print('Error scanQrCODE: $e');
+      appDebugLog('Error scanQrCODE: $e');
     }
     if (!mounted) return qrcode;
     String qrid = getQrIdInLocalStorage(qrcode);
@@ -478,10 +479,10 @@ saveData(){
 
   String getQrIdInLocalStorage(String qrcode){
     String qrid = '';
-    print(qrcode);
-    print(qrCODE.length);
+    appDebugLog(qrcode);
+    appDebugLog(qrCODE.length);
     for (var d in qrCODE) { 
-      // print(d.qrcode);
+      // appDebugLog(d.qrcode);
       if(d.qrcode==qrcode){qrid=d.id; }
     }
     return qrid; 
@@ -515,14 +516,14 @@ saveData(){
     String manualAddQRCODE = '';
     await Services().getGlobalVariable(Services().keyQRCODE).then((value) {
       manualAddQRCODE = value;
-      // print(value);
-      // print('-------2----------');      
+      // appDebugLog(value);
+      // appDebugLog('-------2----------');      
       if(manualAddQRCODE!=''){
         var d = json.decode(manualAddQRCODE);
         dt = ManualQrCodeModel().toMyLIST(d, null);
       }
-      // print(jsonEncode(dt));
-      // print('-------2----------');
+      // appDebugLog(jsonEncode(dt));
+      // appDebugLog('-------2----------');
     });
     return dt;
   }
@@ -584,7 +585,7 @@ saveData(){
                       style:
                           AppTheme.prompt(fontSize: 13),
                     ), onTap: () {
-                  print('Selected ${data.seq}');
+                  appDebugLog('Selected ${data.seq}');
                 }),
                 DataCell(
                     Text(
@@ -593,7 +594,7 @@ saveData(){
                           AppTheme.prompt(fontSize: 13),
                       textAlign: TextAlign.center,
                     ), onTap: () {
-                  print('Selected ${data.qrcode}');
+                  appDebugLog('Selected ${data.qrcode}');
                 }),
                 DataCell(
                     Text(
@@ -602,7 +603,7 @@ saveData(){
                           AppTheme.prompt(fontSize: 13),
                       textAlign: TextAlign.center,
                     ), onTap: () {
-                  print('Selected ${data.tankweight}');
+                  appDebugLog('Selected ${data.tankweight}');
                 }),
                 DataCell(
                     Text(
@@ -611,7 +612,7 @@ saveData(){
                           AppTheme.prompt(fontSize: 13),
                       textAlign: TextAlign.center,
                     ), onTap: () {
-                  print('Selected ${data.wasteweight}');
+                  appDebugLog('Selected ${data.wasteweight}');
                 }),
                 DataCell(
                     Row(
@@ -642,7 +643,7 @@ saveData(){
                     ],
                     ),
                   onTap: () {
-                  print('Selected ${data.tankwasteweight}');
+                  appDebugLog('Selected ${data.tankwasteweight}');
                 }),
                 // DataCell(
                 //     //Text('',)
@@ -655,7 +656,7 @@ saveData(){
                 //       ),
                 //     )
                 //     , onTap: () {
-                //   ///print('delete');
+                //   ///appDebugLog('delete');
                 //   Services().showDialogConfirm(context, 'ลบข้อมูล', 'ยืนยันลบข้อมูลนี้หรือไม่ !!!\nลบน้ำหนักถัง+ขยะ '+data.tank_waste_weight.toString()+' กก.')
                 //   .then((value){
                 //     if(value==true){

@@ -1,32 +1,57 @@
+import 'package:flutter/foundation.dart';
+
 /// Base URL for Laravel API (must end with `/`).
 ///
-/// **Android emulator:** Apache default vhost มักชี้ที่ `htdocs` — ต้องใส่ path ถึง Laravel `public`
-/// เช่น `http://10.0.2.2/tesgroup/public/` (ปรับชื่อโฟลเดอร์ให้ตรงกับ `htdocs` ของคุณ)
+/// **Dart defines**
+/// - `API_BASE_URL` — full root including trailing slash, e.g.
+///   `https://api.example.com/app/public/`
+/// - `ALLOW_INSECURE_HTTP` — set to `true` only for non-production builds that
+///   must use `http://` (e.g. local XAMPP). Ignored in debug/profile for
+///   convenience; in **release**, `http://` is rejected unless this is `true`.
 ///
-/// รันเช่น:
-/// `flutter run -d android --dart-define=API_BASE_URL=http://10.0.2.2/tesgroup/public/`
+/// **Android emulator:** e.g.
+/// `flutter run --dart-define=API_BASE_URL=http://10.0.2.2/tesgroup/public/`
 ///
-/// **เครื่อง Android จริง:** ใช้ IP LAN ของ PC แทน `10.0.2.2` เช่น
-/// `--dart-define=API_BASE_URL=http://192.168.1.10/tesgroup/public/`
+/// **Release / store:** use `https://` and valid TLS; do not ship with
+/// `ALLOW_INSECURE_HTTP=true`.
 ///
-/// **Chrome / desktop บน PC:** ใช้ vhost ได้ เช่น `http://tesgroup.local/`
+/// **S1.3 (optional):** certificate pinning is not enabled in code — add a vetted
+/// solution + pin rotation when the API host and ops process are ready.
 class ApiConfig {
   ApiConfig._();
 
   static const String _fromEnv = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://tesgroup.local/',
+    defaultValue: '',
   );
+
+  static const bool _allowInsecureFromEnv = bool.fromEnvironment(
+    'ALLOW_INSECURE_HTTP',
+    defaultValue: false,
+  );
+
+  static String _fallbackRoot() {
+    if (kReleaseMode) {
+      return 'https://tesgroup.local/';
+    }
+    return 'http://tesgroup.local/';
+  }
+
+  /// Call from [main] so misconfigured release builds fail fast.
+  static void validateForCurrentBuild() {
+    normalizedRoot();
+  }
 
   /// Normalized root: non-empty, always has trailing `/`.
   static String normalizedRoot() {
     var u = _fromEnv.trim();
     if (u.isEmpty) {
-      return 'http://tesgroup.local/';
+      u = _fallbackRoot();
     }
     if (!u.endsWith('/')) {
       u = '$u/';
     }
+    _enforceTransportSecurity(u);
     return u;
   }
 
@@ -37,5 +62,22 @@ class ApiConfig {
       return r.substring(0, r.length - 1);
     }
     return r;
+  }
+
+  static void _enforceTransportSecurity(String root) {
+    final uri = Uri.tryParse(root);
+    if (uri == null || !uri.hasScheme) return;
+    if (uri.scheme != 'http') return;
+
+    if (kReleaseMode) {
+      if (!_allowInsecureFromEnv) {
+        throw StateError(
+          'API_BASE_URL uses http in a release build, which is not allowed. '
+          'Use https, or for exceptional internal builds only pass '
+          '--dart-define=ALLOW_INSECURE_HTTP=true (never for production). '
+          'Current value: $root',
+        );
+      }
+    }
   }
 }

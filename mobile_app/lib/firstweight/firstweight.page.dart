@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/firstweight/firstweight.component.dart';
 import 'package:flutterapp/firstweight/firstweight.controller.dart';
+import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
 class FirstWeight extends StatefulWidget {
@@ -48,21 +49,23 @@ FirstWeightComponent compnt = FirstWeightComponent();
     return TesScreenScaffold(
       title: contrl.txtTitle,
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-            compnt.compLblHospitalName(contrl.host),
-            compnt.btnSearchHospital(context, contrl, setState),
-            compnt.btnSearchOnSite(context, contrl, setState),
-            compnt.txtBinNumber(context, contrl, setState),
-            compnt.btnScanQrBIN(context, contrl, setState),
-            Expanded(
-              child: ListView(
-                children: <Widget>[
-                  compnt.compTableQrCodeAndWeight(context, contrl, setState),
-                ],
-              ),
+          compnt.compLblHospitalName(contrl.host),
+          compnt.btnSearchHospital(context, contrl, setState),
+          compnt.btnSearchOnSite(context, contrl, setState),
+          compnt.txtBinNumber(context, contrl, setState),
+          compnt.btnScanQrBIN(context, contrl, setState),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: AppTheme.gapXl),
+              children: <Widget>[
+                compnt.compTableQrCodeAndWeight(context, contrl, setState),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
     );
   }
 

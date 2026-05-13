@@ -13,6 +13,7 @@ import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:signature/signature.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 
 class SignaturePage extends StatefulWidget {
@@ -275,16 +276,16 @@ double totalWasteWeight = 0;
 
     ScanQrBin().showDialogConfirmEnterDATA(context, 'ยืนยันบันทึก', 'ยืนยันบันทึกข้อมูล กดปุ่ม ตกลง')
     .then((value){
-      //print(value);
+      //appDebugLog(value);
       if(value==true){
         saveSignature(dataImage)
         .then((res) async{
           if (!mounted) return;
-          // print('---------------------');
-          // print(res);
+          // appDebugLog('---------------------');
+          // appDebugLog(res);
           if(res==true){
             if (!mounted) return;
-            print(widget.signatueType);
+            appDebugLog(widget.signatueType);
             if(widget.signatueType=='fac'){
               // new Future.delayed(const Duration(milliseconds: 250), (){
               //   Services().loadingService(context).hide().then((value) {
@@ -298,7 +299,7 @@ double totalWasteWeight = 0;
             }
           }
         })
-        .catchError((onError){print('Error!!! saveSignature():  $onError');});
+        .catchError((onError){appDebugLog('Error!!! saveSignature():  $onError');});
       }
     });
   }
@@ -328,17 +329,17 @@ double totalWasteWeight = 0;
     String transectionid = widget.parameters.id;
     Services sv = Services();
     var param = {"transection_id":transectionid,"sign_type":widget.signatueType,"base64":png64,"latitude":latitude,"longitude":longitude,"chk_address":chkaddress,"sign_name":fieldSignName.text};
-    // print('param: '+param.toString());
+    // appDebugLog('param: '+param.toString());
     sv.apiUrl = 'api/transectiondtl/signature/save';
     await sv.postData(param,context,null)
     .then((res) async{
       if (!mounted) return;
       Services().loadingService(context).hide();
-      // print('-----------------------------');
-      // print(res);
+      // appDebugLog('-----------------------------');
+      // appDebugLog(res);
       if(res['statusCode'].toString()=='200'){
         var body = json.decode(res['body']);
-        //print(body);
+        //appDebugLog(body);
         if(body['fnsuccess'].toString()=='true'){
           //var jsn = json.decode(json.encode(body['data']));
 
@@ -369,16 +370,16 @@ double totalWasteWeight = 0;
           _controller.clear();
           success=true;
         } else {
-          print('Error3!!! saveSignature():  ${res['msg']}');
+          appDebugLog('Error3!!! saveSignature():  ${res['msg']}');
         }
       }else{
-        print('Error2!!! saveSignature():  ${res['statusCode']}');
+        appDebugLog('Error2!!! saveSignature():  ${res['statusCode']}');
       }
     })
     .catchError((onError){
       if (!mounted) return;
       Services().loadingService(context).hide();
-      print('Error1!!! saveSignature():  $onError');
+      appDebugLog('Error1!!! saveSignature():  $onError');
     });
 
 
@@ -407,8 +408,8 @@ double totalWasteWeight = 0;
     Uint8List dataImage;
 
     totalWasteWeight = widget.resultTransectionEMP.sumwg;
-    // print('--------------------');
-    // print(totalWasteWeight);
+    // appDebugLog('--------------------');
+    // appDebugLog(totalWasteWeight);
 
     if(base64TES!='' && base64TES!='-'){
       dataImage = base64.decode(base64TES);
@@ -435,13 +436,13 @@ double totalWasteWeight = 0;
     String transectionid = widget.parameters.id;
     Services sv = Services();
     var param = {"transection_id":transectionid};
-    // print('param: '+param.toString());
+    // appDebugLog('param: '+param.toString());
     sv.apiUrl = 'api/transectiondtl/signature/get';
     await sv.postData(param,context,null)
     .then((res){
       if(res['statusCode'].toString()=='200'){
         var body = json.decode(res['body']);
-        //print(body);
+        //appDebugLog(body);
         if(body['fnsuccess'].toString()=='true'){
           //var jsn = json.decode(json.encode(body['data']));
           String base64TES = body['base64_tes'].toString().replaceAll('null', '');
@@ -466,14 +467,14 @@ double totalWasteWeight = 0;
 
           _controller.clear();
         } else {
-          print('Error3!!! getSignature():  ${res['msg']}');
+          appDebugLog('Error3!!! getSignature():  ${res['msg']}');
         }
       }else{
-        print('Error2!!! getSignature():  ${res['statusCode']}');
+        appDebugLog('Error2!!! getSignature():  ${res['statusCode']}');
       }
     })
     .catchError((onError){
-      print('Error1!!! getSignature():  $onError');
+      appDebugLog('Error1!!! getSignature():  $onError');
     });    
   }
 
@@ -496,8 +497,8 @@ double totalWasteWeight = 0;
       curve: Curves.bounceIn,
       overlayColor: Colors.black,
       overlayOpacity: 0.5,
-      onOpen: () => print('OPENING DIAL'),
-      onClose: () => print('DIAL CLOSED'),
+      onOpen: () => appDebugLog('OPENING DIAL'),
+      onClose: () => appDebugLog('DIAL CLOSED'),
       tooltip: 'Speed Dial',
       heroTag: 'speed-dial-hero-tag',
       backgroundColor: AppTheme.success,
@@ -555,9 +556,9 @@ double totalWasteWeight = 0;
         // wifi.checkConnect(Services().printerIP)
         // .then((value1) {
         //     if(Services().runOnMobliePhone==false){value1='wifi';}
-        //     //  print('value1: ' + value1);
+        //     //  appDebugLog('value1: ' + value1);
         //     if(value1=='wifi'){
-        //         // print('>>>>>>>>>>>>>>>>>>>>>>> docNo: ' + docNo);
+        //         // appDebugLog('>>>>>>>>>>>>>>>>>>>>>>> docNo: ' + docNo);
         //         FeildData feildData = PrintDataModel().getFeildData(widget);
         //         feildData.hosweight = Services().fnnum(totalWasteWeight,2);
         //         feildData.facweight = Services().fnnum(totalWasteWeight,2);
@@ -573,8 +574,8 @@ double totalWasteWeight = 0;
         //     }
         // })
         // .catchError((onError){
-        //   print("err!!! popBtnPrintDoc()!!!");
-        //   print(onError);
+        //   appDebugLog("err!!! popBtnPrintDoc()!!!");
+        //   appDebugLog(onError);
         // });
        },
     );    

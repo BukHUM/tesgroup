@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.page.dart';
@@ -25,7 +24,21 @@ class MyHome extends StatefulWidget {
 }
 
 class _MyHomeState extends State<MyHome> {
-  late DateTime _dateTimeServer;
+  static const String _appTagline = 'ระบบขนส่งมูลฝอยติดเชื้อ';
+
+  /// Vertical rhythm between major blocks (time, stats, menus).
+  static const double _sectionGapY = 16;
+  static const double _menuStackGapY = 8;
+  static const double _menuGroupGapY = 24;
+
+  /// Soft card fills so blocks do not merge with [AppTheme.gray50] scaffold.
+  static const Color _timeCardFill = Color(0xFFE0F2FE);
+  static const Color _statTotalFill = Color(0xFFEFF6FF);
+  static const Color _statSuccessFill = Color(0xFFECFDF5);
+  static const Color _statPendingFill = Color(0xFFFFF7ED);
+
+  final ValueNotifier<DateTime> _serverClock =
+      ValueNotifier<DateTime>(DateTime(1900, 1, 1));
   bool isShowError = true;
   bool isNeedCheckIN = false;
 
@@ -36,13 +49,14 @@ class _MyHomeState extends State<MyHome> {
   bool _statsLoading = true;
   bool _statsError = false;
 
-  static const double _maxBtnWidth = 350;
-
   /// Opens the home drawer (hamburger).
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   /// Local UI clock (1s tick). Cancelled in [dispose] so widget tests do not leak timers.
   Timer? _localClockTimer;
+
+  /// Coalesce rapid [Navigator.pop] chains that each request home stats.
+  Timer? _statsRefreshDebounce;
 
   @override
   void initState() {
@@ -50,7 +64,7 @@ class _MyHomeState extends State<MyHome> {
     checkTimeDIFF();
     fetchGetDateTime();
     fetchHomeCollectionStats();
-    _dateTimeServer = DateTime(1900, 01, 01);
+    _serverClock.value = DateTime(1900, 1, 1);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _scheduleLocalClockTick();
@@ -60,6 +74,8 @@ class _MyHomeState extends State<MyHome> {
   @override
   void dispose() {
     _localClockTimer?.cancel();
+    _statsRefreshDebounce?.cancel();
+    _serverClock.dispose();
     super.dispose();
   }
 
@@ -74,11 +90,7 @@ class _MyHomeState extends State<MyHome> {
     } catch (_) {}
   }
 
-  double _buttonWidth(BuildContext context) {
-    return min(_maxBtnWidth, MediaQuery.sizeOf(context).width - 32);
-  }
-
-  /// Full-width menu tile: same order & labels as legacy; visuals aligned with CMS (rounded, shadow, Prompt).
+  /// Full-width menu tile (same horizontal inset as stats / time cards).
   Widget _menuButton({
     required BuildContext context,
     required VoidCallback onPressed,
@@ -87,19 +99,23 @@ class _MyHomeState extends State<MyHome> {
     IconData? icon,
     double fontSize = 16,
   }) {
-    final w = _buttonWidth(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.screenPaddingH,
+        vertical: AppTheme.gapSm,
+      ),
       child: Material(
-        elevation: 2,
-        shadowColor: Colors.black.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
+        elevation: 1,
+        shadowColor: Colors.black.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          splashColor: Colors.white.withValues(alpha: 0.2),
+          highlightColor: Colors.white.withValues(alpha: 0.12),
           child: Ink(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               gradient: LinearGradient(
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
@@ -107,10 +123,10 @@ class _MyHomeState extends State<MyHome> {
               ),
             ),
             child: SizedBox(
-              width: w,
+              width: double.infinity,
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -160,23 +176,23 @@ class _MyHomeState extends State<MyHome> {
                 },
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: AppTheme.gapXl),
                   child: Column(
                     children: <Widget>[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: _sectionGapY),
                       _homeCurrentTimeCard(),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: _sectionGapY),
                       _statsSection(),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: _sectionGapY),
                       sizeBox(0),
                       btnHospitalTransection(),
-                      sizeBox(5),
+                      sizeBox(_menuStackGapY),
                       btnFactoryTransection(),
-                      sizeBox(25),
+                      sizeBox(_menuGroupGapY),
                       btnScanQrCheckIN(),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: _menuStackGapY),
                       btnRequestChangePosition(),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: _menuStackGapY),
                       btnScanQrSaveFirstWeight(),
                     ],
                   ),
@@ -189,18 +205,95 @@ class _MyHomeState extends State<MyHome> {
     );
   }
 
-  Widget _homeAppIcon() {
+  Widget _homeAppIcon({double size = 48}) {
+    final errIconSize = size >= 44 ? 36.0 : 28.0;
+    final radius = size >= 44 ? 12.0 : 10.0;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(radius),
       child: Image.asset(
         'images/app_icon_wtms.png',
-        width: 48,
-        height: 48,
+        width: size,
+        height: size,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => FaIcon(
           FontAwesomeIcons.recycle,
-          size: 40,
+          size: errIconSize,
           color: AppTheme.primary600,
+        ),
+      ),
+    );
+  }
+
+  /// Compact strip: same gradient + typography as [TesHomeTopStrip] (no tall [DrawerHeader]).
+  Widget _drawerCompactHeader(String displayName) {
+    return Material(
+      color: AppTheme.primaryContainer,
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              AppTheme.primaryContainer,
+              Colors.white.withValues(alpha: 0.92),
+            ],
+          ),
+          border: const Border(
+            bottom: BorderSide(color: AppTheme.gray200, width: 1),
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _homeAppIcon(size: 40),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    Services().companyShotName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.prompt(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.gray800,
+                      height: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _appTagline,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.prompt(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.gray600,
+                      height: 1.25,
+                    ),
+                  ),
+                  if (displayName.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.prompt(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.gray700,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -216,95 +309,65 @@ class _MyHomeState extends State<MyHome> {
     final displayName = gv('full_name').isNotEmpty ? gv('full_name') : gv('uname');
 
     return Drawer(
+      backgroundColor: AppTheme.gray50,
       child: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DrawerHeader(
-              margin: EdgeInsets.zero,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    AppTheme.primary600,
-                    AppTheme.primary700,
-                  ],
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
+            _drawerCompactHeader(displayName),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(
-                      'images/app_icon_wtms.png',
-                      width: 48,
-                      height: 48,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const FaIcon(
-                        FontAwesomeIcons.recycle,
-                        size: 40,
-                        color: Colors.white,
-                      ),
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 2,
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'TES Group',
-                    style: GoogleFonts.prompt(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                    leading: const FaIcon(
+                      FontAwesomeIcons.user,
+                      color: AppTheme.primary700,
+                      size: 20,
                     ),
-                  ),
-                  if (displayName.isNotEmpty)
-                    Text(
-                      displayName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    title: Text(
+                      'โปรไฟล์',
                       style: GoogleFonts.prompt(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.9),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.gray800,
                       ),
                     ),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _showProfileBottomSheet();
+                    },
+                  ),
+                  const Divider(height: 1, thickness: 1, color: AppTheme.gray200),
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 2,
+                    ),
+                    leading: const FaIcon(
+                      FontAwesomeIcons.rightFromBracket,
+                      color: AppTheme.error,
+                      size: 20,
+                    ),
+                    title: Text(
+                      'ออกจากระบบ',
+                      style: GoogleFonts.prompt(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.error,
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      _performLogout();
+                    },
+                  ),
                 ],
               ),
-            ),
-            ListTile(
-              leading: const FaIcon(
-                FontAwesomeIcons.user,
-                color: AppTheme.primary600,
-              ),
-              title: Text(
-                'โปรไฟล์',
-                style: GoogleFonts.prompt(fontWeight: FontWeight.w600),
-              ),
-              onTap: () {
-                Navigator.of(context).pop();
-                _showProfileBottomSheet();
-              },
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: FaIcon(
-                FontAwesomeIcons.rightFromBracket,
-                color: AppTheme.error,
-              ),
-              title: Text(
-                'ออกจากระบบ',
-                style: GoogleFonts.prompt(
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.error,
-                ),
-              ),
-              onTap: () {
-                Navigator.of(context).pop();
-                _performLogout();
-              },
             ),
           ],
         ),
@@ -380,9 +443,12 @@ class _MyHomeState extends State<MyHome> {
   }
 
   Future<void> _performLogout() async {
-    await Services().setGlobalVariable(Services().keyUserProfile, '');
-    await Services().setGlobalVariable(Services().keyToken, '');
-    await Services().setGlobalVariable(Services().keyLogIdentity, '');
+    final sv = Services();
+    sv.showLoading = false;
+    await sv.revokeAuthTokenOnServer();
+    await sv.setGlobalVariable(sv.keyUserProfile, '');
+    await sv.setGlobalVariable(sv.keyToken, '');
+    await sv.setGlobalVariable(sv.keyLogIdentity, '');
     if (!mounted) return;
     final materialPageRoute =
         MaterialPageRoute(builder: (BuildContext context) => const Login());
@@ -395,6 +461,7 @@ class _MyHomeState extends State<MyHome> {
   Widget _topHomeBar() {
     return TesHomeTopStrip(
       headline: Services().companyShotName,
+      subtitle: _appTagline,
       leading: _homeAppIcon(),
       trailing: IconButton(
         icon: const Icon(Icons.menu_rounded),
@@ -402,70 +469,78 @@ class _MyHomeState extends State<MyHome> {
         color: AppTheme.primary700,
         onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
       ),
-      meta: const SizedBox.shrink(),
     );
   }
 
-  /// เวลาที่ sync จากเซิร์ฟเวอร์ + tick ทุกวินาที — แสดงใน main content ก่อนการ์ดสถิติ
+  /// เวลาที่ sync จากเซิร์ฟเวอร์ + tick ทุกวินาที — อัปเดตเฉพาะการ์ดเวลา (ไม่ rebuild ทั้งเมนู)
   Widget _homeCurrentTimeCard() {
-    final timeStr =
-        DateFormat('dd/MM/yyyy HH:mm:ss').format(_dateTimeServer);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenPaddingH),
-      child: Material(
-        color: Colors.white,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          side: const BorderSide(color: AppTheme.gray200),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.schedule_rounded, size: 22, color: AppTheme.primary600),
-              const SizedBox(width: AppTheme.gapMd),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'เวลาปัจจุบัน',
-                      style: GoogleFonts.prompt(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.gray600,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      timeStr,
-                      style: GoogleFonts.prompt(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.gray800,
-                      ),
-                    ),
-                    if (isShowError) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'กำลังรอเวลาจากเซิร์ฟเวอร์…',
-                        style: GoogleFonts.prompt(
-                          fontSize: 12,
-                          color: AppTheme.error,
-                          fontWeight: FontWeight.w500,
+    return ValueListenableBuilder<DateTime>(
+      valueListenable: _serverClock,
+      builder: (context, value, __) {
+        final timeStr =
+            DateFormat('dd/MM/yyyy HH:mm:ss').format(value);
+        return Padding(
+          padding:
+              const EdgeInsets.symmetric(horizontal: AppTheme.screenPaddingH),
+          child: Material(
+            color: _timeCardFill,
+            elevation: 0,
+            shadowColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              side: BorderSide(
+                  color: AppTheme.primary500.withValues(alpha: 0.35)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.schedule_rounded,
+                      size: 22, color: AppTheme.primary600),
+                  const SizedBox(width: AppTheme.gapLg),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'เวลาปัจจุบัน',
+                          style: GoogleFonts.prompt(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.gray700,
+                            letterSpacing: 0.15,
+                          ),
                         ),
-                      ),
-                    ],
-                  ],
-                ),
+                        const SizedBox(height: AppTheme.gapSm),
+                        Text(
+                          timeStr,
+                          style: GoogleFonts.prompt(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.gray800,
+                          ),
+                        ),
+                        if (isShowError) ...[
+                          const SizedBox(height: AppTheme.gapSm),
+                          Text(
+                            'กำลังรอเวลาจากเซิร์ฟเวอร์…',
+                            style: GoogleFonts.prompt(
+                              fontSize: 12,
+                              color: AppTheme.error,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -484,7 +559,7 @@ class _MyHomeState extends State<MyHome> {
 
   Widget _statsSection() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenPaddingH),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -492,18 +567,21 @@ class _MyHomeState extends State<MyHome> {
             _statsCaption(),
             style: GoogleFonts.prompt(
               fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.gray600,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.gray700,
+              height: 1.3,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppTheme.gapMd),
           _statCard(
             label: 'รายการเก็บขนทั้งหมด',
             value: _statsLoading ? null : _statsTotal,
             accent: AppTheme.primary600,
             icon: FontAwesomeIcons.clipboardList,
+            cardFill: _statTotalFill,
+            borderColor: AppTheme.primary500.withValues(alpha: 0.28),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppTheme.gapMd),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -513,21 +591,25 @@ class _MyHomeState extends State<MyHome> {
                   value: _statsLoading ? null : _statsCompleted,
                   accent: AppTheme.success,
                   icon: FontAwesomeIcons.circleCheck,
+                  cardFill: _statSuccessFill,
+                  borderColor: AppTheme.success.withValues(alpha: 0.35),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppTheme.gapMd),
               Expanded(
                 child: _statCard(
                   label: 'รายการที่กำลังดำเนินการ',
                   value: _statsLoading ? null : _statsPending,
                   accent: const Color(0xFFF59E0B),
                   icon: FontAwesomeIcons.clock,
+                  cardFill: _statPendingFill,
+                  borderColor: const Color(0xFFF59E0B).withValues(alpha: 0.4),
                 ),
               ),
             ],
           ),
           if (_statsError && !_statsLoading) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppTheme.gapMd),
             Text(
               'ไม่สามารถโหลดสถิติได้ — ดึงลงเพื่อลองใหม่',
               style: GoogleFonts.prompt(fontSize: 11, color: AppTheme.error),
@@ -543,20 +625,26 @@ class _MyHomeState extends State<MyHome> {
     required int? value,
     required Color accent,
     required IconData icon,
+    required Color cardFill,
+    Color? borderColor,
   }) {
     return Material(
-      color: Colors.white,
+      color: cardFill,
       elevation: 0,
+      shadowColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppTheme.gray200),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        side: BorderSide(
+          color: borderColor ?? AppTheme.gray200,
+          width: 1,
+        ),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+        padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
         child: Column(
           children: [
             Icon(icon, size: 20, color: accent),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppTheme.gapSm),
             SizedBox(
               height: 28,
               child: value == null
@@ -582,17 +670,17 @@ class _MyHomeState extends State<MyHome> {
                       ),
                     ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppTheme.gapSm),
             Text(
               label,
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.prompt(
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.gray600,
-                height: 1.2,
+                height: 1.25,
               ),
             ),
           ],
@@ -629,6 +717,7 @@ class _MyHomeState extends State<MyHome> {
                 isNeedCheckIN = res;
               }
             });
+            _scheduleHomeStatsRefresh();
           });
         }
       },
@@ -653,7 +742,9 @@ class _MyHomeState extends State<MyHome> {
             builder: (BuildContext context) =>
                 FirstWeight(paramsdatatype: ''),
           );
-          Navigator.of(context).push(materialPageRoute).then((res) {});
+          Navigator.of(context).push(materialPageRoute).then((res) {
+            _scheduleHomeStatsRefresh();
+          });
         }
       },
       label: 'เก็บน้ำหนักถังครั้งแรก',
@@ -677,7 +768,9 @@ class _MyHomeState extends State<MyHome> {
             builder: (BuildContext context) =>
                 FirstWeight(paramsdatatype: 'setposition'),
           );
-          Navigator.of(context).push(materialPageRoute).then((res) {});
+          Navigator.of(context).push(materialPageRoute).then((res) {
+            _scheduleHomeStatsRefresh();
+          });
         }
       },
       label: 'ระบุสถานที่เก็บถัง',
@@ -699,7 +792,9 @@ class _MyHomeState extends State<MyHome> {
           final materialPageRoute = MaterialPageRoute(
             builder: (BuildContext context) => TestShare(),
           );
-          Navigator.of(context).push(materialPageRoute).then((res) {});
+          Navigator.of(context).push(materialPageRoute).then((res) {
+            _scheduleHomeStatsRefresh();
+          });
         }
       },
       label: 'แจ้งถังชำรุดเสียหาย\nแจ้งจำหน่ายถัง',
@@ -723,7 +818,7 @@ class _MyHomeState extends State<MyHome> {
         final materialPageRoute =
             MaterialPageRoute(builder: (BuildContext context) => Hospitals());
         Navigator.of(context).push(materialPageRoute).then((value) {
-          fetchHomeCollectionStats();
+          _scheduleHomeStatsRefresh();
         });
       },
       label: 'รายการเก็บขนมูลฝอย\nโรงพยาบาล',
@@ -747,7 +842,7 @@ class _MyHomeState extends State<MyHome> {
         final materialPageRoute =
             MaterialPageRoute(builder: (BuildContext context) => FactoryPage());
         Navigator.of(context).push(materialPageRoute).then((value) {
-          fetchHomeCollectionStats();
+          _scheduleHomeStatsRefresh();
         });
       },
       label: 'รายการส่งมูลฝอย\nโรงงานเผา',
@@ -772,7 +867,7 @@ class _MyHomeState extends State<MyHome> {
           builder: (BuildContext context) => ReqChangePosPage(),
         );
         Navigator.of(context).push(materialPageRoute).then((value) {
-          fetchHomeCollectionStats();
+          _scheduleHomeStatsRefresh();
         });
       },
       label: 'ร้องขอเปลี่ยนข้อมูลถัง',
@@ -788,10 +883,16 @@ class _MyHomeState extends State<MyHome> {
   void _scheduleLocalClockTick() {
     _localClockTimer?.cancel();
     if (!mounted) return;
-    setState(() {
-      _dateTimeServer = _dateTimeServer.add(const Duration(seconds: 1));
-    });
+    _serverClock.value =
+        _serverClock.value.add(const Duration(seconds: 1));
     _localClockTimer = Timer(const Duration(seconds: 1), _scheduleLocalClockTick);
+  }
+
+  void _scheduleHomeStatsRefresh() {
+    _statsRefreshDebounce?.cancel();
+    _statsRefreshDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) fetchHomeCollectionStats();
+    });
   }
 
   DateTime? _parseServerDateTime(dynamic data) {
@@ -906,7 +1007,7 @@ class _MyHomeState extends State<MyHome> {
         if (parsed != null) {
           setState(() {
             isShowError = false;
-            _dateTimeServer = parsed;
+            _serverClock.value = parsed;
           });
         } else {
           setState(() => isShowError = true);

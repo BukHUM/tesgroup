@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/utils/map_launch_util.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 
 class FactoryServices {
@@ -15,23 +16,23 @@ class FactoryServices {
     final params = {"id": ""};
     sv.apiUrl = 'api/mobiletransection/fac';
     await sv.postData(params,context,null).then((res) {
-      // print('***********************');
-      // print(res);
+      // appDebugLog('***********************');
+      // appDebugLog(res);
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        // print(body);
+        // appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           final x = HospitalsModel();
           listData = x.toMyLIST(body['data'], null,'fac');
-          //print(listData.length);
+          //appDebugLog(listData.length);
         } else {
-          print('Error3!!! ${res['body']}');
+          appDebugLog('Error3!!! ${res['body']}');
         }
       } else {
-        print('Error2!!! ${res['body']}');
+        appDebugLog('Error2!!! ${res['body']}');
       }
     }).catchError((onError) {
-      print('Error1!!! getTransection():  $onError');
+      appDebugLog('Error1!!! getTransection():  $onError');
     });
     return listData;    
   }

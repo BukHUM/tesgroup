@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'reqchangepos.model.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 
 class ReqChangePosController {
@@ -50,7 +51,7 @@ Future<bool> getALLName(BuildContext context, setState) async {
     return await sv.postData(params,context,null).then((res) {
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        // print(body);
+        // appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           final x = ReqChangePosAllNameModel();
           List<ReqChangePosAllNameModel> dummyListData = <ReqChangePosAllNameModel>[];
@@ -59,17 +60,17 @@ Future<bool> getALLName(BuildContext context, setState) async {
           setState((){
             host.addAll(dummyListData);
           });
-          print(host.length);
+          appDebugLog(host.length);
           succ = true;
         } else {
-          print('Error3!!! ${res['body']}');
+          appDebugLog('Error3!!! ${res['body']}');
         }
       } else {
-        print('Error2!!! ${res['body']}');
+        appDebugLog('Error2!!! ${res['body']}');
       }
       return succ;
     }).catchError((onError) {
-      print('Error1!!! getTransection():  $onError');
+      appDebugLog('Error1!!! getTransection():  $onError');
       return succ;
     });
 }
@@ -83,27 +84,27 @@ Future<bool>  getDataByUser(BuildContext context, setState) async {
     return await sv.postData(params,context,null).then((res) {
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        // print(body);
+        // appDebugLog(body);
         if (body['fnsuccess'] == 'true') {
           final x = ReqChangePosReqDataModel();
           // setState((){
             reqData = x.toMyLIST(body['data'], null);
           // });
-          print(reqData.length);
+          appDebugLog(reqData.length);
           if(reqData.isNotEmpty){
             dataid='-';
             dataName=txtClickSelectData;
           }
           succ = true;
         } else {
-          print('Error3!!! ${res['body']}');
+          appDebugLog('Error3!!! ${res['body']}');
         }
       } else {
-        print('Error2!!! ${res['body']}');
+        appDebugLog('Error2!!! ${res['body']}');
       }
       return succ;
     }).catchError((onError) {
-      print('Error1!!! getTransection():  $onError');
+      appDebugLog('Error1!!! getTransection():  $onError');
       return succ;
     });
 }
@@ -128,25 +129,25 @@ Future<String> scanQR(BuildContext context,setState) async {
 
 void saveDATA(BuildContext context, setState,String qr) async{
 
-  print('-----------------------------------------');
-  print('dataid: $dataid  /  dataType: $dataType');
-  print('-----------------------------------------');
+  appDebugLog('-----------------------------------------');
+  appDebugLog('dataid: $dataid  /  dataType: $dataType');
+  appDebugLog('-----------------------------------------');
 
   if(dataType=='zon'){dataid=dataName;}
  
   Services sv = Services();
   final params = {"id":rowid, "data_id": dataid,"data_type": dataType,"qrcode": qr,"inactive": inactive};
-  // print(params);
+  // appDebugLog(params);
   sv.apiUrl = 'api/requestchange/data/save';
   await sv.postData(params,context,null).then((res) {
     if (!context.mounted) return;
     if (res['statusCode'] == 200) {
       final body = json.decode(res['body']);
-      print(body);
+      appDebugLog(body);
       if (body['fnsuccess'] == 'true') {
-        print('id=${body['id']}');
+        appDebugLog('id=${body['id']}');
         String id = body['id'].toString();
-        print('id1=$id');
+        appDebugLog('id1=$id');
         if (id != '') {
           ReqChangePosReqDataModel d = ReqChangePosReqDataModel();
           if(inactive=='0'){
@@ -175,16 +176,16 @@ void saveDATA(BuildContext context, setState,String qr) async{
           }
         }
       } else {
-        print('Error3!!! ${res['body']}');
+        appDebugLog('Error3!!! ${res['body']}');
         Services().alertOK(context, "ผิดพลาด!!! #$qr", body['message'].toString());
       }
     } else {
-      print('Error2!!! ${res['body']}');
+      appDebugLog('Error2!!! ${res['body']}');
     }
     rowid='';
     inactive='0';
   }).catchError((onError) {
-    print('Error1!!! saveDATA():  $onError');
+    appDebugLog('Error1!!! saveDATA():  $onError');
     rowid='';
     inactive='0';
   });    

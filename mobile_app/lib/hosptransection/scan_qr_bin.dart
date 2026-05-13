@@ -9,6 +9,7 @@ import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 // import 'package:flutterapp/utils/progress_dialog_compat.dart';
 
 class ScanQrBin {
@@ -35,7 +36,7 @@ class ScanQrBin {
     try {
       qrcode = (await scanBarcodeOrQr(context as BuildContext)) ?? '';
     } catch (e) {
-      print('Error scan: $e');
+      appDebugLog('Error scan: $e');
     }
     return qrcode;
   }
@@ -53,7 +54,7 @@ class ScanQrBin {
     // String msg = '';
     String qtyWeight = '';
 
-    // print("scan: " + qrcode);
+    // appDebugLog("scan: " + qrcode);
     // msg = 'scan completed.';
     bool found = false;
 
@@ -69,8 +70,8 @@ class ScanQrBin {
             return datas;
           } else{
             qtyWeight = btSevices.stringData.toString().replaceAll('+', '').replaceAll('kg', '').trim();
-            // print('qtyWeight-----------------');
-            // print(qtyWeight);
+            // appDebugLog('qtyWeight-----------------');
+            // appDebugLog(qtyWeight);
 
             if( double.parse(qtyWeight) < 0.00 ){qtyWeight='0.00';}
 
@@ -127,24 +128,24 @@ class ScanQrBin {
        }
 
 
-      // print(found);
+      // appDebugLog(found);
 
       if(found==false){
                   String moveTo = 'hos';
-                  // print(moveTo);
+                  // appDebugLog(moveTo);
                   // if(qrcode.toString().substring(0,1)=="#"){moveTo='hos';}
                   HospitalsModel param  = widgetParameter;
                   if(param.tankcar=='Y' || qtyWeight=='0.00'){moveTo='car';}
 
                   await saveTransectionDTL(context, qrcode, qtyWeight,moveTo,true, param ,posGPS)
                   .then((value){
-                    print(value);
+                    appDebugLog(value);
                     if (value != null && value.jsonData != null) {
                       datas = HospTransectionModel().toMyLIST(value.jsonData, null);
                     }
                                       })
                   .catchError((onError){
-                    print('error!!! saveTransectionDTL(): $onError');
+                    appDebugLog('error!!! saveTransectionDTL(): $onError');
                     //datas = null;
                   });
       } else {
@@ -262,7 +263,7 @@ class ScanQrBin {
     SaveTransectionDTLModel? result = SaveTransectionDTLModel();
     HospTransectionModel tmp = HospTransectionModel();
     Services sv = Services();
-    // print('param: '+param.toString());
+    // appDebugLog('param: '+param.toString());
     sv.apiUrl = 'api/transectiondtl/save';
     // await GeoLocateServices().getUserLocationAndLoading(context)
     // var pr1 = sv.loadingService(context);
@@ -273,10 +274,10 @@ class ScanQrBin {
             await sv.postData(param,context,null)
             .then((res){
               // pr1.hide();
-              //  print(res);
+              //  appDebugLog(res);
               if(res['statusCode'].toString()=='200'){
                 var body = json.decode(res['body']);
-                //print(body);
+                //appDebugLog(body);
                 if(body['fnsuccess'].toString()=='true'){
                   tmp.id = body['id'].toString();
                   tmp.transectionid = body['transection_id'].toString();      
@@ -305,7 +306,7 @@ class ScanQrBin {
         .catchError((onError){
               // pr1.hide();
               result = null;
-              print('err!!! searchTankQrCode() 1:  $onError');
+              appDebugLog('err!!! searchTankQrCode() 1:  $onError');
         });
 
     //result.id = 'test';

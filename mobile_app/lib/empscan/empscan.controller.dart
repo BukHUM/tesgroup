@@ -6,6 +6,7 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'scan_qr_emp.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class EmpSacnController {
 
@@ -16,14 +17,14 @@ class EmpSacnController {
         builder: (BuildContext context) =>
             ScanQrEmp(parameters: param1, parameters2: param2));
     await Navigator.of(context).push(materialPageRoute).then((value) {
-      // print('---------------------------------------------------------');
-      // print(value);
+      // appDebugLog('---------------------------------------------------------');
+      // appDebugLog(value);
       if(value==null){return null;}
 
       if (value['statusCode'].toString() == '200') {
         var body = json.decode(value['body']);
         if (body['fnsuccess'].toString() == 'true') {
-          //print('body:  '+body.toString());
+          //appDebugLog('body:  '+body.toString());
           if(body['dt_group'].toString()=='car_no'){
             Services().setGlobalVariable(Services().keyCarID, body['qr_id'].toString());
           }
@@ -68,7 +69,7 @@ class EmpSacnController {
       }
     }).catchError((err) {
       res = null;
-      print('error!!! gotoScanPage(): $err');
+      appDebugLog('error!!! gotoScanPage(): $err');
       showDialog(
         context: context,
         builder: (context) => AlertDialog(
@@ -95,10 +96,10 @@ class EmpSacnController {
     ResultTransectionEMP result = ResultTransectionEMP();
     sv.apiUrl = 'api/transectionemp/get';
     await sv.postData(param,context,null).then((res) {
-      // print(res);
+      // appDebugLog(res);
       result = fillData(res);
     }).catchError((err) {
-      print('error!!! $err');
+      appDebugLog('error!!! $err');
       result = ResultTransectionEMP();
     });
     return result;
@@ -110,10 +111,10 @@ class EmpSacnController {
     var param = {"row_id": rowid};
     sv.apiUrl = 'api/transectionemp/del';
     await sv.postData(param,context,null).then((res) {
-      //print(res);
+      //appDebugLog(res);
       result = fillData(res);
     }).catchError((err) {
-      print('error!!! $err');
+      appDebugLog('error!!! $err');
       result = ResultTransectionEMP();
     });
     return result;

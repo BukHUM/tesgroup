@@ -6,6 +6,7 @@ import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class BluetoothMyPage extends StatefulWidget {
   const BluetoothMyPage({super.key});
@@ -26,17 +27,17 @@ class _BluetoothMyPageState extends State<BluetoothMyPage> {
   
   detectInputDATAfromBluetooth(){
     if(btSevices.stringData!=''){
-      print('bluetooth: ${btSevices.stringData}');
+      appDebugLog('bluetooth: ${btSevices.stringData}');
       btSevices.stringData = '';
     }
     Future.delayed(const Duration(milliseconds: 250), detectInputDATAfromBluetooth);
-    //print('sec');
+    //appDebugLog('sec');
   }
 
   @override
   void dispose() {
     // Avoid memory leak (`setState` after dispose) and disconnect
-    print('dispose');
+    appDebugLog('dispose');
       btSevices.connection?.dispose();
     super.dispose();
   }  
@@ -91,10 +92,10 @@ class BluetoothServices {
   // Future<bool> checkState(context) async {
   //   bool result = false;
   //   await FlutterBluetoothSerial.instance.state.then((state) {
-  //     //print(state);
+  //     //appDebugLog(state);
   //     // _bluetoothState = state;
   //   String _state = state.stringValue;
-  //   print(state);
+  //   appDebugLog(state);
   //   if(_state=='STATE_ON'){
   //     //getInputFromBT();
   //     result =true;
@@ -111,10 +112,10 @@ class BluetoothServices {
   //   }
   //   }).catchError((onError){
   //     Services().alertOK(context, 'Bluetooth Error!!!', 'การเชิ่อมต่อเครื่องชั่งผิดพลาด!!!');
-  //     print('readBluetooth() :  ' + onError.toString());
+  //     appDebugLog('readBluetooth() :  ' + onError.toString());
   //     result =false;
   //   });
-  //   print(result);
+  //   appDebugLog(result);
   //   return result;
   // }
 
@@ -130,43 +131,43 @@ class BluetoothServices {
   //     );
 
   //   if (selectedDevice != null) {
-  //     print('Connect -> selected ' + selectedDevice.address);
+  //     appDebugLog('Connect -> selected ' + selectedDevice.address);
   //     // _startChat(context, selectedDevice);
   //   } else {
-  //     print('Connect -> no device selected');
+  //     appDebugLog('Connect -> no device selected');
   //   }
   // }
 
   Future<BluetoothDevice?> searchDeviceTES() async{
     BluetoothDevice? bt;
     bool blutoothIsAvailable = false;
-    // print('-------------------------------------------------');
+    // appDebugLog('-------------------------------------------------');
     await FlutterBluetoothSerial.instance.isAvailable.then((value) {
       blutoothIsAvailable = value ?? false;
     });
     if(blutoothIsAvailable){
         await FlutterBluetoothSerial.instance.getBondedDevices()
         .then((dvc){
-          // print('BluetoothDevice Name:  ' + dvc[0].name);
+          // appDebugLog('BluetoothDevice Name:  ' + dvc[0].name);
           // bt = dvc[0];
 
-          // print('BluetoothDevice Length: ' + dvc.length.toString());
+          // appDebugLog('BluetoothDevice Length: ' + dvc.length.toString());
           for (int i=0;i<dvc.length;i++) {
-            print('BluetoothDevice Name:  ${dvc[i].name}');
+            appDebugLog('BluetoothDevice Name:  ${dvc[i].name}');
             String? bluetoothName = dvc[i].name;
             if (bluetoothName == null) continue;
           if(bluetoothName == 'HC-05'){  //<<<<< BLUETOOTH-NAME
-            print('found : $bluetoothName');
+            appDebugLog('found : $bluetoothName');
             bt = dvc[i];
             //return bt;
             break;
           } else {
               if(bluetoothName.length>=Services().bluetoothName.length){
                 String bluetoothName0 = bluetoothName.substring(0,Services().bluetoothName.length);
-                //   // print('++++++++++++++++++++++++++++++++++++++++++++++++++');
-                //   // print(_bluetoothName);
+                //   // appDebugLog('++++++++++++++++++++++++++++++++++++++++++++++++++');
+                //   // appDebugLog(_bluetoothName);
                 if(bluetoothName0 == Services().bluetoothName){  //<<<<< BLUETOOTH-NAME
-                  // print('found : '+ bluetoothName);
+                  // appDebugLog('found : '+ bluetoothName);
                   bt = dvc[i];
                   //return bt;
                   break;
@@ -181,35 +182,35 @@ class BluetoothServices {
 
   getInputFromBT(dynamic context) {
     // isConnectedBluetooth = true;
-    // print('getInputFromBT(): isConnectedBluetooth=' + isConnectedBluetooth.toString() );
+    // appDebugLog('getInputFromBT(): isConnectedBluetooth=' + isConnectedBluetooth.toString() );
     if (isConnectedBluetooth){return;}
     searchDeviceTES()
     .then((server) async{
       if (server == null) return;
       try {
         BluetoothConnection.toAddress(server.address).then((conn) {
-          print('Connected to the device');
+          appDebugLog('Connected to the device');
           connection = conn;
-          print(connection!.isConnected);
+          appDebugLog(connection!.isConnected);
           isConnectedBluetooth = true;
 
           connection!.input!.listen(_onDataReceived).onDone(() {
             isConnectedBluetooth = false;
-            print('Bluetooth input stream closed.');
+            appDebugLog('Bluetooth input stream closed.');
           });
         })
         //.timeout(Duration(seconds: 10))
         .catchError((error) {
           isConnectedBluetooth = false;
-          print(error);
-          print('listen: Cannot connect, exception occured');
+          appDebugLog(error);
+          appDebugLog('listen: Cannot connect, exception occured');
           Services().alertOK(context, 'Blutooth!!!', 'การเชิ่อมต่อ บลูธูท ผิดพลาด!!!');
         }); 
       }
       catch (exception) {
           isConnectedBluetooth = false;
-          print('SearchDeviceTES: Cannot connect, exception occured');
-          print(exception.toString());
+          appDebugLog('SearchDeviceTES: Cannot connect, exception occured');
+          appDebugLog(exception.toString());
           //Services().alertOK(context, 'Blutooth!!!', 'การเชิ่อมต่อ บลูธูท ผิดพลาด!!!');
       }
     });
@@ -223,7 +224,7 @@ void _onDataReceived(Uint8List data) {
         if(checkInputDATA(d)){
           if(listData.isNotEmpty){
             stringData = ascii.decode(listData);
-            //print(stringData);
+            //appDebugLog(stringData);
             listData = <int>[];
           }
         } else {
@@ -235,7 +236,7 @@ void _onDataReceived(Uint8List data) {
 
 
 bool checkInputDATA(int data){
-  //print(data);
+  //appDebugLog(data);
   bool result = false;
   for(int i=0;i<codeBreak.length;i++){
     if(data==codeBreak[i]){result=true;break;}

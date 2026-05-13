@@ -6,6 +6,7 @@ import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class Scan extends StatefulWidget {
   const Scan({super.key});
@@ -68,16 +69,16 @@ class _ScanState extends State<Scan> {
     sv.apiUrl = 'api/checkin';
     sv.postData(param,context,null).then((value) {
       if (!mounted) return;
-      print('----------------------------------------------');
-      print('checkQrCode: $value');
+      appDebugLog('----------------------------------------------');
+      appDebugLog('checkQrCode: $value');
 
       var res = MapHTTP.fromJson(value);
-      // print(res.statusCode);
-      // print(res.body);
-      // print(res.body.fnsuccess);
-      // print(res.body.data);
-      // print(res.body.message);
-      // print(res.body.data['serverDate']);
+      // appDebugLog(res.statusCode);
+      // appDebugLog(res.body);
+      // appDebugLog(res.body.fnsuccess);
+      // appDebugLog(res.body.data);
+      // appDebugLog(res.body.message);
+      // appDebugLog(res.body.data['serverDate']);
 
       if (res.statusCode == '200') {
         //...
@@ -103,7 +104,7 @@ class _ScanState extends State<Scan> {
         Services sv = Services();
         List<MapDataLocalCheckIN> data = <MapDataLocalCheckIN>[];
         sv.getGlobalVariable(sv.keyLocalCheckIN).then((value) {
-          //print(value);
+          //appDebugLog(value);
           if (value == '') {
             data.add(MapDataLocalCheckIN.fromJson(
                 {"full_name": _fullName, "checkin": _checkin}));
@@ -114,19 +115,19 @@ class _ScanState extends State<Scan> {
             data = helper.toMyLIST(d, newData);
             //data.add(MapDataLocalCheckIN.fromJson({"full_name": _fullName, "checkin": _checkin}));
           }
-          //print('data: ' + json.encode(data));
+          //appDebugLog('data: ' + json.encode(data));
           sv
               .setGlobalVariable(sv.keyLocalCheckIN, json.encode(data))
               .then((value) {})
               .catchError((onError) {
-            print('err-1: $onError');
+            appDebugLog('err-1: $onError');
           });
         }).catchError((onError) {
-          print('err-2: $onError');
+          appDebugLog('err-2: $onError');
         });
       } else {
-        print(res.statusCode);
-        print(res.body.message);
+        appDebugLog(res.statusCode);
+        appDebugLog(res.body.message);
       }
     }).catchError((onError) {
       if (!mounted) return;

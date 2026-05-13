@@ -4,6 +4,7 @@ import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
 import 'package:flutterapp/manual/manual.model.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class ManualController {
   ScanQrBin scanQrBin = ScanQrBin();
@@ -26,10 +27,10 @@ class ManualController {
     List<ManualAllPOSModel> dt = <ManualAllPOSModel>[];
     // Services().setGlobalVariable(Services().keyManualAddQRCODE,"[]").then((value){}); // CLEAR
     await Services().getGlobalVariable(Services().keyAllPOS).then((value){
-      print(value);
+      appDebugLog(value);
       var d = json.decode(value);
       dt =  ManualAllPOSModel().toMyLIST(d, null);
-      // print(dt.length);
+      // appDebugLog(dt.length);
       return dt;
     });
     return dt;
@@ -40,14 +41,14 @@ class ManualController {
     String manualAddQRCODE = '';
     await Services().getGlobalVariable(Services().keyQRCODE).then((value) {
       manualAddQRCODE = value;
-      // print(value);
-      // print('-------2----------');      
+      // appDebugLog(value);
+      // appDebugLog('-------2----------');      
       if(manualAddQRCODE!=''){
         var d = json.decode(manualAddQRCODE);
         dt = ManualQrCodeModel().toMyLIST(d, null);
       }
-      // print(jsonEncode(dt));
-      // print('-------2----------');
+      // appDebugLog(jsonEncode(dt));
+      // appDebugLog('-------2----------');
     });
     return dt;
   }
@@ -57,7 +58,7 @@ class ManualController {
     List<ManualDataModel> tmp = <ManualDataModel>[];
     String manualAddQRCODE = '';
     await Services().getGlobalVariable(Services().keyManualAddQRCODE).then((value) {
-      print(value);
+      appDebugLog(value);
       manualAddQRCODE = value;
       if(manualAddQRCODE!=''){
         var d = json.decode(manualAddQRCODE);
@@ -74,7 +75,7 @@ class ManualController {
           tmp.add(d);
         }
       }
-      // print(dt.length);
+      // appDebugLog(dt.length);
     });
     return tmp;
     //return dt;
@@ -125,10 +126,10 @@ class ManualController {
 
   String getQrIdInLocalStorage(String qrcode){
   String qrid = '';
-  print(qrcode);
-  print(qrCODE.length);
+  appDebugLog(qrcode);
+  appDebugLog(qrCODE.length);
   for (var d in qrCODE) { 
-    // print(d.qrcode);
+    // appDebugLog(d.qrcode);
     if(d.qrcode==qrcode){qrid=d.id; }
   }
   return qrid; 
@@ -171,8 +172,8 @@ class ManualController {
     qrid = getQrIdInLocalStorage(qrcode);
   }
   
-  // print(qrid);
-  // print(weight);
+  // appDebugLog(qrid);
+  // appDebugLog(weight);
   if(weight==''){weight='0.00';}
 
 
@@ -189,7 +190,7 @@ class ManualController {
   }
 
   // double tankWeight = double.parse(getTankWeightInLocalStorage(qrid)); 
-  // print('tankWeight: ' + tankWeight.toString());
+  // appDebugLog('tankWeight: ' + tankWeight.toString());
   // weight = (double.parse(weight) - tankWeight).toString();
   // if(double.parse(weight)<0){weight='0.00';}
 
@@ -203,13 +204,13 @@ class ManualController {
   setState(() {
       datas.add(d);
   });
-  // print(datas.length);
+  // appDebugLog(datas.length);
 
   List<ManualDataModel> dt = <ManualDataModel>[];
   List<ManualDataModel> tmp = <ManualDataModel>[];
   String manualAddQRCODE = '';
   await Services().getGlobalVariable(Services().keyManualAddQRCODE).then((value) {
-    // print(value);
+    // appDebugLog(value);
     manualAddQRCODE = value;
     if(manualAddQRCODE!=''){
       var d = json.decode(manualAddQRCODE);
@@ -226,8 +227,8 @@ class ManualController {
 
 
   String strQRCODE = jsonEncode(dt); //json.encode(datas);
-  // print(strQRCODE.length);
-  print(strQRCODE);
+  // appDebugLog(strQRCODE.length);
+  appDebugLog(strQRCODE);
   Services().setGlobalVariable(Services().keyManualAddQRCODE, strQRCODE).then((value) {
     return "OK";
   });
@@ -249,7 +250,7 @@ void removeQrCodeScanToLocalStorage(BuildContext context,setState,int index) asy
     }
     i++;
   }
-  // print(tmp.length);
+  // appDebugLog(tmp.length);
   setState(() {    
     datas = <ManualDataModel>[];
     if(tmp.isNotEmpty){
@@ -262,7 +263,7 @@ void removeQrCodeScanToLocalStorage(BuildContext context,setState,int index) asy
   tmp = <ManualDataModel>[];
   String manualAddQRCODE = '';
   await Services().getGlobalVariable(Services().keyManualAddQRCODE).then((value) {
-    // print(value);
+    // appDebugLog(value);
     manualAddQRCODE = value;
     if(manualAddQRCODE!=''){
       var d = json.decode(manualAddQRCODE);
@@ -277,9 +278,9 @@ void removeQrCodeScanToLocalStorage(BuildContext context,setState,int index) asy
     }
   });
 
-  // print(datas.length);
+  // appDebugLog(datas.length);
   String strQRCODE = json.encode(dt);
-  // print(strQRCODE);
+  // appDebugLog(strQRCODE);
   Services().setGlobalVariable(Services().keyManualAddQRCODE, strQRCODE);
 }
 
@@ -287,16 +288,16 @@ void removeQrCodeScanToLocalStorage(BuildContext context,setState,int index) asy
   // String weight = scanQrBin.getDataFromBluetooth();
   // Services sv = new Services();
   // final params = {"id":rowid, "data_id": dataid,"data_type": dataType,"qrcode": qr,"weight": weight,"inactive": inactive};
-  // // print(params);
+  // // appDebugLog(params);
   // sv.apiUrl = 'api/manual/data/save';
   // await sv.postData(params,context,null).then((res) {
   //   if (res['statusCode'] == 200) {
   //     final body = json.decode(res['body']);
-  //     print(body);
+  //     appDebugLog(body);
   //     if (body['fnsuccess'] == 'true') {
-  //       print('id='+body['id'].toString());
+  //       appDebugLog('id='+body['id'].toString());
   //       String id = body['id'].toString();
-  //       print('id1='+id);
+  //       appDebugLog('id1='+id);
   //       if (id != '') {
   //         ManualDataModel d = new ManualDataModel();
   //         if(inactive=='0'){
@@ -325,17 +326,17 @@ void removeQrCodeScanToLocalStorage(BuildContext context,setState,int index) asy
   //         }
   //       }
   //     } else {
-  //       print('Error3!!! '+res['body']);
+  //       appDebugLog('Error3!!! '+res['body']);
   //       Services().alertOK(context, "ผิดพลาด!!! #" + qr, body['message'].toString());
   //     }
   //   } else {
-  //     print('Error2!!! '+res['body'].toString());
+  //     appDebugLog('Error2!!! '+res['body'].toString());
   //     Services().alertOK(context, "ผิดพลาด!!! #" + qr, "statusCode: " + res['statusCode'].toString());
   //   }
   //   rowid='';
   //   inactive='0';
   // }).catchError((onError) {
-  //   print('Error1!!! saveDATA():  ' + onError.toString());
+  //   appDebugLog('Error1!!! saveDATA():  ' + onError.toString());
   //   Services().alertOK(context, "ผิดพลาด!!! #" + qr, onError.toString());
   //   rowid='';
   //   inactive='0';

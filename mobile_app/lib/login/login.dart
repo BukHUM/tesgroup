@@ -9,7 +9,6 @@ import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Visual parity with Laravel `resources/views/welcome.blade.php` (staff API still uses `uname`).
 class Login extends StatefulWidget {
@@ -20,9 +19,6 @@ class Login extends StatefulWidget {
 }
 
 class _LoginState extends State<Login> {
-  static const String _prefRemember = 'login_remember_uname';
-  static const String _prefLastUname = 'login_last_uname';
-
   final _formKey = GlobalKey<FormState>();
   final _unameController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -30,39 +26,13 @@ class _LoginState extends State<Login> {
 
   String _loginAlert = '';
   bool _obscurePassword = true;
-  bool _rememberMe = false;
 
   @override
   void initState() {
     super.initState();
-    _loadSavedUsername();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) checkToken();
     });
-  }
-
-  Future<void> _loadSavedUsername() async {
-    final p = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    final remember = p.getBool(_prefRemember) ?? false;
-    final last = p.getString(_prefLastUname) ?? '';
-    if (remember && last.isNotEmpty) {
-      setState(() {
-        _rememberMe = true;
-        _unameController.text = last;
-      });
-    }
-  }
-
-  Future<void> _persistUsernamePreference() async {
-    final p = await SharedPreferences.getInstance();
-    if (_rememberMe) {
-      await p.setBool(_prefRemember, true);
-      await p.setString(_prefLastUname, _unameController.text.trim());
-    } else {
-      await p.setBool(_prefRemember, false);
-      await p.remove(_prefLastUname);
-    }
   }
 
   @override
@@ -247,7 +217,6 @@ class _LoginState extends State<Login> {
       sv.keyLogIdentity,
       (users[0]['uname'] ?? '').toString(),
     );
-    await _persistUsernamePreference();
 
     if (!mounted) return false;
     Services().loadingService(context).hide();
@@ -369,33 +338,26 @@ class _LoginState extends State<Login> {
                       ),
                       const SizedBox(height: 24),
                       Text(
-                        'WTMS',
+                        'ระบบขนส่งมูลฝอยติดเชื้อ',
                         textAlign: TextAlign.center,
+                        maxLines: 2,
                         style: GoogleFonts.prompt(
-                          fontSize: 32,
+                          fontSize: 24,
                           fontWeight: FontWeight.w800,
                           color: AppTheme.primary700,
-                          letterSpacing: 1.0,
+                          height: 1.25,
+                          letterSpacing: 0.2,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Text(
-                        'Waste Transportation\nManagement System',
+                        'Waste Transport Management System (WTMS)',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.prompt(
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
                           color: AppTheme.gray600,
-                          height: 1.3,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        Services().companyName,
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.prompt(
-                          fontSize: 12,
-                          color: AppTheme.gray600,
+                          height: 1.35,
                         ),
                       ),
                       const SizedBox(height: 48),
@@ -458,45 +420,6 @@ class _LoginState extends State<Login> {
                                 return null;
                               },
                               onFieldSubmitted: (_) => _submitLogin(),
-                            ),
-                            const SizedBox(height: 16),
-                            Row(
-                              children: [
-                                SizedBox(
-                                  height: 24,
-                                  width: 24,
-                                  child: Checkbox(
-                                    value: _rememberMe,
-                                    activeColor: AppTheme.primary600,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    onChanged: (v) {
-                                      setState(() {
-                                        _rememberMe = v ?? false;
-                                      });
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      setState(() {
-                                        _rememberMe = !_rememberMe;
-                                      });
-                                    },
-                                    child: Text(
-                                      'จดจำการเข้าสู่ระบบ',
-                                      style: GoogleFonts.prompt(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                        color: AppTheme.gray700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
                             ),
                             if (_loginAlert.isNotEmpty) ...[
                               const SizedBox(height: 16),

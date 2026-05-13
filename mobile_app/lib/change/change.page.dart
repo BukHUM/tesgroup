@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 
 class Change extends StatefulWidget {
@@ -135,7 +136,7 @@ class _ChangeState extends State<Change> {
                           (data.id=="0"?'(?)   ':'${data.no}.  ') + data.qr,style: AppTheme.prompt(color: dataColor,fontSize: 11.0),
                         ),
                       ), onTap: () {
-                    print('Selected ${data.qr}');
+                    appDebugLog('Selected ${data.qr}');
                   }),
                   DataCell(
                       Container(
@@ -146,7 +147,7 @@ class _ChangeState extends State<Change> {
                           data.tankweight,style: AppTheme.prompt(color: dataColor,fontSize: 11.0),
                         ),
                       ), onTap: () {
-                    print('Selected ${data.tankweight}');
+                    appDebugLog('Selected ${data.tankweight}');
                   }),
                 ],
               ),
@@ -206,8 +207,8 @@ class _ChangeState extends State<Change> {
         TankChangeService().getTankChange(dtgroup, groupID, context,tnid).then((value) {
           if (!mounted) return;
           pr.hide();
-          // print('group1: ' + value.group1.length.toString());
-          // print('group2: ' + value.group2.length.toString());
+          // appDebugLog('group1: ' + value.group1.length.toString());
+          // appDebugLog('group2: ' + value.group2.length.toString());
           setState(() {
             qty = value.qtyscan;
             dataGroup1 = value.group1;
@@ -216,7 +217,7 @@ class _ChangeState extends State<Change> {
         }).catchError((onError) {
           if (!mounted) return;
           pr.hide();
-          print(onError);
+          appDebugLog(onError);
         });
     }).catchError((onError){
       if (!mounted) return;

@@ -20,7 +20,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.textContaining('TES Group'), findsWidgets);
+    expect(find.textContaining('ระบบขนส่งมูลฝอยติดเชื้อ'), findsOneWidget);
     expect(find.textContaining('อีเมล หรือ ไอดีพนักงาน'), findsWidgets);
     expect(find.textContaining('รหัสผ่าน'), findsWidgets);
     expect(find.textContaining('เข้าสู่ระบบ'), findsWidgets);

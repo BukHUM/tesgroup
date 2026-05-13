@@ -143,6 +143,30 @@ class AuthController extends Controller
     }
 
     /**
+     * Revoke current Sanctum token (mobile sign-out).
+     */
+    public function logout(Request $request)
+    {
+        try {
+            $user = $request->user();
+            if ($user !== null) {
+                $token = $user->currentAccessToken();
+                if ($token !== null) {
+                    $token->delete();
+                }
+            }
+        } catch (\Throwable $e) {
+            // Best-effort: client will clear local session regardless.
+        }
+
+        return $this->addCorsHeaders(response()->json([
+            'fnsuccess' => true,
+            'message' => '',
+            'appver' => $this->getAppVersion(),
+        ], 200));
+    }
+
+    /**
      * Token authentication
      */
     public function tokenAuthentication(Request $request)

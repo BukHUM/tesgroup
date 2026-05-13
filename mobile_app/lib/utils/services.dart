@@ -1,16 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 // import 'dart:ffi';
-import 'dart:typed_data';
 import 'package:another_flushbar/flushbar.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:flutterapp/api/app_api_client.dart';
 import 'package:flutterapp/config/api_config.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/utils/token_secure_store.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter/material.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 
 class Services {
@@ -23,7 +25,7 @@ class Services {
   final String keyLocalCheckIN = 'LocalCheckIN';
   final String keyCarID = 'LocalCarID';
   final String keyUserProfile = 'LocalUserProfile';
-  final String keyToken = 'LocalToken';
+  final String keyToken = TokenSecureStore.storageKey;
   /// Last logged-in uname (for server-side mobile logs); cleared on sign-out.
   final String keyLogIdentity = 'LocalLogIdentity';
 
@@ -42,8 +44,14 @@ class Services {
   // final String printerIP = '192.168.114.2';
   final String printerIP = '192.168.43.162';
 
-  // false = Emulator ,  true = MobliePhone
-  final bool runOnMobliePhone = true; //<<<<<<<<<<<<<<<<<<<<<<< Change MODE ตรงนี้นะครัช
+  /// Real device flows (scanner, no injected QR). Always `true` in **release**.
+  ///
+  /// Debug/profile: `--dart-define=ALLOW_MOCK_QR=true` enables emulator / mock QR paths.
+  bool get runOnMobliePhone {
+    if (kReleaseMode) return true;
+    const allowMock = bool.fromEnvironment('ALLOW_MOCK_QR', defaultValue: false);
+    return !allowMock;
+  }
 
   bool showLoading = true;
 
@@ -94,12 +102,25 @@ class Services {
     final code = msg['statusCode'];
     final ok = code == 200 || code == '200';
     final level = ok ? 'I' : 'W';
-    unawaited(AppFileLogger.instance.log('$method $apiUrl → $code', level: level));
+    unawaited(
+      AppFileLogger.instance.log(
+        '$method $apiUrl → $code',
+        level: level,
+        enqueueRemote: true,
+      ),
+    );
     if (!ok) {
       final body = msg['body'];
       var s = body is String ? body : body.toString();
       if (s.length > 600) s = '${s.substring(0, 600)}…';
-      unawaited(AppFileLogger.instance.log('  body: $s', level: 'W'));
+      s = redactSensitiveLogText(s);
+      unawaited(
+        AppFileLogger.instance.log(
+          '  body: $s',
+          level: 'W',
+          enqueueRemote: false,
+        ),
+      );
     }
   }
 
@@ -107,7 +128,7 @@ class Services {
     Map<String, dynamic> msg = <String, dynamic>{'statusCode': -1, 'body': ''};
     await _resolveHost2();
 
-    // print('host: ' + host2);
+    // appDebugLog('host: ' + host2);
 
     ProgressDialog pr; // = new ProgressDialog();
     pr = ProgressDialog(context, type: ProgressDialogType.plain, isDismissible: true, showLogs: true);
@@ -120,7 +141,7 @@ class Services {
     }
 
         await getToken().then((token) async{
-        //print(token);
+        //appDebugLog(token);
         final headers = <String, String>{};
         if (token.isNotEmpty) {
           headers['Authorization'] = 'Bearer $token';
@@ -164,7 +185,7 @@ class Services {
     Map<String, dynamic> msg = <String, dynamic>{'statusCode': -1, 'body': ''};
     await _resolveHost2();
 
-    // print('host: ' + host2);
+    // appDebugLog('host: ' + host2);
 
     ProgressDialog pr; // = new ProgressDialog(context);
     pr = ProgressDialog(context, type: ProgressDialogType.plain, isDismissible: true, showLogs: true);
@@ -172,8 +193,8 @@ class Services {
 
     try {
         await getToken().then((token) async{
-        //print(host + apiUrl);
-        //print(params);
+        //appDebugLog(host + apiUrl);
+        //appDebugLog(params);
         final headers = <String, String>{
         'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
         };
@@ -184,7 +205,7 @@ class Services {
         var res =
             await AppApiClient.instance.post(apiUrl, headers: headers, body: params);
 
-        //print(res.body.toString());
+        //appDebugLog(res.body.toString());
         if(res.statusCode==200){
             // msg = {"statusCode":res.statusCode, "body": res.body};
             var body = json.decode(res.body.toString());
@@ -197,10 +218,10 @@ class Services {
                 'โปรดอัปเดตแอปเป็นเวอร์ชัน ${body["appver"]} ขึ้นไป (เวอร์ชันปัจจุบัน $appVersion)');
             msg = {"statusCode":"AppVersion", "body": 'error!!! Status: App Version error!!!'};
             }
-        //print(msg);
+        //appDebugLog(msg);
         } else {
         msg = {"statusCode":res.statusCode, "body": 'error!!! Status: ${res.statusCode} body: ${res.body}'};
-        //print(msg);
+        //appDebugLog(msg);
         }
         } on TimeoutException {
           msg = <String, dynamic>{
@@ -223,11 +244,27 @@ class Services {
     return msg;
   }
 
+  Future<void> revokeAuthTokenOnServer() async {
+    final token = await getToken();
+    if (token.isEmpty) return;
+    try {
+      await AppApiClient.instance.post(
+        'api/auth/logout',
+        headers: <String, String>{
+          'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
+          'Authorization': 'Bearer $token',
+        },
+        body: '',
+        timeout: const Duration(seconds: 20),
+      );
+    } catch (_) {}
+  }
+
   Future<dynamic> accessAuthToken(context) async{
     apiUrl = 'api/auth/getUserLogin';
     dynamic res;
     await getData(null,context,null).then((value) {
-      // print('accessAuthToken: '+value.toString());
+      // appDebugLog('accessAuthToken: '+value.toString());
         if (value['statusCode'] == 200) {
           res = value;
         } else {
@@ -239,46 +276,8 @@ class Services {
 
 
 
-  Future<String> getToken() async{
-    SharedPreferences prefsGet = await SharedPreferences.getInstance();
-    String localToken = prefsGet.getString(keyToken) ?? '';
-    //userProfile = '{"tes_token": "", "secret": ""}';
-    if(localToken==''){return '';}
-    var jsonToken = json.decode(localToken) as Map<String, dynamic>;
-    // Laravel `AuthController::login` sends `original_token` (plain Sanctum token). Prefer it
-    // so we never hit `fnDeCryptToken` substring edge cases (RangeError on bad indices).
-    final plain = jsonToken['original_token'];
-    if (plain != null && plain.toString().trim().isNotEmpty) {
-      return plain.toString();
-    }
-    String token = jsonToken['tes_token'].toString();
-    String secret = jsonToken['secret'].toString();
-    try {
-      return fnDeCryptToken(token, secret);
-    } catch (_) {
-      return '';
-    }
-  }
-  String fnDeCryptToken(String token,String secret){
-    if(token==''){return '';}
-    if(secret==''){return '';}
-    
-    final decode  = secret.substring(secret.length-6,secret.length); //secret.substring(secret.length-6,6);
-    final int secret1 = int.parse(decode.substring(0,2))+10;
-    final String tmp1 =  (int.parse(decode.substring(decode.length-3,decode.length)) /2).toString().replaceAll('.0', '');
-    //print('secret1: '+secret1.toString());
-    //print('tmp1: '+tmp1);
-    final int secret2 = int.parse(tmp1) - secret1;
-    //print('secret2: '+secret2.toString());
-    final token2  = secret.substring(secret2,secret2+secret2);
-    //print('token2: '+token2.toString());
-    final token1  = token.substring(0, secret1);
-    //print('token1: '+token1.toString());
-    final token3  = token.substring(secret1+secret2, token.length);
-    //print('token3: '+token3.toString());
-    final restoken = token1 + token2 + token3;
-    //print('restoken: '+restoken.toString());
-    return restoken;
+  Future<String> getToken() async {
+    return TokenSecureStore.instance.readBearerPlain();
   }
 
   // Future<http.Response> postData1(params) async {
@@ -295,11 +294,18 @@ class Services {
   // }
 
   Future<bool> setGlobalVariable(String key,String value) async {
+    if (key == keyToken) {
+      await TokenSecureStore.instance.writeJsonPayload(value);
+      return true;
+    }
     SharedPreferences prefsSet = await SharedPreferences.getInstance();
     var res = await prefsSet.setString(key, value);
     return res;
   }
   Future<String> getGlobalVariable(String key) async {
+    if (key == keyToken) {
+      return TokenSecureStore.instance.readJsonPayload();
+    }
     SharedPreferences prefsGet = await SharedPreferences.getInstance();
     var res = prefsGet.getString(key) ?? '';
     return res;
@@ -488,7 +494,7 @@ class Services {
             }
           }
         }
-        // print(d);
+        // appDebugLog(d);
         d0.add(d);
       }
 

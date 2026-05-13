@@ -18,7 +18,7 @@ function showToast(toastElement, messageElement, message, durationMs = 3000) {
     }, durationMs);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+function setupLoginPage() {
     const elements = {
         togglePassword: document.getElementById('togglePassword'),
         passwordInput: document.getElementById('password'),
@@ -98,5 +98,12 @@ document.addEventListener('DOMContentLoaded', () => {
             { passive: true },
         );
     });
-});
+}
+
+// app.js loads this module via dynamic import(); DOMContentLoaded may have already fired.
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupLoginPage);
+} else {
+    setupLoginPage();
+}
 

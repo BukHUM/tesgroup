@@ -15,6 +15,8 @@ use Carbon\Carbon;
 use App\Services\TransactionArchiveService;
 use App\Models\AuditLog;
 use Illuminate\Support\Str;
+use Laravel\Telescope\Contracts\ClearableRepository;
+use Laravel\Telescope\Contracts\PrunableRepository;
 
 class SettingsController extends Controller
 {
@@ -659,11 +661,16 @@ class SettingsController extends Controller
         }
 
         try {
-            Artisan::call('telescope:prune', ['--hours' => $hours]);
+            // Telescope registers `telescope:prune` only when runningInConsole(), so
+            // Artisan::call from HTTP would fail; mirror PruneCommand::handle instead.
+            $pruned = app(PrunableRepository::class)->prune(
+                now()->subHours($hours),
+                (bool) $request->boolean('keep_exceptions')
+            );
 
             return response()->json([
                 'success' => true,
-                'message' => "Prune Telescope เรียบร้อยแล้ว (ลบข้อมูลที่เก่ากว่า {$hours} ชั่วโมง)",
+                'message' => "Prune Telescope เรียบร้อยแล้ว (ลบ {$pruned} รายการที่เก่ากว่า {$hours} ชั่วโมง)",
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -679,7 +686,7 @@ class SettingsController extends Controller
     public function telescopeClear()
     {
         try {
-            Artisan::call('telescope:clear');
+            app(ClearableRepository::class)->clear();
 
             return response()->json([
                 'success' => true,

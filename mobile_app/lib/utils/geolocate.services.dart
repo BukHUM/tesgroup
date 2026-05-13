@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class GeoLocateServices {
   Future<Position> getUserLocation() async {
@@ -39,7 +40,7 @@ class GeoLocateServices {
       }
       return addresses.first;
     } catch (e) {
-      print('error!!! getUserLocationName(): $e');
+      appDebugLog('error!!! getUserLocationName(): $e');
       return Placemark();
     }
   }

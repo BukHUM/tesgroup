@@ -9,6 +9,7 @@ import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class FactoryDTLPage extends StatefulWidget {
   final HospitalsModel parameters;
@@ -151,16 +152,16 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
 
   getData(){
     String transectionid = widget.parameters.id.toString();
-    // print(transectionid);
+    // appDebugLog(transectionid);
     EmpSacnController().getData(transectionid, context).then((res) {
       if (!mounted) return;
-      // print(res.tessignname);
+      // appDebugLog(res.tessignname);
       setState(() {
         resultTransectionEMP = res;
       });
       Future.delayed(const Duration(milliseconds: 100), subgetData);
     }).catchError((err) {
-      print('error4!!! getData(): $err');
+      appDebugLog('error4!!! getData(): $err');
     });
   }
 
@@ -169,8 +170,8 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
     HospTransctionCtrl().getData(context, widget.parameters)
     .then((res){
       if (!mounted) return;
-      // print('--------------------------------------------');
-      // print(res);
+      // appDebugLog('--------------------------------------------');
+      // appDebugLog(res);
       if(res==null){
         Navigator.of(context).pop();
       }
@@ -187,7 +188,7 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
       });
     })
     .catchError((onError){
-      print('Error!!! getData():  $onError');
+      appDebugLog('Error!!! getData():  $onError');
     });    
   }
 
@@ -274,7 +275,7 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
                         SizedBox(width: 14,child: Text( data.seq,style:AppTheme.prompt(fontSize: fontSizeData),textAlign: TextAlign.right,),),
                       ],
                     ), onTap: () {
-                  print('Selected ${data.seq}');
+                  appDebugLog('Selected ${data.seq}');
                 }),
                 DataCell(
                     Text(
@@ -283,7 +284,7 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
                           AppTheme.prompt(fontSize: fontSizeData),
                       textAlign: TextAlign.center,
                     ), onTap: () {
-                  print('Selected ${data.qrcode}');
+                  appDebugLog('Selected ${data.qrcode}');
                 }),
                 DataCell(
                     Text(
@@ -292,7 +293,7 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
                           AppTheme.prompt(fontSize: fontSizeData),
                       textAlign: TextAlign.center,
                     ), onTap: () {
-                  print('Selected ${data.tankweight}');
+                  appDebugLog('Selected ${data.tankweight}');
                 }),
                 DataCell(
                     Text(
@@ -301,13 +302,13 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
                           AppTheme.prompt(fontSize: fontSizeData),
                       textAlign: TextAlign.center,
                     ), onTap: () {
-                  print('Selected ${data.wasteweight}');
+                  appDebugLog('Selected ${data.wasteweight}');
                 }),
                 DataCell(
                   txtTankwasteweight(data,fontSizeData),
                   // Text(data.tankwasteweight,style:TextStyle(fontSize: fontSizeData),textAlign: TextAlign.left,),
                 onTap: () {
-                  print('Selected ${data.tankwasteweight}');
+                  appDebugLog('Selected ${data.tankwasteweight}');
                 }),
               ],
             ),

@@ -6,6 +6,7 @@ import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 
 class CheckIN extends StatefulWidget {
   const CheckIN({super.key});
@@ -171,15 +172,15 @@ class _CheckINState extends State<CheckIN> {
         datas = <MapDataLocalCheckIN>[];
       });
     }).catchError((onError) {
-      print(onError);
+      appDebugLog(onError);
     });
   }
 
   getLocalCheckIN() async {
-    // print('getLocalCheckIN()');
+    // appDebugLog('getLocalCheckIN()');
     Services sv = Services();
     sv.getGlobalVariable('LocalCheckIN').then((value) {
-      print(value);
+      appDebugLog(value);
 
       if (value != '') {
         final d = json.decode(value) as List<dynamic>;
@@ -193,7 +194,7 @@ class _CheckINState extends State<CheckIN> {
         });
       }
     }).catchError((onError) {
-      print('err->getLocalCheckIN(): $onError');
+      appDebugLog('err->getLocalCheckIN(): $onError');
       setState(() {
         datas = <MapDataLocalCheckIN>[];
       });
@@ -215,13 +216,13 @@ class _CheckINState extends State<CheckIN> {
                     Text(
                       data.fullname,
                     ), onTap: () {
-                  print('Selected ${data.fullname}');
+                  appDebugLog('Selected ${data.fullname}');
                 }),
                 DataCell(
                     Text(
                       data.checkin,
                     ), onTap: () {
-                  print('Selected ${data.checkin}');
+                  appDebugLog('Selected ${data.checkin}');
                 }),
               ],
             ),
@@ -233,9 +234,9 @@ class _CheckINState extends State<CheckIN> {
 
   // Future<PositionAndAddress> getGeoLocate() async{
   //   PositionAndAddress pos = await GeoLocateServices().getPositionAndAddress();
-  //   print(pos.position);
-  //   print(pos.address);
-  //   print(' ${pos.address.locality}, ${pos.address.adminArea},${pos.address.subLocality}, ${pos.address.subAdminArea},${pos.address.addressLine}, ${pos.address.featureName},${pos.address.thoroughfare}, ${pos.address.subThoroughfare}');
+  //   appDebugLog(pos.position);
+  //   appDebugLog(pos.address);
+  //   appDebugLog(' ${pos.address.locality}, ${pos.address.adminArea},${pos.address.subLocality}, ${pos.address.subAdminArea},${pos.address.addressLine}, ${pos.address.featureName},${pos.address.thoroughfare}, ${pos.address.subThoroughfare}');
   //   return pos;
   // }
 
