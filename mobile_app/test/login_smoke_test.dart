@@ -1,0 +1,28 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutterapp/login/login.dart';
+import 'package:flutterapp/theme/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  testWidgets('Login form shows required fields and submit', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: const Login(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.textContaining('TES Group'), findsWidgets);
+    expect(find.textContaining('อีเมล หรือ ไอดีพนักงาน'), findsWidgets);
+    expect(find.textContaining('รหัสผ่าน'), findsWidgets);
+    expect(find.textContaining('เข้าสู่ระบบ'), findsWidgets);
+  });
+}

@@ -12,6 +12,8 @@ use App\Http\Controllers\Api\TankQrcodeController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\BuyItemController;
 use App\Http\Controllers\Api\MobileTransactionController;
+use App\Http\Controllers\Api\MobileDocumentController;
+use App\Http\Controllers\Api\MobileAppLogController;
 
 /*
 |--------------------------------------------------------------------------
@@ -35,6 +37,7 @@ Route::options('/{any}', function () {
 
 // Public API routes (no authentication required)
 Route::post('/auth/login', [AuthController::class, 'login']);
+Route::get('/getdatetime', [MobileTransactionController::class, 'getDateTimeServer']);
 
 // Mobile transaction routes (public for testing)
 Route::post('/mobiletransaction/hos', [MobileTransactionController::class, 'getTransactionsHOS']);
@@ -320,6 +323,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // Authentication routes
     Route::post('/auth/saveNewPassword', [AuthController::class, 'saveNewPassword']);
     Route::get('/auth/getUserLogin', [AuthController::class, 'tokenAuthentication']);
+
+    // Mobile client logs → storage/logs/mobile-app-*.log (see config/logging.php channel `mobile_app`)
+    Route::post('/mobile/logs', [MobileAppLogController::class, 'store'])
+        ->middleware('throttle:90,1');
     
     // Hospital routes
     Route::get('/hospitals', [HospitalController::class, 'index']);
@@ -368,7 +375,6 @@ Route::middleware('auth:sanctum')->group(function () {
     
     // Mobile Transaction routes
     Route::post('/mobiletransaction/hos', [MobileTransactionController::class, 'getTransactionsHOS']);
-    Route::post('/mobiletransaction/hos', [MobileTransactionController::class, 'getTransactionsHOS']); // Legacy route
     Route::post('/mobiletransaction/fac', [MobileTransactionController::class, 'getTransactionsFAC']);
     Route::post('/mobiletransaction/allfacAndCheckin', [MobileTransactionController::class, 'getFactoryAndCheckIN']);
     Route::post('/mobiletankforchange', [MobileTransactionController::class, 'getTankScanForChange']);
@@ -383,6 +389,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/transactiondtl/signature/save', [MobileTransactionController::class, 'saveSignature']);
     Route::post('/transactiondtl/signature/get', [MobileTransactionController::class, 'getSignature']);
     Route::post('/tanknoscan/changeto', [MobileTransactionController::class, 'saveTanknoScanQrcodeTankChange']);
+
+    // Legacy Flutter paths (old spellings / wwwAPI-era names) — alias to handlers above
+    Route::post('/mobiletransection/hos', [MobileTransactionController::class, 'getTransactionsHOS']);
+    Route::post('/mobiletransection/fac', [MobileTransactionController::class, 'getTransactionsFAC']);
+    Route::post('/mobiletransection/allfacAndCheckin', [MobileTransactionController::class, 'getFactoryAndCheckIN']);
+    Route::post('/transectiondtl/get', [MobileTransactionController::class, 'getTransactionDTL']);
+    Route::post('/transectiondtl/del', [MobileTransactionController::class, 'delTransactionDtl']);
+    Route::post('/transectiondtl/save', [MobileTransactionController::class, 'saveTransactionDtl']);
+    Route::post('/transectiondtl/signature/save', [MobileTransactionController::class, 'saveSignature']);
+    Route::post('/transectiondtl/signature/get', [MobileTransactionController::class, 'getSignature']);
+    Route::post('/transectionemp/get', [MobileTransactionController::class, 'getTransactionEMP']);
+    Route::post('/transectionemp/del', [MobileTransactionController::class, 'delTransactionEMP']);
+    Route::post('/addEmployeeToTransection', [MobileTransactionController::class, 'saveEmployeeToTransaction']);
     
     // First Weight routes
     Route::post('/firstweight/hostpitals/get', [MobileTransactionController::class, 'getHospitalFirstWeight']);
@@ -406,6 +425,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Local Storage routes
     Route::post('/localstorage/data/get', [MobileTransactionController::class, 'getDataToLocalStorage']);
     Route::post('/localstorage/data/save', [MobileTransactionController::class, 'saveDataLocalStorage']);
+
+    // Mobile documents — DocA5 contract for Flutter; rendering on Laravel only (no eqmPDF), see docs/MOBILE_API_CONTRACT.md §3
+    Route::get('/mobile/documents/a5', [MobileDocumentController::class, 'docA5']);
     
     // Buy Item routes
     Route::get('/buyitems', [BuyItemController::class, 'index']);
@@ -422,7 +444,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Prepare data routes
     Route::get('/prepare', [MobileTransactionController::class, 'getPrepareData']);
     Route::get('/predata/parentzone/get', [MobileTransactionController::class, 'getParentZone']);
-    Route::get('/getdatetime', [MobileTransactionController::class, 'getDateTimeServer']);
+    Route::get('/gethomecollectionstats', [MobileTransactionController::class, 'getHomeCollectionStats']);
 });
 
 // Routes without authentication (for file uploads)

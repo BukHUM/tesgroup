@@ -143,6 +143,18 @@ return [
             'replace_placeholders' => true,
         ],
 
+        /*
+         * Mobile app (Flutter) client logs — same directory as other Laravel logs,
+         * separate rotating files: storage/logs/mobile-app-YYYY-MM-DD.log
+         */
+        'mobile_app' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/mobile-app.log'),
+            'level' => env('LOG_MOBILE_APP_LEVEL', env('LOG_LEVEL', 'debug')),
+            'days' => (int) env('LOG_MOBILE_APP_DAYS', env('LOG_DAILY_DAYS', 14)),
+            'replace_placeholders' => true,
+        ],
+
     ],
 
 ];

@@ -1,0 +1,138 @@
+# สัญญา API มือถือ — TES Group (ฉบับเฟส 0)
+
+เอกสารคู่กับ `docs/MOBILE_APP_API_MIGRATION_PLAN.md`  
+**เฟส 0:** ล็อก mapping เก่า → Laravel ตามที่มีใน `routes/api.php` (พ.ค. 2026)  
+**เฟส 1 (บางส่วน — พ.ค. 2026):** เพิ่ม **legacy route aliases** ใน `routes/api.php`; HTTP จากแอปใหม่ผ่าน **`AppApiClient`** (`mobile_app/lib/api/app_api_client.dart`) + base จาก `ApiConfig` — **ไม่มี** Z.com / `getwwwAPI` / `host1` / `eqmPDF` ใน `mobile_app/lib/` แล้ว
+
+---
+
+## 0. หลักการและขอบเขต (ล็อกแล้ว)
+
+| หัวข้อ | การตัดสินใจ |
+|--------|-------------|
+| **Z.com / `LocalwwwAPI`** | **ไม่ใช้** — ไม่พึ่ง dynamic host จาก `hostZCom` / `getwwwAPI` |
+| **`eqmPDF` / `hostA5` แยกนอก Laravel** | **ไม่ใช้** — เอกสาร/PDF สำหรับมือถือต้องมาจาก Laravel (ดู §3) |
+| **Base URL มือถือ** | `{ROOT}/api/...` โดย `ROOT` = `APP_URL` จาก `.env` (มี trailing `/` หรือไม่ก็ได้ แต่แอป Flutter ใช้ `ApiConfig.normalizedRoot()` + path `api/...` ดู `mobile_app/lib/config/api_config.dart`) |
+| **ความเข้ากันได้ชั่วคราว** | Backend คืน `fnsuccess` (`true`/`false` หรือ boolean ในบาง test route) + `data` + `message` ตามที่ Flutter คุ้นเคย — ค่อยปรับเป็น JSON มาตรฐานเดียวในเฟส 1 ถ้าทีมล็อก |
+
+---
+
+## 1. มาตรฐานทั่วไป (ล็อกเบื้องต้น)
+
+| หัวข้อ | ค่าที่ล็อก (ปัจจุบัน) |
+|--------|------------------------|
+| **Base** | `{API_BASE_URL}` ค่าเริ่มต้น `http://tesgroup.local/` + path เช่น `api/auth/login` → `http://tesgroup.local/api/auth/login` |
+| **Auth หลังล็อกอิน** | `Authorization: Bearer {plainSanctumToken}` — แอปเก็บ `original_token` จาก response login (ดู `Services.getToken()`) |
+| **Content-Type ขาเข้า (ปัจจุบันในแอป)** | `application/x-www-form-urlencoded` (body เป็น `Map` ใน `Services.postData`) — **แนะนำ** ย้ายเป็น `application/json` ในเฟส 1 เมื่อทีมล็อก |
+| **รูปแบบ success ทั่วไป** | `{ "fnsuccess": "true"|true, "data": ..., "message": "..." }` |
+| **`appver`** | มีใน response login และ `tokenAuthentication` จาก `AuthController::getAppVersion()` — นโยบายบังคับบน client ยังเปิดให้ตัดสินใจ |
+
+### 1.1 ล็อกจากแอปมือถือ (เซิร์ฟเวอร์)
+
+- **Route:** `POST /api/mobile/logs` (กลุ่ม `auth:sanctum` + throttle 90 req/นาที)
+- **Content-Type:** `application/json`
+- **Body (ย่อ):** `{ "events": [ { "level": "info|warning|error|...", "message": "...", "occurred_at": "ISO8601 (optional)", "extra": {} } ], "client": { "app_version", "package_name", "uname", "device", "location" } }`
+- **ฝั่งเซิร์ฟเวอร์บันทึกเสมอ:** `user_id`, `server_uname` (จาก Sanctum), `ip`, `X-Forwarded-For`, `user_agent` รวมกับ payload จาก client ลงช่อง **`mobile_app`** → ไฟล์ `storage/logs/mobile-app-YYYY-MM-DD.log` (ดู `config/logging.php`, ปรับ `LOG_MOBILE_APP_LEVEL` / `LOG_MOBILE_APP_DAYS` ใน `.env`)
+
+---
+
+## 2. ตาราง mapping — path เดิมที่ Flutter ใช้ (`api/...`) → Laravel
+
+พาธ Laravel ในคอลัมน์ **Laravel path** หมายถึงส่วนหลัง `api/` (กลุ่ม route ใน `routes/api.php` มี prefix `api` อัตโนมัติ)
+
+**อัปเดตเฟส 1 (พ.ค. 2026):** ภายใต้ `auth:sanctum` ใน `routes/api.php` มี **legacy alias** สำหรับ path ที่ Flutter ยังใช้อยู่ (`api/mobiletransection/...`, `api/transectiondtl/...`, `api/transectionemp/...`, `api/addEmployeeToTransection`) ชี้ไปที่ controller method เดียวกับ canonical (`mobiletransaction`, `transactiondtl`, …) — แอป **ไม่จำเป็น** ต้องแก้ `apiUrl` ทันทีเพื่อให้ยิง Laravel ได้
+
+**หมายเหตุ `getdatetime`:** แอปใช้ `api/getdatetime` — Laravel ประกาศ `GET /getdatetime` — ตรวจว่าแอปใช้ HTTP method ตรงกับ route (เฟสถัดไปถ้าไม่ตรง)
+
+| # | Path ที่ Flutter เรียกอยู่ (`apiUrl`) | Method (แอป) | Laravel path (canonical) | Auth | หมายเหตุ |
+|---|----------------------------------------|----------------|---------------------------|------|-----------|
+| 1 | `api/auth/login` | POST | `POST /auth/login` | ไม่ | สาธารณะ |
+| 2 | `api/auth/getUserLogin` | GET | `GET /auth/getUserLogin` | Sanctum | ตรวจ token |
+| 3 | `api/localstorage/data/save` | POST | `POST /localstorage/data/save` | Sanctum | มี `get` คู่กัน |
+| 4 | `api/getdatetime` | GET | `GET /getdatetime` | ไม่ | สาธารณะ |
+| 5 | `api/mobiletransection/allfacAndCheckin` | POST | `POST /mobiletransaction/allfacAndCheckin` (+ alias ชื่อเก่า) | Sanctum | **มี legacy alias** |
+| 6 | `api/mobiletransection/hos` | POST | `POST /mobiletransaction/hos` (+ alias) | Sanctum | มี route สาธารณะทดสอบแยกในไฟล์ — production ใช้กลุ่ม auth |
+| 7 | `api/mobiletransection/fac` | POST | `POST /mobiletransaction/fac` (+ alias) | Sanctum | **มี legacy alias** |
+| 8 | `api/mobiletankforchange` | POST | `POST /mobiletankforchange` | Sanctum | ชื่อตรง |
+| 9 | `api/checkin` | POST | `POST /checkin` | Sanctum | `UserController::checkInQrCode` |
+| 10 | `api/savetanknoscanqrcode` | POST | `POST /savetanknoscanqrcode` | Sanctum | ชื่อตรง |
+| 11 | `api/transectiondtl/get` | POST | `POST /transactiondtl/get` (+ alias) | Sanctum | **มี legacy alias** |
+| 12 | `api/transectiondtl/del` | POST | `POST /transactiondtl/del` (+ alias) | Sanctum | **มี legacy alias** |
+| 13 | `api/transectiondtl/save` | POST | `POST /transactiondtl/save` (+ alias) | Sanctum | **มี legacy alias** |
+| 14 | `api/tanknoscan/changeto` | POST | `POST /tanknoscan/changeto` | Sanctum | ชื่อตรง |
+| 15 | `api/transectiondtl/signature/save` | POST | `POST /transactiondtl/signature/save` (+ alias) | Sanctum | **มี legacy alias** |
+| 16 | `api/transectiondtl/signature/get` | POST | `POST /transactiondtl/signature/get` (+ alias) | Sanctum | **มี legacy alias** |
+| 17 | `api/transectionemp/get` | POST | `POST /transactionemp/get` (+ alias) | Sanctum | **มี legacy alias** |
+| 18 | `api/transectionemp/del` | POST | `POST /transactionemp/del` (+ alias) | Sanctum | **มี legacy alias** |
+| 19 | `api/addEmployeeToTransection` | POST | `POST /addEmployeeToTransaction` (+ alias) | Sanctum | **มี legacy alias** |
+| 20–24 | `api/damage/binswaitapprove/...` | POST | `POST /damage/binswaitapprove/...` | Sanctum | ชื่อตรงกับชุด `get` / `delete` / `save` / `image/get` / `image/save` |
+| 25–29 | `api/firstweight/...` | POST | `POST /firstweight/...` | Sanctum | ชื่อตรง (รวมสะกด `hostpitals` ตามของเดิม) |
+| 30–32 | `api/requestchange/...` | POST | `POST /requestchange/...` | Sanctum | ชื่อตรง |
+| 33 | `api/gethomecollectionstats` | GET | `GET /gethomecollectionstats` | Sanctum | ต้องมี Bearer token |
+| 34 | `api/mobile/logs` | POST | `POST /mobile/logs` | Sanctum | JSON — ล็อกจากแอป → `storage/logs/mobile-app-*.log` (ดู §1.1) |
+
+---
+
+## 3. ตาราง mapping — เอกสาร / รายงาน (แทน `eqmPDF`)
+
+เดิม: GET `{hostA5}eqmPDF/DocA5/?no=...&doc=...` และ receipt แยก — **นโยบาย:** ไม่เชื่อมต่อหรือพร็อกซีไปยังระบบ `eqmPDF` เดิม รายงาน/เอกสารมือถือจะสร้างบน **Laravel ชุดใหม่** เท่านั้น
+
+ปัจจุบัน: **`GET /api/mobile/documents/a5` (Sanctum)** — `MobileDocumentController` + `MobileDocA5PngService` ตรวจ `no` / `doc` และโหลด `tb_transaction` (พร้อม hospital, factory, wasteType, car, driver, รายละเอียดถัง, ลายเซ็น) แล้วสร้าง **PNG A5 ข้อความสรุป + ลายเซ็นจาก `tb_transaction_sign` (สูงสุด 6 ช่อง)** ต่อรหัส `doc` รวม **`doc=receipt`** (รายการถังใน PNG มากกว่าโหมดเอกสารอื่น) (ฟอนต์ `resources/fonts/THSarabunNew.ttf`, ต้องมี **ext-gd**) คืน **`fnsuccess`**, **`message`**, **`data`**: `[ { "DOC", "URL" } ]` (`URL` = base64 PNG), **`appver`** (จาก `tb_appversion` เหมือน API มือถืออื่น) — รูปแบบฟอร์มกรมฯ ฉบับเต็มทำต่อได้ทีหลัง (Blade/PDF)
+
+| ลำดับ | ไฟล์ Flutter (อ้างอิง) | พฤติกรรมเดิม | Laravel route ที่เสนอ (ยังไม่บังคับ implement) | รูปแบบ | สถานะ |
+|--------|-------------------------|--------------|--------------------------------------------------|--------|--------|
+| 1 | `signature/signature.page.dart` | โหลด PDF หลังลายเซ็น (DocA5) | `GET /api/mobile/documents/a5` (query: `no`, `doc`) | JSON `{ fnsuccess, data[] }` — `data` รายการ `{ URL, DOC }` | **PNG สรุป + ลายเซ็นใน DB (GD) — ยังไม่ใช่แบบฟอร์มทางการเต็ม** |
+| 2 | `documents/imagesdoca5/imagesdoca5.controller.dart` | GET รูป/PDF ตาม doc | เดียวกับแถว 1 | เดียวกับแถว 1 | **เดียวกับแถว 1** |
+| 3 | `printpos/printreceipt.dart` | Receipt PDF | `GET /api/mobile/documents/a5?doc=receipt` (ร่วมกับ DocA5) | PNG base64 ใน `data[0].URL` หรือ `preview_png_base64` จาก `ImagesDocA5Page` — แสดงใน `PrintReceipt` + **แชร์ PNG** (`Share`) | **Bluetooth ESC/POS ยังปิด — PDF binary จาก Laravel ยังไม่ทำ** |
+
+อ้างอิงโครงสร้างรายงานใน repo: `ReportController`, `routes/web.php` (`/reports`) — ข้อมูลต้นทางควรสอดคล้องตารางธุรกรรมเดียวกัน
+
+---
+
+## 4. ตัวอย่าง request/response (ล็อกบางส่วน)
+
+### 4.1 `POST /api/auth/login`
+
+- **Request (ปัจจุบัน):** form field `uname`, `password` (และพารามิเตอร์อื่นที่แอปส่ง)
+- **Response สำเร็จ (รูปแบบจาก `AuthController::login`):** ประกอบด้วย `fnsuccess`, `message`, `user`, `tes_token`, `original_token`, `secret`, `allpos`, `qr`, `appver` — แอปควรใช้ **`original_token`** เป็น Bearer สำหรับ Sanctum
+
+### 4.2 `GET /api/auth/getUserLogin` (ภายใต้ Sanctum)
+
+- **Header:** `Authorization: Bearer {original_token}`
+- **Response:** `fnsuccess`, `user`, `allpos`, `qr`, `appver`
+
+### 4.3 Endpoint อื่น
+
+เติมพารามิเตอร์ body และตัวอย่าง JSON ทีละแถวใน §2 เมื่อทีม backend ล็อกกับ `MobileTransactionController` / controller ที่เกี่ยวข้อง
+
+### 4.4 ลายเซ็น (`POST .../signature/save` และ `.../signature/get`)
+
+- **save — ขาเข้า (Flutter):** รองรับ **`transection_id`** หรือ `transaction_id`, **`base64`** หรือ `sign_image`, **`sign_type`** (`tes` | `hos` | `fac`), `sign_name`, `latitude`, `longitude`, `chk_address`  
+- **save — พฤติกรรม:** อัปเดตแถวเดิมต่อคู่ `transaction_id` + `sign_type` (เมื่อมี `sign_type`); บันทึก **`time_out`** ของ `tb_transaction` เฉพาะเมื่อ `sign_type = fac` (ลายเซ็นโรงงาน); แจ้งเตือนรายการเสร็จสิ้นเฉพาะกรณี `fac`  
+- **get — ขาเข้า:** **`transection_id`** หรือ `transaction_id`  
+- **get — ขาออก (Flutter):** ฟิลด์ที่ราก JSON: **`base64_tes`**, **`base64_hos`**, **`base64_fac`**, **`total_waste_weight`** (ผลรวม `tank_waste_weight` จาก `tb_transaction_dtl`) และ `data` เป็นรายการแถวจาก `tb_transaction_sign`
+
+---
+
+## 5. ประวัติการแก้ contract
+
+| วันที่ | ผู้แก้ | สรุปการเปลี่ยน |
+|--------|--------|----------------|
+| พ.ค. 2026 | ทีม repo | เฟส 0: เติม §0–§4 — mapping หลักกับ `routes/api.php` |
+| พ.ค. 2026 | ทีม repo | `AuthController::tokenAuthentication` + `login` allPOS: SQL MySQL (`CONCAT` รถ); ลบ `useHostFromZCom*` / `hostZCom` จาก `services.dart` |
+| พ.ค. 2026 | ทีม repo | DocA5 บน Laravel: `MobileDocA5PngService` (GD + THSarabunNew) คืน base64 PNG ต่อ `doc`; ไม่ใช้ eqmPDF |
+| พ.ค. 2026 | ทีม repo | DocA5: เพิ่งโหลด `details` + `tb_transaction_sign` วาดลายเซ็นลง PNG + แสดง `sum(tank_waste_weight)` |
+| พ.ค. 2026 | ทีม repo | ใบเสร็จ: `ImagesDocA5Page` → `PrintReceipt` จาก Laravel; ปุ่มแชร์ PNG ใบเสร็จ |
+| พ.ค. 2026 | ทีม repo | `GET /api/mobile/documents/a5` คืน `appver`; Flutter `_skipAppVersionForUrl` รวม prefix `api/mobile/documents/` |
+
+---
+
+## 6. สิ่งที่ยังไม่ทำ (เฟส 1 ต่อจากนี้)
+
+- (ทำแล้วบางส่วน) **`signature/save` + `signature/get`** — รองรับชื่อฟิลด์ Flutter (`transection_id`, `base64`, `sign_type`) และรูปแบบ response `get` ตามแอป (ดู §4.4)
+- (ทำแล้วบางส่วน) **DocA5 / ใบเสร็จ / `appver`** — **`GET /api/mobile/documents/a5`** (รวม `doc=receipt`, `ext-gd`) + `PrintReceipt` + **แชร์ PNG**; **`AppApiClient`** แยก HTTP; ไม่มี Z.com / `getwwwAPI` / `host1` / `eqmPDF` ใน `lib/`; **`Services.getData`** ข้าม `isClientAppVersionOk` สำหรับ prefix `api/mobile/documents/`; **Bluetooth thermal** ยังปิด
+- **ทางเลือก:** แก้ `apiUrl` ใน Flutter เป็นชื่อ canonical เพื่อลด alias ระยะยาว
+- **Refactor `Services` ต่อ** — retry/logging/JSON body เป็นขั้นต่อไป
+- **Implement** เอกสารที่เหลือใน §3 — PDF/แบบฟอร์มทางการเต็ม, หรือเปิด Bluetooth `printpos` เมื่อ dependency พร้อม
+- **ทดสอบ** auth + transaction flow ครบบน Laravel + อุปกรณ์จริง
+- (ทำแล้ว) **แก้ `AuthController::tokenAuthentication`** — SQL แบบ MySQL เหมือน `login`; `allPOS` ใน `login` ใช้ `CONCAT` สำหรับทะเบียนรถ

@@ -112,7 +112,7 @@ class AuthController extends Controller
                 FROM tb_factory
                 where inactive = 0
                 union all  
-                SELECT id,'ทะเบียนรถ ' + car_no,'car' as dt_group
+                SELECT id,CONCAT('ทะเบียนรถ ', IFNULL(car_no, '')) as name,'car' as dt_group
                 FROM tb_car
                 where inactive = 0
             ");
@@ -157,17 +157,21 @@ class AuthController extends Controller
             $inactive = $user->inactive;
             
             if ($inactive == 0) {
+                // Same MySQL-friendly profile query as login(); avoid T-SQL (declare/getdate/DATEDIFF).
                 $user = DB::select("
-                    declare @diff int;
-                    select @diff = DATEDIFF(hh,max(checkin_datetime),getdate()) 
-                    from tb_checkin 
-                    where inactive = 0 and user_id = ? 
-                    group by user_id;
-
-                    select @diff as checkin_diff_hh,a.uname,a.full_name,a.user_level,concat('img',a.id,'/',a.user_img) as user_img, b.inactive as permission  
-                    from tb_user a left join tb_department b on a.user_level = b.dep_id and b.inactive in (0,99)
-                    where a.id = ? and a.inactive = 0", 
-                    [$id, $id]);
+                    SELECT 
+                        TIMESTAMPDIFF(HOUR, MAX(checkin_datetime), NOW()) as checkin_diff_hh,
+                        a.uname,
+                        a.full_name,
+                        a.user_level,
+                        CONCAT('img', a.id, '/', a.user_img) as user_img,
+                        b.inactive as permission  
+                    FROM tb_user a 
+                    LEFT JOIN tb_department b ON a.user_level = b.dep_id AND b.inactive IN (0,99)
+                    LEFT JOIN tb_checkin c ON c.user_id = a.id AND c.inactive = 0
+                    WHERE a.id = ? AND a.inactive = 0
+                    GROUP BY a.id, a.uname, a.full_name, a.user_level, a.user_img, b.inactive", 
+                    [$id]);
 
                 $allPOS = DB::select("
                     SELECT id,hospital_name as name,'hos' as dt_group
@@ -178,7 +182,7 @@ class AuthController extends Controller
                     FROM tb_factory
                     where inactive = 0
                     union all  
-                    SELECT id,'ทะเบียนรถ ' + car_no,'car' as dt_group
+                    SELECT id,CONCAT('ทะเบียนรถ ', IFNULL(car_no, '')) as name,'car' as dt_group
                     FROM tb_car
                     where inactive = 0
                 ");

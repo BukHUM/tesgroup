@@ -17,6 +17,7 @@ class TransactionSign extends Model
         'inactive',
         'seq',
         'sign_name',
+        'sign_type',
         'sign_image',
         'latitude',
         'longitude',

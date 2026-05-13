@@ -1,0 +1,55 @@
+import 'package:flutterapp/config/api_config.dart';
+import 'package:http/http.dart' as http;
+
+/// Single entry for Laravel HTTP calls (base URL from [ApiConfig]).
+///
+/// UI, progress dialogs, and `appver` handling stay in [Services]; this class
+/// only performs GET/POST with the resolved base URL.
+///
+/// Every request uses a **timeout** so the UI does not hang indefinitely on a
+/// bad network. Automatic **retry** for POST is intentionally omitted to avoid
+/// duplicate side effects — add explicit idempotent retry at call sites if needed.
+class AppApiClient {
+  AppApiClient._();
+  static final AppApiClient instance = AppApiClient._();
+
+  final http.Client _client = http.Client();
+
+  /// Default for GET (list / small payloads).
+  static const Duration defaultGetTimeout = Duration(seconds: 45);
+
+  /// Default for POST (uploads / saves may be slower).
+  static const Duration defaultPostTimeout = Duration(seconds: 90);
+
+  Uri _uri(String relativePath) {
+    final base = ApiConfig.normalizedRoot();
+    final p =
+        relativePath.startsWith('/') ? relativePath.substring(1) : relativePath;
+    return Uri.parse('$base$p');
+  }
+
+  Future<http.Response> get(
+    String relativePath, {
+    Map<String, String>? headers,
+    Duration? timeout,
+  }) {
+    return _client
+        .get(_uri(relativePath), headers: headers ?? const {})
+        .timeout(timeout ?? defaultGetTimeout);
+  }
+
+  Future<http.Response> post(
+    String relativePath, {
+    Map<String, String>? headers,
+    Object? body,
+    Duration? timeout,
+  }) {
+    return _client
+        .post(
+          _uri(relativePath),
+          headers: headers ?? const {},
+          body: body,
+        )
+        .timeout(timeout ?? defaultPostTimeout);
+  }
+}

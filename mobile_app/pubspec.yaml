@@ -1,0 +1,77 @@
+name: flutterapp
+description: T.E.S. mobile application (upgraded SDK).
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  http: ^1.4.0
+  intl: ^0.20.2
+  mobile_scanner: ^7.0.0
+  shared_preferences: ^2.5.3
+  flutter_speed_dial: ^7.0.0
+  animated_text_kit: ^4.3.0
+  another_flushbar: ^1.12.30
+  signature: ^5.5.0
+  map_launcher: ^3.5.0
+  url_launcher: ^6.3.1
+  geocoding: ^3.0.0
+  geolocator: ^13.0.2
+  printing: ^5.13.4
+  pdf: ^3.11.1
+  google_fonts: ^6.2.1
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  device_info_plus: ^11.3.0
+  package_info_plus: ^8.1.2
+  flutter_bluetooth_serial: ^0.4.0
+  scoped_model: ^2.0.0
+  image_picker: ^1.1.2
+  image_cropper: ^9.0.0
+  font_awesome_flutter: ^10.7.0
+  share_plus: ^10.1.4
+  cross_file: ^0.3.4+2
+
+dependency_overrides:
+  # Transitive `platform` 3.0.0 breaks on Dart 3 (removed `packageRoot`).
+  platform: ^3.1.4
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.3
+  integration_test:
+    sdk: flutter
+
+flutter_launcher_icons:
+  image_path: "images/app_icon_wtms.png"
+  android: true
+  ios: true
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "images/app_icon_wtms.png"
+
+flutter:
+  uses-material-design: true
+  assets:
+    - images/app_icon_wtms.png
+    - images/HEAD_TES03.jpg
+    - images/qrcode-white.png
+    - images/logo.png
+    - images/qrcode.png
+    - images/qrcode24.png
+    - images/print_black.png
+    - images/doc011.jpg
+    - images/doc012.jpg
+    - images/doc02.jpg
+    - images/doc03.jpg
+    - images/doc04.jpg
+    - images/doc05.jpg
+    - images/fonts/THSarabunNew.ttf

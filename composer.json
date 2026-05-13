@@ -74,5 +74,8 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "suggest": {
+        "ext-gd": "Required for mobile DocA5 PNG generation (GET /api/mobile/documents/a5)."
+    }
 }

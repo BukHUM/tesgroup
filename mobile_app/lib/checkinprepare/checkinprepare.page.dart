@@ -1,0 +1,184 @@
+import 'package:flutter/material.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare.component.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
+import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+class CheckInPrepare extends StatefulWidget {
+  const CheckInPrepare({super.key});
+
+  @override
+  State<CheckInPrepare> createState() => _CheckInPrepareState();
+}
+
+class _CheckInPrepareState extends State<CheckInPrepare> {
+  CheckInPrepareComponent compnt = CheckInPrepareComponent();
+  CheckInPrepareController contrl = CheckInPrepareController();
+
+  /// ส่งค่า [CheckInPrepareController.isNeedCheckIN] กลับหน้าแรกเฉพาะเมื่อมีข้อมูล check-in
+  /// หรือสถานะเปลี่ยนจากค่าเริ่มต้น — ถ้าแค่กดย้อนกลับโดยไม่สแกน ส่ง null เพื่อไม่ให้เมนูหน้าแรกถูกซ่อน
+  Object? _exitResultForParent() {
+    if (contrl.datas.isNotEmpty || !contrl.isNeedCheckIN) {
+      return contrl.isNeedCheckIN;
+    }
+    return null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    setState(() {
+      contrl.dataBin.group1 = <TankChangeServiceModel>[];
+      contrl.dataBin.group2 = <TankChangeServiceModel>[];
+      contrl.datas = <MapDataLocalCheckIN>[];
+      contrl.dtFac = <SelectFactory>[];
+    });
+    Future.delayed(const Duration(milliseconds: 10), getData);
+  }
+
+  void getData() {
+    contrl.getdtFac(context, setState);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (didPop || !context.mounted) return;
+        Navigator.of(context).pop(_exitResultForParent());
+      },
+      child: TesScreenScaffold(
+        title: 'สแกนเข้างาน / อุปกรณ์ขึ้นรถ',
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.of(context).pop(_exitResultForParent()),
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppTheme.screenPaddingH,
+                  AppTheme.gapLg,
+                  AppTheme.screenPaddingH,
+                  AppTheme.gapMd,
+                ),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        _sectionCard(
+                          title: 'รายการสแกนเข้างาน / อุปกรณ์ขึ้นรถ',
+                          titleColor: AppTheme.primary600,
+                          children: <Widget>[
+                            const SizedBox(height: AppTheme.gapMd),
+                            compnt.dataTableCheckIN(contrl.datas, context),
+                            const SizedBox(height: AppTheme.gapMd),
+                          ],
+                        ),
+                        const SizedBox(height: AppTheme.gapXl),
+                        _sectionCard(
+                          title:
+                              'รายการสแกนถังมูลฝอย ขึ้นรถแล้ว ${contrl.newscan} ถัง',
+                          titleColor: AppTheme.success,
+                          children: <Widget>[
+                            const SizedBox(height: AppTheme.gapMd),
+                            compnt.selectFactory(contrl, setState, context),
+                            const SizedBox(height: AppTheme.gapMd),
+                            compnt.dataTableBIN(contrl, setState, context),
+                            const SizedBox(height: AppTheme.gapMd),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Material(
+              elevation: 8,
+              color: Colors.white,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTheme.screenPaddingH,
+                    AppTheme.gapSm,
+                    AppTheme.screenPaddingH,
+                    AppTheme.gapSm,
+                  ),
+                  child: SizedBox(
+                    height: CheckInPrepareComponent.scanActionBarHeight,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Expanded(
+                          child: compnt.btnScanQrCheckIN(
+                            context,
+                            contrl,
+                            setState,
+                          ),
+                        ),
+                        const SizedBox(width: AppTheme.gapSm),
+                        Expanded(
+                          child: compnt.btnScanQrBIN(
+                            context,
+                            contrl,
+                            setState,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionCard({
+    required String title,
+    required Color titleColor,
+    required List<Widget> children,
+  }) {
+    return Material(
+      color: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        side: const BorderSide(color: AppTheme.gray200),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.screenPaddingH),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.prompt(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: titleColor,
+              ),
+            ),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+
+}

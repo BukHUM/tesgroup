@@ -9,3 +9,8 @@ import 'sweetalert2/dist/sweetalert2.min.css';
 
 // ทำให้ Swal พร้อมใช้งานได้ทั่วทั้งโปรเจกต์ (แบบ Global)
 window.Swal = Swal;
+
+// Load page-specific scripts lazily
+if (document.getElementById('loginForm')) {
+    import('./pages/login');
+}

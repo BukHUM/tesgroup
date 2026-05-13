@@ -1,0 +1,9 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - old_version/**
+
+linter:
+  rules:
+    avoid_print: false

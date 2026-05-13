@@ -5,16 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>เข้าสู่ระบบ - TES Group</title>
     
-    <!-- Preload critical resources -->
-    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" as="style">
-    <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" as="style">
-    
     <!-- Styles / Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    
-    <!-- Font Awesome CDN -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -147,6 +139,15 @@
 
             <form class="space-y-6" id="loginForm" method="POST" action="{{ route('login') }}">
                 @csrf
+
+                <div
+                    id="loginMessages"
+                    data-success="{{ session('success') }}"
+                    data-error="{{ session('error') }}"
+                    data-errors='@json($errors->all())'
+                    class="hidden"
+                    aria-hidden="true"
+                ></div>
                 
                 <!-- Email/Username Field -->
                 <div>
@@ -160,6 +161,9 @@
                            class="w-full px-4 py-2 input-field rounded-xl text-lg focus:outline-none @error('email') border-red-500 @enderror"
                            placeholder="กรอกอีเมล หรือ ชื่อผู้ใช้"
                            value="{{ old('email') }}"
+                           autocomplete="username"
+                           autocapitalize="none"
+                           spellcheck="false"
                            required>
                     @error('email')
                         <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
@@ -178,9 +182,11 @@
                                name="password"
                                class="w-full px-4 py-2 input-field rounded-xl text-lg focus:outline-none pr-14 @error('password') border-red-500 @enderror"
                                placeholder="ใส่รหัสผ่าน"
+                               autocomplete="current-password"
                                required>
                         <button type="button" 
                                 id="togglePassword"
+                                aria-label="แสดง/ซ่อนรหัสผ่าน"
                                 class="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-gray-600 transition-colors">
                             <i class="fas fa-eye text-xl" id="passwordIcon"></i>
                         </button>
@@ -211,6 +217,7 @@
 
                 <!-- Login Button -->
                 <button type="submit" 
+                        id="loginSubmitBtn"
                         class="w-full btn-login text-white py-4 px-6 rounded-xl font-semibold text-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:ring-offset-1">
                     <i class="fas fa-rocket mr-3"></i>
                     เข้าสู่ระบบ
@@ -221,7 +228,7 @@
         <!-- Footer -->
         <div class="text-center mt-8">
             <p class="text-white text-opacity-90 text-sm font-medium">
-                เวอร์ชั่น 1.0.0 © 2025 TES Group. All rights reserved.
+                เวอร์ชั่น 1.0.0 © {{ now()->year }} TES Group. All rights reserved.
             </p>
         </div>
                 </div>
@@ -242,107 +249,5 @@
         </div>
     </div>
 
-    <script>
-        // Optimized JavaScript - Reduced DOM queries and improved performance
-        (function() {
-            'use strict';
-            
-            // Cache DOM elements
-            const elements = {
-                togglePassword: document.getElementById('togglePassword'),
-                passwordInput: document.getElementById('password'),
-                passwordIcon: document.getElementById('passwordIcon'),
-                loginForm: document.getElementById('loginForm'),
-                errorToast: document.getElementById('errorToast'),
-                errorMessage: document.getElementById('errorMessage'),
-                successToast: document.getElementById('successToast'),
-                successMessage: document.getElementById('successMessage')
-            };
-
-            // Password Toggle - Optimized
-            if (elements.togglePassword) {
-                elements.togglePassword.addEventListener('click', function() {
-                    const isPassword = elements.passwordInput.type === 'password';
-                    elements.passwordInput.type = isPassword ? 'text' : 'password';
-                    
-                    // Use classList.toggle for better performance
-                    elements.passwordIcon.classList.toggle('fa-eye', !isPassword);
-                    elements.passwordIcon.classList.toggle('fa-eye-slash', isPassword);
-                });
-            }
-
-            // Login Form Handler - Optimized
-            if (elements.loginForm) {
-                elements.loginForm.addEventListener('submit', function(e) {
-                    // Hide any existing error
-                    elements.errorToast?.classList.add('hidden');
-                    
-                    // Show loading state
-                    const submitBtn = this.querySelector('button[type="submit"]');
-                    if (submitBtn) {
-                        const originalText = submitBtn.innerHTML;
-                        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-3"></i>กำลังเข้าสู่ระบบ...';
-                        submitBtn.disabled = true;
-                        
-                        // Reset button after 3 seconds if no response
-                        setTimeout(() => {
-                            submitBtn.innerHTML = originalText;
-                            submitBtn.disabled = false;
-                        }, 3000);
-                    }
-                });
-            }
-
-            // Toast Functions - Optimized
-            function showToast(toastElement, messageElement, message, duration = 3000) {
-                if (toastElement && messageElement) {
-                    messageElement.textContent = message;
-                    toastElement.classList.remove('hidden');
-                    
-                    setTimeout(() => {
-                        toastElement.classList.add('hidden');
-                    }, duration);
-                }
-            }
-
-            function showSuccess(message) {
-                showToast(elements.successToast, elements.successMessage, message, 3000);
-            }
-
-            function showError(message) {
-                showToast(elements.errorToast, elements.errorMessage, message, 5000);
-            }
-
-            // Laravel Session Messages
-            @if(session('success'))
-                showSuccess('{{ session('success') }}');
-            @endif
-
-            @if(session('error'))
-                showError('{{ session('error') }}');
-            @endif
-
-            @if($errors->any())
-                @foreach($errors->all() as $error)
-                    showError('{{ $error }}');
-                @endforeach
-            @endif
-
-            // Optimized Input Effects - Use passive listeners
-            document.addEventListener('DOMContentLoaded', function() {
-                const inputs = document.querySelectorAll('input[type="text"], input[type="password"]');
-                
-                inputs.forEach(input => {
-                    input.addEventListener('focus', function() {
-                        this.parentElement.style.transform = 'scale(1.02)';
-                    }, { passive: true });
-                    
-                    input.addEventListener('blur', function() {
-                        this.parentElement.style.transform = 'scale(1)';
-                    }, { passive: true });
-                });
-            });
-        })();
-    </script>
     </body>
 </html>

@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -17,6 +16,8 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             TankQrcodeSeeder::class,
             PrinterSeeder::class,
+            // Optional: demo transactions for mobile (see MobileDevTransactionSeeder docblock).
+            // php artisan db:seed --class=MobileDevTransactionSeeder
         ]);
     }
 }

@@ -102,20 +102,69 @@ class MobileTransactionController extends Controller
     }
 
     /**
-     * Get transactions for factory
+     * Get transactions for factory (Flutter ใช้โมเดลเดียวกับ HOS — ต้องคืนคอลัมน์เดียวกัน)
      */
     public function getTransactionsFAC(Request $request)
     {
         $data = [];
         $msg = '';
         $success = 'true';
-        
+
         try {
             $data = DB::select("
-                SELECT id, shot_name as name, 'fac' as dt_group
-                FROM tb_factory
-                WHERE inactive = 0
+                SELECT 
+                    a.id,
+                    a.doc_date,
+                    a.ref_no,
+                    a.hospital_id,
+                    b.hospital_name,
+                    b.latitude as hospt_lat,
+                    b.longitude as host_long,
+                    a.factory_id,
+                    c.shot_name as factory_name,
+                    c.latitude as fac_lat,
+                    c.longitude as fac_long,
+                    a.waste_type_id,
+                    d.waste_name,
+                    a.tank_ids,
+                    a.note,
+                    CONCAT('000000000000000', a.id) as orderno,
+                    'fac' as dt_group,
+                    (SELECT SUM(td.tank_waste_weight) FROM tb_transaction_dtl td WHERE td.transaction_id = a.id AND td.inactive = 0) as sum_wg,
+                    c.address as fac_address,
+                    a.time_in,
+                    a.time_out,
+                    a.car_id,
+                    e.car_no,
+                    a.tankcar,
+                    a.qty,
+                    b.zone_id,
+                    (SELECT COUNT(DISTINCT td.qr_id) FROM tb_transaction_dtl td WHERE td.transaction_id = a.id AND td.inactive = 0) as tankhos,
+                    CASE 
+                        WHEN a.time_out IS NOT NULL THEN 'completed'
+                        WHEN a.time_in IS NOT NULL THEN 'in_progress'
+                        ELSE 'pending'
+                    END as status
+                FROM tb_transaction a
+                LEFT JOIN tb_hospital b ON a.hospital_id = b.id AND b.inactive = 0
+                LEFT JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
+                LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
+                LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
+                WHERE a.inactive = 0 
+                AND a.time_out IS NULL
+                ORDER BY a.doc_date DESC
+                LIMIT 50
             ");
+
+            $hoscode = DB::select("select id,hospital_code from tb_hospital where inactive = 0 and hospital_code IS NOT NULL and hospital_code <> '' order by hospital_code");
+
+            return response()->json([
+                'fnsuccess' => $success,
+                'data' => $data,
+                'hoscode' => $hoscode,
+                'message' => $msg,
+                'appver' => $this->getAppVersion(),
+            ], 200);
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
             $success = 'false';
@@ -140,7 +189,7 @@ class MobileTransactionController extends Controller
         
         try {
             $data = DB::select("
-                SELECT id, shot_name as name, 'fac' as dt_group
+                SELECT id, shot_name as fac_name, 'fac' as dt_group
                 FROM tb_factory
                 WHERE inactive = 0
             ");
@@ -152,6 +201,7 @@ class MobileTransactionController extends Controller
         return response()->json([
             'fnsuccess' => $success,
             'data' => $data,
+            'tankcar' => [],
             'message' => $msg,
             'appver' => $this->getAppVersion(),
         ], 200);
@@ -396,91 +446,118 @@ class MobileTransactionController extends Controller
     }
 
     /**
-     * Save signature
+     * Save signature (mobile Flutter: transection_id, base64, sign_type tes|hos|fac).
      */
     public function saveSignature(Request $request)
     {
         $data = [];
         $msg = '';
         $success = 'true';
-        
+
         try {
-            $transactionId = $request->transaction_id;
-            $signImage = $request->sign_image;
-            $signName = $request->sign_name;
-            $latitude = $request->latitude;
-            $longitude = $request->longitude;
-            $chkAddress = $request->chk_address;
-            
-            // Validate required fields
-            if (!$transactionId || !$signImage || !$signName) {
-                throw new \Exception('Missing required fields: transaction_id, sign_image, sign_name');
+            $transactionId = $request->input('transaction_id') ?? $request->input('transection_id');
+            $signImage = $request->input('sign_image') ?? $request->input('base64');
+            $signName = $request->input('sign_name');
+            $latitude = $request->input('latitude');
+            $longitude = $request->input('longitude');
+            $chkAddress = $request->input('chk_address');
+            $signTypeRaw = $request->input('sign_type');
+            $signType = is_string($signTypeRaw) ? strtolower(trim($signTypeRaw)) : '';
+            $allowed = ['tes', 'hos', 'fac'];
+            if (! in_array($signType, $allowed, true)) {
+                $signType = null;
             }
-            
-            // Check if transaction exists
-            $transaction = DB::select("SELECT id FROM tb_transaction WHERE id = ? AND inactive = 0", [$transactionId]);
-            if (empty($transaction)) {
+
+            if (! $transactionId || ! $signImage || ! $signName) {
+                throw new \Exception('Missing required fields: transaction_id (or transection_id), sign_image (or base64), sign_name');
+            }
+
+            $transactionCheck = DB::select('SELECT id FROM tb_transaction WHERE id = ? AND inactive = 0', [$transactionId]);
+            if (empty($transactionCheck)) {
                 throw new \Exception('Transaction not found or inactive');
             }
-            
+
             DB::beginTransaction();
-            
-            // Insert signature
-            $signatureId = DB::table('tb_transaction_sign')->insertGetId([
-                'transaction_id' => $transactionId,
-                'seq' => DB::select("SELECT COALESCE(MAX(seq), 0) + 1 as next_seq FROM tb_transaction_sign WHERE transaction_id = ?", [$transactionId])[0]->next_seq,
+
+            $now = now();
+            $payload = [
                 'sign_name' => $signName,
                 'sign_image' => $signImage,
                 'latitude' => $latitude,
                 'longitude' => $longitude,
                 'chk_address' => $chkAddress,
                 'inactive' => 0,
-                'update_by' => 1, // Default user ID for mobile
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-            
-            // Update transaction time_out when signature is added (mark as completed)
-            // บันทึกเวลาออกเป็นเวลาปัจจุบันเมื่อลงลายเซ็น
-            DB::table('tb_transaction')
-                ->where('id', $transactionId)
-                ->update([
-                    'time_out' => now()->format('H:i:s'),
-                    'update_by' => 1,
-                    'updated_at' => now(),
-                ]);
-            
-            DB::commit();
-            
-            // Create notification for transaction completion
-            $transaction = Transaction::find($transactionId);
-            $hospital = Hospital::find($transaction->hospital_id);
-            $factory = Factory::find($transaction->factory_id);
-            $driver = User::find($transaction->driver_id);
-            
-            NotificationController::createGlobalNotification(
-                'transaction_completed',
-                'รายการเสร็จสิ้น',
-                "รายการ #{$transaction->ref_no} จาก {$hospital->hospital_name} เสร็จสิ้นแล้ว โดย {$driver->full_name}",
-                [
+                'update_by' => 1,
+                'updated_at' => $now,
+            ];
+            if ($signType !== null) {
+                $payload['sign_type'] = $signType;
+            }
+
+            $existing = null;
+            if ($signType !== null) {
+                $existing = DB::table('tb_transaction_sign')
+                    ->where('transaction_id', $transactionId)
+                    ->where('inactive', 0)
+                    ->where('sign_type', $signType)
+                    ->orderByDesc('id')
+                    ->first();
+            }
+
+            if ($existing) {
+                DB::table('tb_transaction_sign')->where('id', $existing->id)->update($payload);
+                $signatureId = $existing->id;
+            } else {
+                $nextSeq = (int) (DB::table('tb_transaction_sign')->where('transaction_id', $transactionId)->max('seq') ?? 0) + 1;
+                $signatureId = DB::table('tb_transaction_sign')->insertGetId(array_merge($payload, [
                     'transaction_id' => $transactionId,
-                    'ref_no' => $transaction->ref_no,
-                    'hospital_name' => $hospital->hospital_name,
-                    'factory_name' => $factory->full_name,
-                    'driver_name' => $driver->full_name,
-                    'completed_at' => now()->format('Y-m-d H:i:s')
-                ]
-            );
-            
+                    'seq' => $nextSeq,
+                    'created_at' => $now,
+                ]));
+            }
+
+            if ($signType === 'fac') {
+                DB::table('tb_transaction')
+                    ->where('id', $transactionId)
+                    ->update([
+                        'time_out' => $now->format('H:i:s'),
+                        'update_by' => 1,
+                        'updated_at' => $now,
+                    ]);
+            }
+
+            DB::commit();
+
+            if ($signType === 'fac') {
+                $transaction = Transaction::find($transactionId);
+                if ($transaction) {
+                    $hospital = Hospital::find($transaction->hospital_id);
+                    $factory = Factory::find($transaction->factory_id);
+                    $driver = User::find($transaction->driver_id);
+                    NotificationController::createGlobalNotification(
+                        'transaction_completed',
+                        'รายการเสร็จสิ้น',
+                        'รายการ #'.$transaction->ref_no.' จาก '.($hospital->hospital_name ?? '—').' เสร็จสิ้นแล้ว โดย '.($driver?->full_name ?? $driver?->uname ?? '—'),
+                        [
+                            'transaction_id' => $transactionId,
+                            'ref_no' => $transaction->ref_no,
+                            'hospital_name' => $hospital->hospital_name ?? '',
+                            'factory_name' => $factory->full_name ?? '',
+                            'driver_name' => $driver->full_name ?? '',
+                            'completed_at' => $now->format('Y-m-d H:i:s'),
+                        ]
+                    );
+                }
+            }
+
             $data = [
                 'signature_id' => $signatureId,
                 'transaction_id' => $transactionId,
-                'status' => 'completed'
+                'status' => $signType === 'fac' ? 'completed' : 'signed',
             ];
-            $msg = 'Signature saved successfully and transaction marked as completed';
-            
+            $msg = 'Signature saved successfully';
         } catch (\Throwable $e) {
-            DB::rollback();
+            DB::rollBack();
             $msg = $e->getMessage();
             $success = 'false';
         }
@@ -577,20 +654,67 @@ class MobileTransactionController extends Controller
     }
 
     /**
-     * Get signature
+     * Get signature (mobile Flutter: transection_id; expects base64_tes|hos|fac + total_waste_weight).
      */
     public function getSignature(Request $request)
     {
         $data = [];
         $msg = '';
         $success = 'true';
-        
+        $base64Tes = '';
+        $base64Hos = '';
+        $base64Fac = '';
+        $totalWasteWeight = 0.0;
+
         try {
-            $transactionId = $request->transaction_id;
-            $data = DB::select("
-                SELECT * FROM tb_transaction_sign
-                WHERE transaction_id = ? AND inactive = 0
-            ", [$transactionId]);
+            $transactionId = $request->input('transaction_id') ?? $request->input('transection_id');
+            if (! $transactionId) {
+                throw new \Exception('Missing required field: transaction_id (or transection_id)');
+            }
+
+            $rows = DB::table('tb_transaction_sign')
+                ->where('transaction_id', $transactionId)
+                ->where('inactive', 0)
+                ->orderByDesc('id')
+                ->get();
+
+            $by = ['tes' => '', 'hos' => '', 'fac' => ''];
+            foreach ($rows as $r) {
+                $t = isset($r->sign_type) && is_string($r->sign_type) ? strtolower($r->sign_type) : '';
+                if ($t !== '' && array_key_exists($t, $by) && $by[$t] === '') {
+                    $by[$t] = (string) ($r->sign_image ?? '');
+                }
+            }
+
+            $legacy = DB::table('tb_transaction_sign')
+                ->where('transaction_id', $transactionId)
+                ->where('inactive', 0)
+                ->whereNull('sign_type')
+                ->orderBy('seq')
+                ->orderBy('id')
+                ->get();
+            $i = 0;
+            foreach (['tes', 'hos', 'fac'] as $k) {
+                if ($by[$k] === '' && $i < $legacy->count()) {
+                    $by[$k] = (string) ($legacy[$i]->sign_image ?? '');
+                    $i++;
+                }
+            }
+
+            $base64Tes = $by['tes'];
+            $base64Hos = $by['hos'];
+            $base64Fac = $by['fac'];
+
+            $sum = DB::table('tb_transaction_dtl')
+                ->where('transaction_id', $transactionId)
+                ->where('inactive', 0)
+                ->sum('tank_waste_weight');
+            $totalWasteWeight = (float) ($sum ?? 0);
+
+            $data = DB::select(
+                'SELECT * FROM tb_transaction_sign WHERE transaction_id = ? AND inactive = 0 ORDER BY seq, id',
+                [$transactionId]
+            );
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
             $success = 'false';
@@ -598,8 +722,12 @@ class MobileTransactionController extends Controller
 
         return response()->json([
             'fnsuccess' => $success,
-            'data' => $data,
             'message' => $msg,
+            'base64_tes' => $base64Tes,
+            'base64_hos' => $base64Hos,
+            'base64_fac' => $base64Fac,
+            'total_waste_weight' => $totalWasteWeight,
+            'data' => $data,
             'appver' => $this->getAppVersion(),
         ], 200);
     }
@@ -1086,12 +1214,56 @@ class MobileTransactionController extends Controller
      */
     public function getDateTimeServer(Request $request)
     {
-        $data = [];
         $msg = '';
         $success = 'true';
-        
+        $nowStr = now()->format('Y-m-d H:i:s');
+
+        // Plain object shape so mobile can read list[0].server_datetime or serverDate (MySQL-safe; no GETDATE()).
+        $data = [(object) [
+            'server_datetime' => $nowStr,
+            'serverDate' => $nowStr,
+        ]];
+
+        return response()->json([
+            'fnsuccess' => $success,
+            'data' => $data,
+            'message' => $msg,
+            'appver' => $this->getAppVersion(),
+        ], 200);
+    }
+
+    /**
+     * Home dashboard: collection job counts for today's doc_date (tb_transaction).
+     * total = all active rows today; completed = time_out set; pending = time_out null.
+     */
+    public function getHomeCollectionStats(Request $request)
+    {
+        $msg = '';
+        $success = 'true';
+        $data = [];
+
         try {
-            $data = DB::select("SELECT GETDATE() as server_datetime");
+            $today = now()->format('Y-m-d');
+            $row = DB::table('tb_transaction')
+                ->where('inactive', 0)
+                ->whereDate('doc_date', $today)
+                ->selectRaw('
+                    COUNT(*) as total,
+                    COALESCE(SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END), 0) as completed,
+                    COALESCE(SUM(CASE WHEN time_out IS NULL THEN 1 ELSE 0 END), 0) as pending
+                ')
+                ->first();
+
+            $total = (int) ($row->total ?? 0);
+            $completed = (int) ($row->completed ?? 0);
+            $pending = (int) ($row->pending ?? 0);
+
+            $data = [(object) [
+                'stat_date' => $today,
+                'total' => $total,
+                'completed' => $completed,
+                'pending' => $pending,
+            ]];
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
             $success = 'false';
@@ -1111,8 +1283,13 @@ class MobileTransactionController extends Controller
     public function getAppVersion()
     {
         try {
-            $data = DB::select("SELECT * FROM tb_appversion");
-            return $data[0]->version_id ?? '1.0.0';
+            $data = DB::select('SELECT * FROM tb_appversion LIMIT 1');
+            $row = $data[0] ?? null;
+            if ($row === null) {
+                return '1.0.0';
+            }
+            // Legacy column name `version_id`; current schema uses `version`.
+            return $row->version_id ?? $row->version ?? '1.0.0';
         } catch (\Throwable $e) {
             return '1.0.0';
         }

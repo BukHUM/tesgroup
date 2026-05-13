@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use App\Models\MyUser;
 use App\Models\Department;
 
@@ -169,6 +170,147 @@ class UserController extends Controller
             'id' => $id,
             'appver' => $this->getAppVersion(),
         ], 200);
+    }
+
+    /**
+     * Mobile: QR check-in (พนักงานจาก tb_user.qrcode / uname หรือรถจาก tb_car.qrcode).
+     * คืนรายการ check-in วันนี้ให้หน้า prepare (keys: checkin[], tankcar[]).
+     */
+    public function checkInQrCode(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'qrcode' => 'required|string|max:100',
+                'latitude' => 'nullable|string|max:32',
+                'longitude' => 'nullable|string|max:32',
+                'chk_address' => 'nullable|string|max:2000',
+            ]);
+
+            $qrcode = trim((string) $validated['qrcode']);
+            $lat = $validated['latitude'] ?? null;
+            $lng = $validated['longitude'] ?? null;
+            $chkAddress = (string) ($validated['chk_address'] ?? '');
+
+            $auth = $request->user();
+            $updateBy = $auth ? (int) $auth->id : 1;
+
+            $target = $this->resolveQrCheckinTarget($qrcode);
+            if ($target === null) {
+                return response()->json([
+                    'fnsuccess' => 'false',
+                    'message' => 'ไม่พบรหัส QR ในระบบ',
+                    'checkin' => [],
+                    'tankcar' => [],
+                    'appver' => $this->getAppVersion(),
+                ], 200);
+            }
+
+            $timeCol = Schema::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
+            $now = now();
+
+            $insert = [
+                'inactive' => 0,
+                'user_id' => $target['user_id'],
+                'transaction_id' => null,
+                'checkin_type' => $target['type'],
+                $timeCol => $now,
+                'latitude' => is_numeric($lat) ? $lat : null,
+                'longitude' => is_numeric($lng) ? $lng : null,
+                'location' => mb_substr($chkAddress, 0, 255),
+                'note' => null,
+                'update_by' => $updateBy,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+            if (Schema::hasColumn('tb_checkin', 'chk_address')) {
+                $insert['chk_address'] = $chkAddress;
+            }
+            if (Schema::hasColumn('tb_checkin', 'data_type')) {
+                $insert['data_type'] = $target['type'];
+            }
+
+            DB::table('tb_checkin')->insert($insert);
+
+            $checkin = $this->fetchTodayCheckinRowsForMobile($timeCol);
+
+            return response()->json([
+                'fnsuccess' => 'true',
+                'checkin' => $checkin,
+                'tankcar' => [],
+                'message' => '',
+                'appver' => $this->getAppVersion(),
+            ], 200);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => $e->getMessage(),
+                'checkin' => [],
+                'tankcar' => [],
+                'appver' => $this->getAppVersion(),
+            ], 200);
+        }
+    }
+
+    /**
+     * @return array{type: string, user_id: int}|null
+     */
+    private function resolveQrCheckinTarget(string $qrcode): ?array
+    {
+        $user = DB::table('tb_user')
+            ->where('inactive', 0)
+            ->where(function ($q) use ($qrcode) {
+                $q->where('qrcode', $qrcode)->orWhere('uname', $qrcode);
+            })
+            ->first();
+        if ($user) {
+            return ['type' => 'emp', 'user_id' => (int) $user->id];
+        }
+
+        $car = DB::table('tb_car')
+            ->where('inactive', 0)
+            ->where('qrcode', $qrcode)
+            ->first();
+        if ($car) {
+            return ['type' => 'car', 'user_id' => (int) $car->id];
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<array{full_name: string, checkin: string, data_type: string, user_id: string}>
+     */
+    private function fetchTodayCheckinRowsForMobile(string $timeCol): array
+    {
+        if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
+            $timeCol = 'checkin_time';
+        }
+
+        $rows = DB::select("
+            SELECT
+                IF(c.checkin_type = 'car', IFNULL(car.car_no, ''), IFNULL(u.full_name, '')) as full_name,
+                DATE_FORMAT(c.`{$timeCol}`, '%Y-%m-%d %H:%i:%s') as `checkin`,
+                c.checkin_type as data_type,
+                c.user_id as user_id
+            FROM tb_checkin c
+            LEFT JOIN tb_user u ON c.checkin_type = 'emp' AND c.user_id = u.id AND u.inactive = 0
+            LEFT JOIN tb_car car ON c.checkin_type = 'car' AND c.user_id = car.id AND car.inactive = 0
+            WHERE c.inactive = 0
+            AND DATE(c.`{$timeCol}`) = CURDATE()
+            ORDER BY c.id ASC
+        ");
+
+        $out = [];
+        foreach ($rows as $r) {
+            $out[] = [
+                'full_name' => (string) ($r->full_name ?? ''),
+                'checkin' => (string) ($r->checkin ?? ''),
+                'data_type' => (string) ($r->data_type ?? ''),
+                'user_id' => (string) ($r->user_id ?? ''),
+            ];
+        }
+
+        return $out;
     }
 
     /**

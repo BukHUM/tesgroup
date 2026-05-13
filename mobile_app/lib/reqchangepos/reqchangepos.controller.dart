@@ -1,0 +1,208 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/utils/qr_scan.dart';
+import 'reqchangepos.model.dart';
+
+
+class ReqChangePosController {
+  TextEditingController editingController = TextEditingController();
+  List<ReqChangePosAllNameModel> duplicatehost = <ReqChangePosAllNameModel>[];
+  List<ReqChangePosAllNameModel> host = <ReqChangePosAllNameModel>[];
+  List<ReqChangePosReqDataModel> reqData = <ReqChangePosReqDataModel>[];
+  String dataType = '';
+  String dataid = '';
+  String dataName = '';
+  String rowid = '';
+  String inactive = '';
+  final txtClickSelectData = '(กดเลือกข้อมูลที่นี่)';
+
+
+
+void filterSearchResults(BuildContext context, setState, String query) {
+  List<ReqChangePosAllNameModel> dummySearchList = <ReqChangePosAllNameModel>[];
+  dummySearchList.addAll(duplicatehost);
+  if(query.isNotEmpty) {
+    List<ReqChangePosAllNameModel> dummyListData = <ReqChangePosAllNameModel>[];
+    for (var item in dummySearchList) {
+      if(item.name.toUpperCase().contains(query.toUpperCase())) {
+        dummyListData.add(item);
+      }
+    }
+    setState(() {
+      host.clear();
+      host.addAll(dummyListData);
+    });
+    return;
+  } else {
+    setState(() {
+      host.clear();
+      host.addAll(duplicatehost);
+    });
+  }
+}
+
+Future<bool> getALLName(BuildContext context, setState) async {
+  bool succ = false;
+  Services sv = Services();
+  final params = {"name": editingController.text.trim()};
+    sv.apiUrl = 'api/requestchange/allname/get';
+    return await sv.postData(params,context,null).then((res) {
+      if (res['statusCode'] == 200) {
+        final body = json.decode(res['body']);
+        // print(body);
+        if (body['fnsuccess'] == 'true') {
+          final x = ReqChangePosAllNameModel();
+          List<ReqChangePosAllNameModel> dummyListData = <ReqChangePosAllNameModel>[];
+          dummyListData = x.toMyLIST(body['data'], null);
+          duplicatehost.addAll(dummyListData);
+          setState((){
+            host.addAll(dummyListData);
+          });
+          print(host.length);
+          succ = true;
+        } else {
+          print('Error3!!! ${res['body']}');
+        }
+      } else {
+        print('Error2!!! ${res['body']}');
+      }
+      return succ;
+    }).catchError((onError) {
+      print('Error1!!! getTransection():  $onError');
+      return succ;
+    });
+}
+
+Future<bool>  getDataByUser(BuildContext context, setState) async {
+  bool succ = false;
+  reqData = <ReqChangePosReqDataModel>[];
+  Services sv = Services();
+  final params = {"id": ""};
+    sv.apiUrl = 'api/requestchange/data/get';
+    return await sv.postData(params,context,null).then((res) {
+      if (res['statusCode'] == 200) {
+        final body = json.decode(res['body']);
+        // print(body);
+        if (body['fnsuccess'] == 'true') {
+          final x = ReqChangePosReqDataModel();
+          // setState((){
+            reqData = x.toMyLIST(body['data'], null);
+          // });
+          print(reqData.length);
+          if(reqData.isNotEmpty){
+            dataid='-';
+            dataName=txtClickSelectData;
+          }
+          succ = true;
+        } else {
+          print('Error3!!! ${res['body']}');
+        }
+      } else {
+        print('Error2!!! ${res['body']}');
+      }
+      return succ;
+    }).catchError((onError) {
+      print('Error1!!! getTransection():  $onError');
+      return succ;
+    });
+}
+
+Future<String> scanQR(BuildContext context,setState) async {
+    String qr = '';
+    try {
+      qr = (await scanBarcodeOrQr(context)) ?? '';
+      if(Services().runOnMobliePhone==false){
+        if (qr==''){
+          qr='01-0000003'; // ถัง
+        }
+      }
+    } catch (e) {
+      qr='';
+      if (context.mounted) {
+        Services().alertOK(context, 'Unknown error', 'Unknown error: $e');
+      }
+    }
+    return qr;
+  }
+
+void saveDATA(BuildContext context, setState,String qr) async{
+
+  print('-----------------------------------------');
+  print('dataid: $dataid  /  dataType: $dataType');
+  print('-----------------------------------------');
+
+  if(dataType=='zon'){dataid=dataName;}
+ 
+  Services sv = Services();
+  final params = {"id":rowid, "data_id": dataid,"data_type": dataType,"qrcode": qr,"inactive": inactive};
+  // print(params);
+  sv.apiUrl = 'api/requestchange/data/save';
+  await sv.postData(params,context,null).then((res) {
+    if (!context.mounted) return;
+    if (res['statusCode'] == 200) {
+      final body = json.decode(res['body']);
+      print(body);
+      if (body['fnsuccess'] == 'true') {
+        print('id=${body['id']}');
+        String id = body['id'].toString();
+        print('id1=$id');
+        if (id != '') {
+          ReqChangePosReqDataModel d = ReqChangePosReqDataModel();
+          if(inactive=='0'){
+            String preName = '';
+            if(dataType=='car'){preName='ทะเบียนรถ ';}
+            if(dataType=='zon'){preName='สาย ';}
+            d.id = id;
+            d.datatype = dataType;
+            d.dataid = dataid;
+            d.dataname = preName + dataName;
+            d.qrcode = qr;
+            setState(() {
+              reqData.add(d);
+            });
+          }else{
+            List<ReqChangePosReqDataModel> fetchData = <ReqChangePosReqDataModel>[];
+            for (var d in reqData) { 
+              if(d.id!=id){
+                fetchData.add(d);
+              }
+            }
+            reqData = <ReqChangePosReqDataModel>[];
+            setState((){
+              reqData.addAll(fetchData);
+            });            
+          }
+        }
+      } else {
+        print('Error3!!! ${res['body']}');
+        Services().alertOK(context, "ผิดพลาด!!! #$qr", body['message'].toString());
+      }
+    } else {
+      print('Error2!!! ${res['body']}');
+    }
+    rowid='';
+    inactive='0';
+  }).catchError((onError) {
+    print('Error1!!! saveDATA():  $onError');
+    rowid='';
+    inactive='0';
+  });    
+}  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+

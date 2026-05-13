@@ -178,7 +178,7 @@ class UserController extends Controller
             'note' => 'nullable|string|max:255',
             'password' => 'nullable|string|min:8|confirmed',
             'roles' => 'required|array|min:1',
-            'roles.*' => 'exists:roles,id',
+            'roles.*' => 'exists:tb_roles,id',
             'department_id' => 'required|string|max:5',
             'user_code' => 'nullable|string|max:20',
             'inactive' => 'boolean',
