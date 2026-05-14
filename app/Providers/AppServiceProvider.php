@@ -5,6 +5,11 @@ namespace App\Providers;
 use Illuminate\Support\ServiceProvider;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Gate;
+use App\Models\FeedbackTicket;
+use App\Policies\FeedbackTicketPolicy;
+use App\Models\FeedbackTicketAttachment;
+use App\Policies\FeedbackTicketAttachmentPolicy;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(FeedbackTicket::class, FeedbackTicketPolicy::class);
+        Gate::policy(FeedbackTicketAttachment::class, FeedbackTicketAttachmentPolicy::class);
+
         // Set timezone for the application
         date_default_timezone_set(config('app.timezone'));
         

@@ -32,7 +32,8 @@ class AdminUserSeeder extends Seeder
                 'tanks' => true,
                 'cars' => true,
                 'suppliers' => true,
-                'departments' => true
+                'departments' => true,
+                'feedback_tickets' => true
             ]),
             'created_at' => now(),
             'updated_at' => now()

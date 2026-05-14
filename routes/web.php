@@ -8,6 +8,7 @@ use App\Http\Controllers\HospitalController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ParentZoneController;
 use App\Http\Controllers\SystemHealthController;
+use App\Http\Controllers\FeedbackController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -109,6 +110,17 @@ Route::middleware(['auth'])->group(function () {
         return view('help.index');
     })->name('help.index');
 
+    Route::prefix('feedback')->name('feedback.')->group(function () {
+        Route::get('/mine', [FeedbackController::class, 'mine'])->name('mine');
+        Route::get('/create', [FeedbackController::class, 'create'])->name('create');
+        Route::post('/', [FeedbackController::class, 'store'])->name('store');
+        Route::get('/attachments/{attachment}/download', [FeedbackController::class, 'downloadAttachment'])->name('attachments.download');
+        Route::delete('/attachments/{attachment}', [FeedbackController::class, 'destroyAttachment'])->name('attachments.destroy');
+        Route::get('/admin', [FeedbackController::class, 'adminIndex'])->name('admin.index');
+        Route::get('/admin/{ticket}/edit', [FeedbackController::class, 'adminEdit'])->name('admin.edit');
+        Route::put('/admin/{ticket}', [FeedbackController::class, 'adminUpdate'])->name('admin.update');
+        Route::get('/{ticket}', [FeedbackController::class, 'show'])->name('show');
+    });
 
     // Settings Routes
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');

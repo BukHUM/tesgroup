@@ -18,6 +18,23 @@
         </div>
     </div>
 
+    <div class="mb-8 rounded-lg border border-rose-200 bg-rose-50 p-4 sm:p-5">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+                <h3 class="text-lg font-semibold text-gray-900">แจ้งปัญหา / ขอฟีเจอร์</h3>
+                <p class="mt-1 text-sm text-gray-600">ส่งคำขอถึงทีมพัฒนา แนบสกรีนช็อตหรือ PDF ได้ ติดตามสถานะได้ที่ “คำขอของฉัน”</p>
+            </div>
+            <div class="flex flex-wrap gap-2 shrink-0">
+                <a href="{{ route('feedback.create') }}" class="inline-flex items-center justify-center rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700">
+                    <i class="fas fa-bug mr-2"></i>แจ้งใหม่
+                </a>
+                <a href="{{ route('feedback.mine') }}" class="inline-flex items-center justify-center rounded-lg border border-rose-300 bg-white px-4 py-2 text-sm font-medium text-rose-800 hover:bg-rose-100">
+                    <i class="fas fa-clipboard-list mr-2"></i>คำขอของฉัน
+                </a>
+            </div>
+        </div>
+    </div>
+
     <!-- Quick Help -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- User Guide -->

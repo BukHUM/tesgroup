@@ -262,10 +262,10 @@
                                 <span class="text-sm font-semibold text-gray-900">{{ $healthData['memory_usage']['current'] }}</span>
                             </div>
                             <div class="w-full bg-gray-200 rounded-full h-2">
-                                <div class="bg-primary-600 h-2 rounded-full transition-all duration-300" 
+                                <div id="system-health-memory-progress" class="bg-primary-600 h-2 rounded-full transition-all duration-300" 
                                      style="width: {{ $healthData['memory_usage']['percentage'] }}%"></div>
                             </div>
-                            <div class="text-xs text-gray-500 mt-1">{{ $healthData['memory_usage']['percentage'] }}% used</div>
+                            <div id="system-health-memory-pct-label" class="text-xs text-gray-500 mt-1">{{ $healthData['memory_usage']['percentage'] }}% used</div>
                         </div>
                         
                         <div class="grid grid-cols-2 gap-4">
@@ -305,10 +305,10 @@
                                 <span class="text-sm font-semibold text-gray-900">{{ $healthData['disk_space']['used'] }}</span>
                             </div>
                             <div class="w-full bg-gray-200 rounded-full h-2">
-                                <div class="bg-success-600 h-2 rounded-full transition-all duration-300" 
+                                <div id="system-health-disk-progress" class="bg-success-600 h-2 rounded-full transition-all duration-300" 
                                      style="width: {{ $healthData['disk_space']['percentage'] }}%"></div>
                             </div>
-                            <div class="text-xs text-gray-500 mt-1">{{ $healthData['disk_space']['percentage'] }}% used</div>
+                            <div id="system-health-disk-pct-label" class="text-xs text-gray-500 mt-1">{{ $healthData['disk_space']['percentage'] }}% used</div>
                         </div>
                         
                         <div class="grid grid-cols-2 gap-4">
@@ -1039,27 +1039,17 @@ function updateMetric(metricName, value) {
 }
 
 function updateProgressBar(type, percentage, value) {
-    // Find progress bars by looking for specific patterns
-    const progressBars = document.querySelectorAll('.bg-primary-600, .bg-success-600');
-    let found = false;
-    
-    progressBars.forEach(bar => {
-        if (bar.style.width !== undefined) {
-            bar.style.width = percentage + '%';
-            found = true;
-        }
-    });
-    
-    // Update percentage text
-    const percentageElements = document.querySelectorAll('.text-xs.text-gray-500');
-    percentageElements.forEach(element => {
-        if (element.textContent && element.textContent.includes('% used')) {
-            element.textContent = percentage + '% used';
-            found = true;
-        }
-    });
-    
-    if (!found) {
+    const fillId = type === 'memory' ? 'system-health-memory-progress' : 'system-health-disk-progress';
+    const labelId = type === 'memory' ? 'system-health-memory-pct-label' : 'system-health-disk-pct-label';
+    const fill = document.getElementById(fillId);
+    const label = document.getElementById(labelId);
+    if (fill) {
+        fill.style.width = percentage + '%';
+    }
+    if (label) {
+        label.textContent = percentage + '% used';
+    }
+    if (!fill && !label) {
         console.warn(`Could not find progress bar for type: ${type}`);
     }
 }

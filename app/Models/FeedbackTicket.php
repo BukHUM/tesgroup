@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
+
+class FeedbackTicket extends Model
+{
+    protected $table = 'tb_feedback_tickets';
+
+    protected $fillable = [
+        'user_id',
+        'type',
+        'subject',
+        'body',
+        'status',
+        'page_url',
+        'priority',
+        'admin_note',
+        'updated_by',
+    ];
+
+    public const TYPE_BUG = 'bug';
+
+    public const TYPE_FEATURE = 'feature';
+
+    public const STATUS_PENDING = 'pending';
+
+    public const STATUS_IN_PROGRESS = 'in_progress';
+
+    public const STATUS_CLOSED = 'closed';
+
+    protected static function booted(): void
+    {
+        static::deleting(function (FeedbackTicket $ticket) {
+            foreach ($ticket->attachments as $attachment) {
+                if ($attachment->disk && $attachment->path) {
+                    Storage::disk($attachment->disk)->delete($attachment->path);
+                }
+            }
+        });
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function updatedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(FeedbackTicketAttachment::class, 'feedback_ticket_id');
+    }
+
+    public static function statusLabel(string $status): string
+    {
+        return match ($status) {
+            self::STATUS_PENDING => 'รอดำเนินการ',
+            self::STATUS_IN_PROGRESS => 'กำลังดำเนินการ',
+            self::STATUS_CLOSED => 'ปิดแล้ว',
+            default => $status,
+        };
+    }
+
+    public static function typeLabel(string $type): string
+    {
+        return match ($type) {
+            self::TYPE_BUG => 'แจ้ง Bug',
+            self::TYPE_FEATURE => 'ขอฟีเจอร์',
+            default => $type,
+        };
+    }
+
+    public static function priorityLabel(string $priority): string
+    {
+        return match ($priority) {
+            'low' => 'ต่ำ',
+            'normal' => 'ปกติ',
+            'high' => 'สูง',
+            default => $priority,
+        };
+    }
+}

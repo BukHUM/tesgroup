@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -110,6 +111,56 @@ class User extends Authenticatable
         return $this->belongsToMany(\App\Models\Role::class, 'tb_user_roles', 'user_id', 'role_id');
     }
 
+    public function feedbackTickets()
+    {
+        return $this->hasMany(FeedbackTicket::class, 'user_id');
+    }
+
+    /**
+     * บทบาทที่ยังใช้งาน (inactive = 0) โหลดครั้งเดียวต่อ request เพื่อลด query ซ้ำ
+     *
+     * @return Collection<int, Role>
+     */
+    protected function cachedActiveRoles(): Collection
+    {
+        if (! array_key_exists('active_roles', $this->relations)) {
+            $roleTable = $this->roles()->getRelated()->getTable();
+            $this->setRelation(
+                'active_roles',
+                $this->roles()->where($roleTable.'.inactive', 0)->get()
+            );
+        }
+
+        return $this->getRelation('active_roles');
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->cachedActiveRoles()->contains('name', 'Admin');
+    }
+
+    /**
+     * สิทธิ์หน้าเว็บจาก web_permissions ของบทบาทที่ active
+     */
+    public function hasWebPermission(string $key): bool
+    {
+        foreach ($this->cachedActiveRoles() as $role) {
+            $wp = $role->web_permissions ?? [];
+            if (! empty($wp[$key])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * จัดการคำขอ feedback (รายการแอดมิน / แก้สถานะ / แนบไฟล์ / ลบไฟล์แนบของผู้อื่น)
+     */
+    public function canManageFeedbackTickets(): bool
+    {
+        return $this->isAdmin() || $this->hasWebPermission('feedback_tickets');
+    }
 
 
     /**

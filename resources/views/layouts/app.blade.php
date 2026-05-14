@@ -24,6 +24,11 @@
     
     <!-- Custom Styles -->
     <style>
+        /* ลดการเลื่อนเลย์เอาต์เมื่อแถบเลื่อนแนวตั้งโผล่ (เช่น หลังกด Refresh บนหน้า system-health) */
+        html {
+            scrollbar-gutter: stable;
+        }
+
         /* ===== SEARCH SUGGESTIONS ===== */
         .search-result-item {
             transition: all 0.2s ease-in-out;
@@ -124,6 +129,38 @@
                 justify-content: center !important;
                 padding: 0.75rem !important;
             }
+        }
+
+        /* ===== SIDEBAR NAV: ข้อความบรรทัดเดียว ไม่ตัดคำแปลก (เช่น ตรวจสอบ / ระบบ) ===== */
+        #sidebar nav a.flex.items-center {
+            min-width: 0;
+        }
+        #sidebar nav a.flex.items-center > i:first-child {
+            flex-shrink: 0;
+        }
+        #sidebar nav a.flex.items-center > .sidebar-text {
+            min-width: 0;
+            flex: 1 1 0%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #sidebar nav button.w-full.flex.items-center.justify-between {
+            min-width: 0;
+        }
+        #sidebar nav button.w-full.flex.items-center > div.flex.items-center:first-child {
+            min-width: 0;
+            flex: 1 1 0%;
+            overflow: hidden;
+        }
+        #sidebar nav button.w-full.flex.items-center > div.flex.items-center:first-child .sidebar-text {
+            display: block;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #sidebar nav button.w-full.flex.items-center > i:last-child {
+            flex-shrink: 0;
         }
 
         /* ===== SIDEBAR TEXT COLORS ===== */
@@ -295,6 +332,10 @@
                             <i class="fas fa-user mr-3 text-blue-600"></i>
                             โปรไฟล์
                         </a>
+                        <a href="{{ route('feedback.create') }}" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 {{ request()->routeIs('feedback.create') ? 'bg-rose-50' : '' }}">
+                            <i class="fas fa-bug mr-3 text-rose-600"></i>
+                            แจ้งปัญหา
+                        </a>
                         <hr class="my-1 border-gray-200">
                         <form method="POST" action="{{ route('logout') }}" class="inline">
                             @csrf
@@ -440,6 +481,29 @@
                     <i class="fas fa-heartbeat mr-3 {{ request()->routeIs('system-health.*') ? 'text-white' : 'text-red-500' }}"></i>
                     <span class="sidebar-text">ตรวจสอบระบบ</span>
                 </a>
+
+                <!-- แจ้งปัญหา / ขอฟีเจอร์ (submenu) -->
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleFeedbackMenu()" class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium {{ request()->routeIs('feedback.*') ? 'text-rose-700 bg-rose-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="แจ้งปัญหา / ขอฟีเจอร์">
+                        <div class="flex items-center">
+                            <i class="fas fa-bug mr-3 {{ request()->routeIs('feedback.*') ? 'text-rose-600' : 'text-rose-500' }}"></i>
+                            <span class="sidebar-text">แจ้งปัญหา / ขอฟีเจอร์</span>
+                        </div>
+                        <i id="feedbackMenuIcon" class="fas {{ request()->routeIs('feedback.*') ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 {{ request()->routeIs('feedback.*') ? 'text-rose-500' : 'text-gray-500' }}"></i>
+                    </button>
+                    <div id="feedbackSubmenu" class="ml-4 space-y-1 {{ request()->routeIs('feedback.*') ? '' : 'hidden' }}">
+                        <a href="{{ route('feedback.mine') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('feedback.mine') || request()->routeIs('feedback.show') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="คำขอของฉัน">
+                            <i class="fas fa-clipboard-list mr-3 {{ request()->routeIs('feedback.mine') || request()->routeIs('feedback.show') ? 'text-white' : 'text-teal-500' }}"></i>
+                            <span class="sidebar-text">คำขอของฉัน</span>
+                        </a>
+                        @if(Auth::user()->canManageFeedbackTickets())
+                        <a href="{{ route('feedback.admin.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('feedback.admin.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="จัดการคำขอ">
+                            <i class="fas fa-user-shield mr-3 {{ request()->routeIs('feedback.admin.*') ? 'text-white' : 'text-purple-500' }}"></i>
+                            <span class="sidebar-text">จัดการคำขอ</span>
+                        </a>
+                        @endif
+                    </div>
+                </div>
             </nav>
 
             <!-- Sidebar Footer -->
@@ -911,6 +975,47 @@
             icon.classList.add('fa-chevron-up');
             qrCodeMenuExpanded = true;
             localStorage.setItem('qrCodeMenuExpanded', 'true');
+        }
+
+        /* ===== FEEDBACK SUBMENU ===== */
+        let feedbackMenuExpanded = localStorage.getItem('feedbackMenuExpanded') === 'true';
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const isFeedbackPage = window.location.pathname.startsWith('/feedback');
+            if (isFeedbackPage || feedbackMenuExpanded) {
+                expandFeedbackMenu();
+            }
+        });
+
+        function toggleFeedbackMenu() {
+            const submenu = document.getElementById('feedbackSubmenu');
+            const icon = document.getElementById('feedbackMenuIcon');
+            if (!submenu || !icon) return;
+
+            if (feedbackMenuExpanded) {
+                submenu.classList.add('hidden');
+                icon.classList.remove('fa-chevron-up');
+                icon.classList.add('fa-chevron-down');
+                feedbackMenuExpanded = false;
+            } else {
+                submenu.classList.remove('hidden');
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+                feedbackMenuExpanded = true;
+            }
+            localStorage.setItem('feedbackMenuExpanded', feedbackMenuExpanded.toString());
+        }
+
+        function expandFeedbackMenu() {
+            const submenu = document.getElementById('feedbackSubmenu');
+            const icon = document.getElementById('feedbackMenuIcon');
+            if (!submenu || !icon) return;
+
+            submenu.classList.remove('hidden');
+            icon.classList.remove('fa-chevron-down');
+            icon.classList.add('fa-chevron-up');
+            feedbackMenuExpanded = true;
+            localStorage.setItem('feedbackMenuExpanded', 'true');
         }
 
         /* ===== GLOBAL SEARCH SYSTEM ===== */
