@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>เข้าสู่ระบบ - TES Group</title>
+    {{-- Root-relative URL: avoids wrong host when APP_URL does not match the site you open (e.g. tesgroup.local) --}}
+    <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" sizes="any">
+    <link rel="apple-touch-icon" href="/favicon.svg?v=2">
     
     <!-- Styles / Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
