@@ -82,12 +82,15 @@ class UserController extends Controller
             'phone' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:255',
             'password' => 'required|string|min:8|confirmed',
-            'user_level' => 'required|integer|min:0|max:3',
+            'roles' => 'required|array|min:1',
+            'roles.*' => 'exists:tb_roles,id',
+            'department_id' => 'required|string|max:5',
             'user_code' => 'nullable|string|max:20',
             'inactive' => 'boolean',
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
-            'user_level.required' => 'กรุณาเลือกตำแหน่ง/แผนก',
+            'department_id.required' => 'กรุณาเลือกตำแหน่ง/แผนก',
+            'roles.required' => 'กรุณาเลือกบทบาทอย่างน้อย 1 บทบาท',
             'password.required' => 'กรุณากรอกรหัสผ่าน',
             'password.min' => 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร',
             'password.confirmed' => 'รหัสผ่านไม่ตรงกัน',
@@ -95,7 +98,7 @@ class UserController extends Controller
 
         // Custom validation for unique uname and user_code within the same department
         $existingUser = User::where('uname', $request->uname)
-                           ->where('user_level', $request->user_level)
+                           ->where('user_level', $request->department_id)
                            ->first();
         
         if ($existingUser) {
@@ -106,7 +109,7 @@ class UserController extends Controller
 
         if ($request->user_code) {
             $existingUserCode = User::where('user_code', $request->user_code)
-                                  ->where('user_level', $request->user_level)
+                                  ->where('user_level', $request->department_id)
                                   ->first();
             
             if ($existingUserCode) {
@@ -125,13 +128,13 @@ class UserController extends Controller
                 'phone' => $request->phone,
                 'note' => $request->note,
                 'password' => Hash::make($request->password),
-                'user_level' => $request->user_level,
+                'user_level' => $request->department_id,
                 'user_code' => $request->user_code,
                 'inactive' => $request->has('inactive') ? 1 : 0,
                 'update_by' => auth()->id(),
             ]);
 
-            // User level is already set in the create array
+            $user->roles()->sync($request->roles);
 
             DB::commit();
 

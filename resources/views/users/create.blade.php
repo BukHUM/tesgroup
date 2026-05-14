@@ -148,46 +148,37 @@
                 </div>
             </div>
 
-            <!-- Role and Department Selection -->
+            <!-- Role and Department Selection (matches edit form: user_level column stores dep_id) -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Role Selection (Authorization) -->
                 <div>
-                    <label for="user_level" class="block text-sm font-medium text-gray-700 mb-3">
+                    <label for="roles" class="block text-sm font-medium text-gray-700 mb-3">
                         <i class="fas fa-user-tag mr-2 text-purple-600"></i>
-                        ระดับผู้ใช้ *
+                        บทบาท/สิทธิ์ *
                     </label>
-                    <select id="user_level" name="user_level" 
-                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('user_level') border-red-500 @enderror" required>
-                        <option value="">เลือกระดับผู้ใช้</option>
-                        <option value="3" {{ old('user_level') == 3 ? 'selected' : '' }}>
-                            ผู้ดูแลระบบ - สิทธิ์สูงสุดในการจัดการระบบ
-                        </option>
-                        <option value="2" {{ old('user_level') == 2 ? 'selected' : '' }}>
-                            ผู้จัดการ - จัดการข้อมูลและผู้ใช้
-                        </option>
-                        <option value="1" {{ old('user_level') == 1 ? 'selected' : '' }}>
-                            เจ้าหน้าที่ - บันทึกและดูข้อมูลตามหน้าที่
-                        </option>
-                        <option value="0" {{ old('user_level') == 0 ? 'selected' : '' }}>
-                            ผู้ใช้ - ดูข้อมูลได้เท่านั้น
-                        </option>
+                    <select id="roles" name="roles[]" multiple
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('roles') border-red-500 @enderror" required>
+                        @foreach(\App\Models\Role::all() as $role)
+                            <option value="{{ $role->id }}" {{ in_array($role->id, old('roles', [])) ? 'selected' : '' }}>
+                                {{ $role->name }} - {{ $role->description }}
+                            </option>
+                        @endforeach
                     </select>
-                    @error('user_level')
+                    <p class="mt-1 text-sm text-gray-500">กด Ctrl+Click เพื่อเลือกหลายบทบาท</p>
+                    @error('roles')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
 
-                <!-- Department Selection (Organization) -->
                 <div>
-                    <label for="user_level" class="block text-sm font-medium text-gray-700 mb-3">
+                    <label for="department_id" class="block text-sm font-medium text-gray-700 mb-3">
                         <i class="fas fa-building mr-2 text-blue-600"></i>
                         แผนก/ตำแหน่ง *
                     </label>
-                    <select id="user_level" name="user_level" 
-                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('user_level') border-red-500 @enderror" required>
+                    <select id="department_id" name="department_id" 
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('department_id') border-red-500 @enderror" required>
                         <option value="">เลือกแผนก/ตำแหน่ง</option>
                         @foreach($departments as $department)
-                            <option value="{{ $department->dep_id }}" {{ old('user_level') == $department->dep_id ? 'selected' : '' }}>
+                            <option value="{{ $department->dep_id }}" {{ old('department_id') == $department->dep_id ? 'selected' : '' }}>
                                 {{ $department->dep_id }} - {{ $department->dep_name }}
                                 @if($department->note)
                                     ({{ $department->note }})
@@ -195,7 +186,7 @@
                             </option>
                         @endforeach
                     </select>
-                    @error('user_level')
+                    @error('department_id')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
