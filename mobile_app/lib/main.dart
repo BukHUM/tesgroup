@@ -10,6 +10,7 @@ import 'package:flutterapp/config/api_config.dart';
 import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
+import 'package:flutterapp/utils/gps_requirement.dart';
 
 /// Releases [AppApiClient] sockets when the engine is torn down.
 class _AppApiLifecycleObserver extends WidgetsBindingObserver {
@@ -50,12 +51,42 @@ void main() {
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final ctx = _rootNavigatorKey.currentContext;
+      if (ctx != null && ctx.mounted) {
+        unawaited(GpsRequirement.ensureEnabled(ctx));
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: _rootNavigatorKey,
       title: 'WTMS',
       theme: AppTheme.light(),
       home: const Login(),

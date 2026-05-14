@@ -399,11 +399,32 @@
                     <span class="sidebar-text">ประเภทมูลฝอย</span>
                 </a>
 
-                <!-- Parent Zone Management -->
-                <a href="{{ route('parent-zones.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('parent-zones.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ภูมิภาค (สาย)">
-                    <i class="fas fa-map-marked-alt mr-3 {{ request()->routeIs('parent-zones.*') ? 'text-white' : 'text-indigo-500' }}"></i>
-                    <span class="sidebar-text">ภูมิภาค (สาย)</span>
-                </a>
+                @php
+                    $isParentZonesSection = request()->routeIs('parent-zones.regions.*')
+                        || request()->routeIs('parent-zones.routes.*')
+                        || request()->routeIs('parent-zones.show')
+                        || request()->routeIs('parent-zones.edit');
+                @endphp
+                <!-- ภูมิภาคและสายงาน (เมนูหลัก + ย่อย) -->
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleZoneMenu()" class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium {{ $isParentZonesSection ? 'text-indigo-600 bg-indigo-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ภูมิภาคและสายงาน">
+                        <div class="flex items-center">
+                            <i class="fas fa-map-marked-alt mr-3 {{ $isParentZonesSection ? 'text-indigo-600' : 'text-indigo-500' }}"></i>
+                            <span class="sidebar-text">ภูมิภาคและสายงาน</span>
+                        </div>
+                        <i id="zoneMenuIcon" class="fas {{ $isParentZonesSection ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 {{ $isParentZonesSection ? 'text-indigo-500' : 'text-gray-500' }}"></i>
+                    </button>
+                    <div id="zoneSubmenu" class="ml-4 space-y-1 {{ $isParentZonesSection ? '' : 'hidden' }}">
+                        <a href="{{ route('parent-zones.regions.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('parent-zones.regions.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="ภูมิภาค">
+                            <i class="fas fa-globe mr-3 {{ request()->routeIs('parent-zones.regions.*') ? 'text-white' : 'text-indigo-500' }}"></i>
+                            <span class="sidebar-text">ภูมิภาค</span>
+                        </a>
+                        <a href="{{ route('parent-zones.routes.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('parent-zones.routes.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="สาย">
+                            <i class="fas fa-route mr-3 {{ request()->routeIs('parent-zones.routes.*') ? 'text-white' : 'text-blue-500' }}"></i>
+                            <span class="sidebar-text">สาย</span>
+                        </a>
+                    </div>
+                </div>
 
                 <!-- QR Code Management with Submenu -->
                 <div class="space-y-1">
@@ -1018,6 +1039,47 @@
             icon.classList.add('fa-chevron-up');
             feedbackMenuExpanded = true;
             localStorage.setItem('feedbackMenuExpanded', 'true');
+        }
+
+        /* ===== ภูมิภาค / สายงาน SUBMENU ===== */
+        let zoneMenuExpanded = localStorage.getItem('zoneMenuExpanded') === 'true';
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const isZonePage = window.location.pathname.includes('/parent-zones');
+            if (isZonePage || zoneMenuExpanded) {
+                expandZoneMenu();
+            }
+        });
+
+        function toggleZoneMenu() {
+            const submenu = document.getElementById('zoneSubmenu');
+            const icon = document.getElementById('zoneMenuIcon');
+            if (!submenu || !icon) return;
+
+            if (zoneMenuExpanded) {
+                submenu.classList.add('hidden');
+                icon.classList.remove('fa-chevron-up');
+                icon.classList.add('fa-chevron-down');
+                zoneMenuExpanded = false;
+            } else {
+                submenu.classList.remove('hidden');
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+                zoneMenuExpanded = true;
+            }
+            localStorage.setItem('zoneMenuExpanded', zoneMenuExpanded.toString());
+        }
+
+        function expandZoneMenu() {
+            const submenu = document.getElementById('zoneSubmenu');
+            const icon = document.getElementById('zoneMenuIcon');
+            if (!submenu || !icon) return;
+
+            submenu.classList.remove('hidden');
+            icon.classList.remove('fa-chevron-down');
+            icon.classList.add('fa-chevron-up');
+            zoneMenuExpanded = true;
+            localStorage.setItem('zoneMenuExpanded', 'true');
         }
 
         /* ===== GLOBAL SEARCH SYSTEM ===== */

@@ -136,9 +136,9 @@
                     
                     <!-- Zone Filter -->
                     <div class="w-full sm:w-auto">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">เขตพื้นที่</label>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">ภูมิภาค</label>
                         <select name="zone" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">ทุกเขตพื้นที่</option>
+                            <option value="">ทุกภูมิภาค</option>
                             @foreach($parentZones as $zone)
                                 <option value="{{ $zone->id }}" {{ request('zone') == $zone->id ? 'selected' : '' }}>
                                     {{ $zone->parent_zone_name }}
@@ -212,7 +212,7 @@
                 <thead class="bg-gray-50">
                     <tr>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงพยาบาล</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ที่อยู่</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ภูมิภาค / สาย</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ติดต่อ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
@@ -233,7 +233,16 @@
                             </div>
                         </td>
                         <td class="px-6 py-4">
-                            <div class="text-sm text-gray-900">{{ $hospital->parentZone->parent_zone_name ?? 'ไม่ระบุเขต' }}</div>
+                            @php $pz = $hospital->parentZone; @endphp
+                            @if($pz && $pz->parent_id)
+                                <div class="text-sm text-gray-900">{{ $pz->parentZone->parent_zone_name ?? '—' }}</div>
+                                <div class="text-sm text-gray-500">สาย: {{ $pz->parent_zone_name }}</div>
+                            @elseif($pz)
+                                <div class="text-sm text-gray-900">{{ $pz->parent_zone_name }}</div>
+                                <div class="text-sm text-gray-500">ผูกที่ภูมิภาค</div>
+                            @else
+                                <div class="text-sm text-gray-500">ไม่ระบุเขต</div>
+                            @endif
                             <div class="text-sm text-gray-500">{{ $hospital->hospital_code ?? 'ไม่ระบุรหัส' }}</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">

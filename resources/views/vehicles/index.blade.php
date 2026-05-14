@@ -171,6 +171,7 @@
                 <thead class="bg-gray-50">
                     <tr>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ป้ายทะเบียน</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สายงาน</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ยี่ห้อ/รุ่นรถ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานที่จอดล่าสุด</th>
@@ -185,6 +186,22 @@
                             <div class="text-sm font-medium text-gray-900">{{ $car->car_no }}</div>
                             @if($car->note)
                                 <div class="text-sm text-gray-500">{{ $car->note }}</div>
+                            @endif
+                        </td>
+                        <td class="px-6 py-4 align-top max-w-xs">
+                            @if($car->parentZones->isEmpty())
+                                <span class="text-sm text-gray-400">—</span>
+                            @else
+                                <ul class="text-xs text-gray-700 space-y-1">
+                                    @foreach($car->parentZones as $z)
+                                    <li>
+                                        <span class="font-medium text-gray-800">{{ $z->parent_zone_name }}</span>
+                                        @if($z->parent_zone_code)
+                                            <span class="text-gray-500">({{ $z->parent_zone_code }})</span>
+                                        @endif
+                                    </li>
+                                    @endforeach
+                                </ul>
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
@@ -255,7 +272,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="7" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูลรถ
                         </td>
                     </tr>

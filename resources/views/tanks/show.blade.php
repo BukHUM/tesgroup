@@ -50,6 +50,10 @@
                     <span class="font-medium">{{ number_format($tank->capacity, 0) }}L</span>
                 </div>
                 <div class="flex justify-between">
+                    <span class="text-gray-600">น้ำหนักถัง:</span>
+                    <span class="font-medium">{{ $tank->tank_weight !== null && $tank->tank_weight !== '' ? number_format((float) $tank->tank_weight, 2).' กก.' : '—' }}</span>
+                </div>
+                <div class="flex justify-between">
                     <span class="text-gray-600">วัสดุ:</span>
                     <span class="font-medium">{{ $tank->material }}</span>
                 </div>
@@ -68,9 +72,21 @@
             </h3>
             <div class="space-y-4">
                 <div class="flex justify-between">
-                    <span class="text-gray-600">สถานที่:</span>
-                    <span class="font-medium">โรงพยาบาล</span>
+                    <span class="text-gray-600 shrink-0 mr-2">โรงพยาบาล:</span>
+                    <span class="font-medium text-right">{{ optional($tank->hospital)->hospital_name ?? '—' }}</span>
                 </div>
+                <div class="flex justify-between items-start">
+                    <span class="text-gray-600 shrink-0 mr-2">ตำแหน่งตั้งถัง:</span>
+                    <span class="font-medium text-right">{{ $tank->location_note ?: '—' }}</span>
+                </div>
+                @if($tank->latitude !== null && $tank->latitude !== '' && $tank->longitude !== null && $tank->longitude !== '')
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-600">พิกัด:</span>
+                    <a href="https://www.google.com/maps?q={{ $tank->latitude }},{{ $tank->longitude }}" target="_blank" rel="noopener" class="text-primary-600 hover:underline text-sm">
+                        {{ $tank->latitude }}, {{ $tank->longitude }}
+                    </a>
+                </div>
+                @endif
                 <div class="flex justify-between">
                     <span class="text-gray-600">หมายเหตุ:</span>
                     <span class="font-medium">{{ $tank->note ?? '-' }}</span>
@@ -110,6 +126,18 @@
             </div>
         </div>
     </div>
+
+    @if($tank->photo_path)
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">
+        <h3 class="text-lg font-semibold text-gray-900 mb-4">
+            <i class="fas fa-camera mr-2 text-blue-600"></i>
+            รูปถัง
+        </h3>
+        <div class="flex justify-center">
+            <img src="{{ asset('storage/' . $tank->photo_path) }}" alt="รูปถัง {{ $tank->tank_code }}" class="max-h-96 rounded-lg border border-gray-200 object-contain">
+        </div>
+    </div>
+    @endif
 
     <!-- Additional Information -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">

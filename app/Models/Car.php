@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 class Car extends Model
 {
     protected $table = 'tb_car';
-    
+
     protected $primaryKey = 'id';
-    
+
     protected $fillable = [
         'inactive',
         'car_no',
@@ -37,7 +37,7 @@ class Car extends Model
 
     // Performance optimizations
     protected $hidden = [
-        'buy_id', 'update_by', 'seq', 'car_approve_id', 'car_approve_act'
+        'buy_id', 'update_by', 'seq', 'car_approve_id', 'car_approve_act',
     ];
 
     // Scopes
@@ -65,9 +65,9 @@ class Car extends Model
     public function lastCheckoutTransaction()
     {
         return $this->hasOne(Transaction::class, 'car_id')
-                    ->whereNotNull('time_out')
-                    ->whereNotNull('factory_id')
-                    ->orderBy('time_out', 'desc');
+            ->whereNotNull('time_out')
+            ->whereNotNull('factory_id')
+            ->orderBy('time_out', 'desc');
     }
 
     public function lastCheckoutFactory()
@@ -80,6 +80,13 @@ class Car extends Model
             'id', // Local key on cars table
             'factory_id' // Local key on transactions table
         )->whereNotNull('tb_transaction.time_out')
-         ->orderBy('tb_transaction.time_out', 'desc');
+            ->orderBy('tb_transaction.time_out', 'desc');
+    }
+
+    /** สายงานที่รถคันนี้รับผิดชอบ (เฉพาะระดับสาย — parent_id ไม่เป็น null) */
+    public function parentZones()
+    {
+        return $this->belongsToMany(ParentZone::class, 'tb_car_parent_zone', 'car_id', 'parent_zone_id')
+            ->withTimestamps();
     }
 }

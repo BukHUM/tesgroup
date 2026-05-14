@@ -2,96 +2,367 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Models\Hospital;
 use App\Models\ParentZone;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 
 class ParentZoneController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * เดิมชี้มาที่รวมภาค+สาย — เปลี่ยนให้ไปหน้าภูมิภาคเป็นค่าเริ่มต้น
      */
     public function index()
     {
-        $parentZones = ParentZone::orderBy('parent_zone_name')->get();
-        return view('parent-zones.index', compact('parentZones'));
+        return redirect()->route('parent-zones.regions.index');
     }
 
     /**
-     * Show the form for creating a new resource.
+     * รายการภูมิภาค (ระดับภาคเท่านั้น parent_id = null)
      */
-    public function create()
+    public function regionsIndex(Request $request)
     {
-        return view('parent-zones.create');
+        $query = ParentZone::regions()
+            ->withCount([
+                'childZones as routes_count',
+                'hospitals as hospitals_count',
+            ]);
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->search);
+            $query->where(function ($q) use ($search) {
+                $q->where('parent_zone_name', 'like', "%{$search}%")
+                    ->orWhere('parent_zone_code', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                $query->where('inactive', 0);
+            } elseif ($request->status === 'inactive') {
+                $query->where('inactive', 1);
+            }
+        }
+
+        if ($request->filled('has_routes')) {
+            if ($request->has_routes === 'yes') {
+                $query->has('childZones');
+            } elseif ($request->has_routes === 'no') {
+                $query->doesntHave('childZones');
+            }
+        }
+
+        $this->applyStandardRegionOrdering($query);
+
+        $regions = $query->paginate(15)->withQueryString();
+
+        $stats = [
+            'regions' => ParentZone::regions()->count(),
+            'regions_active' => ParentZone::regions()->where('inactive', 0)->count(),
+            'routes' => ParentZone::routes()->count(),
+            'regions_with_routes' => ParentZone::regions()->has('childZones')->count(),
+        ];
+
+        return view('parent-zones.regions-index', compact('regions', 'stats'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function regionsCreate()
+    {
+        return view('parent-zones.regions-create');
+    }
+
+    public function regionsStore(Request $request)
     {
         $request->validate([
-            'parent_zone_code' => 'nullable|string|max:50|unique:tb_parent_zone,parent_zone_code',
+            'parent_zone_code' => [
+                'nullable',
+                'string',
+                'max:50',
+                Rule::unique('tb_parent_zone', 'parent_zone_code'),
+            ],
             'parent_zone_name' => 'required|string|max:255',
-            'inactive' => 'boolean'
+            'inactive' => 'boolean',
         ]);
 
         ParentZone::create([
+            'parent_id' => null,
             'parent_zone_code' => $request->parent_zone_code,
             'parent_zone_name' => $request->parent_zone_name,
-            'inactive' => $request->inactive ? 1 : 0,
-            'update_by' => auth()->id() ?? 0
+            'inactive' => $request->boolean('inactive') ? 1 : 0,
+            'update_by' => auth()->id() ?? 0,
         ]);
 
-        return redirect()->route('parent-zones.index')
-            ->with('success', 'เพิ่มภูมิภาคเรียบร้อยแล้ว');
+        return redirect()->route('parent-zones.regions.index')
+            ->with('success', 'เพิ่มข้อมูลภูมิภาคเรียบร้อยแล้ว');
     }
 
     /**
-     * Display the specified resource.
+     * รายการสายงาน (ระดับสาย อยู่ภายใต้ภาค)
      */
+    public function routesIndex(Request $request)
+    {
+        $query = ParentZone::routes()
+            ->with('parentZone')
+            ->withCount(['hospitals as hospitals_count']);
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->search);
+            $query->where(function ($q) use ($search) {
+                $q->where('parent_zone_name', 'like', "%{$search}%")
+                    ->orWhere('parent_zone_code', 'like', "%{$search}%")
+                    ->orWhereHas('parentZone', function ($p) use ($search) {
+                        $p->where('parent_zone_name', 'like', "%{$search}%")
+                            ->orWhere('parent_zone_code', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                $query->where('inactive', 0);
+            } elseif ($request->status === 'inactive') {
+                $query->where('inactive', 1);
+            }
+        }
+
+        if ($request->filled('region')) {
+            $query->where('parent_id', (int) $request->region);
+        }
+
+        $query->orderBy('parent_id')
+            ->orderBy('parent_zone_code')
+            ->orderBy('parent_zone_name');
+
+        $routes = $query->paginate(15)->withQueryString();
+
+        $orphanRoutes = collect();
+        if (! $request->filled('region')) {
+            $orphanQuery = ParentZone::whereNotNull('parent_id')
+                ->whereDoesntHave('parentZone')
+                ->orderBy('parent_zone_name');
+            if ($request->filled('search')) {
+                $search = trim((string) $request->search);
+                $orphanQuery->where(function ($q) use ($search) {
+                    $q->where('parent_zone_name', 'like', "%{$search}%")
+                        ->orWhere('parent_zone_code', 'like', "%{$search}%");
+                });
+            }
+            if ($request->filled('status')) {
+                if ($request->status === 'active') {
+                    $orphanQuery->where('inactive', 0);
+                } elseif ($request->status === 'inactive') {
+                    $orphanQuery->where('inactive', 1);
+                }
+            }
+            $orphanRoutes = $orphanQuery->withCount(['hospitals as hospitals_count'])->limit(50)->get();
+        }
+
+        $routeIds = ParentZone::routes()->pluck('id');
+        $stats = [
+            'regions' => ParentZone::regions()->count(),
+            'routes' => ParentZone::routes()->count(),
+            'routes_active' => ParentZone::routes()->where('inactive', 0)->count(),
+            'hospitals_on_routes' => $routeIds->isEmpty()
+                ? 0
+                : Hospital::whereIn('parent_zone_id', $routeIds)->count(),
+        ];
+
+        $regionOptions = $this->sortRegionsByStandardOrder(
+            ParentZone::regions()->active()->get()
+        );
+
+        return view('parent-zones.routes-index', compact('routes', 'orphanRoutes', 'stats', 'regionOptions'));
+    }
+
+    public function routesCreate()
+    {
+        $regions = $this->sortRegionsByStandardOrder(
+            ParentZone::regions()->active()->get()
+        );
+
+        return view('parent-zones.routes-create', compact('regions'));
+    }
+
+    public function routesStore(Request $request)
+    {
+        $request->validate([
+            'parent_id' => [
+                'required',
+                'integer',
+                Rule::exists('tb_parent_zone', 'id')->where(function ($q) {
+                    $q->whereNull('parent_id');
+                }),
+            ],
+            'parent_zone_code' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('tb_parent_zone', 'parent_zone_code'),
+            ],
+            'parent_zone_name' => 'required|string|max:255',
+            'inactive' => 'boolean',
+        ]);
+
+        ParentZone::create([
+            'parent_id' => (int) $request->parent_id,
+            'parent_zone_code' => $request->parent_zone_code,
+            'parent_zone_name' => $request->parent_zone_name,
+            'inactive' => $request->boolean('inactive') ? 1 : 0,
+            'update_by' => auth()->id() ?? 0,
+        ]);
+
+        return redirect()->route('parent-zones.routes.index')
+            ->with('success', 'เพิ่มข้อมูลสายงานเรียบร้อยแล้ว');
+    }
+
     public function show(ParentZone $parentZone)
     {
+        $parentZone->load([
+            'parentZone',
+            'childZones' => function ($q) {
+                $q->withCount(['hospitals', 'cars'])
+                    ->orderBy('parent_zone_code')
+                    ->orderBy('parent_zone_name');
+            },
+            'hospitals',
+            'cars' => function ($q) {
+                $q->select('tb_car.id', 'tb_car.car_no', 'tb_car.brand', 'tb_car.model', 'tb_car.inactive')
+                    ->orderBy('tb_car.car_no');
+            },
+        ]);
+
         return view('parent-zones.show', compact('parentZone'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit(ParentZone $parentZone)
     {
-        return view('parent-zones.edit', compact('parentZone'));
+        $regions = $this->sortRegionsByStandardOrder(
+            ParentZone::regions()
+                ->active()
+                ->where('id', '!=', $parentZone->id)
+                ->get()
+        );
+
+        return view('parent-zones.edit', compact('parentZone', 'regions'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, ParentZone $parentZone)
     {
         $request->validate([
-            'parent_zone_code' => 'nullable|string|max:50|unique:tb_parent_zone,parent_zone_code,' . $parentZone->id,
+            'zone_kind' => 'required|in:region,route',
+            'parent_zone_code' => [
+                Rule::requiredIf(fn () => $request->input('zone_kind') === 'route'),
+                'nullable',
+                'string',
+                'max:50',
+                Rule::unique('tb_parent_zone', 'parent_zone_code')->ignore($parentZone->id),
+            ],
             'parent_zone_name' => 'required|string|max:255',
-            'inactive' => 'boolean'
+            'parent_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('tb_parent_zone', 'id')->where(function ($q) use ($parentZone) {
+                    $q->whereNull('parent_id')->where('id', '!=', $parentZone->id);
+                }),
+            ],
+            'inactive' => 'boolean',
         ]);
+
+        $isRoute = $request->zone_kind === 'route';
+
+        if ($isRoute && empty($request->parent_id)) {
+            return back()->withInput()->withErrors(['parent_id' => 'กรุณาเลือกภูมิภาค (ภาค) สำหรับสายงาน']);
+        }
+
+        if (! $isRoute && $request->filled('parent_id')) {
+            return back()->withInput()->withErrors(['parent_id' => 'ระดับภูมิภาคไม่ต้องเลือกภาคหลัก']);
+        }
+
+        $newParentId = $isRoute ? (int) $request->parent_id : null;
+
+        if ($newParentId !== null && ParentZone::wouldAssignParentCreateCycle($parentZone, $newParentId)) {
+            return back()->withInput()->withErrors(['parent_id' => 'ไม่สามารถเลือกภาคนี้ได้ (จะทำให้เกิดวงโซ่ในลำดับชั้น)']);
+        }
+
+        if ($parentZone->isRegion() && ParentZone::where('parent_id', $parentZone->id)->exists() && $newParentId !== null) {
+            return back()->withInput()->withErrors(['zone_kind' => 'ภาคนี้มีสายงานย่อยอยู่แล้ว ไม่สามารถเปลี่ยนเป็นระดับสายได้']);
+        }
 
         $parentZone->update([
+            'parent_id' => $newParentId,
             'parent_zone_code' => $request->parent_zone_code,
             'parent_zone_name' => $request->parent_zone_name,
-            'inactive' => $request->inactive ? 1 : 0,
-            'update_by' => auth()->id() ?? 0
+            'inactive' => $request->boolean('inactive') ? 1 : 0,
+            'update_by' => auth()->id() ?? 0,
         ]);
 
-        return redirect()->route('parent-zones.index')
-            ->with('success', 'อัปเดตภูมิภาคเรียบร้อยแล้ว');
+        $list = $parentZone->isRoute()
+            ? route('parent-zones.routes.index')
+            : route('parent-zones.regions.index');
+
+        return redirect()->to($list)
+            ->with('success', 'อัปเดตข้อมูลเรียบร้อยแล้ว');
+    }
+
+    public function destroy(ParentZone $parentZone)
+    {
+        $wasRoute = $parentZone->isRoute();
+
+        if ($parentZone->childZones()->exists()) {
+            return redirect()->to(route('parent-zones.regions.index'))
+                ->with('error', 'ไม่สามารถลบได้ เนื่องจากยังมีสายงานย่อยอยู่');
+        }
+
+        if (Hospital::where('parent_zone_id', $parentZone->id)->exists()) {
+            return redirect()->to($wasRoute ? route('parent-zones.routes.index') : route('parent-zones.regions.index'))
+                ->with('error', 'ไม่สามารถลบได้ เนื่องจากมีโรงพยาบาลอ้างอิงภูมิภาค/สายนี้');
+        }
+
+        if ($parentZone->cars()->exists()) {
+            return redirect()->to($wasRoute ? route('parent-zones.routes.index') : route('parent-zones.regions.index'))
+                ->with('error', 'ไม่สามารถลบได้ เนื่องจากมีรถผูกกับสายงานนี้');
+        }
+
+        $parentZone->delete();
+
+        return redirect()->to($wasRoute ? route('parent-zones.routes.index') : route('parent-zones.regions.index'))
+            ->with('success', 'ลบข้อมูลเรียบร้อยแล้ว');
     }
 
     /**
-     * Remove the specified resource from storage.
+     * @param  Collection<int, ParentZone>  $regions
+     * @return Collection<int, ParentZone>
      */
-    public function destroy(ParentZone $parentZone)
+    protected function sortRegionsByStandardOrder(Collection $regions)
     {
-        $parentZone->delete();
-        
-        return redirect()->route('parent-zones.index')
-            ->with('success', 'ลบภูมิภาคเรียบร้อยแล้ว');
+        $order = ParentZone::STANDARD_REGION_CODES;
+
+        return $regions->sortBy(function (ParentZone $r) use ($order) {
+            $i = array_search($r->parent_zone_code, $order, true);
+
+            return $i !== false ? $i : 9999;
+        })->values();
+    }
+
+    /** เรียงภูมิภาคมาตรฐานก่อน (สำหรับ query builder) */
+    protected function applyStandardRegionOrdering(Builder $query): void
+    {
+        $codes = ParentZone::STANDARD_REGION_CODES;
+        if (count($codes) === 0) {
+            $query->orderBy('parent_zone_name');
+
+            return;
+        }
+
+        $cases = [];
+        $bindings = [];
+        foreach ($codes as $i => $code) {
+            $cases[] = 'WHEN parent_zone_code = ? THEN '.(int) $i;
+            $bindings[] = $code;
+        }
+        $sql = 'CASE '.implode(' ', $cases).' ELSE 99 END, parent_zone_name ASC';
+        $query->orderByRaw($sql, $bindings);
     }
 }

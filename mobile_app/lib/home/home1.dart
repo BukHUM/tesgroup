@@ -8,6 +8,7 @@ import 'package:flutterapp/home/testshare.dart';
 import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:flutterapp/hospitals/hospitals.page.dart';
@@ -23,7 +24,7 @@ class MyHome extends StatefulWidget {
   State<MyHome> createState() => _MyHomeState();
 }
 
-class _MyHomeState extends State<MyHome> {
+class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   static const String _appTagline = 'ระบบขนส่งมูลฝอยติดเชื้อ';
 
   /// Vertical rhythm between major blocks (time, stats, menus).
@@ -61,18 +62,35 @@ class _MyHomeState extends State<MyHome> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     checkTimeDIFF();
-    fetchGetDateTime();
-    fetchHomeCollectionStats();
     _serverClock.value = DateTime(1900, 1, 1);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      await GpsRequirement.ensureEnabled(context);
+      if (!mounted) return;
+      fetchGetDateTime();
+      fetchHomeCollectionStats();
       _scheduleLocalClockTick();
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_recheckGpsAfterResume());
+    }
+  }
+
+  Future<void> _recheckGpsAfterResume() async {
+    if (!mounted) return;
+    await GpsRequirement.ensureEnabled(context);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _localClockTimer?.cancel();
     _statsRefreshDebounce?.cancel();
     _serverClock.dispose();

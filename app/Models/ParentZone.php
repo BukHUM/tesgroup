@@ -3,12 +3,29 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ParentZone extends Model
 {
     protected $table = 'tb_parent_zone';
-    
+
+    /**
+     * รหัสภูมิภาคมาตรฐาน 7 ภูมิภาค (ลำดับแสดงผล / สรุปรายงาน)
+     */
+    public const STANDARD_REGION_CODES = [
+        'BANGKOK',
+        'CENTRAL',
+        'NORTH',
+        'EAST',
+        'WEST',
+        'SOUTH',
+        'NORTHEAST',
+    ];
+
     protected $fillable = [
+        'parent_id',
         'parent_zone_code',
         'parent_zone_name',
         'inactive',
@@ -18,11 +35,108 @@ class ParentZone extends Model
     protected $casts = [
         'inactive' => 'integer',
         'update_by' => 'integer',
+        'parent_id' => 'integer',
     ];
 
-    // Scopes
+    public function parentZone(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_id');
+    }
+
+    public function childZones(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id')->orderBy('parent_zone_code')->orderBy('parent_zone_name');
+    }
+
+    public function hospitals(): HasMany
+    {
+        return $this->hasMany(Hospital::class, 'parent_zone_id');
+    }
+
+    /** รถที่ผูกกับสายงานนี้ */
+    public function cars(): BelongsToMany
+    {
+        return $this->belongsToMany(Car::class, 'tb_car_parent_zone', 'parent_zone_id', 'car_id')
+            ->withTimestamps();
+    }
+
+    /** ระดับภาค (ไม่มี parent) */
+    public function isRegion(): bool
+    {
+        return $this->parent_id === null;
+    }
+
+    /** ระดับสายงาน (อยู่ภายใต้ภาค) */
+    public function isRoute(): bool
+    {
+        return $this->parent_id !== null;
+    }
+
     public function scopeActive($query)
     {
         return $query->where('inactive', 0);
+    }
+
+    /** เฉพาะภาค (ใช้ dropdown สำหรับสร้างสาย) */
+    public function scopeRegions($query)
+    {
+        return $query->whereNull('parent_id');
+    }
+
+    /** เฉพาะสายงาน */
+    public function scopeRoutes($query)
+    {
+        return $query->whereNotNull('parent_id');
+    }
+
+    /** กันวงโซ่: ถ้าเลือก parent ที่เป็นลูกหลานของโหนดนี้ จะทำให้เกิด cycle */
+    public static function wouldAssignParentCreateCycle(self $zone, int $newParentId): bool
+    {
+        if ((int) $newParentId === (int) $zone->id) {
+            return true;
+        }
+
+        $walker = self::query()->find($newParentId);
+        $guard = 0;
+        while ($walker && $guard < 64) {
+            if ((int) $walker->id === (int) $zone->id) {
+                return true;
+            }
+            $walker = $walker->parentZone;
+            $guard++;
+        }
+
+        return false;
+    }
+
+    /**
+     * ชื่อแสดงผลแบบมี prefix ภาค
+     */
+    public function getDisplayLabelAttribute(): string
+    {
+        if ($this->isRoute() && $this->relationLoaded('parentZone') && $this->parentZone) {
+            return $this->parentZone->parent_zone_name.' → '.$this->parent_zone_name;
+        }
+
+        return $this->parent_zone_name;
+    }
+
+    /**
+     * โรงพยาบาลทั้งหมดภายใต้ภูมิภาค: ผูกที่ภูมิภาคโดยตรง + ผูกที่สายย่อย
+     * (ต้อง eager load childZones.hospitals และ hospitals)
+     */
+    public function allHospitalsInRegionTree()
+    {
+        if (! $this->isRegion()) {
+            return collect();
+        }
+
+        $fromRoutes = $this->relationLoaded('childZones')
+            ? $this->childZones->flatMap(fn (self $z) => $z->relationLoaded('hospitals') ? $z->hospitals : collect())
+            : collect();
+
+        $direct = $this->relationLoaded('hospitals') ? $this->hospitals : collect();
+
+        return $direct->concat($fromRoutes)->unique('id')->sortBy('hospital_name')->values();
     }
 }

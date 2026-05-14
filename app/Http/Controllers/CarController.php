@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Car;
+use App\Models\Factory;
+use App\Models\ParentZone;
 use App\Support\TransactionTables;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CarController extends Controller
 {
@@ -20,12 +23,12 @@ class CarController extends Controller
         // Search functionality with optimized indexes
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('car_no', 'like', "%{$search}%")
-                  ->orWhere('brand', 'like', "%{$search}%")
-                  ->orWhere('model', 'like', "%{$search}%")
-                  ->orWhere('note', 'like', "%{$search}%")
-                  ->orWhere('qrcode', 'like', "%{$search}%");
+                    ->orWhere('brand', 'like', "%{$search}%")
+                    ->orWhere('model', 'like', "%{$search}%")
+                    ->orWhere('note', 'like', "%{$search}%")
+                    ->orWhere('qrcode', 'like', "%{$search}%");
             });
         }
 
@@ -56,6 +59,10 @@ class CarController extends Controller
 
         // Optimize query - only load essential data first with better pagination
         $cars = $query->select('id', 'car_no', 'brand', 'model', 'note', 'qrcode', 'mile_number', 'inactive', 'gen_lot')
+            ->with(['parentZones' => function ($q) {
+                $q->select('tb_parent_zone.id', 'tb_parent_zone.parent_zone_name', 'tb_parent_zone.parent_zone_code', 'tb_parent_zone.parent_id')
+                    ->orderBy('tb_parent_zone.parent_zone_name');
+            }])
             ->orderBy('car_no')
             ->paginate(15, ['*'], 'page', $request->get('page', 1));
 
@@ -63,7 +70,7 @@ class CarController extends Controller
         $carIds = $cars->pluck('id');
         $checkoutData = collect();
         $factories = collect();
-        
+
         // Only load checkout data if we have cars and need to show factory info
         if ($carIds->isNotEmpty()) {
             $tx = TransactionTables::allTransactions();
@@ -75,7 +82,7 @@ class CarController extends Controller
                 ->orderBy('time_out', 'desc')
                 ->get()
                 ->groupBy('car_id')
-                ->map(function($transactions) {
+                ->map(function ($transactions) {
                     return $transactions->first(); // Get latest transaction
                 });
 
@@ -91,19 +98,20 @@ class CarController extends Controller
         }
 
         // Attach checkout data to cars
-        $cars->getCollection()->transform(function($car) use ($checkoutData, $factories) {
+        $cars->getCollection()->transform(function ($car) use ($checkoutData, $factories) {
             $latestTransaction = $checkoutData->get($car->id);
             if ($latestTransaction) {
                 $car->lastCheckoutTransaction = (object) [
                     'factory' => $factories->get($latestTransaction->factory_id),
-                    'time_out' => $latestTransaction->time_out
+                    'time_out' => $latestTransaction->time_out,
                 ];
             }
+
             return $car;
         });
 
         // Cache stats calculation to improve performance
-        $stats = cache()->remember('vehicles_stats', 300, function() { // Cache for 5 minutes
+        $stats = cache()->remember('vehicles_stats', 300, function () { // Cache for 5 minutes
             return [
                 'total' => Car::count(),
                 'active' => Car::active()->count(),
@@ -113,8 +121,8 @@ class CarController extends Controller
         });
 
         // Cache factory list for dropdown
-        $factories = cache()->remember('factories_list', 600, function() { // Cache for 10 minutes
-            return \App\Models\Factory::select('id', 'shot_name')
+        $factories = cache()->remember('factories_list', 600, function () { // Cache for 10 minutes
+            return Factory::select('id', 'shot_name')
                 ->where('inactive', 0)
                 ->orderBy('shot_name')
                 ->get();
@@ -127,7 +135,7 @@ class CarController extends Controller
                 'current_page' => $cars->currentPage(),
                 'checkout_data_count' => $checkoutData->count(),
                 'factories_count' => $factories->count(),
-                'memory_usage' => memory_get_usage(true) / 1024 / 1024 . ' MB'
+                'memory_usage' => memory_get_usage(true) / 1024 / 1024 .' MB',
             ]);
         }
 
@@ -139,7 +147,9 @@ class CarController extends Controller
      */
     public function create()
     {
-        return view('vehicles.create');
+        $routeZones = $this->assignableRouteZones();
+
+        return view('vehicles.create', compact('routeZones'));
     }
 
     /**
@@ -155,6 +165,8 @@ class CarController extends Controller
             'qrcode' => 'nullable|string|max:50',
             'mile_number' => 'nullable|integer|min:0',
             'gen_lot' => 'nullable|string|max:50',
+            'route_zone_ids' => 'nullable|array',
+            'route_zone_ids.*' => 'integer',
         ], [
             'car_no.required' => 'กรุณากรอกป้ายทะเบียนรถ',
             'car_no.unique' => 'ป้ายทะเบียนรถนี้มีอยู่แล้ว',
@@ -168,7 +180,9 @@ class CarController extends Controller
             'gen_lot.max' => 'รุ่น/ล็อตต้องไม่เกิน 50 ตัวอักษร',
         ]);
 
-        Car::create([
+        $routeZoneIds = $this->validatedRouteZoneIds($request);
+
+        $car = Car::create([
             'car_no' => $request->car_no,
             'brand' => $request->brand,
             'model' => $request->model,
@@ -179,6 +193,8 @@ class CarController extends Controller
             'inactive' => $request->inactive ?? 0,
             'update_by' => auth()->id(),
         ]);
+
+        $car->parentZones()->sync($routeZoneIds);
 
         // Clear cache when data changes
         cache()->forget('vehicles_stats');
@@ -192,7 +208,8 @@ class CarController extends Controller
      */
     public function show(Car $car)
     {
-        $car->load(['lastCheckoutTransaction.factory']);
+        $car->load(['lastCheckoutTransaction.factory', 'parentZones.parentZone']);
+
         return view('vehicles.show', compact('car'));
     }
 
@@ -201,7 +218,10 @@ class CarController extends Controller
      */
     public function edit(Car $car)
     {
-        return view('vehicles.edit', compact('car'));
+        $car->load('parentZones');
+        $routeZones = $this->assignableRouteZones();
+
+        return view('vehicles.edit', compact('car', 'routeZones'));
     }
 
     /**
@@ -210,18 +230,20 @@ class CarController extends Controller
     public function update(Request $request, Car $car)
     {
         // Check if user is authenticated
-        if (!auth()->check()) {
+        if (! auth()->check()) {
             return redirect()->route('login')->with('error', 'กรุณาเข้าสู่ระบบใหม่');
         }
 
         $request->validate([
-            'car_no' => 'required|string|max:20|unique:tb_car,car_no,' . $car->id,
+            'car_no' => 'required|string|max:20|unique:tb_car,car_no,'.$car->id,
             'brand' => 'nullable|string|max:100',
             'model' => 'nullable|string|max:100',
             'note' => 'nullable|string|max:255',
             'qrcode' => 'nullable|string|max:50',
             'mile_number' => 'nullable|integer|min:0',
             'gen_lot' => 'nullable|string|max:50',
+            'route_zone_ids' => 'nullable|array',
+            'route_zone_ids.*' => 'integer',
         ], [
             'car_no.required' => 'กรุณากรอกป้ายทะเบียนรถ',
             'car_no.unique' => 'ป้ายทะเบียนรถนี้มีอยู่แล้ว',
@@ -236,6 +258,8 @@ class CarController extends Controller
         ]);
 
         try {
+            $routeZoneIds = $this->validatedRouteZoneIds($request);
+
             $car->update([
                 'car_no' => $request->car_no,
                 'brand' => $request->brand,
@@ -248,6 +272,8 @@ class CarController extends Controller
                 'update_by' => auth()->id(),
             ]);
 
+            $car->parentZones()->sync($routeZoneIds);
+
             // Clear cache when data changes
             cache()->forget('vehicles_stats');
 
@@ -256,7 +282,7 @@ class CarController extends Controller
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: ' . $e->getMessage());
+                ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: '.$e->getMessage());
         }
     }
 
@@ -274,12 +300,12 @@ class CarController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'ลบข้อมูลรถเรียบร้อยแล้ว'
+                'message' => 'ลบข้อมูลรถเรียบร้อยแล้ว',
             ]);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'เกิดข้อผิดพลาดในการลบข้อมูล: ' . $e->getMessage()
+                'message' => 'เกิดข้อผิดพลาดในการลบข้อมูล: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -298,11 +324,11 @@ class CarController extends Controller
         cache()->forget('vehicles_stats');
 
         $status = $car->inactive ? 'ระงับ' : 'เปิดใช้งาน';
-        
+
         return response()->json([
             'success' => true,
             'message' => "{$status}รถเรียบร้อยแล้ว",
-            'status' => $car->inactive ? 'inactive' : 'active'
+            'status' => $car->inactive ? 'inactive' : 'active',
         ]);
     }
 
@@ -312,32 +338,73 @@ class CarController extends Controller
     public function search(Request $request)
     {
         $query = $request->get('q', '');
-        
+
         if (strlen($query) < 2) {
             return response()->json([]);
         }
 
         $cars = Car::where('inactive', 0)
-            ->where(function($q) use ($query) {
+            ->where(function ($q) use ($query) {
                 $q->where('car_no', 'like', "%{$query}%")
-                  ->orWhere('brand', 'like', "%{$query}%")
-                  ->orWhere('model', 'like', "%{$query}%")
-                  ->orWhere('note', 'like', "%{$query}%");
+                    ->orWhere('brand', 'like', "%{$query}%")
+                    ->orWhere('model', 'like', "%{$query}%")
+                    ->orWhere('note', 'like', "%{$query}%");
             })
             ->limit(10)
             ->get();
 
-        $suggestions = $cars->map(function($car) {
+        $suggestions = $cars->map(function ($car) {
             return [
                 'name' => $car->car_no,
                 'brand' => $car->brand,
                 'model' => $car->model,
                 'note' => $car->note,
                 'status' => $car->inactive ? 'ระงับ' : 'ใช้งาน',
-                'url' => route('vehicles.show', $car->id)
+                'url' => route('vehicles.show', $car->id),
             ];
         });
 
         return response()->json($suggestions);
+    }
+
+    /** สายงานที่ใช้ผูกกับรถ (ระดับสาย + ใช้งาน) */
+    protected function assignableRouteZones()
+    {
+        return ParentZone::query()
+            ->routes()
+            ->active()
+            ->with('parentZone')
+            ->orderBy('parent_zone_name')
+            ->get();
+    }
+
+    /**
+     * @return array<int>
+     */
+    protected function validatedRouteZoneIds(Request $request): array
+    {
+        $raw = $request->input('route_zone_ids', []);
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $ids = collect($raw)->filter(fn ($v) => $v !== null && $v !== '')->map(fn ($v) => (int) $v)->unique()->values();
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        $validIds = ParentZone::query()
+            ->whereIn('id', $ids)
+            ->whereNotNull('parent_id')
+            ->where('inactive', 0)
+            ->pluck('id');
+
+        if ($validIds->count() !== $ids->count()) {
+            throw ValidationException::withMessages([
+                'route_zone_ids' => 'มีรายการสายงานที่ไม่ถูกต้องหรือไม่ใช่ระดับสายที่ใช้งาน',
+            ]);
+        }
+
+        return $validIds->all();
     }
 }

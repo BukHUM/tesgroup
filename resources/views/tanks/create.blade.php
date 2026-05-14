@@ -12,7 +12,7 @@
 
     <!-- Form -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <form action="{{ route('tanks.store') }}" method="POST" class="space-y-6">
+        <form action="{{ route('tanks.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             
             <!-- Basic Information -->
@@ -111,6 +111,93 @@
                         <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
                     @enderror
                 </div>
+            </div>
+
+            <!-- Weight, hospital, location, photo -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="tank_weight" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-weight-hanging mr-2 text-blue-600"></i>
+                        น้ำหนักถัง (กก.)
+                    </label>
+                    <input type="number" id="tank_weight" name="tank_weight" min="0" step="0.01"
+                           value="{{ old('tank_weight') }}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('tank_weight') border-red-500 @enderror"
+                           placeholder="เช่น 12.5">
+                    @error('tank_weight')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div>
+                    <label for="hospital_id" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-hospital mr-2 text-blue-600"></i>
+                        โรงพยาบาล / สถานที่ตั้งถัง
+                    </label>
+                    <select id="hospital_id" name="hospital_id"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('hospital_id') border-red-500 @enderror">
+                        <option value="">— ไม่ระบุ —</option>
+                        @foreach($hospitals as $h)
+                            <option value="{{ $h->id }}" {{ (string) old('hospital_id') === (string) $h->id ? 'selected' : '' }}>{{ $h->hospital_name }}</option>
+                        @endforeach
+                    </select>
+                    @error('hospital_id')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="md:col-span-2">
+                    <label for="location_note" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-map-pin mr-2 text-blue-600"></i>
+                        ตำแหน่ง / พื้นที่ตั้งถัง
+                    </label>
+                    <textarea id="location_note" name="location_note" rows="2"
+                              class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('location_note') border-red-500 @enderror"
+                              placeholder="อาคาร ชั้น จุดตั้งถัง ฯลฯ">{{ old('location_note') }}</textarea>
+                    @error('location_note')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="latitude" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-globe mr-2 text-blue-600"></i>
+                        ละติจูด
+                    </label>
+                    <input type="text" inputmode="decimal" id="latitude" name="latitude" value="{{ old('latitude') }}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('latitude') border-red-500 @enderror"
+                           placeholder="เช่น 13.7563">
+                    @error('latitude')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div>
+                    <label for="longitude" class="block text-sm font-semibold text-gray-700 mb-3">
+                        <i class="fas fa-globe mr-2 text-blue-600"></i>
+                        ลองติจูด
+                    </label>
+                    <input type="text" inputmode="decimal" id="longitude" name="longitude" value="{{ old('longitude') }}"
+                           class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('longitude') border-red-500 @enderror"
+                           placeholder="เช่น 100.5018">
+                    @error('longitude')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+            </div>
+
+            <div>
+                <label for="photo" class="block text-sm font-semibold text-gray-700 mb-3">
+                    <i class="fas fa-camera mr-2 text-blue-600"></i>
+                    รูปถัง (JPEG, PNG, WebP ไม่เกิน 4MB)
+                </label>
+                <input type="file" id="photo" name="photo" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                       class="w-full px-4 py-2 border border-gray-300 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 @error('photo') border-red-500 @enderror">
+                @error('photo')
+                    <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                @enderror
             </div>
 
             <!-- Status and Notes -->

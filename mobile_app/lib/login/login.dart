@@ -6,6 +6,7 @@ import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/home/home1.dart';
 import 'package:flutterapp/manual/manual.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -44,9 +45,11 @@ class _LoginState extends State<Login> {
   }
 
   void checkToken() {
-    Services().getGlobalVariable(Services().keyToken).then((value) {
+    Services().getGlobalVariable(Services().keyToken).then((value) async {
       if (!mounted) return;
       if (value.trim() == '') return;
+      if (!await GpsRequirement.ensureEnabled(context)) return;
+      if (!mounted) return;
 
       Services().accessAuthToken(context).then((res) {
         if (!mounted) return;
@@ -72,18 +75,19 @@ class _LoginState extends State<Login> {
                   Services()
                       .setGlobalVariable(Services().keyUserProfile, res.toString())
                       .then((_) {
-                    sendEnterDataManual().then((_) {
-                      Future.delayed(const Duration(milliseconds: 250), () {
-                        if (!mounted) return;
-                        final route = MaterialPageRoute(
-                          builder: (BuildContext context) =>
-                              MyHome(userinfo: userinfo),
-                        );
-                        Navigator.of(context).pushAndRemoveUntil(
-                          route,
-                          (Route<dynamic> route) => false,
-                        );
-                      });
+                    sendEnterDataManual().then((_) async {
+                      await Future<void>.delayed(const Duration(milliseconds: 250));
+                      if (!mounted) return;
+                      if (!await GpsRequirement.ensureEnabled(context)) return;
+                      if (!mounted) return;
+                      final route = MaterialPageRoute(
+                        builder: (BuildContext context) =>
+                            MyHome(userinfo: userinfo),
+                      );
+                      Navigator.of(context).pushAndRemoveUntil(
+                        route,
+                        (Route<dynamic> route) => false,
+                      );
                     });
                   });
                 });
@@ -98,6 +102,8 @@ class _LoginState extends State<Login> {
   Future<void> _submitLogin() async {
     setState(() => _loginAlert = '');
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!await GpsRequirement.ensureEnabled(context)) return;
+    if (!mounted) return;
 
     final sv1 = Services();
     sv1.showLoading = false;
@@ -223,19 +229,19 @@ class _LoginState extends State<Login> {
 
     final userinfo = users[0];
 
-    Future.delayed(const Duration(milliseconds: 100), () {
-      if (!mounted) return;
-      sendEnterDataManual().then((_) {
-        if (!mounted) return;
-        final route = MaterialPageRoute(
-          builder: (BuildContext context) => MyHome(userinfo: userinfo),
-        );
-        Navigator.of(context).pushAndRemoveUntil(
-          route,
-          (Route<dynamic> route) => false,
-        );
-      });
-    });
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    if (!mounted) return false;
+    if (!await GpsRequirement.ensureEnabled(context)) return false;
+
+    await sendEnterDataManual();
+    if (!mounted) return false;
+    final route = MaterialPageRoute(
+      builder: (BuildContext context) => MyHome(userinfo: userinfo),
+    );
+    Navigator.of(context).pushAndRemoveUntil(
+      route,
+      (Route<dynamic> route) => false,
+    );
     return true;
   }
 

@@ -1,14 +1,28 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\CarController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FactoryController;
+use App\Http\Controllers\FeedbackController;
+use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\HospitalController;
+use App\Http\Controllers\InverterController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ParentZoneController;
+use App\Http\Controllers\PrinterController;
+use App\Http\Controllers\QrCodeController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ScaleController;
+use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SystemHealthController;
-use App\Http\Controllers\FeedbackController;
+use App\Http\Controllers\TankController;
+use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\WasteTypeController;
+use App\Models\Notification;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
@@ -22,88 +36,96 @@ Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 // AJAX search routes (outside auth middleware for better performance)
 Route::get('/hospitals/search', [HospitalController::class, 'search'])->name('hospitals.search');
 Route::get('/factories/search', [FactoryController::class, 'search'])->name('factories.search');
-Route::get('/waste-types/search', [\App\Http\Controllers\WasteTypeController::class, 'search'])->name('waste-types.search');
-Route::get('/users/search', [\App\Http\Controllers\UserController::class, 'search'])->name('users.search');
-Route::get('/suppliers/search', [\App\Http\Controllers\SupplierController::class, 'search'])->name('suppliers.search');
-Route::get('/vehicles/search', [\App\Http\Controllers\CarController::class, 'search'])->name('vehicles.search');
-Route::get('/transactions/search', [\App\Http\Controllers\TransactionController::class, 'search'])->name('transactions.search');
+Route::get('/waste-types/search', [WasteTypeController::class, 'search'])->name('waste-types.search');
+Route::get('/users/search', [UserController::class, 'search'])->name('users.search');
+Route::get('/suppliers/search', [SupplierController::class, 'search'])->name('suppliers.search');
+Route::get('/vehicles/search', [CarController::class, 'search'])->name('vehicles.search');
+Route::get('/transactions/search', [TransactionController::class, 'search'])->name('transactions.search');
 
 // Global search route
-Route::get('/api/global-search', [\App\Http\Controllers\GlobalSearchController::class, 'search'])->name('api.global-search');
+Route::get('/api/global-search', [GlobalSearchController::class, 'search'])->name('api.global-search');
 
 // Protected Routes (require authentication)
 Route::middleware(['auth'])->group(function () {
     // Dashboard Route
-    Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
-    Route::post('/dashboard/clear-cache', [\App\Http\Controllers\DashboardController::class, 'clearCache'])->name('dashboard.clear-cache');
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::post('/dashboard/clear-cache', [DashboardController::class, 'clearCache'])->name('dashboard.clear-cache');
 
     // User Management Routes
-    Route::resource('users', \App\Http\Controllers\UserController::class);
-    Route::post('/users/{user}/toggle-status', [\App\Http\Controllers\UserController::class, 'toggleStatus'])->name('users.toggle-status');
+    Route::resource('users', UserController::class);
+    Route::post('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
 
     // Supplier Routes
-    Route::resource('suppliers', \App\Http\Controllers\SupplierController::class);
-    Route::post('/suppliers/{supplier}/toggle-status', [\App\Http\Controllers\SupplierController::class, 'toggleStatus'])->name('suppliers.toggle-status');
+    Route::resource('suppliers', SupplierController::class);
+    Route::post('/suppliers/{supplier}/toggle-status', [SupplierController::class, 'toggleStatus'])->name('suppliers.toggle-status');
 
     // Hospital Routes
+    Route::get('hospitals/{hospital}/contract-document', [HospitalController::class, 'downloadContractDocument'])->name('hospitals.contract-document');
     Route::resource('hospitals', HospitalController::class);
 
     // Factory Routes
     Route::resource('factories', FactoryController::class);
 
     // Waste Types Routes
-    Route::resource('waste-types', \App\Http\Controllers\WasteTypeController::class);
+    Route::resource('waste-types', WasteTypeController::class);
 
     // Transaction Routes
-    Route::resource('transactions', \App\Http\Controllers\TransactionController::class);
-    Route::post('/transactions/{transaction}/request-edit', [\App\Http\Controllers\TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
-    Route::post('/transactions/{transaction}/approve-edit', [\App\Http\Controllers\TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');
-    Route::post('/transactions/{transaction}/complete-edit', [\App\Http\Controllers\TransactionController::class, 'completeEdit'])->name('transactions.complete-edit');
-    Route::post('/transactions/{transaction}/details', [\App\Http\Controllers\TransactionController::class, 'addDetail'])->name('transactions.add-detail');
-    Route::put('/transactions/{transaction}/details/{detail}', [\App\Http\Controllers\TransactionController::class, 'updateDetail'])->name('transactions.update-detail');
-    Route::delete('/transactions/{transaction}/details/{detail}', [\App\Http\Controllers\TransactionController::class, 'deleteDetail'])->name('transactions.delete-detail');
-    Route::post('/transactions/{transaction}/signatures', [\App\Http\Controllers\TransactionController::class, 'addSignature'])->name('transactions.add-signature');
+    Route::resource('transactions', TransactionController::class);
+    Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
+    Route::post('/transactions/{transaction}/approve-edit', [TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');
+    Route::post('/transactions/{transaction}/complete-edit', [TransactionController::class, 'completeEdit'])->name('transactions.complete-edit');
+    Route::post('/transactions/{transaction}/details', [TransactionController::class, 'addDetail'])->name('transactions.add-detail');
+    Route::put('/transactions/{transaction}/details/{detail}', [TransactionController::class, 'updateDetail'])->name('transactions.update-detail');
+    Route::delete('/transactions/{transaction}/details/{detail}', [TransactionController::class, 'deleteDetail'])->name('transactions.delete-detail');
+    Route::post('/transactions/{transaction}/signatures', [TransactionController::class, 'addSignature'])->name('transactions.add-signature');
 
     // Vehicle Routes
-    Route::resource('vehicles', \App\Http\Controllers\CarController::class)->parameters(['vehicles' => 'car']);
-    Route::post('/vehicles/{car}/toggle-status', [\App\Http\Controllers\CarController::class, 'toggleStatus'])->name('vehicles.toggle-status');
-    
+    Route::resource('vehicles', CarController::class)->parameters(['vehicles' => 'car']);
+    Route::post('/vehicles/{car}/toggle-status', [CarController::class, 'toggleStatus'])->name('vehicles.toggle-status');
+
     // Explicit DELETE route for debugging
-    Route::delete('/vehicles/{id}', [\App\Http\Controllers\CarController::class, 'destroy'])->name('vehicles.destroy.explicit');
+    Route::delete('/vehicles/{id}', [CarController::class, 'destroy'])->name('vehicles.destroy.explicit');
 
     // Tank Routes
-    Route::resource('tanks', \App\Http\Controllers\TankController::class);
-    Route::post('/tanks/{tank}/generate-qr', [\App\Http\Controllers\TankController::class, 'generateQR'])->name('tanks.generate-qr');
-    Route::post('/tanks/{tank}/print-qr', [\App\Http\Controllers\TankController::class, 'printQR'])->name('tanks.print-qr');
+    Route::resource('tanks', TankController::class);
+    Route::post('/tanks/{tank}/generate-qr', [TankController::class, 'generateQR'])->name('tanks.generate-qr');
+    Route::post('/tanks/{tank}/print-qr', [TankController::class, 'printQR'])->name('tanks.print-qr');
 
     // Printer Routes
-    Route::resource('printers', \App\Http\Controllers\PrinterController::class);
-    Route::post('/printers/{printer}/generate-qr', [\App\Http\Controllers\PrinterController::class, 'generateQR'])->name('printers.generate-qr');
-    Route::post('/printers/{printer}/print-qr', [\App\Http\Controllers\PrinterController::class, 'printQR'])->name('printers.print-qr');
+    Route::resource('printers', PrinterController::class);
+    Route::post('/printers/{printer}/generate-qr', [PrinterController::class, 'generateQR'])->name('printers.generate-qr');
+    Route::post('/printers/{printer}/print-qr', [PrinterController::class, 'printQR'])->name('printers.print-qr');
 
     // Scale Routes
-    Route::resource('scales', \App\Http\Controllers\ScaleController::class);
-    Route::post('/scales/{scale}/generate-qr', [\App\Http\Controllers\ScaleController::class, 'generateQR'])->name('scales.generate-qr');
-    Route::post('/scales/{scale}/print-qr', [\App\Http\Controllers\ScaleController::class, 'printQR'])->name('scales.print-qr');
+    Route::resource('scales', ScaleController::class);
+    Route::post('/scales/{scale}/generate-qr', [ScaleController::class, 'generateQR'])->name('scales.generate-qr');
+    Route::post('/scales/{scale}/print-qr', [ScaleController::class, 'printQR'])->name('scales.print-qr');
 
     // Inverter Routes
-    Route::resource('inverters', \App\Http\Controllers\InverterController::class);
-    Route::post('/inverters/{inverter}/generate-qr', [\App\Http\Controllers\InverterController::class, 'generateQR'])->name('inverters.generate-qr');
-    Route::post('/inverters/{inverter}/print-qr', [\App\Http\Controllers\InverterController::class, 'printQR'])->name('inverters.print-qr');
+    Route::resource('inverters', InverterController::class);
+    Route::post('/inverters/{inverter}/generate-qr', [InverterController::class, 'generateQR'])->name('inverters.generate-qr');
+    Route::post('/inverters/{inverter}/print-qr', [InverterController::class, 'printQR'])->name('inverters.print-qr');
 
-    // Parent Zone Routes
-    Route::resource('parent-zones', ParentZoneController::class);
+    // Parent Zone: แยกภูมิภาค (ระดับภาค) / สายงาน (ระดับสาย) — ลงทะเบียนก่อน resource เพื่อไม่ชนกับ {parent_zone}
+    Route::get('parent-zones', [ParentZoneController::class, 'index'])->name('parent-zones.index');
+    Route::get('parent-zones/regions', [ParentZoneController::class, 'regionsIndex'])->name('parent-zones.regions.index');
+    Route::get('parent-zones/regions/create', [ParentZoneController::class, 'regionsCreate'])->name('parent-zones.regions.create');
+    Route::post('parent-zones/regions', [ParentZoneController::class, 'regionsStore'])->name('parent-zones.regions.store');
+    Route::get('parent-zones/routes', [ParentZoneController::class, 'routesIndex'])->name('parent-zones.routes.index');
+    Route::get('parent-zones/routes/create', [ParentZoneController::class, 'routesCreate'])->name('parent-zones.routes.create');
+    Route::post('parent-zones/routes', [ParentZoneController::class, 'routesStore'])->name('parent-zones.routes.store');
+    Route::resource('parent-zones', ParentZoneController::class)->only(['show', 'edit', 'update', 'destroy']);
 
     // QR Codes Routes
-    Route::resource('qr-codes', \App\Http\Controllers\QrCodeController::class);
+    Route::resource('qr-codes', QrCodeController::class);
 
     // Reports Routes
-    Route::get('/reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports.index');
-    Route::get('/reports/daily', [\App\Http\Controllers\ReportController::class, 'dailyReport'])->name('reports.daily');
-    Route::get('/reports/monthly', [\App\Http\Controllers\ReportController::class, 'monthlyReport'])->name('reports.monthly');
-    Route::get('/reports/waste-type', [\App\Http\Controllers\ReportController::class, 'wasteTypeReport'])->name('reports.waste-type');
-    Route::get('/reports/performance', [\App\Http\Controllers\ReportController::class, 'performanceReport'])->name('reports.performance');
-    Route::get('/reports/export', [\App\Http\Controllers\ReportController::class, 'exportReport'])->name('reports.export');
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/daily', [ReportController::class, 'dailyReport'])->name('reports.daily');
+    Route::get('/reports/monthly', [ReportController::class, 'monthlyReport'])->name('reports.monthly');
+    Route::get('/reports/waste-type', [ReportController::class, 'wasteTypeReport'])->name('reports.waste-type');
+    Route::get('/reports/performance', [ReportController::class, 'performanceReport'])->name('reports.performance');
+    Route::get('/reports/export', [ReportController::class, 'exportReport'])->name('reports.export');
 
     // Help Route
     Route::get('/help', function () {
@@ -139,55 +161,54 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/settings/maintenance/archive-transactions', [SettingsController::class, 'archiveTransactions'])->name('settings.maintenance.archive-transactions');
     Route::post('/settings/maintenance/archive-transactions/start', [SettingsController::class, 'archiveTransactionsStart'])->name('settings.maintenance.archive-transactions-start');
     Route::post('/settings/maintenance/archive-transactions/step', [SettingsController::class, 'archiveTransactionsStep'])->name('settings.maintenance.archive-transactions-step');
-    
-    
+
     // Backup Management Routes
     Route::get('/settings/backup', [SettingsController::class, 'backup'])->name('settings.backup');
     Route::post('/settings/backup/create', [SettingsController::class, 'createBackup'])->name('settings.backup.create');
     Route::get('/settings/backup/download/{filename}', [SettingsController::class, 'downloadBackup'])->name('settings.backup.download');
     Route::delete('/settings/backup/{filename}', [SettingsController::class, 'deleteBackup'])->name('settings.backup.delete');
-    
+
     // Audit Log Routes
     Route::get('/settings/audit-log', [SettingsController::class, 'auditLog'])->name('settings.audit-log');
-    
+
     // System Information Routes
     Route::get('/settings/system-info', [SettingsController::class, 'systemInfo'])->name('settings.system-info');
-    
+
     // System Health Monitoring Routes
     Route::get('/system-health', [SystemHealthController::class, 'index'])->name('system-health.index');
     Route::get('/api/system-health/data', [SystemHealthController::class, 'getHealthData'])->name('system-health.data');
     Route::get('/api/system-health/slow-queries', [SystemHealthController::class, 'getSlowQueries'])->name('system-health.slow-queries');
     Route::get('/api/system-health/performance-chart', [SystemHealthController::class, 'getPerformanceChart'])->name('system-health.performance-chart');
     Route::get('/api/system-health/database-performance', [SystemHealthController::class, 'getDatabasePerformance'])->name('system-health.database-performance');
-    
+
     // Notification Routes
     Route::get('/api/notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
     Route::get('/api/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('api.notifications.unread-count');
     Route::post('/api/notifications/{id}/mark-read', [NotificationController::class, 'markAsRead'])->name('api.notifications.mark-read');
     Route::post('/api/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('api.notifications.mark-all-read');
     Route::delete('/api/notifications/{id}', [NotificationController::class, 'destroy'])->name('api.notifications.destroy');
-    
+
     // Test route for notifications
     Route::get('/test-notification', function () {
-        if (!Auth::check()) {
+        if (! Auth::check()) {
             return response()->json(['error' => 'Not authenticated'], 401);
         }
-        
+
         $user = Auth::user();
-        
-        $notifications = \App\Models\Notification::forUser($user->id)
+
+        $notifications = Notification::forUser($user->id)
             ->orderBy('created_at', 'desc')
             ->limit(10)
             ->get();
-        
-        $unreadCount = \App\Models\Notification::forUser($user->id)->unread()->count();
-        
+
+        $unreadCount = Notification::forUser($user->id)->unread()->count();
+
         return response()->json([
             'user_id' => $user->id,
             'user_name' => $user->name,
             'notifications' => $notifications,
             'unread_count' => $unreadCount,
-            'total_notifications' => $notifications->count()
+            'total_notifications' => $notifications->count(),
         ]);
     });
 });

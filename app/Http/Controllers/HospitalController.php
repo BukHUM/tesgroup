@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Hospital;
 use App\Models\ParentZone;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class HospitalController extends Controller
 {
@@ -14,17 +18,17 @@ class HospitalController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Hospital::with('parentZone');
+        $query = Hospital::with(['parentZone.parentZone']);
 
         // Search functionality
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('hospital_name', 'like', "%{$search}%")
-                  ->orWhere('hospital_code', 'like', "%{$search}%")
-                  ->orWhere('tel', 'like', "%{$search}%")
-                  ->orWhere('email011', 'like', "%{$search}%")
-                  ->orWhere('hospital_type', 'like', "%{$search}%");
+                    ->orWhere('hospital_code', 'like', "%{$search}%")
+                    ->orWhere('tel', 'like', "%{$search}%")
+                    ->orWhere('email011', 'like', "%{$search}%")
+                    ->orWhere('hospital_type', 'like', "%{$search}%");
             });
         }
 
@@ -36,16 +40,22 @@ class HospitalController extends Controller
                 $query->where('inactive', 1);
             } elseif ($request->status === 'new') {
                 $query->where('inactive', 0)
-                      ->where('created_at', '>=', now()->subMonth());
+                    ->where('created_at', '>=', now()->subMonth());
             }
         } else {
             // Default: show only active hospitals
             $query->where('inactive', 0);
         }
 
-        // Filter by parent zone
+        // Filter by region (ภูมิภาค): รพ. ผูกที่ภาคโดยตรง หรือผูกสายภายใต้ภาคนั้น
         if ($request->filled('zone')) {
-            $query->where('parent_zone_id', $request->zone);
+            $zoneId = (int) $request->zone;
+            $query->where(function ($q) use ($zoneId) {
+                $q->where('parent_zone_id', $zoneId)
+                    ->orWhereHas('parentZone', function ($p) use ($zoneId) {
+                        $p->where('parent_id', $zoneId);
+                    });
+            });
         }
 
         // Filter by hospital type
@@ -63,8 +73,8 @@ class HospitalController extends Controller
             'suspended' => Hospital::where('inactive', 1)->count(),
         ];
 
-        // Get filter options
-        $parentZones = ParentZone::where('inactive', 0)->orderBy('parent_zone_name', 'asc')->get();
+        $parentZones = $this->orderedActiveRegions();
+
         $hospitalTypes = Hospital::select('hospital_type')
             ->whereNotNull('hospital_type')
             ->where('hospital_type', '!=', '')
@@ -81,24 +91,34 @@ class HospitalController extends Controller
     public function search(Request $request)
     {
         $query = $request->get('q', '');
-        
+
         if (strlen($query) < 2) {
             return response()->json([]);
         }
 
         try {
-            $hospitals = Hospital::with('parentZone')
+            $hospitals = Hospital::with(['parentZone.parentZone'])
                 ->where('inactive', 0)
-                ->where(function($q) use ($query) {
+                ->where(function ($q) use ($query) {
                     $q->where('hospital_name', 'like', "%{$query}%")
-                      ->orWhere('hospital_code', 'like', "%{$query}%")
-                      ->orWhere('tel', 'like', "%{$query}%")
-                      ->orWhere('email011', 'like', "%{$query}%")
-                      ->orWhere('hospital_type', 'like', "%{$query}%");
+                        ->orWhere('hospital_code', 'like', "%{$query}%")
+                        ->orWhere('tel', 'like', "%{$query}%")
+                        ->orWhere('email011', 'like', "%{$query}%")
+                        ->orWhere('hospital_type', 'like', "%{$query}%");
                 })
                 ->limit(10)
                 ->get()
-                ->map(function($hospital) {
+                ->map(function (Hospital $hospital) {
+                    $pz = $hospital->parentZone;
+                    $zone = 'ไม่ระบุเขต';
+                    if ($pz) {
+                        if ($pz->parent_id && $pz->relationLoaded('parentZone') && $pz->parentZone) {
+                            $zone = $pz->parentZone->parent_zone_name.' / '.$pz->parent_zone_name;
+                        } else {
+                            $zone = $pz->parent_zone_name;
+                        }
+                    }
+
                     return [
                         'id' => $hospital->id,
                         'name' => $hospital->hospital_name,
@@ -106,14 +126,15 @@ class HospitalController extends Controller
                         'tel' => $hospital->tel,
                         'email' => $hospital->email011,
                         'type' => $hospital->hospital_type,
-                        'zone' => $hospital->parentZone->parent_zone_name ?? 'ไม่ระบุเขต',
-                        'url' => route('hospitals.show', $hospital->id)
+                        'zone' => $zone,
+                        'url' => route('hospitals.show', $hospital->id),
                     ];
                 });
 
             return response()->json($hospitals);
         } catch (\Exception $e) {
-            \Log::error('Hospital search error: ' . $e->getMessage());
+            \Log::error('Hospital search error: '.$e->getMessage());
+
             return response()->json([]);
         }
     }
@@ -123,8 +144,10 @@ class HospitalController extends Controller
      */
     public function create()
     {
-        $parentZones = ParentZone::where('inactive', 0)->orderBy('parent_zone_name', 'asc')->get();
-        return view('hospitals.create', compact('parentZones'));
+        $regions = $this->orderedActiveRegions();
+        $routesByRegionId = $this->routesByRegionIdPayload();
+
+        return view('hospitals.create', compact('regions', 'routesByRegionId'));
     }
 
     /**
@@ -136,11 +159,16 @@ class HospitalController extends Controller
             'hospital_name' => 'required|string|max:255',
             'tel' => 'required|string|max:100',
             'email011' => 'required|email|max:255',
-            'parent_zone_id' => 'required|exists:tb_parent_zone,id',
+            'region_id' => ['required', 'integer', Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->whereNull('parent_id')->where('inactive', 0))],
+            'route_id' => ['nullable', 'integer', 'exists:tb_parent_zone,id'],
             'hospital_type' => 'required|string|max:50',
+            'collection_schedule_note' => ['nullable', 'string', 'max:2000'],
+            'contract_document' => ['nullable', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'],
         ]);
 
         try {
+            $parentZoneId = $this->validateAndResolveParentZoneId($request);
+
             DB::beginTransaction();
 
             $hospital = Hospital::create([
@@ -162,21 +190,27 @@ class HospitalController extends Controller
                 'time_in' => $request->time_in,
                 'time_out' => $request->time_out,
                 'note' => $request->note,
-                'parent_zone_id' => $request->parent_zone_id,
+                'collection_schedule_note' => $request->collection_schedule_note,
+                'parent_zone_id' => $parentZoneId,
                 'inactive' => 0,
                 'created_by' => auth()->id(),
                 'updated_by' => auth()->id(),
             ]);
+
+            $this->storeContractDocumentIfUploaded($request, $hospital);
 
             DB::commit();
 
             return redirect()->route('hospitals.index')
                 ->with('success', 'เพิ่มโรงพยาบาลเรียบร้อยแล้ว');
 
+        } catch (ValidationException $e) {
+            return back()->withInput()->withErrors($e->errors());
         } catch (\Exception $e) {
-            DB::rollback();
+            DB::rollBack();
+
             return back()->withInput()
-                ->with('error', 'เกิดข้อผิดพลาด: ' . $e->getMessage());
+                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
         }
     }
 
@@ -185,7 +219,8 @@ class HospitalController extends Controller
      */
     public function show(Hospital $hospital)
     {
-        $hospital->load('parentZone');
+        $hospital->load(['parentZone.parentZone']);
+
         return view('hospitals.show', compact('hospital'));
     }
 
@@ -194,8 +229,24 @@ class HospitalController extends Controller
      */
     public function edit(Hospital $hospital)
     {
-        $parentZones = ParentZone::where('inactive', 0)->orderBy('parent_zone_name', 'asc')->get();
-        return view('hospitals.edit', compact('hospital', 'parentZones'));
+        $regions = $this->orderedActiveRegions();
+        $routesByRegionId = $this->routesByRegionIdPayload();
+
+        $initialRegionId = null;
+        $initialRouteId = null;
+        $hospital->loadMissing('parentZone');
+        $pz = $hospital->parentZone;
+        if ($pz) {
+            if ($pz->isRoute()) {
+                $initialRegionId = $pz->parent_id;
+                $initialRouteId = $pz->id;
+            } elseif ($pz->isRegion()) {
+                $initialRegionId = $pz->id;
+                $initialRouteId = null;
+            }
+        }
+
+        return view('hospitals.edit', compact('hospital', 'regions', 'routesByRegionId', 'initialRegionId', 'initialRouteId'));
     }
 
     /**
@@ -207,11 +258,17 @@ class HospitalController extends Controller
             'hospital_name' => 'required|string|max:255',
             'tel' => 'required|string|max:100',
             'email011' => 'required|email|max:255',
-            'parent_zone_id' => 'required|exists:tb_parent_zone,id',
+            'region_id' => ['required', 'integer', Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->whereNull('parent_id')->where('inactive', 0))],
+            'route_id' => ['nullable', 'integer', 'exists:tb_parent_zone,id'],
             'hospital_type' => 'required|string|max:50',
+            'collection_schedule_note' => ['nullable', 'string', 'max:2000'],
+            'contract_document' => ['nullable', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'],
+            'remove_contract_document' => ['nullable', 'boolean'],
         ]);
 
         try {
+            $parentZoneId = $this->validateAndResolveParentZoneId($request);
+
             DB::beginTransaction();
 
             $hospital->update([
@@ -233,20 +290,53 @@ class HospitalController extends Controller
                 'time_in' => $request->time_in,
                 'time_out' => $request->time_out,
                 'note' => $request->note,
-                'parent_zone_id' => $request->parent_zone_id,
+                'collection_schedule_note' => $request->collection_schedule_note,
+                'parent_zone_id' => $parentZoneId,
                 'updated_by' => auth()->id(),
             ]);
+
+            if ($request->hasFile('contract_document')) {
+                $this->storeContractDocumentIfUploaded($request, $hospital);
+            } elseif ($request->boolean('remove_contract_document')) {
+                $this->deleteStoredContractDocument($hospital);
+                $hospital->update([
+                    'contract_document_path' => null,
+                    'contract_document_original_name' => null,
+                ]);
+            }
 
             DB::commit();
 
             return redirect()->route('hospitals.index')
                 ->with('success', 'อัปเดตข้อมูลโรงพยาบาลเรียบร้อยแล้ว');
 
+        } catch (ValidationException $e) {
+            return back()->withInput()->withErrors($e->errors());
         } catch (\Exception $e) {
-            DB::rollback();
+            DB::rollBack();
+
             return back()->withInput()
-                ->with('error', 'เกิดข้อผิดพลาด: ' . $e->getMessage());
+                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
         }
+    }
+
+    /**
+     * ดาวน์โหลดเอกสารสัญญาที่แนบไว้
+     */
+    public function downloadContractDocument(Hospital $hospital)
+    {
+        if (! $hospital->contract_document_path) {
+            abort(404);
+        }
+
+        $disk = Storage::disk('public');
+        if (! $disk->exists($hospital->contract_document_path)) {
+            abort(404);
+        }
+
+        $filename = $hospital->contract_document_original_name ?: basename($hospital->contract_document_path);
+
+        return response()->download($disk->path($hospital->contract_document_path), $filename);
     }
 
     /**
@@ -268,9 +358,96 @@ class HospitalController extends Controller
                 ->with('success', 'ลบโรงพยาบาลเรียบร้อยแล้ว');
 
         } catch (\Exception $e) {
-            DB::rollback();
+            DB::rollBack();
+
             return back()
-                ->with('error', 'เกิดข้อผิดพลาด: ' . $e->getMessage());
+                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
         }
+    }
+
+    /**
+     * @return Collection<int, ParentZone>
+     */
+    protected function orderedActiveRegions()
+    {
+        $regions = ParentZone::regions()->active()->get();
+        $order = ParentZone::STANDARD_REGION_CODES;
+
+        return $regions->sortBy(function (ParentZone $r) use ($order) {
+            $i = array_search($r->parent_zone_code, $order, true);
+
+            return $i === false ? 999 : $i;
+        })->values();
+    }
+
+    /**
+     * @return array<string, list<array{id: int, label: string, code: string|null}>>
+     */
+    protected function routesByRegionIdPayload(): array
+    {
+        $routes = ParentZone::routes()
+            ->active()
+            ->orderBy('parent_zone_code')
+            ->orderBy('parent_zone_name')
+            ->get(['id', 'parent_id', 'parent_zone_name', 'parent_zone_code']);
+
+        return $routes->groupBy(fn (ParentZone $z) => (string) $z->parent_id)
+            ->map(fn ($group) => $group->map(fn (ParentZone $z) => [
+                'id' => $z->id,
+                'label' => $z->parent_zone_name,
+                'code' => $z->parent_zone_code,
+            ])->values()->all())
+            ->toArray();
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    protected function validateAndResolveParentZoneId(Request $request): int
+    {
+        $regionId = (int) $request->region_id;
+
+        $routeCount = ParentZone::routes()->active()->where('parent_id', $regionId)->count();
+
+        if ($routeCount > 0) {
+            if (! $request->filled('route_id')) {
+                throw ValidationException::withMessages(['route_id' => 'กรุณาเลือกสายงานในภูมิภาคนี้']);
+            }
+            $routeId = (int) $request->route_id;
+            $ok = ParentZone::routes()->active()->where('parent_id', $regionId)->whereKey($routeId)->exists();
+            if (! $ok) {
+                throw ValidationException::withMessages(['route_id' => 'สายงานไม่ตรงกับภูมิภาคที่เลือก']);
+            }
+
+            return $routeId;
+        }
+
+        return $regionId;
+    }
+
+    protected function storeContractDocumentIfUploaded(Request $request, Hospital $hospital): void
+    {
+        if (! $request->hasFile('contract_document')) {
+            return;
+        }
+
+        $this->deleteStoredContractDocument($hospital);
+
+        $file = $request->file('contract_document');
+        $path = $file->store('hospital-contracts/'.$hospital->id, 'public');
+
+        $hospital->update([
+            'contract_document_path' => $path,
+            'contract_document_original_name' => $file->getClientOriginalName(),
+        ]);
+    }
+
+    protected function deleteStoredContractDocument(Hospital $hospital): void
+    {
+        if (! $hospital->contract_document_path) {
+            return;
+        }
+
+        Storage::disk('public')->delete($hospital->contract_document_path);
     }
 }

@@ -182,8 +182,16 @@
                     @forelse($tanks ?? [] as $tank)
                     <tr class="hover:bg-gray-50">
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm font-medium text-gray-900">{{ $tank->tank_code }}</div>
-                            <div class="text-sm text-gray-500">{{ $tank->tank_name }}</div>
+                            <div class="flex items-center gap-3">
+                                @if($tank->photo_path)
+                                    <img src="{{ asset('storage/' . $tank->photo_path) }}" alt="" class="h-10 w-10 rounded-lg object-cover border border-gray-200 shrink-0">
+                                @endif
+                                <div>
+                                    <div class="text-sm font-medium text-gray-900">{{ $tank->tank_code }}</div>
+                                    <div class="text-sm text-gray-500">{{ $tank->tank_name }}</div>
+                                    <div class="text-xs text-gray-400">{{ $tank->material }} · {{ $tank->color }}</div>
+                                </div>
+                            </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             @if($tank->qrcode)
@@ -210,12 +218,14 @@
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">{{ $tank->material }}</div>
-                            <div class="text-sm text-gray-500">{{ $tank->color }}</div>
+                            <div class="text-sm text-gray-900">
+                                {{ $tank->tank_weight !== null && $tank->tank_weight !== '' ? number_format((float) $tank->tank_weight, 2).' กก.' : '—' }}
+                            </div>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">โรงพยาบาล</div>
-                            <div class="text-sm text-gray-500">{{ $tank->note ?? '-' }}</div>
+                        <td class="px-6 py-4">
+                            <div class="text-sm text-gray-900">{{ optional($tank->hospital)->hospital_name ?? '—' }}</div>
+                            @php $locLine = $tank->location_note ?: $tank->note; @endphp
+                            <div class="text-sm text-gray-500 max-w-xs truncate" title="{{ $locLine }}">{{ $locLine ? \Illuminate\Support\Str::limit($locLine, 48) : '—' }}</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             @if($tank->inactive == 0)

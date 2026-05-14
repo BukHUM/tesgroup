@@ -61,8 +61,29 @@
                             <p class="text-gray-900">{{ $hospital->hospital_type ?? 'ไม่ระบุ' }}</p>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-500 mb-1">เขตพื้นที่</label>
-                            <p class="text-gray-900">{{ $hospital->parentZone->parent_zone_name ?? 'ไม่ระบุ' }}</p>
+                            <label class="block text-sm font-medium text-gray-500 mb-1">ภูมิภาค</label>
+                            @php $pz = $hospital->parentZone; @endphp
+                            <p class="text-gray-900">
+                                @if($pz && $pz->parent_id)
+                                    {{ $pz->parentZone->parent_zone_name ?? '—' }}
+                                @elseif($pz)
+                                    {{ $pz->parent_zone_name }}
+                                @else
+                                    ไม่ระบุ
+                                @endif
+                            </p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500 mb-1">สายงาน</label>
+                            <p class="text-gray-900">
+                                @if($pz && $pz->parent_id)
+                                    {{ $pz->parent_zone_name }}
+                                @elseif($pz)
+                                    <span class="text-gray-500">ผูกที่ภูมิภาคโดยตรง (ยังไม่แยกสาย)</span>
+                                @else
+                                    ไม่ระบุ
+                                @endif
+                            </p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-500 mb-1">พิกัด GPS</label>
@@ -72,9 +93,32 @@
                             <label class="block text-sm font-medium text-gray-500 mb-1">เวลาทำการ</label>
                             <p class="text-gray-900">{{ $hospital->time_in ?? 'ไม่ระบุ' }} - {{ $hospital->time_out ?? 'ไม่ระบุ' }}</p>
                         </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500 mb-1">เอกสารสัญญา</label>
+                            @if($hospital->contract_document_path)
+                                <p>
+                                    <a href="{{ route('hospitals.contract-document', $hospital) }}" class="text-primary-600 hover:underline font-medium">
+                                        <i class="fas fa-file-download mr-1"></i>{{ $hospital->contract_document_original_name ?: 'ดาวน์โหลดเอกสาร' }}
+                                    </a>
+                                </p>
+                            @else
+                                <p class="text-gray-500">ยังไม่มีไฟล์แนบ</p>
+                            @endif
+                        </div>
                     </div>
                 </div>
             </div>
+
+            @if($hospital->collection_schedule_note)
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
+                <div class="p-6 border-b border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-900">รายละเอียดเวลาเข้าเก็บขน</h3>
+                </div>
+                <div class="p-6">
+                    <p class="text-gray-900 whitespace-pre-wrap">{{ $hospital->collection_schedule_note }}</p>
+                </div>
+            </div>
+            @endif
 
             <!-- Additional Information -->
             @if($hospital->note)

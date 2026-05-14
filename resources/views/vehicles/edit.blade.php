@@ -172,6 +172,11 @@
                 </div>
             </div>
 
+            @include('vehicles._route_zones_fields', [
+                'routeZones' => $routeZones,
+                'selectedRouteZoneIds' => $car->parentZones->pluck('id')->all(),
+            ])
+
             <!-- Notes -->
             <div>
                 <label for="note" class="block text-sm font-semibold text-gray-700 mb-3">

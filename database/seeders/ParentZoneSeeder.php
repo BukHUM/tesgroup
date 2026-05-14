@@ -2,80 +2,42 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Models\ParentZone;
 use Illuminate\Database\Seeder;
 
 class ParentZoneSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
+     * ภูมิภาคมาตรฐาน 7 รายการ (อัปเดตชื่อตามองค์กร / ไม่ลบ id เดิม)
+     * รัน: php artisan db:seed --class=ParentZoneSeeder
      */
     public function run(): void
     {
-        $zones = [
-            [
-                'id' => 1,
-                'parent_zone_code' => 'NORTH',
-                'parent_zone_name' => 'ภาคเหนือ',
-                'inactive' => 0,
-                'update_by' => 0,
-            ],
-            [
-                'id' => 2,
-                'parent_zone_code' => 'NORTHEAST',
-                'parent_zone_name' => 'ภาคตะวันออกเฉียงเหนือ',
-                'inactive' => 0,
-                'update_by' => 0,
-            ],
-            [
-                'id' => 3,
-                'parent_zone_code' => 'NORTH_CENTRAL',
-                'parent_zone_name' => 'ภาคกลางตอนเหนือ',
-                'inactive' => 0,
-                'update_by' => 0,
-            ],
-            [
-                'id' => 4,
-                'parent_zone_code' => 'CENTRAL',
-                'parent_zone_name' => 'ภาคกลาง',
-                'inactive' => 0,
-                'update_by' => 0,
-            ],
-            [
-                'id' => 5,
-                'parent_zone_code' => 'BANGKOK',
-                'parent_zone_name' => 'กรุงเทพมหานครและปริมณฑล',
-                'inactive' => 0,
-                'update_by' => 0,
-            ],
-            [
-                'id' => 6,
-                'parent_zone_code' => 'EAST',
-                'parent_zone_name' => 'ภาคตะวันออก',
-                'inactive' => 0,
-                'update_by' => 0,
-            ],
-            [
-                'id' => 7,
-                'parent_zone_code' => 'SOUTH',
-                'parent_zone_name' => 'ภาคใต้',
-                'inactive' => 0,
-                'update_by' => 0,
-            ],
-            [
-                'id' => 8,
-                'parent_zone_code' => 'WEST',
-                'parent_zone_name' => 'ภาคตะวันตก',
-                'inactive' => 0,
-                'update_by' => 0,
-            ],
+        $regions = [
+            ['parent_zone_code' => 'BANGKOK', 'parent_zone_name' => 'กรุงเทพและปริมณฑล'],
+            ['parent_zone_code' => 'CENTRAL', 'parent_zone_name' => 'ภาคกลาง'],
+            ['parent_zone_code' => 'NORTH', 'parent_zone_name' => 'ภาคเหนือ'],
+            ['parent_zone_code' => 'EAST', 'parent_zone_name' => 'ภาคตะวันออก'],
+            ['parent_zone_code' => 'WEST', 'parent_zone_name' => 'ภาคตะวันตก'],
+            ['parent_zone_code' => 'SOUTH', 'parent_zone_name' => 'ภาคใต้'],
+            ['parent_zone_code' => 'NORTHEAST', 'parent_zone_name' => 'ภาคตะวันออกเฉียงเหนือ'],
         ];
 
-        foreach ($zones as $zone) {
-            \App\Models\ParentZone::updateOrCreate(
-                ['id' => $zone['id']],
-                $zone
+        foreach ($regions as $row) {
+            ParentZone::updateOrCreate(
+                ['parent_zone_code' => $row['parent_zone_code']],
+                [
+                    'parent_id' => null,
+                    'parent_zone_name' => $row['parent_zone_name'],
+                    'inactive' => 0,
+                    'update_by' => 0,
+                ]
             );
         }
+
+        // ภาคกลางตอนเหนือ — ไม่อยู่ในมาตรฐาน 7 ภูมิภาค ให้ปิดการใช้งาน (ข้อมูลเก่ายังอยู่)
+        ParentZone::where('parent_zone_code', 'NORTH_CENTRAL')
+            ->whereNull('parent_id')
+            ->update(['inactive' => 1]);
     }
 }

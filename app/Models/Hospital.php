@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Hospital extends Model
 {
     protected $table = 'tb_hospital';
-    
+
     protected $fillable = [
         'inactive',
         'hospital_name',
@@ -29,6 +29,9 @@ class Hospital extends Model
         'payment_type2',
         'payment_type3',
         'note',
+        'collection_schedule_note',
+        'contract_document_path',
+        'contract_document_original_name',
         'parent_zone_id',
         'old_hospital_id',
         'contract_id',

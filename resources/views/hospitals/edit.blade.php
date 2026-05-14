@@ -31,7 +31,7 @@
                 <h3 class="text-lg font-semibold text-gray-900">ข้อมูลโรงพยาบาล</h3>
             </div>
             
-            <form action="{{ route('hospitals.update', $hospital->id) }}" method="POST" class="p-6">
+            <form action="{{ route('hospitals.update', $hospital->id) }}" method="POST" enctype="multipart/form-data" class="p-6">
                 @csrf
                 @method('PUT')
                 
@@ -139,23 +139,83 @@
                         @enderror
                     </div>
 
-                    <!-- เขตพื้นที่ -->
+                    @php
+                        $selRegion = old('region_id', $initialRegionId);
+                        $selRoute = old('route_id', $initialRouteId);
+                    @endphp
+                    <!-- ภูมิภาค / สายงาน -->
                     <div>
-                        <label for="parent_zone_id" class="block text-sm font-medium text-gray-700 mb-2">
-                            เขตพื้นที่ <span class="text-red-500">*</span>
+                        <label for="region_id" class="block text-sm font-medium text-gray-700 mb-2">
+                            ภูมิภาค <span class="text-red-500">*</span>
                         </label>
-                        <select id="parent_zone_id" 
-                                name="parent_zone_id" 
-                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('parent_zone_id') border-red-500 @enderror"
+                        <select id="region_id"
+                                name="region_id"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('region_id') border-red-500 @enderror"
                                 required>
-                            <option value="">เลือกเขตพื้นที่</option>
-                            @foreach($parentZones as $zone)
-                                <option value="{{ $zone->id }}" {{ old('parent_zone_id', $hospital->parent_zone_id) == $zone->id ? 'selected' : '' }}>
-                                    {{ $zone->parent_zone_name }}
+                            <option value="">เลือกภูมิภาค</option>
+                            @foreach($regions as $region)
+                                <option value="{{ $region->id }}" {{ (string) $selRegion === (string) $region->id ? 'selected' : '' }}>
+                                    {{ $region->parent_zone_name }}
                                 </option>
                             @endforeach
                         </select>
-                        @error('parent_zone_id')
+                        @error('region_id')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div>
+                        <label for="route_id" class="block text-sm font-medium text-gray-700 mb-2">
+                            สายงาน <span class="text-red-500" id="route_required_mark">*</span>
+                        </label>
+                        <select id="route_id"
+                                name="route_id"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('route_id') border-red-500 @enderror">
+                            <option value="">เลือกภูมิภาคก่อน</option>
+                        </select>
+                        <p id="route_help" class="mt-1 text-xs text-gray-500 hidden">ภาคนี้ยังไม่มีสายงาน — ระบบจะบันทึกผูกที่ภูมิภาคโดยตรง</p>
+                        @error('route_id')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- เอกสารสัญญา -->
+                    <div class="md:col-span-2">
+                        <label for="contract_document" class="block text-sm font-medium text-gray-700 mb-2">
+                            แนบเอกสารสัญญา (ถ้ามี)
+                        </label>
+                        @if($hospital->contract_document_path)
+                            <div class="mb-2 flex flex-wrap items-center gap-3 text-sm">
+                                <a href="{{ route('hospitals.contract-document', $hospital) }}" class="text-primary-600 hover:underline">
+                                    <i class="fas fa-file-download mr-1"></i>{{ $hospital->contract_document_original_name ?: 'ดาวน์โหลดเอกสาร' }}
+                                </a>
+                                <label class="inline-flex items-center gap-2 text-gray-700">
+                                    <input type="checkbox" name="remove_contract_document" value="1" class="rounded border-gray-300" {{ old('remove_contract_document') ? 'checked' : '' }}>
+                                    <span>ลบไฟล์เดิมเมื่อบันทึก</span>
+                                </label>
+                            </div>
+                        @endif
+                        <input type="file"
+                               id="contract_document"
+                               name="contract_document"
+                               accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                               class="w-full text-sm text-gray-700 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-gray-100 file:text-gray-700 @error('contract_document') border border-red-500 rounded-lg @enderror">
+                        <p class="mt-1 text-xs text-gray-500">อัปโหลดไฟล์ใหม่จะแทนที่ไฟล์เดิม — รองรับ PDF, Word, รูปภาพ — ไม่เกิน 10 MB</p>
+                        @error('contract_document')
+                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <!-- เวลาเข้าเก็บขน -->
+                    <div class="md:col-span-2">
+                        <label for="collection_schedule_note" class="block text-sm font-medium text-gray-700 mb-2">
+                            รายละเอียดเวลาเข้าเก็บขน <span class="text-gray-400 font-normal">(ไม่บังคับ)</span>
+                        </label>
+                        <textarea id="collection_schedule_note"
+                                  name="collection_schedule_note"
+                                  rows="2"
+                                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('collection_schedule_note') border-red-500 @enderror"
+                                  placeholder="เช่น จันทร์–ศุกร์ 09:00–11:00 หรือติดต่อล่วงหน้า">{{ old('collection_schedule_note', $hospital->collection_schedule_note) }}</textarea>
+                        @error('collection_schedule_note')
                             <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                         @enderror
                     </div>
@@ -254,24 +314,74 @@
 
 @push('scripts')
 <script>
-    // Form validation and submission
     document.addEventListener('DOMContentLoaded', function() {
+        const routesByRegion = @json($routesByRegionId);
+        const regionSelect = document.getElementById('region_id');
+        const routeSelect = document.getElementById('route_id');
+        const routeHelp = document.getElementById('route_help');
+        const routeRequiredMark = document.getElementById('route_required_mark');
+        const initialRegionId = @json(old('region_id', $selRegion));
+        const initialRouteId = @json(old('route_id', $selRoute));
+
+        function rebuildRouteOptions() {
+            const rid = regionSelect.value;
+            routeSelect.innerHTML = '<option value="">-- เลือกสายงาน --</option>';
+            routeHelp.classList.add('hidden');
+            routeSelect.removeAttribute('disabled');
+            routeRequiredMark.classList.remove('hidden');
+            routeSelect.setAttribute('required', 'required');
+
+            if (!rid) {
+                routeSelect.innerHTML = '<option value="">เลือกภูมิภาคก่อน</option>';
+                routeSelect.value = '';
+                routeSelect.setAttribute('disabled', 'disabled');
+                routeSelect.removeAttribute('required');
+                return;
+            }
+
+            const list = routesByRegion[String(rid)] || [];
+            if (list.length === 0) {
+                routeSelect.innerHTML = '<option value="">ไม่มีสายในภาคนี้</option>';
+                routeSelect.value = '';
+                routeSelect.setAttribute('disabled', 'disabled');
+                routeSelect.removeAttribute('required');
+                routeHelp.classList.remove('hidden');
+                routeRequiredMark.classList.add('hidden');
+                return;
+            }
+
+            list.forEach(function (r) {
+                const opt = document.createElement('option');
+                opt.value = r.id;
+                opt.textContent = r.label + (r.code ? ' (' + r.code + ')' : '');
+                routeSelect.appendChild(opt);
+            });
+            if (initialRouteId && String(initialRegionId) === String(rid)) {
+                routeSelect.value = String(initialRouteId);
+            }
+        }
+
+        regionSelect.addEventListener('change', function () {
+            routeSelect.value = '';
+            rebuildRouteOptions();
+        });
+        rebuildRouteOptions();
+
         const form = document.querySelector('form');
-        
-        form.addEventListener('submit', function(e) {
-            // Basic validation
+        form.addEventListener('submit', function (e) {
             const requiredFields = form.querySelectorAll('[required]');
             let isValid = true;
-            
-            requiredFields.forEach(field => {
-                if (!field.value.trim()) {
+            requiredFields.forEach(function (field) {
+                if (field.disabled) {
+                    return;
+                }
+                if (!String(field.value).trim()) {
                     isValid = false;
                     field.classList.add('border-red-500');
                 } else {
                     field.classList.remove('border-red-500');
                 }
             });
-            
             if (!isValid) {
                 e.preventDefault();
                 Swal.fire({

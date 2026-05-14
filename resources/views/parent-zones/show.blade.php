@@ -1,155 +1,147 @@
 @extends('layouts.app')
 
-@section('title', 'รายละเอียดภูมิภาค - TES Group')
+@section('title', 'รายละเอียดภูมิภาค / สายงาน - TES Group')
 
 @section('content')
 <div class="p-6">
-    <!-- Success Message -->
     @if(session('success'))
         <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg">
-            <div class="flex items-center">
-                <i class="fas fa-check-circle mr-2"></i>
-                {{ session('success') }}
-            </div>
+            <i class="fas fa-check-circle mr-2"></i>{{ session('success') }}
         </div>
     @endif
 
-    <!-- Page Header -->
-    <div class="mb-8">
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">รายละเอียดภูมิภาค</h2>
-                <p class="text-gray-600">ข้อมูลภูมิภาค: {{ $parentZone->parent_zone_name }}</p>
-            </div>
-            <div class="flex space-x-3">
-                <a href="{{ route('parent-zones.index') }}" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition-colors">
-                    <i class="fas fa-arrow-left mr-2"></i>
-                    กลับ
-                </a>
-                <a href="{{ route('parent-zones.edit', $parentZone) }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
-                    <i class="fas fa-edit mr-2"></i>
-                    แก้ไข
-                </a>
-            </div>
+    <div class="mb-8 flex items-center justify-between">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-900 mb-2">รายละเอียด</h2>
+            <p class="text-gray-600">{{ $parentZone->display_label }}</p>
+        </div>
+        <div class="flex space-x-3">
+            <a href="{{ $parentZone->isRoute() ? route('parent-zones.routes.index') : route('parent-zones.regions.index') }}" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">กลับ</a>
+            <a href="{{ route('parent-zones.edit', $parentZone) }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700">แก้ไข</a>
         </div>
     </div>
 
-    <!-- Parent Zone Details -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Main Information -->
-        <div class="lg:col-span-2">
+        <div class="lg:col-span-2 space-y-6">
             <div class="bg-white rounded-lg shadow-sm border border-gray-200">
                 <div class="p-6 border-b border-gray-200">
-                    <h3 class="text-lg font-semibold text-gray-900">ข้อมูลภูมิภาค</h3>
+                    <h3 class="text-lg font-semibold text-gray-900">ข้อมูลหลัก</h3>
                 </div>
                 <div class="p-6">
                     <dl class="grid grid-cols-1 gap-6 sm:grid-cols-2">
                         <div>
-                            <dt class="text-sm font-medium text-gray-500">รหัสเขต</dt>
+                            <dt class="text-sm font-medium text-gray-500">ระดับ</dt>
                             <dd class="mt-1 text-sm text-gray-900">
-                                {{ $parentZone->parent_zone_code ?: 'ไม่ระบุ' }}
+                                @if($parentZone->isRegion())
+                                    <span class="px-2 py-1 text-xs font-semibold rounded bg-indigo-100 text-indigo-800">ภูมิภาค</span>
+                                @else
+                                    <span class="px-2 py-1 text-xs font-semibold rounded bg-gray-200 text-gray-800">สายงาน</span>
+                                @endif
                             </dd>
                         </div>
+                        @if($parentZone->isRoute() && $parentZone->parentZone)
                         <div>
-                            <dt class="text-sm font-medium text-gray-500">ชื่อเขต</dt>
+                            <dt class="text-sm font-medium text-gray-500">ภูมิภาค</dt>
+                            <dd class="mt-1 text-sm text-gray-900">{{ $parentZone->parentZone->parent_zone_name }}</dd>
+                        </div>
+                        @endif
+                        <div>
+                            <dt class="text-sm font-medium text-gray-500">{{ $parentZone->isRoute() ? 'รหัสสาย' : 'รหัส' }}</dt>
+                            <dd class="mt-1 text-sm text-gray-900">{{ $parentZone->parent_zone_code ?: 'ไม่ระบุ' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-sm font-medium text-gray-500">{{ $parentZone->isRoute() ? 'รายละเอียดสายงาน' : 'ชื่อภูมิภาค' }}</dt>
                             <dd class="mt-1 text-sm text-gray-900">{{ $parentZone->parent_zone_name }}</dd>
                         </div>
                         <div>
                             <dt class="text-sm font-medium text-gray-500">สถานะ</dt>
                             <dd class="mt-1">
                                 @if($parentZone->inactive == 0)
-                                    <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
-                                        <i class="fas fa-check-circle mr-1"></i>
-                                        ใช้งาน
-                                    </span>
+                                    <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">ใช้งาน</span>
                                 @else
-                                    <span class="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">
-                                        <i class="fas fa-times-circle mr-1"></i>
-                                        หยุดใช้งาน
-                                    </span>
+                                    <span class="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">หยุดใช้งาน</span>
                                 @endif
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-sm font-medium text-gray-500">ผู้แก้ไขล่าสุด</dt>
-                            <dd class="mt-1 text-sm text-gray-900">
-                                {{ $parentZone->update_by ? 'ID: ' . $parentZone->update_by : 'ไม่ระบุ' }}
-                            </dd>
+                            <dt class="text-sm font-medium text-gray-500">จำนวนสายย่อย</dt>
+                            <dd class="mt-1 text-sm text-gray-900">{{ $parentZone->isRegion() ? $parentZone->childZones->count() : '—' }}</dd>
                         </div>
                         <div>
-                            <dt class="text-sm font-medium text-gray-500">วันที่สร้าง</dt>
-                            <dd class="mt-1 text-sm text-gray-900">
-                                {{ \Carbon\Carbon::parse($parentZone->created_at)->format('d/m/Y H:i') }}
-                            </dd>
+                            <dt class="text-sm font-medium text-gray-500">โรงพยาบาลที่อ้างอิงโดยตรง</dt>
+                            <dd class="mt-1 text-sm text-gray-900">{{ $parentZone->hospitals->count() }} แห่ง</dd>
                         </div>
+                        @if($parentZone->isRoute())
                         <div>
-                            <dt class="text-sm font-medium text-gray-500">วันที่แก้ไขล่าสุด</dt>
-                            <dd class="mt-1 text-sm text-gray-900">
-                                {{ \Carbon\Carbon::parse($parentZone->updated_at)->format('d/m/Y H:i') }}
-                            </dd>
+                            <dt class="text-sm font-medium text-gray-500">รถที่ผูกกับสายนี้</dt>
+                            <dd class="mt-1 text-sm text-gray-900">{{ $parentZone->cars->count() }} คัน</dd>
                         </div>
+                        @endif
                     </dl>
                 </div>
             </div>
+
+            @if($parentZone->isRegion() && $parentZone->childZones->isNotEmpty())
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div class="p-6 border-b border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-900">สายงานภายใต้ภูมิภาคนี้</h3>
+                    <p class="text-sm text-gray-600 mt-1">จำนวน รพ. / รถ ต่อสาย (ตาม mapping ปัจจุบัน)</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase">
+                            <tr>
+                                <th class="px-6 py-3">รหัสสาย</th>
+                                <th class="px-6 py-3">รายละเอียดสายงาน</th>
+                                <th class="px-6 py-3 text-right">โรงพยาบาล</th>
+                                <th class="px-6 py-3 text-right">รถ</th>
+                                <th class="px-6 py-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            @foreach($parentZone->childZones as $c)
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-6 py-3 text-gray-600">{{ $c->parent_zone_code ?: '—' }}</td>
+                                <td class="px-6 py-3 text-gray-900">{{ $c->parent_zone_name }}</td>
+                                <td class="px-6 py-3 text-right font-medium">{{ $c->hospitals_count ?? 0 }}</td>
+                                <td class="px-6 py-3 text-right font-medium">{{ $c->cars_count ?? 0 }}</td>
+                                <td class="px-6 py-3 text-right">
+                                    <a href="{{ route('parent-zones.show', $c) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            @endif
+
+            @if($parentZone->isRoute() && $parentZone->cars->isNotEmpty())
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div class="p-6 border-b border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-900">รถที่ผูกกับสายนี้</h3>
+                </div>
+                <ul class="divide-y divide-gray-200">
+                    @foreach($parentZone->cars as $car)
+                    <li class="px-6 py-3 flex justify-between items-center text-sm">
+                        <span class="text-gray-900 font-medium">{{ $car->car_no }}</span>
+                        <span class="text-gray-600">{{ $car->brand }} {{ $car->model }}</span>
+                        <a href="{{ route('vehicles.show', $car) }}" class="text-primary-600">ดูรถ</a>
+                    </li>
+                    @endforeach
+                </ul>
+            </div>
+            @endif
         </div>
 
-        <!-- Actions & Status -->
         <div class="space-y-6">
-            <!-- Status Card -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-                <div class="p-6">
-                    <h3 class="text-lg font-semibold text-gray-900 mb-4">สถานะ</h3>
-                    <div class="flex items-center justify-center">
-                        @if($parentZone->inactive == 0)
-                            <div class="text-center">
-                                <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                                    <i class="fas fa-check-circle text-green-600 text-2xl"></i>
-                                </div>
-                                <p class="text-sm font-medium text-green-800">ใช้งานอยู่</p>
-                            </div>
-                        @else
-                            <div class="text-center">
-                                <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                                    <i class="fas fa-times-circle text-red-600 text-2xl"></i>
-                                </div>
-                                <p class="text-sm font-medium text-red-800">หยุดใช้งาน</p>
-                            </div>
-                        @endif
-                    </div>
-                </div>
+            <div class="bg-blue-50 rounded-lg border border-blue-200 p-4 text-sm text-blue-800">
+                <p class="font-medium mb-1">หมายเหตุ</p>
+                <p>โรงพยาบาลยังเลือกรายการจากภาคหรือสายได้ตามเดิม หากต้องการให้เลือกเฉพาะสายงานเท่านั้น สามารถปรับในขั้นถัดไปของแผน</p>
             </div>
-
-            <!-- Quick Actions -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-                <div class="p-6">
-                    <h3 class="text-lg font-semibold text-gray-900 mb-4">การดำเนินการ</h3>
-                    <div class="space-y-3">
-                        <a href="{{ route('parent-zones.edit', $parentZone) }}" class="w-full bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors flex items-center justify-center">
-                            <i class="fas fa-edit mr-2"></i>
-                            แก้ไขข้อมูล
-                        </a>
-                        <button onclick="deleteParentZone({{ $parentZone->id }})" class="w-full bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors flex items-center justify-center">
-                            <i class="fas fa-trash mr-2"></i>
-                            ลบภูมิภาค
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Information -->
-            <div class="bg-blue-50 rounded-lg border border-blue-200 p-4">
-                <div class="flex items-start">
-                    <div class="flex-shrink-0">
-                        <i class="fas fa-info-circle text-blue-600"></i>
-                    </div>
-                    <div class="ml-3">
-                        <h3 class="text-sm font-medium text-blue-800">ข้อมูลเพิ่มเติม</h3>
-                        <div class="mt-2 text-sm text-blue-700">
-                            <p>ภูมิภาคนี้ใช้สำหรับจัดกลุ่มพื้นที่การทำงานและสายงานต่างๆ ในระบบ</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <button type="button" onclick="deleteParentZone({{ $parentZone->id }})" class="w-full bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700">
+                <i class="fas fa-trash mr-2"></i>ลบรายการ
+            </button>
         </div>
     </div>
 </div>
@@ -158,56 +150,33 @@
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
-// Delete Parent Zone Function
 function deleteParentZone(id) {
     Swal.fire({
         title: 'ยืนยันการลบ',
-        text: 'คุณต้องการลบภูมิภาคนี้หรือไม่?',
+        text: 'ต้องการลบรายการนี้หรือไม่?',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#d33',
-        cancelButtonColor: '#3085d6',
-        confirmButtonText: 'ลบ',
-        cancelButtonText: 'ยกเลิก'
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonText: 'ลบ'
     }).then((result) => {
-        if (result.isConfirmed) {
-            showDeleteLoading();
-            submitDeleteForm(id);
-        }
+        if (!result.isConfirmed) return;
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/parent-zones/${id}`;
+        const csrf = document.createElement('input');
+        csrf.type = 'hidden';
+        csrf.name = '_token';
+        csrf.value = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        const m = document.createElement('input');
+        m.type = 'hidden';
+        m.name = '_method';
+        m.value = 'DELETE';
+        form.appendChild(csrf);
+        form.appendChild(m);
+        document.body.appendChild(form);
+        form.submit();
     });
-}
-
-function showDeleteLoading() {
-    Swal.fire({
-        title: 'กำลังลบ...',
-        text: 'กรุณารอสักครู่',
-        allowOutsideClick: false,
-        showConfirmButton: false,
-        willOpen: () => Swal.showLoading()
-    });
-}
-
-function submitDeleteForm(id) {
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = `/parent-zones/${id}`;
-    
-    // Add CSRF token
-    const csrfToken = document.createElement('input');
-    csrfToken.type = 'hidden';
-    csrfToken.name = '_token';
-    csrfToken.value = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-    
-    // Add method spoofing for DELETE
-    const methodField = document.createElement('input');
-    methodField.type = 'hidden';
-    methodField.name = '_method';
-    methodField.value = 'DELETE';
-    
-    form.appendChild(csrfToken);
-    form.appendChild(methodField);
-    document.body.appendChild(form);
-    form.submit();
 }
 </script>
 @endpush
