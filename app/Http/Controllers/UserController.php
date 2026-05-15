@@ -106,13 +106,13 @@ class UserController extends Controller
             'role_id' => [
                 'required',
                 'integer',
-                Rule::exists('tb_roles', 'id')->where(fn ($q) => $q->where('inactive', 0)),
+                Rule::exists(Role::class, 'id')->where(fn ($q) => $q->where('inactive', 0)),
             ],
             'department_ids' => 'required|array|min:1',
             'department_ids.*' => [
                 'string',
                 'max:10',
-                Rule::exists('tb_department', 'dep_id')->where(fn ($q) => $q->where('inactive', 0)),
+                Rule::exists(Department::class, 'dep_id')->where(fn ($q) => $q->where('inactive', 0)),
             ],
             'user_code' => 'nullable|string|max:20',
             'inactive' => 'boolean',
@@ -248,13 +248,13 @@ class UserController extends Controller
             'role_id' => [
                 'required',
                 'integer',
-                Rule::exists('tb_roles', 'id')->where(fn ($q) => $q->where('inactive', 0)),
+                Rule::exists(Role::class, 'id')->where(fn ($q) => $q->where('inactive', 0)),
             ],
             'department_ids' => 'required|array|min:1',
             'department_ids.*' => [
                 'string',
                 'max:10',
-                Rule::exists('tb_department', 'dep_id')->where(fn ($q) => $q->where('inactive', 0)),
+                Rule::exists(Department::class, 'dep_id')->where(fn ($q) => $q->where('inactive', 0)),
             ],
             'user_code' => 'nullable|string|max:20',
             'inactive' => 'boolean',
