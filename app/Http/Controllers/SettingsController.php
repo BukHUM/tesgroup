@@ -518,7 +518,158 @@ class SettingsController extends Controller
         $auditLogs = $query->paginate(20);
         $users = DB::table('tb_user')->select('id', 'uname', 'full_name')->get();
 
-        return view('settings.audit-log', compact('auditLogs', 'users'));
+        $applicationLogFiles = $this->listStorageLogFiles();
+        $applicationLogContent = null;
+        $applicationLogError = null;
+        $applicationLogTruncated = false;
+        $applicationLogSelected = $request->string('log_file')->trim()->value();
+
+        if ($applicationLogSelected !== '') {
+            $resolvedPath = $this->resolveStorageLogFilePath($applicationLogSelected);
+            if ($resolvedPath === null) {
+                $applicationLogError = 'ไม่พบไฟล์หรือไม่อนุญาตให้อ่านไฟล์นี้';
+            } else {
+                [$applicationLogContent, $applicationLogTruncated] = $this->readLogFileTail(
+                    $resolvedPath,
+                    (int) $request->input('log_tail_kb', 512)
+                );
+            }
+        }
+
+        return view('settings.audit-log', compact(
+            'auditLogs',
+            'users',
+            'applicationLogFiles',
+            'applicationLogContent',
+            'applicationLogError',
+            'applicationLogTruncated',
+            'applicationLogSelected'
+        ));
+    }
+
+    /**
+     * List readable .log files in storage/logs (top-level only).
+     *
+     * @return array<int, array{name: string, size: int, modified: int}>
+     */
+    private function listStorageLogFiles(): array
+    {
+        $logsDir = storage_path('logs');
+        $baseReal = realpath($logsDir);
+        if ($baseReal === false || ! is_dir($baseReal)) {
+            return [];
+        }
+
+        $files = [];
+        foreach (File::files($baseReal) as $path) {
+            $path = (string) $path;
+            if (! is_file($path)) {
+                continue;
+            }
+            $name = basename($path);
+            if (! str_ends_with(strtolower($name), '.log')) {
+                continue;
+            }
+            $mtime = @filemtime($path);
+            $size = @filesize($path);
+            $files[] = [
+                'name' => $name,
+                'size' => $size !== false ? $size : 0,
+                'modified' => $mtime !== false ? $mtime : 0,
+            ];
+        }
+
+        usort($files, fn (array $a, array $b): int => $b['modified'] <=> $a['modified']);
+
+        return $files;
+    }
+
+    /**
+     * Resolve a log filename under storage/logs (no path traversal).
+     */
+    private function resolveStorageLogFilePath(string $name): ?string
+    {
+        $name = basename($name);
+        if ($name === '' || $name === '.' || $name === '..') {
+            return null;
+        }
+        if (! str_ends_with(strtolower($name), '.log')) {
+            return null;
+        }
+
+        $baseReal = realpath(storage_path('logs'));
+        if ($baseReal === false) {
+            return null;
+        }
+
+        $candidate = $baseReal . DIRECTORY_SEPARATOR . $name;
+        if (! is_file($candidate)) {
+            return null;
+        }
+
+        $resolved = realpath($candidate);
+        if ($resolved === false || ! is_file($resolved)) {
+            return null;
+        }
+
+        $prefix = $baseReal . DIRECTORY_SEPARATOR;
+        if (! Str::startsWith($resolved, $prefix)) {
+            return null;
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Read the tail of a log file (avoid loading huge files into memory).
+     *
+     * @return array{0: string, 1: bool} [content, truncated]
+     */
+    private function readLogFileTail(string $path, int $maxKb): array
+    {
+        $maxKb = max(64, min(2048, $maxKb));
+        $maxBytes = $maxKb * 1024;
+
+        $size = @filesize($path);
+        if ($size === false) {
+            return ['(ไม่สามารถอ่านขนาดไฟล์ได้)', false];
+        }
+
+        if ($size === 0) {
+            return ['(ไฟล์ว่าง)', false];
+        }
+
+        if ($size <= $maxBytes) {
+            $content = @file_get_contents($path);
+
+            return [$content !== false ? $content : '(อ่านไฟล์ไม่สำเร็จ)', false];
+        }
+
+        $handle = @fopen($path, 'rb');
+        if ($handle === false) {
+            return ['(เปิดไฟล์ไม่สำเร็จ)', false];
+        }
+
+        fseek($handle, -$maxBytes, SEEK_END);
+        $chunk = fread($handle, $maxBytes);
+        fclose($handle);
+
+        if ($chunk === false || $chunk === '') {
+            return ['(อ่านไฟล์ไม่สำเร็จ)', true];
+        }
+
+        $firstNl = strpos($chunk, "\n");
+        if ($firstNl !== false) {
+            $chunk = substr($chunk, $firstNl + 1);
+        }
+
+        $header = sprintf(
+            "… แสดงเฉพาะส่วนท้ายของไฟล์ (ขนาดรวม %s ไบต์; โหลดประมาณ %s ไบต์) …\n\n",
+            number_format($size),
+            number_format(strlen($chunk))
+        );
+
+        return [$header . $chunk, true];
     }
 
     /**

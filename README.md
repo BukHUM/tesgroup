@@ -100,7 +100,13 @@
    npm run build
    ```
 
-6. **เริ่มรันเซิร์ฟเวอร์:**
+6. **เชื่อมโฟลเดอร์ public กับไฟล์อัปโหลด (สำคัญ):**
+   ```bash
+   php artisan storage:link
+   ```
+   คำสั่งนี้สร้าง **symlink** `public/storage` ชี้ไปที่ `storage/app/public` เพื่อให้ URL แบบ `/storage/...` (เช่น รูปถัง หรือ path ที่ใช้ `asset('storage/...')`) โหลดได้จากเว็บเซิร์ฟเวอร์
+
+7. **เริ่มรันเซิร์ฟเวอร์:**
    ```bash
    php artisan serve
    ```
@@ -127,6 +133,38 @@
    ```bash
    flutter run
    ```
+
+---
+
+## 📂 ไฟล์อัปโหลดและ `storage:link` (local / staging / production)
+
+ไฟล์ที่บันทึกผ่าน Laravel disk `public` จะอยู่ที่ **`storage/app/public`** แต่เบราว์เซอร์เข้าถึงผ่าน **`https://โดเมนของคุณ/storage/...`** ซึ่งอ่านจากโฟลเดอร์ **`public/storage`** เท่านั้น
+
+### รันคำสั่งนี้เมื่อไหร่
+
+รันจาก root ของโปรเจกต์ (โฟลเดอร์เดียวกับ `artisan`):
+
+```bash
+php artisan storage:link
+```
+
+ควรรันเมื่อ:
+
+- ติดตั้งโปรเจกต์ครั้งแรกหลัง `git clone`
+- deploy ขึ้นเซิร์ฟเวอร์ใหม่หรือ release ใหม่ ถ้า **`public/storage` ยังไม่มี** หรือไม่ใช่ symlink ที่ชี้ถูกต้อง
+- พบอาการ **HTTP 404** เมื่อเปิด URL ลักษณะ `.../storage/user_avatars/...` หรือรูปอื่นที่เก็บใต้ `storage/app/public` แต่โหลดไม่ได้
+
+ถ้า symlink มีอยู่แล้ว Laravel จะถามหรือข้ามได้ตามเวอร์ชัน — ไม่ทำให้ไฟล์เดิมหาย
+
+### ถ้ายัง 404 หลังรันแล้ว
+
+- ตรวจว่าไฟล์มีจริงใน `storage/app/public/...` บนเครื่องที่รันแอป
+- บน nginx ตรวจว่าไม่ได้ตั้งค่าที่ **ห้ามตาม symbolic link** (เช่น `disable_symlinks` ใน context ที่กระทบ `public/`)
+- หลัง deploy โค้ดใหม่ ถ้าใช้ OPcache แนะนำรีสตาร์ท PHP-FPM แล้วรัน `php artisan optimize:clear` ตามความจำเป็น
+
+### รูปโปรไฟล์ผู้ใช้ (`user_avatars/`)
+
+ในโค้ดปัจจุบัน รูปโปรไฟล์บางกรณีอาจถูกส่งผ่าน route ภายในแอป (ไม่ผ่าน `/storage/...` โดยตรง) เพื่อลดการพึ่ง symlink แต่ฟีเจอร์อื่นที่ยังใช้ `asset('storage/...')` ยังต้องมี **`php artisan storage:link`** บนเซิร์ฟเวอร์จริงอยู่ดี
 
 ---
 
