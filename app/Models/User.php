@@ -374,7 +374,8 @@ class User extends Authenticatable
         $img = trim($img);
         $disk = Storage::disk('public');
         if (str_starts_with($img, 'user_avatars/') && $disk->exists($img)) {
-            return asset('storage/'.$img);
+            // ใช้ route แทน asset('storage/...') เพื่อไม่พึ่ง symlink public/storage บน production
+            return route('users.avatar.show', $this, absolute: false);
         }
         $legacy = 'img'.$this->id.'/'.ltrim($img, '/');
         if ($disk->exists($legacy)) {

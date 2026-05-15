@@ -20,6 +20,7 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SystemHealthController;
 use App\Http\Controllers\TankController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\UserAvatarController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WasteTypeController;
 use App\Models\Notification;
@@ -55,6 +56,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission:users,user'])->group(function () {
+        Route::get('users/{user}/avatar-image', [UserAvatarController::class, 'show'])->name('users.avatar.show');
         Route::resource('users', UserController::class);
         Route::post('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
     });
