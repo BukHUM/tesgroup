@@ -230,11 +230,9 @@
                                     </div>
                                 @endif
                                 
-                                <!-- Show if user has multiple positions -->
+                                <!-- Show if user has multiple positions (นับจากข้อมูลที่ controller รวม query แล้ว) -->
                                 @php
-                                    $samePersonCount = \App\Models\User::where('uname', $user->uname)
-                                        ->where('id', '!=', $user->id)
-                                        ->count();
+                                    $samePersonCount = max(0, (int) (($sameUnameCounts[$user->uname] ?? 1)) - 1);
                                 @endphp
                                 @if($samePersonCount > 0)
                                     <div class="flex items-center">

@@ -3,14 +3,14 @@
 namespace App\Services;
 
 use App\Models\User;
-use GdImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
+use Throwable;
 
 class UserAvatarProcessor
 {
-    private const int MAX_BYTES = 1_048_576;
+    private const MAX_BYTES = 1_048_576;
 
     /**
      * บันทึกรูปเป็น JPEG ใต้ storage/app/public/user_avatars/{id}/avatar.jpg และบีบให้ไม่เกิน 1MB
@@ -23,14 +23,18 @@ class UserAvatarProcessor
             throw new RuntimeException('เซิร์ฟเวอร์ต้องเปิดใช้ PHP extension GD เพื่ออัปโหลดรูปพนักงาน');
         }
 
-        $binary = @file_get_contents($file->getRealPath());
-        if ($binary === false || $binary === '') {
-            throw new RuntimeException('อ่านไฟล์รูปไม่สำเร็จ');
+        try {
+            $binary = $file->get();
+        } catch (Throwable $e) {
+            throw new RuntimeException('อ่านไฟล์รูปไม่สำเร็จ: '.$e->getMessage(), 0, $e);
+        }
+        if ($binary === '') {
+            throw new RuntimeException('อ่านไฟล์รูปไม่สำเร็จ (ไฟล์ว่าง)');
         }
 
         $im = @imagecreatefromstring($binary);
-        if (! $im instanceof GdImage) {
-            throw new RuntimeException('ไฟล์รูปไม่รองรับหรือเสียหาย');
+        if ($im === false) {
+            throw new RuntimeException('ไฟล์รูปไม่รองรับหรือเสียหาย (ตรวจสอบว่า PHP GD รองรับรูปแบบนี้ เช่น JPEG/PNG/WebP)');
         }
 
         if (! imageistruecolor($im)) {
@@ -65,11 +69,11 @@ class UserAvatarProcessor
             $work = $this->duplicateImage($im);
             $scaled = $this->scaleToMaxSide($work, $maxSide);
             ob_start();
-            imagejpeg($scaled, null, $quality);
+            $jpegOk = @imagejpeg($scaled, null, $quality);
             $jpeg = ob_get_clean();
             imagedestroy($scaled);
 
-            if ($jpeg !== false && strlen($jpeg) <= self::MAX_BYTES) {
+            if ($jpegOk && $jpeg !== false && strlen($jpeg) <= self::MAX_BYTES) {
                 break;
             }
 
@@ -107,11 +111,18 @@ class UserAvatarProcessor
         Storage::disk('public')->deleteDirectory('user_avatars/'.$userId);
     }
 
-    private function duplicateImage(GdImage $src): GdImage
+    /**
+     * @param  \GdImage  $src
+     * @return \GdImage
+     */
+    private function duplicateImage($src)
     {
         $w = imagesx($src);
         $h = imagesy($src);
         $dst = imagecreatetruecolor($w, $h);
+        if ($dst === false) {
+            throw new RuntimeException('ไม่สามารถสร้างภาพชั่วคราวได้ (หน่วยความจำเซิร์ฟเวอร์ไม่พอ?)');
+        }
         $white = imagecolorallocate($dst, 255, 255, 255);
         imagefill($dst, 0, 0, $white);
         imagecopy($dst, $src, 0, 0, 0, 0, $w, $h);
@@ -119,7 +130,11 @@ class UserAvatarProcessor
         return $dst;
     }
 
-    private function scaleToMaxSide(GdImage $src, int $maxSide): GdImage
+    /**
+     * @param  \GdImage  $src
+     * @return \GdImage
+     */
+    private function scaleToMaxSide($src, int $maxSide)
     {
         $w = imagesx($src);
         $h = imagesy($src);
@@ -129,10 +144,25 @@ class UserAvatarProcessor
         $r = min($maxSide / $w, $maxSide / $h);
         $nw = max(1, (int) round($w * $r));
         $nh = max(1, (int) round($h * $r));
-        $out = imagescale($src, $nw, $nh, IMG_BILINEAR_FIXED);
+
+        $out = @imagescale($src, $nw, $nh);
+        if ($out !== false) {
+            imagedestroy($src);
+
+            return $out;
+        }
+
+        $out = imagecreatetruecolor($nw, $nh);
         if ($out === false) {
             imagedestroy($src);
             throw new RuntimeException('ไม่สามารถย่อขนาดรูปได้');
+        }
+        $white = imagecolorallocate($out, 255, 255, 255);
+        imagefill($out, 0, 0, $white);
+        if (! @imagecopyresampled($out, $src, 0, 0, 0, 0, $nw, $nh, $w, $h)) {
+            imagedestroy($out);
+            imagedestroy($src);
+            throw new RuntimeException('ไม่สามารถย่อขนาดรูปได้ (imagecopyresampled ล้มเหลว)');
         }
         imagedestroy($src);
 

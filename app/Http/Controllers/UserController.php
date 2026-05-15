@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use App\Services\UserAvatarProcessor;
 use App\Models\User;
 use App\Models\Department;
@@ -56,18 +57,27 @@ class UserController extends Controller
 
         $users = $query->orderBy('uname', 'asc')->paginate(15);
 
-        // Calculate stats
+        $sameUnameCounts = $this->sameUnameCountsForUsers(collect($users->items()));
+
+        $cutoff = now()->subMonth();
+        $statsRow = User::query()->toBase()
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw('SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active')
+            ->selectRaw('SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as inactive')
+            ->selectRaw('SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as new_users', [$cutoff])
+            ->first();
+
         $stats = [
-            'total' => User::count(),
-            'active' => User::where('inactive', 0)->count(),
-            'inactive' => User::where('inactive', 1)->count(),
-            'new' => User::where('created_at', '>=', now()->subMonth())->count(),
+            'total' => (int) ($statsRow->total ?? 0),
+            'active' => (int) ($statsRow->active ?? 0),
+            'inactive' => (int) ($statsRow->inactive ?? 0),
+            'new' => (int) ($statsRow->new_users ?? 0),
         ];
 
         // Get departments for filter dropdown
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
 
-        return view('users.index', compact('users', 'stats', 'departments'));
+        return view('users.index', compact('users', 'stats', 'departments', 'sameUnameCounts'));
     }
 
     /**
@@ -175,11 +185,13 @@ class UserController extends Controller
 
             return redirect()->route('users.index')
                 ->with('success', 'เพิ่มผู้ใช้เรียบร้อยแล้ว');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollback();
             if (isset($user) && $user->exists) {
                 app(UserAvatarProcessor::class)->deleteForUserId((int) $user->id);
             }
+
+            report($e);
 
             return redirect()->back()
                 ->withInput()
@@ -349,8 +361,10 @@ class UserController extends Controller
 
             return redirect()->route('users.index')
                 ->with('success', 'อัปเดตข้อมูลผู้ใช้เรียบร้อยแล้ว');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollback();
+
+            report($e);
 
             return redirect()->back()
                 ->withInput()
@@ -448,12 +462,12 @@ class UserController extends Controller
             ->limit(10)
             ->get();
 
-        $suggestions = $users->map(function($user) {
-            // Count other positions for the same person
-            $otherPositionsCount = User::where('uname', $user->uname)
-                ->where('id', '!=', $user->id)
-                ->count();
-            
+        $sameUnameCounts = $this->sameUnameCountsForUsers($users);
+
+        $suggestions = $users->map(function ($user) use ($sameUnameCounts) {
+            $totalWithUname = (int) ($sameUnameCounts[$user->uname] ?? 1);
+            $otherPositionsCount = max(0, $totalWithUname - 1);
+
             return [
                 'name' => $user->display_name,
                 'uname' => $user->uname,
@@ -593,5 +607,27 @@ class UserController extends Controller
         }
 
         return $roles->filter(fn (Role $role) => $actor->canAssignWebRole($role))->values();
+    }
+
+    /**
+     * นับจำนวนแถวต่อ uname ทั้งระบบ — ใช้แทน query ใน loop หน้า users (ลด N+1)
+     *
+     * @param  Collection<int, User>  $users
+     * @return array<string, int>
+     */
+    protected function sameUnameCountsForUsers(Collection $users): array
+    {
+        $unames = $users->pluck('uname')->map(fn ($u) => trim((string) $u))->filter()->unique()->values();
+        if ($unames->isEmpty()) {
+            return [];
+        }
+
+        return User::query()
+            ->whereIn('uname', $unames->all())
+            ->selectRaw('uname, COUNT(*) as cnt')
+            ->groupBy('uname')
+            ->pluck('cnt', 'uname')
+            ->map(fn ($c) => (int) $c)
+            ->all();
     }
 }
