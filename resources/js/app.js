@@ -1,7 +1,10 @@
 import './bootstrap';
+import { initTheme } from './theme';
 
 // 1. Import Font Awesome CSS
 import '@fortawesome/fontawesome-free/css/all.css';
+
+initTheme();
 
 // 2. Import SweetAlert2
 import Swal from 'sweetalert2';

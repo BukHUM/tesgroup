@@ -24,232 +24,31 @@
     
     <!-- QRCode via QR Server API -->
     
-    <!-- Custom Styles -->
-    <style>
-        /* ลดการเลื่อนเลย์เอาต์เมื่อแถบเลื่อนแนวตั้งโผล่ (เช่น หลังกด Refresh บนหน้า system-health) */
-        html {
-            scrollbar-gutter: stable;
-        }
-
-        /* ===== SEARCH SUGGESTIONS ===== */
-        .search-result-item {
-            transition: all 0.2s ease-in-out;
-        }
-        .search-result-item:hover {
-            background-color: #f8fafc;
-        }
-        .search-result-item:active {
-            background-color: #e2e8f0;
-        }
-        .search-highlight {
-            background-color: #fef3c7;
-            padding: 0.125rem 0.25rem;
-            border-radius: 0.25rem;
-            font-weight: 600;
-        }
-        
-        /* ===== SIDEBAR TRANSITIONS ===== */
-        .sidebar-transition {
-            transition: all 0.3s ease-in-out;
-        }
-        .sidebar-collapsed {
-            width: 4rem;
-        }
-        .sidebar-expanded {
-            width: 16rem;
-        }
-        .main-content-transition {
-            transition: margin-left 0.3s ease-in-out;
-        }
-
-        /* ===== SIDEBAR NAVIGATION ===== */
-        .nav-item-collapsed {
-            position: relative;
-            justify-content: center !important;
-            padding: 0.75rem !important;
-        }
-        .nav-item-collapsed i {
-            margin-right: 0 !important;
-        }
-        
-        /* ===== TOOLTIP STYLES ===== */
-        .sidebar-collapsed .nav-item-collapsed::after {
-            content: attr(data-tooltip);
-            position: absolute;
-            left: 100%;
-            top: 50%;
-            transform: translateY(-50%);
-            margin-left: 0.75rem;
-            background-color: #1f2937;
-            color: white;
-            padding: 0.5rem 0.75rem;
-            border-radius: 0.375rem;
-            font-size: 0.875rem;
-            white-space: nowrap;
-            opacity: 0;
-            visibility: hidden;
-            transition: all 0.2s ease-in-out;
-            z-index: 50;
-            pointer-events: none;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-        }
-        .sidebar-collapsed .nav-item-collapsed::before {
-            content: '';
-            position: absolute;
-            left: 100%;
-            top: 50%;
-            transform: translateY(-50%);
-            margin-left: 0.5rem;
-            border: 5px solid transparent;
-            border-right-color: #1f2937;
-            opacity: 0;
-            visibility: hidden;
-            transition: all 0.2s ease-in-out;
-            z-index: 50;
-        }
-        .sidebar-collapsed .nav-item-collapsed:hover::after,
-        .sidebar-collapsed .nav-item-collapsed:hover::before {
-            opacity: 1;
-            visibility: visible;
-        }
-        
-        /* ===== MOBILE RESPONSIVE ===== */
-        @media (max-width: 768px) {
-            #sidebarToggle {
-                display: none !important;
-            }
-            #sidebar {
-                width: 4rem !important;
-            }
-            #mainContent {
-                margin-left: 4rem !important;
-            }
-            .sidebar-text {
-                display: none !important;
-            }
-            nav a {
-                justify-content: center !important;
-                padding: 0.75rem !important;
-            }
-        }
-
-        /* ===== SIDEBAR NAV: ข้อความบรรทัดเดียว ไม่ตัดคำแปลก (เช่น ตรวจสอบ / ระบบ) ===== */
-        #sidebar nav a.flex.items-center {
-            min-width: 0;
-        }
-        #sidebar nav a.flex.items-center > i:first-child {
-            flex-shrink: 0;
-        }
-        #sidebar nav a.flex.items-center > .sidebar-text {
-            min-width: 0;
-            flex: 1 1 0%;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        #sidebar nav button.w-full.flex.items-center.justify-between {
-            min-width: 0;
-        }
-        #sidebar nav button.w-full.flex.items-center > div.flex.items-center:first-child {
-            min-width: 0;
-            flex: 1 1 0%;
-            overflow: hidden;
-        }
-        #sidebar nav button.w-full.flex.items-center > div.flex.items-center:first-child .sidebar-text {
-            display: block;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        #sidebar nav button.w-full.flex.items-center > i:last-child {
-            flex-shrink: 0;
-        }
-
-        /* ===== SIDEBAR TEXT COLORS ===== */
-        .sidebar-text {
-            color: #374151 !important;
-        }
-        #sidebar nav a.bg-primary-600 {
-            color: white !important;
-        }
-        #sidebar nav a.bg-primary-600 .sidebar-text {
-            color: white !important;
-        }
-        #sidebar nav a.bg-primary-600 i {
-            color: white !important;
-        }
-        
-        /* ===== SIDEBAR ICON COLORS ===== */
-        #sidebar nav a i.text-blue-500 {
-            color: #3b82f6 !important;
-        }
-        #sidebar nav a i.text-purple-500 {
-            color: #a855f7 !important;
-        }
-        #sidebar nav a i.text-emerald-500 {
-            color: #10b981 !important;
-        }
-        #sidebar nav a i.text-green-500 {
-            color: #22c55e !important;
-        }
-        #sidebar nav a i.text-pink-500 {
-            color: #ec4899 !important;
-        }
-        #sidebar nav a i.text-orange-500 {
-            color: #f97316 !important;
-        }
-        #sidebar nav a i.text-red-500 {
-            color: #ef4444 !important;
-        }
-        #sidebar nav a i.text-indigo-500 {
-            color: #6366f1 !important;
-        }
-        #sidebar nav a i.text-teal-500 {
-            color: #14b8a6 !important;
-        }
-        #sidebar nav a i.text-cyan-500 {
-            color: #06b6d4 !important;
-        }
-        #sidebar nav a i.text-slate-500 {
-            color: #64748b !important;
-        }
-        #sidebar nav a i.text-rose-500 {
-            color: #f43f5e !important;
-        }
-        
-    </style>
-    
     @stack('styles')
 </head>
-<body class="font-prompt bg-gray-50">
+<body class="font-prompt tes-app">
     <!-- Header -->
-    <header class="bg-white shadow-sm border-b border-gray-200 fixed top-0 left-0 right-0 z-40">
-        <div class="flex items-center justify-between px-4 py-3">
-            <!-- Left side: Logo and Menu Toggle -->
-            <div class="flex items-center space-x-4">
-                <button id="sidebarToggle" class="p-2 rounded-lg hover:bg-gray-100 transition-colors">
-                    <i class="fas fa-bars text-gray-600"></i>
+    <header class="tes-header">
+        <div class="tes-header__inner">
+            <div class="tes-header__brand">
+                <button id="sidebarToggle" type="button" class="tes-header-btn md:hidden" aria-label="เปิด/ปิดเมนู">
+                    <i class="fas fa-bars"></i>
                 </button>
-                <a href="{{ route('dashboard') }}" class="flex items-center space-x-3 hover:opacity-80 transition-opacity">
-                    <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                        <i class="fas fa-recycle text-blue-600 text-xl"></i>
-                    </div>
-                    <div>
-                        <h1 class="text-xl font-semibold text-gray-900">TES Group</h1>
-                        <p class="text-sm text-gray-500 hidden md:block">Waste Transportation Management</p>
+                <a href="{{ route('dashboard') }}" class="flex items-center gap-3 hover:opacity-90 transition-opacity min-w-0">
+                    <img src="{{ asset('logo-removebg-preview.png') }}" alt="TES Group" class="tes-brand-logo flex-shrink-0">
+                    <span class="tes-brand-divider hidden md:block flex-shrink-0" aria-hidden="true"></span>
+                    <div class="hidden md:block min-w-0 leading-tight">
+                        <p class="tes-brand-tagline">Energy for Environment</p>
+                        <p class="text-xs text-gray-500 truncate">Waste Transportation Management</p>
                     </div>
                 </a>
             </div>
 
-            <!-- Right side: Search, Notifications, and User Menu -->
-            <div class="flex items-center space-x-4">
-                <!-- Search Bar -->
-                <div class="hidden md:block relative">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <i class="fas fa-search text-gray-400"></i>
-                    </div>
-                    <input type="text" id="globalSearchInput" placeholder="ค้นหา..." 
-                           class="w-64 pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors">
+            <div class="tes-header__actions">
+                <div class="tes-header-search-wrap">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="globalSearchInput" placeholder="ค้นหา..."
+                           class="tes-header-search" autocomplete="off">
                     
                     <!-- Search Results Dropdown -->
                     <div id="searchResults" class="hidden absolute top-full left-0 right-0 mt-1 bg-white rounded-lg shadow-lg border border-gray-200 z-50 max-h-96 overflow-y-auto">
@@ -271,10 +70,14 @@
                     </div>
                 </div>
 
+                <!-- Theme toggle -->
+                <button type="button" data-theme-toggle class="tes-header-btn tes-theme-toggle" aria-label="สลับโหมดสี">
+                    <i class="fas fa-moon text-lg" data-theme-icon></i>
+                </button>
 
                 <!-- Notifications -->
                 <div class="relative">
-                    <button id="notificationToggle" class="p-2 rounded-lg hover:bg-gray-100 transition-colors relative group">
+                    <button id="notificationToggle" type="button" class="tes-header-btn relative group">
                         <div class="relative">
                             <i class="fas fa-bell text-yellow-600 group-hover:text-yellow-700 transition-colors"></i>
                             <span id="notificationBadge" class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center hidden animate-pulse">0</span>
@@ -283,7 +86,7 @@
                     
                     <!-- Notification Dropdown -->
                     <div id="notificationDropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
-                        <div class="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-blue-200">
+                        <div class="p-4 bg-primary-50 border-b border-gray-200">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center space-x-2">
                                     <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
@@ -319,7 +122,7 @@
 
                 <!-- User Menu -->
                 <div class="relative">
-                    <button id="userMenuToggle" class="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-100 transition-colors">
+                    <button id="userMenuToggle" type="button" class="tes-header-btn flex items-center gap-2 sm:gap-3 !px-2 sm:!px-3">
                         <x-user-avatar :user="Auth::user()" :size="32" shape="rounded-full" class="flex-shrink-0 ring-2 ring-white shadow-sm" />
                         <div class="hidden md:block text-left">
                             <p class="text-sm font-medium text-gray-900" id="currentUser">{{ Auth::user()->name ?? 'ผู้ดูแลระบบ' }}</p>
@@ -355,7 +158,7 @@
     </header>
 
     <!-- Sidebar -->
-    <aside id="sidebar" class="sidebar-transition fixed left-0 top-16 h-screen bg-white shadow-lg border-r border-gray-200 z-30">
+    <aside id="sidebar" class="tes-sidebar sidebar-transition fixed left-0 shadow-lg border-r border-gray-200 z-30">
         <div class="h-full flex flex-col">
             <!-- Navigation Menu -->
             <nav class="flex-1 px-4 py-6 space-y-2">
@@ -381,12 +184,10 @@
                 @endphp
                 @if($canStaffAdminMenu)
                 <div class="space-y-1">
-                    <button type="button" onclick="toggleStaffAdminMenu()" class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium {{ $isUserAdminSection ? 'text-teal-700 bg-teal-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ผู้ใช้และสิทธิ์">
-                        <div class="flex items-center min-w-0">
-                            <i class="fas fa-users-cog mr-3 flex-shrink-0 {{ $isUserAdminSection ? 'text-teal-600' : 'text-teal-500' }}"></i>
-                            <span class="sidebar-text">ผู้ใช้และสิทธิ์</span>
-                        </div>
-                        <i id="staffAdminMenuIcon" class="fas {{ $isUserAdminSection ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 flex-shrink-0 {{ $isUserAdminSection ? 'text-teal-500' : 'text-gray-500' }}"></i>
+                    <button type="button" onclick="toggleStaffAdminMenu()" class="sidebar-nav-parent w-full flex items-center px-3 py-2 text-sm font-medium {{ $isUserAdminSection ? 'text-teal-700 bg-teal-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ผู้ใช้และสิทธิ์">
+                        <i class="fas fa-users-cog mr-3 flex-shrink-0 {{ $isUserAdminSection ? 'text-teal-600' : 'text-teal-500' }}"></i>
+                        <span class="sidebar-text min-w-0 flex-1 text-left">ผู้ใช้และสิทธิ์</span>
+                        <i id="staffAdminMenuIcon" class="fas {{ $isUserAdminSection ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 flex-shrink-0 ml-2 {{ $isUserAdminSection ? 'text-teal-500' : 'text-gray-500' }}"></i>
                     </button>
                     <div id="staffAdminSubmenu" class="ml-4 space-y-1 {{ $isUserAdminSection ? '' : 'hidden' }}">
                         @if($uStaff->hasWebPermission('users'))
@@ -446,12 +247,10 @@
                 @endphp
                 <!-- ภูมิภาคและสายงาน (เมนูหลัก + ย่อย) -->
                 <div class="space-y-1">
-                    <button type="button" onclick="toggleZoneMenu()" class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium {{ $isParentZonesSection ? 'text-indigo-600 bg-indigo-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ภูมิภาคและสายงาน">
-                        <div class="flex items-center">
-                            <i class="fas fa-map-marked-alt mr-3 {{ $isParentZonesSection ? 'text-indigo-600' : 'text-indigo-500' }}"></i>
-                            <span class="sidebar-text">ภูมิภาคและสายงาน</span>
-                        </div>
-                        <i id="zoneMenuIcon" class="fas {{ $isParentZonesSection ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 {{ $isParentZonesSection ? 'text-indigo-500' : 'text-gray-500' }}"></i>
+                    <button type="button" onclick="toggleZoneMenu()" class="sidebar-nav-parent w-full flex items-center px-3 py-2 text-sm font-medium {{ $isParentZonesSection ? 'text-indigo-600 bg-indigo-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ภูมิภาคและสายงาน">
+                        <i class="fas fa-map-marked-alt mr-3 flex-shrink-0 {{ $isParentZonesSection ? 'text-indigo-600' : 'text-indigo-500' }}"></i>
+                        <span class="sidebar-text min-w-0 flex-1 text-left">ภูมิภาคและสายงาน</span>
+                        <i id="zoneMenuIcon" class="fas {{ $isParentZonesSection ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 flex-shrink-0 ml-2 {{ $isParentZonesSection ? 'text-indigo-500' : 'text-gray-500' }}"></i>
                     </button>
                     <div id="zoneSubmenu" class="ml-4 space-y-1 {{ $isParentZonesSection ? '' : 'hidden' }}">
                         <a href="{{ route('parent-zones.regions.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('parent-zones.regions.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="ภูมิภาค">
@@ -475,12 +274,10 @@
                 <!-- QR Code Management with Submenu -->
                 <div class="space-y-1">
                     <!-- QR Code Main Menu -->
-                    <button onclick="toggleQRCodeMenu()" class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium {{ request()->routeIs('qr-codes.*') || request()->routeIs('vehicles.*') || request()->routeIs('tanks.*') || request()->routeIs('printers.*') || request()->routeIs('scales.*') || request()->routeIs('inverters.*') ? 'text-indigo-600 bg-indigo-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="QR Code">
-                        <div class="flex items-center">
-                            <i class="fas fa-qrcode mr-3 {{ request()->routeIs('qr-codes.*') || request()->routeIs('vehicles.*') || request()->routeIs('tanks.*') || request()->routeIs('printers.*') || request()->routeIs('scales.*') || request()->routeIs('inverters.*') ? 'text-indigo-600' : 'text-indigo-600' }}"></i>
-                            <span class="sidebar-text">QR Code</span>
-                        </div>
-                        <i id="qrCodeMenuIcon" class="fas fa-chevron-down text-xs transition-transform duration-200 {{ request()->routeIs('qr-codes.*') || request()->routeIs('vehicles.*') || request()->routeIs('tanks.*') || request()->routeIs('printers.*') || request()->routeIs('scales.*') || request()->routeIs('inverters.*') ? 'text-indigo-500' : 'text-gray-500' }}"></i>
+                    <button onclick="toggleQRCodeMenu()" class="sidebar-nav-parent w-full flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('qr-codes.*') || request()->routeIs('vehicles.*') || request()->routeIs('tanks.*') || request()->routeIs('printers.*') || request()->routeIs('scales.*') || request()->routeIs('inverters.*') ? 'text-indigo-600 bg-indigo-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="QR Code">
+                        <i class="fas fa-qrcode mr-3 flex-shrink-0 {{ request()->routeIs('qr-codes.*') || request()->routeIs('vehicles.*') || request()->routeIs('tanks.*') || request()->routeIs('printers.*') || request()->routeIs('scales.*') || request()->routeIs('inverters.*') ? 'text-indigo-600' : 'text-indigo-600' }}"></i>
+                        <span class="sidebar-text min-w-0 flex-1 text-left">QR Code</span>
+                        <i id="qrCodeMenuIcon" class="fas fa-chevron-down text-xs transition-transform duration-200 flex-shrink-0 ml-2 {{ request()->routeIs('qr-codes.*') || request()->routeIs('vehicles.*') || request()->routeIs('tanks.*') || request()->routeIs('printers.*') || request()->routeIs('scales.*') || request()->routeIs('inverters.*') ? 'text-indigo-500' : 'text-gray-500' }}"></i>
                     </button>
                     
                     <!-- QR Code Submenu -->
@@ -566,12 +363,10 @@
                 @if(Auth::user()->hasWebPermission('feedback') || Auth::user()->canManageFeedbackTickets())
                 <!-- แจ้งปัญหา / ขอฟีเจอร์ (submenu) -->
                 <div class="space-y-1">
-                    <button type="button" onclick="toggleFeedbackMenu()" class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium {{ request()->routeIs('feedback.*') ? 'text-rose-700 bg-rose-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="แจ้งปัญหา / ขอฟีเจอร์">
-                        <div class="flex items-center">
-                            <i class="fas fa-bug mr-3 {{ request()->routeIs('feedback.*') ? 'text-rose-600' : 'text-rose-500' }}"></i>
-                            <span class="sidebar-text">แจ้งปัญหา / ขอฟีเจอร์</span>
-                        </div>
-                        <i id="feedbackMenuIcon" class="fas {{ request()->routeIs('feedback.*') ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 {{ request()->routeIs('feedback.*') ? 'text-rose-500' : 'text-gray-500' }}"></i>
+                    <button type="button" onclick="toggleFeedbackMenu()" class="sidebar-nav-parent w-full flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('feedback.*') ? 'text-rose-700 bg-rose-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="แจ้งปัญหา / ขอฟีเจอร์">
+                        <i class="fas fa-bug mr-3 flex-shrink-0 {{ request()->routeIs('feedback.*') ? 'text-rose-600' : 'text-rose-500' }}"></i>
+                        <span class="sidebar-text min-w-0 flex-1 text-left">แจ้งปัญหา / ขอฟีเจอร์</span>
+                        <i id="feedbackMenuIcon" class="fas {{ request()->routeIs('feedback.*') ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 flex-shrink-0 ml-2 {{ request()->routeIs('feedback.*') ? 'text-rose-500' : 'text-gray-500' }}"></i>
                     </button>
                     <div id="feedbackSubmenu" class="ml-4 space-y-1 {{ request()->routeIs('feedback.*') ? '' : 'hidden' }}">
                         @if(Auth::user()->hasWebPermission('feedback'))
@@ -606,8 +401,10 @@
         </div>
     </aside>
 
+    <div id="sidebarBackdrop" class="hidden fixed inset-0 bg-black/40 z-40 md:hidden" aria-hidden="true"></div>
+
     <!-- Main Content -->
-    <main id="mainContent" class="main-content-transition pt-16 min-h-screen">
+    <main id="mainContent" class="tes-main-content main-content-transition min-h-screen">
         @yield('content')
     </main>
 
@@ -616,65 +413,68 @@
         /* ===== SIDEBAR MANAGEMENT ===== */
         const sidebarToggle = document.getElementById('sidebarToggle');
         const sidebar = document.getElementById('sidebar');
+        const sidebarBackdrop = document.getElementById('sidebarBackdrop');
         const mainContent = document.getElementById('mainContent');
         const sidebarTexts = document.querySelectorAll('.sidebar-text');
-        
-        // Load sidebar state from localStorage
-        let sidebarCollapsed = localStorage.getItem('sidebarCollapsed') === 'true';
 
-        // Function to apply sidebar state
-        function applySidebarState() {
-            if (sidebarCollapsed) {
-                sidebar.classList.remove('sidebar-expanded');
-                sidebar.classList.add('sidebar-collapsed');
-                mainContent.classList.remove('ml-64');
-                mainContent.classList.add('ml-16');
-                sidebarTexts.forEach(text => {
-                    text.style.display = 'none';
-                });
-                
-                const navItems = document.querySelectorAll('nav a');
-                navItems.forEach(item => {
-                    item.classList.add('nav-item-collapsed');
-                    const icon = item.querySelector('i');
-                    if (icon) {
-                        const originalColor = icon.className.match(/text-(\w+)-(\d+)/);
-                        if (originalColor) {
-                            icon.className = icon.className.replace(/text-\w+-\d+/, originalColor[0]);
-                        }
-                    }
-                });
-            } else {
-                sidebar.classList.remove('sidebar-collapsed');
-                sidebar.classList.add('sidebar-expanded');
-                mainContent.classList.remove('ml-16');
-                mainContent.classList.add('ml-64');
-                sidebarTexts.forEach(text => {
-                    text.style.display = 'block';
-                });
-                
-                const navItems = document.querySelectorAll('nav a');
-                navItems.forEach(item => {
-                    item.classList.remove('nav-item-collapsed');
-                });
+        const MOBILE_BP = 768;
+
+        function isMobileView() {
+            return window.innerWidth < MOBILE_BP;
+        }
+
+        function setNavCollapsed(collapsed) {
+            document.querySelectorAll('nav a').forEach(item => {
+                item.classList.toggle('nav-item-collapsed', collapsed);
+            });
+        }
+
+        function applyDesktopSidebar() {
+            sidebar.classList.remove('mobile-open', 'sidebar-collapsed');
+            sidebar.classList.add('sidebar-expanded');
+            mainContent.classList.remove('ml-16');
+            mainContent.classList.add('ml-64');
+            sidebarTexts.forEach(text => { text.style.display = 'block'; });
+            setNavCollapsed(false);
+            if (sidebarBackdrop) {
+                sidebarBackdrop.classList.add('hidden');
             }
         }
 
-        // Apply initial state
-        applySidebarState();
-
-        sidebarToggle.addEventListener('click', () => {
-            if (window.innerWidth < 768) {
-                return;
+        function applyMobileSidebar(open) {
+            sidebar.classList.remove('sidebar-collapsed', 'sidebar-expanded');
+            mainContent.classList.remove('ml-64', 'ml-16');
+            sidebar.classList.toggle('mobile-open', open);
+            sidebarTexts.forEach(text => { text.style.display = open ? 'block' : 'none'; });
+            setNavCollapsed(!open);
+            if (sidebarBackdrop) {
+                sidebarBackdrop.classList.toggle('hidden', !open);
+                sidebarBackdrop.setAttribute('aria-hidden', open ? 'false' : 'true');
             }
-            
-            sidebarCollapsed = !sidebarCollapsed;
-            
-            // Save state to localStorage
-            localStorage.setItem('sidebarCollapsed', sidebarCollapsed);
-            
-            applySidebarState();
-        });
+        }
+
+        function applySidebarLayout() {
+            if (isMobileView()) {
+                applyMobileSidebar(sidebar.classList.contains('mobile-open'));
+            } else {
+                applyDesktopSidebar();
+            }
+        }
+
+        applySidebarLayout();
+
+        if (sidebarToggle) {
+            sidebarToggle.addEventListener('click', () => {
+                if (!isMobileView()) return;
+                applyMobileSidebar(!sidebar.classList.contains('mobile-open'));
+            });
+        }
+
+        if (sidebarBackdrop) {
+            sidebarBackdrop.addEventListener('click', () => {
+                applyMobileSidebar(false);
+            });
+        }
 
         /* ===== USER MENU ===== */
         const userMenuToggle = document.getElementById('userMenuToggle');
@@ -971,46 +771,16 @@
 
         /* ===== MOBILE RESPONSIVE ===== */
         function handleResize() {
-            if (window.innerWidth < 768) {
-                // Force collapsed on mobile
-                sidebar.classList.remove('sidebar-expanded');
-                sidebar.classList.add('sidebar-collapsed');
-                mainContent.classList.remove('ml-64');
-                mainContent.classList.add('ml-16');
-                sidebarTexts.forEach(text => {
-                    text.style.display = 'none';
-                });
-                
-                const navItems = document.querySelectorAll('nav a');
-                navItems.forEach(item => {
-                    item.classList.add('nav-item-collapsed');
-                    
-                    const icon = item.querySelector('i');
-                    if (icon) {
-                        const originalColor = icon.className.match(/text-(\w+)-(\d+)/);
-                        if (originalColor) {
-                            icon.className = icon.className.replace(/text-\w+-\d+/, originalColor[0]);
-                        }
-                    }
-                });
-                
-                const hamburger = document.getElementById('sidebarToggle');
-                if (hamburger) {
-                    hamburger.style.display = 'none';
+            if (isMobileView()) {
+                if (!sidebar.classList.contains('mobile-open')) {
+                    applyMobileSidebar(false);
                 }
             } else {
-                const hamburger = document.getElementById('sidebarToggle');
-                if (hamburger) {
-                    hamburger.style.display = 'block';
-                }
-                
-                // Apply saved state on desktop
-                applySidebarState();
+                applyDesktopSidebar();
             }
         }
 
         window.addEventListener('resize', handleResize);
-        handleResize();
 
         /* ===== QR CODE SUBMENU MANAGEMENT ===== */
         let qrCodeMenuExpanded = localStorage.getItem('qrCodeMenuExpanded') === 'true';

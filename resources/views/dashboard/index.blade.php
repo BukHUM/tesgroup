@@ -5,7 +5,7 @@
 @section('content')
 <div class="p-6">
     <!-- Page Header -->
-    <div class="mb-8">
+    <div class="tes-page-header mb-8">
         <h2 class="text-2xl font-bold text-gray-900 mb-2">แดชบอร์ด</h2>
         <p class="text-gray-600">ระบบจัดการการขนส่งขยะติดเชื้อและขยะอันตราย</p>
     </div>
@@ -13,7 +13,7 @@
     <!-- Stats Cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- ขยะที่จะต้องขนวันนี้ -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow cursor-pointer stats-card" data-filter="pending">
+        <div class="tes-card bg-white p-6 cursor-pointer stats-card" data-filter="pending">
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-sm font-medium text-gray-600">ขยะที่จะต้องขนวันนี้</p>
@@ -31,7 +31,7 @@
         </div>
 
         <!-- ขยะที่ขนเสร็จแล้ว -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow cursor-pointer stats-card" data-filter="completed">
+        <div class="tes-card bg-white p-6 cursor-pointer stats-card" data-filter="completed">
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-sm font-medium text-gray-600">ขยะที่ขนเสร็จแล้ว</p>
@@ -49,7 +49,7 @@
         </div>
 
         <!-- ขยะที่กำลังขน -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow cursor-pointer stats-card" data-filter="in_progress">
+        <div class="tes-card bg-white p-6 cursor-pointer stats-card" data-filter="in_progress">
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-sm font-medium text-gray-600">ขยะที่กำลังขน</p>
@@ -67,7 +67,7 @@
         </div>
 
         <!-- ขยะคงค้างทั้งหมด -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow cursor-pointer stats-card" data-filter="overdue">
+        <div class="tes-card bg-white p-6 cursor-pointer stats-card" data-filter="overdue">
             <div class="flex items-center justify-between">
                 <div>
                     <p class="text-sm font-medium text-gray-600">ขยะคงค้างทั้งหมด</p>
@@ -89,7 +89,7 @@
     <div class="mb-8">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Pie Chart Section -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+            <div class="dashboard-panel bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
                 <div class="p-6 border-b border-gray-200">
                     <div class="flex items-center justify-between">
                         <h3 class="text-lg font-semibold text-gray-900">สถานะการขนส่ง</h3>
@@ -119,18 +119,19 @@
                         <div class="relative h-80 chart-container chart-hover-effect">
                             <canvas id="transportStatusChart"></canvas>
                         </div>
+                        <div id="transportStatusLegend" class="chart-html-legend mt-4" aria-live="polite"></div>
                     </div>
                 </div>
             </div>
 
             <!-- Quick Actions Section -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+            <div class="dashboard-panel bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-lg font-semibold text-gray-900">การดำเนินการด่วน</h3>
                 </div>
                 <div class="p-6">
                     <div class="grid grid-cols-1 gap-4">
-                        <a href="{{ route('transactions.create') }}" class="flex items-center p-4 bg-green-50 rounded-lg hover:bg-green-100 transition-colors">
+                        <a href="{{ route('transactions.create') }}" class="dashboard-quick-action flex items-center p-4 bg-green-50 rounded-lg hover:bg-green-100 transition-colors">
                             <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center mr-3">
                                 <i class="fas fa-plus-circle text-green-600"></i>
                             </div>
@@ -140,7 +141,7 @@
                             </div>
                         </a>
                         
-                        <a href="{{ route('qr-codes.create') }}" class="flex items-center p-4 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors">
+                        <a href="{{ route('qr-codes.create') }}" class="dashboard-quick-action flex items-center p-4 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors">
                             <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center mr-3">
                                 <i class="fas fa-qrcode text-purple-600"></i>
                             </div>
@@ -150,7 +151,7 @@
                             </div>
                         </a>
                         
-                        <a href="{{ route('users.create') }}" class="flex items-center p-4 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors">
+                        <a href="{{ route('users.create') }}" class="dashboard-quick-action flex items-center p-4 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors">
                             <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-3">
                                 <i class="fas fa-user-plus text-blue-600"></i>
                             </div>
@@ -160,7 +161,7 @@
                             </div>
                         </a>
                         
-                        <a href="{{ route('reports.index') }}" class="flex items-center p-4 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors">
+                        <a href="{{ route('reports.index') }}" class="dashboard-quick-action flex items-center p-4 bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors">
                             <div class="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center mr-3">
                                 <i class="fas fa-chart-bar text-orange-600"></i>
                             </div>
@@ -179,7 +180,7 @@
     <div class="mb-8">
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Recent Activity -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+            <div class="dashboard-panel bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-lg font-semibold text-gray-900">กิจกรรมล่าสุด</h3>
                 </div>
@@ -232,7 +233,7 @@
             @php
                 $onlineDetailUrl = route('dashboard.online-users.detail');
             @endphp
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+            <div class="dashboard-panel bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
                 <div class="p-6 border-b border-gray-200">
                     <div class="flex items-center justify-between">
                         <h3 class="text-lg font-semibold text-gray-900">ผู้ใช้งานออนไลน์</h3>
@@ -326,22 +327,6 @@
 @endsection
 
 @push('scripts')
-<style>
-    .period-btn.active {
-        background-color: #3b82f6 !important;
-        color: #ffffff !important;
-    }
-    
-    .period-btn {
-        transition: all 0.2s ease-in-out;
-    }
-    
-    .period-btn:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-    }
-</style>
-
 <script>
     // Chart data for different periods
     const chartData = {
@@ -383,14 +368,60 @@
         createChart('today');
     }
 
+    function isDarkMode() {
+        return document.documentElement.classList.contains('dark');
+    }
+
+    function chartUiColors() {
+        const dark = isDarkMode();
+        return {
+            legend: dark ? '#e0e0e0' : '#374151',
+            arcBorder: dark ? '#1e1e1e' : '#ffffff',
+        };
+    }
+
+    const chartLegendMeta = {
+        labels: ['เสร็จสิ้น', 'กำลังขนส่ง', 'รอการขนส่ง', 'คงค้าง'],
+        colors: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444'],
+        keys: ['completed', 'in_progress', 'pending_today', 'overdue'],
+    };
+
+    function renderHtmlLegend(period) {
+        const el = document.getElementById('transportStatusLegend');
+        if (!el) return;
+
+        const data = chartData[period];
+        const values = chartLegendMeta.keys.map((k) => data[k] ?? 0);
+        const total = values.reduce((a, b) => a + b, 0);
+
+        el.innerHTML = chartLegendMeta.labels.map((label, i) => {
+            const value = values[i];
+            const pct = total > 0 ? Math.round((value / total) * 100) : 0;
+            const color = chartLegendMeta.colors[i];
+            return (
+                '<div class="chart-html-legend__item">' +
+                `<span class="chart-html-legend__dot" style="background-color:${color}"></span>` +
+                `<span class="chart-html-legend__text">${label}: ${value} รายการ (${pct}%)</span>` +
+                '</div>'
+            );
+        }).join('');
+    }
+
     function createChart(period) {
         const transportStatusCtx = document.getElementById('transportStatusChart').getContext('2d');
-        
+        const ui = chartUiColors();
+
+        // บังคับสี default ของ Chart.js ให้ตรงธีม (legend อ่านค่านี้เมื่อใช้ generateLabels)
+        if (typeof Chart !== 'undefined') {
+            Chart.defaults.color = ui.legend;
+            Chart.defaults.borderColor = ui.arcBorder;
+        }
+
         // Destroy existing chart if it exists
         if (currentChart) {
             currentChart.destroy();
         }
-        
+
         const data = chartData[period];
         currentChart = new Chart(transportStatusCtx, {
             type: 'pie',
@@ -415,12 +446,13 @@
                         '#d97706', // yellow-600 (darker on hover)
                         '#dc2626'  // red-600 (darker on hover)
                     ],
-                    borderColor: '#ffffff',
+                    borderColor: ui.arcBorder,
                     borderWidth: 3,
                     hoverBorderWidth: 4,
                 }]
             },
             options: {
+                color: ui.legend,
                 responsive: true,
                 maintainAspectRatio: false,
                 animation: {
@@ -437,41 +469,7 @@
                 },
                 plugins: {
                     legend: {
-                        display: true,
-                        position: 'bottom',
-                        labels: {
-                            usePointStyle: true,
-                            pointStyle: 'circle',
-                            padding: 20,
-                            font: {
-                                family: 'Prompt',
-                                size: 12,
-                                weight: '500'
-                            },
-                            color: '#374151',
-                            generateLabels: function(chart) {
-                                const data = chart.data;
-                                if (data.labels.length && data.datasets.length) {
-                                    return data.labels.map((label, i) => {
-                                        const dataset = data.datasets[0];
-                                        const value = dataset.data[i];
-                                        const total = dataset.data.reduce((a, b) => a + b, 0);
-                                        const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
-                                        
-                                        return {
-                                            text: `${label}: ${value} รายการ (${percentage}%)`,
-                                            fillStyle: dataset.backgroundColor[i],
-                                            strokeStyle: dataset.borderColor,
-                                            lineWidth: dataset.borderWidth,
-                                            pointStyle: 'circle',
-                                            hidden: false,
-                                            index: i
-                                        };
-                                    });
-                                }
-                                return [];
-                            }
-                        }
+                        display: false,
                     },
                     tooltip: {
                         backgroundColor: 'rgba(31, 41, 55, 0.95)',
@@ -521,12 +519,20 @@
                 elements: {
                     arc: {
                         borderWidth: 3,
-                        borderColor: '#ffffff'
+                        borderColor: ui.arcBorder
                     }
                 }
             }
         });
+
+        renderHtmlLegend(period);
     }
+
+    window.addEventListener('tes-theme-change', () => {
+        const active = document.querySelector('.period-btn.active');
+        const period = active ? active.getAttribute('data-period') : 'today';
+        createChart(period);
+    });
 
     /* ===== PERIOD SELECTION HANDLERS ===== */
     function initializePeriodButtons() {
