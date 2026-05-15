@@ -178,6 +178,7 @@
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-20">รูป</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ใช้</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">อีเมล</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ตำแหน่ง</th>
@@ -189,15 +190,15 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($users ?? [] as $user)
                     <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-4 whitespace-nowrap text-center align-middle">
+                            <div class="inline-flex justify-center">
+                                <x-user-avatar :user="$user" :size="40" shape="rounded-lg" />
+                            </div>
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center">
-                                <div class="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center mr-3">
-                                    <i class="fas fa-user text-primary-600"></i>
-                                </div>
-                                <div>
-                                    <div class="text-sm font-medium text-gray-900">{{ $user->display_name }}</div>
-                                    <div class="text-sm text-gray-500">{{ $user->user_code ? 'รหัส: ' . $user->user_code : $user->uname }}</div>
-                                </div>
+                            <div>
+                                <div class="text-sm font-medium text-gray-900">{{ $user->display_name }}</div>
+                                <div class="text-sm text-gray-500">{{ $user->user_code ? 'รหัส: ' . $user->user_code : $user->uname }}</div>
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
@@ -272,7 +273,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="7" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูลผู้ใช้
                         </td>
                     </tr>

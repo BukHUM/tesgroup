@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -359,6 +360,28 @@ class User extends Authenticatable
     public function getDisplayNameAttribute()
     {
         return $this->full_name ?: $this->uname;
+    }
+
+    /**
+     * URL รูปพนักงานสำหรับเว็บ (storage/public) — ไม่มีรูปคืน null ให้ UI ใช้ avatar สีน้ำเงิน
+     */
+    public function webAvatarUrl(): ?string
+    {
+        $img = $this->user_img;
+        if (! is_string($img) || trim($img) === '') {
+            return null;
+        }
+        $img = trim($img);
+        $disk = Storage::disk('public');
+        if (str_starts_with($img, 'user_avatars/') && $disk->exists($img)) {
+            return asset('storage/'.$img);
+        }
+        $legacy = 'img'.$this->id.'/'.ltrim($img, '/');
+        if ($disk->exists($legacy)) {
+            return asset('storage/'.$legacy);
+        }
+
+        return null;
     }
 
     /**

@@ -26,7 +26,7 @@
 
     <!-- Form -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <form action="{{ route('users.update', $user) }}" method="POST" class="space-y-6">
+        <form action="{{ route('users.update', $user) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             @method('PUT')
             
@@ -124,6 +124,43 @@
                 @error('note')
                     <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                 @enderror
+            </div>
+
+            <!-- รูปพนักงาน -->
+            <div class="rounded-xl border border-gray-200 bg-gradient-to-b from-slate-50 to-white p-6 shadow-sm">
+                <h3 class="mb-5 flex items-center gap-2 text-base font-semibold text-gray-900">
+                    <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-600">
+                        <i class="fas fa-image"></i>
+                    </span>
+                    รูปพนักงาน
+                </h3>
+                <div class="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-2">
+                    <div class="flex min-h-0 flex-col">
+                        <span class="mb-3 block text-sm font-medium text-gray-700">
+                            <i class="fas fa-camera mr-2 text-blue-600"></i>
+                            รูปปัจจุบัน
+                        </span>
+                        <div class="flex min-h-[220px] flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50/90 px-4 py-8 text-center transition-colors hover:border-blue-400 hover:bg-blue-50/50 md:min-h-[240px]">
+                            <x-user-avatar :user="$user" :size="160" shape="rounded-xl" class="shadow-md ring-4 ring-white" />
+                            <p class="mt-5 max-w-xs text-xs leading-relaxed text-gray-500">
+                                รูปที่บันทึกในระบบ — หากยังไม่มีรูปจะแสดงไอคอนสีน้ำเงินแบบเดิม
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex min-h-0 flex-col">
+                        <label for="user-avatar-input" class="mb-3 block text-sm font-medium text-gray-700">
+                            <i class="fas fa-cloud-upload-alt mr-2 text-blue-600"></i>
+                            อัปโหลดรูปใหม่
+                        </label>
+                        @include('users.partials.avatar-drop-upload', ['tallZone' => true])
+                        @if($user->webAvatarUrl())
+                            <label class="mt-4 flex cursor-pointer items-start gap-2 rounded-lg border border-red-100 bg-red-50/60 px-3 py-2.5 text-left transition hover:bg-red-50">
+                                <input type="checkbox" name="remove_avatar" value="1" class="mt-0.5 rounded border-gray-300 text-red-600 shadow-sm focus:border-red-300 focus:ring focus:ring-red-200 focus:ring-opacity-50">
+                                <span class="text-sm text-gray-800"><span class="font-medium text-red-800">ลบรูปพนักงาน</span><br><span class="text-xs text-gray-600">กลับเป็น avatar เริ่มต้น (บันทึกแล้วจึงมีผล)</span></span>
+                            </label>
+                        @endif
+                    </div>
+                </div>
             </div>
 
             <!-- Password -->

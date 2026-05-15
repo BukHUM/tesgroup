@@ -35,8 +35,8 @@
         <div class="lg:col-span-1">
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 <div class="text-center">
-                    <div class="w-24 h-24 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <i class="fas fa-user text-blue-600 text-3xl"></i>
+                    <div class="mx-auto mb-4 flex justify-center">
+                        <x-user-avatar :user="$user" :size="96" shape="rounded-full" />
                     </div>
                     <h3 class="text-xl font-semibold text-gray-900 mb-2">{{ $user->display_name }}</h3>
                     <p class="text-gray-600 mb-2">{{ $user->uname }}</p>

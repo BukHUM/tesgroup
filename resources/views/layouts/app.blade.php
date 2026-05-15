@@ -320,7 +320,7 @@
                 <!-- User Menu -->
                 <div class="relative">
                     <button id="userMenuToggle" class="flex items-center space-x-3 p-2 rounded-lg hover:bg-gray-100 transition-colors">
-                        <img src="https://placehold.co/32x32/6366f1/ffffff?text=U" alt="User" class="w-8 h-8 rounded-full">
+                        <x-user-avatar :user="Auth::user()" :size="32" shape="rounded-full" class="flex-shrink-0 ring-2 ring-white shadow-sm" />
                         <div class="hidden md:block text-left">
                             <p class="text-sm font-medium text-gray-900" id="currentUser">{{ Auth::user()->name ?? 'ผู้ดูแลระบบ' }}</p>
                             <p class="text-xs text-gray-500">{{ Auth::user()->email ?? 'admin@tesgroup.com' }}</p>

@@ -20,7 +20,7 @@
 
     <!-- Form -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <form action="{{ route('users.store') }}" method="POST" class="space-y-6">
+        <form action="{{ route('users.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             
             <!-- Basic Information -->
@@ -117,6 +117,15 @@
                 @error('note')
                     <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                 @enderror
+            </div>
+
+            <!-- รูปพนักงาน -->
+            <div>
+                @include('users.partials.avatar-drop-upload', [
+                    'heading' => 'รูปพนักงาน',
+                    'showCameraIcon' => true,
+                    'optionalLine' => 'ไม่บังคับ',
+                ])
             </div>
 
             <!-- Password -->

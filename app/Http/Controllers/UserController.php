@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Services\UserAvatarProcessor;
 use App\Models\User;
 use App\Models\Department;
 use App\Models\Role;
@@ -105,6 +106,7 @@ class UserController extends Controller
             ],
             'user_code' => 'nullable|string|max:20',
             'inactive' => 'boolean',
+            'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
             'department_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
@@ -113,6 +115,9 @@ class UserController extends Controller
             'password.required' => 'กรุณากรอกรหัสผ่าน',
             'password.min' => 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร',
             'password.confirmed' => 'รหัสผ่านไม่ตรงกัน',
+            'avatar.image' => 'ไฟล์รูปต้องเป็นรูปภาพ',
+            'avatar.mimes' => 'รองรับเฉพาะ JPEG, PNG, GIF หรือ WebP',
+            'avatar.max' => 'ขนาดไฟล์ก่อนประมวลผลต้องไม่เกิน 15MB',
         ]);
 
         $request->merge([
@@ -161,12 +166,20 @@ class UserController extends Controller
             $user->roles()->sync([(int) $request->role_id]);
             $user->departments()->sync($depIds);
 
+            if ($request->hasFile('avatar')) {
+                $path = app(UserAvatarProcessor::class)->storeAndOptimize($request->file('avatar'), (int) $user->id);
+                $user->forceFill(['user_img' => $path])->save();
+            }
+
             DB::commit();
 
             return redirect()->route('users.index')
                 ->with('success', 'เพิ่มผู้ใช้เรียบร้อยแล้ว');
         } catch (\Exception $e) {
             DB::rollback();
+            if (isset($user) && $user->exists) {
+                app(UserAvatarProcessor::class)->deleteForUserId((int) $user->id);
+            }
 
             return redirect()->back()
                 ->withInput()
@@ -233,6 +246,8 @@ class UserController extends Controller
             ],
             'user_code' => 'nullable|string|max:20',
             'inactive' => 'boolean',
+            'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
+            'remove_avatar' => 'nullable|boolean',
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
             'department_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
@@ -240,6 +255,9 @@ class UserController extends Controller
             'role_id.required' => 'กรุณาเลือกบทบาท',
             'password.min' => 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร',
             'password.confirmed' => 'รหัสผ่านไม่ตรงกัน',
+            'avatar.image' => 'ไฟล์รูปต้องเป็นรูปภาพ',
+            'avatar.mimes' => 'รองรับเฉพาะ JPEG, PNG, GIF หรือ WebP',
+            'avatar.max' => 'ขนาดไฟล์ก่อนประมวลผลต้องไม่เกิน 15MB',
         ]);
 
         $request->merge([
@@ -317,6 +335,16 @@ class UserController extends Controller
             $user->roles()->sync([(int) $request->role_id]);
             $user->departments()->sync($depIds);
 
+            $processor = app(UserAvatarProcessor::class);
+            if ($request->hasFile('avatar')) {
+                $processor->deleteStoredAvatar($user);
+                $path = $processor->storeAndOptimize($request->file('avatar'), (int) $user->id);
+                $user->forceFill(['user_img' => $path])->save();
+            } elseif ($request->boolean('remove_avatar')) {
+                $processor->deleteStoredAvatar($user);
+                $user->forceFill(['user_img' => null])->save();
+            }
+
             DB::commit();
 
             return redirect()->route('users.index')
@@ -348,6 +376,8 @@ class UserController extends Controller
                 return redirect()->route('users.index')
                     ->with('error', 'ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้');
             }
+
+            app(UserAvatarProcessor::class)->deleteForUserId((int) $user->id);
 
             $user->delete();
 
