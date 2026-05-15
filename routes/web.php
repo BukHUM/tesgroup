@@ -49,6 +49,8 @@ Route::get('/api/global-search', [GlobalSearchController::class, 'search'])->nam
 Route::middleware(['auth'])->group(function () {
     // Dashboard Route
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/online-users/detail', [DashboardController::class, 'onlineUsersDetail'])->name('dashboard.online-users.detail');
+    Route::get('/dashboard/online-users', [DashboardController::class, 'onlineUsers'])->name('dashboard.online-users');
     Route::post('/dashboard/clear-cache', [DashboardController::class, 'clearCache'])->name('dashboard.clear-cache');
 
     // User Management Routes

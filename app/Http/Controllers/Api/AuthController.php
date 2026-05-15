@@ -3,16 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\MyUser;
+use App\Support\OnlineUserStats;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
-use App\Models\MyUser;
-use App\Models\Checkin;
-use App\Models\Hospital;
-use App\Models\Factory;
-use App\Models\Car;
-use App\Models\TankQrcode;
+use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
@@ -40,34 +36,34 @@ class AuthController extends Controller
         $user = [];
         $encode = '';
         $fnsuccess = true;
-        
+
         try {
             // Find user by uname from tb_user table
             $userModel = MyUser::where('uname', $uname)->first();
-            
-            if (!$userModel) {
-                $message = 'User not found: ' . $uname;
+
+            if (! $userModel) {
+                $message = 'User not found: '.$uname;
                 $fnsuccess = false;
             } elseif ($userModel->inactive == 1) {
                 $message = 'User account is inactive';
                 $fnsuccess = false;
-            } elseif (!Hash::check($password, $userModel->password)) {
-                $message = 'Invalid password for user: ' . $uname;
+            } elseif (! Hash::check($password, $userModel->password)) {
+                $message = 'Invalid password for user: '.$uname;
                 $fnsuccess = false;
             } else {
                 $message = '';
                 $fnsuccess = true;
             }
         } catch (\Throwable $e) {
-            $message = 'Login error: ' . $e->getMessage();
+            $message = 'Login error: '.$e->getMessage();
             $fnsuccess = false;
         }
 
         if ($message == '') {
             $id = $userModel->id;
             $user = $userModel;
-            $token = $user->createToken('Personal Access Token (TES.GROUP)')->plainTextToken;
-            
+            $token = $user->createToken(OnlineUserStats::MOBILE_TOKEN_NAME)->plainTextToken;
+
             $user = DB::select("
                 SELECT 
                     TIMESTAMPDIFF(HOUR, MAX(checkin_datetime), NOW()) as checkin_diff_hh,
@@ -80,7 +76,7 @@ class AuthController extends Controller
                 LEFT JOIN tb_department b ON a.user_level = b.dep_id AND b.inactive IN (0,99)
                 LEFT JOIN tb_checkin c ON c.user_id = a.id AND c.inactive = 0
                 WHERE a.id = ? AND a.inactive = 0
-                GROUP BY a.id, a.uname, a.full_name, a.user_level, a.user_img, b.inactive", 
+                GROUP BY a.id, a.uname, a.full_name, a.user_level, a.user_img, b.inactive",
                 [$id]);
         }
 
@@ -96,8 +92,8 @@ class AuthController extends Controller
             $token1 = substr($token, 0, $secret_start1);
             $token2 = substr($token, $secret_start1, $secret_start2);
             $token3 = substr($token, $secret_start1 + $secret_start2, strlen($token) - ($secret_start1 + $secret_start2));
-            $newToken = $token1 . '' . $randomString1 . '' . $token3;
-            $encode = $randomString2 . '' . $token2 . '' . $randomString3 . '' . (($secret_start1) - 10) . '0' . (($secret_start1 + $secret_start2) * 2);
+            $newToken = $token1.''.$randomString1.''.$token3;
+            $encode = $randomString2.''.$token2.''.$randomString3.''.(($secret_start1) - 10).'0'.(($secret_start1 + $secret_start2) * 2);
         }
 
         $allPOS = [];
@@ -117,18 +113,18 @@ class AuthController extends Controller
                 where inactive = 0
             ");
 
-            $qr = DB::select("
+            $qr = DB::select('
                 SELECT id,qrcode,tank_weight
                 FROM tb_tank_qrcde
                 where inactive = 0 and hospital_id <> 0
-            ");
+            ');
         } catch (\Throwable $th) {
             $allPOS = [];
             $qr = [];
         }
 
         $statusCode = $fnsuccess ? 200 : 401;
-        
+
         return $this->addCorsHeaders(response()->json([
             'fnsuccess' => $fnsuccess,
             'message' => $message,
@@ -174,12 +170,12 @@ class AuthController extends Controller
         $fnsuccess = true;
         $allPOS = [];
         $qr = [];
-        
+
         try {
             $user = $request->user();
             $id = $user->id;
             $inactive = $user->inactive;
-            
+
             if ($inactive == 0) {
                 // Same MySQL-friendly profile query as login(); avoid T-SQL (declare/getdate/DATEDIFF).
                 $user = DB::select("
@@ -194,7 +190,7 @@ class AuthController extends Controller
                     LEFT JOIN tb_department b ON a.user_level = b.dep_id AND b.inactive IN (0,99)
                     LEFT JOIN tb_checkin c ON c.user_id = a.id AND c.inactive = 0
                     WHERE a.id = ? AND a.inactive = 0
-                    GROUP BY a.id, a.uname, a.full_name, a.user_level, a.user_img, b.inactive", 
+                    GROUP BY a.id, a.uname, a.full_name, a.user_level, a.user_img, b.inactive",
                     [$id]);
 
                 $allPOS = DB::select("
@@ -210,19 +206,19 @@ class AuthController extends Controller
                     FROM tb_car
                     where inactive = 0
                 ");
-    
-                $qr = DB::select("
+
+                $qr = DB::select('
                     SELECT id,qrcode,tank_weight
                     FROM tb_tank_qrcde
                     where inactive = 0 and hospital_id <> 0
-                ");
+                ');
             } else {
                 $fnsuccess = false;
                 $user = [];
                 $allPOS = [];
                 $qr = [];
             }
-            
+
             return response()->json([
                 'fnsuccess' => $fnsuccess,
                 'user' => $user,
@@ -250,7 +246,7 @@ class AuthController extends Controller
         $token = '';
         $user = '';
         $fnsuccess = true;
-        
+
         $uname = $request->uname;
         $newpass = $request->newpassword;
 
@@ -258,7 +254,7 @@ class AuthController extends Controller
         try {
             $id = Auth::id();
             $user = MyUser::find($id);
-            $user->password = Hash::make($newpass) . '';
+            $user->password = Hash::make($newpass).'';
             $user->save();
             $fnsuccess = true;
             $user = 'Save new password completed.';
@@ -269,7 +265,7 @@ class AuthController extends Controller
             $token = '';
             $user = $e->getMessage();
         }
-        
+
         return response()->json([
             'fnsuccess' => $fnsuccess,
             'appver' => $this->getAppVersion(),
@@ -287,6 +283,7 @@ class AuthController extends Controller
         for ($i = 0; $i < $length_; $i++) {
             $randomString .= $characters[rand(0, $charactersLength - 1)];
         }
+
         return $randomString;
     }
 
@@ -295,11 +292,12 @@ class AuthController extends Controller
      */
     public function getAppVersion()
     {
-        $data = DB::select("select * from tb_appversion");
+        $data = DB::select('select * from tb_appversion');
         if (empty($data)) {
-            return "1.0.0"; // Default version
+            return '1.0.0'; // Default version
         }
         $appver = $data[0]->version_id;
+
         return $appver;
     }
 }

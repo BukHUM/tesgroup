@@ -441,7 +441,7 @@
                                         {{ $error['level'] }}
                                     </span>
                                 </td>
-                                <td class="px-6 py-4 text-sm text-gray-900 max-w-xs truncate" title="{{ $error['message'] }}">
+                                <td class="px-6 py-4 text-sm text-gray-900 max-w-3xl min-w-0 break-words" title="{{ $error['message'] }}">
                                     {{ $error['message'] }}
                                 </td>
                             </tr>

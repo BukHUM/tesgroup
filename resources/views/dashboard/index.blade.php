@@ -229,6 +229,9 @@
             </div>
 
             <!-- Live Users Statistics -->
+            @php
+                $onlineDetailUrl = route('dashboard.online-users.detail');
+            @endphp
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
                 <div class="p-6 border-b border-gray-200">
                     <div class="flex items-center justify-between">
@@ -238,13 +241,16 @@
                             <span class="text-xs text-gray-500">Live</span>
                         </div>
                     </div>
+                    <a href="{{ $onlineDetailUrl }}" class="mt-3 inline-flex items-center text-sm font-medium text-primary-600 hover:text-primary-800 hover:underline">
+                        <i class="fas fa-list-ul mr-2"></i>ดูรายละเอียดว่ามีใครบ้าง
+                    </a>
                 </div>
                 <div class="p-6">
                     <div class="space-y-6">
                         <!-- Web Users -->
-                        <div class="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
+                        <a href="{{ $onlineDetailUrl }}?focus=web#section-web" class="flex items-center justify-between p-4 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors group">
                             <div class="flex items-center space-x-3">
-                                <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                                <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center group-hover:bg-blue-200">
                                     <i class="fas fa-desktop text-blue-600"></i>
                                 </div>
                                 <div>
@@ -252,16 +258,19 @@
                                     <p class="text-xs text-gray-500">เข้าสู่ระบบผ่านเว็บไซต์</p>
                                 </div>
                             </div>
-                            <div class="text-right">
-                                <p class="text-2xl font-bold text-blue-600" id="web-users-count">{{ $live_stats['web_users'] ?? 3 }}</p>
-                                <p class="text-xs text-gray-500">คน</p>
+                            <div class="text-right flex items-center gap-3">
+                                <div>
+                                    <p class="text-2xl font-bold text-blue-600" id="web-users-count">{{ $live_stats['web_users'] ?? 0 }}</p>
+                                    <p class="text-xs text-gray-500">คน</p>
+                                </div>
+                                <i class="fas fa-chevron-right text-blue-300 text-sm"></i>
                             </div>
-                        </div>
+                        </a>
 
                         <!-- Mobile Users -->
-                        <div class="flex items-center justify-between p-4 bg-green-50 rounded-lg">
+                        <a href="{{ $onlineDetailUrl }}?focus=mobile#section-mobile" class="flex items-center justify-between p-4 bg-green-50 rounded-lg hover:bg-green-100 transition-colors group">
                             <div class="flex items-center space-x-3">
-                                <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                                <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center group-hover:bg-green-200">
                                     <i class="fas fa-mobile-alt text-green-600"></i>
                                 </div>
                                 <div>
@@ -269,16 +278,19 @@
                                     <p class="text-xs text-gray-500">เข้าสู่ระบบผ่านแอปมือถือ</p>
                                 </div>
                             </div>
-                            <div class="text-right">
-                                <p class="text-2xl font-bold text-green-600" id="mobile-users-count">{{ $live_stats['mobile_users'] ?? 8 }}</p>
-                                <p class="text-xs text-gray-500">คน</p>
+                            <div class="text-right flex items-center gap-3">
+                                <div>
+                                    <p class="text-2xl font-bold text-green-600" id="mobile-users-count">{{ $live_stats['mobile_users'] ?? 0 }}</p>
+                                    <p class="text-xs text-gray-500">คน</p>
+                                </div>
+                                <i class="fas fa-chevron-right text-green-300 text-sm"></i>
                             </div>
-                        </div>
+                        </a>
 
                         <!-- Total Users -->
-                        <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                        <a href="{{ $onlineDetailUrl }}" class="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors group">
                             <div class="flex items-center space-x-3">
-                                <div class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
+                                <div class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center group-hover:bg-gray-200">
                                     <i class="fas fa-users text-gray-600"></i>
                                 </div>
                                 <div>
@@ -286,18 +298,22 @@
                                     <p class="text-xs text-gray-500">ผู้ใช้งานออนไลน์ทั้งหมด</p>
                                 </div>
                             </div>
-                            <div class="text-right">
-                                <p class="text-2xl font-bold text-gray-700" id="total-users-count">{{ ($live_stats['web_users'] ?? 3) + ($live_stats['mobile_users'] ?? 8) }}</p>
-                                <p class="text-xs text-gray-500">คน</p>
+                            <div class="text-right flex items-center gap-3">
+                                <div>
+                                    <p class="text-2xl font-bold text-gray-700" id="total-users-count">{{ $live_stats['total_users'] ?? 0 }}</p>
+                                    <p class="text-xs text-gray-500">คน</p>
+                                </div>
+                                <i class="fas fa-chevron-right text-gray-300 text-sm"></i>
                             </div>
-                        </div>
+                        </a>
 
                         <!-- Last Updated -->
                         <div class="text-center">
                             <p class="text-xs text-gray-400">
                                 <i class="fas fa-clock mr-1"></i>
-                                อัปเดตล่าสุด: <span id="last-updated">{{ now()->format('H:i:s') }}</span>
+                                อัปเดตล่าสุด: <span id="last-updated">{{ $live_stats['time_th'] ?? now()->format('H:i:s') }}</span>
                             </p>
+                            <p class="text-xs text-gray-400 mt-1">คลิกการ์ดด้านบนเพื่อดูรายชื่อและ IP / อุปกรณ์</p>
                         </div>
                     </div>
                 </div>
@@ -636,23 +652,39 @@
         });
     }
 
-    /* ===== LIVE USERS UPDATE ===== */
-    function updateLiveUsers() {
-        // Simulate live data update (in real implementation, this would be an AJAX call)
-        const webUsers = Math.floor(Math.random() * 10) + 1; // 1-10 users
-        const mobileUsers = Math.floor(Math.random() * 15) + 5; // 5-20 users
-        
-        document.getElementById('web-users-count').textContent = webUsers;
-        document.getElementById('mobile-users-count').textContent = mobileUsers;
-        document.getElementById('total-users-count').textContent = webUsers + mobileUsers;
-        document.getElementById('last-updated').textContent = new Date().toLocaleTimeString('th-TH');
+    const onlineUsersPollUrl = @json(route('dashboard.online-users'));
+
+    /* ===== LIVE USERS UPDATE (ข้อมูลจริงจากเซิร์ฟเวอร์) ===== */
+    async function updateLiveUsers() {
+        const webEl = document.getElementById('web-users-count');
+        const mobileEl = document.getElementById('mobile-users-count');
+        const totalEl = document.getElementById('total-users-count');
+        const timeEl = document.getElementById('last-updated');
+        if (!webEl || !mobileEl || !totalEl || !timeEl) {
+            return;
+        }
+        try {
+            const res = await fetch(onlineUsersPollUrl, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+            });
+            if (!res.ok) {
+                return;
+            }
+            const data = await res.json();
+            webEl.textContent = data.web_users ?? 0;
+            mobileEl.textContent = data.mobile_users ?? 0;
+            totalEl.textContent = data.total_users ?? ((data.web_users ?? 0) + (data.mobile_users ?? 0));
+            if (data.time_th) {
+                timeEl.textContent = data.time_th;
+            }
+        } catch (e) {
+            /* เงียบไว้ — ไม่รบกวน UX ถ้าเครือข่ายขัดข้อง */
+        }
     }
 
     function startLiveUpdates() {
-        // Update every 30 seconds
         setInterval(updateLiveUsers, 30000);
-        
-        // Initial update
         updateLiveUsers();
     }
 
