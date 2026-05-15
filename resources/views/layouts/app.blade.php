@@ -334,10 +334,12 @@
                             <i class="fas fa-user mr-3 text-blue-600"></i>
                             โปรไฟล์
                         </a>
+                        @if(Auth::user()->hasWebPermission('feedback'))
                         <a href="{{ route('feedback.create') }}" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 {{ request()->routeIs('feedback.create') ? 'bg-rose-50' : '' }}">
                             <i class="fas fa-bug mr-3 text-rose-600"></i>
                             แจ้งปัญหา
                         </a>
+                        @endif
                         <hr class="my-1 border-gray-200">
                         <form method="POST" action="{{ route('logout') }}" class="inline">
                             @csrf
@@ -357,48 +359,85 @@
         <div class="h-full flex flex-col">
             <!-- Navigation Menu -->
             <nav class="flex-1 px-4 py-6 space-y-2">
-                <!-- Dashboard -->
+                @if(Auth::user()->hasWebPermission('dashboard'))
                 <a href="{{ route('dashboard') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('dashboard') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="แดชบอร์ด">
                     <i class="fas fa-tachometer-alt mr-3 {{ request()->routeIs('dashboard') ? 'text-white' : 'text-blue-500' }}"></i>
                     <span class="sidebar-text">แดชบอร์ด</span>
                 </a>
+                @endif
 
+                @if(Auth::user()->hasWebPermission('transactions'))
                 <!-- Transaction Management -->
                 <a href="{{ route('transactions.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('transactions.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="บันทึกรายการ">
                     <i class="fas fa-clipboard-list mr-3 {{ request()->routeIs('transactions.*') ? 'text-white' : 'text-purple-500' }}"></i>
                     <span class="sidebar-text">บันทึกรายการ</span>
                 </a>
+                @endif
 
-                <!-- User Management -->
-                <a href="{{ route('users.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('users.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="พนักงาน">
-                    <i class="fas fa-users mr-3 {{ request()->routeIs('users.*') ? 'text-white' : 'text-emerald-500' }}"></i>
-                    <span class="sidebar-text">พนักงาน</span>
-                </a>
+                @php
+                    $uStaff = Auth::user();
+                    $canStaffAdminMenu = $uStaff->hasWebPermission('users') || $uStaff->canManageRoles();
+                    $isUserAdminSection = request()->routeIs('users.*') || request()->routeIs('roles.*');
+                @endphp
+                @if($canStaffAdminMenu)
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleStaffAdminMenu()" class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium {{ $isUserAdminSection ? 'text-teal-700 bg-teal-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ผู้ใช้และสิทธิ์">
+                        <div class="flex items-center min-w-0">
+                            <i class="fas fa-users-cog mr-3 flex-shrink-0 {{ $isUserAdminSection ? 'text-teal-600' : 'text-teal-500' }}"></i>
+                            <span class="sidebar-text">ผู้ใช้และสิทธิ์</span>
+                        </div>
+                        <i id="staffAdminMenuIcon" class="fas {{ $isUserAdminSection ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 flex-shrink-0 {{ $isUserAdminSection ? 'text-teal-500' : 'text-gray-500' }}"></i>
+                    </button>
+                    <div id="staffAdminSubmenu" class="ml-4 space-y-1 {{ $isUserAdminSection ? '' : 'hidden' }}">
+                        @if($uStaff->hasWebPermission('users'))
+                        <a href="{{ route('users.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('users.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="พนักงาน">
+                            <i class="fas fa-users mr-3 {{ request()->routeIs('users.*') ? 'text-white' : 'text-emerald-500' }}"></i>
+                            <span class="sidebar-text">พนักงาน</span>
+                        </a>
+                        @endif
+                        @if($uStaff->canManageRoles())
+                        <a href="{{ route('roles.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('roles.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="บทบาท">
+                            <i class="fas fa-user-shield mr-3 {{ request()->routeIs('roles.*') ? 'text-white' : 'text-slate-500' }}"></i>
+                            <span class="sidebar-text">บทบาท (Role)</span>
+                        </a>
+                        @endif
+                    </div>
+                </div>
+                @endif
 
+                @if(Auth::user()->hasWebPermission('suppliers'))
                 <!-- Supplier Management -->
                 <a href="{{ route('suppliers.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('suppliers.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ตัวแทนจำหน่าย">
                     <i class="fas fa-handshake mr-3 {{ request()->routeIs('suppliers.*') ? 'text-white' : 'text-green-500' }}"></i>
                     <span class="sidebar-text">ตัวแทนจำหน่าย</span>
                 </a>
+                @endif
 
+                @if(Auth::user()->hasWebPermission('hospitals'))
                 <!-- Hospital Management -->
                 <a href="{{ route('hospitals.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('hospitals.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="โรงพยาบาล">
                     <i class="fas fa-hospital mr-3 {{ request()->routeIs('hospitals.*') ? 'text-white' : 'text-pink-500' }}"></i>
                     <span class="sidebar-text">โรงพยาบาล</span>
                 </a>
+                @endif
 
+                @if(Auth::user()->hasWebPermission('factories'))
                 <!-- Factory Management -->
                 <a href="{{ route('factories.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('factories.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="โรงกำจัดมูลฝอย">
                     <i class="fas fa-industry mr-3 {{ request()->routeIs('factories.*') ? 'text-white' : 'text-orange-500' }}"></i>
                     <span class="sidebar-text">โรงกำจัดมูลฝอย</span>
                 </a>
+                @endif
 
+                @if(Auth::user()->hasWebPermission('waste_types'))
                 <!-- Waste Type Management -->
                 <a href="{{ route('waste-types.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('waste-types.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ประเภทมูลฝอย">
                     <i class="fas fa-trash mr-3 {{ request()->routeIs('waste-types.*') ? 'text-white' : 'text-red-500' }}"></i>
                     <span class="sidebar-text">ประเภทมูลฝอย</span>
                 </a>
+                @endif
 
+                @if(Auth::user()->hasWebPermission('parent_zones'))
                 @php
                     $isParentZonesSection = request()->routeIs('parent-zones.regions.*')
                         || request()->routeIs('parent-zones.routes.*')
@@ -425,7 +464,14 @@
                         </a>
                     </div>
                 </div>
+                @endif
 
+                @php
+                    $u = Auth::user();
+                    $canQrMenu = $u->hasWebPermission('qr_codes') || $u->hasWebPermission('cars') || $u->hasWebPermission('tanks')
+                        || $u->hasWebPermission('printers') || $u->hasWebPermission('scales') || $u->hasWebPermission('inverters');
+                @endphp
+                @if($canQrMenu)
                 <!-- QR Code Management with Submenu -->
                 <div class="space-y-1">
                     <!-- QR Code Main Menu -->
@@ -439,72 +485,85 @@
                     
                     <!-- QR Code Submenu -->
                     <div id="qrCodeSubmenu" class="ml-4 space-y-1 {{ request()->routeIs('qr-codes.*') || request()->routeIs('vehicles.*') || request()->routeIs('tanks.*') || request()->routeIs('printers.*') || request()->routeIs('scales.*') || request()->routeIs('inverters.*') ? '' : 'hidden' }}">
-                        <!-- QR Code List -->
+                        @if($u->hasWebPermission('qr_codes'))
                         <a href="{{ route('qr-codes.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('qr-codes.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="รายการ QR Code">
                             <i class="fas fa-list mr-3 {{ request()->routeIs('qr-codes.*') ? 'text-white' : 'text-indigo-500' }}"></i>
                             <span class="sidebar-text">รายการ QR Code</span>
                         </a>
-                        
-                        <!-- Vehicle Management -->
+                        @endif
+                        @if($u->hasWebPermission('cars'))
                         <a href="{{ route('vehicles.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('vehicles.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="ข้อมูลรถเก็บขน">
                             <i class="fas fa-truck mr-3 {{ request()->routeIs('vehicles.*') ? 'text-white' : 'text-blue-500' }}"></i>
                             <span class="sidebar-text">ข้อมูลรถเก็บขน</span>
                         </a>
-                        
-                        <!-- Tank Management -->
+                        @endif
+                        @if($u->hasWebPermission('tanks'))
                         <a href="{{ route('tanks.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('tanks.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="ข้อมูลถังขยะ">
                             <i class="fas fa-drum mr-3 {{ request()->routeIs('tanks.*') ? 'text-white' : 'text-orange-500' }}"></i>
                             <span class="sidebar-text">ข้อมูลถังขยะ</span>
                         </a>
-                        
-                        <!-- Printer Management -->
+                        @endif
+                        @if($u->hasWebPermission('printers'))
                         <a href="{{ route('printers.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('printers.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="ข้อมูลปริ๊นเตอร์">
                             <i class="fas fa-print mr-3 {{ request()->routeIs('printers.*') ? 'text-white' : 'text-purple-500' }}"></i>
                             <span class="sidebar-text">ข้อมูลปริ๊นเตอร์</span>
                         </a>
-                        
-                        <!-- Scale Management -->
+                        @endif
+                        @if($u->hasWebPermission('scales'))
                         <a href="{{ route('scales.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('scales.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="ข้อมูลเครื่องชั่งน้ำหนัก">
                             <i class="fas fa-weight mr-3 {{ request()->routeIs('scales.*') ? 'text-white' : 'text-red-500' }}"></i>
                             <span class="sidebar-text">ข้อมูลเครื่องชั่งน้ำหนัก</span>
                         </a>
-                        
-                        <!-- Inverter Management -->
+                        @endif
+                        @if($u->hasWebPermission('inverters'))
                         <a href="{{ route('inverters.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('inverters.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="ข้อมูลเครื่องแปลงไฟ">
                             <i class="fas fa-bolt mr-3 {{ request()->routeIs('inverters.*') ? 'text-white' : 'text-yellow-500' }}"></i>
                             <span class="sidebar-text">ข้อมูลเครื่องแปลงไฟ</span>
                         </a>
+                        @endif
                     </div>
                 </div>
+                @endif
 
+                @if(Auth::user()->hasWebPermission('reports'))
                 <!-- Reports -->
                 <a href="{{ route('reports.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('reports.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="รายงาน">
                     <i class="fas fa-chart-bar mr-3 {{ request()->routeIs('reports.*') ? 'text-white' : 'text-emerald-500' }}"></i>
                     <span class="sidebar-text">รายงาน</span>
                 </a>
+                @endif
 
+                @if(Auth::user()->hasWebPermission('help'))
                 <!-- Help -->
                 <a href="{{ route('help.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('help.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ช่วยเหลือ">
                     <i class="fas fa-question-circle mr-3 {{ request()->routeIs('help.*') ? 'text-white' : 'text-blue-500' }}"></i>
                     <span class="sidebar-text">ช่วยเหลือ</span>
                 </a>
+                @endif
 
+                @if(Auth::user()->hasWebPermission('settings') || Auth::user()->hasWebPermission('system_health'))
                 <!-- System Settings -->
                 <div class="pt-4">
                     <div class="border-t border-gray-200"></div>
                 </div>
+                @endif
                 
+                @if(Auth::user()->hasWebPermission('settings'))
                 <a href="{{ route('settings.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('settings.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ตั้งค่าระบบ">
                     <i class="fas fa-cog mr-3 {{ request()->routeIs('settings.*') ? 'text-white' : 'text-purple-500' }}"></i>
                     <span class="sidebar-text">ตั้งค่าระบบ</span>
                 </a>
+                @endif
 
+                @if(Auth::user()->hasWebPermission('system_health'))
                 <!-- System Health Monitoring -->
                 <a href="{{ route('system-health.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('system-health.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ตรวจสอบระบบ">
                     <i class="fas fa-heartbeat mr-3 {{ request()->routeIs('system-health.*') ? 'text-white' : 'text-red-500' }}"></i>
                     <span class="sidebar-text">ตรวจสอบระบบ</span>
                 </a>
+                @endif
 
+                @if(Auth::user()->hasWebPermission('feedback') || Auth::user()->canManageFeedbackTickets())
                 <!-- แจ้งปัญหา / ขอฟีเจอร์ (submenu) -->
                 <div class="space-y-1">
                     <button type="button" onclick="toggleFeedbackMenu()" class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium {{ request()->routeIs('feedback.*') ? 'text-rose-700 bg-rose-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="แจ้งปัญหา / ขอฟีเจอร์">
@@ -515,10 +574,12 @@
                         <i id="feedbackMenuIcon" class="fas {{ request()->routeIs('feedback.*') ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 {{ request()->routeIs('feedback.*') ? 'text-rose-500' : 'text-gray-500' }}"></i>
                     </button>
                     <div id="feedbackSubmenu" class="ml-4 space-y-1 {{ request()->routeIs('feedback.*') ? '' : 'hidden' }}">
+                        @if(Auth::user()->hasWebPermission('feedback'))
                         <a href="{{ route('feedback.mine') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('feedback.mine') || request()->routeIs('feedback.show') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="คำขอของฉัน">
                             <i class="fas fa-clipboard-list mr-3 {{ request()->routeIs('feedback.mine') || request()->routeIs('feedback.show') ? 'text-white' : 'text-teal-500' }}"></i>
                             <span class="sidebar-text">คำขอของฉัน</span>
                         </a>
+                        @endif
                         @if(Auth::user()->canManageFeedbackTickets())
                         <a href="{{ route('feedback.admin.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('feedback.admin.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="จัดการคำขอ">
                             <i class="fas fa-user-shield mr-3 {{ request()->routeIs('feedback.admin.*') ? 'text-white' : 'text-purple-500' }}"></i>
@@ -527,6 +588,7 @@
                         @endif
                     </div>
                 </div>
+                @endif
             </nav>
 
             <!-- Sidebar Footer -->
@@ -1080,6 +1142,48 @@
             icon.classList.add('fa-chevron-up');
             zoneMenuExpanded = true;
             localStorage.setItem('zoneMenuExpanded', 'true');
+        }
+
+        /* ===== ผู้ใช้และสิทธิ์ (พนักงาน / บทบาท) SUBMENU ===== */
+        let staffAdminMenuExpanded = localStorage.getItem('staffAdminMenuExpanded') === 'true';
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const path = window.location.pathname;
+            const isStaffAdminPage = path.startsWith('/users') || path.startsWith('/roles');
+            if (isStaffAdminPage || staffAdminMenuExpanded) {
+                expandStaffAdminMenu();
+            }
+        });
+
+        function toggleStaffAdminMenu() {
+            const submenu = document.getElementById('staffAdminSubmenu');
+            const icon = document.getElementById('staffAdminMenuIcon');
+            if (!submenu || !icon) return;
+
+            if (staffAdminMenuExpanded) {
+                submenu.classList.add('hidden');
+                icon.classList.remove('fa-chevron-up');
+                icon.classList.add('fa-chevron-down');
+                staffAdminMenuExpanded = false;
+            } else {
+                submenu.classList.remove('hidden');
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+                staffAdminMenuExpanded = true;
+            }
+            localStorage.setItem('staffAdminMenuExpanded', staffAdminMenuExpanded.toString());
+        }
+
+        function expandStaffAdminMenu() {
+            const submenu = document.getElementById('staffAdminSubmenu');
+            const icon = document.getElementById('staffAdminMenuIcon');
+            if (!submenu || !icon) return;
+
+            submenu.classList.remove('hidden');
+            icon.classList.remove('fa-chevron-down');
+            icon.classList.add('fa-chevron-up');
+            staffAdminMenuExpanded = true;
+            localStorage.setItem('staffAdminMenuExpanded', 'true');
         }
 
         /* ===== GLOBAL SEARCH SYSTEM ===== */

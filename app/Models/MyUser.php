@@ -43,4 +43,9 @@ class MyUser extends Model implements AuthenticatableContract
     protected $hidden = [
         'password',
     ];
+
+    public function roles()
+    {
+        return $this->belongsToMany(Role::class, 'tb_user_roles', 'user_id', 'role_id');
+    }
 }

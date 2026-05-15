@@ -13,6 +13,7 @@ use App\Http\Controllers\ParentZoneController;
 use App\Http\Controllers\PrinterController;
 use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ScaleController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SupplierController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WasteTypeController;
 use App\Models\Notification;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -33,164 +35,179 @@ Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [LoginController::class, 'login']);
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
-// AJAX search routes (outside auth middleware for better performance)
-Route::get('/hospitals/search', [HospitalController::class, 'search'])->name('hospitals.search');
-Route::get('/factories/search', [FactoryController::class, 'search'])->name('factories.search');
-Route::get('/waste-types/search', [WasteTypeController::class, 'search'])->name('waste-types.search');
-Route::get('/users/search', [UserController::class, 'search'])->name('users.search');
-Route::get('/suppliers/search', [SupplierController::class, 'search'])->name('suppliers.search');
-Route::get('/vehicles/search', [CarController::class, 'search'])->name('vehicles.search');
-Route::get('/transactions/search', [TransactionController::class, 'search'])->name('transactions.search');
-
-// Global search route
-Route::get('/api/global-search', [GlobalSearchController::class, 'search'])->name('api.global-search');
-
 // Protected Routes (require authentication)
 Route::middleware(['auth'])->group(function () {
-    // Dashboard Route
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-    Route::get('/dashboard/online-users/detail', [DashboardController::class, 'onlineUsersDetail'])->name('dashboard.online-users.detail');
-    Route::get('/dashboard/online-users', [DashboardController::class, 'onlineUsers'])->name('dashboard.online-users');
-    Route::post('/dashboard/clear-cache', [DashboardController::class, 'clearCache'])->name('dashboard.clear-cache');
+    Route::get('/api/global-search', [GlobalSearchController::class, 'search'])->name('api.global-search');
 
-    // User Management Routes
-    Route::resource('users', UserController::class);
-    Route::post('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
+    Route::get('/hospitals/search', [HospitalController::class, 'search'])->middleware('web.permission:hospitals')->name('hospitals.search');
+    Route::get('/factories/search', [FactoryController::class, 'search'])->middleware('web.permission:factories')->name('factories.search');
+    Route::get('/waste-types/search', [WasteTypeController::class, 'search'])->middleware('web.permission:waste_types')->name('waste-types.search');
+    Route::get('/users/search', [UserController::class, 'search'])->middleware('web.permission:users')->name('users.search');
+    Route::get('/suppliers/search', [SupplierController::class, 'search'])->middleware('web.permission:suppliers')->name('suppliers.search');
+    Route::get('/vehicles/search', [CarController::class, 'search'])->middleware('web.permission:cars')->name('vehicles.search');
+    Route::get('/transactions/search', [TransactionController::class, 'search'])->middleware('web.permission:transactions')->name('transactions.search');
 
-    // Supplier Routes
-    Route::resource('suppliers', SupplierController::class);
-    Route::post('/suppliers/{supplier}/toggle-status', [SupplierController::class, 'toggleStatus'])->name('suppliers.toggle-status');
-
-    // Hospital Routes
-    Route::get('hospitals/{hospital}/contract-document', [HospitalController::class, 'downloadContractDocument'])->name('hospitals.contract-document');
-    Route::resource('hospitals', HospitalController::class);
-
-    // Factory Routes
-    Route::resource('factories', FactoryController::class);
-
-    // Waste Types Routes
-    Route::resource('waste-types', WasteTypeController::class);
-
-    // Transaction Routes
-    Route::resource('transactions', TransactionController::class);
-    Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
-    Route::post('/transactions/{transaction}/approve-edit', [TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');
-    Route::post('/transactions/{transaction}/complete-edit', [TransactionController::class, 'completeEdit'])->name('transactions.complete-edit');
-    Route::post('/transactions/{transaction}/details', [TransactionController::class, 'addDetail'])->name('transactions.add-detail');
-    Route::put('/transactions/{transaction}/details/{detail}', [TransactionController::class, 'updateDetail'])->name('transactions.update-detail');
-    Route::delete('/transactions/{transaction}/details/{detail}', [TransactionController::class, 'deleteDetail'])->name('transactions.delete-detail');
-    Route::post('/transactions/{transaction}/signatures', [TransactionController::class, 'addSignature'])->name('transactions.add-signature');
-
-    // Vehicle Routes
-    Route::resource('vehicles', CarController::class)->parameters(['vehicles' => 'car']);
-    Route::post('/vehicles/{car}/toggle-status', [CarController::class, 'toggleStatus'])->name('vehicles.toggle-status');
-
-    // Explicit DELETE route for debugging
-    Route::delete('/vehicles/{id}', [CarController::class, 'destroy'])->name('vehicles.destroy.explicit');
-
-    // Tank Routes
-    Route::resource('tanks', TankController::class);
-    Route::post('/tanks/{tank}/generate-qr', [TankController::class, 'generateQR'])->name('tanks.generate-qr');
-    Route::post('/tanks/{tank}/print-qr', [TankController::class, 'printQR'])->name('tanks.print-qr');
-
-    // Printer Routes
-    Route::resource('printers', PrinterController::class);
-    Route::post('/printers/{printer}/generate-qr', [PrinterController::class, 'generateQR'])->name('printers.generate-qr');
-    Route::post('/printers/{printer}/print-qr', [PrinterController::class, 'printQR'])->name('printers.print-qr');
-
-    // Scale Routes
-    Route::resource('scales', ScaleController::class);
-    Route::post('/scales/{scale}/generate-qr', [ScaleController::class, 'generateQR'])->name('scales.generate-qr');
-    Route::post('/scales/{scale}/print-qr', [ScaleController::class, 'printQR'])->name('scales.print-qr');
-
-    // Inverter Routes
-    Route::resource('inverters', InverterController::class);
-    Route::post('/inverters/{inverter}/generate-qr', [InverterController::class, 'generateQR'])->name('inverters.generate-qr');
-    Route::post('/inverters/{inverter}/print-qr', [InverterController::class, 'printQR'])->name('inverters.print-qr');
-
-    // Parent Zone: แยกภูมิภาค (ระดับภาค) / สายงาน (ระดับสาย) — ลงทะเบียนก่อน resource เพื่อไม่ชนกับ {parent_zone}
-    Route::get('parent-zones', [ParentZoneController::class, 'index'])->name('parent-zones.index');
-    Route::get('parent-zones/regions', [ParentZoneController::class, 'regionsIndex'])->name('parent-zones.regions.index');
-    Route::get('parent-zones/regions/create', [ParentZoneController::class, 'regionsCreate'])->name('parent-zones.regions.create');
-    Route::post('parent-zones/regions', [ParentZoneController::class, 'regionsStore'])->name('parent-zones.regions.store');
-    Route::get('parent-zones/routes', [ParentZoneController::class, 'routesIndex'])->name('parent-zones.routes.index');
-    Route::get('parent-zones/routes/create', [ParentZoneController::class, 'routesCreate'])->name('parent-zones.routes.create');
-    Route::post('parent-zones/routes', [ParentZoneController::class, 'routesStore'])->name('parent-zones.routes.store');
-    Route::resource('parent-zones', ParentZoneController::class)->only(['show', 'edit', 'update', 'destroy']);
-
-    // QR Codes Routes
-    Route::resource('qr-codes', QrCodeController::class);
-
-    // Reports Routes
-    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('/reports/daily', [ReportController::class, 'dailyReport'])->name('reports.daily');
-    Route::get('/reports/monthly', [ReportController::class, 'monthlyReport'])->name('reports.monthly');
-    Route::get('/reports/waste-type', [ReportController::class, 'wasteTypeReport'])->name('reports.waste-type');
-    Route::get('/reports/performance', [ReportController::class, 'performanceReport'])->name('reports.performance');
-    Route::get('/reports/export', [ReportController::class, 'exportReport'])->name('reports.export');
-
-    // Help Route
-    Route::get('/help', function () {
-        return view('help.index');
-    })->name('help.index');
-
-    Route::prefix('feedback')->name('feedback.')->group(function () {
-        Route::get('/mine', [FeedbackController::class, 'mine'])->name('mine');
-        Route::get('/create', [FeedbackController::class, 'create'])->name('create');
-        Route::post('/', [FeedbackController::class, 'store'])->name('store');
-        Route::get('/attachments/{attachment}/download', [FeedbackController::class, 'downloadAttachment'])->name('attachments.download');
-        Route::delete('/attachments/{attachment}', [FeedbackController::class, 'destroyAttachment'])->name('attachments.destroy');
-        Route::get('/admin', [FeedbackController::class, 'adminIndex'])->name('admin.index');
-        Route::get('/admin/{ticket}/edit', [FeedbackController::class, 'adminEdit'])->name('admin.edit');
-        Route::put('/admin/{ticket}', [FeedbackController::class, 'adminUpdate'])->name('admin.update');
-        Route::get('/{ticket}', [FeedbackController::class, 'show'])->name('show');
+    Route::middleware(['web.permission:dashboard'])->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::get('/dashboard/online-users/detail', [DashboardController::class, 'onlineUsersDetail'])->name('dashboard.online-users.detail');
+        Route::get('/dashboard/online-users', [DashboardController::class, 'onlineUsers'])->name('dashboard.online-users');
+        Route::post('/dashboard/clear-cache', [DashboardController::class, 'clearCache'])->name('dashboard.clear-cache');
     });
 
-    // Settings Routes
-    Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
-    Route::get('/settings/maintenance', [SettingsController::class, 'maintenance'])->name('settings.maintenance');
-    Route::post('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications');
-    Route::post('/settings/display', [SettingsController::class, 'updateDisplay'])->name('settings.display');
-    Route::post('/settings/security', [SettingsController::class, 'updateSecurity'])->name('settings.security');
-    Route::get('/settings/export-data', [SettingsController::class, 'exportData'])->name('settings.export-data');
-    Route::post('/settings/clear-data', [SettingsController::class, 'clearData'])->name('settings.clear-data');
-    Route::post('/settings/clear-cache', [SettingsController::class, 'clearCache'])->name('settings.clear-cache');
-    Route::post('/settings/maintenance/optimize-clear', [SettingsController::class, 'optimizeClear'])->name('settings.maintenance.optimize-clear');
-    Route::post('/settings/maintenance/queue-restart', [SettingsController::class, 'queueRestart'])->name('settings.maintenance.queue-restart');
-    Route::post('/settings/maintenance/clear-logs', [SettingsController::class, 'clearLogs'])->name('settings.maintenance.clear-logs');
-    Route::post('/settings/maintenance/telescope/prune', [SettingsController::class, 'telescopePrune'])->name('settings.maintenance.telescope.prune');
-    Route::post('/settings/maintenance/telescope/clear', [SettingsController::class, 'telescopeClear'])->name('settings.maintenance.telescope.clear');
-    Route::post('/settings/maintenance/archive-transactions', [SettingsController::class, 'archiveTransactions'])->name('settings.maintenance.archive-transactions');
-    Route::post('/settings/maintenance/archive-transactions/start', [SettingsController::class, 'archiveTransactionsStart'])->name('settings.maintenance.archive-transactions-start');
-    Route::post('/settings/maintenance/archive-transactions/step', [SettingsController::class, 'archiveTransactionsStep'])->name('settings.maintenance.archive-transactions-step');
+    Route::middleware(['web.permission:users,user'])->group(function () {
+        Route::resource('users', UserController::class);
+        Route::post('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
+    });
 
-    // Backup Management Routes
-    Route::get('/settings/backup', [SettingsController::class, 'backup'])->name('settings.backup');
-    Route::post('/settings/backup/create', [SettingsController::class, 'createBackup'])->name('settings.backup.create');
-    Route::get('/settings/backup/download/{filename}', [SettingsController::class, 'downloadBackup'])->name('settings.backup.download');
-    Route::delete('/settings/backup/{filename}', [SettingsController::class, 'deleteBackup'])->name('settings.backup.delete');
+    Route::middleware(['web.permission:roles'])->group(function () {
+        Route::get('roles/{role}/members', [RoleController::class, 'members'])->name('roles.members');
+        Route::resource('roles', RoleController::class)->except(['show']);
+    });
 
-    // Audit Log Routes
-    Route::get('/settings/audit-log', [SettingsController::class, 'auditLog'])->name('settings.audit-log');
+    Route::middleware(['web.permission:suppliers'])->group(function () {
+        Route::resource('suppliers', SupplierController::class);
+        Route::post('/suppliers/{supplier}/toggle-status', [SupplierController::class, 'toggleStatus'])->name('suppliers.toggle-status');
+    });
 
-    // System Information Routes
-    Route::get('/settings/system-info', [SettingsController::class, 'systemInfo'])->name('settings.system-info');
+    Route::middleware(['web.permission:hospitals'])->group(function () {
+        Route::get('hospitals/{hospital}/contract-document', [HospitalController::class, 'downloadContractDocument'])->name('hospitals.contract-document');
+        Route::resource('hospitals', HospitalController::class);
+    });
 
-    // System Health Monitoring Routes
-    Route::get('/system-health', [SystemHealthController::class, 'index'])->name('system-health.index');
-    Route::get('/api/system-health/data', [SystemHealthController::class, 'getHealthData'])->name('system-health.data');
-    Route::get('/api/system-health/slow-queries', [SystemHealthController::class, 'getSlowQueries'])->name('system-health.slow-queries');
-    Route::get('/api/system-health/performance-chart', [SystemHealthController::class, 'getPerformanceChart'])->name('system-health.performance-chart');
-    Route::get('/api/system-health/database-performance', [SystemHealthController::class, 'getDatabasePerformance'])->name('system-health.database-performance');
+    Route::middleware(['web.permission:factories'])->group(function () {
+        Route::resource('factories', FactoryController::class);
+    });
 
-    // Notification Routes
+    Route::middleware(['web.permission:waste_types'])->group(function () {
+        Route::resource('waste-types', WasteTypeController::class);
+    });
+
+    Route::middleware(['web.permission:transactions'])->group(function () {
+        Route::resource('transactions', TransactionController::class);
+        Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
+        Route::post('/transactions/{transaction}/approve-edit', [TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');
+        Route::post('/transactions/{transaction}/complete-edit', [TransactionController::class, 'completeEdit'])->name('transactions.complete-edit');
+        Route::post('/transactions/{transaction}/details', [TransactionController::class, 'addDetail'])->name('transactions.add-detail');
+        Route::put('/transactions/{transaction}/details/{detail}', [TransactionController::class, 'updateDetail'])->name('transactions.update-detail');
+        Route::delete('/transactions/{transaction}/details/{detail}', [TransactionController::class, 'deleteDetail'])->name('transactions.delete-detail');
+        Route::post('/transactions/{transaction}/signatures', [TransactionController::class, 'addSignature'])->name('transactions.add-signature');
+    });
+
+    Route::middleware(['web.permission:cars,car'])->group(function () {
+        Route::resource('vehicles', CarController::class)->parameters(['vehicles' => 'car']);
+        Route::post('/vehicles/{car}/toggle-status', [CarController::class, 'toggleStatus'])->name('vehicles.toggle-status');
+        Route::delete('/vehicles/{id}', [CarController::class, 'destroy'])->name('vehicles.destroy.explicit');
+    });
+
+    Route::middleware(['web.permission:tanks'])->group(function () {
+        Route::resource('tanks', TankController::class);
+        Route::post('/tanks/{tank}/generate-qr', [TankController::class, 'generateQR'])->name('tanks.generate-qr');
+        Route::post('/tanks/{tank}/print-qr', [TankController::class, 'printQR'])->name('tanks.print-qr');
+    });
+
+    Route::middleware(['web.permission:printers'])->group(function () {
+        Route::resource('printers', PrinterController::class);
+        Route::post('/printers/{printer}/generate-qr', [PrinterController::class, 'generateQR'])->name('printers.generate-qr');
+        Route::post('/printers/{printer}/print-qr', [PrinterController::class, 'printQR'])->name('printers.print-qr');
+    });
+
+    Route::middleware(['web.permission:scales'])->group(function () {
+        Route::resource('scales', ScaleController::class);
+        Route::post('/scales/{scale}/generate-qr', [ScaleController::class, 'generateQR'])->name('scales.generate-qr');
+        Route::post('/scales/{scale}/print-qr', [ScaleController::class, 'printQR'])->name('scales.print-qr');
+    });
+
+    Route::middleware(['web.permission:inverters'])->group(function () {
+        Route::resource('inverters', InverterController::class);
+        Route::post('/inverters/{inverter}/generate-qr', [InverterController::class, 'generateQR'])->name('inverters.generate-qr');
+        Route::post('/inverters/{inverter}/print-qr', [InverterController::class, 'printQR'])->name('inverters.print-qr');
+    });
+
+    Route::middleware(['web.permission:parent_zones'])->group(function () {
+        Route::get('parent-zones', [ParentZoneController::class, 'index'])->name('parent-zones.index');
+        Route::get('parent-zones/regions', [ParentZoneController::class, 'regionsIndex'])->name('parent-zones.regions.index');
+        Route::get('parent-zones/regions/create', [ParentZoneController::class, 'regionsCreate'])->name('parent-zones.regions.create');
+        Route::post('parent-zones/regions', [ParentZoneController::class, 'regionsStore'])->name('parent-zones.regions.store');
+        Route::get('parent-zones/routes', [ParentZoneController::class, 'routesIndex'])->name('parent-zones.routes.index');
+        Route::get('parent-zones/routes/create', [ParentZoneController::class, 'routesCreate'])->name('parent-zones.routes.create');
+        Route::post('parent-zones/routes', [ParentZoneController::class, 'routesStore'])->name('parent-zones.routes.store');
+        Route::resource('parent-zones', ParentZoneController::class)->only(['show', 'edit', 'update', 'destroy']);
+    });
+
+    Route::middleware(['web.permission:qr_codes'])->group(function () {
+        Route::resource('qr-codes', QrCodeController::class);
+    });
+
+    Route::middleware(['web.permission:reports'])->group(function () {
+        Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+        Route::get('/reports/daily', [ReportController::class, 'dailyReport'])->name('reports.daily');
+        Route::get('/reports/monthly', [ReportController::class, 'monthlyReport'])->name('reports.monthly');
+        Route::get('/reports/waste-type', [ReportController::class, 'wasteTypeReport'])->name('reports.waste-type');
+        Route::get('/reports/performance', [ReportController::class, 'performanceReport'])->name('reports.performance');
+        Route::get('/reports/export', [ReportController::class, 'exportReport'])->name('reports.export');
+    });
+
+    Route::middleware(['web.permission:help'])->group(function () {
+        Route::get('/help', function () {
+            return view('help.index');
+        })->name('help.index');
+    });
+
+    Route::prefix('feedback')->name('feedback.')->group(function () {
+        Route::middleware(['web.permission:feedback_tickets'])->group(function () {
+            Route::get('/admin', [FeedbackController::class, 'adminIndex'])->name('admin.index');
+            Route::get('/admin/{ticket}/edit', [FeedbackController::class, 'adminEdit'])->name('admin.edit');
+            Route::put('/admin/{ticket}', [FeedbackController::class, 'adminUpdate'])->name('admin.update');
+        });
+        Route::middleware(['web.permission:feedback'])->group(function () {
+            Route::get('/mine', [FeedbackController::class, 'mine'])->name('mine');
+            Route::get('/create', [FeedbackController::class, 'create'])->name('create');
+            Route::post('/', [FeedbackController::class, 'store'])->name('store');
+            Route::get('/attachments/{attachment}/download', [FeedbackController::class, 'downloadAttachment'])->name('attachments.download');
+            Route::delete('/attachments/{attachment}', [FeedbackController::class, 'destroyAttachment'])->name('attachments.destroy');
+            Route::get('/{ticket}', [FeedbackController::class, 'show'])->name('show');
+        });
+    });
+
+    Route::middleware(['web.permission:settings'])->group(function () {
+        Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+        Route::get('/settings/maintenance', [SettingsController::class, 'maintenance'])->name('settings.maintenance');
+        Route::post('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications');
+        Route::post('/settings/display', [SettingsController::class, 'updateDisplay'])->name('settings.display');
+        Route::post('/settings/security', [SettingsController::class, 'updateSecurity'])->name('settings.security');
+        Route::get('/settings/export-data', [SettingsController::class, 'exportData'])->name('settings.export-data');
+        Route::post('/settings/clear-data', [SettingsController::class, 'clearData'])->name('settings.clear-data');
+        Route::post('/settings/clear-cache', [SettingsController::class, 'clearCache'])->name('settings.clear-cache');
+        Route::post('/settings/maintenance/optimize-clear', [SettingsController::class, 'optimizeClear'])->name('settings.maintenance.optimize-clear');
+        Route::post('/settings/maintenance/queue-restart', [SettingsController::class, 'queueRestart'])->name('settings.maintenance.queue-restart');
+        Route::post('/settings/maintenance/clear-logs', [SettingsController::class, 'clearLogs'])->name('settings.maintenance.clear-logs');
+        Route::post('/settings/maintenance/telescope/prune', [SettingsController::class, 'telescopePrune'])->name('settings.maintenance.telescope.prune');
+        Route::post('/settings/maintenance/telescope/clear', [SettingsController::class, 'telescopeClear'])->name('settings.maintenance.telescope.clear');
+        Route::post('/settings/maintenance/archive-transactions', [SettingsController::class, 'archiveTransactions'])->name('settings.maintenance.archive-transactions');
+        Route::post('/settings/maintenance/archive-transactions/start', [SettingsController::class, 'archiveTransactionsStart'])->name('settings.maintenance.archive-transactions-start');
+        Route::post('/settings/maintenance/archive-transactions/step', [SettingsController::class, 'archiveTransactionsStep'])->name('settings.maintenance.archive-transactions-step');
+        Route::get('/settings/backup', [SettingsController::class, 'backup'])->name('settings.backup');
+        Route::post('/settings/backup/create', [SettingsController::class, 'createBackup'])->name('settings.backup.create');
+        Route::get('/settings/backup/download/{filename}', [SettingsController::class, 'downloadBackup'])->name('settings.backup.download');
+        Route::delete('/settings/backup/{filename}', [SettingsController::class, 'deleteBackup'])->name('settings.backup.delete');
+        Route::get('/settings/audit-log', [SettingsController::class, 'auditLog'])->name('settings.audit-log');
+        Route::get('/settings/system-info', [SettingsController::class, 'systemInfo'])->name('settings.system-info');
+    });
+
+    Route::middleware(['web.permission:system_health'])->group(function () {
+        Route::get('/system-health', [SystemHealthController::class, 'index'])->name('system-health.index');
+        Route::get('/api/system-health/data', [SystemHealthController::class, 'getHealthData'])->name('system-health.data');
+        Route::get('/api/system-health/slow-queries', [SystemHealthController::class, 'getSlowQueries'])->name('system-health.slow-queries');
+        Route::get('/api/system-health/performance-chart', [SystemHealthController::class, 'getPerformanceChart'])->name('system-health.performance-chart');
+        Route::get('/api/system-health/database-performance', [SystemHealthController::class, 'getDatabasePerformance'])->name('system-health.database-performance');
+    });
+
     Route::get('/api/notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
     Route::get('/api/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('api.notifications.unread-count');
     Route::post('/api/notifications/{id}/mark-read', [NotificationController::class, 'markAsRead'])->name('api.notifications.mark-read');
     Route::post('/api/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('api.notifications.mark-all-read');
     Route::delete('/api/notifications/{id}', [NotificationController::class, 'destroy'])->name('api.notifications.destroy');
 
-    // Test route for notifications
     Route::get('/test-notification', function () {
         if (! Auth::check()) {
             return response()->json(['error' => 'Not authenticated'], 401);

@@ -3,6 +3,9 @@
 @section('title', 'ข้อมูลผู้ใช้งาน - TES Group')
 
 @section('content')
+@php
+    $canManage = auth()->user()->canWebManageWebUser($user);
+@endphp
 <div class="p-6">
     <!-- Page Header -->
     <div class="mb-8">
@@ -12,10 +15,12 @@
                 <p class="text-gray-600">ดูข้อมูลรายละเอียดของผู้ใช้งาน</p>
             </div>
             <div class="flex space-x-3">
+                @if($canManage)
                 <a href="{{ route('users.edit', $user) }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
                     <i class="fas fa-edit mr-2"></i>
                     แก้ไขข้อมูล
                 </a>
+                @endif
                 <a href="{{ route('users.index') }}" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors">
                     <i class="fas fa-arrow-left mr-2"></i>
                     กลับ
@@ -65,6 +70,7 @@
                     </div>
 
                     <!-- Action Buttons -->
+                    @if($canManage)
                     <div class="space-y-2">
                         <button onclick="toggleUserStatus({{ $user->id }}, {{ $user->inactive == 0 ? 'true' : 'false' }})" 
                                 class="w-full px-4 py-2 {{ $user->inactive == 0 ? 'bg-yellow-600 hover:bg-yellow-700' : 'bg-green-600 hover:bg-green-700' }} text-white rounded-lg transition-colors">
@@ -77,6 +83,7 @@
                             ลบบัญชี
                         </button>
                     </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -119,7 +126,21 @@
                         
                         <div>
                             <label class="block text-sm font-medium text-gray-500 mb-1">แผนก/ตำแหน่ง</label>
-                            @if($user->department)
+                            @if($user->departments->isNotEmpty())
+                                <div class="flex flex-col gap-2">
+                                    @foreach($user->departments as $dept)
+                                        <div class="flex items-center">
+                                            <i class="fas fa-building text-blue-500 mr-2 text-sm"></i>
+                                            <div>
+                                                <p class="text-sm text-gray-900">{{ $dept->dep_id }} - {{ $dept->dep_name }}</p>
+                                                @if($dept->note)
+                                                    <p class="text-xs text-gray-500">{{ $dept->note }}</p>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @elseif($user->department)
                                 <div class="flex items-center">
                                     <i class="fas fa-building text-blue-500 mr-2 text-sm"></i>
                                     <div>
@@ -307,9 +328,9 @@
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                     }
                 })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
+                .then(response => response.json().then(data => ({ ok: response.ok, data })))
+                .then(({ ok, data }) => {
+                    if (ok && data.success) {
                         Swal.fire({
                             title: 'สำเร็จ!',
                             text: data.message,
@@ -320,8 +341,8 @@
                         });
                     } else {
                         Swal.fire({
-                            title: 'เกิดข้อผิดพลาด!',
-                            text: data.message || 'ไม่สามารถดำเนินการได้',
+                            title: 'ไม่สามารถดำเนินการ',
+                            text: data.message || 'คุณอาจไม่มีสิทธิ์ดำเนินการกับผู้ใช้นี้',
                             icon: 'error'
                         });
                     }

@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'verified' => \App\Http\Middleware\EnsureEmailIsVerified::class,
             'performance.logging' => \App\Http\Middleware\PerformanceLogging::class,
             'database.logging' => \App\Http\Middleware\DatabaseQueryLogging::class,
+            'web.permission' => \App\Http\Middleware\EnsureWebPermission::class,
         ]);
 
 

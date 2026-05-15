@@ -206,7 +206,16 @@
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex flex-col space-y-1">
                                 <!-- Department (Organization) -->
-                                @if($user->department)
+                                @if($user->departments->isNotEmpty())
+                                    @foreach($user->departments as $dept)
+                                        <div class="flex items-center">
+                                            <i class="fas fa-building text-blue-500 mr-1 text-xs"></i>
+                                            <span class="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
+                                                {{ $dept->dep_id }} - {{ $dept->dep_name }}
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                @elseif($user->department)
                                     <div class="flex items-center">
                                         <i class="fas fa-building text-blue-500 mr-1 text-xs"></i>
                                         <span class="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
@@ -251,11 +260,13 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="flex space-x-2">
                                 <a href="{{ route('users.show', $user) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                @if(auth()->user()->canWebManageWebUser($user))
                                 <a href="{{ route('users.edit', $user) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button onclick="toggleUserStatus({{ $user->id }}, {{ $user->inactive == 0 ? 'true' : 'false' }})" class="text-warning-600 hover:text-warning-900">
                                     {{ $user->inactive == 0 ? 'ระงับ' : 'เปิดใช้งาน' }}
                                 </button>
                                 <button onclick="deleteUser({{ $user->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
+                                @endif
                             </div>
                         </td>
                     </tr>
@@ -315,13 +326,13 @@
         const searchInput = document.getElementById('search-input');
         const suggestionsDiv = document.getElementById('search-suggestions');
         const suggestionsList = document.getElementById('suggestions-list');
-        let searchTimeout;
+        let usersSearchDebounceTimer;
 
         searchInput.addEventListener('input', function() {
             const query = this.value.trim();
             
             // Clear previous timeout
-            clearTimeout(searchTimeout);
+            clearTimeout(usersSearchDebounceTimer);
             
             if (query.length < 2) {
                 hideSuggestions();
@@ -329,7 +340,7 @@
             }
 
             // Debounce search requests
-            searchTimeout = setTimeout(() => {
+            usersSearchDebounceTimer = setTimeout(() => {
                 fetchSuggestions(query);
             }, 300);
         });
@@ -551,15 +562,21 @@
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                 }
             })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
+            .then(response => response.json().then(data => ({ ok: response.ok, data })))
+            .then(({ ok, data }) => {
+                if (ok && data.success) {
                     Swal.fire({
                         title: 'สำเร็จ!',
                         text: data.message,
                         icon: 'success'
                     }).then(() => {
                         location.reload();
+                    });
+                } else {
+                    Swal.fire({
+                        title: 'ไม่สามารถดำเนินการ',
+                        text: data.message || 'คุณอาจไม่มีสิทธิ์ดำเนินการกับผู้ใช้นี้',
+                        icon: 'error'
                     });
                 }
             })

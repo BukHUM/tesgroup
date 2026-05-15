@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Department;
+use App\Models\Role;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
@@ -15,7 +17,7 @@ class UserController extends Controller
      */
     public function index(Request $request)
     {
-        $query = User::with(['department', 'roles']);
+        $query = User::with(['department', 'departments', 'roles']);
 
         // Search functionality
         if ($request->filled('search')) {
@@ -40,9 +42,15 @@ class UserController extends Controller
         }
 
 
-        // Filter by department
+        // Filter by department (แผนกหลักหรือแผนกใน pivot)
         if ($request->filled('department')) {
-            $query->where('user_level', $request->department);
+            $dep = $request->department;
+            $query->where(function ($q) use ($dep) {
+                $q->where('user_level', $dep)
+                    ->orWhereHas('departments', function ($q2) use ($dep) {
+                        $q2->where('tb_department.dep_id', $dep);
+                    });
+            });
         }
 
         $users = $query->orderBy('uname', 'asc')->paginate(15);
@@ -67,7 +75,9 @@ class UserController extends Controller
     public function create()
     {
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
-        return view('users.create', compact('departments'));
+        $roles = $this->rolesAssignableByActingUser();
+
+        return view('users.create', compact('departments', 'roles'));
     }
 
     /**
@@ -82,42 +92,56 @@ class UserController extends Controller
             'phone' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:255',
             'password' => 'required|string|min:8|confirmed',
-            'roles' => 'required|array|min:1',
-            'roles.*' => 'exists:tb_roles,id',
-            'department_id' => 'required|string|max:5',
+            'role_id' => [
+                'required',
+                'integer',
+                Rule::exists('tb_roles', 'id')->where(fn ($q) => $q->where('inactive', 0)),
+            ],
+            'department_ids' => 'required|array|min:1',
+            'department_ids.*' => [
+                'string',
+                'max:10',
+                Rule::exists('tb_department', 'dep_id')->where(fn ($q) => $q->where('inactive', 0)),
+            ],
             'user_code' => 'nullable|string|max:20',
             'inactive' => 'boolean',
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
-            'department_id.required' => 'กรุณาเลือกตำแหน่ง/แผนก',
-            'roles.required' => 'กรุณาเลือกบทบาทอย่างน้อย 1 บทบาท',
+            'department_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
+            'department_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
+            'role_id.required' => 'กรุณาเลือกบทบาท',
             'password.required' => 'กรุณากรอกรหัสผ่าน',
             'password.min' => 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร',
             'password.confirmed' => 'รหัสผ่านไม่ตรงกัน',
         ]);
 
-        // Custom validation for unique uname and user_code within the same department
-        $existingUser = User::where('uname', $request->uname)
-                           ->where('user_level', $request->department_id)
-                           ->first();
-        
-        if ($existingUser) {
+        $request->merge([
+            'uname' => trim((string) $request->input('uname', '')),
+            'user_code' => $request->filled('user_code') ? trim((string) $request->input('user_code')) : $request->input('user_code'),
+        ]);
+
+        $role = Role::query()->whereKey((int) $request->role_id)->where('inactive', 0)->first();
+        if (! $role || ! auth()->user()->canAssignWebRole($role)) {
             return redirect()->back()
                 ->withInput()
-                ->withErrors(['uname' => 'ชื่อผู้ใช้นี้มีอยู่ในตำแหน่งนี้แล้ว']);
+                ->withErrors(['role_id' => 'คุณไม่มีสิทธิ์กำหนดบทบาทนี้']);
         }
 
-        if ($request->user_code) {
-            $existingUserCode = User::where('user_code', $request->user_code)
-                                  ->where('user_level', $request->department_id)
-                                  ->first();
-            
-            if ($existingUserCode) {
-                return redirect()->back()
-                    ->withInput()
-                    ->withErrors(['user_code' => 'รหัสผู้ใช้นี้มีอยู่ในตำแหน่งนี้แล้ว']);
-            }
+        $depIds = $this->normalizedDepartmentIds($request);
+
+        if ($this->userConflictsInDepartments($request, $depIds, [])) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['uname' => 'ชื่อผู้ใช้นี้มีอยู่ในแผนกที่เลือกแล้ว']);
         }
+
+        if ($request->user_code && $this->userCodeConflictsInDepartments($request, $depIds, [])) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['user_code' => 'รหัสผู้ใช้นี้มีอยู่ในแผนกที่เลือกแล้ว']);
+        }
+
+        $primaryDep = $depIds[0] ?? '';
 
         DB::beginTransaction();
         try {
@@ -128,13 +152,14 @@ class UserController extends Controller
                 'phone' => $request->phone,
                 'note' => $request->note,
                 'password' => Hash::make($request->password),
-                'user_level' => $request->department_id,
+                'user_level' => $primaryDep,
                 'user_code' => $request->user_code,
                 'inactive' => $request->has('inactive') ? 1 : 0,
                 'update_by' => auth()->id(),
             ]);
 
-            $user->roles()->sync($request->roles);
+            $user->roles()->sync([(int) $request->role_id]);
+            $user->departments()->sync($depIds);
 
             DB::commit();
 
@@ -142,9 +167,10 @@ class UserController extends Controller
                 ->with('success', 'เพิ่มผู้ใช้เรียบร้อยแล้ว');
         } catch (\Exception $e) {
             DB::rollback();
+
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการเพิ่มผู้ใช้: ' . $e->getMessage());
+                ->with('error', 'เกิดข้อผิดพลาดในการเพิ่มผู้ใช้: '.$e->getMessage());
         }
     }
 
@@ -153,8 +179,9 @@ class UserController extends Controller
      */
     public function show(User $user)
     {
-        $user->load(['department', 'roles']);
+        $user->load(['department', 'departments', 'roles']);
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
+
         return view('users.show', compact('user', 'departments'));
     }
 
@@ -163,9 +190,16 @@ class UserController extends Controller
      */
     public function edit(User $user)
     {
-        $user->load(['department', 'roles']);
+        $user->load(['department', 'departments', 'roles']);
+
+        if (! auth()->user()->canWebManageWebUser($user)) {
+            abort(403, 'คุณไม่มีสิทธิ์แก้ไขบัญชีที่มีระดับสิทธิ์สูงกว่าบัญชีของคุณ');
+        }
+
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
-        return view('users.edit', compact('user', 'departments'));
+        $roles = $this->rolesAssignableByActingUser();
+
+        return view('users.edit', compact('user', 'departments', 'roles'));
     }
 
     /**
@@ -173,6 +207,12 @@ class UserController extends Controller
      */
     public function update(Request $request, User $user)
     {
+        $user->loadMissing('roles');
+
+        if (! auth()->user()->canWebManageWebUser($user)) {
+            abort(403, 'คุณไม่มีสิทธิ์แก้ไขบัญชีที่มีระดับสิทธิ์สูงกว่าบัญชีของคุณ');
+        }
+
         $request->validate([
             'uname' => 'required|string|max:50',
             'full_name' => 'nullable|string|max:255',
@@ -180,43 +220,79 @@ class UserController extends Controller
             'phone' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:255',
             'password' => 'nullable|string|min:8|confirmed',
-            'roles' => 'required|array|min:1',
-            'roles.*' => 'exists:tb_roles,id',
-            'department_id' => 'required|string|max:5',
+            'role_id' => [
+                'required',
+                'integer',
+                Rule::exists('tb_roles', 'id')->where(fn ($q) => $q->where('inactive', 0)),
+            ],
+            'department_ids' => 'required|array|min:1',
+            'department_ids.*' => [
+                'string',
+                'max:10',
+                Rule::exists('tb_department', 'dep_id')->where(fn ($q) => $q->where('inactive', 0)),
+            ],
             'user_code' => 'nullable|string|max:20',
             'inactive' => 'boolean',
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
-            'department_id.required' => 'กรุณาเลือกตำแหน่ง/แผนก',
-            'roles.required' => 'กรุณาเลือกบทบาทอย่างน้อย 1 บทบาท',
+            'department_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
+            'department_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
+            'role_id.required' => 'กรุณาเลือกบทบาท',
             'password.min' => 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร',
             'password.confirmed' => 'รหัสผ่านไม่ตรงกัน',
         ]);
 
-        // Custom validation for unique uname and user_code within the same department
-        $existingUser = User::where('uname', $request->uname)
-                           ->where('user_level', $request->department_id)
-                           ->where('id', '!=', $user->id)
-                           ->first();
-        
-        if ($existingUser) {
+        $request->merge([
+            'uname' => trim((string) $request->input('uname', '')),
+            'user_code' => $request->filled('user_code') ? trim((string) $request->input('user_code')) : $request->input('user_code'),
+        ]);
+
+        $role = Role::query()->whereKey((int) $request->role_id)->where('inactive', 0)->first();
+        if (! $role || ! auth()->user()->canAssignWebRole($role)) {
             return redirect()->back()
                 ->withInput()
-                ->withErrors(['uname' => 'ชื่อผู้ใช้นี้มีอยู่ในตำแหน่งนี้แล้ว']);
+                ->withErrors(['role_id' => 'คุณไม่มีสิทธิ์กำหนดบทบาทนี้']);
         }
 
-        if ($request->user_code) {
-            $existingUserCode = User::where('user_code', $request->user_code)
-                                  ->where('user_level', $request->department_id)
-                                  ->where('id', '!=', $user->id)
-                                  ->first();
-            
-            if ($existingUserCode) {
-                return redirect()->back()
-                    ->withInput()
-                    ->withErrors(['user_code' => 'รหัสผู้ใช้นี้มีอยู่ในตำแหน่งนี้แล้ว']);
-            }
+        $depIds = $this->normalizedDepartmentIds($request);
+
+        $user->loadMissing('departments');
+        $oldDeptSorted = $this->sortedDepartmentIdSetForUser($user);
+        $newDeptSorted = collect($depIds)->map(fn ($id) => (string) $id)->unique()->sort()->values()->all();
+        $unameUnchanged = trim((string) $request->input('uname', '')) === trim((string) $user->uname);
+        $deptsUnchanged = $oldDeptSorted === $newDeptSorted;
+
+        $clusterNames = array_values(array_unique(array_filter([
+            trim((string) $user->uname),
+            trim((string) $request->input('uname', '')),
+        ])));
+        $excludeSamePersonIds = User::query()
+            ->whereIn('uname', $clusterNames)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ((! $unameUnchanged || ! $deptsUnchanged) && $this->userConflictsInDepartments($request, $depIds, $excludeSamePersonIds)) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['uname' => 'ชื่อผู้ใช้นี้มีอยู่ในแผนกที่เลือกแล้ว']);
         }
+
+        $userCodeNew = trim((string) $request->input('user_code', ''));
+        $userCodeOld = trim((string) ($user->user_code ?? ''));
+        $userCodeUnchanged = $userCodeNew === $userCodeOld;
+
+        if ((! $unameUnchanged || ! $deptsUnchanged || ! $userCodeUnchanged)
+            && $userCodeNew !== ''
+            && $this->userCodeConflictsInDepartments($request, $depIds, $excludeSamePersonIds)) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['user_code' => 'รหัสผู้ใช้นี้มีอยู่ในแผนกที่เลือกแล้ว']);
+        }
+
+        $primaryDep = $depIds[0] ?? '';
 
         DB::beginTransaction();
         try {
@@ -226,21 +302,20 @@ class UserController extends Controller
                 'email' => $request->email,
                 'phone' => $request->phone,
                 'note' => $request->note,
-                'user_level' => $request->department_id, // ใช้ department_id สำหรับแผนก
+                'user_level' => $primaryDep,
                 'user_code' => $request->user_code,
                 'inactive' => $request->has('inactive') ? 1 : 0,
                 'update_by' => auth()->id(),
             ];
 
-            // Update password if provided
             if ($request->filled('password')) {
                 $userData['password'] = Hash::make($request->password);
             }
 
             $user->update($userData);
 
-            // Update user roles
-            $user->roles()->sync($request->roles);
+            $user->roles()->sync([(int) $request->role_id]);
+            $user->departments()->sync($depIds);
 
             DB::commit();
 
@@ -248,9 +323,10 @@ class UserController extends Controller
                 ->with('success', 'อัปเดตข้อมูลผู้ใช้เรียบร้อยแล้ว');
         } catch (\Exception $e) {
             DB::rollback();
+
             return redirect()->back()
                 ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: ' . $e->getMessage());
+                ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: '.$e->getMessage());
         }
     }
 
@@ -259,6 +335,13 @@ class UserController extends Controller
      */
     public function destroy(User $user)
     {
+        $user->loadMissing('roles');
+
+        if (! auth()->user()->canWebManageWebUser($user)) {
+            return redirect()->route('users.index')
+                ->with('error', 'คุณไม่มีสิทธิ์ลบบัญชีนี้');
+        }
+
         try {
             // Prevent deleting the last admin (check by user_level >= 3)
             if ($user->user_level >= 3 && User::where('user_level', '>=', 3)->count() <= 1) {
@@ -281,6 +364,15 @@ class UserController extends Controller
      */
     public function toggleStatus(User $user)
     {
+        $user->loadMissing('roles');
+
+        if (! auth()->user()->canWebManageWebUser($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'คุณไม่มีสิทธิ์เปลี่ยนสถานะบัญชีนี้',
+            ], 403);
+        }
+
         try {
             $user->update([
                 'inactive' => $user->inactive == 0 ? 1 : 0,
@@ -313,7 +405,7 @@ class UserController extends Controller
             return response()->json([]);
         }
 
-        $users = User::with(['department'])
+        $users = User::with(['department', 'departments'])
             ->where(function($q) use ($query) {
                 $q->where('uname', 'like', "%{$query}%")
                   ->orWhere('full_name', 'like', "%{$query}%")
@@ -340,12 +432,136 @@ class UserController extends Controller
                 'phone' => $user->phone,
                 'user_level' => $user->user_level,
                 'status' => $user->status_text,
-                'department' => $user->department ? $user->department->dep_name : 'ไม่ระบุแผนก',
+                'department' => $user->departments->isNotEmpty()
+                    ? $user->departments->pluck('dep_name')->implode('、')
+                    : ($user->department ? $user->department->dep_name : 'ไม่ระบุแผนก'),
                 'other_positions_count' => $otherPositionsCount,
                 'url' => route('users.show', $user->id)
             ];
         });
 
         return response()->json($suggestions);
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function sortedDepartmentIdSetForUser(User $user): array
+    {
+        $user->loadMissing('departments');
+        $ids = $user->departments->pluck('dep_id')->map(fn ($d) => (string) $d)->unique()->sort()->values()->all();
+
+        if ($ids === [] && $user->user_level !== null && trim((string) $user->user_level) !== '') {
+            return [(string) trim((string) $user->user_level)];
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function normalizedDepartmentIds(Request $request): array
+    {
+        $raw = (array) $request->input('department_ids', []);
+
+        return array_values(array_unique(array_filter(array_map(static function ($id) {
+            if ($id === null || $id === '') {
+                return null;
+            }
+
+            return (string) $id;
+        }, $raw))));
+    }
+
+    /**
+     * ชื่อผู้ใช้ซ้ำกับแผนกทับซ้อน — ยกเว้น id ใน $excludeUserIds (ใช้ตอนแก้ไข: ทุก record ที่ uname เดียวกัน = พนักงานคนเดียวกัน)
+     *
+     * @param  list<string>  $depIds
+     * @param  list<int>  $excludeUserIds
+     */
+    protected function userConflictsInDepartments(Request $request, array $depIds, array $excludeUserIds = []): ?User
+    {
+        if ($depIds === []) {
+            return null;
+        }
+
+        $uname = trim((string) $request->input('uname', ''));
+        $tbl = (new User)->getTable();
+
+        $query = User::query()->where($tbl.'.uname', $uname);
+
+        if ($excludeUserIds !== []) {
+            $query->whereNotIn($tbl.'.id', array_map('intval', $excludeUserIds));
+        }
+
+        $query->where(function ($w) use ($depIds, $tbl) {
+            $w->whereIn($tbl.'.user_level', $depIds)
+                ->orWhereExists(function ($sub) use ($depIds, $tbl) {
+                    $sub->selectRaw('1')
+                        ->from('tb_user_department')
+                        ->whereColumn('tb_user_department.user_id', $tbl.'.id')
+                        ->whereIn('tb_user_department.dep_id', $depIds);
+                });
+        });
+
+        return $query->first();
+    }
+
+    /**
+     * @param  list<string>  $depIds
+     * @param  list<int>  $excludeUserIds
+     */
+    protected function userCodeConflictsInDepartments(Request $request, array $depIds, array $excludeUserIds = []): ?User
+    {
+        if ($depIds === []) {
+            return null;
+        }
+
+        $userCode = trim((string) $request->input('user_code', ''));
+        if ($userCode === '') {
+            return null;
+        }
+
+        $tbl = (new User)->getTable();
+
+        $query = User::query()->where($tbl.'.user_code', $userCode);
+
+        if ($excludeUserIds !== []) {
+            $query->whereNotIn($tbl.'.id', array_map('intval', $excludeUserIds));
+        }
+
+        $query->where(function ($w) use ($depIds, $tbl) {
+            $w->whereIn($tbl.'.user_level', $depIds)
+                ->orWhereExists(function ($sub) use ($depIds, $tbl) {
+                    $sub->selectRaw('1')
+                        ->from('tb_user_department')
+                        ->whereColumn('tb_user_department.user_id', $tbl.'.id')
+                        ->whereIn('tb_user_department.dep_id', $depIds);
+                });
+        });
+
+        return $query->first();
+    }
+
+    /**
+     * บทบาทที่ผู้ใช้ปัจจุบันสามารถมอบให้ผู้อื่นได้
+     *
+     * @return \Illuminate\Support\Collection<int, Role>
+     */
+    protected function rolesAssignableByActingUser()
+    {
+        $actor = auth()->user();
+        $roles = Role::where('inactive', 0)->orderBy('name')->get();
+
+        if (! $actor) {
+            return collect();
+        }
+
+        if ($actor->isAdmin()) {
+            return $roles;
+        }
+
+        return $roles->filter(fn (Role $role) => $actor->canAssignWebRole($role))->values();
     }
 }

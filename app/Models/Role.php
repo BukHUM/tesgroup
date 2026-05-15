@@ -24,9 +24,12 @@ class Role extends Model
     protected $fillable = [
         'name',
         'description',
+        'hierarchy_level',
         'inactive',
         'permissions',
         'web_permissions',
+        'allow_web_login',
+        'allow_mobile_login',
     ];
 
     /**
@@ -38,8 +41,11 @@ class Role extends Model
     {
         return [
             'inactive' => 'integer',
+            'hierarchy_level' => 'integer',
             'permissions' => 'array',
             'web_permissions' => 'array',
+            'allow_web_login' => 'boolean',
+            'allow_mobile_login' => 'boolean',
         ];
     }
 
@@ -49,5 +55,21 @@ class Role extends Model
     public function users()
     {
         return $this->belongsToMany(User::class, 'tb_user_roles', 'role_id', 'user_id');
+    }
+
+    /**
+     * ข้อความจาก preset ที่ตรงกับ hierarchy_level (ถ้ามี)
+     */
+    public function hierarchyPresetLabel(): ?string
+    {
+        $level = (int) $this->hierarchy_level;
+
+        foreach (config('role_hierarchy.presets', []) as $p) {
+            if ((int) ($p['level'] ?? -1) === $level) {
+                return $p['label'] ?? null;
+            }
+        }
+
+        return null;
     }
 }

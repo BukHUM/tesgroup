@@ -591,7 +591,7 @@
 
 <script>
 // Global variables for better performance
-let searchTimeout;
+let transactionsSearchDebounceTimer;
 let searchData = null;
 let isInitialized = false;
 
@@ -691,13 +691,13 @@ function initializeSearchSystem() {
         if (searchTerm === lastSearchTerm) return;
         lastSearchTerm = searchTerm;
         
-        clearTimeout(searchTimeout);
+        clearTimeout(transactionsSearchDebounceTimer);
         searchSuggestions.innerHTML = '';
         
         if (searchTerm.length === 0) return;
         
         showLoadingState();
-        searchTimeout = setTimeout(() => performSearch(searchTerm), 300);
+        transactionsSearchDebounceTimer = setTimeout(() => performSearch(searchTerm), 300);
     });
     
     // Helper functions

@@ -36,7 +36,7 @@
                            placeholder="กรอกชื่อผู้ใช้" required>
                     <p class="mt-1 text-sm text-gray-500">
                         <i class="fas fa-info-circle mr-1"></i>
-                        ชื่อผู้ใช้สามารถซ้ำกันได้ในตำแหน่งที่ต่างกัน
+                        ชื่อผู้ใช้เดียวกันหลายแถวถือเป็นพนักงานคนเดียวกัน (หลายตำแหน่ง) — ระบบไม่ถือว่าชนกันระหว่างแถวเหล่านี้; ชนได้เฉพาะกับคนที่ใช้ชื่อผู้ใช้คนละชื่อแต่แผนกทับซ้อน
                     </p>
                     @error('uname')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
@@ -148,45 +148,54 @@
                 </div>
             </div>
 
-            <!-- Role and Department Selection (matches edit form: user_level column stores dep_id) -->
+            <!-- Role (เดียว) + แผนกหลายรายการ -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                    <label for="roles" class="block text-sm font-medium text-gray-700 mb-3">
+                    <label for="role_id" class="block text-sm font-medium text-gray-700 mb-3">
                         <i class="fas fa-user-tag mr-2 text-purple-600"></i>
                         บทบาท/สิทธิ์ *
                     </label>
-                    <select id="roles" name="roles[]" multiple
-                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('roles') border-red-500 @enderror" required>
-                        @foreach(\App\Models\Role::all() as $role)
-                            <option value="{{ $role->id }}" {{ in_array($role->id, old('roles', [])) ? 'selected' : '' }}>
-                                {{ $role->name }} - {{ $role->description }}
+                    <select id="role_id" name="role_id"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('role_id') border-red-500 @enderror" required>
+                        <option value="">เลือกบทบาท</option>
+                        @foreach($roles as $role)
+                            <option value="{{ $role->id }}" {{ (string) old('role_id') === (string) $role->id ? 'selected' : '' }}>
+                                {{ $role->name }}@if($role->description) — {{ $role->description }}@endif
                             </option>
                         @endforeach
                     </select>
-                    <p class="mt-1 text-sm text-gray-500">กด Ctrl+Click เพื่อเลือกหลายบทบาท</p>
-                    @error('roles')
+                    @error('role_id')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
 
                 <div>
-                    <label for="department_id" class="block text-sm font-medium text-gray-700 mb-3">
+                    <span class="block text-sm font-medium text-gray-700 mb-3">
                         <i class="fas fa-building mr-2 text-blue-600"></i>
-                        แผนก/ตำแหน่ง *
-                    </label>
-                    <select id="department_id" name="department_id" 
-                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('department_id') border-red-500 @enderror" required>
-                        <option value="">เลือกแผนก/ตำแหน่ง</option>
+                        แผนก/ตำแหน่ง * <span class="font-normal text-gray-500">(เลือกได้หลายรายการ)</span>
+                    </span>
+                    <div class="border border-gray-300 rounded-lg p-3 max-h-64 overflow-y-auto space-y-2 @error('department_ids') border-red-500 @enderror">
+                        @php $createDeptIdSet = collect(old('department_ids', []))->map(fn ($id) => (string) $id)->all(); @endphp
                         @foreach($departments as $department)
-                            <option value="{{ $department->dep_id }}" {{ old('department_id') == $department->dep_id ? 'selected' : '' }}>
-                                {{ $department->dep_id }} - {{ $department->dep_name }}
-                                @if($department->note)
-                                    ({{ $department->note }})
-                                @endif
-                            </option>
+                            <label class="flex items-start gap-2 text-sm text-gray-800 cursor-pointer hover:bg-gray-50 rounded px-1 py-0.5">
+                                <input type="checkbox" name="department_ids[]" value="{{ $department->dep_id }}"
+                                       class="mt-0.5 rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+                                       {{ in_array((string) $department->dep_id, $createDeptIdSet, true) ? 'checked' : '' }}>
+                                <span>
+                                    <span class="font-medium">{{ $department->dep_id }}</span>
+                                    — {{ $department->dep_name }}
+                                    @if($department->note)
+                                        <span class="text-gray-500">({{ $department->note }})</span>
+                                    @endif
+                                </span>
+                            </label>
                         @endforeach
-                    </select>
-                    @error('department_id')
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">คอลัมน์แผนกหลักในระบบจะใช้รหัสแผนกแรกตามลำดับรายการในกล่องนี้ที่ถูกเลือก (ลำดับตามชื่อแผนก)</p>
+                    @error('department_ids')
+                        <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                    @error('department_ids.*')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
@@ -271,6 +280,16 @@
                 icon: 'warning'
             });
             return;
+        }
+
+        const deptChecked = document.querySelectorAll('input[name="department_ids[]"]:checked').length;
+        if (deptChecked < 1) {
+            e.preventDefault();
+            Swal.fire({
+                title: 'เลือกแผนก/ตำแหน่ง',
+                text: 'กรุณาเลือกอย่างน้อยหนึ่งแผนกหรือตำแหน่ง',
+                icon: 'warning'
+            });
         }
     });
 

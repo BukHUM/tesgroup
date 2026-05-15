@@ -104,6 +104,21 @@ class User extends Authenticatable
     }
 
     /**
+     * แผนกหลายรายการ (user_level ยังเก็บแผนกหลักรายการแรกเพื่อความเข้ากันได้กับโค้ดเดิม)
+     */
+    public function departments()
+    {
+        return $this->belongsToMany(
+            Department::class,
+            'tb_user_department',
+            'user_id',
+            'dep_id',
+            'id',
+            'dep_id'
+        )->withTimestamps();
+    }
+
+    /**
      * Get the roles that belong to the user.
      */
     public function roles()
@@ -136,7 +151,59 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return $this->cachedActiveRoles()->contains('name', 'Admin');
+        $adminNames = config('role_hierarchy.admin_role_names', ['Admin', 'System Admin']);
+
+        return $this->cachedActiveRoles()->contains(
+            fn (Role $role) => in_array($role->name, $adminNames, true)
+        );
+    }
+
+    /**
+     * ระดับสูงสุดของบทบาทที่ active (ใช้เปรียบเทียบลำดับชั้นในหน้าเว็บ)
+     */
+    public function webRoleHierarchyLevel(): int
+    {
+        if ($this->isAdmin()) {
+            return PHP_INT_MAX;
+        }
+
+        $max = (int) config('role_hierarchy.no_role_level', 0);
+
+        foreach ($this->cachedActiveRoles() as $role) {
+            $max = max($max, (int) ($role->hierarchy_level ?? 0));
+        }
+
+        return $max;
+    }
+
+    /**
+     * จัดการข้อมูลผู้ใช้เป้าหมายในหน้าเว็บ (แก้ไข ระงับ ลบ ฯลฯ)
+     */
+    public function canWebManageWebUser(User $target): bool
+    {
+        if ($this->id === $target->id) {
+            return true;
+        }
+
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return $this->webRoleHierarchyLevel() >= $target->webRoleHierarchyLevel();
+    }
+
+    /**
+     * มอบหรือกำหนดบทบาทนี้ให้ผู้อื่นได้หรือไม่ (สร้าง/แก้ไขผู้ใช้)
+     */
+    public function canAssignWebRole(Role $role): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $roleLevel = (int) ($role->hierarchy_level ?? 0);
+
+        return $this->webRoleHierarchyLevel() >= $roleLevel;
     }
 
     /**
@@ -144,7 +211,16 @@ class User extends Authenticatable
      */
     public function hasWebPermission(string $key): bool
     {
-        foreach ($this->cachedActiveRoles() as $role) {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $roles = $this->cachedActiveRoles();
+        if ($roles->isEmpty()) {
+            return true;
+        }
+
+        foreach ($roles as $role) {
             $wp = $role->web_permissions ?? [];
             if (! empty($wp[$key])) {
                 return true;
@@ -155,11 +231,109 @@ class User extends Authenticatable
     }
 
     /**
+     * เข้าเว็บ (session) ได้หรือไม่ — อิงบทบาทที่ active; ไม่มีบทบาท = อนุญาต (พฤติกรรมเดิม)
+     */
+    public function canLoginWeb(): bool
+    {
+        if ((int) $this->inactive === 1) {
+            return false;
+        }
+
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $roles = $this->cachedActiveRoles();
+        if ($roles->isEmpty()) {
+            return true;
+        }
+
+        foreach ($roles as $role) {
+            if ((bool) ($role->allow_web_login ?? true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * เข้าแอปมือถือ (API token) ได้หรือไม่
+     */
+    public function canLoginMobile(): bool
+    {
+        if ((int) $this->inactive === 1) {
+            return false;
+        }
+
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $roles = $this->cachedActiveRoles();
+        if ($roles->isEmpty()) {
+            return true;
+        }
+
+        foreach ($roles as $role) {
+            if ((bool) ($role->allow_mobile_login ?? true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function canManageRoles(): bool
+    {
+        return $this->hasWebPermission('roles');
+    }
+
+    /**
+     * URL หลังล็อกอินเมื่อไม่มี intended — เลือกเมนูแรกที่มีสิทธิ์
+     */
+    public function defaultWebHome(): string
+    {
+        if ($this->hasWebPermission('dashboard')) {
+            return route('dashboard');
+        }
+        $checks = [
+            'transactions' => fn () => route('transactions.index'),
+            'reports' => fn () => route('reports.index'),
+            'users' => fn () => route('users.index'),
+            'roles' => fn () => route('roles.index'),
+            'suppliers' => fn () => route('suppliers.index'),
+            'hospitals' => fn () => route('hospitals.index'),
+            'factories' => fn () => route('factories.index'),
+            'waste_types' => fn () => route('waste-types.index'),
+            'parent_zones' => fn () => route('parent-zones.regions.index'),
+            'qr_codes' => fn () => route('qr-codes.index'),
+            'cars' => fn () => route('vehicles.index'),
+            'tanks' => fn () => route('tanks.index'),
+            'printers' => fn () => route('printers.index'),
+            'scales' => fn () => route('scales.index'),
+            'inverters' => fn () => route('inverters.index'),
+            'help' => fn () => route('help.index'),
+            'settings' => fn () => route('settings.index'),
+            'system_health' => fn () => route('system-health.index'),
+            'feedback' => fn () => route('feedback.mine'),
+            'feedback_tickets' => fn () => route('feedback.admin.index'),
+        ];
+        foreach ($checks as $perm => $resolver) {
+            if ($this->hasWebPermission($perm)) {
+                return $resolver();
+            }
+        }
+
+        return route('users.show', $this);
+    }
+
+    /**
      * จัดการคำขอ feedback (รายการแอดมิน / แก้สถานะ / แนบไฟล์ / ลบไฟล์แนบของผู้อื่น)
      */
     public function canManageFeedbackTickets(): bool
     {
-        return $this->isAdmin() || $this->hasWebPermission('feedback_tickets');
+        return $this->hasWebPermission('feedback_tickets');
     }
 
 

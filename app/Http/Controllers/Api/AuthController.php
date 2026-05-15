@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\MyUser;
+use App\Models\User;
 use App\Support\OnlineUserStats;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -59,7 +60,15 @@ class AuthController extends Controller
             $fnsuccess = false;
         }
 
-        if ($message == '') {
+        if ($message == '' && $userModel) {
+            $gateUser = User::query()->find($userModel->id);
+            if (! $gateUser || ! $gateUser->canLoginMobile()) {
+                $message = 'บัญชีนี้ไม่ได้รับอนุญาตให้เข้าสู่ระบบผ่านแอปมือถือตามบทบาทที่กำหนด';
+                $fnsuccess = false;
+            }
+        }
+
+        if ($message == '' && $userModel) {
             $id = $userModel->id;
             $user = $userModel;
             $token = $user->createToken(OnlineUserStats::MOBILE_TOKEN_NAME)->plainTextToken;

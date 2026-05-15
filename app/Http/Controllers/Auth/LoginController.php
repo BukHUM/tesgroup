@@ -57,6 +57,12 @@ class LoginController extends Controller
             ])->withInput($request->only('email', 'remember'));
         }
 
+        if (! $user->canLoginWeb()) {
+            return back()->withErrors([
+                'email' => 'บัญชีนี้ไม่ได้รับอนุญาตให้เข้าสู่ระบบผ่านเว็บ ตามบทบาทที่กำหนด',
+            ])->withInput($request->only('email', 'remember'));
+        }
+
         // เข้าสู่ระบบสำเร็จ
         Auth::login($user, $remember);
 
@@ -80,7 +86,7 @@ class LoginController extends Controller
         // Redirect ไปยังหน้าที่ต้องการ
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard'))->with('success', 'เข้าสู่ระบบสำเร็จ');
+        return redirect()->intended($user->defaultWebHome())->with('success', 'เข้าสู่ระบบสำเร็จ');
     }
 
     /**

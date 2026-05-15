@@ -338,13 +338,13 @@
         const searchInput = document.getElementById('search-input');
         const suggestionsDiv = document.getElementById('search-suggestions');
         const suggestionsList = document.getElementById('suggestions-list');
-        let searchTimeout;
+        let hospitalsSearchDebounceTimer;
 
         searchInput.addEventListener('input', function() {
             const query = this.value.trim();
             
             // Clear previous timeout
-            clearTimeout(searchTimeout);
+            clearTimeout(hospitalsSearchDebounceTimer);
             
             if (query.length < 2) {
                 hideSuggestions();
@@ -352,7 +352,7 @@
             }
 
             // Debounce search requests
-            searchTimeout = setTimeout(() => {
+            hospitalsSearchDebounceTimer = setTimeout(() => {
                 fetchSuggestions(query);
             }, 300);
         });
