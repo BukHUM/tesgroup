@@ -16,7 +16,14 @@ return [
     |
     */
 
-    'enabled' => env('TELESCOPE_ENABLED', true),
+    /*
+     * ค่าเริ่ม: เปิดเฉพาะเมื่อ APP_ENV=local (ปิดบน staging/production ถ้าไม่ตั้ง TELESCOPE_ENABLED)
+     * กันปัญหา Telescope รันบนเซิร์ฟเวอร์จริงโดยไม่ตั้งใจ + ลดโอกาส error ตอน terminate เมื่อตาราง telescope ไม่สมบูรณ์
+     */
+    'enabled' => filter_var(
+        env('TELESCOPE_ENABLED', env('APP_ENV') === 'local'),
+        FILTER_VALIDATE_BOOLEAN
+    ),
 
     /*
     |--------------------------------------------------------------------------

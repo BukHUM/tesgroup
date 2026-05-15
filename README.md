@@ -166,6 +166,15 @@ php artisan storage:link
 
 ในโค้ดปัจจุบัน รูปโปรไฟล์บางกรณีอาจถูกส่งผ่าน route ภายในแอป (ไม่ผ่าน `/storage/...` โดยตรง) เพื่อลดการพึ่ง symlink แต่ฟีเจอร์อื่นที่ยังใช้ `asset('storage/...')` ยังต้องมี **`php artisan storage:link`** บนเซิร์ฟเวอร์จริงอยู่ดี
 
+### Laravel Telescope และ HTTP 500 หลังบันทึกข้อมูล
+
+ถ้า log มี `insert into telescope_entries` และ error **`Field 'sequence' doesn't have a default value`** แปลว่าตาราง `telescope_entries` บน MySQL มีคอลัมน์ `sequence` แต่ **ไม่ใช่ AUTO_INCREMENT** (มักเกิดจาก import/สร้างตารางมือ หรือ schema ไม่ตรงกับ migration) — ไม่เกี่ยวกับฟอร์มโดยตรง แต่ Telescope พยายามบันทึกตอนจบ request แล้วล้ม
+
+แนวทางแก้:
+
+1. **รัน migration ล่าสุดของโปรเจกต์** (มี migration ซ่อม `sequence` ให้เป็น `AUTO_INCREMENT` สำหรับ MySQL/MariaDB)
+2. **หรือ** บน staging/production ตั้ง `TELESCOPE_ENABLED=false` ใน `.env` ถ้าไม่ต้องการใช้ Telescope (ค่าเริ่มใน `config/telescope.php` จะเปิดเฉพาะเมื่อ `APP_ENV=local` ถ้าไม่ได้ตั้ง `TELESCOPE_ENABLED` ไว้)
+
 ---
 
 ## 👤 บัญชีผู้ใช้ทดสอบ

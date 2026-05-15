@@ -8,8 +8,9 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Telescope retention: prune old entries automatically.
-// Keep the DB from growing without manual intervention.
-Schedule::command('telescope:prune --hours=' . (int) env('TELESCOPE_PRUNE_HOURS', 48))
-    ->dailyAt('01:00')
-    ->withoutOverlapping();
+// Telescope retention: prune old entries automatically (เมื่อเปิดใช้ Telescope เท่านั้น).
+if (config('telescope.enabled')) {
+    Schedule::command('telescope:prune --hours=' . (int) env('TELESCOPE_PRUNE_HOURS', 48))
+        ->dailyAt('01:00')
+        ->withoutOverlapping();
+}
