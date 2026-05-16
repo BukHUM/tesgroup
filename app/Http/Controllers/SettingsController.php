@@ -5,13 +5,13 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
-use App\Models\Department;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
+use App\Services\BackupService;
 use App\Services\TransactionArchiveService;
 use App\Models\AuditLog;
 use Illuminate\Support\Str;
@@ -25,10 +25,7 @@ class SettingsController extends Controller
      */
     public function index()
     {
-        $user = Auth::user();
-        $departments = Department::active()->orderBy('dep_name', 'asc')->get();
-        
-        return view('settings.index', compact('user', 'departments'));
+        return view('settings.index');
     }
 
     /**
@@ -411,77 +408,106 @@ class SettingsController extends Controller
     /**
      * Display backup management page.
      */
-    public function backup()
+    public function backup(BackupService $backupService)
     {
-        $backups = $this->getBackupFiles();
+        $backups = $backupService->listBackups();
+
         return view('settings.backup', compact('backups'));
     }
 
     /**
-     * Create a new backup.
+     * Start a stepped backup job (returns job_id for progress polling).
      */
-    public function createBackup()
+    public function createBackupInit(Request $request, BackupService $backupService)
     {
-        try {
-            // Check if exec is available
-            if (!function_exists('exec') || !is_callable('exec')) {
-                return redirect()->route('settings.backup')->with('error', 'ไม่สามารถสร้างสำรองข้อมูลได้ (exec function ถูก disable)');
-            }
-            
-            $filename = 'backup_' . now()->format('Y-m-d_H-i-s') . '.sql';
-            $path = 'backups/' . $filename;
-            
-            // Create backup directory if not exists
-            if (!Storage::exists('backups')) {
-                Storage::makeDirectory('backups');
-            }
+        $type = $request->input('type', BackupService::TYPE_DATABASE);
+        $comment = (string) $request->input('comment', '');
 
-            // Generate SQL dump
-            $command = sprintf(
-                'mysqldump --user=%s --password=%s --host=%s %s > %s',
-                config('database.connections.mysql.username'),
-                config('database.connections.mysql.password'),
-                config('database.connections.mysql.host'),
-                config('database.connections.mysql.database'),
-                storage_path('app/' . $path)
-            );
+        $result = $backupService->startCreateJob($type, $comment, (int) Auth::id());
 
-            exec($command, $output, $returnCode);
+        return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
+    }
 
-            if ($returnCode === 0) {
-                return redirect()->route('settings.backup')->with('success', 'สร้างสำรองข้อมูลเรียบร้อยแล้ว');
-            } else {
-                return redirect()->route('settings.backup')->with('error', 'เกิดข้อผิดพลาดในการสร้างสำรองข้อมูล');
-            }
-        } catch (\Exception $e) {
-            return redirect()->route('settings.backup')->with('error', 'เกิดข้อผิดพลาด: ' . $e->getMessage());
+    /**
+     * Run the next step of a backup job.
+     */
+    public function createBackupStep(Request $request, BackupService $backupService)
+    {
+        $jobId = (string) $request->input('job_id', '');
+
+        $result = $backupService->runCreateJobStep($jobId, (int) Auth::id());
+
+        return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
+    }
+
+    /**
+     * Create a new backup in one request (legacy).
+     */
+    public function createBackup(Request $request, BackupService $backupService)
+    {
+        $type = $request->input('type', BackupService::TYPE_DATABASE);
+        $comment = (string) $request->input('comment', '');
+
+        $result = $backupService->create($type, $comment);
+
+        if ($request->expectsJson()) {
+            return response()->json($result, $result['success'] ? 200 : 422);
         }
+
+        return redirect()
+            ->route('settings.backup')
+            ->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
+    /**
+     * List contents of a backup archive (JSON tree).
+     */
+    public function backupContents(string $filename, BackupService $backupService)
+    {
+        $result = $backupService->getContentsTree($filename);
+
+        return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
+    }
+
+    /**
+     * Preview a file inside a backup archive.
+     */
+    public function backupFilePreview(Request $request, string $filename, BackupService $backupService)
+    {
+        $result = $backupService->getFileContent($filename, (string) $request->query('path', ''));
+
+        return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
     }
 
     /**
      * Download a backup file.
      */
-    public function downloadBackup($filename)
+    public function downloadBackup(string $filename, BackupService $backupService)
     {
-        $path = 'backups/' . $filename;
-        
-        if (!Storage::exists($path)) {
+        $absolute = $backupService->downloadPath($filename);
+
+        if ($absolute === null) {
             return redirect()->route('settings.backup')->with('error', 'ไม่พบไฟล์สำรองข้อมูล');
         }
 
-        return Storage::download($path);
+        return response()->download($absolute);
     }
 
     /**
      * Delete a backup file.
      */
-    public function deleteBackup($filename)
+    public function deleteBackup(Request $request, string $filename, BackupService $backupService)
     {
-        $path = 'backups/' . $filename;
-        
-        if (Storage::exists($path)) {
-            Storage::delete($path);
+        if ($backupService->delete($filename)) {
+            if ($request->expectsJson()) {
+                return response()->json(['success' => true, 'message' => 'ลบไฟล์สำรองข้อมูลเรียบร้อยแล้ว']);
+            }
+
             return redirect()->route('settings.backup')->with('success', 'ลบไฟล์สำรองข้อมูลเรียบร้อยแล้ว');
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['success' => false, 'message' => 'ไม่พบไฟล์สำรองข้อมูล'], 404);
         }
 
         return redirect()->route('settings.backup')->with('error', 'ไม่พบไฟล์สำรองข้อมูล');
@@ -670,30 +696,6 @@ class SettingsController extends Controller
         );
 
         return [$header . $chunk, true];
-    }
-
-    /**
-     * Get backup files list.
-     */
-    private function getBackupFiles()
-    {
-        $files = [];
-        
-        if (Storage::exists('backups')) {
-            $files = collect(Storage::files('backups'))
-                ->map(function ($file) {
-                    return [
-                        'name' => basename($file),
-                        'path' => $file,
-                        'size' => Storage::size($file),
-                        'created_at' => Storage::lastModified($file),
-                    ];
-                })
-                ->sortByDesc('created_at')
-                ->values();
-        }
-
-        return $files;
     }
 
     /**

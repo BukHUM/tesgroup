@@ -194,8 +194,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/settings/maintenance/archive-transactions/step', [SettingsController::class, 'archiveTransactionsStep'])->name('settings.maintenance.archive-transactions-step');
         Route::get('/settings/backup', [SettingsController::class, 'backup'])->name('settings.backup');
         Route::post('/settings/backup/create', [SettingsController::class, 'createBackup'])->name('settings.backup.create');
-        Route::get('/settings/backup/download/{filename}', [SettingsController::class, 'downloadBackup'])->name('settings.backup.download');
-        Route::delete('/settings/backup/{filename}', [SettingsController::class, 'deleteBackup'])->name('settings.backup.delete');
+        Route::post('/settings/backup/create/init', [SettingsController::class, 'createBackupInit'])->name('settings.backup.create.init');
+        Route::post('/settings/backup/create/step', [SettingsController::class, 'createBackupStep'])->name('settings.backup.create.step');
+        Route::get('/settings/backup/download/{filename}', [SettingsController::class, 'downloadBackup'])->name('settings.backup.download')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
+        Route::get('/settings/backup/{filename}/contents', [SettingsController::class, 'backupContents'])->name('settings.backup.contents')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
+        Route::get('/settings/backup/{filename}/file', [SettingsController::class, 'backupFilePreview'])->name('settings.backup.file')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
+        Route::delete('/settings/backup/{filename}', [SettingsController::class, 'deleteBackup'])->name('settings.backup.delete')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
         Route::get('/settings/audit-log', [SettingsController::class, 'auditLog'])->name('settings.audit-log');
         Route::get('/settings/system-info', [SettingsController::class, 'systemInfo'])->name('settings.system-info');
     });

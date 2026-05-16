@@ -49,22 +49,6 @@
             </a>
         </div>
 
-        <!-- Department Management -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between mb-4">
-                <div class="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-building text-orange-600 text-xl"></i>
-                </div>
-                <span class="text-sm text-gray-500">{{ $departments->count() }} แผนก</span>
-            </div>
-            <h3 class="text-lg font-semibold text-gray-900 mb-2">จัดการแผนก</h3>
-            <p class="text-gray-600 text-sm mb-4">จัดการแผนกและตำแหน่งงานในองค์กร</p>
-            <a href="#" class="inline-flex items-center text-orange-600 hover:text-orange-700 font-medium">
-                ไปจัดการ
-                <i class="fas fa-arrow-right ml-2"></i>
-            </a>
-        </div>
-
         <!-- System Information -->
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
             <div class="flex items-center justify-between mb-4">
@@ -111,29 +95,6 @@
                 ไปใช้
                 <i class="fas fa-arrow-right ml-2"></i>
             </a>
-        </div>
-    </div>
-
-    <!-- Quick Stats -->
-    <div class="mt-8 bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">สถิติระบบ</h3>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div class="text-center">
-                <div class="text-2xl font-bold text-purple-600">{{ \App\Models\User::where('user_level', '>=', 3)->count() }}</div>
-                <div class="text-sm text-gray-500">ผู้ดูแลระบบ</div>
-            </div>
-            <div class="text-center">
-                <div class="text-2xl font-bold text-blue-600">{{ $departments->count() }}</div>
-                <div class="text-sm text-gray-500">แผนกทั้งหมด</div>
-            </div>
-            <div class="text-center">
-                <div class="text-2xl font-bold text-green-600">{{ \App\Models\User::count() }}</div>
-                <div class="text-sm text-gray-500">ผู้ใช้ทั้งหมด</div>
-            </div>
-            <div class="text-center">
-                <div class="text-2xl font-bold text-orange-600">{{ \App\Models\User::where('inactive', 0)->count() }}</div>
-                <div class="text-sm text-gray-500">ผู้ใช้ที่ใช้งาน</div>
-            </div>
         </div>
     </div>
 </div>
