@@ -25,7 +25,10 @@ class BackupService
 
     private const MAX_VIEW_BYTES = 512000;
 
-    private const DUMP_CHUNK_SIZE = 100;
+    private const DUMP_CHUNK_SIZE = 50;
+
+    /** Max bytes per column loaded into PHP (larger values truncated in SQL). */
+    private const MAX_CELL_BYTES = 262144;
 
     private const FILENAME_PATTERN = '/^backup_(database|files|all)_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.zip$/';
 
@@ -36,6 +39,8 @@ class BackupService
      */
     public function startCreateJob(string $type, string $comment, int $userId): array
     {
+        $this->raiseBackupLimits();
+
         if (! in_array($type, [self::TYPE_DATABASE, self::TYPE_FILES, self::TYPE_ALL], true)) {
             return ['success' => false, 'message' => 'ประเภทสำรองข้อมูลไม่ถูกต้อง'];
         }
@@ -82,8 +87,7 @@ class BackupService
      */
     public function runCreateJobStep(string $jobId, int $userId): array
     {
-        @set_time_limit(600);
-        @ini_set('memory_limit', '512M');
+        $this->raiseBackupLimits();
 
         $job = $this->getJob($jobId);
         if ($job === null) {
@@ -471,8 +475,16 @@ class BackupService
         return is_array($decoded) ? $decoded : [];
     }
 
+    private function raiseBackupLimits(): void
+    {
+        @set_time_limit(600);
+        @ini_set('memory_limit', '768M');
+    }
+
     private function createDatabaseDump(): ?string
     {
+        $this->raiseBackupLimits();
+
         $temp = tempnam(sys_get_temp_dir(), 'tes_db_');
         if ($temp === false) {
             return null;
@@ -954,44 +966,148 @@ class BackupService
             fwrite($handle, "DROP TABLE IF EXISTS `{$escaped}`;\n");
             fwrite($handle, ($create->{'Create Table'} ?? '').";\n\n");
 
-            $query = DB::table($tableName);
-            $orderColumn = $this->tableOrderColumn($tableName);
-
-            if ($orderColumn !== null) {
-                foreach ($query->orderBy($orderColumn)->cursor() as $row) {
-                    fwrite($handle, $this->buildInsertLine($tableName, $row));
-                }
-            } else {
-                $query->orderByRaw('1')->chunk(self::DUMP_CHUNK_SIZE, function ($rows) use ($handle, $tableName) {
-                    foreach ($rows as $row) {
-                        fwrite($handle, $this->buildInsertLine($tableName, $row));
-                    }
-                    unset($rows);
-                });
-            }
+            $this->streamTableDataToFile($handle, $tableName);
 
             fwrite($handle, "\n");
         } finally {
             fclose($handle);
+            gc_collect_cycles();
         }
+    }
+
+    /**
+     * @param  resource  $handle
+     */
+    private function streamTableDataToFile($handle, string $tableName): void
+    {
+        if ($this->isStructureOnlyTable($tableName)) {
+            fwrite($handle, "-- Data omitted for large log table `{$tableName}`\n");
+
+            return;
+        }
+
+        $escaped = str_replace('`', '``', $tableName);
+        $select = $this->buildTableSelectSql($tableName);
+        $sql = "SELECT {$select} FROM `{$escaped}`";
+
+        $orderColumn = $this->tableOrderColumn($tableName);
+        if ($orderColumn !== null) {
+            $orderEscaped = str_replace('`', '``', $orderColumn);
+            $sql .= " ORDER BY `{$orderEscaped}`";
+        }
+
+        $pdo = DB::connection()->getPdo();
+        $useBuffered = true;
+
+        if ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql') {
+            $useBuffered = (bool) $pdo->getAttribute(\PDO::MYSQL_ATTR_USE_BUFFERED_QUERY);
+            $pdo->setAttribute(\PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+        }
+
+        try {
+            $stmt = $pdo->query($sql);
+            if ($stmt === false) {
+                throw new \RuntimeException("ไม่สามารถอ่านข้อมูลตาราง {$tableName}");
+            }
+
+            $rowCount = 0;
+            while ($row = $stmt->fetch(\PDO::FETCH_OBJ)) {
+                fwrite($handle, $this->buildInsertLine($tableName, $row));
+                unset($row);
+                $rowCount++;
+                if ($rowCount % 200 === 0) {
+                    gc_collect_cycles();
+                }
+            }
+            $stmt->closeCursor();
+        } finally {
+            if ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'mysql') {
+                $pdo->setAttribute(\PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, $useBuffered);
+            }
+        }
+    }
+
+    private function buildTableSelectSql(string $tableName): string
+    {
+        $escaped = str_replace('`', '``', $tableName);
+        $columns = DB::select("SHOW COLUMNS FROM `{$escaped}`");
+        $parts = [];
+        $max = self::MAX_CELL_BYTES;
+
+        foreach ($columns as $col) {
+            $name = (string) $col->Field;
+            $nameEscaped = str_replace('`', '``', $name);
+            $type = strtoupper((string) $col->Type);
+
+            $isNumeric = (bool) preg_match('/^(tiny|small|medium|big)?int\b|(decimal|numeric)|float|double|real|bit\b/', $type);
+            $isDate = (bool) preg_match('/^(date|time|year|timestamp|datetime)/', $type);
+            $isLarge = ! $isNumeric && ! $isDate;
+
+            if ($isLarge) {
+                $parts[] = "IF(IFNULL(OCTET_LENGTH(`{$nameEscaped}`), 0) > {$max}, CONCAT('[TRUNCATED ', IFNULL(OCTET_LENGTH(`{$nameEscaped}`), 0), ' bytes]'), `{$nameEscaped}`) AS `{$nameEscaped}`";
+            } else {
+                $parts[] = "`{$nameEscaped}`";
+            }
+        }
+
+        return $parts === [] ? '*' : implode(', ', $parts);
+    }
+
+    private function isStructureOnlyTable(string $tableName): bool
+    {
+        static $skip = null;
+
+        if ($skip === null) {
+            $configured = (string) env(
+                'BACKUP_STRUCTURE_ONLY_TABLES',
+                'telescope_entries,telescope_entries_tags,telescope_monitoring,tb_audit_logs'
+            );
+            $skip = array_flip(array_filter(array_map('trim', explode(',', $configured))));
+        }
+
+        if (isset($skip[$tableName])) {
+            return true;
+        }
+
+        return str_starts_with($tableName, 'telescope_');
     }
 
     private function buildInsertLine(string $tableName, object $row): string
     {
         $values = [];
         foreach ((array) $row as $value) {
-            if ($value === null) {
-                $values[] = 'NULL';
-            } elseif (is_int($value) || is_float($value)) {
-                $values[] = (string) $value;
-            } else {
-                $values[] = "'".str_replace(["\\", "'"], ["\\\\", "''"], (string) $value)."'";
-            }
+            $values[] = $this->formatSqlValue($value);
         }
 
         $columns = implode('`, `', array_keys((array) $row));
 
         return "INSERT INTO `{$tableName}` (`{$columns}`) VALUES (".implode(', ', $values).");\n";
+    }
+
+    private function formatSqlValue(mixed $value): string
+    {
+        if ($value === null) {
+            return 'NULL';
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+
+        if (is_resource($value)) {
+            return 'NULL';
+        }
+
+        $string = (string) $value;
+        if (strlen($string) > self::MAX_CELL_BYTES) {
+            $string = '[TRUNCATED '.strlen($string).' bytes]';
+        }
+
+        return "'".str_replace(["\\", "'"], ["\\\\", "''"], $string)."'";
     }
 
     private function tableOrderColumn(string $tableName): ?string
@@ -1000,6 +1116,12 @@ class BackupService
 
         if (array_key_exists($tableName, $cache)) {
             return $cache[$tableName];
+        }
+
+        $escaped = str_replace('`', '``', $tableName);
+        $primary = DB::select("SHOW KEYS FROM `{$escaped}` WHERE Key_name = 'PRIMARY' LIMIT 1");
+        if ($primary !== [] && isset($primary[0]->Column_name)) {
+            return $cache[$tableName] = (string) $primary[0]->Column_name;
         }
 
         foreach (['id', 'ID'] as $candidate) {
