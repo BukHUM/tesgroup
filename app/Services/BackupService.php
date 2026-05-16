@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZipArchive;
@@ -23,6 +24,8 @@ class BackupService
     private const SQL_NAME = 'database.sql';
 
     private const MAX_VIEW_BYTES = 512000;
+
+    private const DUMP_CHUNK_SIZE = 100;
 
     private const FILENAME_PATTERN = '/^backup_(database|files|all)_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.zip$/';
 
@@ -79,7 +82,8 @@ class BackupService
      */
     public function runCreateJobStep(string $jobId, int $userId): array
     {
-        @set_time_limit(300);
+        @set_time_limit(600);
+        @ini_set('memory_limit', '512M');
 
         $job = $this->getJob($jobId);
         if ($job === null) {
@@ -608,49 +612,18 @@ class BackupService
     private function dumpWithPhp(string $outputFile): bool
     {
         try {
-            $database = config('database.connections.mysql.database');
-            $tables = DB::select('SHOW TABLES');
-            $key = 'Tables_in_'.$database;
+            File::put(
+                $outputFile,
+                "-- TES Group Database Backup\n"
+                .'-- Generated: '.now()->toDateTimeString()."\n\n"
+                ."SET FOREIGN_KEY_CHECKS=0;\n\n"
+            );
 
-            $sql = "-- TES Group Database Backup\n";
-            $sql .= '-- Generated: '.now()->toDateTimeString()."\n\n";
-            $sql .= "SET FOREIGN_KEY_CHECKS=0;\n\n";
-
-            foreach ($tables as $table) {
-                $tableName = $table->{$key} ?? null;
-                if (! is_string($tableName) || $tableName === '') {
-                    continue;
-                }
-
-                $create = DB::selectOne('SHOW CREATE TABLE `'.str_replace('`', '``', $tableName).'`');
-                $createKey = 'Create Table';
-
-                $sql .= "DROP TABLE IF EXISTS `{$tableName}`;\n";
-                $sql .= ($create->{$createKey} ?? '').";\n\n";
-
-                DB::table($tableName)->orderByRaw('1')->chunk(500, function ($rows) use (&$sql, $tableName) {
-                    foreach ($rows as $row) {
-                        $values = [];
-                        foreach ((array) $row as $value) {
-                            if ($value === null) {
-                                $values[] = 'NULL';
-                            } elseif (is_numeric($value) && ! is_string($value)) {
-                                $values[] = (string) $value;
-                            } else {
-                                $values[] = "'".str_replace("'", "''", (string) $value)."'";
-                            }
-                        }
-                        $columns = implode('`, `', array_keys((array) $row));
-                        $sql .= "INSERT INTO `{$tableName}` (`{$columns}`) VALUES (".implode(', ', $values).");\n";
-                    }
-                });
-
-                $sql .= "\n";
+            foreach ($this->listTableNames() as $tableName) {
+                $this->appendTableDumpToFile($outputFile, $tableName);
             }
 
-            $sql .= "SET FOREIGN_KEY_CHECKS=1;\n";
-
-            File::put($outputFile, $sql);
+            File::append($outputFile, "SET FOREIGN_KEY_CHECKS=1;\n");
 
             return true;
         } catch (\Throwable) {
@@ -969,31 +942,73 @@ class BackupService
 
     private function appendTableDumpToFile(string $sqlPath, string $tableName): void
     {
-        $create = DB::selectOne('SHOW CREATE TABLE `'.str_replace('`', '``', $tableName).'`');
-        $createKey = 'Create Table';
+        $handle = fopen($sqlPath, 'ab');
+        if ($handle === false) {
+            throw new \RuntimeException('เขียนไฟล์ SQL ไม่ได้');
+        }
 
-        $chunk = "DROP TABLE IF EXISTS `{$tableName}`;\n";
-        $chunk .= ($create->{$createKey} ?? '').";\n\n";
+        try {
+            $escaped = str_replace('`', '``', $tableName);
+            $create = DB::selectOne('SHOW CREATE TABLE `'.$escaped.'`');
 
-        DB::table($tableName)->orderByRaw('1')->chunk(500, function ($rows) use (&$chunk, $tableName) {
-            foreach ($rows as $row) {
-                $values = [];
-                foreach ((array) $row as $value) {
-                    if ($value === null) {
-                        $values[] = 'NULL';
-                    } elseif (is_numeric($value) && ! is_string($value)) {
-                        $values[] = (string) $value;
-                    } else {
-                        $values[] = "'".str_replace("'", "''", (string) $value)."'";
-                    }
+            fwrite($handle, "DROP TABLE IF EXISTS `{$escaped}`;\n");
+            fwrite($handle, ($create->{'Create Table'} ?? '').";\n\n");
+
+            $query = DB::table($tableName);
+            $orderColumn = $this->tableOrderColumn($tableName);
+
+            if ($orderColumn !== null) {
+                foreach ($query->orderBy($orderColumn)->cursor() as $row) {
+                    fwrite($handle, $this->buildInsertLine($tableName, $row));
                 }
-                $columns = implode('`, `', array_keys((array) $row));
-                $chunk .= "INSERT INTO `{$tableName}` (`{$columns}`) VALUES (".implode(', ', $values).");\n";
+            } else {
+                $query->orderByRaw('1')->chunk(self::DUMP_CHUNK_SIZE, function ($rows) use ($handle, $tableName) {
+                    foreach ($rows as $row) {
+                        fwrite($handle, $this->buildInsertLine($tableName, $row));
+                    }
+                    unset($rows);
+                });
             }
-        });
 
-        $chunk .= "\n";
-        File::append($sqlPath, $chunk);
+            fwrite($handle, "\n");
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    private function buildInsertLine(string $tableName, object $row): string
+    {
+        $values = [];
+        foreach ((array) $row as $value) {
+            if ($value === null) {
+                $values[] = 'NULL';
+            } elseif (is_int($value) || is_float($value)) {
+                $values[] = (string) $value;
+            } else {
+                $values[] = "'".str_replace(["\\", "'"], ["\\\\", "''"], (string) $value)."'";
+            }
+        }
+
+        $columns = implode('`, `', array_keys((array) $row));
+
+        return "INSERT INTO `{$tableName}` (`{$columns}`) VALUES (".implode(', ', $values).");\n";
+    }
+
+    private function tableOrderColumn(string $tableName): ?string
+    {
+        static $cache = [];
+
+        if (array_key_exists($tableName, $cache)) {
+            return $cache[$tableName];
+        }
+
+        foreach (['id', 'ID'] as $candidate) {
+            if (Schema::hasColumn($tableName, $candidate)) {
+                return $cache[$tableName] = $candidate;
+            }
+        }
+
+        return $cache[$tableName] = null;
     }
 
     /**
