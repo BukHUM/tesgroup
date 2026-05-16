@@ -210,35 +210,11 @@
                                         </div>
                                     </div>
                                 @endif
-                                
-                                <!-- User Level (Legacy) -->
-                                <div class="mt-2 pt-2 border-t border-gray-200">
-                                    <div class="flex items-center">
-                                        <i class="fas fa-info-circle text-gray-400 mr-2 text-sm"></i>
-                                        <div>
-                                            <span class="text-xs text-gray-400">ระดับเดิม: </span>
-                                            <span class="text-xs text-blue-600">{{ $user->user_level }}</span>
-                                        </div>
-                                    </div>
-                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-
-            <!-- Note Section -->
-            @if($user->note)
-            <div class="mt-6 bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h4 class="text-lg font-semibold text-gray-900 mb-4">
-                    <i class="fas fa-sticky-note mr-2 text-yellow-600"></i>
-                    หมายเหตุ
-                </h4>
-                <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                    <p class="text-gray-800">{{ $user->note }}</p>
-                </div>
-            </div>
-            @endif
 
             <!-- Other Positions -->
             @php
@@ -287,18 +263,6 @@
                 </div>
             </div>
             @endif
-
-            <!-- Activity Log (Placeholder) -->
-            <div class="mt-6 bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h4 class="text-lg font-semibold text-gray-900 mb-4">
-                    <i class="fas fa-history mr-2 text-green-600"></i>
-                    ประวัติการใช้งาน
-                </h4>
-                <div class="text-center text-gray-500 py-8">
-                    <i class="fas fa-chart-line text-4xl mb-4"></i>
-                    <p>ยังไม่มีข้อมูลประวัติการใช้งาน</p>
-                </div>
-            </div>
         </div>
     </div>
 </div>

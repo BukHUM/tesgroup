@@ -3,6 +3,25 @@
 @section('title', 'แก้ไขรายการ - TES Group')
 
 @section('content')
+@php
+    $txTimeHtml = function ($v) {
+        if ($v === null || $v === '') {
+            return '';
+        }
+        $s = preg_replace('/\D/', '', (string) $v);
+        if (strlen($s) >= 6) {
+            return substr($s, 0, 2).':'.substr($s, 2, 2);
+        }
+        if (strlen($s) >= 4) {
+            return substr($s, 0, 2).':'.substr($s, 2, 2);
+        }
+        $x = (string) $v;
+
+        return strlen($x) >= 5 ? substr($x, 0, 5) : $x;
+    };
+    $timeInVal = $txTimeHtml(old('time_in', $transaction->time_in));
+    $timeOutVal = $txTimeHtml(old('time_out', $transaction->time_out));
+@endphp
 <div class="p-6">
     <!-- Page Header -->
     <div class="mb-8">
@@ -67,6 +86,121 @@
                 </div>
             </div>
 
+            <!-- สายงาน & เทมเพลตแผนเก็บขน -->
+            <div class="bg-white rounded-lg border border-gray-200 p-6 mb-6">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-route mr-2 text-indigo-600"></i>
+                    สายงานและเทมเพลตแผนเก็บขน
+                </h3>
+                <p class="text-sm text-gray-600 mb-4">เลือกสายงานก่อน แล้วเลือกโรงพยาบาลในสายนั้น — ใช้เทมเพลตช่วยกำหนดรอบเก็บและรหัสแผนให้สอดคล้องกัน</p>
+                @php
+                    $editRouteId = old('route_parent_zone_id', $formRouteId ?? $transaction->route_parent_zone_id);
+                    $initialRouteRow = $editRouteId !== null && $editRouteId !== ''
+                        ? $parentZoneRoutes->first(fn ($r) => (string) ($r['id'] ?? '') === (string) $editRouteId)
+                        : null;
+                @endphp
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label for="route_search" class="block text-sm font-semibold text-gray-700 mb-2">
+                            <i class="fas fa-road mr-1 text-indigo-600"></i>
+                            สายงาน <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <input type="text" id="route_search" name="route_search" autocomplete="off"
+                                   value="{{ $initialRouteRow['label'] ?? '' }}"
+                                   placeholder="พิมพ์ค้นหาสายงาน หรือคลิกเพื่อเลื่อนรายการทั้งหมด..."
+                                   class="w-full px-3 py-2 pr-8 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('route_parent_zone_id') border-red-500 @enderror">
+                            <input type="hidden" id="route_parent_zone_id" name="route_parent_zone_id"
+                                   value="{{ $editRouteId }}"
+                                   @if($initialRouteRow)
+                                       data-region="{{ $initialRouteRow['region_name'] }}"
+                                       data-parent="{{ $initialRouteRow['parent_id'] }}"
+                                   @endif
+                                   required>
+                            <div class="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
+                                <i class="fas fa-search text-gray-400 text-sm"></i>
+                            </div>
+                            <div id="route_dropdown" class="absolute z-[60] w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg hidden max-h-80 overflow-y-auto">
+                                <div class="p-2 text-xs text-gray-600 border-b border-gray-100 bg-gray-50 sticky top-0 z-10">
+                                    <button type="button" id="route_clear_choice" class="w-full text-left hover:bg-blue-50 p-1 rounded transition-colors">
+                                        <i class="fas fa-times-circle mr-1 text-gray-500"></i>ล้างการเลือกสายงาน
+                                    </button>
+                                </div>
+                                <div id="route_suggestions"></div>
+                            </div>
+                        </div>
+                        @error('route_parent_zone_id')
+                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div>
+                        <span class="block text-sm font-semibold text-gray-700 mb-2">
+                            <i class="fas fa-globe-asia mr-1 text-teal-600"></i>
+                            ภูมิภาค (แสดงอัตโนมัติจากสายงาน)
+                        </span>
+                        <div id="route_region_display" class="w-full px-3 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-800 font-medium min-h-[42px] flex items-center">—</div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label for="schedule_template_select" class="block text-sm font-semibold text-gray-700 mb-2">
+                            <i class="fas fa-calendar-week mr-1 text-amber-600"></i>
+                            เทมเพลตรอบเก็บ
+                        </label>
+                        <select id="schedule_template_select"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                            @foreach($scheduleTemplates as $st)
+                                <option value="{{ $st['code'] }}"
+                                    data-plan-group="{{ $st['plan_group'] ?? '' }}"
+                                    data-plan-id="{{ $st['plan_id'] ?? '' }}"
+                                    data-hint="{{ $st['hint'] ?? '' }}">{{ $st['label'] }}</option>
+                            @endforeach
+                        </select>
+                        <p id="schedule_template_hint" class="mt-1 text-xs text-gray-500"></p>
+                    </div>
+                    <div>
+                        <label for="plan_template_select" class="block text-sm font-semibold text-gray-700 mb-2">
+                            <i class="fas fa-clipboard-list mr-1 text-violet-600"></i>
+                            เทมเพลตแผนงาน
+                        </label>
+                        <select id="plan_template_select"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                            @foreach($planTemplates as $pt)
+                                <option value="{{ $pt['code'] }}"
+                                    data-plan-group="{{ $pt['plan_group'] ?? '' }}"
+                                    data-plan-id="{{ $pt['plan_id'] ?? '' }}"
+                                    data-days="{{ $pt['days_label'] ?? '' }}">{{ $pt['label'] }}</option>
+                            @endforeach
+                        </select>
+                        <p id="plan_template_hint" class="mt-1 text-xs text-gray-500"></p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="plan_id" class="block text-sm font-semibold text-gray-700 mb-2">
+                            <i class="fas fa-hashtag mr-1 text-indigo-600"></i>
+                            รหัสแผนงาน
+                        </label>
+                        <input type="number" id="plan_id" name="plan_id" value="{{ old('plan_id', $transaction->plan_id) }}" min="0"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('plan_id') border-red-500 @enderror">
+                        @error('plan_id')
+                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    <div>
+                        <label for="plan_group" class="block text-sm font-semibold text-gray-700 mb-2">
+                            <i class="fas fa-layer-group mr-1 text-indigo-600"></i>
+                            กลุ่มแผนงาน
+                        </label>
+                        <input type="text" id="plan_group" name="plan_group" value="{{ old('plan_group', $transaction->plan_group) }}" maxlength="20"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('plan_group') border-red-500 @enderror">
+                        @error('plan_group')
+                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+                </div>
+            </div>
+
             <!-- Location Information -->
             <div class="bg-white rounded-lg border border-gray-200 p-6 mb-6">
                 <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
@@ -79,11 +213,12 @@
                             <i class="fas fa-hospital mr-1 text-blue-600"></i>
                             โรงพยาบาล *
                         </label>
+                        <p id="hospital_route_hint" class="text-xs text-amber-700 mb-2 hidden"><i class="fas fa-info-circle mr-1"></i>กรุณาเลือกสายงานด้านบนก่อน จึงจะค้นหาโรงพยาบาลในสายนั้นได้</p>
                         <div class="relative">
                             <input type="text" id="hospital_search" name="hospital_search" 
                                    class="w-full px-3 py-2 pr-8 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('hospital_id') border-red-500 @enderror" 
-                                   placeholder="ค้นหาโรงพยาบาล..." autocomplete="off">
-                            <input type="hidden" id="hospital_id" name="hospital_id" value="{{ $transaction->hospital_id }}" required>
+                                   placeholder="ค้นหาโรงพยาบาล..." autocomplete="off" {{ $editRouteId ? '' : 'disabled' }}>
+                            <input type="hidden" id="hospital_id" name="hospital_id" value="{{ old('hospital_id', $transaction->hospital_id) }}" required>
                             <div class="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
                                 <i class="fas fa-search text-gray-400 text-sm"></i>
                             </div>
@@ -102,14 +237,23 @@
                             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                         @enderror
 
+                        <div id="hospital_contract_panel" class="mt-3 hidden rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">
+                            <div class="font-semibold mb-1"><i class="fas fa-file-contract mr-1"></i>เวลาตามข้อมูลโรงพยาบาล / สัญญา</div>
+                            <div id="hospital_contract_times_line" class="text-teal-800"></div>
+                            <div id="hospital_contract_schedule_line" class="mt-2 text-teal-800 whitespace-pre-wrap text-xs"></div>
+                            <button type="button" id="btn_apply_hospital_times" class="mt-2 inline-flex items-center rounded-md bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800">
+                                <i class="fas fa-arrow-down mr-1"></i>นำเวลาเข้า–ออกไปใส่ในฟอร์มด้านล่าง
+                            </button>
+                        </div>
+
                         <!-- Time Information - อยู่ใต้โรงพยาบาล -->
                         <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
                                 <label for="time_in" class="block text-sm font-semibold text-gray-700 mb-2">
                                     <i class="fas fa-sign-in-alt mr-1 text-green-600"></i>
-                                    เวลาเข้า
+                                    เวลาเข้าเก็บขน <span class="text-red-500">*</span>
                                 </label>
-                                <input type="time" id="time_in" name="time_in" value="{{ $transaction->time_in }}" 
+                                <input type="time" id="time_in" name="time_in" value="{{ $timeInVal }}" step="60" required
                                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('time_in') border-red-500 @enderror">
                                 @error('time_in')
                                     <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
@@ -121,7 +265,7 @@
                                     <i class="fas fa-sign-out-alt mr-1 text-red-600"></i>
                                     เวลาออก
                                 </label>
-                                <input type="time" id="time_out" name="time_out" value="{{ $transaction->time_out }}" 
+                                <input type="time" id="time_out" name="time_out" value="{{ $timeOutVal }}" step="60"
                                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('time_out') border-red-500 @enderror">
                                 @error('time_out')
                                     <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
@@ -329,33 +473,6 @@
                 </button>
                 
                 <div id="optional-info-content" class="hidden space-y-6">
-                    <!-- Plan Information -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <label for="plan_id" class="block text-sm font-semibold text-gray-700 mb-2">
-                                <i class="fas fa-calendar-check mr-1 text-indigo-600"></i>
-                                รหัสแผนงาน
-                            </label>
-                            <input type="number" id="plan_id" name="plan_id" value="{{ $transaction->plan_id }}" min="0"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('plan_id') border-red-500 @enderror">
-                            @error('plan_id')
-                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div>
-                            <label for="plan_group" class="block text-sm font-semibold text-gray-700 mb-2">
-                                <i class="fas fa-layer-group mr-1 text-indigo-600"></i>
-                                กลุ่มแผนงาน
-                            </label>
-                            <input type="text" id="plan_group" name="plan_group" value="{{ $transaction->plan_group }}" maxlength="20"
-                                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('plan_group') border-red-500 @enderror">
-                            @error('plan_group')
-                                <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
-                            @enderror
-                        </div>
-                    </div>
-
                     <!-- Contract Information -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
@@ -498,11 +615,147 @@ document.addEventListener('DOMContentLoaded', function() {
     const allFactories = {!! json_encode($factories) !!};
     const allUsers = {!! json_encode($users) !!};
     const allCars = {!! json_encode($cars ?? []) !!};
-    
-    // Debug: ตรวจสอบข้อมูล users
-    console.log('All Users:', allUsers);
-    console.log('Sample user:', allUsers[0]);
-    
+    const allRoutes = {!! json_encode($parentZoneRoutes) !!};
+
+    const routeHidden = document.getElementById('route_parent_zone_id');
+    const routeSearchInput = document.getElementById('route_search');
+    const regionDisp = document.getElementById('route_region_display');
+    const hospitalSearch = document.getElementById('hospital_search');
+    const hospitalHint = document.getElementById('hospital_route_hint');
+    const contractPanel = document.getElementById('hospital_contract_panel');
+    const contractTimesLine = document.getElementById('hospital_contract_times_line');
+    const contractScheduleLine = document.getElementById('hospital_contract_schedule_line');
+
+    function getSelectedRouteContext() {
+        if (!routeHidden || !routeHidden.value) {
+            return { routeId: 0, regionId: 0, regionName: '' };
+        }
+        const routeId = parseInt(routeHidden.value, 10) || 0;
+        const regionId = parseInt(routeHidden.getAttribute('data-parent') || '0', 10) || 0;
+        const regionName = routeHidden.getAttribute('data-region') || '';
+        return { routeId, regionId, regionName };
+    }
+
+    function normalizeTimeForInput(val) {
+        if (val === null || val === undefined || val === '') return '';
+        const s = String(val).trim();
+        if (/^\d{6}$/.test(s)) {
+            return s.slice(0, 2) + ':' + s.slice(2, 4) + ':' + s.slice(4, 6);
+        }
+        if (/^\d{4}$/.test(s)) {
+            return s.slice(0, 2) + ':' + s.slice(2, 4);
+        }
+        return s;
+    }
+
+    function timeForHtmlInput(val) {
+        const n = normalizeTimeForInput(val);
+        if (!n) return '';
+        return n.length >= 8 ? n.slice(0, 5) : (n.length === 5 ? n : n);
+    }
+
+    function updateHospitalContractPanel(item) {
+        if (!contractPanel) return;
+        if (!item || !item.id) {
+            contractPanel.classList.add('hidden');
+            return;
+        }
+        const tin = item.time_in;
+        const tout = item.time_out;
+        const note = item.collection_schedule_note;
+        const hasAny = (tin && String(tin).trim()) || (tout && String(tout).trim()) || (note && String(note).trim());
+        if (!hasAny) {
+            contractPanel.classList.add('hidden');
+            return;
+        }
+        contractPanel.classList.remove('hidden');
+        let line = '';
+        if (tin || tout) {
+            line = 'เวลาในข้อมูลลูกค้า: เข้า ' + (tin ? normalizeTimeForInput(tin).slice(0, 8) : '—') + ' / ออก ' + (tout ? normalizeTimeForInput(tout).slice(0, 8) : '—');
+        } else {
+            line = 'ไม่ได้ระบุช่วงเวลาในข้อมูลลูกค้า';
+        }
+        if (contractTimesLine) contractTimesLine.textContent = line;
+        if (contractScheduleLine) contractScheduleLine.textContent = note ? ('รอบ/เงื่อนไขจากข้อมูลลูกค้า: ' + String(note)) : '';
+    }
+
+    window.__lastPickedHospital = null;
+
+    const btnApplyHospTimes = document.getElementById('btn_apply_hospital_times');
+    if (btnApplyHospTimes) {
+        btnApplyHospTimes.addEventListener('click', function() {
+            const item = window.__lastPickedHospital;
+            if (!item) return;
+            const ti = document.getElementById('time_in');
+            const to = document.getElementById('time_out');
+            const a = timeForHtmlInput(item.time_in);
+            const b = timeForHtmlInput(item.time_out);
+            if (a) ti.value = a;
+            if (b) to.value = b;
+        });
+    }
+
+    function syncRouteUi() {
+        if (!routeHidden || !regionDisp || !hospitalSearch) return;
+        const { routeId, regionName } = getSelectedRouteContext();
+        const has = routeId > 0;
+        regionDisp.textContent = has ? regionName : '—';
+        hospitalSearch.disabled = !has;
+        if (hospitalHint) hospitalHint.classList.toggle('hidden', has);
+        if (!has) {
+            hospitalSearch.value = '';
+            const hid = document.getElementById('hospital_id');
+            if (hid) hid.value = '';
+            window.__lastPickedHospital = null;
+            if (contractPanel) contractPanel.classList.add('hidden');
+        }
+    }
+
+    function applyRouteChangeSideEffects() {
+        syncRouteUi();
+        const hid = document.getElementById('hospital_id');
+        if (!hid || !hid.value) return;
+        const { routeId, regionId } = getSelectedRouteContext();
+        const h = allHospitals.find(x => String(x.id) === String(hid.value));
+        if (!h) return;
+        const pz = h.parent_zone_id != null ? parseInt(h.parent_zone_id, 10) : NaN;
+        const ok = routeId && (pz === routeId || (regionId > 0 && pz === regionId));
+        if (!ok) {
+            hid.value = '';
+            hospitalSearch.value = '';
+            updateHospitalContractPanel(null);
+        }
+    }
+
+    syncRouteUi();
+
+    const stSel = document.getElementById('schedule_template_select');
+    if (stSel) {
+        stSel.addEventListener('change', function() {
+            const opt = this.selectedOptions[0];
+            const hint = document.getElementById('schedule_template_hint');
+            if (hint) hint.textContent = opt.getAttribute('data-hint') || '';
+            if (!this.value) return;
+            const pg = opt.getAttribute('data-plan-group');
+            const pid = opt.getAttribute('data-plan-id');
+            if (pg) document.getElementById('plan_group').value = pg;
+            if (pid) document.getElementById('plan_id').value = pid;
+        });
+    }
+    const ptSel = document.getElementById('plan_template_select');
+    if (ptSel) {
+        ptSel.addEventListener('change', function() {
+            const opt = this.selectedOptions[0];
+            const hint = document.getElementById('plan_template_hint');
+            if (hint) hint.textContent = opt.getAttribute('data-days') || '';
+            if (!this.value) return;
+            const pg = opt.getAttribute('data-plan-group');
+            const pid = opt.getAttribute('data-plan-id');
+            if (pg) document.getElementById('plan_group').value = pg;
+            if (pid) document.getElementById('plan_id').value = pid;
+        });
+    }
+
     // กรองข้อมูลคนขับรถและพนักงาน
     const allDrivers = allUsers.filter(user => {
         const level = String(user.user_level);
@@ -512,11 +765,13 @@ document.addEventListener('DOMContentLoaded', function() {
         const level = String(user.user_level);
         return level === '101' || level === '101.0';
     });
-    
-    // Debug: ตรวจสอบข้อมูล drivers
-    console.log('All Drivers:', allDrivers);
-    console.log('Sample driver:', allDrivers[0]);
-    
+
+    function hospitalMatchesRoute(item) {
+        const { routeId, regionId } = getSelectedRouteContext();
+        if (!routeId) return false;
+        const pz = item.parent_zone_id != null ? parseInt(item.parent_zone_id, 10) : NaN;
+        return pz === routeId || (regionId > 0 && pz === regionId);
+    }
 
     // Searchable dropdown functionality
     function initSearchableDropdown(searchInputId, dropdownId, hiddenInputId, suggestionsId, dataArray, type) {
@@ -525,9 +780,12 @@ document.addEventListener('DOMContentLoaded', function() {
         const hiddenInput = document.getElementById(hiddenInputId);
         const suggestions = document.getElementById(suggestionsId);
 
-        // Show dropdown on focus
+        // Show dropdown on focus (สายงาน: แสดงรายการทั้งหมดพร้อม scrollbar เมื่อยังไม่พิมพ์)
         searchInput.addEventListener('focus', function() {
             dropdown.classList.remove('hidden');
+            if (type === 'route') {
+                searchInput.dispatchEvent(new Event('input'));
+            }
         });
 
         // Hide dropdown when clicking outside
@@ -541,41 +799,36 @@ document.addEventListener('DOMContentLoaded', function() {
         // Search functionality
         searchInput.addEventListener('input', function() {
             const searchTerm = this.value.toLowerCase().trim();
-            
-            // ล้าง suggestions เก่า
+
             suggestions.innerHTML = '';
-            
-            if (searchTerm.length === 0) {
+
+            if (type !== 'route' && searchTerm.length === 0) {
                 return;
             }
-            
-            
-            // กรองข้อมูลตามคำค้นหา
+
             const filteredData = dataArray.filter(item => {
                 if (type === 'hospital') {
+                    if (!hospitalMatchesRoute(item)) return false;
                     return item.hospital_name.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm);
                 } else if (type === 'factory') {
                     return item.full_name.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm);
                 } else if (type === 'driver' || type === 'worker') {
-                    // Debug: ตรวจสอบข้อมูลที่ค้นหา
-                    console.log('Searching in item:', item);
-                    console.log('Search term:', searchTerm);
-                    console.log('uname:', item.uname);
-                    console.log('user_code:', item.user_code);
-                    
-                    const matches = item.full_name.toLowerCase().includes(searchTerm) ||
+                    return item.full_name.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm) ||
                            (item.uname && item.uname.toLowerCase().includes(searchTerm)) ||
                            (item.user_code && item.user_code.toLowerCase().includes(searchTerm));
-                    
-                    console.log('Matches:', matches);
-                    return matches;
                 } else if (type === 'car') {
                     return item.car_no.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm);
+                } else if (type === 'route') {
+                    if (searchTerm.length === 0) return true;
+                    const lab = (item.label || '').toLowerCase();
+                    const reg = (item.region_name || '').toLowerCase();
+                    return lab.includes(searchTerm) || reg.includes(searchTerm) || String(item.id).includes(searchTerm);
                 }
+                return false;
             });
             
             // แสดง suggestions
@@ -610,6 +863,12 @@ document.addEventListener('DOMContentLoaded', function() {
                         searchField = item.car_no;
                         iconClass = 'fas fa-truck';
                         iconText = 'รถ';
+                    } else if (type === 'route') {
+                        dataId = item.id;
+                        dataName = item.label;
+                        searchField = item.label;
+                        iconClass = 'fas fa-road';
+                        iconText = 'สายงาน';
                     } else if (type === 'worker') {
                         dataId = item.id;
                         dataName = item.full_name;
@@ -630,15 +889,22 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     const highlightedName = highlightKeyword(dataName, searchTerm);
                     const highlightedId = highlightKeyword(dataId.toString(), searchTerm);
-                    
-                    // สำหรับ driver และ worker ให้แสดงข้อมูลเพิ่มเติม
+
                     let additionalInfo = '';
                     if (type === 'driver' || type === 'worker') {
                         const uname = item.uname ? `<span class="bg-gray-100 px-2 py-1 rounded-full text-xs mr-1">ชื่อผู้ใช้: ${highlightKeyword(item.uname, searchTerm)}</span>` : '';
                         const userCode = item.user_code ? `<span class="bg-blue-100 px-2 py-1 rounded-full text-xs">รหัส: ${highlightKeyword(item.user_code, searchTerm)}</span>` : '';
                         additionalInfo = `<div class="flex flex-wrap gap-1 mt-1">${uname}${userCode}</div>`;
                     }
-                    
+
+                    let metaLines;
+                    if (type === 'route') {
+                        const highlightedRegion = highlightKeyword(String(item.region_name || '—'), searchTerm);
+                        metaLines = `<div class="text-xs text-gray-500 group-hover:text-blue-600 transition-colors duration-200">ภูมิภาค: ${highlightedRegion}</div><div class="text-xs text-gray-500 group-hover:text-blue-600 transition-colors duration-200">${iconText} (ID: ${highlightedId})</div>`;
+                    } else {
+                        metaLines = `<div class="text-xs text-gray-500 group-hover:text-blue-600 transition-colors duration-200">${iconText} (ID: ${highlightedId})</div>${additionalInfo}`;
+                    }
+
                     suggestionDiv.innerHTML = `
                         <div class="flex items-center group">
                             <div class="w-10 h-10 bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center mr-3 shadow-sm group-hover:shadow-md transition-shadow duration-200">
@@ -646,8 +912,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             </div>
                             <div class="flex-1 min-w-0">
                                 <div class="font-medium text-gray-800 group-hover:text-blue-700 transition-colors duration-200">${highlightedName}</div>
-                                <div class="text-xs text-gray-500 group-hover:text-blue-600 transition-colors duration-200">${iconText} (ID: ${highlightedId})</div>
-                                ${additionalInfo}
+                                ${metaLines}
                             </div>
                             <div class="ml-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                                 <i class="fas fa-arrow-right text-blue-500 text-xs"></i>
@@ -669,6 +934,25 @@ document.addEventListener('DOMContentLoaded', function() {
                         // ซ่อน dropdown
                         dropdown.classList.add('hidden');
                         suggestions.innerHTML = '';
+
+                        if (type === 'hospital') {
+                            const picked = dataArray.find(x => String(x.id) === String(id));
+                            window.__lastPickedHospital = picked || null;
+                            updateHospitalContractPanel(picked || null);
+                        }
+                        if (type === 'route') {
+                            if (id) {
+                                const picked = dataArray.find(x => String(x.id) === String(id));
+                                if (picked) {
+                                    hiddenInput.setAttribute('data-region', picked.region_name || '');
+                                    hiddenInput.setAttribute('data-parent', picked.parent_id != null ? String(picked.parent_id) : '');
+                                }
+                            } else {
+                                hiddenInput.removeAttribute('data-region');
+                                hiddenInput.removeAttribute('data-parent');
+                            }
+                            applyRouteChangeSideEffects();
+                        }
                     });
                     
                     suggestions.appendChild(suggestionDiv);
@@ -681,6 +965,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 let tipText = 'เคล็ดลับ: ลองค้นหาด้วย ID หรือชื่อบางส่วน';
                 if (type === 'driver' || type === 'worker') {
                     tipText = 'เคล็ดลับ: ลองค้นหาด้วย ID, ชื่อ, ชื่อผู้ใช้ หรือรหัสผู้ใช้';
+                } else if (type === 'route') {
+                    tipText = 'เคล็ดลับ: ลองค้นหาด้วยชื่อสายงาน ภูมิภาค หรือ ID';
                 }
                 
                 noResultsDiv.innerHTML = `
@@ -700,6 +986,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Initialize all searchable dropdowns
+    initSearchableDropdown('route_search', 'route_dropdown', 'route_parent_zone_id', 'route_suggestions', allRoutes, 'route');
     initSearchableDropdown('hospital_search', 'hospital_dropdown', 'hospital_id', 'hospital_suggestions', allHospitals, 'hospital');
     initSearchableDropdown('factory_search', 'factory_dropdown', 'factory_id', 'factory_suggestions', allFactories, 'factory');
     initSearchableDropdown('driver_search', 'driver_dropdown', 'driver_id', 'driver_suggestions', allDrivers, 'driver');
@@ -710,57 +997,69 @@ document.addEventListener('DOMContentLoaded', function() {
         initSearchableDropdown(`worker_search${i}`, `worker_dropdown${i}`, `worker_id${i}`, `worker_suggestions${i}`, allWorkers, 'worker');
     }
 
+    const routeClearBtn = document.getElementById('route_clear_choice');
+    if (routeClearBtn && routeHidden && routeSearchInput) {
+        routeClearBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            routeHidden.value = '';
+            routeHidden.removeAttribute('data-region');
+            routeHidden.removeAttribute('data-parent');
+            routeSearchInput.value = '';
+            const rd = document.getElementById('route_dropdown');
+            const rs = document.getElementById('route_suggestions');
+            if (rd) rd.classList.add('hidden');
+            if (rs) rs.innerHTML = '';
+            applyRouteChangeSideEffects();
+        });
+    }
+
     // Set initial values from existing transaction data
     function setInitialValues() {
-        // Hospital
+        if (routeHidden && routeSearchInput && routeHidden.value && (!routeSearchInput.value || !String(routeSearchInput.value).trim())) {
+            const rr = allRoutes.find(x => String(x.id) === String(routeHidden.value));
+            if (rr) routeSearchInput.value = rr.label;
+        }
+
         const hospitalId = document.getElementById('hospital_id').value;
         if (hospitalId) {
-            const hospital = allHospitals.find(h => h.id == hospitalId);
-            if (hospital) {
-                document.getElementById('hospital_search').value = hospital.hospital_name;
+            const h = allHospitals.find(x => String(x.id) === String(hospitalId));
+            if (h) {
+                document.getElementById('hospital_search').value = h.hospital_name;
+                window.__lastPickedHospital = h;
+                updateHospitalContractPanel(h);
             }
         }
 
-        // Factory
         const factoryId = document.getElementById('factory_id').value;
         if (factoryId) {
-            const factory = allFactories.find(f => f.id == factoryId);
-            if (factory) {
-                document.getElementById('factory_search').value = factory.full_name;
-            }
+            const f = allFactories.find(x => String(x.id) === String(factoryId));
+            if (f) document.getElementById('factory_search').value = f.full_name;
         }
 
-        // Driver
         const driverId = document.getElementById('driver_id').value;
         if (driverId) {
-            const driver = allDrivers.find(d => d.id == driverId);
-            if (driver) {
-                document.getElementById('driver_search').value = driver.full_name;
-            }
+            const d = allDrivers.find(x => String(x.id) === String(driverId));
+            if (d) document.getElementById('driver_search').value = d.full_name;
         }
 
-        // Car
         const carId = document.getElementById('car_id').value;
         if (carId) {
-            const car = allCars.find(c => c.id == carId);
-            if (car) {
-                document.getElementById('car_search').value = car.car_no;
-            }
+            const c = allCars.find(x => String(x.id) === String(carId));
+            if (c) document.getElementById('car_search').value = c.car_no;
         }
 
-        // Workers
         for (let i = 1; i <= 5; i++) {
             const workerId = document.getElementById(`worker_id${i}`).value;
             if (workerId) {
-                const worker = allWorkers.find(w => w.id == workerId);
-                if (worker) {
-                    document.getElementById(`worker_search${i}`).value = worker.full_name;
-                }
+                const w = allWorkers.find(x => String(x.id) === String(workerId));
+                if (w) document.getElementById(`worker_search${i}`).value = w.full_name;
             }
         }
     }
 
     setInitialValues();
+    syncRouteUi();
 });
 </script>
 

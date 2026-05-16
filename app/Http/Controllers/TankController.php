@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Hospital;
 use App\Models\TankQrcode;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Storage;
 
 class TankController extends Controller
@@ -58,18 +59,71 @@ class TankController extends Controller
             }
         }
 
-        $tanks = $query->with('hospital:id,hospital_name')
-            ->orderBy('tank_code')
-            ->paginate(20);
+        $statsRow = TankQrcode::query()
+            ->selectRaw('
+                COUNT(*) as total,
+                SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as inactive,
+                SUM(CASE WHEN inactive = 2 THEN 1 ELSE 0 END) as maintenance,
+                SUM(CASE WHEN inactive = 3 THEN 1 ELSE 0 END) as damaged
+            ')
+            ->first();
 
         $stats = [
-            'total' => TankQrcode::count(),
-            'active' => TankQrcode::where('inactive', 0)->count(),
-            'maintenance' => TankQrcode::where('inactive', 2)->count(),
-            'damaged' => TankQrcode::where('inactive', 3)->count(),
+            'total' => (int) ($statsRow->total ?? 0),
+            'active' => (int) ($statsRow->active ?? 0),
+            'inactive' => (int) ($statsRow->inactive ?? 0),
+            'maintenance' => (int) ($statsRow->maintenance ?? 0),
+            'damaged' => (int) ($statsRow->damaged ?? 0),
         ];
 
+        $perPage = 20;
+        $currentPage = max(1, (int) $request->input('page', 1));
+
+        $listTotal = $this->tankIndexPaginatorTotalFromStats($request, $stats);
+        if ($listTotal !== null) {
+            $items = $query->clone()
+                ->with('hospital:id,hospital_name')
+                ->orderBy('tank_code')
+                ->forPage($currentPage, $perPage)
+                ->get();
+            $tanks = new LengthAwarePaginator(
+                $items,
+                $listTotal,
+                $perPage,
+                $currentPage,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $tanks = $query->with('hospital:id,hospital_name')
+                ->orderBy('tank_code')
+                ->paginate($perPage)
+                ->withQueryString();
+        }
+
         return view('tanks.index', compact('tanks', 'stats'));
+    }
+
+    /**
+     * @param  array{total: int, active: int, inactive: int, maintenance: int, damaged: int}  $stats
+     */
+    private function tankIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
+    {
+        if ($request->filled('search') || $request->filled('size')) {
+            return null;
+        }
+
+        if ($request->filled('status')) {
+            return match ($request->status) {
+                'active' => $stats['active'],
+                'inactive' => $stats['inactive'],
+                'maintenance' => $stats['maintenance'],
+                'damaged' => $stats['damaged'],
+                default => $stats['total'],
+            };
+        }
+
+        return $stats['total'];
     }
 
     public function create()

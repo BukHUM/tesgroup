@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Supplier;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class SupplierController extends Controller
 {
@@ -33,16 +33,62 @@ class SupplierController extends Controller
             }
         }
 
-        $suppliers = $query->orderBy('sup_name', 'asc')->paginate(10);
+        $statsRow = Supplier::query()
+            ->selectRaw('COUNT(*) as total, SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active, SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as inactive')
+            ->first();
 
-        // Calculate stats
         $stats = [
-            'total' => Supplier::count(),
-            'active' => Supplier::where('inactive', 0)->count(),
-            'inactive' => Supplier::where('inactive', 1)->count(),
+            'total' => (int) ($statsRow->total ?? 0),
+            'active' => (int) ($statsRow->active ?? 0),
+            'inactive' => (int) ($statsRow->inactive ?? 0),
         ];
 
+        $perPage = 10;
+        $currentPage = max(1, (int) $request->input('page', 1));
+
+        if ($this->listTotalMatchesGlobalStats($request)) {
+            $listTotal = $this->globalListTotalForFilters($request, $stats);
+            $items = $query->clone()
+                ->orderBy('sup_name', 'asc')
+                ->forPage($currentPage, $perPage)
+                ->get();
+            $suppliers = new LengthAwarePaginator(
+                $items,
+                $listTotal,
+                $perPage,
+                $currentPage,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $suppliers = $query->orderBy('sup_name', 'asc')->paginate($perPage);
+        }
+
         return view('suppliers.index', compact('suppliers', 'stats'));
+    }
+
+    /**
+     * When the index listing is not scoped by search, its row count matches global stats (or one stats bucket).
+     */
+    private function listTotalMatchesGlobalStats(Request $request): bool
+    {
+        return ! $request->filled('search');
+    }
+
+    /**
+     * @param  array{total: int, active: int, inactive: int}  $stats
+     */
+    private function globalListTotalForFilters(Request $request, array $stats): int
+    {
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                return $stats['active'];
+            }
+            if ($request->status === 'inactive') {
+                return $stats['inactive'];
+            }
+        }
+
+        return $stats['total'];
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Printer;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class PrinterController extends Controller
@@ -32,17 +33,66 @@ class PrinterController extends Controller
             $query->where('brand', $request->brand);
         }
 
-        $printers = $query->orderBy('created_at', 'desc')->paginate(15);
+        $statsRow = Printer::query()
+            ->selectRaw("
+                COUNT(*) as total,
+                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN status = 'maintenance' THEN 1 ELSE 0 END) as maintenance,
+                SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) as inactive,
+                SUM(CASE WHEN qr_code IS NOT NULL THEN 1 ELSE 0 END) as with_qr
+            ")
+            ->first();
 
-        // Calculate stats
         $stats = [
-            'total' => Printer::count(),
-            'active' => Printer::active()->count(),
-            'maintenance' => Printer::maintenance()->count(),
-            'with_qr' => Printer::withQR()->count(),
+            'total' => (int) ($statsRow->total ?? 0),
+            'active' => (int) ($statsRow->active ?? 0),
+            'maintenance' => (int) ($statsRow->maintenance ?? 0),
+            'inactive' => (int) ($statsRow->inactive ?? 0),
+            'with_qr' => (int) ($statsRow->with_qr ?? 0),
         ];
 
+        $perPage = 15;
+        $currentPage = max(1, (int) $request->input('page', 1));
+
+        $listTotal = $this->printerIndexPaginatorTotalFromStats($request, $stats);
+        if ($listTotal !== null) {
+            $items = $query->clone()
+                ->orderBy('created_at', 'desc')
+                ->forPage($currentPage, $perPage)
+                ->get();
+            $printers = new LengthAwarePaginator(
+                $items,
+                $listTotal,
+                $perPage,
+                $currentPage,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $printers = $query->orderBy('created_at', 'desc')->paginate($perPage)->withQueryString();
+        }
+
         return view('printers.index', compact('printers', 'stats'));
+    }
+
+    /**
+     * @param  array{total: int, active: int, maintenance: int, inactive: int, with_qr: int}  $stats
+     */
+    private function printerIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
+    {
+        if ($request->filled('search') || $request->filled('brand')) {
+            return null;
+        }
+
+        if ($request->filled('status')) {
+            return match ($request->status) {
+                'active' => $stats['active'],
+                'maintenance' => $stats['maintenance'],
+                'inactive' => $stats['inactive'],
+                default => $stats['total'],
+            };
+        }
+
+        return $stats['total'];
     }
 
     public function create()

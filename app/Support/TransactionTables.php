@@ -9,6 +9,12 @@ use Illuminate\Support\Facades\Schema;
  */
 class TransactionTables
 {
+    private static ?string $resolvedAllTransactions = null;
+
+    private static ?string $resolvedAllTransactionDtl = null;
+
+    private static ?string $resolvedAllTransactionSign = null;
+
     public static function liveTransactions(): string
     {
         return 'tb_transaction';
@@ -27,17 +33,41 @@ class TransactionTables
     /** Unified header rows for reports and listings (live ∪ archive). */
     public static function allTransactions(): string
     {
-        return Schema::hasTable('vw_transaction_all') ? 'vw_transaction_all' : 'tb_transaction';
+        if (self::$resolvedAllTransactions !== null) {
+            return self::$resolvedAllTransactions;
+        }
+
+        self::$resolvedAllTransactions = Schema::hasTable('vw_transaction_all')
+            ? 'vw_transaction_all'
+            : 'tb_transaction';
+
+        return self::$resolvedAllTransactions;
     }
 
     /** Unified detail rows for aggregates / joins. */
     public static function allTransactionDtl(): string
     {
-        return Schema::hasTable('vw_transaction_dtl_all') ? 'vw_transaction_dtl_all' : 'tb_transaction_dtl';
+        if (self::$resolvedAllTransactionDtl !== null) {
+            return self::$resolvedAllTransactionDtl;
+        }
+
+        self::$resolvedAllTransactionDtl = Schema::hasTable('vw_transaction_dtl_all')
+            ? 'vw_transaction_dtl_all'
+            : 'tb_transaction_dtl';
+
+        return self::$resolvedAllTransactionDtl;
     }
 
     public static function allTransactionSign(): string
     {
-        return Schema::hasTable('vw_transaction_sign_all') ? 'vw_transaction_sign_all' : 'tb_transaction_sign';
+        if (self::$resolvedAllTransactionSign !== null) {
+            return self::$resolvedAllTransactionSign;
+        }
+
+        self::$resolvedAllTransactionSign = Schema::hasTable('vw_transaction_sign_all')
+            ? 'vw_transaction_sign_all'
+            : 'tb_transaction_sign';
+
+        return self::$resolvedAllTransactionSign;
     }
 }

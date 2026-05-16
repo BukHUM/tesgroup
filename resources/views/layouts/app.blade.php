@@ -170,11 +170,30 @@
                 @endif
 
                 @if(Auth::user()->hasWebPermission('transactions'))
-                <!-- Transaction Management -->
-                <a href="{{ route('transactions.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('transactions.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="บันทึกรายการ">
-                    <i class="fas fa-clipboard-list mr-3 {{ request()->routeIs('transactions.*') ? 'text-white' : 'text-purple-500' }}"></i>
-                    <span class="sidebar-text">บันทึกรายการ</span>
-                </a>
+                @php
+                    $isTransactionsSection = request()->routeIs('transactions.*') || request()->routeIs('transaction-entry-templates.*');
+                @endphp
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleTransactionsMenu()" class="sidebar-nav-parent w-full flex items-center px-3 py-2 text-sm font-medium {{ $isTransactionsSection ? 'text-purple-800 bg-purple-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="บันทึกรายการ">
+                        <i class="fas fa-clipboard-list mr-3 flex-shrink-0 {{ $isTransactionsSection ? 'text-purple-700' : 'text-purple-500' }}"></i>
+                        <span class="sidebar-text min-w-0 flex-1 text-left">บันทึกรายการ</span>
+                        <i id="transactionsMenuIcon" class="fas {{ $isTransactionsSection ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 flex-shrink-0 ml-2 {{ $isTransactionsSection ? 'text-purple-500' : 'text-gray-500' }}"></i>
+                    </button>
+                    <div id="transactionsSubmenu" class="ml-4 space-y-1 {{ $isTransactionsSection ? '' : 'hidden' }}">
+                        <a href="{{ route('transactions.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('transactions.index') || request()->routeIs('transactions.show') || request()->routeIs('transactions.edit') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="รายการทั้งหมด">
+                            <i class="fas fa-list mr-3 {{ request()->routeIs('transactions.index') || request()->routeIs('transactions.show') || request()->routeIs('transactions.edit') ? 'text-white' : 'text-gray-500' }}"></i>
+                            <span class="sidebar-text">รายการทั้งหมด</span>
+                        </a>
+                        <a href="{{ route('transactions.create') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('transactions.create') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="เพิ่มรายการ">
+                            <i class="fas fa-plus-circle mr-3 {{ request()->routeIs('transactions.create') ? 'text-white' : 'text-emerald-500' }}"></i>
+                            <span class="sidebar-text">เพิ่มรายการ</span>
+                        </a>
+                        <a href="{{ route('transaction-entry-templates.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('transaction-entry-templates.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="จัดการเทมเพลต">
+                            <i class="fas fa-layer-group mr-3 {{ request()->routeIs('transaction-entry-templates.*') ? 'text-white' : 'text-violet-500' }}"></i>
+                            <span class="sidebar-text">จัดการเทมเพลต</span>
+                        </a>
+                    </div>
+                </div>
                 @endif
 
                 @php
@@ -916,12 +935,17 @@
 
         /* ===== ผู้ใช้และสิทธิ์ (พนักงาน / บทบาท) SUBMENU ===== */
         let staffAdminMenuExpanded = localStorage.getItem('staffAdminMenuExpanded') === 'true';
+        let transactionsMenuExpanded = localStorage.getItem('transactionsMenuExpanded') === 'true';
 
         document.addEventListener('DOMContentLoaded', function() {
             const path = window.location.pathname;
             const isStaffAdminPage = path.startsWith('/users') || path.startsWith('/roles');
             if (isStaffAdminPage || staffAdminMenuExpanded) {
                 expandStaffAdminMenu();
+            }
+            const isTransactionsPage = path.startsWith('/transactions') || path.startsWith('/transaction-entry-templates');
+            if (isTransactionsPage || transactionsMenuExpanded) {
+                expandTransactionsMenu();
             }
         });
 
@@ -954,6 +978,38 @@
             icon.classList.add('fa-chevron-up');
             staffAdminMenuExpanded = true;
             localStorage.setItem('staffAdminMenuExpanded', 'true');
+        }
+
+        /* ===== บันทึกรายการ SUBMENU ===== */
+        function toggleTransactionsMenu() {
+            const submenu = document.getElementById('transactionsSubmenu');
+            const icon = document.getElementById('transactionsMenuIcon');
+            if (!submenu || !icon) return;
+
+            if (transactionsMenuExpanded) {
+                submenu.classList.add('hidden');
+                icon.classList.remove('fa-chevron-up');
+                icon.classList.add('fa-chevron-down');
+                transactionsMenuExpanded = false;
+            } else {
+                submenu.classList.remove('hidden');
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+                transactionsMenuExpanded = true;
+            }
+            localStorage.setItem('transactionsMenuExpanded', transactionsMenuExpanded.toString());
+        }
+
+        function expandTransactionsMenu() {
+            const submenu = document.getElementById('transactionsSubmenu');
+            const icon = document.getElementById('transactionsMenuIcon');
+            if (!submenu || !icon) return;
+
+            submenu.classList.remove('hidden');
+            icon.classList.remove('fa-chevron-down');
+            icon.classList.add('fa-chevron-up');
+            transactionsMenuExpanded = true;
+            localStorage.setItem('transactionsMenuExpanded', 'true');
         }
 
         /* ===== GLOBAL SEARCH SYSTEM ===== */

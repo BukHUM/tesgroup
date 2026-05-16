@@ -13,6 +13,7 @@ class Transaction extends Model
         'doc_date',
         'ref_no',
         'hospital_id',
+        'route_parent_zone_id',
         'factory_id',
         'driver_id',
         'worker_id1',
@@ -45,6 +46,7 @@ class Transaction extends Model
         'inactive' => 'integer',
         'doc_date' => 'date',
         'hospital_id' => 'integer',
+        'route_parent_zone_id' => 'integer',
         'factory_id' => 'integer',
         'driver_id' => 'integer',
         'worker_id1' => 'integer',
@@ -71,6 +73,12 @@ class Transaction extends Model
     public function hospital()
     {
         return $this->belongsTo(Hospital::class, 'hospital_id');
+    }
+
+    /** สายงาน (ระดับสายภายใต้ภูมิภาค) ที่เลือกตอนบันทึกรายการ */
+    public function routeParentZone()
+    {
+        return $this->belongsTo(ParentZone::class, 'route_parent_zone_id');
     }
 
     public function factory()

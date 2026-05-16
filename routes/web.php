@@ -20,6 +20,7 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SystemHealthController;
 use App\Http\Controllers\TankController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\TransactionEntryTemplateController;
 use App\Http\Controllers\UserAvatarController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WasteTypeController;
@@ -86,6 +87,9 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['web.permission:transactions'])->group(function () {
         Route::resource('transactions', TransactionController::class);
+        Route::resource('transaction-entry-templates', TransactionEntryTemplateController::class)
+            ->except(['show'])
+            ->parameters(['transaction-entry-templates' => 'entryTemplate']);
         Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
         Route::post('/transactions/{transaction}/approve-edit', [TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');
         Route::post('/transactions/{transaction}/complete-edit', [TransactionController::class, 'completeEdit'])->name('transactions.complete-edit');

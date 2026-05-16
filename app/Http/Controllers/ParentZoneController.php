@@ -6,6 +6,7 @@ use App\Models\Hospital;
 use App\Models\ParentZone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 
@@ -56,16 +57,64 @@ class ParentZoneController extends Controller
 
         $this->applyStandardRegionOrdering($query);
 
-        $regions = $query->paginate(15)->withQueryString();
+        $regionStatsRow = ParentZone::query()
+            ->regions()
+            ->selectRaw('
+                COUNT(*) as regions,
+                SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as regions_active,
+                SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as regions_inactive
+            ')
+            ->first();
 
         $stats = [
-            'regions' => ParentZone::regions()->count(),
-            'regions_active' => ParentZone::regions()->where('inactive', 0)->count(),
+            'regions' => (int) ($regionStatsRow->regions ?? 0),
+            'regions_active' => (int) ($regionStatsRow->regions_active ?? 0),
+            'regions_inactive' => (int) ($regionStatsRow->regions_inactive ?? 0),
             'routes' => ParentZone::routes()->count(),
             'regions_with_routes' => ParentZone::regions()->has('childZones')->count(),
         ];
 
+        $perPage = 15;
+        $currentPage = max(1, (int) $request->input('page', 1));
+
+        $listTotal = $this->regionsIndexPaginatorTotalFromStats($request, $stats);
+        if ($listTotal !== null) {
+            $items = $query->clone()->forPage($currentPage, $perPage)->get();
+            $regions = new LengthAwarePaginator(
+                $items,
+                $listTotal,
+                $perPage,
+                $currentPage,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $regions = $query->paginate($perPage)->withQueryString();
+        }
+
         return view('parent-zones.regions-index', compact('regions', 'stats'));
+    }
+
+    /**
+     * @param  array{regions: int, regions_active: int, regions_inactive: int, routes: int, regions_with_routes: int}  $stats
+     */
+    private function regionsIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
+    {
+        if ($request->filled('search') || $request->filled('has_routes')) {
+            return null;
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                return $stats['regions_active'];
+            }
+            if ($request->status === 'inactive') {
+                return $stats['regions_inactive'];
+            }
+
+            return $stats['regions'];
+        }
+
+        return $stats['regions'];
     }
 
     public function regionsCreate()
@@ -135,7 +184,41 @@ class ParentZoneController extends Controller
             ->orderBy('parent_zone_code')
             ->orderBy('parent_zone_name');
 
-        $routes = $query->paginate(15)->withQueryString();
+        $routeStatsRow = ParentZone::query()
+            ->routes()
+            ->selectRaw('
+                COUNT(*) as routes,
+                SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as routes_active,
+                SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as routes_inactive
+            ')
+            ->first();
+
+        $stats = [
+            'regions' => ParentZone::regions()->count(),
+            'routes' => (int) ($routeStatsRow->routes ?? 0),
+            'routes_active' => (int) ($routeStatsRow->routes_active ?? 0),
+            'routes_inactive' => (int) ($routeStatsRow->routes_inactive ?? 0),
+            'hospitals_on_routes' => Hospital::query()
+                ->whereIn('parent_zone_id', ParentZone::routes()->select('id'))
+                ->count(),
+        ];
+
+        $perPage = 15;
+        $currentPage = max(1, (int) $request->input('page', 1));
+
+        $listTotal = $this->routesIndexPaginatorTotalFromStats($request, $stats);
+        if ($listTotal !== null) {
+            $items = $query->clone()->forPage($currentPage, $perPage)->get();
+            $routes = new LengthAwarePaginator(
+                $items,
+                $listTotal,
+                $perPage,
+                $currentPage,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $routes = $query->paginate($perPage)->withQueryString();
+        }
 
         $orphanRoutes = collect();
         if (! $request->filled('region')) {
@@ -159,21 +242,34 @@ class ParentZoneController extends Controller
             $orphanRoutes = $orphanQuery->withCount(['hospitals as hospitals_count'])->limit(50)->get();
         }
 
-        $routeIds = ParentZone::routes()->pluck('id');
-        $stats = [
-            'regions' => ParentZone::regions()->count(),
-            'routes' => ParentZone::routes()->count(),
-            'routes_active' => ParentZone::routes()->where('inactive', 0)->count(),
-            'hospitals_on_routes' => $routeIds->isEmpty()
-                ? 0
-                : Hospital::whereIn('parent_zone_id', $routeIds)->count(),
-        ];
-
         $regionOptions = $this->sortRegionsByStandardOrder(
             ParentZone::regions()->active()->get()
         );
 
         return view('parent-zones.routes-index', compact('routes', 'orphanRoutes', 'stats', 'regionOptions'));
+    }
+
+    /**
+     * @param  array{regions: int, routes: int, routes_active: int, routes_inactive: int, hospitals_on_routes: int}  $stats
+     */
+    private function routesIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
+    {
+        if ($request->filled('search') || $request->filled('region')) {
+            return null;
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                return $stats['routes_active'];
+            }
+            if ($request->status === 'inactive') {
+                return $stats['routes_inactive'];
+            }
+
+            return $stats['routes'];
+        }
+
+        return $stats['routes'];
     }
 
     public function routesCreate()

@@ -69,7 +69,7 @@
 
 ### ส่วนที่ 1: Web Application (Laravel)
 
-**ความต้องการของระบบ:** PHP 8.1+, Composer, Node.js, MySQL
+**ความต้องการของระบบ:** PHP 8.3+ (แนะนำ 8.4), Composer, Node.js, MySQL
 
 1. **Clone Repository:**
    ```bash
@@ -111,6 +111,77 @@
    php artisan serve
    ```
    *เข้าใช้งานผ่านเว็บบราวเซอร์ที่ `http://localhost:8000`*
+
+### รัน PHP / Artisan บนเซิร์ฟเวอร์ (staging / production)
+
+บนเซิร์ฟเวอร์บางแห่งคำสั่ง `php` ใน shell ชี้ไปเวอร์ชันเก่า (เช่น 8.2) ในขณะที่โปรเจกต์ต้องการ **PHP 8.3+** (หรือ lock ใน `vendor` อาจกำหนด **≥ 8.4**) — ถ้ารัน `php artisan ...` แล้วเจอ error จาก `vendor/composer/platform_check.php` ให้ใช้ **binary ของ PHP เวอร์ชันที่ติดตั้งไว้** แทน
+
+#### 1) หา path ของ PHP ที่ต้องการ
+
+```bash
+# aaPanel / 宝塔 มักติดตั้งหลายเวอร์ชันใต้ /www/server/php/
+ls -la /www/server/php/*/bin/php
+
+/www/server/php/84/bin/php -v
+```
+
+#### 2) รัน Artisan ด้วย PHP 8.4
+
+```bash
+cd /www/wwwroot/staging.wtms.thaien.co.th   # เปลี่ยนเป็น path โปรเจกต์จริง
+
+/www/server/php/84/bin/php artisan cache:clear
+/www/server/php/84/bin/php artisan config:clear
+/www/server/php/84/bin/php artisan optimize:clear
+/www/server/php/84/bin/php artisan migrate --force
+/www/server/php/84/bin/php artisan storage:link
+```
+
+ตั้งตัวแปรช่วย (ใน session ปัจจุบัน):
+
+```bash
+export PHP=/www/server/php/84/bin/php
+$PHP artisan cache:clear
+```
+
+#### 3) รัน Composer ด้วย PHP เวอร์ชันเดียวกัน
+
+```bash
+cd /path/to/tesgroup
+/www/server/php/84/bin/php $(which composer) install --no-dev --optimize-autoloader
+```
+
+อย่ารัน `composer install` ด้วย `php` 8.2 ถ้า lock ต้องการ 8.4 — จะติด platform check เหมือน `artisan`
+
+#### 4) ตั้งเว็บไซต์ให้ใช้ PHP-FPM 8.4 (aaPanel)
+
+CLI ใช้ 8.4 แล้ว แต่ถ้า **Nginx + PHP-FPM ยังเป็น 8.2** หน้าเว็บอาจ error ได้:
+
+1. **Website** → เลือกโดเมน (เช่น `staging.wtms.thaien.co.th`)
+2. **PHP Version** → เลือก **PHP 8.4**
+3. บันทึก แล้ว **Restart PHP 8.4** (และ Nginx ตามความจำเป็น)
+
+ถ้ายังไม่มี PHP 8.4 ในแผงควบคุม → **App Store → PHP 8.4 → Install** ก่อน
+
+#### 5) สคริปต์ deploy ตัวอย่าง
+
+```bash
+#!/bin/bash
+set -e
+PHP=/www/server/php/84/bin/php
+APP=/www/wwwroot/staging.wtms.thaien.co.th
+
+cd "$APP"
+$PHP artisan down || true
+$PHP $(which composer) install --no-dev --optimize-autoloader
+$PHP artisan migrate --force
+$PHP artisan storage:link || true
+$PHP artisan optimize:clear
+$PHP artisan config:cache
+$PHP artisan route:cache
+$PHP artisan view:cache
+$PHP artisan up
+```
 
 ### ส่วนที่ 2: Mobile Application (Flutter)
 
@@ -160,7 +231,7 @@ php artisan storage:link
 
 - ตรวจว่าไฟล์มีจริงใน `storage/app/public/...` บนเครื่องที่รันแอป
 - บน nginx ตรวจว่าไม่ได้ตั้งค่าที่ **ห้ามตาม symbolic link** (เช่น `disable_symlinks` ใน context ที่กระทบ `public/`)
-- หลัง deploy โค้ดใหม่ ถ้าใช้ OPcache แนะนำรีสตาร์ท PHP-FPM แล้วรัน `php artisan optimize:clear` ตามความจำเป็น
+- หลัง deploy โค้ดใหม่ ถ้าใช้ OPcache แนะนำรีสตาร์ท PHP-FPM แล้วรัน `php artisan optimize:clear` ตามความจำเป็น (บน staging/production ใช้ path PHP 8.4 ตามหัวข้อ **รัน PHP / Artisan บนเซิร์ฟเวอร์** ด้านบน)
 
 ### รูปโปรไฟล์ผู้ใช้ (`user_avatars/`)
 

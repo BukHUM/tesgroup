@@ -6,7 +6,9 @@ use Illuminate\Http\Request;
 use App\Models\Transaction;
 use App\Models\TransactionArchive;
 use App\Models\TransactionDtl;
+use App\Models\ParentZone;
 use App\Models\Hospital;
+use App\Models\TransactionEntryTemplate;
 use App\Models\Factory;
 use App\Models\WasteType;
 use App\Models\User;
@@ -15,6 +17,7 @@ use App\Services\TransactionPerformanceService;
 use App\Services\TransactionUnifiedQueryService;
 use App\Support\TransactionTables;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\NotificationController;
 
 class TransactionController extends Controller
@@ -98,29 +101,17 @@ class TransactionController extends Controller
      */
     public function create()
     {
-        // Use cached data for better performance
-        $hospitals = cache()->remember('hospitals_active', 300, function() {
-            return Hospital::active()
-                ->select('id', 'hospital_name')
-                ->orderBy('hospital_name', 'asc')
-                ->get()
-                ->map(function($hospital) {
-                    return [
-                        'id' => $hospital->id,
-                        'hospital_name' => $hospital->hospital_name
-                    ];
-                });
-        });
-        
+        $form = $this->transactionsFormLookups();
+
         $factories = Factory::active()->select('id', 'full_name')->orderBy('full_name', 'asc')->get();
-        
+
         $wasteTypes = WasteType::active()->select('id', 'waste_name')->orderBy('waste_name', 'asc')->get();
-        
+
         $users = User::active()->select('id', 'full_name', 'user_level', 'uname', 'user_code')->orderBy('full_name', 'asc')->get();
-        
+
         $cars = Car::active()->select('id', 'car_no')->orderBy('car_no', 'asc')->get();
 
-        return view('transactions.create', compact('hospitals', 'factories', 'wasteTypes', 'users', 'cars'));
+        return view('transactions.create', array_merge($form, compact('factories', 'wasteTypes', 'users', 'cars')));
     }
 
     /**
@@ -130,11 +121,14 @@ class TransactionController extends Controller
     {
         $request->validate([
             'doc_date' => 'required|date',
+            'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',
             'hospital_id' => 'required|exists:tb_hospital,id',
             'factory_id' => 'required|exists:tb_factory,id',
             'driver_id' => 'required|exists:tb_user,id',
             'waste_type_id' => 'required|exists:tb_waste_type,id',
             'tankcar' => 'required|in:N,Y,X',
+            'time_in' => 'required|date_format:H:i',
+            'time_out' => 'nullable|date_format:H:i',
             'qty' => 'nullable|integer|min:0',
             'note' => 'nullable|string|max:255',
             'plan_id' => 'nullable|integer',
@@ -143,10 +137,14 @@ class TransactionController extends Controller
             'tn_contract_id' => 'nullable|integer',
         ]);
 
+        $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
+        $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
+
         $transaction = Transaction::create([
             'doc_date' => $request->doc_date,
             'ref_no' => $request->ref_no,
             'hospital_id' => $request->hospital_id,
+            'route_parent_zone_id' => $request->route_parent_zone_id,
             'factory_id' => $request->factory_id,
             'driver_id' => $request->driver_id,
             'worker_id1' => $request->worker_id1,
@@ -250,29 +248,26 @@ class TransactionController extends Controller
      */
     public function edit(Transaction $transaction)
     {
-        // Use cached data for better performance
-        $hospitals = cache()->remember('hospitals_active', 300, function() {
-            return Hospital::active()
-                ->select('id', 'hospital_name')
-                ->orderBy('hospital_name', 'asc')
-                ->get()
-                ->map(function($hospital) {
-                    return [
-                        'id' => $hospital->id,
-                        'hospital_name' => $hospital->hospital_name
-                    ];
-                });
-        });
-        
+        $form = $this->transactionsFormLookups();
+
         $factories = Factory::active()->select('id', 'full_name')->orderBy('full_name', 'asc')->get();
-        
+
         $wasteTypes = WasteType::active()->select('id', 'waste_name')->orderBy('waste_name', 'asc')->get();
-        
+
         $users = User::active()->select('id', 'full_name', 'user_level', 'uname', 'user_code')->orderBy('full_name', 'asc')->get();
-        
+
         $cars = Car::active()->select('id', 'car_no')->orderBy('car_no', 'asc')->get();
 
-        return view('transactions.edit', compact('transaction', 'hospitals', 'factories', 'wasteTypes', 'users', 'cars'));
+        $transaction->loadMissing('hospital.parentZone');
+        $formRouteId = old('route_parent_zone_id', $transaction->route_parent_zone_id);
+        if ($formRouteId === null || $formRouteId === '') {
+            $hpz = $transaction->hospital?->parentZone;
+            if ($hpz && $hpz->parent_id !== null) {
+                $formRouteId = $hpz->id;
+            }
+        }
+
+        return view('transactions.edit', array_merge($form, compact('transaction', 'factories', 'wasteTypes', 'users', 'cars', 'formRouteId')));
     }
 
     /**
@@ -282,11 +277,14 @@ class TransactionController extends Controller
     {
         $request->validate([
             'doc_date' => 'required|date',
+            'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',
             'hospital_id' => 'required|exists:tb_hospital,id',
             'factory_id' => 'required|exists:tb_factory,id',
             'driver_id' => 'required|exists:tb_user,id',
             'waste_type_id' => 'required|exists:tb_waste_type,id',
             'tankcar' => 'required|in:N,Y,X',
+            'time_in' => 'required|date_format:H:i',
+            'time_out' => 'nullable|date_format:H:i',
             'qty' => 'nullable|integer|min:0',
             'note' => 'nullable|string|max:255',
             'plan_id' => 'nullable|integer',
@@ -295,13 +293,17 @@ class TransactionController extends Controller
             'tn_contract_id' => 'nullable|integer',
         ]);
 
+        $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
+        $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
+
         // Check if time_out was just added (transaction completed)
         $wasCompleted = $transaction->time_out;
-        
+
         $transaction->update([
             'doc_date' => $request->doc_date,
             'ref_no' => $request->ref_no,
             'hospital_id' => $request->hospital_id,
+            'route_parent_zone_id' => $request->route_parent_zone_id,
             'factory_id' => $request->factory_id,
             'driver_id' => $request->driver_id,
             'worker_id1' => $request->worker_id1,
@@ -399,11 +401,14 @@ class TransactionController extends Controller
     {
         $request->validate([
             'doc_date' => 'required|date',
+            'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',
             'hospital_id' => 'required|exists:tb_hospital,id',
             'factory_id' => 'required|exists:tb_factory,id',
             'driver_id' => 'required|exists:tb_user,id',
             'waste_type_id' => 'required|exists:tb_waste_type,id',
             'tankcar' => 'required|in:N,Y,X',
+            'time_in' => 'required|date_format:H:i',
+            'time_out' => 'nullable|date_format:H:i',
             'qty' => 'nullable|integer|min:0',
             'note' => 'nullable|string|max:255',
             'plan_id' => 'nullable|integer',
@@ -412,10 +417,14 @@ class TransactionController extends Controller
             'tn_contract_id' => 'nullable|integer',
         ]);
 
+        $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
+        $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
+
         $transaction->update([
             'doc_date' => $request->doc_date,
             'ref_no' => $request->ref_no,
             'hospital_id' => $request->hospital_id,
+            'route_parent_zone_id' => $request->route_parent_zone_id,
             'factory_id' => $request->factory_id,
             'driver_id' => $request->driver_id,
             'worker_id1' => $request->worker_id1,
@@ -607,5 +616,81 @@ class TransactionController extends Controller
             'data' => $data,
             'message' => $msg,
         ], 200);
+    }
+
+    /**
+     * @return array{hospitals: \Illuminate\Support\Collection, parentZoneRoutes: \Illuminate\Support\Collection, scheduleTemplates: array, planTemplates: array}
+     */
+    private function transactionsFormLookups(): array
+    {
+        $hospitals = Hospital::active()
+            ->select('id', 'hospital_name', 'time_in', 'time_out', 'collection_schedule_note', 'parent_zone_id')
+            ->with(['parentZone:id,parent_id,parent_zone_name'])
+            ->orderBy('hospital_name', 'asc')
+            ->get()
+            ->map(function (Hospital $hospital) {
+                return [
+                    'id' => $hospital->id,
+                    'hospital_name' => $hospital->hospital_name,
+                    'time_in' => $hospital->time_in,
+                    'time_out' => $hospital->time_out,
+                    'collection_schedule_note' => $hospital->collection_schedule_note,
+                    'parent_zone_id' => $hospital->parent_zone_id,
+                ];
+            });
+
+        $parentZoneRoutes = ParentZone::query()
+            ->active()
+            ->routes()
+            ->with(['parentZone:id,parent_zone_name'])
+            ->orderBy('parent_id')
+            ->orderBy('parent_zone_code')
+            ->orderBy('parent_zone_name', 'asc')
+            ->get()
+            ->map(function (ParentZone $z) {
+                return [
+                    'id' => $z->id,
+                    'label' => $z->display_label,
+                    'region_name' => $z->parentZone->parent_zone_name ?? '—',
+                    'parent_id' => $z->parent_id,
+                ];
+            });
+
+        return [
+            'hospitals' => $hospitals,
+            'parentZoneRoutes' => $parentZoneRoutes,
+            'scheduleTemplates' => TransactionEntryTemplate::scheduleRowsForForm(),
+            'planTemplates' => TransactionEntryTemplate::planRowsForForm(),
+        ];
+    }
+
+    private function assertRouteIsWorkLine(int $routeParentZoneId): void
+    {
+        $zone = ParentZone::query()->active()->find($routeParentZoneId);
+        if (! $zone || $zone->parent_id === null) {
+            throw ValidationException::withMessages([
+                'route_parent_zone_id' => 'กรุณาเลือกสายงาน (ระดับสายภายใต้ภูมิภาค) ไม่ใช่เฉพาะภูมิภาค',
+            ]);
+        }
+    }
+
+    private function assertHospitalMatchesRoute(int $routeParentZoneId, int $hospitalId): void
+    {
+        $route = ParentZone::query()->active()->find($routeParentZoneId);
+        if (! $route) {
+            return;
+        }
+        $regionId = (int) $route->parent_id;
+        $hospital = Hospital::query()->active()->find($hospitalId);
+        if (! $hospital) {
+            return;
+        }
+        $hid = (int) $hospital->parent_zone_id;
+        $ok = $hid === (int) $route->id || ($regionId > 0 && $hid === $regionId);
+        if (! $ok) {
+            throw ValidationException::withMessages([
+                'hospital_id' => 'โรงพยาบาลที่เลือกไม่อยู่ในสายงานหรือภูมิภาคของสายนี้',
+            ]);
+        }
     }
 }

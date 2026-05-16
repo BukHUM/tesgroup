@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Hospital;
 use App\Models\ParentZone;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -18,6 +19,8 @@ class HospitalController extends Controller
      */
     public function index(Request $request)
     {
+        $newHospitalThreshold = now()->subMonth();
+
         $query = Hospital::with(['parentZone.parentZone']);
 
         // Search functionality
@@ -40,7 +43,7 @@ class HospitalController extends Controller
                 $query->where('inactive', 1);
             } elseif ($request->status === 'new') {
                 $query->where('inactive', 0)
-                    ->where('created_at', '>=', now()->subMonth());
+                    ->where('created_at', '>=', $newHospitalThreshold);
             }
         } else {
             // Default: show only active hospitals
@@ -63,15 +66,41 @@ class HospitalController extends Controller
             $query->where('hospital_type', $request->type);
         }
 
-        $hospitals = $query->orderBy('hospital_name', 'asc')->paginate(10);
+        $statsRow = Hospital::query()
+            ->selectRaw('
+                COUNT(*) as total,
+                SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as suspended,
+                SUM(CASE WHEN inactive = 0 AND created_at >= ? THEN 1 ELSE 0 END) as new_count
+            ', [$newHospitalThreshold])
+            ->first();
 
-        // Calculate stats
         $stats = [
-            'total' => Hospital::count(),
-            'active' => Hospital::where('inactive', 0)->count(),
-            'new' => Hospital::where('inactive', 0)->where('created_at', '>=', now()->subMonth())->count(),
-            'suspended' => Hospital::where('inactive', 1)->count(),
+            'total' => (int) ($statsRow->total ?? 0),
+            'active' => (int) ($statsRow->active ?? 0),
+            'new' => (int) ($statsRow->new_count ?? 0),
+            'suspended' => (int) ($statsRow->suspended ?? 0),
         ];
+
+        $perPage = 10;
+        $currentPage = max(1, (int) $request->input('page', 1));
+
+        $listTotal = $this->hospitalIndexPaginatorTotalFromStats($request, $stats);
+        if ($listTotal !== null) {
+            $items = $query->clone()
+                ->orderBy('hospital_name', 'asc')
+                ->forPage($currentPage, $perPage)
+                ->get();
+            $hospitals = new LengthAwarePaginator(
+                $items,
+                $listTotal,
+                $perPage,
+                $currentPage,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $hospitals = $query->orderBy('hospital_name', 'asc')->paginate($perPage);
+        }
 
         $parentZones = $this->orderedActiveRegions();
 
@@ -83,6 +112,34 @@ class HospitalController extends Controller
             ->pluck('hospital_type');
 
         return view('hospitals.index', compact('hospitals', 'stats', 'parentZones', 'hospitalTypes'));
+    }
+
+    /**
+     * When the index has no search/zone/type filters, row counts match dashboard stats buckets.
+     *
+     * @param  array{total: int, active: int, new: int, suspended: int}  $stats
+     */
+    private function hospitalIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
+    {
+        if ($request->filled('search') || $request->filled('zone') || $request->filled('type')) {
+            return null;
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                return $stats['active'];
+            }
+            if ($request->status === 'suspended') {
+                return $stats['suspended'];
+            }
+            if ($request->status === 'new') {
+                return $stats['new'];
+            }
+
+            return $stats['total'];
+        }
+
+        return $stats['active'];
     }
 
     /**

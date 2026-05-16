@@ -7,6 +7,7 @@ use App\Models\Factory;
 use App\Models\ParentZone;
 use App\Support\TransactionTables;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -57,19 +58,38 @@ class CarController extends Controller
             });
         }
 
-        // Optimize query - only load essential data first with better pagination
-        $cars = $query->select('id', 'car_no', 'brand', 'model', 'note', 'qrcode', 'mile_number', 'inactive', 'gen_lot')
+        $query->select('id', 'car_no', 'brand', 'model', 'note', 'qrcode', 'mile_number', 'inactive', 'gen_lot')
             ->with(['parentZones' => function ($q) {
                 $q->select('tb_parent_zone.id', 'tb_parent_zone.parent_zone_name', 'tb_parent_zone.parent_zone_code', 'tb_parent_zone.parent_id')
                     ->orderBy('tb_parent_zone.parent_zone_name');
-            }])
-            ->orderBy('car_no')
-            ->paginate(15, ['*'], 'page', $request->get('page', 1));
+            }]);
+
+        $perPage = 15;
+        $currentPage = max(1, (int) $request->input('page', 1));
+
+        $stats = cache()->remember('vehicles_stats', 300, fn () => $this->vehicleStatsAggregate());
+
+        $listTotal = $this->vehicleIndexPaginatorTotalFromStats($request, $stats);
+        if ($listTotal !== null) {
+            $items = $query->clone()
+                ->orderBy('car_no')
+                ->forPage($currentPage, $perPage)
+                ->get();
+            $cars = new LengthAwarePaginator(
+                $items,
+                $listTotal,
+                $perPage,
+                $currentPage,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $cars = $query->orderBy('car_no')->paginate($perPage, ['*'], 'page', $currentPage)->withQueryString();
+        }
 
         // Load checkout data separately for better performance - Only if needed
         $carIds = $cars->pluck('id');
         $checkoutData = collect();
-        $factories = collect();
+        $checkoutFactories = collect();
 
         // Only load checkout data if we have cars and need to show factory info
         if ($carIds->isNotEmpty()) {
@@ -89,7 +109,7 @@ class CarController extends Controller
             // Load factory data only if we have checkout data
             $factoryIds = $checkoutData->pluck('factory_id')->filter()->unique();
             if ($factoryIds->isNotEmpty()) {
-                $factories = DB::table('tb_factory')
+                $checkoutFactories = DB::table('tb_factory')
                     ->select('id', 'shot_name', 'address')
                     ->whereIn('id', $factoryIds)
                     ->get()
@@ -97,28 +117,21 @@ class CarController extends Controller
             }
         }
 
-        // Attach checkout data to cars
-        $cars->getCollection()->transform(function ($car) use ($checkoutData, $factories) {
+        // Avoid lazy-loading lastCheckoutTransaction() (same name as relation) — set precomputed relation
+        foreach ($cars as $car) {
             $latestTransaction = $checkoutData->get($car->id);
-            if ($latestTransaction) {
-                $car->lastCheckoutTransaction = (object) [
-                    'factory' => $factories->get($latestTransaction->factory_id),
+            if ($latestTransaction && $checkoutFactories->has($latestTransaction->factory_id)) {
+                $car->setRelation('lastCheckoutTransaction', (object) [
+                    'factory' => $checkoutFactories->get($latestTransaction->factory_id),
                     'time_out' => $latestTransaction->time_out,
-                ];
+                ]);
+            } else {
+                $car->setRelation('lastCheckoutTransaction', (object) [
+                    'factory' => null,
+                    'time_out' => null,
+                ]);
             }
-
-            return $car;
-        });
-
-        // Cache stats calculation to improve performance
-        $stats = cache()->remember('vehicles_stats', 300, function () { // Cache for 5 minutes
-            return [
-                'total' => Car::count(),
-                'active' => Car::active()->count(),
-                'inactive' => Car::inactive()->count(),
-                'maintenance' => Car::maintenance()->count(),
-            ];
-        });
+        }
 
         // Cache factory list for dropdown
         $factories = cache()->remember('factories_list', 600, function () { // Cache for 10 minutes
@@ -140,6 +153,54 @@ class CarController extends Controller
         }
 
         return view('vehicles.index', compact('cars', 'stats', 'factories'));
+    }
+
+    /**
+     * @return array{total: int, active: int, inactive: int, maintenance: int}
+     */
+    private function vehicleStatsAggregate(): array
+    {
+        $row = Car::query()
+            ->selectRaw('
+                COUNT(*) as total,
+                SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as inactive,
+                SUM(CASE WHEN inactive = 2 THEN 1 ELSE 0 END) as maintenance
+            ')
+            ->first();
+
+        return [
+            'total' => (int) ($row->total ?? 0),
+            'active' => (int) ($row->active ?? 0),
+            'inactive' => (int) ($row->inactive ?? 0),
+            'maintenance' => (int) ($row->maintenance ?? 0),
+        ];
+    }
+
+    /**
+     * @param  array{total: int, active: int, inactive: int, maintenance: int}  $stats
+     */
+    private function vehicleIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
+    {
+        if ($request->filled('search') || $request->filled('factory')) {
+            return null;
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                return $stats['active'];
+            }
+            if ($request->status === 'inactive') {
+                return $stats['inactive'];
+            }
+            if ($request->status === 'maintenance') {
+                return $stats['maintenance'];
+            }
+
+            return $stats['total'];
+        }
+
+        return $stats['total'];
     }
 
     /**

@@ -111,14 +111,29 @@ class ParentZone extends Model
 
     /**
      * ชื่อแสดงผลแบบมี prefix ภาค
+     * ถ้าชื่อสายขึ้นต้นด้วยชื่อภาคอยู่แล้ว (ข้อมูล master ซ้ำ) จะไม่ต่อเป็น "ภาคเหนือ → ภาคเหนือ — …"
      */
     public function getDisplayLabelAttribute(): string
     {
         if ($this->isRoute() && $this->relationLoaded('parentZone') && $this->parentZone) {
-            return $this->parentZone->parent_zone_name.' → '.$this->parent_zone_name;
+            $region = trim((string) $this->parentZone->parent_zone_name);
+            $route = trim((string) $this->parent_zone_name);
+
+            if ($region !== '' && $route !== '' && str_starts_with($route, $region)) {
+                $suffix = substr($route, strlen($region));
+                $suffix = preg_replace('/^[\s\-–—→]+/u', '', (string) $suffix);
+                $suffix = trim($suffix);
+                if ($suffix !== '') {
+                    return $region.' → '.$suffix;
+                }
+
+                return $region;
+            }
+
+            return $region !== '' ? $region.' → '.$route : $route;
         }
 
-        return $this->parent_zone_name;
+        return (string) $this->parent_zone_name;
     }
 
     /**

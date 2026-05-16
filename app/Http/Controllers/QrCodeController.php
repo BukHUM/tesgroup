@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Car;
-use App\Models\TankQrcode;
+use App\Models\Inverter;
 use App\Models\Printer;
 use App\Models\Scale;
-use App\Models\Inverter;
-use Illuminate\Support\Facades\DB;
+use App\Models\TankQrcode;
+use Illuminate\Http\Request;
 
 class QrCodeController extends Controller
 {
@@ -17,15 +16,7 @@ class QrCodeController extends Controller
      */
     public function index()
     {
-        // Calculate stats from actual data
-        $stats = [
-            'total' => $this->getTotalQRCodes(),
-            'vehicles' => Car::whereNotNull('qrcode')->where('qrcode', '!=', '')->count(),
-            'tanks' => TankQrcode::where('inactive', 0)->count(),
-            'printers' => Printer::whereNotNull('qr_code')->where('qr_code', '!=', '')->count(),
-            'scales' => Scale::whereNotNull('qr_code')->where('qr_code', '!=', '')->count(),
-            'inverters' => Inverter::whereNotNull('qr_code')->where('qr_code', '!=', '')->count(),
-        ];
+        $stats = $this->qrCodeStats();
 
         // Get actual QR code data
         $qrCodes = $this->getAllQRCodes();
@@ -34,17 +25,24 @@ class QrCodeController extends Controller
     }
 
     /**
-     * Get total QR codes count
+     * @return array{total: int, vehicles: int, tanks: int, printers: int, scales: int, inverters: int}
      */
-    private function getTotalQRCodes()
+    private function qrCodeStats(): array
     {
-        $vehicleCount = Car::whereNotNull('qrcode')->where('qrcode', '!=', '')->count();
-        $tankCount = TankQrcode::where('inactive', 0)->count();
-        $printerCount = Printer::whereNotNull('qr_code')->where('qr_code', '!=', '')->count();
-        $scaleCount = Scale::whereNotNull('qr_code')->where('qr_code', '!=', '')->count();
-        $inverterCount = Inverter::whereNotNull('qr_code')->where('qr_code', '!=', '')->count();
+        $vehicles = Car::whereNotNull('qrcode')->where('qrcode', '!=', '')->count();
+        $tanks = TankQrcode::where('inactive', 0)->count();
+        $printers = Printer::whereNotNull('qr_code')->where('qr_code', '!=', '')->count();
+        $scales = Scale::whereNotNull('qr_code')->where('qr_code', '!=', '')->count();
+        $inverters = Inverter::whereNotNull('qr_code')->where('qr_code', '!=', '')->count();
 
-        return $vehicleCount + $tankCount + $printerCount + $scaleCount + $inverterCount;
+        return [
+            'vehicles' => $vehicles,
+            'tanks' => $tanks,
+            'printers' => $printers,
+            'scales' => $scales,
+            'inverters' => $inverters,
+            'total' => $vehicles + $tanks + $printers + $scales + $inverters,
+        ];
     }
 
     /**

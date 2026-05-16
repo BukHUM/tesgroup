@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\WasteType;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class WasteTypeController extends Controller
 {
@@ -13,7 +13,9 @@ class WasteTypeController extends Controller
      */
     public function index(Request $request)
     {
-        $query = WasteType::query();
+        $newThreshold = now()->subMonth();
+
+        $query = WasteType::query()->with('updater');
 
         // Search functionality
         if ($request->filled('search')) {
@@ -36,16 +38,68 @@ class WasteTypeController extends Controller
             // No filter applied
         }
 
-        $wasteTypes = $query->orderBy('waste_name', 'asc')->paginate(10);
+        $statsRow = WasteType::query()
+            ->selectRaw('
+                COUNT(*) as total,
+                SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as inactive,
+                SUM(CASE WHEN inactive = 0 AND created_at >= ? THEN 1 ELSE 0 END) as new_count
+            ', [$newThreshold])
+            ->first();
 
-        // Calculate stats
         $stats = [
-            'total' => WasteType::count(),
-            'active' => WasteType::where('inactive', 0)->count(),
-            'inactive' => WasteType::where('inactive', 1)->count(),
+            'total' => (int) ($statsRow->total ?? 0),
+            'active' => (int) ($statsRow->active ?? 0),
+            'inactive' => (int) ($statsRow->inactive ?? 0),
+            'new' => (int) ($statsRow->new_count ?? 0),
         ];
 
+        $perPage = 10;
+        $currentPage = max(1, (int) $request->input('page', 1));
+
+        $listTotal = $this->wasteTypeIndexPaginatorTotalFromStats($request, $stats);
+        if ($listTotal !== null) {
+            $items = $query->clone()
+                ->orderBy('waste_name', 'asc')
+                ->forPage($currentPage, $perPage)
+                ->get();
+            $wasteTypes = new LengthAwarePaginator(
+                $items,
+                $listTotal,
+                $perPage,
+                $currentPage,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $wasteTypes = $query->orderBy('waste_name', 'asc')->paginate($perPage);
+        }
+
         return view('waste-types.index', compact('wasteTypes', 'stats'));
+    }
+
+    /**
+     * When the index has no search filter, row counts match global stats buckets.
+     *
+     * @param  array{total: int, active: int, inactive: int, new: int}  $stats
+     */
+    private function wasteTypeIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
+    {
+        if ($request->filled('search')) {
+            return null;
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                return $stats['active'];
+            }
+            if ($request->status === 'inactive') {
+                return $stats['inactive'];
+            }
+
+            return $stats['total'];
+        }
+
+        return $stats['total'];
     }
 
     /**

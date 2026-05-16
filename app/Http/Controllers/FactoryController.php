@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Factory;
 use App\Models\ParentZone;
+use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class FactoryController extends Controller
 {
@@ -46,20 +47,71 @@ class FactoryController extends Controller
             $query->where('parent_zone_id', $request->zone);
         }
 
-        $factories = $query->orderBy('shot_name', 'asc')->paginate(10);
+        $statsRow = Factory::query()
+            ->selectRaw('
+                COUNT(*) as total,
+                SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as stopped
+            ')
+            ->first();
+
+        $activeCount = (int) ($statsRow->active ?? 0);
+        $stats = [
+            'total' => (int) ($statsRow->total ?? 0),
+            'active' => $activeCount,
+            'operating' => $activeCount,
+            'stopped' => (int) ($statsRow->stopped ?? 0),
+        ];
+
+        $perPage = 10;
+        $currentPage = max(1, (int) $request->input('page', 1));
+
+        $listTotal = $this->factoryIndexPaginatorTotalFromStats($request, $stats);
+        if ($listTotal !== null) {
+            $items = $query->clone()
+                ->orderBy('shot_name', 'asc')
+                ->forPage($currentPage, $perPage)
+                ->get();
+            $factories = new LengthAwarePaginator(
+                $items,
+                $listTotal,
+                $perPage,
+                $currentPage,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+        } else {
+            $factories = $query->orderBy('shot_name', 'asc')->paginate($perPage);
+        }
 
         // Get parent zones for filter dropdown
         $parentZones = ParentZone::where('inactive', 0)->orderBy('parent_zone_name', 'asc')->get();
 
-        // Calculate stats
-        $stats = [
-            'total' => Factory::count(),
-            'active' => Factory::where('inactive', 0)->count(),
-            'operating' => Factory::where('inactive', 0)->count(), // You can add more specific logic
-            'stopped' => Factory::where('inactive', 1)->count(),
-        ];
-
         return view('factories.index', compact('factories', 'stats', 'parentZones'));
+    }
+
+    /**
+     * When the index has no search/zone filters, row counts match global stats buckets.
+     *
+     * @param  array{total: int, active: int, operating: int, stopped: int}  $stats
+     */
+    private function factoryIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
+    {
+        if ($request->filled('search') || $request->filled('zone')) {
+            return null;
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active' || $request->status === 'operating') {
+                return $stats['active'];
+            }
+            if ($request->status === 'stopped') {
+                return $stats['stopped'];
+            }
+
+            return $stats['total'];
+        }
+
+        return $stats['total'];
     }
 
     /**
