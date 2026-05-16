@@ -519,24 +519,24 @@ class BackupService
         return $returnCode === 0 && is_file($outputFile) && filesize($outputFile) > 0;
     }
 
+    private function canUseMysqldump(): bool
+    {
+        return $this->findMysqldump() !== null;
+    }
+
     private function findMysqldump(): ?string
     {
-        $candidates = [
-            'mysqldump',
-            'C:\\xampp\\mysql\\bin\\mysqldump.exe',
-            '/usr/bin/mysqldump',
-            '/usr/local/bin/mysqldump',
-        ];
+        $custom = config('backup.mysqldump_path') ?? env('BACKUP_MYSQLDUMP_PATH');
+        if (is_string($custom) && $custom !== '' && $this->safeIsFile($custom)) {
+            return $custom;
+        }
 
-        foreach ($candidates as $bin) {
-            if ($bin === 'mysqldump') {
-                if ($this->commandExists('mysqldump')) {
-                    return 'mysqldump';
-                }
+        if ($this->commandExists('mysqldump')) {
+            return 'mysqldump';
+        }
 
-                continue;
-            }
-            if (is_file($bin)) {
+        foreach (['/usr/bin/mysqldump', '/usr/local/bin/mysqldump', 'C:\\xampp\\mysql\\bin\\mysqldump.exe'] as $bin) {
+            if ($this->safeIsFile($bin)) {
                 return $bin;
             }
         }
@@ -546,17 +546,63 @@ class BackupService
 
     private function commandExists(string $command): bool
     {
-        $check = PHP_OS_FAMILY === 'Windows'
-            ? 'where '.escapeshellarg($command).' 2>nul'
-            : 'command -v '.escapeshellarg($command).' 2>/dev/null';
-
         if (! function_exists('exec') || ! is_callable('exec')) {
             return false;
         }
 
+        $check = PHP_OS_FAMILY === 'Windows'
+            ? 'where '.escapeshellarg($command).' 2>nul'
+            : 'command -v '.escapeshellarg($command).' 2>/dev/null';
+
         exec($check, $output, $code);
 
         return $code === 0 && $output !== [];
+    }
+
+    /**
+     * Avoid open_basedir warnings when probing paths outside the web root (e.g. /usr/bin).
+     */
+    private function safeIsFile(string $path): bool
+    {
+        if ($path === '' || str_contains($path, "\0")) {
+            return false;
+        }
+
+        if (! $this->pathAllowedByOpenBasedir($path)) {
+            return false;
+        }
+
+        set_error_handler(static fn () => true, E_WARNING);
+        try {
+            return is_file($path);
+        } catch (\Throwable) {
+            return false;
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    private function pathAllowedByOpenBasedir(string $path): bool
+    {
+        $basedir = (string) ini_get('open_basedir');
+        if ($basedir === '') {
+            return true;
+        }
+
+        $normalized = str_replace('\\', '/', $path);
+        $separator = PHP_OS_FAMILY === 'Windows' ? ';' : ':';
+
+        foreach (explode($separator, $basedir) as $root) {
+            $root = rtrim(str_replace('\\', '/', $root), '/');
+            if ($root === '') {
+                continue;
+            }
+            if ($normalized === $root || str_starts_with($normalized, $root.'/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function dumpWithPhp(string $outputFile): bool
@@ -709,7 +755,7 @@ class BackupService
         ];
 
         if ($this->typeNeedsDatabase($type)) {
-            if ($this->findMysqldump() !== null) {
+            if ($this->canUseMysqldump()) {
                 $steps[] = ['id' => 'dump_database', 'label' => 'ส่งออกฐานข้อมูล (mysqldump)'];
             } else {
                 foreach ($this->listTableNames() as $tableName) {
@@ -779,7 +825,7 @@ class BackupService
         $zip->addFromString('README.txt', 'TES Group backup in progress...');
         $zip->close();
 
-        if ($this->typeNeedsDatabase($job['type']) && $this->findMysqldump() === null) {
+        if ($this->typeNeedsDatabase($job['type']) && ! $this->canUseMysqldump()) {
             $temp = tempnam(sys_get_temp_dir(), 'tes_db_');
             if ($temp === false) {
                 throw new \RuntimeException('สร้างไฟล์ชั่วคราวไม่ได้');
