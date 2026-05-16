@@ -1118,10 +1118,19 @@ class BackupService
             return $cache[$tableName];
         }
 
-        $escaped = str_replace('`', '``', $tableName);
-        $primary = DB::select("SHOW KEYS FROM `{$escaped}` WHERE Key_name = 'PRIMARY' LIMIT 1");
-        if ($primary !== [] && isset($primary[0]->Column_name)) {
-            return $cache[$tableName] = (string) $primary[0]->Column_name;
+        $database = config('database.connections.mysql.database');
+        $primary = DB::selectOne(
+            'SELECT COLUMN_NAME AS Column_name
+             FROM information_schema.KEY_COLUMN_USAGE
+             WHERE TABLE_SCHEMA = ?
+               AND TABLE_NAME = ?
+               AND CONSTRAINT_NAME = ?
+             ORDER BY ORDINAL_POSITION
+             LIMIT 1',
+            [$database, $tableName, 'PRIMARY']
+        );
+        if ($primary !== null && isset($primary->Column_name)) {
+            return $cache[$tableName] = (string) $primary->Column_name;
         }
 
         foreach (['id', 'ID'] as $candidate) {
