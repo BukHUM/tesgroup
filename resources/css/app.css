@@ -599,27 +599,49 @@ html.dark nav a:hover:not(.bg-primary-600) {
 /* =============================================================================
    DARK MODE — comprehensive (class on <html> via theme.js)
    ============================================================================= */
+
+/* Smooth transition when toggling theme (class added briefly by theme.js) */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+    transition:
+        background-color 0.25s ease,
+        color 0.15s ease,
+        border-color 0.25s ease,
+        box-shadow 0.25s ease !important;
+}
+
 html.dark {
     color-scheme: dark;
 
-    --dm-bg: #121212;
-    --dm-surface: #1e1e1e;
-    --dm-surface-2: #262626;
-    --dm-surface-3: #333333;
-    --dm-border: #424242;
-    --dm-border-light: #616161;
-    --dm-text: #f5f5f5;
-    --dm-text-secondary: #e0e0e0;
-    --dm-text-muted: #bdbdbd;
-    --dm-text-subtle: #9e9e9e;
-    --dm-accent-blue: #64b5f6;
-    --dm-accent-green: #9ccc65;
-    --dm-accent-red: #ef5350;
-    --dm-accent-amber: #ffb74d;
-    --dm-accent-purple: #b39ddb;
-    --dm-accent-teal: #4db6ac;
-    --dm-accent-indigo: #7986cb;
-    --dm-accent-rose: #f48fb1;
+    /* Backgrounds — clear 4-level hierarchy */
+    --dm-bg: #111111;
+    --dm-surface: #1a1a1a;
+    --dm-surface-2: #242424;
+    --dm-surface-3: #2e2e2e;
+
+    /* Borders */
+    --dm-border: #383838;
+    --dm-border-light: #4a4a4a;
+
+    /* Text — distinct hierarchy so readers can scan easily */
+    --dm-text: #ececec;
+    --dm-text-secondary: #c8c8c8;
+    --dm-text-muted: #969696;
+    --dm-text-subtle: #636363;
+
+    /* Accents */
+    --dm-accent-blue: #60b4f8;
+    --dm-accent-green: #86c95a;
+    --dm-accent-red: #f06a66;
+    --dm-accent-amber: #ffc24d;
+    --dm-accent-purple: #b89ddb;
+    --dm-accent-teal: #4dbfac;
+    --dm-accent-indigo: #7c8fd1;
+    --dm-accent-rose: #f496b6;
+
+    scrollbar-color: var(--dm-border-light) var(--dm-bg);
 }
 
 html.dark body,
@@ -1011,4 +1033,125 @@ html.dark code {
 
 html.dark .ring-white {
     --tw-ring-color: var(--dm-surface-3) !important;
+}
+
+/* --- Page & app shell background --- */
+html.dark .tes-app {
+    background-color: var(--dm-bg) !important;
+}
+
+/* --- Header search input --- */
+html.dark .tes-header-search {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-light) !important;
+    color: var(--dm-text) !important;
+}
+
+html.dark .tes-header-search-wrap > i {
+    color: var(--dm-text-subtle) !important;
+}
+
+/* --- Header action buttons --- */
+html.dark .tes-header-btn {
+    color: var(--dm-text-muted) !important;
+}
+
+html.dark .tes-header-btn:hover {
+    background-color: var(--dm-surface-2) !important;
+    color: var(--dm-text) !important;
+}
+
+/* --- Brand divider line --- */
+html.dark .tes-brand-divider {
+    background-color: var(--dm-border) !important;
+}
+
+/* --- Card border (tes-card uses inline var not Tailwind class) --- */
+html.dark .tes-card {
+    border-color: var(--dm-border) !important;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45), 0 4px 16px rgb(0 0 0 / 0.3) !important;
+}
+
+/* --- Login page --- */
+html.dark .login-bg-tes {
+    background-color: var(--dm-bg) !important;
+}
+
+html.dark .login-card-tes {
+    background-color: var(--dm-surface) !important;
+    border-color: var(--dm-border) !important;
+}
+
+html.dark .input-field-tes {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border-light) !important;
+    color: var(--dm-text) !important;
+}
+
+html.dark .input-field-tes::placeholder {
+    color: var(--dm-text-subtle) !important;
+}
+
+/* --- Pagination (Laravel default) --- */
+html.dark nav[role="navigation"] span,
+html.dark nav[role="navigation"] a,
+html.dark .pagination > li > a,
+html.dark .pagination > li > span {
+    background-color: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text-secondary) !important;
+}
+
+html.dark nav[role="navigation"] a:hover,
+html.dark .pagination > li > a:hover {
+    background-color: var(--dm-surface-3) !important;
+    color: var(--dm-text) !important;
+}
+
+html.dark nav[role="navigation"] [aria-current="page"] > span,
+html.dark .pagination > .active > a,
+html.dark .pagination > .active > span {
+    background-color: var(--brand-blue) !important;
+    border-color: var(--brand-blue) !important;
+    color: #fff !important;
+}
+
+/* --- Focus rings --- */
+html.dark *:focus-visible {
+    outline-color: var(--dm-accent-blue) !important;
+}
+
+/* --- Scrollbar (WebKit) --- */
+html.dark ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+html.dark ::-webkit-scrollbar-track {
+    background: var(--dm-bg);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+    background: var(--dm-border-light);
+    border-radius: 4px;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+    background: var(--dm-text-subtle);
+}
+
+/* --- Select option (best-effort browser override) --- */
+html.dark option {
+    background-color: var(--dm-surface-2);
+    color: var(--dm-text);
+}
+
+/* --- Tooltip on collapsed sidebar (sync with dark surface) --- */
+html.dark .sidebar-collapsed .nav-item-collapsed::after {
+    background-color: var(--dm-surface-3);
+    box-shadow: 0 4px 8px rgb(0 0 0 / 0.5);
+}
+
+html.dark .sidebar-collapsed .nav-item-collapsed::before {
+    border-right-color: var(--dm-surface-3);
 }

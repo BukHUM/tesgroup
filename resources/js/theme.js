@@ -7,6 +7,7 @@ export function initTheme() {
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
     function apply(mode) {
+        root.classList.add('theme-transitioning');
         if (mode === 'dark') {
             root.classList.add('dark');
         } else {
@@ -15,6 +16,7 @@ export function initTheme() {
         localStorage.setItem('tes-theme', mode);
         updateToggleButtons(mode);
         window.dispatchEvent(new CustomEvent('tes-theme-change', { detail: { mode } }));
+        setTimeout(() => root.classList.remove('theme-transitioning'), 350);
     }
 
     function updateToggleButtons(mode) {
