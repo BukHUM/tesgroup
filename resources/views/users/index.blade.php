@@ -80,6 +80,7 @@
     <!-- Search and Filter -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
         <form method="GET" action="{{ route('users.index') }}">
+            <input type="hidden" name="per_page" value="{{ request('per_page', 20) }}">
             <div class="flex flex-col xl:flex-row gap-4 items-end">
                 <!-- Search Input -->
                 <div class="flex-1 w-full">
@@ -162,14 +163,32 @@
         <div class="p-6 border-b border-gray-200">
             <div class="flex justify-between items-center">
                 <h3 class="text-lg font-semibold text-gray-900">รายการผู้ใช้ทั้งหมด</h3>
-                <div class="flex space-x-2">
-                    <button class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <form method="GET" action="{{ route('users.index') }}" class="inline-flex items-center gap-2">
+                        @if(request()->filled('search'))
+                            <input type="hidden" name="search" value="{{ request('search') }}">
+                        @endif
+                        @if(request()->filled('status'))
+                            <input type="hidden" name="status" value="{{ request('status') }}">
+                        @endif
+                        @if(request()->filled('department'))
+                            <input type="hidden" name="department" value="{{ request('department') }}">
+                        @endif
+                        <span class="text-sm text-gray-600 whitespace-nowrap">แสดง</span>
+                        <select name="per_page"
+                                onchange="this.form.submit()"
+                                class="px-2 py-1 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white">
+                            @foreach([20, 40, 100] as $size)
+                                <option value="{{ $size }}" {{ (int) request('per_page', 20) === $size ? 'selected' : '' }}>
+                                    {{ $size }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <span class="text-sm text-gray-600 whitespace-nowrap">รายการ</span>
+                    </form>
+                    <button type="button" class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">
                         <i class="fas fa-download mr-1"></i>
                         ส่งออก
-                    </button>
-                    <button class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">
-                        <i class="fas fa-filter mr-1"></i>
-                        กรอง
                     </button>
                 </div>
             </div>

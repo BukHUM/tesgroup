@@ -55,7 +55,12 @@ class UserController extends Controller
             });
         }
 
-        $users = $query->orderBy('uname', 'asc')->paginate(15);
+        $perPage = (int) $request->input('per_page', 20);
+        if (! in_array($perPage, [20, 40, 100], true)) {
+            $perPage = 20;
+        }
+
+        $users = $query->orderBy('uname', 'asc')->paginate($perPage)->withQueryString();
 
         $sameUnameCounts = $this->sameUnameCountsForUsers(collect($users->items()));
 

@@ -16,6 +16,10 @@ class LoginController extends Controller
      */
     public function showLoginForm()
     {
+        if (Auth::check()) {
+            return redirect()->intended(Auth::user()->defaultWebHome());
+        }
+
         return view('welcome');
     }
 
@@ -63,13 +67,9 @@ class LoginController extends Controller
             ])->withInput($request->only('email', 'remember'));
         }
 
-        // เข้าสู่ระบบสำเร็จ
         Auth::login($user, $remember);
+        $request->session()->regenerate();
 
-        // บันทึก audit log สำหรับการ login
-        AuditLog::logLogin($user->id, 'เข้าสู่ระบบสำเร็จ');
-
-        // สร้าง session ข้อมูลผู้ใช้เพิ่มเติม
         session([
             'user_id' => $user->id,
             'user_name' => $user->display_name,
@@ -78,15 +78,14 @@ class LoginController extends Controller
             'user_phone' => $user->phone,
             'user_code' => $user->user_code,
             'user_level' => $user->user_level,
-            'user_level_text' => $user->user_level >= 3 ? 'ผู้ดูแลระบบ' : 
-                                ($user->user_level >= 2 ? 'ผู้จัดการ' : 
+            'user_level_text' => $user->user_level >= 3 ? 'ผู้ดูแลระบบ' :
+                                ($user->user_level >= 2 ? 'ผู้จัดการ' :
                                 ($user->user_level >= 1 ? 'เจ้าหน้าที่' : 'ผู้ใช้')),
         ]);
 
-        // Redirect ไปยังหน้าที่ต้องการ
-        $request->session()->regenerate();
+        AuditLog::logLogin($user->id, 'เข้าสู่ระบบสำเร็จ');
 
-        return redirect()->intended($user->defaultWebHome())->with('success', 'เข้าสู่ระบบสำเร็จ');
+        return redirect()->intended($user->defaultWebHome());
     }
 
     /**

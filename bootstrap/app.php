@@ -22,11 +22,6 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
 
-        // Add global CORS middleware
-        $middleware->web(prepend: [
-            \App\Http\Middleware\GlobalCorsMiddleware::class,
-        ]);
-
         // Add performance monitoring middleware to web routes
         $middleware->web(append: [
             \App\Http\Middleware\PerformanceLogging::class,
