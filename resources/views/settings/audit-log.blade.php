@@ -90,6 +90,11 @@
                             <span class="text-amber-700">(ตัดเฉพาะส่วนท้ายของไฟล์)</span>
                         @endif
                     </p>
+                    <button type="button"
+                            onclick="clearApplicationLogFile(@json($applicationLogSelected))"
+                            class="px-3 py-1.5 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors">
+                        <i class="fas fa-eraser mr-1"></i>ล้างไฟล์นี้
+                    </button>
                 </div>
                 <pre class="mt-2 max-h-[32rem] overflow-auto text-xs font-mono whitespace-pre-wrap break-words bg-gray-900 text-gray-100 p-4 rounded-lg border border-gray-700">{{ $applicationLogContent }}</pre>
             @endif
@@ -140,7 +145,16 @@
                         <option value="create" {{ request('action') == 'create' ? 'selected' : '' }}>สร้าง</option>
                         <option value="update" {{ request('action') == 'update' ? 'selected' : '' }}>แก้ไข</option>
                         <option value="delete" {{ request('action') == 'delete' ? 'selected' : '' }}>ลบ</option>
-                        <option value="view" {{ request('action') == 'view' ? 'selected' : '' }}>ดู</option>
+                        <option value="view" {{ request('action') == 'view' ? 'selected' : '' }}>ดูรายละเอียด</option>
+                        <option value="access" {{ request('action') == 'access' ? 'selected' : '' }}>เข้าหน้า</option>
+                        <option value="export" {{ request('action') == 'export' ? 'selected' : '' }}>ส่งออก</option>
+                        <option value="bulk" {{ request('action') == 'bulk' ? 'selected' : '' }}>จัดการกลุ่ม</option>
+                        <option value="login_failed" {{ request('action') == 'login_failed' ? 'selected' : '' }}>เข้าระบบไม่สำเร็จ</option>
+                        <option value="password_change" {{ request('action') == 'password_change' ? 'selected' : '' }}>เปลี่ยนรหัสผ่าน</option>
+                        <option value="backup" {{ request('action') == 'backup' ? 'selected' : '' }}>สำรองข้อมูล</option>
+                        <option value="archive" {{ request('action') == 'archive' ? 'selected' : '' }}>จัดเก็บข้อมูล</option>
+                        <option value="script_run" {{ request('action') == 'script_run' ? 'selected' : '' }}>รันสคริปต์</option>
+                        <option value="clear_cache" {{ request('action') == 'clear_cache' ? 'selected' : '' }}>ล้างแคช</option>
                     </select>
                 </div>
 
@@ -193,10 +207,29 @@
     <!-- Audit Logs Table -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
         <div class="p-6 border-b border-gray-200">
-            <div class="flex justify-between items-center">
-                <h3 class="text-lg font-semibold text-gray-900">ประวัติการใช้งาน</h3>
-                <div class="text-sm text-gray-500">
-                    แสดง {{ $auditLogs->count() }} รายการ
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-900">ประวัติการใช้งาน</h3>
+                    <p class="text-sm text-gray-500 mt-1">
+                        หน้านี้ {{ number_format($auditLogs->total()) }} รายการ
+                        @if($auditLogs->total() !== $auditLogTotal)
+                            (จากทั้งหมด {{ number_format($auditLogTotal) }} รายการในระบบ)
+                        @endif
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button"
+                            onclick="clearAuditLogs('filtered')"
+                            class="px-3 py-2 text-sm rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            @if(!request()->filled('user_id') && !request()->filled('action') && !request()->filled('date_from') && !request()->filled('date_to') || $auditLogs->total() === 0) disabled title="ใช้ตัวกรองด้านบนก่อน หรือไม่มีรายการที่ตรงเงื่อนไข" @endif>
+                        <i class="fas fa-filter mr-1"></i>ล้างตามตัวกรอง
+                    </button>
+                    <button type="button"
+                            onclick="clearAuditLogs('all')"
+                            class="px-3 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            @if($auditLogTotal === 0) disabled @endif>
+                        <i class="fas fa-trash-alt mr-1"></i>ล้างทั้งหมด
+                    </button>
                 </div>
             </div>
         </div>
@@ -259,16 +292,61 @@
                             <span class="px-2 py-1 text-xs font-semibold rounded-full 
                                 @if($log->action == 'login') bg-green-100 text-green-800
                                 @elseif($log->action == 'logout') bg-gray-100 text-gray-800
+                                @elseif($log->action == 'login_failed') bg-red-100 text-red-800
                                 @elseif($log->action == 'create') bg-blue-100 text-blue-800
                                 @elseif($log->action == 'update') bg-yellow-100 text-yellow-800
                                 @elseif($log->action == 'delete') bg-red-100 text-red-800
+                                @elseif($log->action == 'view') bg-indigo-100 text-indigo-800
+                                @elseif($log->action == 'access') bg-slate-100 text-slate-800
+                                @elseif($log->action == 'export') bg-cyan-100 text-cyan-800
+                                @elseif($log->action == 'bulk') bg-orange-100 text-orange-800
+                                @elseif($log->action == 'backup') bg-purple-100 text-purple-800
+                                @elseif($log->action == 'password_change') bg-rose-100 text-rose-800
                                 @else bg-gray-100 text-gray-800 @endif">
-                                {{ ucfirst($log->action) }}
+                                @php
+                                    $actionLabels = [
+                                        'login' => 'เข้าสู่ระบบ',
+                                        'logout' => 'ออกจากระบบ',
+                                        'login_failed' => 'เข้าระบบไม่สำเร็จ',
+                                        'create' => 'สร้าง',
+                                        'update' => 'แก้ไข',
+                                        'delete' => 'ลบ',
+                                        'view' => 'ดูรายละเอียด',
+                                        'access' => 'เข้าหน้า',
+                                        'export' => 'ส่งออก',
+                                        'bulk' => 'จัดการกลุ่ม',
+                                        'password_change' => 'เปลี่ยนรหัสผ่าน',
+                                        'backup' => 'สำรองข้อมูล',
+                                        'archive' => 'จัดเก็บ',
+                                        'script_run' => 'รันสคริปต์',
+                                        'clear_cache' => 'ล้างแคช',
+                                        'toggle_status' => 'สลับสถานะ',
+                                        'request_edit' => 'ขอแก้ไข',
+                                        'approve_edit' => 'อนุมัติแก้ไข',
+                                        'complete_edit' => 'แก้ไขเสร็จ',
+                                        'settings_update' => 'ตั้งค่าระบบ',
+                                        'optimize_clear' => 'ล้างแคช/optimize',
+                                        'clear_logs' => 'ล้าง log',
+                                        'audit_clear' => 'ล้างประวัติ Audit',
+                                        'archive_transactions' => 'จัดเก็บรายการ',
+                                        'document_download' => 'ดาวน์โหลดเอกสาร',
+                                        'export_data' => 'ส่งออกข้อมูลผู้ใช้',
+                                        'clear_data' => 'ล้างข้อมูลตั้งค่า',
+                                        'generate_qr' => 'สร้าง QR',
+                                        'print_qr' => 'พิมพ์ QR',
+                                        'feedback_create' => 'ส่งข้อเสนอแนะ',
+                                        'feedback_update' => 'อัปเดตข้อเสนอแนะ',
+                                        'feedback_attachment_delete' => 'ลบไฟล์แนบ',
+                                        'region_create' => 'สร้างภูมิภาค',
+                                        'route_create' => 'สร้างสายงาน',
+                                    ];
+                                @endphp
+                                {{ $actionLabels[$log->action] ?? $log->action }}
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                             @if($log->model_type && $log->model_id)
-                                <div>{{ $log->model_type }}</div>
+                                <div>{{ class_basename($log->model_type) }}</div>
                                 <div class="text-gray-500">ID: {{ $log->model_id }}</div>
                             @else
                                 <div class="text-gray-500">-</div>
@@ -318,8 +396,112 @@
 @endpush
 
 @push('scripts')
+@php
+    $auditLogFiltersForJs = [
+        'user_id' => request('user_id'),
+        'action' => request('action'),
+        'date_from' => request('date_from'),
+        'date_to' => request('date_to'),
+    ];
+@endphp
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
+const auditLogClearUrl = @json(route('settings.audit-log.clear'));
+const auditLogClearAppUrl = @json(route('settings.audit-log.clear-app-log'));
+const auditLogFilters = @json($auditLogFiltersForJs);
+
+function csrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+}
+
+function humanServerError(payload, resStatus) {
+    if (payload && typeof payload.message === 'string' && payload.message.trim()) {
+        return payload.message;
+    }
+    return 'คำขอล้มเหลว (HTTP ' + resStatus + ')';
+}
+
+async function postAuditAction(url, title, text, body) {
+    const result = await Swal.fire({
+        title,
+        text,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'ล้าง',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#dc2626',
+        showLoaderOnConfirm: true,
+        allowOutsideClick: () => !Swal.isLoading(),
+        preConfirm: async () => {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken(),
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify(body),
+            });
+            const rawText = await res.text();
+            let payload = null;
+            try {
+                payload = rawText ? JSON.parse(rawText) : null;
+            } catch (e) {
+                throw new Error('เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON — ลองรีเฟรชหน้าแล้วทำใหม่');
+            }
+            if (!res.ok || (payload && payload.success === false)) {
+                throw new Error(humanServerError(payload, res.status));
+            }
+            return payload;
+        },
+    });
+
+    if (!result.isConfirmed || !result.value) {
+        return;
+    }
+
+    await Swal.fire({
+        icon: 'success',
+        title: 'สำเร็จ',
+        text: result.value.message || 'ดำเนินการเรียบร้อยแล้ว',
+        confirmButtonText: 'ตกลง',
+    });
+
+    window.location.reload();
+}
+
+function clearAuditLogs(scope) {
+    const filteredCount = {{ (int) $auditLogs->total() }};
+    const totalCount = {{ (int) $auditLogTotal }};
+
+    if (scope === 'filtered') {
+        postAuditAction(
+            auditLogClearUrl,
+            'ล้างตามตัวกรอง',
+            'ลบประวัติที่ตรงกับตัวกรองปัจจุบัน ' + filteredCount.toLocaleString() + ' รายการ (ย้อนกลับไม่ได้)',
+            { scope: 'filtered', ...auditLogFilters }
+        );
+        return;
+    }
+
+    postAuditAction(
+        auditLogClearUrl,
+        'ล้างประวัติทั้งหมด',
+        'ลบประวัติ Audit Log ทั้งหมด ' + totalCount.toLocaleString() + ' รายการ (ย้อนกลับไม่ได้)',
+        { scope: 'all' }
+    );
+}
+
+function clearApplicationLogFile(filename) {
+    postAuditAction(
+        auditLogClearAppUrl,
+        'ล้างไฟล์ log',
+        'ล้างเนื้อหาไฟล์ ' + filename + ' (ไฟล์ยังอยู่แต่เนื้อหาถูกลบ)',
+        { log_file: filename }
+    );
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     // ตั้งค่า Flatpickr สำหรับ date from
     const dateFromInput = document.getElementById('date_from_display');

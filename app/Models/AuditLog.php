@@ -9,6 +9,8 @@ class AuditLog extends Model
 {
     use HasFactory;
 
+    public static bool $recordingEnabled = true;
+
     protected $table = 'tb_audit_logs';
 
     protected $fillable = [
@@ -42,18 +44,36 @@ class AuditLog extends Model
     public static function createLog($action, $model = null, $oldValues = null, $newValues = null, $description = null, $userId = null)
     {
         $request = request();
-        
+
         return self::create([
             'user_id' => $userId ?? auth()->id(),
             'action' => $action,
-            'model_type' => $model ? get_class($model) : null,
-            'model_id' => $model ? $model->id : null,
+            'model_type' => $model ? class_basename($model) : null,
+            'model_id' => $model ? $model->getKey() : null,
             'old_values' => $oldValues,
             'new_values' => $newValues,
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
+            'ip_address' => $request?->ip(),
+            'user_agent' => $request?->userAgent(),
             'description' => $description,
         ]);
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public static function withoutRecording(callable $callback)
+    {
+        $previous = static::$recordingEnabled;
+        static::$recordingEnabled = false;
+
+        try {
+            return $callback();
+        } finally {
+            static::$recordingEnabled = $previous;
+        }
     }
 
     /**
@@ -75,28 +95,31 @@ class AuditLog extends Model
     /**
      * Log model creation.
      */
-    public static function logCreate($model, $description = null)
+    public static function logCreate($model, $description = null, ?array $newValues = null)
     {
-        $description = $description ?? 'Created ' . class_basename($model);
-        return self::createLog('create', $model, null, $model->toArray(), $description);
+        $description = $description ?? 'Created '.class_basename($model);
+
+        return self::createLog('create', $model, null, $newValues, $description);
     }
 
     /**
      * Log model update.
      */
-    public static function logUpdate($model, $oldValues, $description = null)
+    public static function logUpdate($model, $oldValues, $description = null, ?array $newValues = null)
     {
-        $description = $description ?? 'Updated ' . class_basename($model);
-        return self::createLog('update', $model, $oldValues, $model->toArray(), $description);
+        $description = $description ?? 'Updated '.class_basename($model);
+
+        return self::createLog('update', $model, $oldValues, $newValues, $description);
     }
 
     /**
      * Log model deletion.
      */
-    public static function logDelete($model, $description = null)
+    public static function logDelete($model, $description = null, ?array $oldValues = null)
     {
-        $description = $description ?? 'Deleted ' . class_basename($model);
-        return self::createLog('delete', $model, $model->toArray(), null, $description);
+        $description = $description ?? 'Deleted '.class_basename($model);
+
+        return self::createLog('delete', $model, $oldValues, null, $description);
     }
 
     /**
@@ -104,7 +127,16 @@ class AuditLog extends Model
      */
     public static function logView($model, $description = null)
     {
-        $description = $description ?? 'Viewed ' . class_basename($model);
+        $description = $description ?? 'Viewed '.class_basename($model);
+
         return self::createLog('view', $model, null, null, $description);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $meta
+     */
+    public static function logActivity(string $action, ?string $description = null, ?array $meta = null, $model = null, ?int $userId = null)
+    {
+        return self::createLog($action, $model, null, $meta, $description, $userId);
     }
 }

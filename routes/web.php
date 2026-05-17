@@ -224,6 +224,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/settings/backup/{filename}/file', [SettingsController::class, 'backupFilePreview'])->name('settings.backup.file')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
         Route::delete('/settings/backup/{filename}', [SettingsController::class, 'deleteBackup'])->name('settings.backup.delete')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
         Route::get('/settings/audit-log', [SettingsController::class, 'auditLog'])->name('settings.audit-log');
+        Route::post('/settings/audit-log/clear', [SettingsController::class, 'clearAuditLogs'])->name('settings.audit-log.clear');
+        Route::post('/settings/audit-log/clear-app-log', [SettingsController::class, 'clearApplicationLogFile'])->name('settings.audit-log.clear-app-log');
         Route::get('/settings/system-info', [SettingsController::class, 'systemInfo'])->name('settings.system-info');
         Route::get('/settings/scripts', [SettingsScriptController::class, 'index'])->name('settings.scripts.index');
         Route::get('/settings/scripts/{slug}', [SettingsScriptController::class, 'show'])->name('settings.scripts.show');

@@ -518,30 +518,10 @@ class SettingsController extends Controller
      */
     public function auditLog(Request $request)
     {
-        $query = DB::table('tb_audit_logs')
-            ->select('*')
-            ->orderBy('created_at', 'desc');
-
-        // Filter by user
-        if ($request->filled('user_id')) {
-            $query->where('user_id', $request->user_id);
-        }
-
-        // Filter by action
-        if ($request->filled('action')) {
-            $query->where('action', $request->action);
-        }
-
-        // Filter by date range
-        if ($request->filled('date_from')) {
-            $query->whereDate('created_at', '>=', $request->date_from);
-        }
-
-        if ($request->filled('date_to')) {
-            $query->whereDate('created_at', '<=', $request->date_to);
-        }
-
-        $auditLogs = $query->paginate(20);
+        $auditLogs = $this->buildAuditLogQuery($request)
+            ->orderBy('created_at', 'desc')
+            ->paginate(20);
+        $auditLogTotal = (int) DB::table('tb_audit_logs')->count();
         $users = DB::table('tb_user')->select('id', 'uname', 'full_name')->get();
 
         $applicationLogFiles = $this->listStorageLogFiles();
@@ -564,6 +544,7 @@ class SettingsController extends Controller
 
         return view('settings.audit-log', compact(
             'auditLogs',
+            'auditLogTotal',
             'users',
             'applicationLogFiles',
             'applicationLogContent',
@@ -571,6 +552,137 @@ class SettingsController extends Controller
             'applicationLogTruncated',
             'applicationLogSelected'
         ));
+    }
+
+    /**
+     * ล้างประวัติใน tb_audit_logs (ตามตัวกรองหรือทั้งหมด)
+     */
+    public function clearAuditLogs(Request $request)
+    {
+        $validated = $request->validate([
+            'scope' => 'required|in:filtered,all',
+            'user_id' => 'nullable|integer',
+            'action' => 'nullable|string|max:100',
+            'date_from' => 'nullable|date',
+            'date_to' => 'nullable|date|after_or_equal:date_from',
+        ], [
+            'scope.required' => 'กรุณาระบุขอบเขตการล้าง',
+        ]);
+
+        $scope = $validated['scope'];
+        $filterMeta = [];
+
+        try {
+            if ($scope === 'all') {
+                $deleted = (int) DB::table('tb_audit_logs')->count();
+                DB::table('tb_audit_logs')->truncate();
+            } else {
+                $filterRequest = Request::create('/', 'POST', [
+                    'user_id' => $validated['user_id'] ?? null,
+                    'action' => $validated['action'] ?? null,
+                    'date_from' => $validated['date_from'] ?? null,
+                    'date_to' => $validated['date_to'] ?? null,
+                ]);
+                $deleted = $this->buildAuditLogQuery($filterRequest)->delete();
+                $filterMeta = array_filter([
+                    'user_id' => $validated['user_id'] ?? null,
+                    'action' => $validated['action'] ?? null,
+                    'date_from' => $validated['date_from'] ?? null,
+                    'date_to' => $validated['date_to'] ?? null,
+                ], fn ($v) => $v !== null && $v !== '');
+            }
+
+            AuditLog::logActivity(
+                'audit_clear',
+                'ล้างประวัติ Audit Log '.number_format($deleted).' รายการ',
+                [
+                    'scope' => $scope,
+                    'deleted' => $deleted,
+                    'filters' => $filterMeta !== [] ? $filterMeta : null,
+                ]
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'ล้างประวัติ Audit Log เรียบร้อยแล้ว ('.number_format($deleted).' รายการ)',
+                'deleted' => $deleted,
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * ล้างเนื้อหาไฟล์ log แอปพลิเคชันที่เลือก (storage/logs)
+     */
+    public function clearApplicationLogFile(Request $request)
+    {
+        $validated = $request->validate([
+            'log_file' => 'required|string|max:255',
+        ]);
+
+        $filename = $validated['log_file'];
+        $resolvedPath = $this->resolveStorageLogFilePath($filename);
+
+        if ($resolvedPath === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ไม่พบไฟล์หรือไม่อนุญาตให้ล้างไฟล์นี้',
+            ], 422);
+        }
+
+        try {
+            File::put($resolvedPath, '');
+
+            AuditLog::logActivity(
+                'clear_logs',
+                'ล้างไฟล์ log แอปพลิเคชัน: '.$filename,
+                ['log_file' => $filename],
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'ล้างไฟล์ '.$filename.' เรียบร้อยแล้ว',
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * @return \Illuminate\Database\Query\Builder
+     */
+    private function buildAuditLogQuery(Request $request)
+    {
+        $query = DB::table('tb_audit_logs');
+
+        if ($request->filled('user_id')) {
+            $query->where('user_id', (int) $request->user_id);
+        }
+
+        if ($request->filled('action')) {
+            $query->where('action', $request->action);
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('created_at', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('created_at', '<=', $request->date_to);
+        }
+
+        return $query;
     }
 
     /**

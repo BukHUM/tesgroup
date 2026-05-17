@@ -7,10 +7,14 @@ use Illuminate\Support\ServiceProvider;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
+use App\Models\AuditLog;
 use App\Models\FeedbackTicket;
 use App\Policies\FeedbackTicketPolicy;
 use App\Models\FeedbackTicketAttachment;
 use App\Policies\FeedbackTicketAttachmentPolicy;
+use App\Observers\AuditableModelObserver;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\File;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -62,5 +66,36 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('dateCompact', function ($expression) {
             return "<?php echo \App\Helpers\DateTimeHelper::formatDateCompact($expression); ?>";
         });
+
+        $this->registerAuditableModelObservers();
+    }
+
+    protected function registerAuditableModelObservers(): void
+    {
+        $exclude = [
+            AuditLog::class,
+            \App\Models\MyUser::class,
+            \App\Models\User::class,
+            \App\Models\Car::class,
+            \App\Models\Notification::class,
+        ];
+
+        foreach (File::files(app_path('Models')) as $file) {
+            if ($file->getExtension() !== 'php') {
+                continue;
+            }
+
+            $class = 'App\\Models\\'.$file->getFilenameWithoutExtension();
+
+            if (! class_exists($class) || in_array($class, $exclude, true)) {
+                continue;
+            }
+
+            if (! is_subclass_of($class, Model::class)) {
+                continue;
+            }
+
+            $class::observe(AuditableModelObserver::class);
+        }
     }
 }

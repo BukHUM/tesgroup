@@ -15,6 +15,7 @@ use App\Models\Role;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use App\Support\AuditLogRecorder;
 
 class UserController extends Controller
 {
@@ -165,6 +166,9 @@ class UserController extends Controller
 
             DB::commit();
 
+            $user->refresh();
+            AuditLogRecorder::recordUserCreate($user);
+
             return redirect()->route('users.index')
                 ->with('success', 'เพิ่มผู้ใช้เรียบร้อยแล้ว');
         } catch (\Throwable $e) {
@@ -269,6 +273,9 @@ class UserController extends Controller
 
         $primaryDep = $depIds[0] ?? '';
 
+        $user->loadMissing(['roles', 'departments']);
+        $userBefore = AuditLogRecorder::userSnapshot($user);
+
         DB::beginTransaction();
         try {
             $userData = [
@@ -304,6 +311,14 @@ class UserController extends Controller
 
             DB::commit();
 
+            $user->refresh();
+            $user->loadMissing(['roles', 'departments']);
+            AuditLogRecorder::recordUserUpdate($user, $userBefore);
+
+            if ($request->filled('password')) {
+                AuditLogRecorder::recordPasswordChange($user);
+            }
+
             return redirect()->route('users.index')
                 ->with('success', 'อัปเดตข้อมูลผู้ใช้เรียบร้อยแล้ว');
         } catch (\Throwable $e) {
@@ -329,7 +344,10 @@ class UserController extends Controller
         }
 
         try {
+            $user->loadMissing(['roles', 'departments']);
+            $snapshot = AuditLogRecorder::userSnapshot($user);
             $this->deleteUserRecord($user);
+            AuditLogRecorder::recordUserDelete($user, $snapshot);
 
             return $this->respondAfterUserMutation($request, 'success', 'ลบผู้ใช้เรียบร้อยแล้ว');
         } catch (\RuntimeException $e) {
@@ -427,6 +445,8 @@ class UserController extends Controller
         if ($skipped !== []) {
             $message .= ' · ข้าม '.count($skipped).' รายการ';
         }
+
+        AuditLogRecorder::recordBulk('users', $action, $processed, $ids, $skipped);
 
         $response = $this->respondAfterUserMutation(
             $request,

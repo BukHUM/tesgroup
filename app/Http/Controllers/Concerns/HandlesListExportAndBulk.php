@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Support\AuditLogRecorder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -113,6 +114,14 @@ trait HandlesListExportAndBulk
             $message .= ' · ข้าม '.count($skipped).' รายการ';
         }
 
+        AuditLogRecorder::recordBulk(
+            $this->bulkModuleFromRoute($routeName),
+            $action,
+            $processed,
+            $ids,
+            $skipped
+        );
+
         $response = $this->respondAfterListMutation(
             $request,
             $routeName,
@@ -156,5 +165,10 @@ trait HandlesListExportAndBulk
         }
 
         return '#'.$record->getKey();
+    }
+
+    protected function bulkModuleFromRoute(string $routeName): string
+    {
+        return explode('.', $routeName)[0] ?? $routeName;
     }
 }

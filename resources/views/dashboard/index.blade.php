@@ -5,9 +5,21 @@
 @section('content')
 <div class="p-6">
     <!-- Page Header -->
-    <div class="tes-page-header mb-8">
-        <h2 class="text-2xl font-bold text-gray-900 mb-2">แดชบอร์ด</h2>
-        <p class="text-gray-600">ระบบจัดการการขนส่งขยะติดเชื้อและขยะอันตราย</p>
+    <div class="tes-page-header mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div class="min-w-0">
+            <h2 class="text-2xl font-bold text-gray-900 mb-2">แดชบอร์ด</h2>
+            <p class="text-gray-600">ระบบจัดการการขนส่งขยะติดเชื้อและขยะอันตราย</p>
+        </div>
+        <div class="tes-dashboard-clock tes-card flex items-center gap-3 bg-white px-4 py-3 shrink-0 self-start" aria-live="polite" aria-atomic="true">
+            <div class="tes-dashboard-clock__icon w-11 h-11 rounded-lg flex items-center justify-center shrink-0">
+                <i class="fas fa-clock text-lg"></i>
+            </div>
+            <div class="min-w-0">
+                <p class="text-xs font-medium text-gray-500 mb-0.5">เวลาปัจจุบัน</p>
+                <p id="dashboard-current-time" class="text-xl font-bold text-gray-900 tabular-nums leading-tight tracking-tight">{{ now()->format('H:i:s') }}</p>
+                <p id="dashboard-current-date" class="text-xs text-gray-500 mt-0.5">@date(now())</p>
+            </div>
+        </div>
     </div>
 
     <!-- Stats Cards -->
@@ -694,6 +706,39 @@
         updateLiveUsers();
     }
 
+    /* ===== DASHBOARD CLOCK (เวลาปัจจุบัน) ===== */
+    const dashboardClockTimeZone = 'Asia/Bangkok';
+    const dashboardTimeFormatter = new Intl.DateTimeFormat('th-TH', {
+        timeZone: dashboardClockTimeZone,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+    });
+    const dashboardDateFormatter = new Intl.DateTimeFormat('th-TH-u-ca-buddhist', {
+        timeZone: dashboardClockTimeZone,
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    });
+
+    function updateDashboardClock() {
+        const timeEl = document.getElementById('dashboard-current-time');
+        const dateEl = document.getElementById('dashboard-current-date');
+        if (!timeEl || !dateEl) {
+            return;
+        }
+        const now = new Date();
+        timeEl.textContent = dashboardTimeFormatter.format(now);
+        dateEl.textContent = dashboardDateFormatter.format(now);
+    }
+
+    function startDashboardClock() {
+        updateDashboardClock();
+        setInterval(updateDashboardClock, 1000);
+    }
+
     /* ===== PAGE INITIALIZATION ===== */
     document.addEventListener('DOMContentLoaded', function() {
         initializeCharts();
@@ -701,6 +746,7 @@
         enhanceChartAnimations();
         initializeStatsCards();
         initializePeriodButtons();
+        startDashboardClock();
         startLiveUpdates();
     });
 </script>

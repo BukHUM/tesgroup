@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Models\AuditLog;
+use App\Support\AuditLogRecorder;
 
 class LoginController extends Controller
 {
@@ -48,20 +49,26 @@ class LoginController extends Controller
                    ->where('inactive', 0)
                    ->first();
 
-        if (!$user) {
+        if (! $user) {
+            AuditLogRecorder::recordLoginFailed($credentials['email'], 'ไม่พบผู้ใช้หรือบัญชีถูกปิดใช้งาน');
+
             return back()->withErrors([
                 'email' => 'ไม่พบผู้ใช้ในระบบหรือบัญชีถูกปิดใช้งาน',
             ])->withInput($request->only('email', 'remember'));
         }
 
         // ตรวจสอบรหัสผ่าน
-        if (!Hash::check($credentials['password'], $user->password)) {
+        if (! Hash::check($credentials['password'], $user->password)) {
+            AuditLogRecorder::recordLoginFailed($credentials['email'], 'รหัสผ่านไม่ถูกต้อง');
+
             return back()->withErrors([
                 'password' => 'รหัสผ่านไม่ถูกต้อง',
             ])->withInput($request->only('email', 'remember'));
         }
 
         if (! $user->canLoginWeb()) {
+            AuditLogRecorder::recordLoginFailed($credentials['email'], 'ไม่ได้รับอนุญาตเข้าใช้งานผ่านเว็บ');
+
             return back()->withErrors([
                 'email' => 'บัญชีนี้ไม่ได้รับอนุญาตให้เข้าสู่ระบบผ่านเว็บ ตามบทบาทที่กำหนด',
             ])->withInput($request->only('email', 'remember'));

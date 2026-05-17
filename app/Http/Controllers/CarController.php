@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RecordsAuditLog;
 use App\Models\Car;
 use App\Models\Factory;
 use App\Models\ParentZone;
@@ -13,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class CarController extends Controller
 {
+    use RecordsAuditLog;
+
     /**
      * Display a listing of the resource.
      */
@@ -257,6 +260,11 @@ class CarController extends Controller
 
         $car->parentZones()->sync($routeZoneIds);
 
+        $car->load('parentZones');
+        $this->auditRecordCreate($car, [
+            'route_zone_ids' => $car->parentZones->pluck('id')->sort()->values()->all(),
+        ]);
+
         // Clear cache when data changes
         cache()->forget('vehicles_stats');
 
@@ -321,6 +329,11 @@ class CarController extends Controller
         try {
             $routeZoneIds = $this->validatedRouteZoneIds($request);
 
+            $car->load('parentZones');
+            $before = $this->auditSnapshot($car, [
+                'route_zone_ids' => $car->parentZones->pluck('id')->sort()->values()->all(),
+            ]);
+
             $car->update([
                 'car_no' => $request->car_no,
                 'brand' => $request->brand,
@@ -334,6 +347,11 @@ class CarController extends Controller
             ]);
 
             $car->parentZones()->sync($routeZoneIds);
+
+            $car->load('parentZones');
+            $this->auditRecordUpdate($car, $before, [
+                'route_zone_ids' => $car->parentZones->pluck('id')->sort()->values()->all(),
+            ]);
 
             // Clear cache when data changes
             cache()->forget('vehicles_stats');
@@ -354,7 +372,12 @@ class CarController extends Controller
     {
         try {
             $car = Car::findOrFail($id);
+            $car->load('parentZones');
+            $snapshot = $this->auditSnapshot($car, [
+                'route_zone_ids' => $car->parentZones->pluck('id')->sort()->values()->all(),
+            ]);
             $car->delete();
+            $this->auditRecordDelete($car, $snapshot);
 
             // Clear cache when data changes
             cache()->forget('vehicles_stats');

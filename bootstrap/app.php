@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\PerformanceLogging::class,
             \App\Http\Middleware\DatabaseQueryLogging::class,
+            \App\Http\Middleware\RecordHttpAudit::class,
         ]);
 
         // Enable CORS for API routes

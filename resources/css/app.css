@@ -530,6 +530,15 @@ html.dark nav a:hover:not(.bg-primary-600) {
     background-color: var(--brand-blue);
 }
 
+.tes-dashboard-clock {
+    min-width: 11.5rem;
+}
+
+.tes-dashboard-clock__icon {
+    background-color: color-mix(in srgb, var(--brand-blue) 12%, white);
+    color: var(--brand-blue);
+}
+
 .tes-btn-primary {
     background-color: var(--brand-blue);
     color: #fff;
@@ -995,6 +1004,11 @@ html.dark .bg-gray-100.text-gray-800 {
 /* --- Page header accent --- */
 html.dark .tes-page-header h2::after {
     background-color: var(--brand-blue);
+}
+
+html.dark .tes-dashboard-clock__icon {
+    background-color: color-mix(in srgb, var(--brand-blue) 22%, transparent);
+    color: #93c5fd;
 }
 
 /* --- SweetAlert2 --- */
