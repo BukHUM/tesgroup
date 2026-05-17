@@ -2,13 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Factory;
 use App\Models\ParentZone;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class FactoryController extends Controller
 {
+    use RedirectsToListIndex;
+
+    private const LIST_QUERY_KEYS = ['page', 'search', 'status', 'zone'];
+
+    private const LIST_SESSION_KEY = 'factories.index.last_query';
     /**
      * Display a listing of the resource.
      */
@@ -85,6 +93,11 @@ class FactoryController extends Controller
 
         // Get parent zones for filter dropdown
         $parentZones = ParentZone::where('inactive', 0)->orderBy('parent_zone_name', 'asc')->get();
+
+        $this->rememberListQuery($request, self::LIST_SESSION_KEY);
+        if ($redirect = $this->redirectIfListPageEmpty($factories, $request, 'factories.index')) {
+            return $redirect;
+        }
 
         return view('factories.index', compact('factories', 'stats', 'parentZones'));
     }
@@ -257,7 +270,7 @@ class FactoryController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id): RedirectResponse|JsonResponse
     {
         $factory = Factory::findOrFail($id);
         $factory->update([
@@ -265,7 +278,13 @@ class FactoryController extends Controller
             'update_by' => auth()->id(),
         ]);
 
-        return redirect()->route('factories.index')
-            ->with('success', 'ลบโรงกำจัดมูลฝอยเรียบร้อยแล้ว');
+        return $this->respondAfterListMutation(
+            $request,
+            'factories.index',
+            self::LIST_SESSION_KEY,
+            self::LIST_QUERY_KEYS,
+            'success',
+            'ลบโรงกำจัดมูลฝอยเรียบร้อยแล้ว'
+        );
     }
 }

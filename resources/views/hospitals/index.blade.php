@@ -257,12 +257,10 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="flex space-x-2">
                                 <a href="{{ route('hospitals.show', $hospital->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('hospitals.edit', $hospital->id) }}" class="text-green-600 hover:text-green-900">แก้ไข</a>
-                                <form method="POST" action="{{ route('hospitals.destroy', $hospital->id) }}" class="inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="text-red-600 hover:text-red-900" onclick="return confirm('คุณต้องการลบโรงพยาบาลนี้หรือไม่?')">ลบ</button>
-                                </form>
+                                <a href="{{ route('hospitals.edit', $hospital->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                <button type="button"
+                                    onclick="submitListDelete({ url: '{{ route('hospitals.destroy', $hospital->id) }}', confirmText: 'คุณต้องการลบโรงพยาบาลนี้หรือไม่?' })"
+                                    class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>
@@ -315,23 +313,6 @@
         });
     @endif
 
-    function deleteHospital(id) {
-        Swal.fire({
-            title: 'ยืนยันการลบ',
-            text: 'คุณต้องการลบโรงพยาบาลนี้หรือไม่?',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            cancelButtonColor: '#3085d6',
-            confirmButtonText: 'ลบ',
-            cancelButtonText: 'ยกเลิก'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                // Submit the delete form
-                document.getElementById('delete-form-' + id).submit();
-            }
-        });
-    }
 
     // AJAX Search Suggestions
     document.addEventListener('DOMContentLoaded', function() {

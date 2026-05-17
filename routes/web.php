@@ -16,6 +16,7 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ScaleController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SettingsScriptController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SystemHealthController;
 use App\Http\Controllers\TankController;
@@ -206,6 +207,9 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/settings/backup/{filename}', [SettingsController::class, 'deleteBackup'])->name('settings.backup.delete')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
         Route::get('/settings/audit-log', [SettingsController::class, 'auditLog'])->name('settings.audit-log');
         Route::get('/settings/system-info', [SettingsController::class, 'systemInfo'])->name('settings.system-info');
+        Route::get('/settings/scripts', [SettingsScriptController::class, 'index'])->name('settings.scripts.index');
+        Route::get('/settings/scripts/{slug}', [SettingsScriptController::class, 'show'])->name('settings.scripts.show');
+        Route::post('/settings/scripts/{slug}/run', [SettingsScriptController::class, 'run'])->name('settings.scripts.run');
     });
 
     Route::middleware(['web.permission:system_health'])->group(function () {

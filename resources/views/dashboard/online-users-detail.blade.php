@@ -3,18 +3,26 @@
 @section('title', 'ผู้ใช้งานออนไลน์ - TES Group')
 
 @section('content')
-<div class="p-6 max-w-7xl mx-auto">
-    <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+<div class="p-6">
+    <!-- Page Header -->
+    <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h2 class="text-2xl font-bold text-gray-900">ผู้ใช้งานออนไลน์</h2>
-            <p class="text-gray-600 mt-1">
+            <h2 class="text-2xl font-bold text-gray-900 mb-2">ผู้ใช้งานออนไลน์</h2>
+            <p class="text-gray-600">
                 แสดงเซสชันเว็บและโทเคนแอปที่มีกิจกรรมภายใน <strong>{{ $detail['idle_minutes'] }}</strong> นาทีล่าสุด
-                <span class="text-gray-400">(อัปเดต {{ $detail['generated_at']->format('H:i:s') }})</span>
+                <span class="text-gray-400">· อัปเดต {{ $detail['generated_at']->format('d/m/Y H:i:s') }}</span>
             </p>
         </div>
-        <a href="{{ route('dashboard') }}" class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors">
-            <i class="fas fa-arrow-left mr-2"></i>กลับแดชบอร์ด
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('dashboard.online-users.detail') }}"
+               class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-gray-700 bg-white hover:bg-gray-50 transition-colors text-sm font-medium">
+                <i class="fas fa-sync-alt mr-2"></i>รีเฟรช
+            </a>
+            <a href="{{ route('dashboard') }}"
+               class="inline-flex items-center px-4 py-2 rounded-lg bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors text-sm font-medium">
+                <i class="fas fa-arrow-left mr-2"></i>กลับแดชบอร์ด
+            </a>
+        </div>
     </div>
 
     @if(!$snapshot['web_users'] && !$snapshot['mobile_users'])
@@ -31,131 +39,193 @@
         </div>
     @endif
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-        <div class="bg-white rounded-lg border border-gray-200 shadow-sm p-4 flex items-center justify-between {{ $focus === 'web' ? 'ring-2 ring-blue-400' : '' }}" id="section-web-summary">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center"><i class="fas fa-desktop text-blue-600"></i></div>
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <a href="#section-web"
+           class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow block {{ $focus === 'web' ? 'ring-2 ring-primary-400' : '' }}">
+            <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-sm font-medium text-gray-900">ผู้ใช้งานเว็บ</p>
-                    <p class="text-xs text-gray-500">นับตามคน (ไม่ซ้ำ)</p>
+                    <p class="text-sm font-medium text-gray-600">ผู้ใช้งานเว็บ</p>
+                    <p class="text-2xl font-bold text-gray-900">{{ $snapshot['web_users'] }}</p>
+                    <p class="text-xs text-gray-500 mt-1">คน · {{ $detail['web_sessions']->count() }} เซสชัน</p>
+                </div>
+                <div class="w-12 h-12 bg-primary-100 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-desktop text-primary-600 text-xl"></i>
                 </div>
             </div>
-            <p class="text-2xl font-bold text-blue-600">{{ $snapshot['web_users'] }}</p>
-        </div>
-        <div class="bg-white rounded-lg border border-gray-200 shadow-sm p-4 flex items-center justify-between {{ $focus === 'mobile' ? 'ring-2 ring-green-400' : '' }}" id="section-mobile-summary">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center"><i class="fas fa-mobile-alt text-green-600"></i></div>
+        </a>
+        <a href="#section-mobile"
+           class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow block {{ $focus === 'mobile' ? 'ring-2 ring-success-400' : '' }}">
+            <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-sm font-medium text-gray-900">ผู้ใช้งานมือถือ</p>
-                    <p class="text-xs text-gray-500">นับตามคน (ไม่ซ้ำ)</p>
+                    <p class="text-sm font-medium text-gray-600">ผู้ใช้งานมือถือ</p>
+                    <p class="text-2xl font-bold text-gray-900">{{ $snapshot['mobile_users'] }}</p>
+                    <p class="text-xs text-gray-500 mt-1">คน · {{ $detail['mobile_tokens']->count() }} โทเคน</p>
+                </div>
+                <div class="w-12 h-12 bg-success-100 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-mobile-alt text-success-600 text-xl"></i>
                 </div>
             </div>
-            <p class="text-2xl font-bold text-green-600">{{ $snapshot['mobile_users'] }}</p>
-        </div>
-        <div class="bg-white rounded-lg border border-gray-200 shadow-sm p-4 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center"><i class="fas fa-users text-gray-600"></i></div>
+        </a>
+        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
+            <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-sm font-medium text-gray-900">รวม (เว็บ + มือถือ)</p>
-                    <p class="text-xs text-gray-500">อาจนับซ้ำถ้าคนเดียวใช้ทั้งสองช่องทาง</p>
+                    <p class="text-sm font-medium text-gray-600">รวม (เว็บ + มือถือ)</p>
+                    <p class="text-2xl font-bold text-gray-900">{{ $snapshot['total_users'] }}</p>
+                    <p class="text-xs text-gray-500 mt-1">อาจนับซ้ำถ้าใช้ทั้งสองช่องทาง</p>
+                </div>
+                <div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-users text-gray-600 text-xl"></i>
                 </div>
             </div>
-            <p class="text-2xl font-bold text-gray-800">{{ $snapshot['total_users'] }}</p>
         </div>
     </div>
 
-    <div id="section-web" class="bg-white rounded-lg shadow-sm border border-gray-200 mb-8 scroll-mt-24">
-        <div class="p-6 border-b border-gray-200 flex items-center justify-between">
-            <h3 class="text-lg font-semibold text-gray-900">รายการเซสชันเว็บ</h3>
-            <span class="text-sm text-gray-500">{{ $detail['web_sessions']->count() }} เซสชัน</span>
+    <!-- Web sessions table -->
+    <div id="section-web" class="bg-white rounded-lg shadow-sm border border-gray-200 mb-8 scroll-mt-24 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h3 class="text-lg font-semibold text-gray-900">รายการเซสชันเว็บ</h3>
+                <p class="text-sm text-gray-500 mt-0.5">แต่ละแถวคือหนึ่งเซสชัน (เบราว์เซอร์/แท็บ)</p>
+            </div>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-primary-100 text-primary-800">
+                {{ $detail['web_sessions']->count() }} เซสชัน
+            </span>
         </div>
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[800px]">
-                <thead class="bg-gray-50 text-xs font-medium text-gray-500 uppercase tracking-wider">
+            <table class="w-full min-w-[900px]">
+                <thead class="bg-gray-50">
                     <tr>
-                        <th class="px-4 py-3 text-left">ผู้ใช้</th>
-                        <th class="px-4 py-3 text-left">อีเมล / ยูสเซอร์</th>
-                        <th class="px-4 py-3 text-left">ที่อยู่ IP</th>
-                        <th class="px-4 py-3 text-left">อุปกรณ์ / เบราว์เซอร์</th>
-                        <th class="px-4 py-3 text-left">ใช้งานล่าสุด</th>
-                        <th class="px-4 py-3 text-left">จัดการ</th>
+                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-20">รูป</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ใช้</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">อีเมล / ยูสเซอร์</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ที่อยู่ IP</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">อุปกรณ์ / เบราว์เซอร์</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ใช้งานล่าสุด</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-200 text-sm">
+                <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($detail['web_sessions'] as $row)
+                        @php $user = $usersById->get($row['user_id']); @endphp
                         <tr class="hover:bg-gray-50">
-                            <td class="px-4 py-3">
-                                <div class="font-medium text-gray-900">{{ $row['display_name'] }}</div>
-                                <div class="text-xs text-gray-500">รหัสผู้ใช้ #{{ $row['user_id'] }}</div>
+                            <td class="px-4 py-4 whitespace-nowrap text-center align-middle">
+                                @if($user)
+                                    <div class="inline-flex justify-center">
+                                        <x-user-avatar :user="$user" :size="40" shape="rounded-lg" />
+                                    </div>
+                                @else
+                                    <div class="w-10 h-10 mx-auto rounded-lg bg-gray-100 flex items-center justify-center">
+                                        <i class="fas fa-user text-gray-400"></i>
+                                    </div>
+                                @endif
                             </td>
-                            <td class="px-4 py-3 text-gray-700">
-                                <div>{{ $row['email'] ?: '—' }}</div>
-                                <div class="text-xs text-gray-500">{{ $row['uname'] }}</div>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-green-500 flex-shrink-0" title="ออนไลน์"></span>
+                                    <div>
+                                        <div class="text-sm font-medium text-gray-900">{{ $row['display_name'] }}</div>
+                                        <div class="text-sm text-gray-500">รหัส #{{ $row['user_id'] }}</div>
+                                    </div>
+                                </div>
                             </td>
-                            <td class="px-4 py-3 font-mono text-gray-800">{{ $row['ip_address'] ?: '—' }}</td>
-                            <td class="px-4 py-3 text-gray-600 max-w-xs" title="{{ $row['user_agent'] }}">{{ $row['user_agent_short'] }}</td>
-                            <td class="px-4 py-3 text-gray-700 whitespace-nowrap">
-                                {{ $row['last_activity_at']->format('d/m/Y H:i:s') }}
-                                <div class="text-xs text-gray-500">{{ $row['last_activity_at']->diffForHumans() }}</div>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm text-gray-900">{{ $row['email'] ?: '—' }}</div>
+                                <div class="text-sm text-gray-500">{{ $row['uname'] }}</div>
                             </td>
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <a href="{{ route('users.show', $row['user_id']) }}" class="text-primary-600 hover:underline">โปรไฟล์</a>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-800">{{ $row['ip_address'] ?: '—' }}</td>
+                            <td class="px-6 py-4 text-sm text-gray-600 max-w-xs" title="{{ $row['user_agent'] }}">{{ $row['user_agent_short'] }}</td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm text-gray-900">{{ $row['last_activity_at']->format('d/m/Y H:i:s') }}</div>
+                                <div class="text-sm text-gray-500">{{ $row['last_activity_at']->diffForHumans() }}</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                <div class="flex space-x-2">
+                                    <a href="{{ route('users.show', $row['user_id']) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                    @if($user && auth()->user()->canWebManageWebUser($user))
+                                        <a href="{{ route('users.edit', $row['user_id']) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-gray-500">ไม่มีเซสชันเว็บที่ตรงเงื่อนไข</td>
+                            <td colspan="7" class="px-6 py-12 text-center">
+                                <div class="flex flex-col items-center text-gray-500">
+                                    <div class="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mb-3">
+                                        <i class="fas fa-desktop text-2xl text-gray-300"></i>
+                                    </div>
+                                    <p class="text-sm font-medium">ไม่มีเซสชันเว็บที่ตรงเงื่อนไข</p>
+                                </div>
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        <p class="px-6 py-3 text-xs text-gray-500 border-t border-gray-100 bg-gray-50 rounded-b-lg">
-            แต่ละแถวคือหนึ่งเซสชัน (เบราว์เซอร์/แท็บ) — ผู้ใช้คนเดียวอาจมีหลายแถว
-        </p>
     </div>
 
-    <div id="section-mobile" class="bg-white rounded-lg shadow-sm border border-gray-200 mb-8 scroll-mt-24">
-        <div class="p-6 border-b border-gray-200">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <!-- Mobile tokens table -->
+    <div id="section-mobile" class="bg-white rounded-lg shadow-sm border border-gray-200 mb-8 scroll-mt-24 overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
                 <h3 class="text-lg font-semibold text-gray-900">รายการโทเคนแอปมือถือ (API)</h3>
-                <span class="text-sm text-gray-500">{{ $detail['mobile_tokens']->count() }} โทเคน</span>
+                <p class="text-xs text-gray-500 mt-1">
+                    พิกัดล่าสุดจากการเช็คอิน QR (พนักงาน) — คลิกพิกัดเพื่อเปิด Google Maps
+                </p>
             </div>
-            <p class="text-xs text-gray-500 mt-2">
-                พิกัดล่าสุดมาจาก <strong>การเช็คอิน QR (พนักงาน)</strong> ใน <code class="bg-gray-100 px-1 rounded">tb_checkin</code>
-                — คลิกพิกัดเพื่อเปิด Google Maps หากยังไม่เคยเช็คอินพร้อม GPS จะไม่มีพิกัด
-            </p>
+            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-success-100 text-success-800">
+                {{ $detail['mobile_tokens']->count() }} โทเคน
+            </span>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[960px]">
-                <thead class="bg-gray-50 text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <thead class="bg-gray-50">
                     <tr>
-                        <th class="px-4 py-3 text-left">ผู้ใช้</th>
-                        <th class="px-4 py-3 text-left">อีเมล / ยูสเซอร์</th>
-                        <th class="px-4 py-3 text-left">ช่องทาง</th>
-                        <th class="px-4 py-3 text-left">พิกัดล่าสุด</th>
-                        <th class="px-4 py-3 text-left">ใช้งาน API ล่าสุด</th>
-                        <th class="px-4 py-3 text-left">สร้างโทเคน</th>
-                        <th class="px-4 py-3 text-left">จัดการ</th>
+                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-20">รูป</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ใช้</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">อีเมล / ยูสเซอร์</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ช่องทาง</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">พิกัดล่าสุด</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ใช้งาน API ล่าสุด</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สร้างโทเคน</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-200 text-sm">
+                <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($detail['mobile_tokens'] as $row)
+                        @php $user = $usersById->get($row['user_id']); @endphp
                         <tr class="hover:bg-gray-50">
-                            <td class="px-4 py-3">
-                                <div class="font-medium text-gray-900">{{ $row['display_name'] }}</div>
-                                <div class="text-xs text-gray-500">รหัสผู้ใช้ #{{ $row['user_id'] }} · โทเคน #{{ $row['token_id'] }}</div>
+                            <td class="px-4 py-4 whitespace-nowrap text-center align-middle">
+                                @if($user)
+                                    <div class="inline-flex justify-center">
+                                        <x-user-avatar :user="$user" :size="40" shape="rounded-lg" />
+                                    </div>
+                                @else
+                                    <div class="w-10 h-10 mx-auto rounded-lg bg-gray-100 flex items-center justify-center">
+                                        <i class="fas fa-user text-gray-400"></i>
+                                    </div>
+                                @endif
                             </td>
-                            <td class="px-4 py-3 text-gray-700">
-                                <div>{{ $row['email'] ?: '—' }}</div>
-                                <div class="text-xs text-gray-500">{{ $row['uname'] }}</div>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full bg-green-500 flex-shrink-0" title="ออนไลน์"></span>
+                                    <div>
+                                        <div class="text-sm font-medium text-gray-900">{{ $row['display_name'] }}</div>
+                                        <div class="text-sm text-gray-500">รหัส #{{ $row['user_id'] }} · โทเคน #{{ $row['token_id'] }}</div>
+                                    </div>
+                                </div>
                             </td>
-                            <td class="px-4 py-3 text-gray-600">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">{{ $row['channel_label'] }}</span>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm text-gray-900">{{ $row['email'] ?: '—' }}</div>
+                                <div class="text-sm text-gray-500">{{ $row['uname'] }}</div>
                             </td>
-                            <td class="px-4 py-3 text-gray-700">
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-success-100 text-success-800">{{ $row['channel_label'] }}</span>
+                            </td>
+                            <td class="px-6 py-4 text-sm text-gray-700">
                                 @if(!empty($row['maps_url']) && $row['latest_lat'] !== null && $row['latest_lng'] !== null)
-                                    <a href="{{ $row['maps_url'] }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-mono text-sm text-primary-600 hover:text-primary-800 hover:underline">
+                                    <a href="{{ $row['maps_url'] }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-mono text-primary-600 hover:text-primary-900">
                                         {{ number_format($row['latest_lat'], 6, '.', '') }}, {{ number_format($row['latest_lng'], 6, '.', '') }}
                                         <i class="fas fa-external-link-alt text-xs"></i>
                                     </a>
@@ -170,36 +240,46 @@
                                     <p class="text-xs text-gray-400 mt-1">ยังไม่มีเช็คอินพร้อมพิกัด</p>
                                 @endif
                             </td>
-                            <td class="px-4 py-3 text-gray-700 whitespace-nowrap">
+                            <td class="px-6 py-4 whitespace-nowrap">
                                 @if($row['last_active_at'])
-                                    {{ $row['last_active_at']->format('d/m/Y H:i:s') }}
-                                    <div class="text-xs text-gray-500">{{ $row['last_active_at']->diffForHumans() }}</div>
+                                    <div class="text-sm text-gray-900">{{ $row['last_active_at']->format('d/m/Y H:i:s') }}</div>
+                                    <div class="text-sm text-gray-500">{{ $row['last_active_at']->diffForHumans() }}</div>
                                 @else
-                                    —
+                                    <span class="text-sm text-gray-400">—</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-3 text-gray-600 whitespace-nowrap">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                 @if($row['created_at'])
                                     {{ $row['created_at']->format('d/m/Y H:i') }}
                                 @else
                                     —
                                 @endif
                             </td>
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <a href="{{ route('users.show', $row['user_id']) }}" class="text-primary-600 hover:underline">โปรไฟล์</a>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                <div class="flex space-x-2">
+                                    <a href="{{ route('users.show', $row['user_id']) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                    @if($user && auth()->user()->canWebManageWebUser($user))
+                                        <a href="{{ route('users.edit', $row['user_id']) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-8 text-center text-gray-500">ไม่มีโทเคนมือถือที่ตรงเงื่อนไข</td>
+                            <td colspan="8" class="px-6 py-12 text-center">
+                                <div class="flex flex-col items-center text-gray-500">
+                                    <div class="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mb-3">
+                                        <i class="fas fa-mobile-alt text-2xl text-gray-300"></i>
+                                    </div>
+                                    <p class="text-sm font-medium">ไม่มีโทเคนมือถือที่ตรงเงื่อนไข</p>
+                                    <p class="text-xs mt-1">หนึ่งคนอาจมีหลายโทเคนหากล็อกอินหลายครั้งหรือหลายอุปกรณ์</p>
+                                </div>
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        <p class="px-6 py-3 text-xs text-gray-500 border-t border-gray-100 bg-gray-50 rounded-b-lg">
-            หนึ่งคนอาจมีหลายโทเคนหากล็อกอินหลายครั้งหรือหลายอุปกรณ์ · พิกัดเป็นข้อมูลล่าสุดต่อผู้ใช้ (ไม่ใช่ต่อโทเคน)
-        </p>
     </div>
 </div>
 @endsection

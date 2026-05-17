@@ -247,10 +247,10 @@
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
+                            <div class="flex items-center gap-2">
                                 <a href="{{ route('tanks.show', $tank) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('tanks.edit', $tank) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
-                                <button onclick="deleteTank({{ $tank->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
+                                <button type="button" onclick="deleteTank({{ $tank->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>

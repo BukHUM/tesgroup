@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\ParentZone;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -14,6 +17,11 @@ use Illuminate\Validation\ValidationException;
 
 class HospitalController extends Controller
 {
+    use RedirectsToListIndex;
+
+    private const LIST_QUERY_KEYS = ['page', 'search', 'status', 'zone', 'type'];
+
+    private const LIST_SESSION_KEY = 'hospitals.index.last_query';
     /**
      * Display a listing of the resource.
      */
@@ -110,6 +118,11 @@ class HospitalController extends Controller
             ->distinct()
             ->orderBy('hospital_type', 'asc')
             ->pluck('hospital_type');
+
+        $this->rememberListQuery($request, self::LIST_SESSION_KEY);
+        if ($redirect = $this->redirectIfListPageEmpty($hospitals, $request, 'hospitals.index')) {
+            return $redirect;
+        }
 
         return view('hospitals.index', compact('hospitals', 'stats', 'parentZones', 'hospitalTypes'));
     }
@@ -399,7 +412,7 @@ class HospitalController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Hospital $hospital)
+    public function destroy(Request $request, Hospital $hospital): RedirectResponse|JsonResponse
     {
         try {
             DB::beginTransaction();
@@ -411,14 +424,26 @@ class HospitalController extends Controller
 
             DB::commit();
 
-            return redirect()->route('hospitals.index')
-                ->with('success', 'ลบโรงพยาบาลเรียบร้อยแล้ว');
+            return $this->respondAfterListMutation(
+                $request,
+                'hospitals.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                'success',
+                'ลบโรงพยาบาลเรียบร้อยแล้ว'
+            );
 
         } catch (\Exception $e) {
             DB::rollBack();
 
-            return back()
-                ->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+                ], 422);
+            }
+
+            return back()->with('error', 'เกิดข้อผิดพลาด: '.$e->getMessage());
         }
     }
 

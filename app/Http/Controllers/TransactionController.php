@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use App\Models\Transaction;
 use App\Models\TransactionArchive;
@@ -22,6 +25,15 @@ use App\Http\Controllers\NotificationController;
 
 class TransactionController extends Controller
 {
+    use RedirectsToListIndex;
+
+    private const LIST_QUERY_KEYS = [
+        'page', 'search', 'status', 'start_date', 'end_date',
+        'hospital_id', 'factory_id', 'waste_type',
+    ];
+
+    private const LIST_SESSION_KEY = 'transactions.index.last_query';
+
     protected $performanceService;
 
     public function __construct(TransactionPerformanceService $performanceService)
@@ -81,6 +93,11 @@ class TransactionController extends Controller
         $factories = $this->performanceService->getFactories();
         $wasteTypes = $this->performanceService->getWasteTypes();
         $cars = $this->performanceService->getCars();
+
+        $this->rememberListQuery($request, self::LIST_SESSION_KEY);
+        if ($redirect = $this->redirectIfListPageEmpty($transactions, $request, 'transactions.index')) {
+            return $redirect;
+        }
 
         return view('transactions.index', compact(
             'transactions',
@@ -354,10 +371,18 @@ class TransactionController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Transaction $transaction)
+    public function destroy(Request $request, Transaction $transaction): RedirectResponse|JsonResponse
     {
         $transaction->delete();
-        return redirect()->route('transactions.index')->with('success', 'ลบรายการเรียบร้อยแล้ว');
+
+        return $this->respondAfterListMutation(
+            $request,
+            'transactions.index',
+            self::LIST_SESSION_KEY,
+            self::LIST_QUERY_KEYS,
+            'success',
+            'ลบรายการเรียบร้อยแล้ว'
+        );
     }
 
     /**

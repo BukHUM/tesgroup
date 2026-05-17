@@ -2,20 +2,28 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Car;
 use App\Models\Inverter;
 use App\Models\Printer;
 use App\Models\Scale;
 use App\Models\TankQrcode;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class QrCodeController extends Controller
 {
+    use RedirectsToListIndex;
+
+    private const LIST_SESSION_KEY = 'qr-codes.index.last_query';
     /**
      * Display a listing of QR codes.
      */
-    public function index()
+    public function index(Request $request)
     {
+        $this->rememberListQuery($request, self::LIST_SESSION_KEY);
+
         $stats = $this->qrCodeStats();
 
         // Get actual QR code data
@@ -208,10 +216,16 @@ class QrCodeController extends Controller
     /**
      * Remove the specified QR code.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id): RedirectResponse|JsonResponse
     {
         // This would handle QR code deletion logic
-        return redirect()->route('qr-codes.index')
-            ->with('success', 'QR Code deleted successfully');
+        return $this->respondAfterListMutation(
+            $request,
+            'qr-codes.index',
+            self::LIST_SESSION_KEY,
+            [],
+            'success',
+            'ลบ QR Code เรียบร้อยแล้ว'
+        );
     }
 }

@@ -65,11 +65,11 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3 text-right whitespace-nowrap">
-                                <a href="{{ route('transaction-entry-templates.edit', $row) }}" class="text-primary-600 hover:text-primary-800 mr-3">แก้ไข</a>
+                                <a href="{{ route('transaction-entry-templates.edit', $row) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <form action="{{ route('transaction-entry-templates.destroy', $row) }}" method="POST" class="inline" onsubmit="return confirm('ลบเทมเพลตนี้?');">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="text-red-600 hover:text-red-800">ลบ</button>
+                                    <button type="submit" class="text-error-600 hover:text-error-900">ลบ</button>
                                 </form>
                             </td>
                         </tr>

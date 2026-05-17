@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
+use App\Models\User;
 use App\Support\OnlineUserStats;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
@@ -52,7 +53,17 @@ class DashboardController extends Controller
             ? $request->query('focus')
             : null;
 
-        return view('dashboard.online-users-detail', compact('detail', 'snapshot', 'focus'));
+        $userIds = $detail['web_sessions']->pluck('user_id')
+            ->merge($detail['mobile_tokens']->pluck('user_id'))
+            ->unique()
+            ->filter()
+            ->values();
+
+        $usersById = $userIds->isNotEmpty()
+            ? User::whereIn('id', $userIds)->get()->keyBy('id')
+            : collect();
+
+        return view('dashboard.online-users-detail', compact('detail', 'snapshot', 'focus', 'usersById'));
     }
 
     /**

@@ -47,8 +47,8 @@
                             <td class="px-4 py-3 text-sm">{{ \App\Models\FeedbackTicket::statusLabel($t->status) }}</td>
                             <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{{ $t->created_at->format('d/m/Y H:i') }}</td>
                             <td class="px-4 py-3 text-right text-sm space-x-2">
-                                <a href="{{ route('feedback.show', $t) }}" class="text-gray-600 hover:text-gray-900">ดู</a>
-                                <a href="{{ route('feedback.admin.edit', $t) }}" class="text-blue-600 hover:text-blue-800">แก้ไข</a>
+                                <a href="{{ route('feedback.show', $t) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                <a href="{{ route('feedback.admin.edit', $t) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                             </td>
                         </tr>
                     @empty

@@ -14,6 +14,8 @@
         </div>
     </div>
 
+    @include('settings.partials.subnav')
+
     <!-- Settings Cards -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
@@ -79,6 +81,22 @@
                 ล้าง Cache
                 <i class="fas fa-trash-alt ml-2"></i>
             </button>
+        </div>
+
+        <!-- Console Scripts -->
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between mb-4">
+                <div class="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-terminal text-indigo-600 text-xl"></i>
+                </div>
+                <span class="text-sm text-gray-500">CLI / Scripts</span>
+            </div>
+            <h3 class="text-lg font-semibold text-gray-900 mb-2">เครื่องมือสคริปต์</h3>
+            <p class="text-gray-600 text-sm mb-4">รันสคริปต์ดูแลระบบจากเว็บ (dry-run ก่อนลบจริง)</p>
+            <a href="{{ route('settings.scripts.index') }}" class="inline-flex items-center text-indigo-600 hover:text-indigo-700 font-medium">
+                เปิดเครื่องมือ
+                <i class="fas fa-arrow-right ml-2"></i>
+            </a>
         </div>
 
         <!-- Maintenance -->

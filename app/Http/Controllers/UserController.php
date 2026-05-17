@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use App\Services\UserAvatarProcessor;
@@ -62,6 +64,13 @@ class UserController extends Controller
 
         $users = $query->orderBy('uname', 'asc')->paginate($perPage)->withQueryString();
 
+        if ($users->isEmpty() && $users->currentPage() > 1) {
+            return redirect()->route('users.index', array_merge(
+                $request->except('page'),
+                ['page' => max(1, $users->lastPage())]
+            ));
+        }
+
         $sameUnameCounts = $this->sameUnameCountsForUsers(collect($users->items()));
 
         $cutoff = now()->subMonth();
@@ -81,6 +90,8 @@ class UserController extends Controller
 
         // Get departments for filter dropdown
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
+
+        session(['users.index.last_query' => $request->query()]);
 
         return view('users.index', compact('users', 'stats', 'departments', 'sameUnameCounts'));
     }
@@ -380,31 +391,26 @@ class UserController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(User $user)
+    public function destroy(Request $request, User $user): RedirectResponse|JsonResponse
     {
         $user->loadMissing('roles');
 
         if (! auth()->user()->canWebManageWebUser($user)) {
-            return redirect()->route('users.index')
-                ->with('error', 'คุณไม่มีสิทธิ์ลบบัญชีนี้');
+            return $this->respondAfterUserMutation($request, 'error', 'คุณไม่มีสิทธิ์ลบบัญชีนี้');
         }
 
         try {
-            // Prevent deleting the last admin (check by user_level >= 3)
-            if ($user->user_level >= 3 && User::where('user_level', '>=', 3)->count() <= 1) {
-                return redirect()->route('users.index')
-                    ->with('error', 'ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้');
+            if ($user->isAdmin() && User::countWebAdmins() <= 1) {
+                return $this->respondAfterUserMutation($request, 'error', 'ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้');
             }
 
             app(UserAvatarProcessor::class)->deleteForUserId((int) $user->id);
 
             $user->delete();
 
-            return redirect()->route('users.index')
-                ->with('success', 'ลบผู้ใช้เรียบร้อยแล้ว');
+            return $this->respondAfterUserMutation($request, 'success', 'ลบผู้ใช้เรียบร้อยแล้ว');
         } catch (\Exception $e) {
-            return redirect()->route('users.index')
-                ->with('error', 'เกิดข้อผิดพลาดในการลบผู้ใช้: ' . $e->getMessage());
+            return $this->respondAfterUserMutation($request, 'error', 'เกิดข้อผิดพลาดในการลบผู้ใช้: '.$e->getMessage());
         }
     }
 
@@ -634,5 +640,156 @@ class UserController extends Controller
             ->pluck('cnt', 'uname')
             ->map(fn ($c) => (int) $c)
             ->all();
+    }
+
+    protected function respondAfterUserMutation(Request $request, string $flashKey, string $message): RedirectResponse|JsonResponse
+    {
+        $redirectUrl = $this->buildUsersIndexRedirectUrl($request, adjustPageAfterDelete: $flashKey === 'success');
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => $flashKey === 'success',
+                'message' => $message,
+                'redirect' => $redirectUrl,
+            ], $flashKey === 'success' ? 200 : 422);
+        }
+
+        return redirect()->to($redirectUrl)->with($flashKey, $message);
+    }
+
+    /**
+     * กลับหน้ารายการพนักงาน พร้อมคง page / filter
+     */
+    protected function redirectToUsersIndex(string $flashKey, string $message): RedirectResponse
+    {
+        return redirect()->to(
+            $this->buildUsersIndexRedirectUrl(request(), adjustPageAfterDelete: $flashKey === 'success')
+        )->with($flashKey, $message);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function usersIndexListParams(Request $request): array
+    {
+        $params = array_filter(
+            $request->only(['page', 'per_page', 'search', 'status', 'department']),
+            static fn ($value) => $value !== null && $value !== ''
+        );
+
+        if ($params === []) {
+            $saved = session('users.index.last_query', []);
+            if (is_array($saved)) {
+                $params = array_filter(
+                    array_intersect_key($saved, array_flip(['page', 'per_page', 'search', 'status', 'department'])),
+                    static fn ($value) => $value !== null && $value !== ''
+                );
+            }
+        }
+
+        return $params;
+    }
+
+    protected function buildUsersIndexRedirectUrl(Request $request, bool $adjustPageAfterDelete = false): string
+    {
+        $returnTo = $request->input('return_to');
+        if (is_string($returnTo) && $returnTo !== '' && $this->isSafeUsersIndexReturnUrl($returnTo)) {
+            if (! $adjustPageAfterDelete) {
+                return $returnTo;
+            }
+
+            $parsed = parse_url($returnTo);
+            $query = [];
+            if (! empty($parsed['query'])) {
+                parse_str($parsed['query'], $query);
+            }
+            $params = $this->adjustUsersIndexPageParams($query);
+
+            return route('users.index', $params);
+        }
+
+        $params = $this->usersIndexListParams($request);
+        if ($adjustPageAfterDelete) {
+            $params = $this->adjustUsersIndexPageParams($params);
+        }
+
+        return route('users.index', $params);
+    }
+
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    protected function adjustUsersIndexPageParams(array $params): array
+    {
+        $page = (int) ($params['page'] ?? 1);
+        if ($page <= 1) {
+            return $params;
+        }
+
+        $perPage = (int) ($params['per_page'] ?? 20);
+        if (! in_array($perPage, [20, 40, 100], true)) {
+            $perPage = 20;
+        }
+
+        $query = User::query();
+        if (! empty($params['search'])) {
+            $search = $params['search'];
+            $query->where(function ($q) use ($search) {
+                $q->where('uname', 'like', "%{$search}%")
+                    ->orWhere('full_name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('user_code', 'like', "%{$search}%")
+                    ->orWhere('note', 'like', "%{$search}%");
+            });
+        }
+        if (! empty($params['status'])) {
+            if ($params['status'] === 'active') {
+                $query->where('inactive', 0);
+            } elseif ($params['status'] === 'inactive') {
+                $query->where('inactive', 1);
+            }
+        }
+        if (! empty($params['department'])) {
+            $dep = $params['department'];
+            $query->where(function ($q) use ($dep) {
+                $q->where('user_level', $dep)
+                    ->orWhereHas('departments', function ($q2) use ($dep) {
+                        $q2->where('tb_department.dep_id', $dep);
+                    });
+            });
+        }
+
+        $total = $query->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        if ($page > $lastPage) {
+            $params['page'] = $lastPage;
+        }
+
+        return $params;
+    }
+
+    protected function isSafeUsersIndexReturnUrl(string $url): bool
+    {
+        $parsed = parse_url($url);
+        if ($parsed === false) {
+            return false;
+        }
+
+        if (isset($parsed['host'])) {
+            $allowedHosts = array_filter([
+                parse_url((string) config('app.url'), PHP_URL_HOST),
+                request()->getHost(),
+            ]);
+            if (! in_array($parsed['host'], $allowedHosts, true)) {
+                return false;
+            }
+        }
+
+        $path = rtrim($parsed['path'] ?? '', '/') ?: '/';
+        $indexPath = rtrim(parse_url(route('users.index', [], false), PHP_URL_PATH) ?: '/users', '/');
+
+        return $path === $indexPath;
     }
 }

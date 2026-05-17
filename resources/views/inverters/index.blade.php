@@ -219,11 +219,11 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
+                            <div class="flex items-center gap-2">
                                 <a href="{{ route('inverters.show', 1) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('inverters.edit', 1) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button onclick="printQRCode('QR-I001')" class="text-yellow-600 hover:text-yellow-900">พิมพ์ QR</button>
-                                <button onclick="deleteInverter(1)" class="text-error-600 hover:text-error-900">ลบ</button>
+                                <button type="button" onclick="deleteInverter(1)" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>
@@ -264,11 +264,11 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
+                            <div class="flex items-center gap-2">
                                 <a href="{{ route('inverters.show', 2) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('inverters.edit', 2) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button onclick="printQRCode('QR-I002')" class="text-yellow-600 hover:text-yellow-900">พิมพ์ QR</button>
-                                <button onclick="deleteInverter(2)" class="text-error-600 hover:text-error-900">ลบ</button>
+                                <button type="button" onclick="deleteInverter(2)" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>

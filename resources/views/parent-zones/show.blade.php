@@ -151,31 +151,9 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 function deleteParentZone(id) {
-    Swal.fire({
-        title: 'ยืนยันการลบ',
-        text: 'ต้องการลบรายการนี้หรือไม่?',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonText: 'ยกเลิก',
-        confirmButtonText: 'ลบ'
-    }).then((result) => {
-        if (!result.isConfirmed) return;
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = `/parent-zones/${id}`;
-        const csrf = document.createElement('input');
-        csrf.type = 'hidden';
-        csrf.name = '_token';
-        csrf.value = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-        const m = document.createElement('input');
-        m.type = 'hidden';
-        m.name = '_method';
-        m.value = 'DELETE';
-        form.appendChild(csrf);
-        form.appendChild(m);
-        document.body.appendChild(form);
-        form.submit();
+    submitListDelete({
+        url: `/parent-zones/${id}`,
+        confirmText: 'ต้องการลบรายการนี้หรือไม่?',
     });
 }
 </script>

@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\ParentZone;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -12,6 +15,15 @@ use Illuminate\Validation\Rule;
 
 class ParentZoneController extends Controller
 {
+    use RedirectsToListIndex;
+
+    private const REGIONS_LIST_QUERY_KEYS = ['page', 'search', 'status', 'has_routes'];
+
+    private const REGIONS_LIST_SESSION_KEY = 'parent-zones.regions.index.last_query';
+
+    private const ROUTES_LIST_QUERY_KEYS = ['page', 'search', 'status', 'region'];
+
+    private const ROUTES_LIST_SESSION_KEY = 'parent-zones.routes.index.last_query';
     /**
      * เดิมชี้มาที่รวมภาค+สาย — เปลี่ยนให้ไปหน้าภูมิภาคเป็นค่าเริ่มต้น
      */
@@ -89,6 +101,11 @@ class ParentZoneController extends Controller
             );
         } else {
             $regions = $query->paginate($perPage)->withQueryString();
+        }
+
+        $this->rememberListQuery($request, self::REGIONS_LIST_SESSION_KEY);
+        if ($redirect = $this->redirectIfListPageEmpty($regions, $request, 'parent-zones.regions.index')) {
+            return $redirect;
         }
 
         return view('parent-zones.regions-index', compact('regions', 'stats'));
@@ -246,6 +263,11 @@ class ParentZoneController extends Controller
             ParentZone::regions()->active()->get()
         );
 
+        $this->rememberListQuery($request, self::ROUTES_LIST_SESSION_KEY);
+        if ($redirect = $this->redirectIfListPageEmpty($routes, $request, 'parent-zones.routes.index')) {
+            return $redirect;
+        }
+
         return view('parent-zones.routes-index', compact('routes', 'orphanRoutes', 'stats', 'regionOptions'));
     }
 
@@ -402,29 +424,66 @@ class ParentZoneController extends Controller
             ->with('success', 'อัปเดตข้อมูลเรียบร้อยแล้ว');
     }
 
-    public function destroy(ParentZone $parentZone)
+    public function destroy(Request $request, ParentZone $parentZone): RedirectResponse|JsonResponse
     {
         $wasRoute = $parentZone->isRoute();
+        [$routeName, $sessionKey, $queryKeys] = $this->parentZoneListConfig($wasRoute);
 
         if ($parentZone->childZones()->exists()) {
-            return redirect()->to(route('parent-zones.regions.index'))
-                ->with('error', 'ไม่สามารถลบได้ เนื่องจากยังมีสายงานย่อยอยู่');
+            return $this->respondAfterListMutation(
+                $request,
+                'parent-zones.regions.index',
+                self::REGIONS_LIST_SESSION_KEY,
+                self::REGIONS_LIST_QUERY_KEYS,
+                'error',
+                'ไม่สามารถลบได้ เนื่องจากยังมีสายงานย่อยอยู่'
+            );
         }
 
         if (Hospital::where('parent_zone_id', $parentZone->id)->exists()) {
-            return redirect()->to($wasRoute ? route('parent-zones.routes.index') : route('parent-zones.regions.index'))
-                ->with('error', 'ไม่สามารถลบได้ เนื่องจากมีโรงพยาบาลอ้างอิงภูมิภาค/สายนี้');
+            return $this->respondAfterListMutation(
+                $request,
+                $routeName,
+                $sessionKey,
+                $queryKeys,
+                'error',
+                'ไม่สามารถลบได้ เนื่องจากมีโรงพยาบาลอ้างอิงภูมิภาค/สายนี้'
+            );
         }
 
         if ($parentZone->cars()->exists()) {
-            return redirect()->to($wasRoute ? route('parent-zones.routes.index') : route('parent-zones.regions.index'))
-                ->with('error', 'ไม่สามารถลบได้ เนื่องจากมีรถผูกกับสายงานนี้');
+            return $this->respondAfterListMutation(
+                $request,
+                $routeName,
+                $sessionKey,
+                $queryKeys,
+                'error',
+                'ไม่สามารถลบได้ เนื่องจากมีรถผูกกับสายงานนี้'
+            );
         }
 
         $parentZone->delete();
 
-        return redirect()->to($wasRoute ? route('parent-zones.routes.index') : route('parent-zones.regions.index'))
-            ->with('success', 'ลบข้อมูลเรียบร้อยแล้ว');
+        return $this->respondAfterListMutation(
+            $request,
+            $routeName,
+            $sessionKey,
+            $queryKeys,
+            'success',
+            'ลบข้อมูลเรียบร้อยแล้ว'
+        );
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: array<int, string>}
+     */
+    private function parentZoneListConfig(bool $wasRoute): array
+    {
+        if ($wasRoute) {
+            return ['parent-zones.routes.index', self::ROUTES_LIST_SESSION_KEY, self::ROUTES_LIST_QUERY_KEYS];
+        }
+
+        return ['parent-zones.regions.index', self::REGIONS_LIST_SESSION_KEY, self::REGIONS_LIST_QUERY_KEYS];
     }
 
     /**

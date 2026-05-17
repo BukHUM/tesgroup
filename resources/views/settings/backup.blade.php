@@ -9,12 +9,15 @@
             <h2 class="text-2xl font-bold text-gray-900 mb-2">สำรองข้อมูล</h2>
             <p class="text-gray-600">สร้างและจัดการไฟล์สำรองฐานข้อมูล ไฟล์ระบบ หรือทั้งหมด</p>
         </div>
+
         <a href="{{ route('settings.index') }}"
-           class="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">
+           class="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 shrink-0">
             <i class="fas fa-arrow-left mr-2"></i>
-            กลับไปตั้งค่า
+            กลับภาพรวม
         </a>
     </div>
+
+    @include('settings.partials.subnav')
 
     @if (session('success'))
         <div class="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-green-700">
@@ -132,24 +135,21 @@
                                 {{ $backup['status_label'] }}
                             </span>
                         </td>
-                        <td class="px-6 py-4 text-right whitespace-nowrap">
-                            <div class="inline-flex items-center gap-1">
+                        <td class="px-6 py-4 text-right whitespace-nowrap text-sm font-medium">
+                            <div class="inline-flex items-center gap-3">
                                 <button type="button"
                                         onclick="viewBackup('{{ $backup['name'] }}')"
-                                        class="p-2 rounded-lg text-gray-600 hover:bg-primary-50 hover:text-primary-700"
-                                        title="ดูเนื้อหา">
-                                    <i class="fas fa-eye"></i>
+                                        class="text-primary-600 hover:text-primary-900">
+                                    ดู
                                 </button>
                                 <a href="{{ route('settings.backup.download', ['filename' => $backup['name']]) }}"
-                                   class="p-2 rounded-lg text-gray-600 hover:bg-blue-50 hover:text-blue-700"
-                                   title="ดาวน์โหลด">
-                                    <i class="fas fa-download"></i>
+                                   class="text-primary-600 hover:text-primary-900">
+                                    ดาวน์โหลด
                                 </a>
                                 <button type="button"
                                         onclick="deleteBackup('{{ $backup['name'] }}')"
-                                        class="p-2 rounded-lg text-gray-600 hover:bg-red-50 hover:text-red-700"
-                                        title="ลบ">
-                                    <i class="fas fa-trash-alt"></i>
+                                        class="text-error-600 hover:text-error-900">
+                                    ลบ
                                 </button>
                             </div>
                         </td>
@@ -509,9 +509,8 @@ function renderTree(nodes, depth) {
                 <span class="text-xs px-2 py-0.5 rounded font-medium ${badgeClass}">${escapeHtml(ext)}</span>
                 <button type="button"
                         onclick="previewFile('${escapeJs(node.path)}')"
-                        class="p-1.5 rounded-lg text-gray-400 hover:text-primary-700 hover:bg-primary-50 opacity-70 group-hover:opacity-100"
-                        title="ดูเนื้อหา">
-                    <i class="fas fa-eye text-sm"></i>
+                        class="text-sm text-primary-600 hover:text-primary-900 opacity-70 group-hover:opacity-100">
+                    ดู
                 </button>
             </div>
         `;

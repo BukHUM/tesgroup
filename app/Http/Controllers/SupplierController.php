@@ -2,12 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Supplier;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class SupplierController extends Controller
 {
+    use RedirectsToListIndex;
+
+    private const LIST_QUERY_KEYS = ['page', 'search', 'status'];
+
+    private const LIST_SESSION_KEY = 'suppliers.index.last_query';
     /**
      * Display a listing of the resource.
      */
@@ -61,6 +69,11 @@ class SupplierController extends Controller
             );
         } else {
             $suppliers = $query->orderBy('sup_name', 'asc')->paginate($perPage);
+        }
+
+        $this->rememberListQuery($request, self::LIST_SESSION_KEY);
+        if ($redirect = $this->redirectIfListPageEmpty($suppliers, $request, 'suppliers.index')) {
+            return $redirect;
         }
 
         return view('suppliers.index', compact('suppliers', 'stats'));
@@ -161,12 +174,18 @@ class SupplierController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Supplier $supplier)
+    public function destroy(Request $request, Supplier $supplier): RedirectResponse|JsonResponse
     {
         $supplier->delete();
 
-        return redirect()->route('suppliers.index')
-            ->with('success', 'ลบตัวแทนจำหน่ายเรียบร้อยแล้ว');
+        return $this->respondAfterListMutation(
+            $request,
+            'suppliers.index',
+            self::LIST_SESSION_KEY,
+            self::LIST_QUERY_KEYS,
+            'success',
+            'ลบตัวแทนจำหน่ายเรียบร้อยแล้ว'
+        );
     }
 
     /**

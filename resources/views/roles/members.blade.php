@@ -98,13 +98,13 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                 @if(Auth::user()->hasWebPermission('users') && Auth::user()->canWebManageWebUser($user))
-                                    <div class="flex space-x-2">
-                                        <a href="{{ route('users.show', $user) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                    <div class="flex items-center gap-2">
+                                <a href="{{ route('users.show', $user) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                         <a href="{{ route('users.edit', $user) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                     </div>
                                 @elseif(Auth::user()->hasWebPermission('users'))
-                                    <div class="flex space-x-2">
-                                        <a href="{{ route('users.show', $user) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                    <div class="flex items-center gap-2">
+                                <a href="{{ route('users.show', $user) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                         <span class="text-gray-400 text-xs" title="ไม่มีสิทธิ์แก้ไขบัญชีระดับนี้">—</span>
                                     </div>
                                 @else

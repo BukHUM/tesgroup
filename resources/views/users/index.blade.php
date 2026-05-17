@@ -620,27 +620,51 @@
             confirmButtonText: 'ใช่, ลบเลย!',
             cancelButtonText: 'ยกเลิก'
         }).then((result) => {
-            if (result.isConfirmed) {
-                // Create form and submit
-                const form = document.createElement('form');
-                form.method = 'POST';
-                form.action = `/users/${id}`;
-                
-                const methodField = document.createElement('input');
-                methodField.type = 'hidden';
-                methodField.name = '_method';
-                methodField.value = 'DELETE';
-                
-                const tokenField = document.createElement('input');
-                tokenField.type = 'hidden';
-                tokenField.name = '_token';
-                tokenField.value = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-                
-                form.appendChild(methodField);
-                form.appendChild(tokenField);
-                document.body.appendChild(form);
-                form.submit();
-            }
+            if (!result.isConfirmed) return;
+
+            const body = new FormData();
+            body.append('_method', 'DELETE');
+            body.append('return_to', window.location.href);
+            new URLSearchParams(window.location.search).forEach((value, key) => {
+                if (key !== 'return_to') body.append(key, value);
+            });
+
+            const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+
+            fetch(`/users/${id}`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': token,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body,
+                credentials: 'same-origin',
+            })
+            .then(async (response) => {
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || data.success === false) {
+                    throw new Error(data.message || 'ไม่สามารถลบผู้ใช้ได้');
+                }
+                return data;
+            })
+            .then((data) => {
+                Swal.fire({
+                    title: 'สำเร็จ!',
+                    text: data.message || 'ลบผู้ใช้เรียบร้อยแล้ว',
+                    icon: 'success',
+                    confirmButtonText: 'ตกลง',
+                }).then(() => {
+                    window.location.assign(data.redirect || window.location.href);
+                });
+            })
+            .catch((error) => {
+                Swal.fire({
+                    title: 'เกิดข้อผิดพลาด!',
+                    text: error.message || 'ไม่สามารถลบผู้ใช้ได้',
+                    icon: 'error',
+                });
+            });
         });
     }
 </script>

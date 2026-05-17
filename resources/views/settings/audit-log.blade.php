@@ -11,12 +11,14 @@
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">Audit Log</h2>
                 <p class="text-gray-600">ประวัติการใช้งานและกิจกรรมในระบบ</p>
             </div>
-            <a href="{{ route('settings.index') }}" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors">
+            <a href="{{ route('settings.index') }}" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors shrink-0">
                 <i class="fas fa-arrow-left mr-2"></i>
-                กลับ
+                กลับภาพรวม
             </a>
         </div>
     </div>
+
+    @include('settings.partials.subnav')
 
     <!-- Application / Laravel logs (storage/logs) -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">

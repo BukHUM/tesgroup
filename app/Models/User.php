@@ -160,6 +160,21 @@ class User extends Authenticatable
     }
 
     /**
+     * จำนวนผู้ใช้ที่มีบทบาท Admin/System Admin (active)
+     */
+    public static function countWebAdmins(): int
+    {
+        $adminNames = config('role_hierarchy.admin_role_names', ['Admin', 'System Admin']);
+
+        return static::query()
+            ->whereHas('roles', function ($q) use ($adminNames) {
+                $q->whereIn('name', $adminNames)
+                    ->where('inactive', 0);
+            })
+            ->count();
+    }
+
+    /**
      * ระดับสูงสุดของบทบาทที่ active (ใช้เปรียบเทียบลำดับชั้นในหน้าเว็บ)
      */
     public function webRoleHierarchyLevel(): int

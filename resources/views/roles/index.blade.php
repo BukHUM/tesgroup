@@ -101,8 +101,8 @@
                                 </a>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                <div class="flex space-x-2">
-                                    <a href="{{ route('roles.members', $role) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                <div class="flex items-center gap-2">
+                                <a href="{{ route('roles.members', $role) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                     <a href="{{ route('roles.edit', $role) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                     @if($role->name !== 'Admin' && $role->users_count === 0)
                                         <form action="{{ route('roles.destroy', $role) }}" method="POST" class="inline">

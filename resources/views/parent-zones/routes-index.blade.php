@@ -179,10 +179,10 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
+                            <div class="flex items-center gap-2">
                                 <a href="{{ route('parent-zones.show', $route) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('parent-zones.edit', $route) }}" class="text-green-600 hover:text-green-900">แก้ไข</a>
-                                <button type="button" onclick="deleteParentZone({{ $route->id }})" class="text-red-600 hover:text-red-900">ลบ</button>
+                                <a href="{{ route('parent-zones.edit', $route) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                <button type="button" onclick="deleteParentZone({{ $route->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>
@@ -239,33 +239,9 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 function deleteParentZone(id) {
-    Swal.fire({
-        title: 'ยืนยันการลบ',
-        text: 'ต้องการลบรายการนี้หรือไม่?',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#3085d6',
-        confirmButtonText: 'ลบ',
-        cancelButtonText: 'ยกเลิก'
-    }).then((result) => {
-        if (result.isConfirmed) {
-            const form = document.createElement('form');
-            form.method = 'POST';
-            form.action = '/parent-zones/' + id;
-            const csrf = document.createElement('input');
-            csrf.type = 'hidden';
-            csrf.name = '_token';
-            csrf.value = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-            const methodField = document.createElement('input');
-            methodField.type = 'hidden';
-            methodField.name = '_method';
-            methodField.value = 'DELETE';
-            form.appendChild(csrf);
-            form.appendChild(methodField);
-            document.body.appendChild(form);
-            form.submit();
-        }
+    submitListDelete({
+        url: '/parent-zones/' + id,
+        confirmText: 'ต้องการลบรายการนี้หรือไม่?',
     });
 }
 </script>

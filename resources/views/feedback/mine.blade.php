@@ -51,7 +51,7 @@
                                 </td>
                                 <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{{ $t->created_at->format('d/m/Y H:i') }}</td>
                                 <td class="px-4 py-3 text-right">
-                                    <a href="{{ route('feedback.show', $t) }}" class="text-blue-600 hover:text-blue-800 text-sm">ดู</a>
+                                    <a href="{{ route('feedback.show', $t) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 </td>
                             </tr>
                         @endforeach

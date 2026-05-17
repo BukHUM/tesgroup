@@ -260,13 +260,13 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
+                            <div class="flex items-center gap-2">
                                 <a href="{{ route('vehicles.show', $car) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('vehicles.edit', $car) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button onclick="toggleVehicleStatus({{ $car->id }}, {{ $car->inactive }})" class="text-warning-600 hover:text-warning-900">
                                     {{ $car->inactive ? 'เปิดใช้งาน' : 'ระงับ' }}
                                 </button>
-                                <button onclick="deleteVehicle({{ $car->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
+                                <button type="button" onclick="deleteVehicle({{ $car->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>

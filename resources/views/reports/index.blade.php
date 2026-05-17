@@ -212,8 +212,8 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="flex space-x-2">
                                 <button onclick="downloadReport('daily_2024_01_15.pdf')" class="text-primary-600 hover:text-primary-900">ดาวน์โหลด</button>
-                                <button onclick="viewReport('daily_2024_01_15.pdf')" class="text-green-600 hover:text-green-900">ดู</button>
-                                <button onclick="deleteReport('daily_2024_01_15.pdf')" class="text-red-600 hover:text-red-900">ลบ</button>
+                                <button type="button" onclick="viewReport('daily_2024_01_15.pdf')" class="text-primary-600 hover:text-primary-900">ดู</button>
+                                <button type="button" onclick="deleteReport('daily_2024_01_15.pdf')" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>
@@ -232,8 +232,8 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="flex space-x-2">
                                 <button onclick="downloadReport('monthly_2024_01.pdf')" class="text-primary-600 hover:text-primary-900">ดาวน์โหลด</button>
-                                <button onclick="viewReport('monthly_2024_01.pdf')" class="text-green-600 hover:text-green-900">ดู</button>
-                                <button onclick="deleteReport('monthly_2024_01.pdf')" class="text-red-600 hover:text-red-900">ลบ</button>
+                                <button type="button" onclick="viewReport('monthly_2024_01.pdf')" class="text-primary-600 hover:text-primary-900">ดู</button>
+                                <button type="button" onclick="deleteReport('monthly_2024_01.pdf')" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>
@@ -252,8 +252,8 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="flex space-x-2">
                                 <button onclick="downloadReport('waste_type_q4_2023.pdf')" class="text-primary-600 hover:text-primary-900">ดาวน์โหลด</button>
-                                <button onclick="viewReport('waste_type_q4_2023.pdf')" class="text-green-600 hover:text-green-900">ดู</button>
-                                <button onclick="deleteReport('waste_type_q4_2023.pdf')" class="text-red-600 hover:text-red-900">ลบ</button>
+                                <button type="button" onclick="viewReport('waste_type_q4_2023.pdf')" class="text-primary-600 hover:text-primary-900">ดู</button>
+                                <button type="button" onclick="deleteReport('waste_type_q4_2023.pdf')" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>

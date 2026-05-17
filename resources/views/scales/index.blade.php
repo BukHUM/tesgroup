@@ -221,11 +221,11 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
+                            <div class="flex items-center gap-2">
                                 <a href="{{ route('scales.show', 1) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('scales.edit', 1) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button onclick="printQRCode('QR-S001')" class="text-red-600 hover:text-red-900">พิมพ์ QR</button>
-                                <button onclick="deleteScale(1)" class="text-error-600 hover:text-error-900">ลบ</button>
+                                <button type="button" onclick="deleteScale(1)" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>
@@ -270,11 +270,11 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
+                            <div class="flex items-center gap-2">
                                 <a href="{{ route('scales.show', 2) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('scales.edit', 2) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button onclick="printQRCode('QR-S002')" class="text-red-600 hover:text-red-900">พิมพ์ QR</button>
-                                <button onclick="deleteScale(2)" class="text-error-600 hover:text-error-900">ลบ</button>
+                                <button type="button" onclick="deleteScale(2)" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>

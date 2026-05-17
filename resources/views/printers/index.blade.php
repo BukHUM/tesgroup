@@ -221,13 +221,13 @@
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
+                            <div class="flex items-center gap-2">
                                 <a href="{{ route('printers.show', $printer) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('printers.edit', $printer) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 @if($printer->qr_code)
                                     <button onclick="printQRCode('{{ $printer->qr_code }}')" class="text-purple-600 hover:text-purple-900">พิมพ์ QR</button>
                                 @endif
-                                <button onclick="deletePrinter({{ $printer->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
+                                <button type="button" onclick="deletePrinter({{ $printer->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>

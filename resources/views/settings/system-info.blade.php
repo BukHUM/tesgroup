@@ -11,7 +11,7 @@
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">ข้อมูลระบบ</h2>
                 <p class="text-gray-600">ข้อมูลเวอร์ชันและสถานะของระบบ TES Group</p>
             </div>
-            <div class="flex space-x-3">
+            <div class="flex flex-wrap gap-2 shrink-0">
                 <button onclick="refreshSystemInfo()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
                     <i class="fas fa-sync-alt mr-2"></i>
                     รีเฟรชข้อมูล
@@ -22,11 +22,13 @@
                 </button>
                 <a href="{{ route('settings.index') }}" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors">
                     <i class="fas fa-arrow-left mr-2"></i>
-                    กลับ
+                    กลับภาพรวม
                 </a>
             </div>
         </div>
     </div>
+
+    @include('settings.partials.subnav')
 
     <!-- System Information Cards -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">

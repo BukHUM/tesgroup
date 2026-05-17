@@ -2,12 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\WasteType;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class WasteTypeController extends Controller
 {
+    use RedirectsToListIndex;
+
+    private const LIST_QUERY_KEYS = ['page', 'search', 'status'];
+
+    private const LIST_SESSION_KEY = 'waste-types.index.last_query';
     /**
      * Display a listing of the resource.
      */
@@ -72,6 +80,11 @@ class WasteTypeController extends Controller
             );
         } else {
             $wasteTypes = $query->orderBy('waste_name', 'asc')->paginate($perPage);
+        }
+
+        $this->rememberListQuery($request, self::LIST_SESSION_KEY);
+        if ($redirect = $this->redirectIfListPageEmpty($wasteTypes, $request, 'waste-types.index')) {
+            return $redirect;
         }
 
         return view('waste-types.index', compact('wasteTypes', 'stats'));
@@ -175,7 +188,7 @@ class WasteTypeController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id): RedirectResponse|JsonResponse
     {
         $wasteType = WasteType::findOrFail($id);
         $wasteType->update([
@@ -183,8 +196,14 @@ class WasteTypeController extends Controller
             'update_by' => auth()->id(),
         ]);
 
-        return redirect()->route('waste-types.index')
-            ->with('success', 'ลบประเภทมูลฝอยเรียบร้อยแล้ว');
+        return $this->respondAfterListMutation(
+            $request,
+            'waste-types.index',
+            self::LIST_SESSION_KEY,
+            self::LIST_QUERY_KEYS,
+            'success',
+            'ลบประเภทมูลฝอยเรียบร้อยแล้ว'
+        );
     }
 
     /**

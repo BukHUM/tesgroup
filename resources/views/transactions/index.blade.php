@@ -1039,56 +1039,11 @@ function initializeFilters() {
     }
 
 
-    // Delete Transaction Function
     function deleteTransaction(id) {
-        Swal.fire({
-            title: 'ยืนยันการลบ',
-            text: 'คุณต้องการลบรายการนี้หรือไม่?',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            cancelButtonColor: '#3085d6',
-            confirmButtonText: 'ลบ',
-            cancelButtonText: 'ยกเลิก'
-        }).then((result) => {
-            if (result.isConfirmed) {
-            showDeleteLoading();
-            submitDeleteForm(id);
-        }
-    });
-}
-
-function showDeleteLoading() {
-                Swal.fire({
-                    title: 'กำลังลบ...',
-                    text: 'กรุณารอสักครู่',
-                    allowOutsideClick: false,
-                    showConfirmButton: false,
-        willOpen: () => Swal.showLoading()
-                });
-}
-                
-function submitDeleteForm(id) {
-                const form = document.createElement('form');
-                form.method = 'POST';
-                form.action = `/transactions/${id}`;
-                
-                // Add CSRF token
-                const csrfToken = document.createElement('input');
-                csrfToken.type = 'hidden';
-                csrfToken.name = '_token';
-                csrfToken.value = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-                
-                // Add method spoofing for DELETE
-                const methodField = document.createElement('input');
-                methodField.type = 'hidden';
-                methodField.name = '_method';
-                methodField.value = 'DELETE';
-                
-                form.appendChild(csrfToken);
-                form.appendChild(methodField);
-                document.body.appendChild(form);
-                form.submit();
+        submitListDelete({
+            url: `/transactions/${id}`,
+            confirmText: 'คุณต้องการลบรายการนี้หรือไม่?',
+        });
     }
 </script>
 @endpush

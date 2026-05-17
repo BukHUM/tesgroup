@@ -153,10 +153,10 @@
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
-                                <button onclick="viewQRCode('{{ $qrCode['qr_code'] }}')" class="text-primary-600 hover:text-primary-900">ดู</button>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="viewQRCode('{{ $qrCode['qr_code'] }}')" class="text-primary-600 hover:text-primary-900">ดู</button>
                                 <button onclick="printQRCode('{{ $qrCode['qr_code'] }}')" class="text-green-600 hover:text-green-900">พิมพ์</button>
-                                <button onclick="deleteQRCode('{{ $qrCode['qr_code'] }}')" class="text-red-600 hover:text-red-900">ลบ</button>
+                                <button type="button" onclick="deleteQRCode('{{ $qrCode['qr_code'] }}')" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>
@@ -314,7 +314,6 @@
     }
 
     function deleteQRCode(code) {
-        // Determine equipment type for confirmation
         let equipmentType = '';
         if (code.startsWith('QR-V')) {
             equipmentType = 'รถเก็บขน';
@@ -328,28 +327,13 @@
             equipmentType = 'เครื่องแปลงไฟ';
         }
 
-        Swal.fire({
-            title: 'ยืนยันการลบ',
-            html: `
-                <div class="text-center">
-                    <p class="mb-2">คุณต้องการลบ QR Code นี้หรือไม่?</p>
-                    <p class="font-semibold">${equipmentType}</p>
-                    <p class="text-sm text-gray-500">รหัส: ${code}</p>
-                </div>
-            `,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'ลบ',
-            cancelButtonText: 'ยกเลิก',
-            confirmButtonColor: '#ef4444'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                Swal.fire({
-                    title: 'ลบสำเร็จ!',
-                    text: 'QR Code ถูกลบเรียบร้อยแล้ว',
-                    icon: 'success'
-                });
-            }
+        const confirmText = equipmentType
+            ? 'คุณต้องการลบ QR Code (' + equipmentType + ') รหัส ' + code + ' หรือไม่?'
+            : 'คุณต้องการลบ QR Code รหัส ' + code + ' หรือไม่?';
+
+        submitListDelete({
+            url: '{{ url('qr-codes') }}/' + encodeURIComponent(code),
+            confirmText: confirmText,
         });
     }
 </script>

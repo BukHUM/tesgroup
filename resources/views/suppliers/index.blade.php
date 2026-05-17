@@ -191,12 +191,10 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="flex space-x-2">
                                 <a href="{{ route('suppliers.show', $supplier->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('suppliers.edit', $supplier->id) }}" class="text-green-600 hover:text-green-900">แก้ไข</a>
-                                <form method="POST" action="{{ route('suppliers.destroy', $supplier->id) }}" class="inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="text-red-600 hover:text-red-900" onclick="return confirm('คุณต้องการลบตัวแทนจำหน่ายนี้หรือไม่?')">ลบ</button>
-                                </form>
+                                <a href="{{ route('suppliers.edit', $supplier->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                <button type="button"
+                                    onclick="submitListDelete({ url: '{{ route('suppliers.destroy', $supplier->id) }}', confirmText: 'คุณต้องการลบตัวแทนจำหน่ายนี้หรือไม่?' })"
+                                    class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>

@@ -365,10 +365,40 @@
                 @endif
                 
                 @if(Auth::user()->hasWebPermission('settings'))
-                <a href="{{ route('settings.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('settings.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ตั้งค่าระบบ">
-                    <i class="fas fa-cog mr-3 {{ request()->routeIs('settings.*') ? 'text-white' : 'text-purple-500' }}"></i>
-                    <span class="sidebar-text">ตั้งค่าระบบ</span>
-                </a>
+                @php $isSettingsSection = request()->routeIs('settings.*'); @endphp
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleSettingsMenu()" class="sidebar-nav-parent w-full flex items-center px-3 py-2 text-sm font-medium {{ $isSettingsSection ? 'text-purple-800 bg-purple-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="ตั้งค่าระบบ">
+                        <i class="fas fa-cog mr-3 flex-shrink-0 {{ $isSettingsSection ? 'text-purple-600' : 'text-purple-500' }}"></i>
+                        <span class="sidebar-text min-w-0 flex-1 text-left">ตั้งค่าระบบ</span>
+                        <i id="settingsMenuIcon" class="fas {{ $isSettingsSection ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 flex-shrink-0 ml-2 {{ $isSettingsSection ? 'text-purple-500' : 'text-gray-500' }}"></i>
+                    </button>
+                    <div id="settingsSubmenu" class="ml-4 space-y-1 {{ $isSettingsSection ? '' : 'hidden' }}">
+                        <a href="{{ route('settings.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('settings.index') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="ภาพรวม">
+                            <i class="fas fa-th-large mr-3 {{ request()->routeIs('settings.index') ? 'text-white' : 'text-gray-400' }}"></i>
+                            <span class="sidebar-text">ภาพรวม</span>
+                        </a>
+                        <a href="{{ route('settings.backup') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('settings.backup*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="สำรองข้อมูล">
+                            <i class="fas fa-database mr-3 {{ request()->routeIs('settings.backup*') ? 'text-white' : 'text-green-500' }}"></i>
+                            <span class="sidebar-text">สำรองข้อมูล</span>
+                        </a>
+                        <a href="{{ route('settings.audit-log') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('settings.audit-log') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="Audit Log">
+                            <i class="fas fa-clipboard-list mr-3 {{ request()->routeIs('settings.audit-log') ? 'text-white' : 'text-blue-500' }}"></i>
+                            <span class="sidebar-text">Audit Log</span>
+                        </a>
+                        <a href="{{ route('settings.system-info') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('settings.system-info') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="ข้อมูลระบบ">
+                            <i class="fas fa-info-circle mr-3 {{ request()->routeIs('settings.system-info') ? 'text-white' : 'text-gray-500' }}"></i>
+                            <span class="sidebar-text">ข้อมูลระบบ</span>
+                        </a>
+                        <a href="{{ route('settings.maintenance') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('settings.maintenance*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="บำรุงรักษา">
+                            <i class="fas fa-tools mr-3 {{ request()->routeIs('settings.maintenance*') ? 'text-white' : 'text-red-500' }}"></i>
+                            <span class="sidebar-text">บำรุงรักษา</span>
+                        </a>
+                        <a href="{{ route('settings.scripts.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('settings.scripts*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="เครื่องมือสคริปต์">
+                            <i class="fas fa-terminal mr-3 {{ request()->routeIs('settings.scripts*') ? 'text-white' : 'text-indigo-500' }}"></i>
+                            <span class="sidebar-text">เครื่องมือสคริปต์</span>
+                        </a>
+                    </div>
+                </div>
                 @endif
 
                 @if(Auth::user()->hasWebPermission('system_health'))
@@ -851,6 +881,47 @@
             localStorage.setItem('qrCodeMenuExpanded', 'true');
         }
 
+        /* ===== SETTINGS SUBMENU ===== */
+        let settingsMenuExpanded = localStorage.getItem('settingsMenuExpanded') === 'true';
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const isSettingsPage = window.location.pathname.startsWith('/settings');
+            if (isSettingsPage || settingsMenuExpanded) {
+                expandSettingsMenu();
+            }
+        });
+
+        function toggleSettingsMenu() {
+            const submenu = document.getElementById('settingsSubmenu');
+            const icon = document.getElementById('settingsMenuIcon');
+            if (!submenu || !icon) return;
+
+            if (settingsMenuExpanded) {
+                submenu.classList.add('hidden');
+                icon.classList.remove('fa-chevron-up');
+                icon.classList.add('fa-chevron-down');
+                settingsMenuExpanded = false;
+            } else {
+                submenu.classList.remove('hidden');
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+                settingsMenuExpanded = true;
+            }
+            localStorage.setItem('settingsMenuExpanded', settingsMenuExpanded.toString());
+        }
+
+        function expandSettingsMenu() {
+            const submenu = document.getElementById('settingsSubmenu');
+            const icon = document.getElementById('settingsMenuIcon');
+            if (!submenu || !icon) return;
+
+            submenu.classList.remove('hidden');
+            icon.classList.remove('fa-chevron-down');
+            icon.classList.add('fa-chevron-up');
+            settingsMenuExpanded = true;
+            localStorage.setItem('settingsMenuExpanded', 'true');
+        }
+
         /* ===== FEEDBACK SUBMENU ===== */
         let feedbackMenuExpanded = localStorage.getItem('feedbackMenuExpanded') === 'true';
 
@@ -1191,6 +1262,90 @@
         document.addEventListener('DOMContentLoaded', function() {
             // Sidebar styles are handled by CSS, no need for JavaScript initialization
         });
+    </script>
+
+    <script>
+    /**
+     * ลบรายการจากตารางแล้วกลับหน้าเดิม (คง page / filter) — ใช้ร่วมกับ RedirectsToListIndex ฝั่ง server
+     */
+    window.submitListDelete = function (options) {
+        const opts = Object.assign({
+            url: '',
+            method: 'POST',
+            useMethodSpoof: true,
+            confirmTitle: 'ยืนยันการลบ',
+            confirmText: 'คุณแน่ใจหรือไม่ที่จะลบรายการนี้?',
+            successTitle: 'สำเร็จ!',
+        }, options || {});
+
+        if (!opts.url) return;
+
+        const run = () => {
+            const body = new FormData();
+            if (opts.useMethodSpoof) {
+                body.append('_method', 'DELETE');
+            }
+            body.append('return_to', window.location.href);
+            new URLSearchParams(window.location.search).forEach((value, key) => {
+                if (key !== 'return_to') body.append(key, value);
+            });
+
+            const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+
+            fetch(opts.url, {
+                method: opts.method,
+                headers: {
+                    'X-CSRF-TOKEN': token,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body,
+                credentials: 'same-origin',
+            })
+            .then(async (response) => {
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || data.success === false) {
+                    throw new Error(data.message || 'ไม่สามารถลบได้');
+                }
+                return data;
+            })
+            .then((data) => {
+                const go = () => window.location.assign(data.redirect || window.location.href);
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        title: opts.successTitle,
+                        text: data.message || 'ลบเรียบร้อยแล้ว',
+                        icon: 'success',
+                        confirmButtonText: 'ตกลง',
+                    }).then(go);
+                } else {
+                    go();
+                }
+            })
+            .catch((error) => {
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ title: 'เกิดข้อผิดพลาด!', text: error.message || 'ไม่สามารถลบได้', icon: 'error' });
+                } else {
+                    alert(error.message || 'ไม่สามารถลบได้');
+                }
+            });
+        };
+
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                title: opts.confirmTitle,
+                text: opts.confirmText,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'ลบ',
+                cancelButtonText: 'ยกเลิก',
+            }).then((result) => { if (result.isConfirmed) run(); });
+        } else if (confirm(opts.confirmText)) {
+            run();
+        }
+    };
     </script>
 
     @stack('scripts')
