@@ -120,7 +120,7 @@
                         </div>
                         
                         <div>
-                            <label class="block text-sm font-medium text-gray-500 mb-1">รหัสผู้ใช้</label>
+                            <label class="block text-sm font-medium text-gray-500 mb-1">รหัสพนักงาน</label>
                             <p class="text-sm text-gray-900">{{ $user->user_code ?? 'ไม่ระบุ' }}</p>
                         </div>
                         
@@ -245,7 +245,7 @@
                                         @endif
                                     </div>
                                     <div class="text-sm text-gray-500">
-                                        รหัสผู้ใช้: {{ $position->user_code ?: 'ไม่ระบุ' }}
+                                        รหัสพนักงาน: {{ $position->user_code ?: 'ไม่ระบุ' }}
                                     </div>
                                 </div>
                             </div>

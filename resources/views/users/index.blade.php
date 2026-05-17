@@ -93,7 +93,7 @@
                                id="search-input"
                                name="search" 
                                value="{{ request('search') }}"
-                               placeholder="ค้นหาผู้ใช้, อีเมล, เบอร์โทร, รหัสผู้ใช้..." 
+                               placeholder="ค้นหาผู้ใช้, อีเมล, เบอร์โทร, รหัสพนักงาน..." 
                                class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                                autocomplete="off">
                         

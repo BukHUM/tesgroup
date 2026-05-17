@@ -43,7 +43,7 @@
                            placeholder="กรอกชื่อผู้ใช้" required>
                     <p class="mt-1 text-sm text-gray-500">
                         <i class="fas fa-info-circle mr-1"></i>
-                        ชื่อผู้ใช้เดียวกันหลายแถวถือเป็นพนักงานคนเดียวกัน (หลายตำแหน่ง) — ระบบไม่ถือว่าชนกันระหว่างแถวเหล่านี้; ชนได้เฉพาะกับคนที่ใช้ชื่อผู้ใช้คนละชื่อแต่แผนกทับซ้อน
+                        ชื่อสำหรับเข้าใช้งานระบบ
                     </p>
                     @error('uname')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
@@ -96,15 +96,11 @@
                 <div>
                     <label for="user_code" class="block text-sm font-medium text-gray-700 mb-3">
                         <i class="fas fa-code mr-2 text-indigo-600"></i>
-                        รหัสผู้ใช้
+                        รหัสพนักงาน
                     </label>
                     <input type="text" id="user_code" name="user_code" value="{{ old('user_code', $user->user_code) }}" 
                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('user_code') border-red-500 @enderror"
-                           placeholder="กรอกรหัสผู้ใช้">
-                    <p class="mt-1 text-sm text-gray-500">
-                        <i class="fas fa-info-circle mr-1"></i>
-                        รหัสผู้ใช้สามารถซ้ำกันได้ในตำแหน่งที่ต่างกัน
-                    </p>
+                           placeholder="กรอกรหัสพนักงาน">
                     @error('user_code')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror

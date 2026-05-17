@@ -91,8 +91,10 @@ class UserController extends Controller
      */
     public function store(Request $request)
     {
+        $this->mergeTrimmedUserIdentifiers($request);
+
         $request->validate([
-            'uname' => 'required|string|max:50',
+            'uname' => ['required', 'string', 'max:50', Rule::unique('tb_user', 'uname')],
             'full_name' => 'nullable|string|max:255',
             'email' => 'nullable|string|email|max:50',
             'phone' => 'nullable|string|max:50',
@@ -109,11 +111,13 @@ class UserController extends Controller
                 'max:10',
                 Rule::exists(Department::class, 'dep_id')->where(fn ($q) => $q->where('inactive', 0)),
             ],
-            'user_code' => 'nullable|string|max:20',
+            'user_code' => ['nullable', 'string', 'max:20', Rule::unique('tb_user', 'user_code')],
             'inactive' => 'boolean',
             'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
+            'uname.unique' => 'ไม่สามารถใช้ชื่อผู้ใช้นี้ได้',
+            'user_code.unique' => 'รหัสพนักงานนี้มีในระบบแล้ว',
             'department_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
             'department_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
             'role_id.required' => 'กรุณาเลือกบทบาท',
@@ -125,11 +129,6 @@ class UserController extends Controller
             'avatar.max' => 'ขนาดไฟล์ก่อนประมวลผลต้องไม่เกิน 15MB',
         ]);
 
-        $request->merge([
-            'uname' => trim((string) $request->input('uname', '')),
-            'user_code' => $request->filled('user_code') ? trim((string) $request->input('user_code')) : $request->input('user_code'),
-        ]);
-
         $role = Role::query()->whereKey((int) $request->role_id)->where('inactive', 0)->first();
         if (! $role || ! auth()->user()->canAssignWebRole($role)) {
             return redirect()->back()
@@ -138,18 +137,6 @@ class UserController extends Controller
         }
 
         $depIds = $this->normalizedDepartmentIds($request);
-
-        if ($this->userConflictsInDepartments($request, $depIds, [])) {
-            return redirect()->back()
-                ->withInput()
-                ->withErrors(['uname' => 'ชื่อผู้ใช้นี้มีอยู่ในแผนกที่เลือกแล้ว']);
-        }
-
-        if ($request->user_code && $this->userCodeConflictsInDepartments($request, $depIds, [])) {
-            return redirect()->back()
-                ->withInput()
-                ->withErrors(['user_code' => 'รหัสผู้ใช้นี้มีอยู่ในแผนกที่เลือกแล้ว']);
-        }
 
         $primaryDep = $depIds[0] ?? '';
 
@@ -233,8 +220,10 @@ class UserController extends Controller
             abort(403, 'คุณไม่มีสิทธิ์แก้ไขบัญชีที่มีระดับสิทธิ์สูงกว่าบัญชีของคุณ');
         }
 
+        $this->mergeTrimmedUserIdentifiers($request);
+
         $request->validate([
-            'uname' => 'required|string|max:50',
+            'uname' => ['required', 'string', 'max:50', Rule::unique('tb_user', 'uname')->ignore($user->id)],
             'full_name' => 'nullable|string|max:255',
             'email' => 'nullable|string|email|max:50',
             'phone' => 'nullable|string|max:50',
@@ -251,12 +240,14 @@ class UserController extends Controller
                 'max:10',
                 Rule::exists(Department::class, 'dep_id')->where(fn ($q) => $q->where('inactive', 0)),
             ],
-            'user_code' => 'nullable|string|max:20',
+            'user_code' => ['nullable', 'string', 'max:20', Rule::unique('tb_user', 'user_code')->ignore($user->id)],
             'inactive' => 'boolean',
             'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
             'remove_avatar' => 'nullable|boolean',
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
+            'uname.unique' => 'ไม่สามารถใช้ชื่อผู้ใช้นี้ได้',
+            'user_code.unique' => 'รหัสพนักงานนี้มีในระบบแล้ว',
             'department_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
             'department_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
             'role_id.required' => 'กรุณาเลือกบทบาท',
@@ -267,11 +258,6 @@ class UserController extends Controller
             'avatar.max' => 'ขนาดไฟล์ก่อนประมวลผลต้องไม่เกิน 15MB',
         ]);
 
-        $request->merge([
-            'uname' => trim((string) $request->input('uname', '')),
-            'user_code' => $request->filled('user_code') ? trim((string) $request->input('user_code')) : $request->input('user_code'),
-        ]);
-
         $role = Role::query()->whereKey((int) $request->role_id)->where('inactive', 0)->first();
         if (! $role || ! auth()->user()->canAssignWebRole($role)) {
             return redirect()->back()
@@ -280,42 +266,6 @@ class UserController extends Controller
         }
 
         $depIds = $this->normalizedDepartmentIds($request);
-
-        $user->loadMissing('departments');
-        $oldDeptSorted = $this->sortedDepartmentIdSetForUser($user);
-        $newDeptSorted = collect($depIds)->map(fn ($id) => (string) $id)->unique()->sort()->values()->all();
-        $unameUnchanged = trim((string) $request->input('uname', '')) === trim((string) $user->uname);
-        $deptsUnchanged = $oldDeptSorted === $newDeptSorted;
-
-        $clusterNames = array_values(array_unique(array_filter([
-            trim((string) $user->uname),
-            trim((string) $request->input('uname', '')),
-        ])));
-        $excludeSamePersonIds = User::query()
-            ->whereIn('uname', $clusterNames)
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-
-        if ((! $unameUnchanged || ! $deptsUnchanged) && $this->userConflictsInDepartments($request, $depIds, $excludeSamePersonIds)) {
-            return redirect()->back()
-                ->withInput()
-                ->withErrors(['uname' => 'ชื่อผู้ใช้นี้มีอยู่ในแผนกที่เลือกแล้ว']);
-        }
-
-        $userCodeNew = trim((string) $request->input('user_code', ''));
-        $userCodeOld = trim((string) ($user->user_code ?? ''));
-        $userCodeUnchanged = $userCodeNew === $userCodeOld;
-
-        if ((! $unameUnchanged || ! $deptsUnchanged || ! $userCodeUnchanged)
-            && $userCodeNew !== ''
-            && $this->userCodeConflictsInDepartments($request, $depIds, $excludeSamePersonIds)) {
-            return redirect()->back()
-                ->withInput()
-                ->withErrors(['user_code' => 'รหัสผู้ใช้นี้มีอยู่ในแผนกที่เลือกแล้ว']);
-        }
 
         $primaryDep = $depIds[0] ?? '';
 
@@ -624,74 +574,14 @@ class UserController extends Controller
         }, $raw))));
     }
 
-    /**
-     * ชื่อผู้ใช้ซ้ำกับแผนกทับซ้อน — ยกเว้น id ใน $excludeUserIds (ใช้ตอนแก้ไข: ทุก record ที่ uname เดียวกัน = พนักงานคนเดียวกัน)
-     *
-     * @param  list<string>  $depIds
-     * @param  list<int>  $excludeUserIds
-     */
-    protected function userConflictsInDepartments(Request $request, array $depIds, array $excludeUserIds = []): ?User
+    protected function mergeTrimmedUserIdentifiers(Request $request): void
     {
-        if ($depIds === []) {
-            return null;
-        }
-
-        $uname = trim((string) $request->input('uname', ''));
-        $tbl = (new User)->getTable();
-
-        $query = User::query()->where($tbl.'.uname', $uname);
-
-        if ($excludeUserIds !== []) {
-            $query->whereNotIn($tbl.'.id', array_map('intval', $excludeUserIds));
-        }
-
-        $query->where(function ($w) use ($depIds, $tbl) {
-            $w->whereIn($tbl.'.user_level', $depIds)
-                ->orWhereExists(function ($sub) use ($depIds, $tbl) {
-                    $sub->selectRaw('1')
-                        ->from('tb_user_department')
-                        ->whereColumn('tb_user_department.user_id', $tbl.'.id')
-                        ->whereIn('tb_user_department.dep_id', $depIds);
-                });
-        });
-
-        return $query->first();
-    }
-
-    /**
-     * @param  list<string>  $depIds
-     * @param  list<int>  $excludeUserIds
-     */
-    protected function userCodeConflictsInDepartments(Request $request, array $depIds, array $excludeUserIds = []): ?User
-    {
-        if ($depIds === []) {
-            return null;
-        }
-
-        $userCode = trim((string) $request->input('user_code', ''));
-        if ($userCode === '') {
-            return null;
-        }
-
-        $tbl = (new User)->getTable();
-
-        $query = User::query()->where($tbl.'.user_code', $userCode);
-
-        if ($excludeUserIds !== []) {
-            $query->whereNotIn($tbl.'.id', array_map('intval', $excludeUserIds));
-        }
-
-        $query->where(function ($w) use ($depIds, $tbl) {
-            $w->whereIn($tbl.'.user_level', $depIds)
-                ->orWhereExists(function ($sub) use ($depIds, $tbl) {
-                    $sub->selectRaw('1')
-                        ->from('tb_user_department')
-                        ->whereColumn('tb_user_department.user_id', $tbl.'.id')
-                        ->whereIn('tb_user_department.dep_id', $depIds);
-                });
-        });
-
-        return $query->first();
+        $request->merge([
+            'uname' => trim((string) $request->input('uname', '')),
+            'user_code' => $request->filled('user_code')
+                ? trim((string) $request->input('user_code'))
+                : null,
+        ]);
     }
 
     /**
