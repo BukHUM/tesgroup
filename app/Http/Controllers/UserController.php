@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\UsersExcelExport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use App\Services\UserAvatarProcessor;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\User;
 use App\Models\Department;
 use App\Models\Role;
@@ -21,41 +23,7 @@ class UserController extends Controller
      */
     public function index(Request $request)
     {
-        $query = User::with(['department', 'departments', 'roles']);
-
-        // Search functionality
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('uname', 'like', "%{$search}%")
-                  ->orWhere('full_name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%")
-                  ->orWhere('user_code', 'like', "%{$search}%")
-                  ->orWhere('note', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by status
-        if ($request->filled('status')) {
-            if ($request->status === 'active') {
-                $query->where('inactive', 0);
-            } elseif ($request->status === 'inactive') {
-                $query->where('inactive', 1);
-            }
-        }
-
-
-        // Filter by department (แผนกหลักหรือแผนกใน pivot)
-        if ($request->filled('department')) {
-            $dep = $request->department;
-            $query->where(function ($q) use ($dep) {
-                $q->where('user_level', $dep)
-                    ->orWhereHas('departments', function ($q2) use ($dep) {
-                        $q2->where('tb_department.dep_id', $dep);
-                    });
-            });
-        }
+        $query = (new UsersExcelExport)->buildFilteredQuery($request);
 
         $perPage = (int) $request->input('per_page', 20);
         if (! in_array($perPage, [20, 40, 100], true)) {
@@ -94,6 +62,17 @@ class UserController extends Controller
         session(['users.index.last_query' => $request->query()]);
 
         return view('users.index', compact('users', 'stats', 'departments', 'sameUnameCounts'));
+    }
+
+    /**
+     * ส่งออกรายการพนักงานเป็น Excel (.xlsx) ตามตัวกรองปัจจุบัน
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $users = (new UsersExcelExport)->buildFilteredQuery($request)->get();
+        $filename = 'พนักงาน_'.now()->format('Y-m-d_His').'.xlsx';
+
+        return (new UsersExcelExport)->download($users, $filename);
     }
 
     /**
@@ -400,18 +379,134 @@ class UserController extends Controller
         }
 
         try {
-            if ($user->isAdmin() && User::countWebAdmins() <= 1) {
-                return $this->respondAfterUserMutation($request, 'error', 'ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้');
-            }
-
-            app(UserAvatarProcessor::class)->deleteForUserId((int) $user->id);
-
-            $user->delete();
+            $this->deleteUserRecord($user);
 
             return $this->respondAfterUserMutation($request, 'success', 'ลบผู้ใช้เรียบร้อยแล้ว');
+        } catch (\RuntimeException $e) {
+            return $this->respondAfterUserMutation($request, 'error', $e->getMessage());
         } catch (\Exception $e) {
             return $this->respondAfterUserMutation($request, 'error', 'เกิดข้อผิดพลาดในการลบผู้ใช้: '.$e->getMessage());
         }
+    }
+
+    /**
+     * ระงับ / เปิดใช้งาน / ลบ พนักงานหลายรายการจากหน้ารายการ
+     */
+    public function bulkAction(Request $request): JsonResponse
+    {
+        $request->validate([
+            'action' => 'required|in:suspend,activate,delete',
+            'ids' => 'required|array|min:1|max:500',
+            'ids.*' => 'integer|exists:tb_user,id',
+        ]);
+
+        $action = $request->input('action');
+        $ids = array_values(array_unique(array_map('intval', $request->input('ids', []))));
+        $actor = auth()->user();
+
+        $users = User::with('roles')->whereIn('id', $ids)->get()->keyBy('id');
+
+        $processed = 0;
+        $skipped = [];
+
+        foreach ($ids as $id) {
+            $user = $users->get($id);
+            if (! $user) {
+                $skipped[] = ['id' => $id, 'name' => "#{$id}", 'reason' => 'ไม่พบข้อมูล'];
+
+                continue;
+            }
+
+            $label = $user->display_name;
+
+            if (! $actor->canWebManageWebUser($user)) {
+                $skipped[] = ['id' => $id, 'name' => $label, 'reason' => 'ไม่มีสิทธิ์'];
+
+                continue;
+            }
+
+            if ($action === 'delete' && (int) $user->id === (int) $actor->id) {
+                $skipped[] = ['id' => $id, 'name' => $label, 'reason' => 'ไม่สามารถลบบัญชีของตนเอง'];
+
+                continue;
+            }
+
+            try {
+                if ($action === 'suspend') {
+                    if ((int) $user->inactive === 1) {
+                        $skipped[] = ['id' => $id, 'name' => $label, 'reason' => 'ระงับอยู่แล้ว'];
+
+                        continue;
+                    }
+                    $user->update(['inactive' => 1, 'update_by' => $actor->id]);
+                } elseif ($action === 'activate') {
+                    if ((int) $user->inactive === 0) {
+                        $skipped[] = ['id' => $id, 'name' => $label, 'reason' => 'ใช้งานอยู่แล้ว'];
+
+                        continue;
+                    }
+                    $user->update(['inactive' => 0, 'update_by' => $actor->id]);
+                } else {
+                    $this->deleteUserRecord($user);
+                }
+
+                $processed++;
+            } catch (\RuntimeException $e) {
+                $skipped[] = ['id' => $id, 'name' => $label, 'reason' => $e->getMessage()];
+            } catch (\Throwable $e) {
+                $skipped[] = ['id' => $id, 'name' => $label, 'reason' => 'เกิดข้อผิดพลาด'];
+            }
+        }
+
+        $actionLabels = [
+            'suspend' => 'ระงับ',
+            'activate' => 'เปิดใช้งาน',
+            'delete' => 'ลบ',
+        ];
+        $verb = $actionLabels[$action] ?? $action;
+
+        if ($processed === 0) {
+            return $this->respondAfterUserMutation(
+                $request,
+                'error',
+                "ไม่สามารถ{$verb}รายการที่เลือกได้".($skipped !== [] ? ' (ข้าม '.count($skipped).' รายการ)' : '')
+            );
+        }
+
+        $message = "{$verb}สำเร็จ {$processed} รายการ";
+        if ($skipped !== []) {
+            $message .= ' · ข้าม '.count($skipped).' รายการ';
+        }
+
+        $response = $this->respondAfterUserMutation(
+            $request,
+            'success',
+            $message,
+            adjustPageAfterDelete: $action === 'delete'
+        );
+        if ($response instanceof JsonResponse) {
+            $data = $response->getData(true);
+            $data['processed'] = $processed;
+            $data['skipped'] = $skipped;
+
+            return response()->json($data, 200);
+        }
+
+        return $response;
+    }
+
+    /**
+     * @throws \RuntimeException
+     */
+    protected function deleteUserRecord(User $user): void
+    {
+        if ($user->isAdmin() && User::countWebAdmins() <= 1) {
+            throw new \RuntimeException('ไม่สามารถลบผู้ดูแลระบบคนสุดท้ายได้');
+        }
+
+        app(UserAvatarProcessor::class)->deleteForUserId((int) $user->id);
+        $user->roles()->detach();
+        $user->delete();
     }
 
     /**
@@ -642,9 +737,14 @@ class UserController extends Controller
             ->all();
     }
 
-    protected function respondAfterUserMutation(Request $request, string $flashKey, string $message): RedirectResponse|JsonResponse
-    {
-        $redirectUrl = $this->buildUsersIndexRedirectUrl($request, adjustPageAfterDelete: $flashKey === 'success');
+    protected function respondAfterUserMutation(
+        Request $request,
+        string $flashKey,
+        string $message,
+        ?bool $adjustPageAfterDelete = null
+    ): RedirectResponse|JsonResponse {
+        $adjustPage = $adjustPageAfterDelete ?? ($flashKey === 'success');
+        $redirectUrl = $this->buildUsersIndexRedirectUrl($request, adjustPageAfterDelete: $adjustPage);
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([

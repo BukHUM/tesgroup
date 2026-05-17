@@ -2,8 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\SpreadsheetExporter;
+use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
+use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
+use Illuminate\Database\Eloquent\Builder;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ParentZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -17,9 +22,11 @@ use Illuminate\Validation\ValidationException;
 
 class HospitalController extends Controller
 {
+    use DeletesInactiveThenPermanent;
+    use HandlesListExportAndBulk;
     use RedirectsToListIndex;
 
-    private const LIST_QUERY_KEYS = ['page', 'search', 'status', 'zone', 'type'];
+    private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status', 'zone', 'type'];
 
     private const LIST_SESSION_KEY = 'hospitals.index.last_query';
     /**
@@ -28,51 +35,7 @@ class HospitalController extends Controller
     public function index(Request $request)
     {
         $newHospitalThreshold = now()->subMonth();
-
-        $query = Hospital::with(['parentZone.parentZone']);
-
-        // Search functionality
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('hospital_name', 'like', "%{$search}%")
-                    ->orWhere('hospital_code', 'like', "%{$search}%")
-                    ->orWhere('tel', 'like', "%{$search}%")
-                    ->orWhere('email011', 'like', "%{$search}%")
-                    ->orWhere('hospital_type', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by status
-        if ($request->filled('status')) {
-            if ($request->status === 'active') {
-                $query->where('inactive', 0);
-            } elseif ($request->status === 'suspended') {
-                $query->where('inactive', 1);
-            } elseif ($request->status === 'new') {
-                $query->where('inactive', 0)
-                    ->where('created_at', '>=', $newHospitalThreshold);
-            }
-        } else {
-            // Default: show only active hospitals
-            $query->where('inactive', 0);
-        }
-
-        // Filter by region (ภูมิภาค): รพ. ผูกที่ภาคโดยตรง หรือผูกสายภายใต้ภาคนั้น
-        if ($request->filled('zone')) {
-            $zoneId = (int) $request->zone;
-            $query->where(function ($q) use ($zoneId) {
-                $q->where('parent_zone_id', $zoneId)
-                    ->orWhereHas('parentZone', function ($p) use ($zoneId) {
-                        $p->where('parent_id', $zoneId);
-                    });
-            });
-        }
-
-        // Filter by hospital type
-        if ($request->filled('type')) {
-            $query->where('hospital_type', $request->type);
-        }
+        $query = $this->buildHospitalIndexQuery($request);
 
         $statsRow = Hospital::query()
             ->selectRaw('
@@ -90,7 +53,7 @@ class HospitalController extends Controller
             'suspended' => (int) ($statsRow->suspended ?? 0),
         ];
 
-        $perPage = 10;
+        $perPage = $this->resolvePerPage($request, 20);
         $currentPage = max(1, (int) $request->input('page', 1));
 
         $listTotal = $this->hospitalIndexPaginatorTotalFromStats($request, $stats);
@@ -125,6 +88,126 @@ class HospitalController extends Controller
         }
 
         return view('hospitals.index', compact('hospitals', 'stats', 'parentZones', 'hospitalTypes'));
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $items = $this->buildHospitalIndexQuery($request)->orderBy('hospital_name')->get();
+        $rows = $items->values()->map(fn (Hospital $h, int $i) => [
+            $i + 1,
+            $h->id,
+            $h->hospital_code ?? '',
+            $h->hospital_name,
+            $h->hospital_type ?? '',
+            $h->parentZone?->parentZone?->parent_zone_name ?? $h->parentZone?->parent_zone_name ?? '',
+            $h->tel ?? '',
+            $h->email011 ?? '',
+            (int) $h->inactive === 0 ? 'ใช้งาน' : 'ระงับ',
+        ]);
+
+        return SpreadsheetExporter::download(
+            ['ลำดับ', 'ID', 'รหัส', 'ชื่อโรงพยาบาล', 'ประเภท', 'ภูมิภาค/สาย', 'โทรศัพท์', 'อีเมล', 'สถานะ'],
+            $rows,
+            'โรงพยาบาล_'.now()->format('Y-m-d_His').'.xlsx',
+            'โรงพยาบาล'
+        );
+    }
+
+    public function bulkAction(Request $request): JsonResponse
+    {
+        return $this->respondListBulkAction(
+            $request,
+            Hospital::class,
+            'hospitals.index',
+            self::LIST_SESSION_KEY,
+            self::LIST_QUERY_KEYS,
+            fn (Hospital $hospital) => $this->deleteHospitalRecord($hospital)
+        );
+    }
+
+    /**
+     * ลบรายการเดียว: ใช้งานอยู่ → ระงับ (soft) | ระงับแล้ว → ลบถาวร (ถ้าไม่มีข้อมูลอ้างอิง)
+     */
+    private function deleteHospitalRecord(Hospital $hospital): bool
+    {
+        return $this->deleteWithInactiveThenPermanent(
+            $hospital,
+            ['updated_by' => auth()->id()],
+            fn (Hospital $h) => $this->assertHospitalCanBePermanentlyDeleted($h)
+        );
+    }
+
+    private function assertHospitalCanBePermanentlyDeleted(Hospital $hospital): void
+    {
+        if ($hospital->transactions()->exists()) {
+            throw new \RuntimeException('มีธุรกรรมอ้างอิงอยู่');
+        }
+
+        if ($hospital->contracts()->exists()) {
+            throw new \RuntimeException('มีสัญญาอ้างอิงอยู่');
+        }
+
+        if (\App\Models\Printer::where('hospital_id', $hospital->id)->exists()) {
+            throw new \RuntimeException('มีปริ๊นเตอร์ผูกกับโรงพยาบาลนี้');
+        }
+
+        if (\App\Models\Scale::where('hospital_id', $hospital->id)->exists()) {
+            throw new \RuntimeException('มีเครื่องชั่งผูกกับโรงพยาบาลนี้');
+        }
+
+        if (\App\Models\Inverter::where('hospital_id', $hospital->id)->exists()) {
+            throw new \RuntimeException('มีเครื่องแปลงไฟผูกกับโรงพยาบาลนี้');
+        }
+
+        if (\App\Models\TankQrcode::where('hospital_id', $hospital->id)->exists()) {
+            throw new \RuntimeException('มีถังขยะผูกกับโรงพยาบาลนี้');
+        }
+    }
+
+    private function buildHospitalIndexQuery(Request $request): Builder
+    {
+        $newHospitalThreshold = now()->subMonth();
+        $query = Hospital::with(['parentZone.parentZone']);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('hospital_name', 'like', "%{$search}%")
+                    ->orWhere('hospital_code', 'like', "%{$search}%")
+                    ->orWhere('tel', 'like', "%{$search}%")
+                    ->orWhere('email011', 'like', "%{$search}%")
+                    ->orWhere('hospital_type', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                $query->where('inactive', 0);
+            } elseif ($request->status === 'suspended') {
+                $query->where('inactive', 1);
+            } elseif ($request->status === 'new') {
+                $query->where('inactive', 0)
+                    ->where('created_at', '>=', $newHospitalThreshold);
+            }
+        } else {
+            $query->where('inactive', 0);
+        }
+
+        if ($request->filled('zone')) {
+            $zoneId = (int) $request->zone;
+            $query->where(function ($q) use ($zoneId) {
+                $q->where('parent_zone_id', $zoneId)
+                    ->orWhereHas('parentZone', function ($p) use ($zoneId) {
+                        $p->where('parent_id', $zoneId);
+                    });
+            });
+        }
+
+        if ($request->filled('type')) {
+            $query->where('hospital_type', $request->type);
+        }
+
+        return $query;
     }
 
     /**
@@ -417,22 +500,30 @@ class HospitalController extends Controller
         try {
             DB::beginTransaction();
 
-            $hospital->update([
-                'inactive' => 1,
-                'updated_by' => auth()->id(),
-            ]);
+            $wasActive = $this->deleteHospitalRecord($hospital);
 
             DB::commit();
 
-            return $this->respondAfterListMutation(
+            return $this->respondInactiveAwareDestroy(
                 $request,
                 'hospitals.index',
                 self::LIST_SESSION_KEY,
                 self::LIST_QUERY_KEYS,
-                'success',
-                'ลบโรงพยาบาลเรียบร้อยแล้ว'
+                $wasActive,
+                'ระงับโรงพยาบาลเรียบร้อยแล้ว',
+                'ลบโรงพยาบาลออกจากระบบเรียบร้อยแล้ว'
             );
 
+        } catch (\RuntimeException $e) {
+            DB::rollBack();
+
+            return $this->respondInactiveAwareDestroyError(
+                $request,
+                'hospitals.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                $e
+            );
         } catch (\Exception $e) {
             DB::rollBack();
 

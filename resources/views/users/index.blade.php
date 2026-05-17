@@ -186,17 +186,45 @@
                         </select>
                         <span class="text-sm text-gray-600 whitespace-nowrap">รายการ</span>
                     </form>
-                    <button type="button" class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">
+                    <a href="{{ route('users.export', request()->only(['search', 'status', 'department'])) }}"
+                       class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 inline-flex items-center"
+                       title="ส่งออกเป็น Excel ตามตัวกรองปัจจุบัน">
                         <i class="fas fa-download mr-1"></i>
                         ส่งออก
-                    </button>
+                    </a>
                 </div>
             </div>
         </div>
+        <div id="bulkActionBar" class="hidden px-6 py-3 bg-primary-50 border-b border-primary-100 flex flex-wrap items-center gap-3">
+            <span class="text-sm text-primary-900">
+                เลือกแล้ว <strong id="bulkSelectedCount">0</strong> รายการ
+            </span>
+            <button type="button" id="bulkSuspendBtn"
+                    class="px-3 py-1.5 text-sm rounded-lg bg-amber-500 text-white hover:bg-amber-600">
+                <i class="fas fa-user-slash mr-1"></i>ระงับที่เลือก
+            </button>
+            <button type="button" id="bulkActivateBtn"
+                    class="px-3 py-1.5 text-sm rounded-lg bg-green-600 text-white hover:bg-green-700">
+                <i class="fas fa-user-check mr-1"></i>เปิดใช้งานที่เลือก
+            </button>
+            <button type="button" id="bulkDeleteBtn"
+                    class="px-3 py-1.5 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700">
+                <i class="fas fa-trash-alt mr-1"></i>ลบที่เลือก
+            </button>
+            <button type="button" id="bulkClearBtn"
+                    class="px-3 py-1.5 text-sm rounded-lg border border-gray-300 text-gray-700 hover:bg-white">
+                ยกเลิกการเลือก
+            </button>
+        </div>
+
         <div class="overflow-x-auto">
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-4 py-3 text-center w-12">
+                            <input type="checkbox" id="selectAllUsers" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                   title="เลือกทั้งหมดในหน้านี้">
+                        </th>
                         <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-20">รูป</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ใช้</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">อีเมล</th>
@@ -208,7 +236,14 @@
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($users ?? [] as $user)
-                    <tr class="hover:bg-gray-50">
+                    @php $canManage = auth()->user()->canWebManageWebUser($user); @endphp
+                    <tr class="hover:bg-gray-50 user-row" data-user-id="{{ $user->id }}" data-inactive="{{ $user->inactive }}">
+                        <td class="px-4 py-4 text-center align-middle">
+                            @if($canManage)
+                                <input type="checkbox" class="user-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                       value="{{ $user->id }}" data-inactive="{{ $user->inactive }}">
+                            @endif
+                        </td>
                         <td class="px-4 py-4 whitespace-nowrap text-center align-middle">
                             <div class="inline-flex justify-center">
                                 <x-user-avatar :user="$user" :size="40" shape="rounded-lg" />
@@ -278,7 +313,7 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="flex space-x-2">
                                 <a href="{{ route('users.show', $user) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                @if(auth()->user()->canWebManageWebUser($user))
+                                @if($canManage)
                                 <a href="{{ route('users.edit', $user) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button onclick="toggleUserStatus({{ $user->id }}, {{ $user->inactive == 0 ? 'true' : 'false' }})" class="text-warning-600 hover:text-warning-900">
                                     {{ $user->inactive == 0 ? 'ระงับ' : 'เปิดใช้งาน' }}
@@ -290,7 +325,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="8" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูลผู้ใช้
                         </td>
                     </tr>
@@ -299,20 +334,7 @@
             </table>
         </div>
         
-        <!-- Pagination -->
-        @if($users->hasPages())
-        <div class="px-6 py-4 border-t border-gray-200">
-            <div class="flex items-center justify-between">
-                <div class="text-sm text-gray-700">
-                    แสดง <span class="font-medium">{{ $users->firstItem() }}</span> ถึง <span class="font-medium">{{ $users->lastItem() }}</span> 
-                    จากทั้งหมด <span class="font-medium">{{ $users->total() }}</span> รายการ
-                </div>
-                <div class="flex items-center space-x-2">
-                    {{ $users->appends(request()->query())->links() }}
-                </div>
-            </div>
-        </div>
-        @endif
+        <x-list-pagination :paginator="$users" :query="request()->query()" />
     </div>
 </div>
 @endsection
@@ -667,6 +689,123 @@
             });
         });
     }
+
+    const bulkActionUrl = @json(route('users.bulk-action'));
+    const bulkBar = document.getElementById('bulkActionBar');
+    const bulkCountEl = document.getElementById('bulkSelectedCount');
+    const selectAllEl = document.getElementById('selectAllUsers');
+
+    function getSelectableCheckboxes() {
+        return [...document.querySelectorAll('.user-bulk-checkbox:not(:disabled)')];
+    }
+
+    function getSelectedIds() {
+        return getSelectableCheckboxes()
+            .filter(cb => cb.checked)
+            .map(cb => parseInt(cb.value, 10));
+    }
+
+    function updateBulkBar() {
+        const count = getSelectedIds().length;
+        if (!bulkBar || !bulkCountEl) return;
+        bulkCountEl.textContent = String(count);
+        bulkBar.classList.toggle('hidden', count === 0);
+        if (selectAllEl) {
+            const boxes = getSelectableCheckboxes();
+            selectAllEl.checked = boxes.length > 0 && boxes.every(cb => cb.checked);
+            selectAllEl.indeterminate = count > 0 && !selectAllEl.checked;
+        }
+    }
+
+    document.querySelectorAll('.user-bulk-checkbox').forEach(cb => {
+        cb.addEventListener('change', updateBulkBar);
+    });
+
+    selectAllEl?.addEventListener('change', () => {
+        const checked = selectAllEl.checked;
+        getSelectableCheckboxes().forEach(cb => { cb.checked = checked; });
+        updateBulkBar();
+    });
+
+    document.getElementById('bulkClearBtn')?.addEventListener('click', () => {
+        getSelectableCheckboxes().forEach(cb => { cb.checked = false; });
+        if (selectAllEl) {
+            selectAllEl.checked = false;
+            selectAllEl.indeterminate = false;
+        }
+        updateBulkBar();
+    });
+
+    async function runBulkAction(action) {
+        const ids = getSelectedIds();
+        if (!ids.length) {
+            Swal.fire({ icon: 'warning', title: 'กรุณาเลือกรายการอย่างน้อย 1 รายการ' });
+            return;
+        }
+
+        const labels = {
+            suspend: { title: 'ยืนยันการระงับ', text: `ต้องการระงับพนักงานที่เลือก ${ids.length} รายการหรือไม่?`, btn: 'ระงับ', color: '#d97706' },
+            activate: { title: 'ยืนยันการเปิดใช้งาน', text: `ต้องการเปิดใช้งานพนักงานที่เลือก ${ids.length} รายการหรือไม่?`, btn: 'เปิดใช้งาน', color: '#16a34a' },
+            delete: { title: 'ยืนยันการลบ', text: `ต้องการลบพนักงานที่เลือก ${ids.length} รายการหรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`, btn: 'ลบ', color: '#dc2626' },
+        };
+        const cfg = labels[action];
+        const confirm = await Swal.fire({
+            title: cfg.title,
+            text: cfg.text,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: cfg.color,
+            cancelButtonColor: '#6b7280',
+            confirmButtonText: cfg.btn,
+            cancelButtonText: 'ยกเลิก',
+        });
+        if (!confirm.isConfirmed) return;
+
+        const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+        const params = new URLSearchParams(window.location.search);
+        params.set('return_to', window.location.href);
+
+        try {
+            const res = await fetch(bulkActionUrl + '?' + params.toString(), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': token,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({ action, ids }),
+                credentials: 'same-origin',
+            });
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok || data.success === false) {
+                throw new Error(data.message || 'ไม่สามารถดำเนินการได้');
+            }
+
+            let detail = data.message || 'ดำเนินการเรียบร้อยแล้ว';
+            if (Array.isArray(data.skipped) && data.skipped.length) {
+                const lines = data.skipped.slice(0, 5).map(s => `• ${s.name}: ${s.reason}`);
+                if (data.skipped.length > 5) lines.push(`• ... และอีก ${data.skipped.length - 5} รายการ`);
+                detail += '\n\n' + lines.join('\n');
+            }
+
+            Swal.fire({
+                icon: 'success',
+                title: 'สำเร็จ!',
+                text: detail,
+                confirmButtonText: 'ตกลง',
+            }).then(() => {
+                window.location.assign(data.redirect || window.location.href);
+            });
+        } catch (e) {
+            Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: e.message || 'ไม่สามารถดำเนินการได้' });
+        }
+    }
+
+    document.getElementById('bulkSuspendBtn')?.addEventListener('click', () => runBulkAction('suspend'));
+    document.getElementById('bulkActivateBtn')?.addEventListener('click', () => runBulkAction('activate'));
+    document.getElementById('bulkDeleteBtn')?.addEventListener('click', () => runBulkAction('delete'));
 </script>
 
 <style>

@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\SpreadsheetExporter;
+use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
+use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ParentZone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -15,13 +19,15 @@ use Illuminate\Validation\Rule;
 
 class ParentZoneController extends Controller
 {
+    use DeletesInactiveThenPermanent;
+    use HandlesListExportAndBulk;
     use RedirectsToListIndex;
 
-    private const REGIONS_LIST_QUERY_KEYS = ['page', 'search', 'status', 'has_routes'];
+    private const REGIONS_LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status', 'has_routes'];
 
     private const REGIONS_LIST_SESSION_KEY = 'parent-zones.regions.index.last_query';
 
-    private const ROUTES_LIST_QUERY_KEYS = ['page', 'search', 'status', 'region'];
+    private const ROUTES_LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status', 'region'];
 
     private const ROUTES_LIST_SESSION_KEY = 'parent-zones.routes.index.last_query';
     /**
@@ -37,36 +43,7 @@ class ParentZoneController extends Controller
      */
     public function regionsIndex(Request $request)
     {
-        $query = ParentZone::regions()
-            ->withCount([
-                'childZones as routes_count',
-                'hospitals as hospitals_count',
-            ]);
-
-        if ($request->filled('search')) {
-            $search = trim((string) $request->search);
-            $query->where(function ($q) use ($search) {
-                $q->where('parent_zone_name', 'like', "%{$search}%")
-                    ->orWhere('parent_zone_code', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('status')) {
-            if ($request->status === 'active') {
-                $query->where('inactive', 0);
-            } elseif ($request->status === 'inactive') {
-                $query->where('inactive', 1);
-            }
-        }
-
-        if ($request->filled('has_routes')) {
-            if ($request->has_routes === 'yes') {
-                $query->has('childZones');
-            } elseif ($request->has_routes === 'no') {
-                $query->doesntHave('childZones');
-            }
-        }
-
+        $query = $this->buildRegionsIndexQuery($request);
         $this->applyStandardRegionOrdering($query);
 
         $regionStatsRow = ParentZone::query()
@@ -86,7 +63,7 @@ class ParentZoneController extends Controller
             'regions_with_routes' => ParentZone::regions()->has('childZones')->count(),
         ];
 
-        $perPage = 15;
+        $perPage = $this->resolvePerPage($request, 20);
         $currentPage = max(1, (int) $request->input('page', 1));
 
         $listTotal = $this->regionsIndexPaginatorTotalFromStats($request, $stats);
@@ -169,33 +146,7 @@ class ParentZoneController extends Controller
      */
     public function routesIndex(Request $request)
     {
-        $query = ParentZone::routes()
-            ->with('parentZone')
-            ->withCount(['hospitals as hospitals_count']);
-
-        if ($request->filled('search')) {
-            $search = trim((string) $request->search);
-            $query->where(function ($q) use ($search) {
-                $q->where('parent_zone_name', 'like', "%{$search}%")
-                    ->orWhere('parent_zone_code', 'like', "%{$search}%")
-                    ->orWhereHas('parentZone', function ($p) use ($search) {
-                        $p->where('parent_zone_name', 'like', "%{$search}%")
-                            ->orWhere('parent_zone_code', 'like', "%{$search}%");
-                    });
-            });
-        }
-
-        if ($request->filled('status')) {
-            if ($request->status === 'active') {
-                $query->where('inactive', 0);
-            } elseif ($request->status === 'inactive') {
-                $query->where('inactive', 1);
-            }
-        }
-
-        if ($request->filled('region')) {
-            $query->where('parent_id', (int) $request->region);
-        }
+        $query = $this->buildRoutesIndexQuery($request);
 
         $query->orderBy('parent_id')
             ->orderBy('parent_zone_code')
@@ -220,7 +171,7 @@ class ParentZoneController extends Controller
                 ->count(),
         ];
 
-        $perPage = 15;
+        $perPage = $this->resolvePerPage($request, 20);
         $currentPage = max(1, (int) $request->input('page', 1));
 
         $listTotal = $this->routesIndexPaginatorTotalFromStats($request, $stats);
@@ -429,49 +380,189 @@ class ParentZoneController extends Controller
         $wasRoute = $parentZone->isRoute();
         [$routeName, $sessionKey, $queryKeys] = $this->parentZoneListConfig($wasRoute);
 
-        if ($parentZone->childZones()->exists()) {
-            return $this->respondAfterListMutation(
+        try {
+            $wasActive = $this->deleteParentZoneRecord($parentZone);
+
+            return $this->respondInactiveAwareDestroy(
                 $request,
-                'parent-zones.regions.index',
-                self::REGIONS_LIST_SESSION_KEY,
-                self::REGIONS_LIST_QUERY_KEYS,
-                'error',
-                'ไม่สามารถลบได้ เนื่องจากยังมีสายงานย่อยอยู่'
+                $routeName,
+                $sessionKey,
+                $queryKeys,
+                $wasActive,
+                $wasRoute ? 'ระงับสายงานเรียบร้อยแล้ว' : 'ระงับภูมิภาคเรียบร้อยแล้ว',
+                $wasRoute ? 'ลบสายงานออกจากระบบเรียบร้อยแล้ว' : 'ลบภูมิภาคออกจากระบบเรียบร้อยแล้ว'
             );
+        } catch (\RuntimeException $e) {
+            return $this->respondInactiveAwareDestroyError(
+                $request,
+                $routeName,
+                $sessionKey,
+                $queryKeys,
+                $e
+            );
+        }
+    }
+
+    public function regionsExport(Request $request): StreamedResponse
+    {
+        $query = $this->buildRegionsIndexQuery($request);
+        $this->applyStandardRegionOrdering($query);
+        $items = $query->get();
+        $rows = $items->values()->map(fn (ParentZone $z, int $i) => [
+            $i + 1,
+            $z->id,
+            $z->parent_zone_code ?? '',
+            $z->parent_zone_name,
+            (int) ($z->routes_count ?? $z->childZones()->count()),
+            (int) ($z->hospitals_count ?? $z->hospitals()->count()),
+            (int) $z->inactive === 0 ? 'ใช้งาน' : 'หยุดใช้งาน',
+        ]);
+
+        return SpreadsheetExporter::download(
+            ['ลำดับ', 'ID', 'รหัส', 'ชื่อภูมิภาค', 'จำนวนสาย', 'โรงพยาบาล', 'สถานะ'],
+            $rows,
+            'ภูมิภาค_'.now()->format('Y-m-d_His').'.xlsx',
+            'ภูมิภาค'
+        );
+    }
+
+    public function routesExport(Request $request): StreamedResponse
+    {
+        $query = $this->buildRoutesIndexQuery($request);
+        $query->orderBy('parent_id')->orderBy('parent_zone_name');
+        $items = $query->get();
+        $rows = $items->values()->map(fn (ParentZone $z, int $i) => [
+            $i + 1,
+            $z->id,
+            $z->parent_zone_code ?? '',
+            $z->parent_zone_name,
+            $z->parentZone?->parent_zone_name ?? '',
+            (int) ($z->hospitals_count ?? $z->hospitals()->count()),
+            (int) $z->inactive === 0 ? 'ใช้งาน' : 'หยุดใช้งาน',
+        ]);
+
+        return SpreadsheetExporter::download(
+            ['ลำดับ', 'ID', 'รหัส', 'ชื่อสายงาน', 'ภูมิภาค', 'โรงพยาบาล', 'สถานะ'],
+            $rows,
+            'สายงาน_'.now()->format('Y-m-d_His').'.xlsx',
+            'สายงาน'
+        );
+    }
+
+    public function regionsBulkAction(Request $request): JsonResponse
+    {
+        return $this->respondListBulkAction(
+            $request,
+            ParentZone::class,
+            'parent-zones.regions.index',
+            self::REGIONS_LIST_SESSION_KEY,
+            self::REGIONS_LIST_QUERY_KEYS,
+            fn (ParentZone $zone) => $this->deleteParentZoneRecord($zone)
+        );
+    }
+
+    public function routesBulkAction(Request $request): JsonResponse
+    {
+        return $this->respondListBulkAction(
+            $request,
+            ParentZone::class,
+            'parent-zones.routes.index',
+            self::ROUTES_LIST_SESSION_KEY,
+            self::ROUTES_LIST_QUERY_KEYS,
+            fn (ParentZone $zone) => $this->deleteParentZoneRecord($zone)
+        );
+    }
+
+    private function buildRegionsIndexQuery(Request $request): Builder
+    {
+        $query = ParentZone::regions()
+            ->withCount([
+                'childZones as routes_count',
+                'hospitals as hospitals_count',
+            ]);
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->search);
+            $query->where(function ($q) use ($search) {
+                $q->where('parent_zone_name', 'like', "%{$search}%")
+                    ->orWhere('parent_zone_code', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                $query->where('inactive', 0);
+            } elseif ($request->status === 'inactive') {
+                $query->where('inactive', 1);
+            }
+        }
+
+        if ($request->filled('has_routes')) {
+            if ($request->has_routes === 'yes') {
+                $query->has('childZones');
+            } elseif ($request->has_routes === 'no') {
+                $query->doesntHave('childZones');
+            }
+        }
+
+        return $query;
+    }
+
+    private function buildRoutesIndexQuery(Request $request): Builder
+    {
+        $query = ParentZone::routes()
+            ->with('parentZone')
+            ->withCount(['hospitals as hospitals_count']);
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->search);
+            $query->where(function ($q) use ($search) {
+                $q->where('parent_zone_name', 'like', "%{$search}%")
+                    ->orWhere('parent_zone_code', 'like', "%{$search}%")
+                    ->orWhereHas('parentZone', function ($p) use ($search) {
+                        $p->where('parent_zone_name', 'like', "%{$search}%")
+                            ->orWhere('parent_zone_code', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                $query->where('inactive', 0);
+            } elseif ($request->status === 'inactive') {
+                $query->where('inactive', 1);
+            }
+        }
+
+        if ($request->filled('region')) {
+            $query->where('parent_id', (int) $request->region);
+        }
+
+        return $query;
+    }
+
+    private function deleteParentZoneRecord(ParentZone $parentZone): bool
+    {
+        return $this->deleteWithInactiveThenPermanent(
+            $parentZone,
+            ['update_by' => auth()->id() ?? 0],
+            fn (ParentZone $zone) => $this->assertParentZoneCanBePermanentlyDeleted($zone)
+        );
+    }
+
+    private function assertParentZoneCanBePermanentlyDeleted(ParentZone $parentZone): void
+    {
+        if ($parentZone->childZones()->exists()) {
+            throw new \RuntimeException('ยังมีสายงานย่อยอยู่');
         }
 
         if (Hospital::where('parent_zone_id', $parentZone->id)->exists()) {
-            return $this->respondAfterListMutation(
-                $request,
-                $routeName,
-                $sessionKey,
-                $queryKeys,
-                'error',
-                'ไม่สามารถลบได้ เนื่องจากมีโรงพยาบาลอ้างอิงภูมิภาค/สายนี้'
-            );
+            throw new \RuntimeException('มีโรงพยาบาลอ้างอิงอยู่');
         }
 
         if ($parentZone->cars()->exists()) {
-            return $this->respondAfterListMutation(
-                $request,
-                $routeName,
-                $sessionKey,
-                $queryKeys,
-                'error',
-                'ไม่สามารถลบได้ เนื่องจากมีรถผูกกับสายงานนี้'
-            );
+            throw new \RuntimeException('มีรถผูกกับสายงานนี้');
         }
-
-        $parentZone->delete();
-
-        return $this->respondAfterListMutation(
-            $request,
-            $routeName,
-            $sessionKey,
-            $queryKeys,
-            'success',
-            'ลบข้อมูลเรียบร้อยแล้ว'
-        );
     }
 
     /**

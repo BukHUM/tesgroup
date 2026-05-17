@@ -140,13 +140,21 @@
     @endif
 
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">รายการสายงาน</h3>
-        </div>
+        <x-list-index-toolbar
+            title="รายการสายงาน"
+            :index-route="route('parent-zones.routes.index')"
+            :export-route="route('parent-zones.routes.export', request()->only(['search', 'status', 'region']))"
+            :filter-keys="['search', 'status', 'region']"
+            :default-per-page="20"
+        />
+        <x-list-bulk-bar :bulk-url="route('parent-zones.routes.bulk-action')" prefix="route" />
         <div class="overflow-x-auto">
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-4 py-3 text-center w-12">
+                            <input type="checkbox" id="selectAllRoutes" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500" title="เลือกทั้งหมดในหน้านี้">
+                        </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สายงาน</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ภูมิภาค</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงพยาบาล</th>
@@ -157,6 +165,10 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @foreach($routes as $route)
                     <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-4 text-center align-middle">
+                            <input type="checkbox" class="route-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                   value="{{ $route->id }}" data-inactive="{{ $route->inactive }}">
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-3 shrink-0">
@@ -189,6 +201,7 @@
                     @endforeach
                     @foreach($orphanRoutes as $route)
                     <tr class="bg-amber-50 hover:bg-amber-100/80">
+                        <td class="px-4 py-4"></td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center mr-3 shrink-0">
@@ -214,29 +227,25 @@
                     @endforeach
                     @if($routes->total() === 0 && $orphanRoutes->isEmpty())
                     <tr>
-                        <td colspan="5" class="px-6 py-8 text-center text-gray-500">ไม่มีข้อมูลสายงาน</td>
+                        <td colspan="6" class="px-6 py-8 text-center text-gray-500">ไม่มีข้อมูลสายงาน</td>
                     </tr>
                     @endif
                 </tbody>
             </table>
         </div>
-        @if($routes->hasPages())
-        <div class="px-6 py-4 border-t border-gray-200">
-            <div class="flex items-center justify-between">
-                <div class="text-sm text-gray-700">
-                    แสดง <span class="font-medium">{{ $routes->firstItem() }}</span> ถึง <span class="font-medium">{{ $routes->lastItem() }}</span>
-                    จากทั้งหมด <span class="font-medium">{{ $routes->total() }}</span> รายการ
-                </div>
-                <div>{{ $routes->appends(request()->query())->links() }}</div>
-            </div>
-        </div>
-        @endif
+        <x-list-pagination :paginator="$routes" :query="request()->query()" />
     </div>
 </div>
 @endsection
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('partials.list-bulk-scripts', [
+    'bulkUrl' => route('parent-zones.routes.bulk-action'),
+    'prefix' => 'route',
+    'checkboxClass' => 'route-bulk-checkbox',
+    'selectAllId' => 'selectAllRoutes',
+])
 <script>
 function deleteParentZone(id) {
     submitListDelete({

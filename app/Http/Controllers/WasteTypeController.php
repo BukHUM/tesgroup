@@ -2,8 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\SpreadsheetExporter;
+use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
+use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use App\Models\HospitalContract;
+use App\Models\Transaction;
+use App\Models\TransactionDtl;
 use App\Models\WasteType;
+use Illuminate\Database\Eloquent\Builder;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,9 +19,11 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class WasteTypeController extends Controller
 {
+    use DeletesInactiveThenPermanent;
+    use HandlesListExportAndBulk;
     use RedirectsToListIndex;
 
-    private const LIST_QUERY_KEYS = ['page', 'search', 'status'];
+    private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status'];
 
     private const LIST_SESSION_KEY = 'waste-types.index.last_query';
     /**
@@ -22,29 +32,7 @@ class WasteTypeController extends Controller
     public function index(Request $request)
     {
         $newThreshold = now()->subMonth();
-
-        $query = WasteType::query()->with('updater');
-
-        // Search functionality
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('waste_name', 'like', "%{$search}%")
-                  ->orWhere('note', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by status
-        if ($request->filled('status')) {
-            if ($request->status === 'active') {
-                $query->where('inactive', 0);
-            } elseif ($request->status === 'inactive') {
-                $query->where('inactive', 1);
-            }
-        } else {
-            // Default: show all waste types
-            // No filter applied
-        }
+        $query = $this->buildWasteTypeIndexQuery($request);
 
         $statsRow = WasteType::query()
             ->selectRaw('
@@ -62,7 +50,7 @@ class WasteTypeController extends Controller
             'new' => (int) ($statsRow->new_count ?? 0),
         ];
 
-        $perPage = 10;
+        $perPage = $this->resolvePerPage($request, 20);
         $currentPage = max(1, (int) $request->input('page', 1));
 
         $listTotal = $this->wasteTypeIndexPaginatorTotalFromStats($request, $stats);
@@ -88,6 +76,84 @@ class WasteTypeController extends Controller
         }
 
         return view('waste-types.index', compact('wasteTypes', 'stats'));
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $items = $this->buildWasteTypeIndexQuery($request)->orderBy('waste_name')->get();
+        $rows = $items->values()->map(fn (WasteType $w, int $i) => [
+            $i + 1,
+            $w->id,
+            $w->waste_name,
+            $w->note ?? '',
+            (int) $w->inactive === 0 ? 'ใช้งาน' : 'หยุดใช้งาน',
+        ]);
+
+        return SpreadsheetExporter::download(
+            ['ลำดับ', 'ID', 'ชื่อประเภท', 'หมายเหตุ', 'สถานะ'],
+            $rows,
+            'ประเภทมูลฝอย_'.now()->format('Y-m-d_His').'.xlsx',
+            'ประเภทมูลฝอย'
+        );
+    }
+
+    public function bulkAction(Request $request): JsonResponse
+    {
+        return $this->respondListBulkAction(
+            $request,
+            WasteType::class,
+            'waste-types.index',
+            self::LIST_SESSION_KEY,
+            self::LIST_QUERY_KEYS,
+            fn (WasteType $wasteType) => $this->deleteWasteTypeRecord($wasteType)
+        );
+    }
+
+    private function deleteWasteTypeRecord(WasteType $wasteType): void
+    {
+        $this->deleteWithInactiveThenPermanent(
+            $wasteType,
+            ['update_by' => auth()->id()],
+            fn (WasteType $w) => $this->assertWasteTypeCanBePermanentlyDeleted($w)
+        );
+    }
+
+    private function assertWasteTypeCanBePermanentlyDeleted(WasteType $wasteType): void
+    {
+        if (Transaction::where('waste_type_id', $wasteType->id)->exists()) {
+            throw new \RuntimeException('มีธุรกรรมอ้างอิงอยู่');
+        }
+
+        if (TransactionDtl::where('waste_type_id', $wasteType->id)->exists()) {
+            throw new \RuntimeException('มีรายละเอียดธุรกรรมอ้างอิงอยู่');
+        }
+
+        if (HospitalContract::where('waste_type_id', $wasteType->id)->exists()) {
+            throw new \RuntimeException('มีสัญญาอ้างอิงอยู่');
+        }
+    }
+
+    private function buildWasteTypeIndexQuery(Request $request): Builder
+    {
+        $query = WasteType::query()->with('updater');
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('waste_name', 'like', "%{$search}%")
+                    ->orWhere('note', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                $query->where('inactive', 0);
+            } elseif ($request->status === 'inactive') {
+                $query->where('inactive', 1);
+            }
+        }
+
+        return $query;
     }
 
     /**
@@ -191,19 +257,32 @@ class WasteTypeController extends Controller
     public function destroy(Request $request, $id): RedirectResponse|JsonResponse
     {
         $wasteType = WasteType::findOrFail($id);
-        $wasteType->update([
-            'inactive' => 1,
-            'update_by' => auth()->id(),
-        ]);
 
-        return $this->respondAfterListMutation(
-            $request,
-            'waste-types.index',
-            self::LIST_SESSION_KEY,
-            self::LIST_QUERY_KEYS,
-            'success',
-            'ลบประเภทมูลฝอยเรียบร้อยแล้ว'
-        );
+        try {
+            $wasActive = $this->deleteWithInactiveThenPermanent(
+                $wasteType,
+                ['update_by' => auth()->id()],
+                fn (WasteType $w) => $this->assertWasteTypeCanBePermanentlyDeleted($w)
+            );
+
+            return $this->respondInactiveAwareDestroy(
+                $request,
+                'waste-types.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                $wasActive,
+                'ระงับประเภทมูลฝอยเรียบร้อยแล้ว',
+                'ลบประเภทมูลฝอยออกจากระบบเรียบร้อยแล้ว'
+            );
+        } catch (\RuntimeException $e) {
+            return $this->respondInactiveAwareDestroyError(
+                $request,
+                'waste-types.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                $e
+            );
+        }
     }
 
     /**

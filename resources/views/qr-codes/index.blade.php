@@ -96,13 +96,21 @@
 
     <!-- QR Codes Table -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">รายการ QR Code ทั้งหมด</h3>
-        </div>
+        <x-list-index-toolbar
+            title="รายการ QR Code ทั้งหมด"
+            :index-route="route('qr-codes.index')"
+            :export-route="route('qr-codes.export')"
+            :filter-keys="[]"
+            :default-per-page="20"
+        />
+        <x-list-bulk-bar :bulk-url="route('qr-codes.bulk-action')" prefix="qr" />
         <div class="overflow-x-auto">
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-4 py-3 text-center w-12">
+                            <input type="checkbox" id="selectAllQrCodes" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500" title="เลือกทั้งหมดในหน้านี้">
+                        </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ประเภทอุปกรณ์</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ข้อมูลอุปกรณ์</th>
@@ -112,8 +120,12 @@
                     </tr>
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
-                    @forelse($qrCodes ?? [] as $qrCode)
+                    @forelse($qrCodes as $qrCode)
                     <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-4 text-center align-middle">
+                            <input type="checkbox" class="qr-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                   value="{{ $qrCode['bulk_key'] }}">
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center mr-3">
@@ -162,7 +174,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="7" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูล QR Code
                         </td>
                     </tr>
@@ -170,6 +182,7 @@
                 </tbody>
             </table>
         </div>
+        <x-list-pagination :paginator="$qrCodes" :query="request()->query()" />
     </div>
 </div>
 @endsection
@@ -203,6 +216,8 @@
 @endpush
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('partials.qr-bulk-scripts', ['bulkUrl' => route('qr-codes.bulk-action'), 'prefix' => 'qr'])
 <script>
 
     function viewQRCode(code) {

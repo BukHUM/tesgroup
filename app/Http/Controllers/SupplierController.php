@@ -2,18 +2,26 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\SpreadsheetExporter;
+use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
+use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use App\Models\BuyItem;
 use App\Models\Supplier;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SupplierController extends Controller
 {
+    use DeletesInactiveThenPermanent;
+    use HandlesListExportAndBulk;
     use RedirectsToListIndex;
 
-    private const LIST_QUERY_KEYS = ['page', 'search', 'status'];
+    private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status'];
 
     private const LIST_SESSION_KEY = 'suppliers.index.last_query';
     /**
@@ -21,25 +29,7 @@ class SupplierController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Supplier::query();
-
-        // Search functionality
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('sup_name', 'like', "%{$search}%")
-                  ->orWhere('sup_code', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by status
-        if ($request->filled('status')) {
-            if ($request->status === 'active') {
-                $query->where('inactive', 0);
-            } elseif ($request->status === 'inactive') {
-                $query->where('inactive', 1);
-            }
-        }
+        $query = $this->buildIndexQuery($request);
 
         $statsRow = Supplier::query()
             ->selectRaw('COUNT(*) as total, SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active, SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as inactive')
@@ -51,7 +41,7 @@ class SupplierController extends Controller
             'inactive' => (int) ($statsRow->inactive ?? 0),
         ];
 
-        $perPage = 10;
+        $perPage = $this->resolvePerPage($request, 20);
         $currentPage = max(1, (int) $request->input('page', 1));
 
         if ($this->listTotalMatchesGlobalStats($request)) {
@@ -77,6 +67,76 @@ class SupplierController extends Controller
         }
 
         return view('suppliers.index', compact('suppliers', 'stats'));
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $items = $this->buildIndexQuery($request)->orderBy('sup_name')->get();
+        $rows = $items->values()->map(fn (Supplier $s, int $i) => [
+            $i + 1,
+            $s->id,
+            $s->sup_code ?? '',
+            $s->sup_name,
+            (int) $s->inactive === 0 ? 'ใช้งาน' : 'ระงับ',
+        ]);
+
+        return SpreadsheetExporter::download(
+            ['ลำดับ', 'ID', 'รหัส', 'ชื่อตัวแทนจำหน่าย', 'สถานะ'],
+            $rows,
+            'ตัวแทนจำหน่าย_'.now()->format('Y-m-d_His').'.xlsx',
+            'ตัวแทนจำหน่าย'
+        );
+    }
+
+    public function bulkAction(Request $request): JsonResponse
+    {
+        return $this->respondListBulkAction(
+            $request,
+            Supplier::class,
+            'suppliers.index',
+            self::LIST_SESSION_KEY,
+            self::LIST_QUERY_KEYS,
+            fn (Supplier $supplier) => $this->deleteSupplierRecord($supplier)
+        );
+    }
+
+    private function deleteSupplierRecord(Supplier $supplier): void
+    {
+        $this->deleteWithInactiveThenPermanent(
+            $supplier,
+            ['update_by' => auth()->id()],
+            fn (Supplier $s) => $this->assertSupplierCanBePermanentlyDeleted($s)
+        );
+    }
+
+    private function assertSupplierCanBePermanentlyDeleted(Supplier $supplier): void
+    {
+        if (BuyItem::where('sup_id', $supplier->id)->exists()) {
+            throw new \RuntimeException('มีรายการซื้ออ้างอิงอยู่');
+        }
+    }
+
+    private function buildIndexQuery(Request $request): Builder
+    {
+        $query = Supplier::query();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('sup_name', 'like', "%{$search}%")
+                    ->orWhere('sup_code', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                $query->where('inactive', 0);
+            } elseif ($request->status === 'inactive') {
+                $query->where('inactive', 1);
+            }
+        }
+
+        return $query;
     }
 
     /**
@@ -176,16 +236,31 @@ class SupplierController extends Controller
      */
     public function destroy(Request $request, Supplier $supplier): RedirectResponse|JsonResponse
     {
-        $supplier->delete();
+        try {
+            $wasActive = $this->deleteWithInactiveThenPermanent(
+                $supplier,
+                ['update_by' => auth()->id()],
+                fn (Supplier $s) => $this->assertSupplierCanBePermanentlyDeleted($s)
+            );
 
-        return $this->respondAfterListMutation(
-            $request,
-            'suppliers.index',
-            self::LIST_SESSION_KEY,
-            self::LIST_QUERY_KEYS,
-            'success',
-            'ลบตัวแทนจำหน่ายเรียบร้อยแล้ว'
-        );
+            return $this->respondInactiveAwareDestroy(
+                $request,
+                'suppliers.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                $wasActive,
+                'ระงับตัวแทนจำหน่ายเรียบร้อยแล้ว',
+                'ลบตัวแทนจำหน่ายออกจากระบบเรียบร้อยแล้ว'
+            );
+        } catch (\RuntimeException $e) {
+            return $this->respondInactiveAwareDestroyError(
+                $request,
+                'suppliers.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                $e
+            );
+        }
     }
 
     /**

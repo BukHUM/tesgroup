@@ -142,13 +142,21 @@
     @endif
 
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">รายการภูมิภาค</h3>
-        </div>
+        <x-list-index-toolbar
+            title="รายการภูมิภาค"
+            :index-route="route('parent-zones.regions.index')"
+            :export-route="route('parent-zones.regions.export', request()->only(['search', 'status', 'has_routes']))"
+            :filter-keys="['search', 'status', 'has_routes']"
+            :default-per-page="20"
+        />
+        <x-list-bulk-bar :bulk-url="route('parent-zones.regions.bulk-action')" prefix="region" />
         <div class="overflow-x-auto">
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-4 py-3 text-center w-12">
+                            <input type="checkbox" id="selectAllRegions" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500" title="เลือกทั้งหมดในหน้านี้">
+                        </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ภูมิภาค</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">จำนวนสาย</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงพยาบาล</th>
@@ -159,6 +167,10 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($regions as $region)
                     <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-4 text-center align-middle">
+                            <input type="checkbox" class="region-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                   value="{{ $region->id }}" data-inactive="{{ $region->inactive }}">
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center mr-3 shrink-0">
@@ -187,29 +199,25 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="5" class="px-6 py-8 text-center text-gray-500">ไม่มีข้อมูลภูมิภาค</td>
+                        <td colspan="6" class="px-6 py-8 text-center text-gray-500">ไม่มีข้อมูลภูมิภาค</td>
                     </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        @if($regions->hasPages())
-        <div class="px-6 py-4 border-t border-gray-200">
-            <div class="flex items-center justify-between">
-                <div class="text-sm text-gray-700">
-                    แสดง <span class="font-medium">{{ $regions->firstItem() }}</span> ถึง <span class="font-medium">{{ $regions->lastItem() }}</span>
-                    จากทั้งหมด <span class="font-medium">{{ $regions->total() }}</span> รายการ
-                </div>
-                <div>{{ $regions->appends(request()->query())->links() }}</div>
-            </div>
-        </div>
-        @endif
+        <x-list-pagination :paginator="$regions" :query="request()->query()" />
     </div>
 </div>
 @endsection
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('partials.list-bulk-scripts', [
+    'bulkUrl' => route('parent-zones.regions.bulk-action'),
+    'prefix' => 'region',
+    'checkboxClass' => 'region-bulk-checkbox',
+    'selectAllId' => 'selectAllRegions',
+])
 <script>
 function deleteParentZone(id) {
     submitListDelete({

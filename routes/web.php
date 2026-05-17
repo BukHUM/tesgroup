@@ -62,31 +62,43 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission:users,user'])->group(function () {
+        Route::get('users/export', [UserController::class, 'export'])->name('users.export');
+        Route::post('users/bulk-action', [UserController::class, 'bulkAction'])->name('users.bulk-action');
         Route::get('users/{user}/avatar-image', [UserAvatarController::class, 'show'])->name('users.avatar.show');
         Route::resource('users', UserController::class);
         Route::post('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
     });
 
     Route::middleware(['web.permission:roles'])->group(function () {
+        Route::get('roles/export', [RoleController::class, 'export'])->name('roles.export');
+        Route::post('roles/bulk-action', [RoleController::class, 'bulkAction'])->name('roles.bulk-action');
         Route::get('roles/{role}/members', [RoleController::class, 'members'])->name('roles.members');
         Route::resource('roles', RoleController::class)->except(['show']);
     });
 
     Route::middleware(['web.permission:suppliers'])->group(function () {
+        Route::get('suppliers/export', [SupplierController::class, 'export'])->name('suppliers.export');
+        Route::post('suppliers/bulk-action', [SupplierController::class, 'bulkAction'])->name('suppliers.bulk-action');
         Route::resource('suppliers', SupplierController::class);
         Route::post('/suppliers/{supplier}/toggle-status', [SupplierController::class, 'toggleStatus'])->name('suppliers.toggle-status');
     });
 
     Route::middleware(['web.permission:hospitals'])->group(function () {
+        Route::get('hospitals/export', [HospitalController::class, 'export'])->name('hospitals.export');
+        Route::post('hospitals/bulk-action', [HospitalController::class, 'bulkAction'])->name('hospitals.bulk-action');
         Route::get('hospitals/{hospital}/contract-document', [HospitalController::class, 'downloadContractDocument'])->name('hospitals.contract-document');
         Route::resource('hospitals', HospitalController::class);
     });
 
     Route::middleware(['web.permission:factories'])->group(function () {
+        Route::get('factories/export', [FactoryController::class, 'export'])->name('factories.export');
+        Route::post('factories/bulk-action', [FactoryController::class, 'bulkAction'])->name('factories.bulk-action');
         Route::resource('factories', FactoryController::class);
     });
 
     Route::middleware(['web.permission:waste_types'])->group(function () {
+        Route::get('waste-types/export', [WasteTypeController::class, 'export'])->name('waste-types.export');
+        Route::post('waste-types/bulk-action', [WasteTypeController::class, 'bulkAction'])->name('waste-types.bulk-action');
         Route::resource('waste-types', WasteTypeController::class);
     });
 
@@ -136,6 +148,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['web.permission:parent_zones'])->group(function () {
         Route::get('parent-zones', [ParentZoneController::class, 'index'])->name('parent-zones.index');
+        Route::get('parent-zones/regions/export', [ParentZoneController::class, 'regionsExport'])->name('parent-zones.regions.export');
+        Route::post('parent-zones/regions/bulk-action', [ParentZoneController::class, 'regionsBulkAction'])->name('parent-zones.regions.bulk-action');
+        Route::get('parent-zones/routes/export', [ParentZoneController::class, 'routesExport'])->name('parent-zones.routes.export');
+        Route::post('parent-zones/routes/bulk-action', [ParentZoneController::class, 'routesBulkAction'])->name('parent-zones.routes.bulk-action');
         Route::get('parent-zones/regions', [ParentZoneController::class, 'regionsIndex'])->name('parent-zones.regions.index');
         Route::get('parent-zones/regions/create', [ParentZoneController::class, 'regionsCreate'])->name('parent-zones.regions.create');
         Route::post('parent-zones/regions', [ParentZoneController::class, 'regionsStore'])->name('parent-zones.regions.store');
@@ -146,6 +162,8 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission:qr_codes'])->group(function () {
+        Route::get('qr-codes/export', [QrCodeController::class, 'export'])->name('qr-codes.export');
+        Route::post('qr-codes/bulk-action', [QrCodeController::class, 'bulkAction'])->name('qr-codes.bulk-action');
         Route::resource('qr-codes', QrCodeController::class);
     });
 

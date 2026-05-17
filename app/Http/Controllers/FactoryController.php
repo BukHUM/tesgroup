@@ -2,8 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\SpreadsheetExporter;
+use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
+use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Factory;
+use App\Models\HospitalContract;
+use Illuminate\Database\Eloquent\Builder;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ParentZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -12,9 +18,11 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class FactoryController extends Controller
 {
+    use DeletesInactiveThenPermanent;
+    use HandlesListExportAndBulk;
     use RedirectsToListIndex;
 
-    private const LIST_QUERY_KEYS = ['page', 'search', 'status', 'zone'];
+    private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status', 'zone'];
 
     private const LIST_SESSION_KEY = 'factories.index.last_query';
     /**
@@ -22,38 +30,7 @@ class FactoryController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Factory::with('parentZone');
-
-        // Search functionality
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('shot_name', 'like', "%{$search}%")
-                  ->orWhere('full_name', 'like', "%{$search}%")
-                  ->orWhere('factory_code', 'like', "%{$search}%")
-                  ->orWhere('address', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by status
-        if ($request->filled('status')) {
-            if ($request->status === 'active') {
-                $query->where('inactive', 0);
-            } elseif ($request->status === 'stopped') {
-                $query->where('inactive', 1);
-            } elseif ($request->status === 'operating') {
-                $query->where('inactive', 0);
-            }
-        } else {
-            // Default: show all factories
-            // No filter applied
-        }
-
-        // Filter by parent zone
-        if ($request->filled('zone')) {
-            $query->where('parent_zone_id', $request->zone);
-        }
+        $query = $this->buildFactoryIndexQuery($request);
 
         $statsRow = Factory::query()
             ->selectRaw('
@@ -71,7 +48,7 @@ class FactoryController extends Controller
             'stopped' => (int) ($statsRow->stopped ?? 0),
         ];
 
-        $perPage = 10;
+        $perPage = $this->resolvePerPage($request, 20);
         $currentPage = max(1, (int) $request->input('page', 1));
 
         $listTotal = $this->factoryIndexPaginatorTotalFromStats($request, $stats);
@@ -100,6 +77,90 @@ class FactoryController extends Controller
         }
 
         return view('factories.index', compact('factories', 'stats', 'parentZones'));
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $items = $this->buildFactoryIndexQuery($request)->with('parentZone')->orderBy('shot_name')->get();
+        $rows = $items->values()->map(fn (Factory $f, int $i) => [
+            $i + 1,
+            $f->id,
+            $f->factory_code ?? '',
+            $f->shot_name,
+            $f->full_name ?? '',
+            $f->parentZone?->parent_zone_name ?? '',
+            $f->phone ?? '',
+            (int) $f->inactive === 0 ? 'ใช้งาน' : 'หยุดดำเนินการ',
+        ]);
+
+        return SpreadsheetExporter::download(
+            ['ลำดับ', 'ID', 'รหัส', 'ชื่อย่อ', 'ชื่อเต็ม', 'เขตพื้นที่', 'โทรศัพท์', 'สถานะ'],
+            $rows,
+            'โรงกำจัด_'.now()->format('Y-m-d_His').'.xlsx',
+            'โรงกำจัด'
+        );
+    }
+
+    public function bulkAction(Request $request): JsonResponse
+    {
+        return $this->respondListBulkAction(
+            $request,
+            Factory::class,
+            'factories.index',
+            self::LIST_SESSION_KEY,
+            self::LIST_QUERY_KEYS,
+            fn (Factory $factory) => $this->deleteFactoryRecord($factory)
+        );
+    }
+
+    private function deleteFactoryRecord(Factory $factory): void
+    {
+        $this->deleteWithInactiveThenPermanent(
+            $factory,
+            ['update_by' => auth()->id()],
+            fn (Factory $f) => $this->assertFactoryCanBePermanentlyDeleted($f)
+        );
+    }
+
+    private function assertFactoryCanBePermanentlyDeleted(Factory $factory): void
+    {
+        if ($factory->transactions()->exists()) {
+            throw new \RuntimeException('มีธุรกรรมอ้างอิงอยู่');
+        }
+
+        if (HospitalContract::where('factory_id', $factory->id)->exists()) {
+            throw new \RuntimeException('มีสัญญาอ้างอิงอยู่');
+        }
+    }
+
+    private function buildFactoryIndexQuery(Request $request): Builder
+    {
+        $query = Factory::query();
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('shot_name', 'like', "%{$search}%")
+                    ->orWhere('full_name', 'like', "%{$search}%")
+                    ->orWhere('factory_code', 'like', "%{$search}%")
+                    ->orWhere('address', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active' || $request->status === 'operating') {
+                $query->where('inactive', 0);
+            } elseif ($request->status === 'stopped') {
+                $query->where('inactive', 1);
+            }
+        }
+
+        if ($request->filled('zone')) {
+            $query->where('parent_zone_id', $request->zone);
+        }
+
+        return $query;
     }
 
     /**
@@ -273,18 +334,31 @@ class FactoryController extends Controller
     public function destroy(Request $request, $id): RedirectResponse|JsonResponse
     {
         $factory = Factory::findOrFail($id);
-        $factory->update([
-            'inactive' => 1,
-            'update_by' => auth()->id(),
-        ]);
 
-        return $this->respondAfterListMutation(
-            $request,
-            'factories.index',
-            self::LIST_SESSION_KEY,
-            self::LIST_QUERY_KEYS,
-            'success',
-            'ลบโรงกำจัดมูลฝอยเรียบร้อยแล้ว'
-        );
+        try {
+            $wasActive = $this->deleteWithInactiveThenPermanent(
+                $factory,
+                ['update_by' => auth()->id()],
+                fn (Factory $f) => $this->assertFactoryCanBePermanentlyDeleted($f)
+            );
+
+            return $this->respondInactiveAwareDestroy(
+                $request,
+                'factories.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                $wasActive,
+                'ระงับโรงกำจัดมูลฝอยเรียบร้อยแล้ว',
+                'ลบโรงกำจัดมูลฝอยออกจากระบบเรียบร้อยแล้ว'
+            );
+        } catch (\RuntimeException $e) {
+            return $this->respondInactiveAwareDestroyError(
+                $request,
+                'factories.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                $e
+            );
+        }
     }
 }

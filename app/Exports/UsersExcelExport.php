@@ -1,0 +1,158 @@
+<?php
+
+namespace App\Exports;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class UsersExcelExport
+{
+    /**
+     * @param  Collection<int, User>  $users
+     */
+    public function download(Collection $users, string $filename = 'users.xlsx'): StreamedResponse
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('พนักงาน');
+
+        $headers = [
+            'ลำดับ',
+            'ID',
+            'รหัสผู้ใช้',
+            'ชื่อผู้ใช้',
+            'ชื่อ-นามสกุล',
+            'อีเมล',
+            'เบอร์โทร',
+            'แผนก/ตำแหน่ง',
+            'บทบาท',
+            'สถานะ',
+            'อัปเดตล่าสุด',
+            'หมายเหตุ',
+        ];
+
+        foreach ($headers as $col => $label) {
+            $sheet->setCellValue(Coordinate::stringFromColumnIndex($col + 1).'1', $label);
+        }
+
+        $headerRange = 'A1:L1';
+        $sheet->getStyle($headerRange)->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => [
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '2563EB'],
+            ],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+        ]);
+
+        $row = 2;
+        $index = 1;
+        foreach ($users as $user) {
+            $sheet->fromArray([
+                $index,
+                $user->id,
+                $user->user_code ?? '',
+                $user->uname,
+                $user->full_name ?? '',
+                $user->email ?? '',
+                $user->phone ?? '',
+                $this->formatDepartments($user),
+                $this->formatRoles($user),
+                $user->status_text,
+                $user->updated_at?->format('d/m/Y H:i') ?? '',
+                $user->note ?? '',
+            ], null, 'A'.$row);
+            $row++;
+            $index++;
+        }
+
+        foreach (range('A', 'L') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $sheet->freezePane('A2');
+        if ($row > 2) {
+            $sheet->setAutoFilter($headerRange.':L'.($row - 1));
+        }
+
+        return response()->streamDownload(
+            static function () use ($spreadsheet) {
+                $writer = new Xlsx($spreadsheet);
+                $writer->save('php://output');
+            },
+            $filename,
+            [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Cache-Control' => 'max-age=0',
+            ]
+        );
+    }
+
+    public function buildFilteredQuery(\Illuminate\Http\Request $request): Builder
+    {
+        $query = User::query()->with(['department', 'departments', 'roles']);
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('uname', 'like', "%{$search}%")
+                    ->orWhere('full_name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('user_code', 'like', "%{$search}%")
+                    ->orWhere('note', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('status')) {
+            if ($request->status === 'active') {
+                $query->where('inactive', 0);
+            } elseif ($request->status === 'inactive') {
+                $query->where('inactive', 1);
+            }
+        }
+
+        if ($request->filled('department')) {
+            $dep = $request->department;
+            $query->where(function ($q) use ($dep) {
+                $q->where('user_level', $dep)
+                    ->orWhereHas('departments', function ($q2) use ($dep) {
+                        $q2->where('tb_department.dep_id', $dep);
+                    });
+            });
+        }
+
+        return $query->orderBy('uname', 'asc');
+    }
+
+    private function formatDepartments(User $user): string
+    {
+        if ($user->departments->isNotEmpty()) {
+            return $user->departments
+                ->map(fn ($d) => "{$d->dep_id} - {$d->dep_name}")
+                ->implode(', ');
+        }
+
+        if ($user->department) {
+            return "{$user->department->dep_id} - {$user->department->dep_name}";
+        }
+
+        return '';
+    }
+
+    private function formatRoles(User $user): string
+    {
+        return $user->roles
+            ->where('inactive', 0)
+            ->pluck('name')
+            ->filter()
+            ->implode(', ');
+    }
+}

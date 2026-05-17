@@ -153,13 +153,21 @@
 
     <!-- Waste Types Table -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">รายการประเภทมูลฝอยทั้งหมด</h3>
-        </div>
+        <x-list-index-toolbar
+            title="รายการประเภทมูลฝอยทั้งหมด"
+            :index-route="route('waste-types.index')"
+            :export-route="route('waste-types.export', request()->only(['search', 'status']))"
+            :filter-keys="['search', 'status']"
+            :default-per-page="20"
+        />
+        <x-list-bulk-bar :bulk-url="route('waste-types.bulk-action')" prefix="wasteType" />
         <div class="overflow-x-auto">
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-4 py-3 text-center w-12">
+                            <input type="checkbox" id="selectAllWasteTypes" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500" title="เลือกทั้งหมดในหน้านี้">
+                        </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ประเภทมูลฝอย</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">หมายเหตุ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
@@ -170,6 +178,10 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($wasteTypes ?? [] as $wasteType)
                     <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-4 text-center align-middle">
+                            <input type="checkbox" class="wasteType-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                   value="{{ $wasteType->id }}" data-inactive="{{ $wasteType->inactive }}">
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-10 h-10 {{ $wasteType->getIconClass() }} rounded-lg flex items-center justify-center mr-3">
@@ -205,7 +217,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="5" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="6" class="px-6 py-4 text-center text-gray-500">
                             <div class="py-12">
                                 <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
                                     <i class="fas fa-trash text-gray-400 text-2xl"></i>
@@ -224,26 +236,19 @@
             </table>
         </div>
         
-        <!-- Pagination -->
-        @if($wasteTypes->hasPages())
-        <div class="px-6 py-4 border-t border-gray-200">
-            <div class="flex items-center justify-between">
-                <div class="text-sm text-gray-700">
-                    แสดง <span class="font-medium">{{ $wasteTypes->firstItem() }}</span> ถึง <span class="font-medium">{{ $wasteTypes->lastItem() }}</span> 
-                    จากทั้งหมด <span class="font-medium">{{ $wasteTypes->total() }}</span> รายการ
-                </div>
-                <div class="flex items-center space-x-2">
-                    {{ $wasteTypes->appends(request()->query())->links() }}
-                </div>
-            </div>
-        </div>
-        @endif
+        <x-list-pagination :paginator="$wasteTypes" :query="request()->query()" />
     </div>
 </div>
 @endsection
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('partials.list-bulk-scripts', [
+    'bulkUrl' => route('waste-types.bulk-action'),
+    'prefix' => 'wasteType',
+    'checkboxClass' => 'wasteType-bulk-checkbox',
+    'selectAllId' => 'selectAllWasteTypes',
+])
 <script>
     // Show success message if exists
     @if(session('success'))

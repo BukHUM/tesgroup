@@ -204,13 +204,21 @@
 
     <!-- Hospitals Table -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">รายการโรงพยาบาลทั้งหมด</h3>
-        </div>
+        <x-list-index-toolbar
+            title="รายการโรงพยาบาลทั้งหมด"
+            :index-route="route('hospitals.index')"
+            :export-route="route('hospitals.export', request()->only(['search', 'status', 'zone', 'type']))"
+            :filter-keys="['search', 'status', 'zone', 'type']"
+            :default-per-page="20"
+        />
+        <x-list-bulk-bar :bulk-url="route('hospitals.bulk-action')" prefix="hospital" />
         <div class="overflow-x-auto">
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-4 py-3 text-center w-12">
+                            <input type="checkbox" id="selectAllHospitals" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500" title="เลือกทั้งหมดในหน้านี้">
+                        </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงพยาบาล</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ภูมิภาค / สาย</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ติดต่อ</th>
@@ -221,6 +229,10 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($hospitals ?? [] as $hospital)
                     <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-4 text-center align-middle">
+                            <input type="checkbox" class="hospital-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                   value="{{ $hospital->id }}" data-inactive="{{ $hospital->inactive }}">
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center mr-3">
@@ -259,14 +271,14 @@
                                 <a href="{{ route('hospitals.show', $hospital->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('hospitals.edit', $hospital->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button type="button"
-                                    onclick="submitListDelete({ url: '{{ route('hospitals.destroy', $hospital->id) }}', confirmText: 'คุณต้องการลบโรงพยาบาลนี้หรือไม่?' })"
+                                    onclick="submitListDelete({ url: '{{ route('hospitals.destroy', $hospital->id) }}', confirmText: {{ $hospital->inactive == 0 ? "'ต้องการระงับโรงพยาบาลนี้หรือไม่?'" : "'ต้องการลบโรงพยาบาลนี้ออกจากระบบถาวรหรือไม่? (ลบได้เมื่อไม่มีธุรกรรมหรืออุปกรณ์ผูกอยู่)'" }} })"
                                     class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="5" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="6" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูลโรงพยาบาล
                         </td>
                     </tr>
@@ -275,24 +287,19 @@
             </table>
         </div>
         
-        <!-- Pagination -->
-        <div class="px-6 py-4 border-t border-gray-200">
-            <div class="flex items-center justify-between">
-                <div class="text-sm text-gray-700">
-                    แสดง <span class="font-medium">{{ $hospitals->firstItem() }}</span> ถึง <span class="font-medium">{{ $hospitals->lastItem() }}</span> 
-                    จากทั้งหมด <span class="font-medium">{{ $hospitals->total() }}</span> รายการ
-                </div>
-                <div class="flex items-center space-x-2">
-                    {{ $hospitals->appends(request()->query())->links() }}
-                </div>
-            </div>
-        </div>
+        <x-list-pagination :paginator="$hospitals" :query="request()->query()" />
     </div>
 </div>
 @endsection
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('partials.list-bulk-scripts', [
+    'bulkUrl' => route('hospitals.bulk-action'),
+    'prefix' => 'hospital',
+    'checkboxClass' => 'hospital-bulk-checkbox',
+    'selectAllId' => 'selectAllHospitals',
+])
 <script>
     // Show success message if exists
     @if(session('success'))

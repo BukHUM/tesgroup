@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\SpreadsheetExporter;
+use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Car;
 use App\Models\Inverter;
@@ -11,10 +13,16 @@ use App\Models\TankQrcode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class QrCodeController extends Controller
 {
+    use HandlesListExportAndBulk;
     use RedirectsToListIndex;
+
+    private const LIST_QUERY_KEYS = ['page', 'per_page'];
 
     private const LIST_SESSION_KEY = 'qr-codes.index.last_query';
     /**
@@ -26,10 +34,133 @@ class QrCodeController extends Controller
 
         $stats = $this->qrCodeStats();
 
-        // Get actual QR code data
-        $qrCodes = $this->getAllQRCodes();
+        $all = $this->getAllQRCodes();
+        $perPage = $this->resolvePerPage($request, 20);
+        $currentPage = max(1, (int) $request->input('page', 1));
+        $items = $all->forPage($currentPage, $perPage)->values();
+        $qrCodes = new LengthAwarePaginator(
+            $items,
+            $all->count(),
+            $perPage,
+            $currentPage,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+
+        if ($redirect = $this->redirectIfListPageEmpty($qrCodes, $request, 'qr-codes.index')) {
+            return $redirect;
+        }
 
         return view('qr-codes.index', compact('stats', 'qrCodes'));
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $rows = $this->getAllQRCodes()->values()->map(fn (array $q, int $i) => [
+            $i + 1,
+            $q['qr_code'],
+            $q['equipment_name'],
+            $q['equipment_info'],
+            $q['equipment_type'],
+            $q['location'] ?? '',
+            $q['status'] === 'active' ? 'ใช้งาน' : 'หยุดใช้งาน',
+            $q['created_at']?->format('d/m/Y H:i') ?? '',
+        ]);
+
+        return SpreadsheetExporter::download(
+            ['ลำดับ', 'QR Code', 'ประเภทอุปกรณ์', 'ข้อมูลอุปกรณ์', 'รหัสประเภท', 'ตำแหน่ง', 'สถานะ', 'วันที่สร้าง'],
+            $rows,
+            'QR_Code_'.now()->format('Y-m-d_His').'.xlsx',
+            'QR Code'
+        );
+    }
+
+    public function bulkAction(Request $request): JsonResponse
+    {
+        $request->validate([
+            'action' => 'required|in:suspend,activate,delete',
+            'items' => 'required|array|min:1|max:500',
+            'items.*' => 'string',
+        ]);
+
+        $action = $request->input('action');
+        $processed = 0;
+        $skipped = [];
+
+        foreach ($request->input('items', []) as $token) {
+            if (! is_string($token) || ! str_contains($token, ':')) {
+                continue;
+            }
+            $label = $token;
+
+            try {
+                if ($action === 'delete') {
+                    $this->deleteQrToken($token);
+                    $processed++;
+                } else {
+                    $inactive = $action === 'suspend' ? 1 : 0;
+                    [$type, $id] = explode(':', $token, 2);
+                    $id = (int) $id;
+                    $ok = match ($type) {
+                        'vehicle' => (bool) Car::whereKey($id)->update(['inactive' => $inactive]),
+                        'tank' => (bool) TankQrcode::whereKey($id)->update(['inactive' => $inactive]),
+                        'printer' => (bool) Printer::whereKey($id)->update(['status' => $inactive ? 'inactive' : 'active']),
+                        'scale' => (bool) Scale::whereKey($id)->update(['status' => $inactive ? 'inactive' : 'active']),
+                        'inverter' => (bool) Inverter::whereKey($id)->update(['status' => $inactive ? 'inactive' : 'active']),
+                        default => false,
+                    };
+                    if ($ok) {
+                        $processed++;
+                    } else {
+                        $skipped[] = ['id' => $token, 'name' => $label, 'reason' => 'ไม่พบข้อมูล'];
+                    }
+                }
+            } catch (\RuntimeException $e) {
+                $skipped[] = ['id' => $token, 'name' => $label, 'reason' => $e->getMessage()];
+            } catch (\Throwable) {
+                $skipped[] = ['id' => $token, 'name' => $label, 'reason' => 'เกิดข้อผิดพลาด'];
+            }
+        }
+
+        $verb = match ($action) {
+            'suspend' => 'ระงับ',
+            'activate' => 'เปิดใช้งาน',
+            'delete' => 'ลบ',
+            default => $action,
+        };
+        if ($processed === 0) {
+            return $this->respondAfterListMutation(
+                $request,
+                'qr-codes.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                'error',
+                "ไม่สามารถ{$verb}รายการที่เลือกได้"
+            );
+        }
+
+        $message = "{$verb}สำเร็จ {$processed} รายการ";
+        if ($skipped !== []) {
+            $message .= ' · ข้าม '.count($skipped).' รายการ';
+        }
+
+        $response = $this->respondAfterListMutation(
+            $request,
+            'qr-codes.index',
+            self::LIST_SESSION_KEY,
+            self::LIST_QUERY_KEYS,
+            'success',
+            $message
+        );
+
+        if ($response instanceof JsonResponse) {
+            $data = $response->getData(true);
+            $data['processed'] = $processed;
+            $data['skipped'] = $skipped;
+
+            return response()->json($data, 200);
+        }
+
+        return $response;
     }
 
     /**
@@ -56,7 +187,7 @@ class QrCodeController extends Controller
     /**
      * Get all QR codes from all equipment types
      */
-    private function getAllQRCodes()
+    private function getAllQRCodes(): Collection
     {
         $qrCodes = collect();
 
@@ -69,6 +200,7 @@ class QrCodeController extends Controller
         foreach ($vehicles as $vehicle) {
             $qrCodes->push([
                 'id' => $vehicle->id,
+                'bulk_key' => 'vehicle:'.$vehicle->id,
                 'qr_code' => $vehicle->qrcode,
                 'equipment_type' => 'vehicle',
                 'equipment_name' => 'รถเก็บขน',
@@ -89,6 +221,7 @@ class QrCodeController extends Controller
         foreach ($tanks as $tank) {
             $qrCodes->push([
                 'id' => $tank->id,
+                'bulk_key' => 'tank:'.$tank->id,
                 'qr_code' => $tank->qrcode,
                 'equipment_type' => 'tank',
                 'equipment_name' => 'ถังขยะ',
@@ -110,6 +243,7 @@ class QrCodeController extends Controller
         foreach ($printers as $printer) {
             $qrCodes->push([
                 'id' => $printer->id,
+                'bulk_key' => 'printer:'.$printer->id,
                 'qr_code' => $printer->qr_code,
                 'equipment_type' => 'printer',
                 'equipment_name' => 'ปริ๊นเตอร์',
@@ -131,6 +265,7 @@ class QrCodeController extends Controller
         foreach ($scales as $scale) {
             $qrCodes->push([
                 'id' => $scale->id,
+                'bulk_key' => 'scale:'.$scale->id,
                 'qr_code' => $scale->qr_code,
                 'equipment_type' => 'scale',
                 'equipment_name' => 'เครื่องชั่งน้ำหนัก',
@@ -152,6 +287,7 @@ class QrCodeController extends Controller
         foreach ($inverters as $inverter) {
             $qrCodes->push([
                 'id' => $inverter->id,
+                'bulk_key' => 'inverter:'.$inverter->id,
                 'qr_code' => $inverter->qr_code,
                 'equipment_type' => 'inverter',
                 'equipment_name' => 'เครื่องแปลงไฟ',
@@ -216,16 +352,165 @@ class QrCodeController extends Controller
     /**
      * Remove the specified QR code.
      */
-    public function destroy(Request $request, $id): RedirectResponse|JsonResponse
+    public function destroy(Request $request, string $id): RedirectResponse|JsonResponse
     {
-        // This would handle QR code deletion logic
-        return $this->respondAfterListMutation(
-            $request,
-            'qr-codes.index',
-            self::LIST_SESSION_KEY,
-            [],
-            'success',
-            'ลบ QR Code เรียบร้อยแล้ว'
-        );
+        try {
+            $wasActive = $this->deleteQrByCode(urldecode($id));
+            $message = $wasActive
+                ? 'ระงับ QR Code เรียบร้อยแล้ว'
+                : 'ลบ QR Code ออกจากระบบเรียบร้อยแล้ว';
+
+            return $this->respondAfterListMutation(
+                $request,
+                'qr-codes.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                'success',
+                $message
+            );
+        } catch (\RuntimeException $e) {
+            return $this->respondAfterListMutation(
+                $request,
+                'qr-codes.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                'error',
+                'ไม่สามารถลบได้: '.$e->getMessage()
+            );
+        }
+    }
+
+    /**
+     * @return array{0: string, 1: \Illuminate\Database\Eloquent\Model}
+     */
+    private function resolveQrToken(string $token): array
+    {
+        if (! str_contains($token, ':')) {
+            throw new \RuntimeException('รูปแบบรายการไม่ถูกต้อง');
+        }
+
+        [$type, $id] = explode(':', $token, 2);
+        $model = match ($type) {
+            'vehicle' => Car::find((int) $id),
+            'tank' => TankQrcode::find((int) $id),
+            'printer' => Printer::find((int) $id),
+            'scale' => Scale::find((int) $id),
+            'inverter' => Inverter::find((int) $id),
+            default => null,
+        };
+
+        if (! $model) {
+            throw new \RuntimeException('ไม่พบข้อมูล');
+        }
+
+        return [$type, $model];
+    }
+
+    /**
+     * @return array{0: string, 1: \Illuminate\Database\Eloquent\Model}
+     */
+    private function resolveQrByCode(string $code): array
+    {
+        $code = trim($code);
+        if ($code === '') {
+            throw new \RuntimeException('ไม่พบ QR Code');
+        }
+
+        $car = Car::where('qrcode', $code)->first();
+        if ($car) {
+            return ['vehicle', $car];
+        }
+
+        $tank = TankQrcode::where('qrcode', $code)->first();
+        if ($tank) {
+            return ['tank', $tank];
+        }
+
+        $printer = Printer::where('qr_code', $code)->first();
+        if ($printer) {
+            return ['printer', $printer];
+        }
+
+        $scale = Scale::where('qr_code', $code)->first();
+        if ($scale) {
+            return ['scale', $scale];
+        }
+
+        $inverter = Inverter::where('qr_code', $code)->first();
+        if ($inverter) {
+            return ['inverter', $inverter];
+        }
+
+        throw new \RuntimeException('ไม่พบ QR Code');
+    }
+
+    private function deleteQrToken(string $token): bool
+    {
+        [$type, $model] = $this->resolveQrToken($token);
+
+        return $this->deleteQrEntry($type, $model);
+    }
+
+    private function deleteQrByCode(string $code): bool
+    {
+        [$type, $model] = $this->resolveQrByCode($code);
+
+        return $this->deleteQrEntry($type, $model);
+    }
+
+    /**
+     * @return bool true = เพิ่งระงับ, false = ลบถาวร/เอาออกจากรายการ QR แล้ว
+     */
+    private function deleteQrEntry(string $type, $model): bool
+    {
+        if ($this->isQrEquipmentActive($type, $model)) {
+            $this->softDeactivateQrEquipment($type, $model);
+
+            return true;
+        }
+
+        $this->permanentlyRemoveQrEquipment($type, $model);
+
+        return false;
+    }
+
+    private function isQrEquipmentActive(string $type, $model): bool
+    {
+        return match ($type) {
+            'vehicle', 'tank' => (int) $model->inactive === 0,
+            'printer', 'scale', 'inverter' => ($model->status ?? '') === 'active',
+            default => false,
+        };
+    }
+
+    private function softDeactivateQrEquipment(string $type, $model): void
+    {
+        match ($type) {
+            'vehicle' => $model->update(['inactive' => 1, 'update_by' => auth()->id()]),
+            'tank' => $model->update(['inactive' => 1]),
+            'printer', 'scale', 'inverter' => $model->update(['status' => 'inactive']),
+            default => throw new \RuntimeException('ประเภทอุปกรณ์ไม่รองรับ'),
+        };
+    }
+
+    private function permanentlyRemoveQrEquipment(string $type, $model): void
+    {
+        match ($type) {
+            'vehicle' => $this->permanentlyRemoveVehicleQr($model),
+            'tank' => $model->delete(),
+            'printer', 'scale', 'inverter' => $model->delete(),
+            default => throw new \RuntimeException('ประเภทอุปกรณ์ไม่รองรับ'),
+        };
+    }
+
+    private function permanentlyRemoveVehicleQr(Car $car): void
+    {
+        if ($car->transactions()->exists()) {
+            $car->update(['qrcode' => null, 'update_by' => auth()->id()]);
+
+            return;
+        }
+
+        $car->delete();
     }
 }

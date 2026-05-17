@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Blade;
@@ -38,6 +39,8 @@ class AppServiceProvider extends ServiceProvider
         
         // Set timezone for Carbon
         Carbon::setLocale('th');
+
+        Paginator::defaultView('vendor.pagination.tes');
 
         // Register Blade directives for datetime formatting
         Blade::directive('datetime', function ($expression) {
