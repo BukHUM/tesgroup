@@ -34,15 +34,20 @@ class FeedbackController extends Controller
 
     public function store(Request $request)
     {
+        $request->merge([
+            'body' => FeedbackHtml::stripEmbeddedImages((string) $request->input('body', '')),
+        ]);
+
         $validated = $request->validate(array_merge([
             'type' => 'required|in:bug,feature',
             'subject' => 'required|string|max:255',
-            'body' => 'required|string|max:50000',
+            'body' => 'required|string|max:10000',
             'priority' => 'nullable|in:low,normal,high',
         ], $this->attachmentValidationRules(null)), [
             'type.required' => 'กรุณาเลือกประเภท',
             'subject.required' => 'กรุณากรอกหัวข้อ',
             'body.required' => 'กรุณากรอกรายละเอียด',
+            'body.max' => 'รายละเอียดยาวเกินไป — กรุณาแนบรูปเป็นสื่นไฟล์แทนการวางใน editor',
             'attachments.max' => 'แนบได้ไม่เกิน 5 ไฟล์ต่อคำขอ',
             'attachments.*.mimes' => 'ไฟล์ต้องเป็นรูป (JPEG, PNG, GIF, WebP) หรือ PDF',
             'attachments.*.max' => 'แต่ละไฟล์ต้องไม่เกิน 5 MB',

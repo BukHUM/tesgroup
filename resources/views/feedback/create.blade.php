@@ -7,7 +7,9 @@
     $maxFiles = (int) config('feedback.attachments.max_per_ticket', 5);
     $maxImageMb = round(config('feedback.attachments.max_image_bytes', 5 * 1024 * 1024) / 1024 / 1024);
     $maxDocMb = round(config('feedback.attachments.max_document_bytes', 15 * 1024 * 1024) / 1024 / 1024);
-    $oldBody = old('body') ? \App\Support\FeedbackHtml::sanitize(old('body')) : '';
+    $oldBody = old('body')
+        ? \App\Support\FeedbackHtml::sanitize(\App\Support\FeedbackHtml::stripEmbeddedImages(old('body')))
+        : '';
 @endphp
 <div class="p-6 max-w-4xl mx-auto">
     <div class="mb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
@@ -86,7 +88,8 @@
                     <div id="body-editor">{!! $oldBody !!}</div>
                 </div>
                 <textarea id="body" name="body" class="sr-only" aria-hidden="true">{{ $oldBody }}</textarea>
-                <p class="mt-1 text-xs text-gray-500">จัดรูปแบบข้อความได้ — ตัวหนา รายการ ลิงก์ ฯลฯ</p>
+                <p class="mt-1 text-xs text-gray-500">จัดรูปแบบข้อความได้ — ตัวหนา รายการ ลิงก์ · วางรูปจากคลิปบอร์ดจะเพิ่มเป็นไฟล์แนบอัตโนมัติ</p>
+                <p id="feedback-paste-hint" class="mt-1 text-xs text-primary-600 hidden"></p>
                 @error('body')
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                 @enderror
@@ -179,28 +182,35 @@ document.addEventListener('DOMContentLoaded', function () {
         },
     });
 
-    if (textarea.value.trim()) {
-        quill.root.innerHTML = textarea.value;
+    const Delta = Quill.import('delta');
+    const pendingFiles = [];
+
+    function dataUrlToFile(dataUrl, index) {
+        const parts = dataUrl.split(',');
+        const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/png';
+        const bin = atob(parts[1]);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        const ext = mime.split('/')[1] || 'png';
+        return new File([arr], 'paste-' + Date.now() + '-' + index + '.' + ext, { type: mime });
     }
 
-    form.addEventListener('submit', function () {
-        textarea.value = quill.root.innerHTML;
-        if (!quill.getText().trim()) {
-            wrapper.classList.add('ql-error');
-        }
-    });
+    function showPasteHint(message) {
+        const el = document.getElementById('feedback-paste-hint');
+        if (!el) return;
+        el.textContent = message;
+        el.classList.remove('hidden');
+        clearTimeout(showPasteHint._t);
+        showPasteHint._t = setTimeout(function () { el.classList.add('hidden'); }, 5000);
+    }
 
-    quill.on('text-change', function () {
-        wrapper.classList.remove('ql-error');
-    });
-
-    const pendingFiles = [];
     const zone = document.getElementById('feedback-create-dropzone');
     const input = document.getElementById('attachments');
     const preview = document.getElementById('feedback-create-pending-files');
     const max = parseInt(zone?.dataset.max || '5', 10);
 
     function syncInput() {
+        if (!input) return;
         const dt = new DataTransfer();
         pendingFiles.forEach(function (f) { dt.items.add(f); });
         input.files = dt.files;
@@ -242,13 +252,86 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function addFiles(list) {
+        let skipped = 0;
         Array.from(list).forEach(function (file) {
-            if (pendingFiles.length >= max) return;
+            if (pendingFiles.length >= max) {
+                skipped++;
+                return;
+            }
+            if (!file.type.startsWith('image/') && file.type !== 'application/pdf') {
+                return;
+            }
             pendingFiles.push(file);
         });
         syncInput();
         renderPreviews();
+        if (skipped > 0) {
+            showPasteHint('แนบได้สูงสุด ' + max + ' ไฟล์ — บางรูปไม่ได้เพิ่มเพราะเต็มโควต้าแล้ว');
+        }
     }
+
+    function extractImagesFromEditor() {
+        const imgs = quill.root.querySelectorAll('img');
+        const files = [];
+        imgs.forEach(function (img, index) {
+            const src = img.getAttribute('src') || '';
+            if (src.indexOf('data:image/') === 0) {
+                try {
+                    files.push(dataUrlToFile(src, index));
+                } catch (e) { /* ignore */ }
+            }
+            img.remove();
+        });
+        if (files.length) {
+            addFiles(files);
+            showPasteHint('นำรูปจาก editor ไปเป็นไฟล์แนบแล้ว — ดู thumbnail ด้านล่าง');
+        }
+    }
+
+    if (textarea.value.trim()) {
+        quill.root.innerHTML = textarea.value;
+        extractImagesFromEditor();
+    }
+
+    quill.clipboard.addMatcher('IMG', function () {
+        return new Delta();
+    });
+
+    function handleEditorPaste(e) {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        const files = [];
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].type.indexOf('image') !== -1) {
+                const f = items[i].getAsFile();
+                if (f) files.push(f);
+            }
+        }
+        if (!files.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        addFiles(files);
+        showPasteHint('เพิ่มรูปจากคลิปบอร์ดเป็นไฟล์แนบแล้ว');
+    }
+
+    quill.root.addEventListener('paste', handleEditorPaste, true);
+    editorEl.addEventListener('paste', handleEditorPaste, true);
+
+    form.addEventListener('submit', function () {
+        extractImagesFromEditor();
+        syncInput();
+        textarea.value = quill.root.innerHTML;
+        if (!quill.getText().trim()) {
+            wrapper.classList.add('ql-error');
+        }
+    });
+
+    quill.on('text-change', function () {
+        wrapper.classList.remove('ql-error');
+        if (quill.root.querySelector('img')) {
+            extractImagesFromEditor();
+        }
+    });
 
     if (zone && input) {
         zone.addEventListener('click', function () { input.click(); });
