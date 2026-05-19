@@ -21,4 +21,17 @@ class FeedbackTicketPolicy
     {
         return $user->canManageFeedbackTickets();
     }
+
+    public function reply(User $user, FeedbackTicket $feedbackTicket): bool
+    {
+        if ($user->canManageFeedbackTickets()) {
+            return true;
+        }
+
+        if (! $feedbackTicket->isOwnedBy($user)) {
+            return false;
+        }
+
+        return ! $feedbackTicket->isClosed();
+    }
 }

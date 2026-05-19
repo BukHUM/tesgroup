@@ -32,11 +32,11 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   static const double _menuStackGapY = 8;
   static const double _menuGroupGapY = 24;
 
-  /// Soft card fills so blocks do not merge with [AppTheme.gray50] scaffold.
-  static const Color _timeCardFill = Color(0xFFE0F2FE);
-  static const Color _statTotalFill = Color(0xFFEFF6FF);
-  static const Color _statSuccessFill = Color(0xFFECFDF5);
-  static const Color _statPendingFill = Color(0xFFFFF7ED);
+  /// Soft card fills — brand tints from web dashboard.
+  static const Color _timeCardFill = AppTheme.primary100;
+  static const Color _statTotalFill = AppTheme.primary50;
+  static const Color _statSuccessFill = AppTheme.successContainer;
+  static const Color _statPendingFill = AppTheme.warningContainer;
 
   final ValueNotifier<DateTime> _serverClock =
       ValueNotifier<DateTime>(DateTime(1900, 1, 1));
@@ -108,72 +108,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  /// Full-width menu tile (same horizontal inset as stats / time cards).
-  Widget _menuButton({
-    required BuildContext context,
-    required VoidCallback onPressed,
-    required String label,
-    required List<Color> gradientColors,
-    IconData? icon,
-    double fontSize = 16,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.screenPaddingH,
-        vertical: AppTheme.gapSm,
-      ),
-      child: Material(
-        elevation: 1,
-        shadowColor: Colors.black.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          splashColor: Colors.white.withValues(alpha: 0.2),
-          highlightColor: Colors.white.withValues(alpha: 0.12),
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: gradientColors,
-              ),
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, color: Colors.white, size: 22),
-                      const SizedBox(width: 10),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.prompt(
-                          fontSize: fontSize,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                          height: 1.25,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -225,19 +159,17 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
 
   Widget _homeAppIcon({double size = 48}) {
     final errIconSize = size >= 44 ? 36.0 : 28.0;
-    final radius = size >= 44 ? 12.0 : 10.0;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: Image.asset(
-        'images/app_icon_wtms.png',
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => FaIcon(
-          FontAwesomeIcons.recycle,
-          size: errIconSize,
-          color: AppTheme.primary600,
-        ),
+    final logoH = size;
+    final logoW = size * 2.6;
+    return Image.asset(
+      'images/logo-removebg-preview.png',
+      width: logoW,
+      height: logoH,
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => FaIcon(
+        FontAwesomeIcons.recycle,
+        size: errIconSize,
+        color: AppTheme.primary600,
       ),
     );
   }
@@ -618,10 +550,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                 child: _statCard(
                   label: 'รายการที่กำลังดำเนินการ',
                   value: _statsLoading ? null : _statsPending,
-                  accent: const Color(0xFFF59E0B),
+                  accent: AppTheme.warning,
                   icon: FontAwesomeIcons.clock,
                   cardFill: _statPendingFill,
-                  borderColor: const Color(0xFFF59E0B).withValues(alpha: 0.4),
+                  borderColor: AppTheme.warning.withValues(alpha: 0.4),
                 ),
               ),
             ],
@@ -715,8 +647,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   }
 
   Widget btnScanQrCheckIN() {
-    return _menuButton(
-      context: context,
+    return TesMenuActionButton(
       onPressed: () {
         isShowError = false;
         if (isShowError) {
@@ -728,7 +659,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
           Navigator.of(context).push(materialPageRoute).then((Object? res) {
             if (!mounted) return;
             setState(() {
-              // หน้า prepare ส่ง null เมื่อออกโดยยังไม่มีข้อมูล check-in ที่ซิงค์ — อย่าเปลี่ยนเมนูหน้าแรก
               if (res == null) {
                 isNeedCheckIN = needBeforeRoute;
               } else if (res is bool) {
@@ -740,18 +670,14 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         }
       },
       label: 'สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ',
-      gradientColors: const [
-        Color(0xFFF59E0B),
-        Color(0xFFFBBF24),
-      ],
+      gradientColors: AppGradients.checkIn,
       icon: FontAwesomeIcons.idCard,
       fontSize: 17,
     );
   }
 
   Widget btnScanQrSaveFirstWeight() {
-    return _menuButton(
-      context: context,
+    return TesMenuActionButton(
       onPressed: () {
         isShowError = false;
         if (isShowError) {
@@ -766,18 +692,14 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         }
       },
       label: 'เก็บน้ำหนักถังครั้งแรก',
-      gradientColors: const [
-        Color(0xFF5B21B6),
-        Color(0xFF7C3AED),
-      ],
+      gradientColors: AppGradients.firstWeight,
       icon: FontAwesomeIcons.weightScale,
       fontSize: 17,
     );
   }
 
   Widget btnScanQrSavePositionToHosFac() {
-    return _menuButton(
-      context: context,
+    return TesMenuActionButton(
       onPressed: () {
         isShowError = false;
         if (isShowError) {
@@ -792,17 +714,13 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         }
       },
       label: 'ระบุสถานที่เก็บถัง',
-      gradientColors: const [
-        Color(0xFF86198F),
-        Color(0xFFC026D3),
-      ],
+      gradientColors: AppGradients.position,
       icon: FontAwesomeIcons.locationDot,
     );
   }
 
   Widget btnScanQrSendDamagedBin() {
-    return _menuButton(
-      context: context,
+    return TesMenuActionButton(
       onPressed: () {
         isShowError = false;
         if (isShowError) {
@@ -816,10 +734,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         }
       },
       label: 'แจ้งถังชำรุดเสียหาย\nแจ้งจำหน่ายถัง',
-      gradientColors: const [
-        Color(0xFF374151),
-        Color(0xFF6B7280),
-      ],
+      gradientColors: AppGradients.neutral,
       icon: FontAwesomeIcons.triangleExclamation,
       fontSize: 12,
     );
@@ -830,8 +745,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       return const SizedBox(height: 0);
     }
 
-    return _menuButton(
-      context: context,
+    return TesMenuActionButton(
       onPressed: () {
         final materialPageRoute =
             MaterialPageRoute(builder: (BuildContext context) => Hospitals());
@@ -840,10 +754,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         });
       },
       label: 'รายการเก็บขนมูลฝอย\nโรงพยาบาล',
-      gradientColors: const [
-        Color(0xFF059669),
-        Color(0xFF34D399),
-      ],
+      gradientColors: AppGradients.hospital,
       icon: FontAwesomeIcons.hospital,
       fontSize: 15,
     );
@@ -854,8 +765,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       return const SizedBox(height: 0);
     }
 
-    return _menuButton(
-      context: context,
+    return TesMenuActionButton(
       onPressed: () {
         final materialPageRoute =
             MaterialPageRoute(builder: (BuildContext context) => FactoryPage());
@@ -864,10 +774,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         });
       },
       label: 'รายการส่งมูลฝอย\nโรงงานเผา',
-      gradientColors: const [
-        AppTheme.primary700,
-        AppTheme.primary500,
-      ],
+      gradientColors: AppGradients.factory,
       icon: FontAwesomeIcons.industry,
       fontSize: 15,
     );
@@ -878,8 +785,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       return const SizedBox(height: 0);
     }
 
-    return _menuButton(
-      context: context,
+    return TesMenuActionButton(
       onPressed: () {
         final materialPageRoute = MaterialPageRoute(
           builder: (BuildContext context) => ReqChangePosPage(),
@@ -889,10 +795,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         });
       },
       label: 'ร้องขอเปลี่ยนข้อมูลถัง',
-      gradientColors: const [
-        Color(0xFF78350F),
-        Color(0xFFB45309),
-      ],
+      gradientColors: AppGradients.changeRequest,
       icon: FontAwesomeIcons.penToSquare,
       fontSize: 17,
     );

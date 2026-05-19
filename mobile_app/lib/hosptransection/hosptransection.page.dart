@@ -268,7 +268,7 @@ class _HospTransctionState extends State<HospTransction> {
                           child: IconButton(
                             alignment: Alignment.center,
                             padding: EdgeInsets.all(0.0),
-                            icon: Icon(Icons.delete_forever,color: Colors.red,size: 25,),
+                            icon: const Icon(Icons.delete_forever,color: AppTheme.error,size: 25,),
                             onPressed: () {deleteTransection(data);},
                           ),
                         ),
@@ -319,7 +319,7 @@ class _HospTransctionState extends State<HospTransction> {
               child: IconButton(
                 alignment: Alignment.center,
                 padding: EdgeInsets.all(0.0),
-                icon: Icon(Icons.report,color: Colors.orange,size: 25,),
+                icon: const Icon(Icons.report,color: AppTheme.warning,size: 25,),
                 onPressed: () {appDebugLog('****'); appDebugLog(data.moveto); changeTankCAR(data);},
               ),
             );    
@@ -346,7 +346,7 @@ class _HospTransctionState extends State<HospTransction> {
               child: IconButton(
                 alignment: Alignment.center,
                 padding: EdgeInsets.all(0.0),
-                icon: Icon(Icons.report,color: Colors.orange,size: 25,),
+                icon: const Icon(Icons.report,color: AppTheme.warning,size: 25,),
                 onPressed: () {Services().alertOK(context, "ผิดพลาด!!!", "ระบบถูกต้้งค่า-ไม่อนุญาตขนย้ายถัง!!!");appDebugLog(data.moveto);},
               ),
             );             
@@ -358,7 +358,7 @@ class _HospTransctionState extends State<HospTransction> {
               child: IconButton(
                 alignment: Alignment.center,
                 padding: EdgeInsets.all(0.0),
-                icon: Icon(Icons.report,color: Colors.orange,size: 25,),
+                icon: const Icon(Icons.report,color: AppTheme.warning,size: 25,),
                 onPressed: () {Services().alertOK(context, "ผิดพลาด!!!", "ไม่พบการตั้งค่าโปรดติดต่อออฟฟิต!!!");appDebugLog(data.moveto);},
               ),
             ); 

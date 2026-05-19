@@ -248,7 +248,7 @@ Widget txtWeight(){
             width: 20,
             child: Radio<String>(
               value: 'hos',
-              activeColor: const Color(0xFFF9A825),
+              activeColor: AppTheme.warning,
             ),
           ),
           TextButton(
@@ -256,7 +256,7 @@ Widget txtWeight(){
             onPressed: () => _setMoveTo('hos'),
             child: Text(
               'นำถังไว้ที่เดิม',
-              style: AppTheme.prompt(color: const Color(0xFFF59E0B), fontWeight: FontWeight.w600),
+              style: AppTheme.prompt(color: AppTheme.warning, fontWeight: FontWeight.w600),
             ),
           ),
           const SizedBox(width: 8),
@@ -264,7 +264,7 @@ Widget txtWeight(){
             width: 20,
             child: Radio<String>(
               value: 'car',
-              activeColor: const Color(0xFF2196F3),
+              activeColor: AppTheme.primary600,
             ),
           ),
           TextButton(
@@ -295,11 +295,11 @@ Widget txtWeight(){
             onTap: () => _setMoveTo('hos'),
             title: Text(
               'นำถังไว้ที่เดิม',
-              style: AppTheme.prompt(color: const Color(0xFFF59E0B), fontWeight: FontWeight.w600),
+              style: AppTheme.prompt(color: AppTheme.warning, fontWeight: FontWeight.w600),
             ),
             leading: Radio<String>(
               value: 'hos',
-              activeColor: const Color(0xFFF9A825),
+              activeColor: AppTheme.warning,
             ),
           ),
           ListTile(
@@ -310,7 +310,7 @@ Widget txtWeight(){
             ),
             leading: Radio<String>(
               value: 'car',
-              activeColor: const Color(0xFF2196F3),
+              activeColor: AppTheme.primary600,
             ),
           ),
         ],
@@ -324,7 +324,7 @@ Widget btnSAVE(){
     child: TesGradientActionButton(
       label: 'บันทึกข้อมูล',
       height: 48,
-      gradientColors: const [Color(0xFF059669), AppTheme.success],
+      gradientColors: AppGradients.hospital,
       onPressed: (){
       saveData();
     },
@@ -621,7 +621,7 @@ saveData(){
                     IconButton(
                         alignment: Alignment.centerLeft,
                         padding: EdgeInsets.all(0.0),
-                        icon: Icon(Icons.delete_forever,color: Colors.red,size: 30,),
+                        icon: const Icon(Icons.delete_forever,color: AppTheme.error,size: 30,),
                         onPressed: () {
                         Services().showDialogConfirm(context, 'ลบข้อมูล', 'ยืนยันลบข้อมูลนี้หรือไม่ !!!\nลบน้ำหนักถัง+ขยะ ${data.tankwasteweight} กก.')
                         .then((value){

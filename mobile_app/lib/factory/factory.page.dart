@@ -134,10 +134,7 @@ class _FactoryPageState extends State<FactoryPage> {
         Expanded(
           child: TesGradientActionButton(
             label: 'แผนที่',
-            gradientColors: const [
-              Color(0xFF059669),
-              Color(0xFF34D399),
-            ],
+            gradientColors: AppGradients.map,
             onPressed: () {
               FactoryServices().openMapsSheet(
                 context,
@@ -153,10 +150,7 @@ class _FactoryPageState extends State<FactoryPage> {
         Expanded(
           child: TesGradientActionButton(
             label: 'นำถังลง',
-            gradientColors: const [
-              Color(0xFFF59E0B),
-              Color(0xFFFBBF24),
-            ],
+            gradientColors: AppGradients.unload,
             onPressed: () => gotoChangePage(d),
           ),
         ),
@@ -165,10 +159,7 @@ class _FactoryPageState extends State<FactoryPage> {
           child: TesGradientActionButton(
             label: 'น้ำหนัก',
             subtitle: '${Services().fnnum(d.sumwg, 2)} กก',
-            gradientColors: const [
-              AppTheme.primary700,
-              AppTheme.primary500,
-            ],
+            gradientColors: AppGradients.factory,
             onPressed: () => gotoFacoryDTLPage(d),
           ),
         ),

@@ -74,7 +74,7 @@ class _ImagesDocA5PageState extends State<ImagesDocA5Page> {
     return TesGradientActionButton(
       label: 'พิมพ์ฉบับย่อ',
       height: 48,
-      gradientColors: const [Color(0xFFF57F17), Color(0xFFFDD835)],
+      gradientColors: AppGradients.scanQr,
       onPressed: () async {
         final docno = contrl.docno;
 

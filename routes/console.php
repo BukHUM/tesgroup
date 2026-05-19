@@ -14,3 +14,7 @@ if (config('telescope.enabled')) {
         ->dailyAt('01:00')
         ->withoutOverlapping();
 }
+
+Schedule::command('audit:prune')
+    ->dailyAt('02:00')
+    ->withoutOverlapping();

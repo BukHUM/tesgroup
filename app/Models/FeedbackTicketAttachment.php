@@ -12,6 +12,7 @@ class FeedbackTicketAttachment extends Model
 
     protected $fillable = [
         'feedback_ticket_id',
+        'feedback_ticket_activity_id',
         'disk',
         'path',
         'original_name',
@@ -31,6 +32,11 @@ class FeedbackTicketAttachment extends Model
     public function ticket(): BelongsTo
     {
         return $this->belongsTo(FeedbackTicket::class, 'feedback_ticket_id');
+    }
+
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(FeedbackTicketActivity::class, 'feedback_ticket_activity_id');
     }
 
     public function isImage(): bool

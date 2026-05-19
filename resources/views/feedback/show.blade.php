@@ -3,104 +3,143 @@
 @section('title', 'คำขอ #' . $ticket->id . ' - TES Group')
 
 @section('content')
-<div class="p-6 max-w-3xl mx-auto">
-    <div class="mb-6 flex items-center justify-between">
-        <a href="{{ route('feedback.mine') }}" class="text-sm text-gray-600 hover:text-gray-900">
-            <i class="fas fa-arrow-left mr-1"></i>กลับไปคำขอของฉัน
-        </a>
-        @can('update', $ticket)
-            <a href="{{ route('feedback.admin.edit', $ticket) }}" class="text-sm text-purple-600 hover:text-purple-800">แก้ไข (แอดมิน)</a>
-        @endcan
+@php
+    $st = $ticket->status;
+    $backUrl = $isAdmin ? route('feedback.admin.index') : route('feedback.mine');
+    $backLabel = $isAdmin ? 'กลับไปจัดการคำขอ' : 'กลับไปคำขอของฉัน';
+    $headerBorder = match($st) {
+        'pending' => 'border-l-amber-400',
+        'in_progress' => 'border-l-blue-500',
+        'closed' => 'border-l-gray-400',
+        default => 'border-l-transparent',
+    };
+    $remainingAttachments = max(0, 5 - $ticket->attachments->count());
+    $lastActivity = $ticket->activities->last();
+@endphp
+<div class="p-6">
+    <div class="mb-6 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+        <div>
+            <a href="{{ $backUrl }}" class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 mb-3">
+                <i class="fas fa-arrow-left mr-2"></i>{{ $backLabel }}
+            </a>
+            <h2 class="text-2xl font-bold text-gray-900">คำขอ #{{ $ticket->id }}</h2>
+            <p class="text-lg text-gray-800 mt-1 font-medium">{{ $ticket->subject }}</p>
+        </div>
     </div>
 
     @if(session('success'))
-        <div class="mb-6 p-4 bg-green-50 border border-green-200 text-green-800 rounded-lg text-sm">
+        <div class="mb-4 p-4 bg-green-50 border border-green-200 text-green-800 rounded-lg text-sm flex items-center gap-2">
+            <i class="fas fa-check-circle text-green-600"></i>
             {{ session('success') }}
         </div>
     @endif
 
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 space-y-6">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div>
-                <p class="text-sm text-gray-500">คำขอ #{{ $ticket->id }}</p>
-                <h2 class="text-xl font-bold text-gray-900 mt-1">{{ $ticket->subject }}</h2>
-            </div>
-            <div class="flex flex-col items-end gap-1">
-                <span class="inline-flex px-3 py-1 text-sm font-medium rounded-full
-                    @if($ticket->status === 'pending') bg-amber-100 text-amber-800
-                    @elseif($ticket->status === 'in_progress') bg-blue-100 text-blue-800
-                    @else bg-gray-100 text-gray-800 @endif">
-                    {{ \App\Models\FeedbackTicket::statusLabel($ticket->status) }}
-                </span>
-                <span class="text-xs text-gray-500">{{ \App\Models\FeedbackTicket::typeLabel($ticket->type) }} · ความสำคัญ: {{ \App\Models\FeedbackTicket::priorityLabel($ticket->priority) }}</span>
-            </div>
-        </div>
-
-        <div>
-            <h3 class="text-sm font-medium text-gray-700 mb-2">รายละเอียด</h3>
-            <div class="prose prose-sm max-w-none text-gray-800 whitespace-pre-wrap">{{ $ticket->body }}</div>
-        </div>
-
-        @if($ticket->page_url)
-            <div>
-                <h3 class="text-sm font-medium text-gray-700 mb-1">หน้าที่เกี่ยวข้อง</h3>
-                <a href="{{ $ticket->page_url }}" target="_blank" rel="noopener" class="text-blue-600 hover:underline break-all text-sm">{{ $ticket->page_url }}</a>
-            </div>
-        @endif
-
-        @if($ticket->attachments->isNotEmpty())
-            <div>
-                <h3 class="text-sm font-medium text-gray-700 mb-2">ไฟล์แนบ</h3>
-                <ul class="space-y-3">
-                    @foreach($ticket->attachments as $file)
-                        <li class="flex flex-col sm:flex-row sm:items-center gap-3 p-3 bg-gray-50 rounded-lg border border-gray-100">
-                            @if($file->isImage() && $file->publicUrl())
-                                <a href="{{ route('feedback.attachments.download', $file) }}" class="shrink-0">
-                                    <img src="{{ $file->publicUrl() }}" alt="" class="h-24 w-auto max-w-[200px] object-contain rounded border border-gray-200 bg-white">
-                                </a>
-                            @endif
-                            <div class="min-w-0 flex-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                                <div>
-                                    <p class="text-sm font-medium text-gray-900 truncate">{{ $file->original_name }}</p>
-                                    <p class="text-xs text-gray-500">
-                                        @if($file->size_bytes)
-                                            {{ number_format($file->size_bytes / 1024, 1) }} KB
-                                        @endif
-                                    </p>
-                                    <a href="{{ route('feedback.attachments.download', $file) }}" class="text-sm text-blue-600 hover:text-blue-800 mt-1 inline-flex items-center">
-                                        <i class="fas fa-download mr-1"></i>ดาวน์โหลด
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <div class="xl:col-span-3 space-y-4">
+            <div id="ticket-sidebar-card" class="bg-white rounded-lg shadow-sm border border-gray-200 border-l-4 {{ $headerBorder }} p-5 space-y-4">
+                <div data-ticket-status-wrap>
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">สถานะปัจจุบัน</p>
+                    @include('feedback.partials.status-badge')
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    @if($ticket->type === 'bug')
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-red-100 text-red-800">
+                            <i class="fas fa-bug text-[10px]"></i> Bug
+                        </span>
+                    @else
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-violet-100 text-violet-800">
+                            <i class="fas fa-lightbulb text-[10px]"></i> ฟีเจอร์
+                        </span>
+                    @endif
+                    @if($ticket->priority === 'high')
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-orange-100 text-orange-800">สูง</span>
+                    @elseif($ticket->priority === 'low')
+                        <span class="inline-flex px-2 py-0.5 text-xs font-medium rounded-md bg-gray-100 text-gray-600">ต่ำ</span>
+                    @else
+                        <span class="inline-flex px-2 py-0.5 text-xs font-medium rounded-md bg-gray-100 text-gray-600">ปกติ</span>
+                    @endif
+                </div>
+                <hr class="border-gray-100">
+                <div>
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">ผู้แจ้ง</p>
+                    <div class="flex items-center gap-2">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600 text-sm font-semibold">
+                            {{ mb_substr($ticket->user?->name ?? $ticket->user?->uname ?? '?', 0, 1) }}
+                        </span>
+                        <span class="text-sm font-medium text-gray-900">{{ $ticket->user?->name ?? $ticket->user?->uname ?? '-' }}</span>
+                    </div>
+                </div>
+                <div>
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">เปิดเมื่อ</p>
+                    <p class="text-sm text-gray-900">{{ $ticket->created_at->format('d/m/Y H:i') }} น.</p>
+                </div>
+                <div id="ticket-last-activity-wrap" class="{{ $lastActivity ? '' : 'hidden' }}">
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">อัปเดตล่าสุด</p>
+                    <p id="ticket-last-activity-at" class="text-sm text-gray-900">
+                        @if($lastActivity){{ $lastActivity->created_at->format('d/m/Y H:i') }} น.@endif
+                    </p>
+                </div>
+                @if($ticket->attachments->isNotEmpty())
+                    <div>
+                        <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">ไฟล์แนบ ({{ $ticket->attachments->count() }})</p>
+                        <ul class="space-y-1.5">
+                            @foreach($ticket->attachments as $file)
+                                <li>
+                                    <a href="{{ route('feedback.attachments.download', $file) }}"
+                                       class="text-sm text-primary-600 hover:text-primary-900 truncate block"
+                                       title="{{ $file->original_name }}">
+                                        <i class="fas fa-file mr-1 text-gray-400"></i>{{ $file->original_name }}
                                     </a>
-                                </div>
-                                @can('delete', $file)
-                                    <form action="{{ route('feedback.attachments.destroy', $file) }}" method="POST" class="shrink-0"
-                                          onsubmit="return confirm('ลบไฟล์นี้จากคำขอ?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-sm text-red-600 hover:text-red-800 inline-flex items-center">
-                                            <i class="fas fa-trash-alt mr-1"></i>ลบ
-                                        </button>
-                                    </form>
-                                @endcan
-                            </div>
-                        </li>
-                    @endforeach
-                </ul>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
             </div>
-        @endif
+        </div>
 
-        @if($ticket->admin_note)
-            <div class="border-t border-gray-200 pt-4">
-                <h3 class="text-sm font-medium text-gray-700 mb-2">ข้อความจากผู้ดูแล</h3>
-                <div class="p-4 bg-blue-50 border border-blue-100 rounded-lg text-sm text-gray-800 whitespace-pre-wrap">{{ $ticket->admin_note }}</div>
+        <div class="xl:col-span-9">
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div class="px-5 py-3 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+                    <h3 class="text-sm font-semibold text-gray-900 flex items-center gap-2">
+                        <span class="flex h-7 w-7 items-center justify-center rounded-full bg-amber-100 text-amber-600">
+                            <i class="fas fa-history text-xs"></i>
+                        </span>
+                        ประวัติการสนทนา
+                    </h3>
+                    <span id="feedback-activity-count" class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">{{ $ticket->activities->count() }} รายการ</span>
+                </div>
+
+                <div id="feedback-thread" class="p-5 bg-gray-50/50">
+                    <div class="feedback-timeline">
+                        @forelse($ticket->activities as $activity)
+                            @include('feedback.partials.activity', ['activity' => $activity, 'ticket' => $ticket])
+                        @empty
+                            <p id="feedback-thread-empty" class="text-center text-gray-500 text-sm py-8">ยังไม่มีประวัติ</p>
+                        @endforelse
+                    </div>
+                </div>
+
+                <div id="reply-panel">
+                    @if($canReply)
+                        @include('feedback.partials.reply-form', compact('ticket', 'isAdmin', 'remainingAttachments'))
+                    @else
+                        <div class="border-t border-gray-200 bg-gray-50 px-5 py-4 text-sm text-gray-600 text-center">
+                            @if($ticket->isClosed())
+                                <i class="fas fa-lock mr-1 text-gray-400"></i>
+                                คำขอนี้ปิดแล้ว — ไม่สามารถส่งข้อความเพิ่มได้
+                            @else
+                                ไม่มีสิทธิ์ตอบกลับคำขอนี้
+                            @endif
+                        </div>
+                    @endif
+                </div>
             </div>
-        @endif
-
-        <div class="text-xs text-gray-400 border-t border-gray-100 pt-4">
-            ส่งเมื่อ {{ $ticket->created_at->format('d/m/Y H:i') }}
-            @if($ticket->updated_at && $ticket->updated_at->ne($ticket->created_at))
-                · อัปเดตล่าสุด {{ $ticket->updated_at->format('d/m/Y H:i') }}
-            @endif
         </div>
     </div>
 </div>
+
+@include('feedback.partials.rich-body-styles')
+@include('feedback.partials.ticket-timeline-styles')
+@include('feedback.partials.ticket-timeline-script')
 @endsection

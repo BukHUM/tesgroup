@@ -20,6 +20,39 @@
 
     @include('settings.partials.subnav')
 
+    <!-- Audit log retention -->
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
+        <div class="p-6 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gray-900">การเก็บประวัติ Audit Log</h3>
+            <p class="text-sm text-gray-600 mt-1">
+                ระบบจะลบรายการที่เก่ากว่าจำนวนวันที่กำหนดโดยอัตโนมัติ (ทุกวันเวลา 02:00 และเมื่อเปิดหน้านี้)
+                — ค่าเริ่มต้น 7 วัน เพื่อป้องกัน log บวม
+            </p>
+        </div>
+        <div class="p-6 flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-4">
+            <div class="w-full sm:w-56">
+                <label for="auditRetentionDays" class="block text-sm font-medium text-gray-700 mb-1">เก็บประวัติ</label>
+                <select id="auditRetentionDays"
+                        class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                    @foreach($auditRetentionOptions as $days)
+                        <option value="{{ $days }}" {{ (int) $auditRetentionDays === (int) $days ? 'selected' : '' }}>
+                            {{ $days }} วัน
+                        </option>
+                    @endforeach
+                </select>
+            </div>
+            <button type="button"
+                    onclick="saveAuditLogRetention()"
+                    class="px-4 py-2 text-sm rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors">
+                <i class="fas fa-save mr-1"></i>บันทึกการตั้งค่า
+            </button>
+            <p class="text-sm text-gray-500 sm:ml-auto">
+                เก็บตั้งแต่ <strong>{{ $auditRetentionCutoff->format('d/m/Y H:i') }}</strong> เป็นต้นไป
+                (ปัจจุบัน {{ $auditRetentionDays }} วัน)
+            </p>
+        </div>
+    </div>
+
     <!-- Application / Laravel logs (storage/logs) -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
         <div class="p-6 border-b border-gray-200">
@@ -328,6 +361,7 @@
                                         'optimize_clear' => 'ล้างแคช/optimize',
                                         'clear_logs' => 'ล้าง log',
                                         'audit_clear' => 'ล้างประวัติ Audit',
+                                        'audit_prune' => 'ล้าง log เก่าอัตโนมัติ',
                                         'archive_transactions' => 'จัดเก็บรายการ',
                                         'document_download' => 'ดาวน์โหลดเอกสาร',
                                         'export_data' => 'ส่งออกข้อมูลผู้ใช้',
@@ -408,6 +442,7 @@
 <script>
 const auditLogClearUrl = @json(route('settings.audit-log.clear'));
 const auditLogClearAppUrl = @json(route('settings.audit-log.clear-app-log'));
+const auditLogRetentionUrl = @json(route('settings.audit-log.retention'));
 const auditLogFilters = @json($auditLogFiltersForJs);
 
 function csrfToken() {
@@ -425,11 +460,11 @@ async function postAuditAction(url, title, text, body) {
     const result = await Swal.fire({
         title,
         text,
-        icon: 'warning',
+        icon: title === 'บันทึกการตั้งค่า' ? 'question' : 'warning',
         showCancelButton: true,
-        confirmButtonText: 'ล้าง',
+        confirmButtonText: title === 'บันทึกการตั้งค่า' ? 'บันทึก' : 'ล้าง',
         cancelButtonText: 'ยกเลิก',
-        confirmButtonColor: '#dc2626',
+        confirmButtonColor: title === 'บันทึกการตั้งค่า' ? '#2563eb' : '#dc2626',
         showLoaderOnConfirm: true,
         allowOutsideClick: () => !Swal.isLoading(),
         preConfirm: async () => {
@@ -499,6 +534,16 @@ function clearApplicationLogFile(filename) {
         'ล้างไฟล์ log',
         'ล้างเนื้อหาไฟล์ ' + filename + ' (ไฟล์ยังอยู่แต่เนื้อหาถูกลบ)',
         { log_file: filename }
+    );
+}
+
+function saveAuditLogRetention() {
+    const days = parseInt(document.getElementById('auditRetentionDays').value, 10);
+    postAuditAction(
+        auditLogRetentionUrl,
+        'บันทึกการตั้งค่า',
+        'เก็บประวัติ Audit Log ' + days + ' วัน — ระบบจะลบรายการที่เก่ากว่านี้ทันที',
+        { retention_days: days }
     );
 }
 

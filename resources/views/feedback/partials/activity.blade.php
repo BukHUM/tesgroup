@@ -1,0 +1,81 @@
+@php
+    $isStaff = $activity->isFromStaff();
+    $isSystem = $activity->isSystemEvent();
+    $cardAttachments = $activity->attachments;
+    if ($activity->type === \App\Models\FeedbackTicketActivity::TYPE_CREATED && $cardAttachments->isEmpty()) {
+        $cardAttachments = $ticket->attachments->whereNull('feedback_ticket_activity_id');
+    }
+@endphp
+
+@if($activity->type === 'status_changed')
+    @php
+        $from = $activity->meta['from'] ?? null;
+        $to = $activity->meta['to'] ?? null;
+    @endphp
+    <div class="feedback-timeline-item feedback-timeline-item--system">
+        <div class="feedback-timeline-line" aria-hidden="true"></div>
+        <div class="feedback-timeline-dot feedback-timeline-dot--amber"></div>
+        <div class="feedback-timeline-card feedback-timeline-card--status">
+            <p class="text-xs text-gray-500 mb-2">{{ $activity->created_at->format('d/m/Y H:i') }} น.</p>
+            <div class="text-sm text-gray-800 space-y-1">
+                <p>
+                    <span class="text-gray-500">สถานะ:</span>
+                    @if($from)
+                        <span class="inline-flex px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 text-xs font-medium">{{ \App\Models\FeedbackTicket::statusLabel($from) }}</span>
+                        <span class="text-gray-400 mx-1">→</span>
+                    @endif
+                    <span class="inline-flex px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-100 text-xs font-medium">{{ \App\Models\FeedbackTicket::statusLabel($to ?? '') }}</span>
+                </p>
+                <p class="text-xs text-gray-500 pt-1">
+                    โดย {{ $activity->user?->name ?? $activity->user?->uname ?? 'ระบบ' }}
+                </p>
+            </div>
+        </div>
+    </div>
+@elseif($activity->type === 'attachment_added' && $cardAttachments->isEmpty())
+    <div class="feedback-timeline-item feedback-timeline-item--system">
+        <div class="feedback-timeline-line" aria-hidden="true"></div>
+        <div class="feedback-timeline-dot feedback-timeline-dot--gray"></div>
+        <div class="feedback-timeline-card feedback-timeline-card--status text-sm text-gray-700">
+            <p class="text-xs text-gray-500 mb-1">{{ $activity->created_at->format('d/m/Y H:i') }} น.</p>
+            <p>
+                <strong>{{ $activity->user?->name ?? $activity->user?->uname ?? '-' }}</strong>
+                แนบไฟล์ <span class="font-medium">{{ $activity->meta['original_name'] ?? 'ไฟล์' }}</span>
+            </p>
+        </div>
+    </div>
+@else
+    <div class="feedback-timeline-item {{ $isStaff ? 'feedback-timeline-item--staff' : 'feedback-timeline-item--reporter' }}">
+        <div class="feedback-timeline-line" aria-hidden="true"></div>
+        <div class="feedback-timeline-dot {{ $isStaff ? 'feedback-timeline-dot--blue' : 'feedback-timeline-dot--teal' }}"></div>
+        <div class="feedback-timeline-card {{ $isStaff ? 'feedback-timeline-card--staff' : 'feedback-timeline-card--reporter' }}">
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-2 pb-2 border-b border-gray-100">
+                <div>
+                    <p class="text-sm font-semibold text-gray-900">{{ $activity->user?->name ?? $activity->user?->uname ?? '-' }}</p>
+                    @if($isStaff)
+                        <span class="inline-flex mt-1 px-2 py-0.5 text-xs font-medium rounded-md bg-primary-100 text-primary-800">ทีมงาน</span>
+                    @else
+                        <span class="inline-flex mt-1 px-2 py-0.5 text-xs font-medium rounded-md bg-teal-50 text-teal-800">ผู้แจ้ง</span>
+                    @endif
+                </div>
+                <p class="text-xs text-gray-500 whitespace-nowrap">{{ $activity->created_at->format('d/m/Y H:i') }}</p>
+            </div>
+
+            @if($activity->type === 'created')
+                <p class="text-xs font-medium text-gray-500 mb-2">
+                    <i class="fas fa-flag mr-1"></i>เปิดคำขอ · {{ \App\Models\FeedbackTicket::typeLabel($activity->meta['type'] ?? $ticket->type) }}
+                </p>
+            @endif
+
+            @if(trim((string) $activity->body) !== '')
+                @if($activity->type === 'created' || preg_match('/<[a-z][\s\S]*>/i', $activity->body))
+                    <div class="feedback-rich-body text-sm text-gray-800 leading-relaxed">{!! \App\Support\FeedbackHtml::display($activity->body) !!}</div>
+                @else
+                    <div class="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{{ $activity->body }}</div>
+                @endif
+            @endif
+
+            @include('feedback.partials.attachment-thumbnails', ['attachments' => $cardAttachments])
+        </div>
+    </div>
+@endif

@@ -112,10 +112,7 @@ class _HospitalsState extends State<Hospitals> {
         Expanded(
           child: TesGradientActionButton(
             label: 'แผนที่',
-            gradientColors: const [
-              Color(0xFF059669),
-              Color(0xFF34D399),
-            ],
+            gradientColors: AppGradients.map,
             onPressed: () {
               HospitalService().openMapsSheet(
                 context,
@@ -132,10 +129,7 @@ class _HospitalsState extends State<Hospitals> {
           child: TesGradientActionButton(
             label: 'นำถังลง',
             subtitle: '${d.tankhos}/${d.qty} ถัง',
-            gradientColors: const [
-              Color(0xFFF59E0B),
-              Color(0xFFFBBF24),
-            ],
+            gradientColors: AppGradients.unload,
             onPressed: () => gotoChangePage(d),
           ),
         ),
@@ -144,10 +138,7 @@ class _HospitalsState extends State<Hospitals> {
           child: TesGradientActionButton(
             label: 'เก็บขน',
             subtitle: '${Services().fnnum(d.sumwg, 2)} กก',
-            gradientColors: const [
-              AppTheme.primary700,
-              AppTheme.primary500,
-            ],
+            gradientColors: AppGradients.factory,
             onPressed: () => gotoEmpScanPage(d),
           ),
         ),

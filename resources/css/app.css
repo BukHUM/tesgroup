@@ -61,6 +61,42 @@
     --tes-header-h: 4rem;
     --tes-shadow-brand: 0 6px 20px rgb(66 165 245 / 0.14);
     --tes-shadow-card: 0 1px 3px rgb(33 33 33 / 0.06), 0 4px 12px rgb(66 165 245 / 0.06);
+
+    /* Scrollbar */
+    --scrollbar-brand: #7cb0da;
+    --scrollbar-track: #eef4fa;
+    --scrollbar-thumb: #7cb0da;
+    --scrollbar-thumb-hover: #5f9bcc;
+}
+
+/* Global scrollbar — TES brand blue (Firefox + WebKit) */
+html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+    border: 2px solid var(--scrollbar-track);
+    min-height: 48px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+}
+
+::-webkit-scrollbar-corner {
+    background: var(--scrollbar-track);
 }
 
 /* Custom CSS Classes for UI Standards */
@@ -650,7 +686,11 @@ html.dark {
     --dm-accent-indigo: #7c8fd1;
     --dm-accent-rose: #f496b6;
 
-    scrollbar-color: var(--dm-border-light) var(--dm-bg);
+    --scrollbar-track: var(--dm-bg);
+    --scrollbar-thumb: #7cb0da;
+    --scrollbar-thumb-hover: #5f9bcc;
+
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 html.dark body,
@@ -1239,23 +1279,28 @@ html.dark *:focus-visible {
     outline-color: var(--dm-accent-blue) !important;
 }
 
-/* --- Scrollbar (WebKit) --- */
+/* --- Scrollbar (WebKit, dark) --- */
 html.dark ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 10px;
+    height: 10px;
 }
 
 html.dark ::-webkit-scrollbar-track {
-    background: var(--dm-bg);
+    background: var(--scrollbar-track);
 }
 
 html.dark ::-webkit-scrollbar-thumb {
-    background: var(--dm-border-light);
-    border-radius: 4px;
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+    border: 2px solid var(--scrollbar-track);
 }
 
 html.dark ::-webkit-scrollbar-thumb:hover {
-    background: var(--dm-text-subtle);
+    background: var(--scrollbar-thumb-hover);
+}
+
+html.dark ::-webkit-scrollbar-corner {
+    background: var(--scrollbar-track);
 }
 
 /* --- Select option (best-effort browser override) --- */

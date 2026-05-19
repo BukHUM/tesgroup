@@ -274,6 +274,112 @@ class TesGradientActionButton extends StatelessWidget {
   }
 }
 
+/// Full-width gradient CTA (home menu / primary actions).
+class TesMenuActionButton extends StatelessWidget {
+  const TesMenuActionButton({
+    super.key,
+    required this.label,
+    required this.gradientColors,
+    required this.onPressed,
+    this.icon,
+    this.fontSize = 16,
+    this.margin,
+  });
+
+  final String label;
+  final List<Color> gradientColors;
+  final VoidCallback onPressed;
+  final IconData? icon;
+  final double fontSize;
+  final EdgeInsetsGeometry? margin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: margin ??
+          const EdgeInsets.symmetric(
+            horizontal: AppTheme.screenPaddingH,
+            vertical: AppTheme.gapSm,
+          ),
+      child: Material(
+        elevation: 1,
+        shadowColor: Colors.black.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          splashColor: Colors.white.withValues(alpha: 0.2),
+          highlightColor: Colors.white.withValues(alpha: 0.12),
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: gradientColors,
+              ),
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, color: Colors.white, size: 22),
+                      const SizedBox(width: 10),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.prompt(
+                          fontSize: fontSize,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                          height: 1.25,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// White elevated card (login form, modals).
+class TesElevatedCard extends StatelessWidget {
+  const TesElevatedCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(24),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        border: Border.all(color: AppTheme.gray300),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      padding: padding,
+      child: child,
+    );
+  }
+}
+
 /// Section label above lists or form groups (muted, Prompt).
 class TesSectionTitle extends StatelessWidget {
   const TesSectionTitle(

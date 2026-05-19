@@ -87,7 +87,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _rootNavigatorKey,
-      title: 'WTMS',
+      title: 'TES - WTMS',
       theme: AppTheme.light(),
       home: const Login(),
     );

@@ -106,10 +106,7 @@ class CheckInPrepareComponent {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               gradient: const LinearGradient(
-                colors: <Color>[
-                  Color(0xFFF57F17),
-                  Color(0xFFFDD835),
-                ],
+                colors: AppGradients.scanQr,
               ),
             ),
             child: Padding(
@@ -233,7 +230,7 @@ class CheckInPrepareComponent {
       }
     }
     return Material(
-      color: const Color(0xFFF0FDF4),
+      color: AppTheme.successContainer,
       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -267,7 +264,7 @@ class CheckInPrepareComponent {
                           textAlign: TextAlign.center,
                           style: AppTheme.prompt(
                             fontSize: 10,
-                            color: const Color(0xFF15803D),
+                            color: AppTheme.successDark,
                           ),
                         ),
                       ),
@@ -296,7 +293,7 @@ class CheckInPrepareComponent {
       item.no = i.toString();
     }
     return Material(
-      color: const Color(0xFFEFF6FF),
+      color: AppTheme.primary50,
       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -378,10 +375,7 @@ class CheckInPrepareComponent {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
               gradient: const LinearGradient(
-                colors: <Color>[
-                  Color(0xFF00B0FF),
-                  Color(0xFF80D8FF),
-                ],
+                colors: AppGradients.scanBin,
               ),
             ),
             child: Padding(

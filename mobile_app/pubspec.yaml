@@ -54,17 +54,21 @@ dev_dependencies:
   integration_test:
     sdk: flutter
 
+# Launcher icon (square) — แยกจากโลโก้ในหน้า login / ในแอป
 flutter_launcher_icons:
-  image_path: "images/app_icon_wtms.png"
+  image_path: "images/logo_-_square-removebg-preview.png"
   android: true
   ios: true
+  remove_alpha_ios: true
   adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "images/app_icon_wtms.png"
+  adaptive_icon_foreground: "images/logo_-_square-removebg-preview.png"
 
 flutter:
   uses-material-design: true
   assets:
     - images/app_icon_wtms.png
+    - images/logo-removebg-preview.png
+    - images/logo_-_square-removebg-preview.png
     - images/HEAD_TES03.jpg
     - images/qrcode-white.png
     - images/logo.png

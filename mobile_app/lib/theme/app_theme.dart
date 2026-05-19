@@ -5,19 +5,38 @@ import 'package:google_fonts/google_fonts.dart';
 class AppTheme {
   AppTheme._();
 
-  static const Color primary500 = Color(0xFF3B82F6);
-  static const Color primary600 = Color(0xFF2563EB);
-  static const Color primary700 = Color(0xFF1D4ED8);
-  /// Light blue strip (same family as [ColorScheme.primaryContainer]).
-  static const Color primaryContainer = Color(0xFFDBEAFE);
-  static const Color gray50 = Color(0xFFF9FAFB);
-  static const Color gray200 = Color(0xFFE5E7EB);
-  static const Color gray300 = Color(0xFFD1D5DB);
-  static const Color gray600 = Color(0xFF4B5563);
-  static const Color gray700 = Color(0xFF374151);
-  static const Color gray800 = Color(0xFF1F2937);
+  // —— Brand blue (TES logo / web `--brand-blue`) ——
+  static const Color primary50 = Color(0xFFF5FAFD);
+  static const Color primary100 = Color(0xFFE3F2FD);
+  static const Color primary200 = Color(0xFFBBDEFB);
+  static const Color primary400 = Color(0xFF64B5F6);
+  static const Color primary500 = Color(0xFF42A5F5);
+  static const Color primary600 = Color(0xFF42A5F5);
+  static const Color primary700 = Color(0xFF1E88E5);
+  static const Color primary800 = Color(0xFF1565C0);
+  static const Color primaryContainer = primary100;
+
+  // —— Brand green ——
+  static const Color success = Color(0xFF689F38);
+  static const Color successLight = Color(0xFF7CB342);
+  static const Color successDark = Color(0xFF558B2F);
+  static const Color successContainer = Color(0xFFF1F8E9);
+
+  static const Color warning = Color(0xFFFFA726);
+  static const Color warningDark = Color(0xFFE65100);
+  static const Color warningContainer = Color(0xFFFFF3E0);
+
+  static const Color gray50 = Color(0xFFFAFAFA);
+  static const Color gray100 = Color(0xFFF5F5F5);
+  static const Color gray200 = Color(0xFFEEEEEE);
+  static const Color gray300 = Color(0xFFE0E0E0);
+  static const Color gray400 = Color(0xFF9E9E9E);
+  static const Color gray500 = Color(0xFF757575);
+  static const Color gray600 = Color(0xFF616161);
+  static const Color gray700 = Color(0xFF424242);
+  static const Color gray800 = Color(0xFF303030);
+  static const Color gray900 = Color(0xFF212121);
   static const Color error = Color(0xFFEF4444);
-  static const Color success = Color(0xFF10B981);
 
   // —— Layout (aligned with home / CMS cards) ——
   static const double radiusSm = 8;
@@ -31,6 +50,20 @@ class AppTheme {
   static const double gapXl = 16;
   static const double topBarPaddingT = 10;
   static const double topBarPaddingB = 12;
+
+  /// Card shadow matching web `--tes-shadow-card`.
+  static List<BoxShadow> get cardShadow => [
+        BoxShadow(
+          color: const Color(0xFF212121).withValues(alpha: 0.06),
+          blurRadius: 3,
+          offset: const Offset(0, 1),
+        ),
+        BoxShadow(
+          color: primary500.withValues(alpha: 0.06),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ];
 
   /// Prompt styles for screens that do not inherit [ThemeData.textTheme] (e.g. raw [Text]).
   static TextStyle prompt({
@@ -51,9 +84,9 @@ class AppTheme {
     final colorScheme = ColorScheme.light(
       primary: primary600,
       onPrimary: Colors.white,
-      primaryContainer: Color(0xFFDBEAFE),
-      onPrimaryContainer: primary700,
-      secondary: primary500,
+      primaryContainer: primary100,
+      onPrimaryContainer: primary800,
+      secondary: primary700,
       onSecondary: Colors.white,
       surface: Colors.white,
       onSurface: gray800,
@@ -71,10 +104,10 @@ class AppTheme {
       scaffoldBackgroundColor: gray50,
     );
 
-    final prompt = GoogleFonts.promptTextTheme(base.textTheme);
+    final promptTheme = GoogleFonts.promptTextTheme(base.textTheme);
 
     return base.copyWith(
-      textTheme: prompt,
+      textTheme: promptTheme,
       appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
@@ -82,8 +115,8 @@ class AppTheme {
         shadowColor: Colors.black26,
         surfaceTintColor: Colors.transparent,
         backgroundColor: primaryContainer,
-        foregroundColor: primary700,
-        iconTheme: const IconThemeData(color: primary700, size: 22),
+        foregroundColor: primary800,
+        iconTheme: const IconThemeData(color: primary800, size: 22),
         titleTextStyle: GoogleFonts.prompt(
           fontSize: 18,
           fontWeight: FontWeight.w700,
@@ -93,7 +126,7 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(radiusMd),
           side: const BorderSide(color: gray200),
         ),
         color: Colors.white,
@@ -102,22 +135,23 @@ class AppTheme {
         filled: true,
         fillColor: Colors.white,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: gray200, width: 2),
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: const BorderSide(color: gray300, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: gray200, width: 2),
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: const BorderSide(color: gray300, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: primary500, width: 2),
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: const BorderSide(color: primary500, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: error, width: 2),
+          borderRadius: BorderRadius.circular(radiusMd),
+          borderSide: const BorderSide(color: error, width: 1.5),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -125,7 +159,7 @@ class AppTheme {
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(radiusMd),
           ),
           textStyle: GoogleFonts.prompt(
             fontSize: 16,
@@ -135,15 +169,63 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: primary600,
+          foregroundColor: primary700,
           side: const BorderSide(color: gray300, width: 1.5),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(radiusMd),
           ),
           textStyle: GoogleFonts.prompt(fontWeight: FontWeight.w500),
         ),
       ),
     );
   }
+}
+
+/// Gradient presets for home / flow action buttons (web dashboard tones).
+class AppGradients {
+  AppGradients._();
+
+  static const List<Color> hospital = [
+    AppTheme.successDark,
+    AppTheme.successLight,
+  ];
+  static const List<Color> factory = [
+    AppTheme.primary800,
+    AppTheme.primary500,
+  ];
+  static const List<Color> checkIn = [
+    AppTheme.warningDark,
+    AppTheme.warning,
+  ];
+  static const List<Color> firstWeight = [
+    AppTheme.primary800,
+    AppTheme.primary400,
+  ];
+  static const List<Color> position = [
+    AppTheme.primary700,
+    AppTheme.primary400,
+  ];
+  static const List<Color> damage = [
+    Color(0xFFC62828),
+    AppTheme.error,
+  ];
+  static const List<Color> changeRequest = [
+    Color(0xFF6D4C41),
+    AppTheme.warning,
+  ];
+  static const List<Color> map = [
+    AppTheme.successDark,
+    AppTheme.success,
+  ];
+  static const List<Color> unload = AppGradients.checkIn;
+  static const List<Color> scanBin = [
+    AppTheme.primary700,
+    AppTheme.primary400,
+  ];
+  static const List<Color> scanQr = AppGradients.checkIn;
+  static const List<Color> neutral = [
+    AppTheme.gray700,
+    AppTheme.gray500,
+  ];
 }

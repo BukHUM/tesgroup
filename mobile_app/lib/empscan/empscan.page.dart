@@ -145,7 +145,7 @@ class _EmpScanState extends State<EmpScan> {
         height: 56,
         label:
             'เก็บขน ${Services().fnnum(resultTransectionEMP.counttank,0)} ถัง / นน. ${Services().fnnum(resultTransectionEMP.sumwg,2)} กก.',
-        gradientColors: const [Color(0xFF059669), AppTheme.success],
+        gradientColors: AppGradients.hospital,
         onPressed: () => gotoHospTransectionPage(),
       ),
     );
@@ -217,7 +217,7 @@ class _EmpScanState extends State<EmpScan> {
                       width: 0.0,
                       child: IconButton(
                         padding: EdgeInsets.all(0.0),
-                        icon: Icon(Icons.delete_forever,color: Colors.red,size: 30,),
+                        icon: const Icon(Icons.delete_forever,color: AppTheme.error,size: 30,),
                         onPressed: () {showDialogDelete(data);},
                       ),
                     )

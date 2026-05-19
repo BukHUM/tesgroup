@@ -3,63 +3,192 @@
 @section('title', 'จัดการคำขอ (แอดมิน) - TES Group')
 
 @section('content')
+@php
+    $currentStatus = request('status');
+    $totalAll = $statusCounts->sum();
+    $countPending = $statusCounts[\App\Models\FeedbackTicket::STATUS_PENDING] ?? 0;
+    $countInProgress = $statusCounts[\App\Models\FeedbackTicket::STATUS_IN_PROGRESS] ?? 0;
+    $countClosed = $statusCounts[\App\Models\FeedbackTicket::STATUS_CLOSED] ?? 0;
+@endphp
 <div class="p-6">
-    <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <h2 class="text-2xl font-bold text-gray-900 mb-2">จัดการคำขอ</h2>
-            <p class="text-gray-600">Bug / ขอฟีเจอร์ จากผู้ใช้ทั้งหมด</p>
-        </div>
-        <form method="get" class="flex items-center gap-2">
-            <select name="status" class="border border-gray-300 rounded-lg px-3 py-2 text-sm" onchange="this.form.submit()">
-                <option value="">ทุกสถานะ</option>
-                <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>รอดำเนินการ</option>
-                <option value="in_progress" {{ request('status') === 'in_progress' ? 'selected' : '' }}>กำลังดำเนินการ</option>
-                <option value="closed" {{ request('status') === 'closed' ? 'selected' : '' }}>ปิดแล้ว</option>
-            </select>
-        </form>
+    <div class="mb-8">
+        <h2 class="text-2xl font-bold text-gray-900 mb-2">จัดการคำขอ</h2>
+        <p class="text-gray-600">Bug / ขอฟีเจอร์ จากผู้ใช้ทั้งหมด — คลิกการ์ดด้านล่างเพื่อกรองตามสถานะ</p>
     </div>
 
     @if(session('success'))
-        <div class="mb-4 p-4 bg-green-50 border border-green-200 text-green-800 rounded-lg text-sm">{{ session('success') }}</div>
+        <div class="mb-4 p-4 bg-green-50 border border-green-200 text-green-800 rounded-lg text-sm flex items-center gap-2">
+            <i class="fas fa-check-circle text-green-600"></i>
+            {{ session('success') }}
+        </div>
     @endif
 
+    {{-- สรุปสถานะ (กรองได้) --}}
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+        <a href="{{ route('feedback.admin.index') }}"
+           class="rounded-xl border p-4 transition-all hover:shadow-md {{ $currentStatus === null || $currentStatus === '' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'border-gray-200 bg-white hover:border-gray-300' }}">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-medium text-gray-600">ทั้งหมด</span>
+                <i class="fas fa-inbox text-gray-400"></i>
+            </div>
+            <p class="mt-2 text-2xl font-bold text-gray-900">{{ $totalAll }}</p>
+        </a>
+        <a href="{{ route('feedback.admin.index', ['status' => 'pending']) }}"
+           class="rounded-xl border p-4 transition-all hover:shadow-md {{ $currentStatus === 'pending' ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-200' : 'border-gray-200 bg-white hover:border-amber-200' }}">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-medium text-amber-800">รอดำเนินการ</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            </div>
+            <p class="mt-2 text-2xl font-bold text-amber-900">{{ $countPending }}</p>
+        </a>
+        <a href="{{ route('feedback.admin.index', ['status' => 'in_progress']) }}"
+           class="rounded-xl border p-4 transition-all hover:shadow-md {{ $currentStatus === 'in_progress' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'border-gray-200 bg-white hover:border-blue-200' }}">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-medium text-blue-800">กำลังดำเนินการ</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+            </div>
+            <p class="mt-2 text-2xl font-bold text-blue-900">{{ $countInProgress }}</p>
+        </a>
+        <a href="{{ route('feedback.admin.index', ['status' => 'closed']) }}"
+           class="rounded-xl border p-4 transition-all hover:shadow-md {{ $currentStatus === 'closed' ? 'border-gray-500 bg-gray-100 ring-2 ring-gray-300' : 'border-gray-200 bg-white hover:border-gray-300' }}">
+            <div class="flex items-center justify-between">
+                <span class="text-sm font-medium text-gray-700">ปิดแล้ว</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
+            </div>
+            <p class="mt-2 text-2xl font-bold text-gray-800">{{ $countClosed }}</p>
+        </a>
+    </div>
+
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+        <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-sm font-semibold text-gray-900">รายการคำขอ</h3>
+                @if($currentStatus)
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full
+                        @if($currentStatus === 'pending') bg-amber-100 text-amber-800
+                        @elseif($currentStatus === 'in_progress') bg-blue-100 text-blue-800
+                        @else bg-gray-200 text-gray-800 @endif">
+                        {{ \App\Models\FeedbackTicket::statusLabel($currentStatus) }}
+                    </span>
+                    <a href="{{ route('feedback.admin.index') }}" class="text-xs text-gray-500 hover:text-gray-800 inline-flex items-center gap-1">
+                        <i class="fas fa-times"></i> ล้างตัวกรอง
+                    </a>
+                @endif
+            </div>
+            <form method="get" class="flex items-center gap-2">
+                <label for="status-filter" class="text-xs text-gray-500 whitespace-nowrap">กรองสถานะ:</label>
+                <select id="status-filter" name="status" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white" onchange="this.form.submit()">
+                    <option value="" {{ !$currentStatus ? 'selected' : '' }}>ทุกสถานะ</option>
+                    <option value="pending" {{ $currentStatus === 'pending' ? 'selected' : '' }}>รอดำเนินการ</option>
+                    <option value="in_progress" {{ $currentStatus === 'in_progress' ? 'selected' : '' }}>กำลังดำเนินการ</option>
+                    <option value="closed" {{ $currentStatus === 'closed' ? 'selected' : '' }}>ปิดแล้ว</option>
+                </select>
+            </form>
+        </div>
+
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">#</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ผู้แจ้ง</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">ประเภท</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">หัวข้อ</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">สถานะ</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">วันที่</th>
-                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase"></th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-14">#</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">คำขอ</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">ผู้แจ้ง</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">วันที่</th>
+                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-28"></th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-200">
+                <tbody class="divide-y divide-gray-100">
                     @forelse($tickets as $t)
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-4 py-3 text-sm">{{ $t->id }}</td>
-                            <td class="px-4 py-3 text-sm text-gray-900">{{ $t->user?->name ?? $t->user?->uname ?? '-' }}</td>
-                            <td class="px-4 py-3 text-sm">{{ \App\Models\FeedbackTicket::typeLabel($t->type) }}</td>
-                            <td class="px-4 py-3 text-sm max-w-xs truncate">{{ $t->subject }}</td>
-                            <td class="px-4 py-3 text-sm">{{ \App\Models\FeedbackTicket::statusLabel($t->status) }}</td>
-                            <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{{ $t->created_at->format('d/m/Y H:i') }}</td>
-                            <td class="px-4 py-3 text-right text-sm space-x-2">
+                        @php
+                            $st = $t->status;
+                            $rowBorder = match($st) {
+                                'pending' => 'border-l-4 border-l-amber-400',
+                                'in_progress' => 'border-l-4 border-l-blue-500',
+                                'closed' => 'border-l-4 border-l-gray-300',
+                                default => 'border-l-4 border-l-transparent',
+                            };
+                            $rowBg = $st === 'closed' ? 'bg-gray-50/60' : 'bg-white';
+                        @endphp
+                        <tr class="{{ $rowBorder }} {{ $rowBg }} hover:bg-gray-50 transition-colors">
+                            <td class="px-4 py-4 text-sm font-mono text-gray-500 align-top">
+                                #{{ $t->id }}
+                            </td>
+                            <td class="px-4 py-4 align-top min-w-[200px]">
+                                <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                                    @if($t->type === 'bug')
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-red-100 text-red-800">
+                                            <i class="fas fa-bug text-[10px]"></i> Bug
+                                        </span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-violet-100 text-violet-800">
+                                            <i class="fas fa-lightbulb text-[10px]"></i> ฟีเจอร์
+                                        </span>
+                                    @endif
+                                    @if($t->priority === 'high')
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-orange-100 text-orange-800">
+                                            <i class="fas fa-exclamation text-[10px]"></i> สูง
+                                        </span>
+                                    @elseif($t->priority === 'low')
+                                        <span class="inline-flex px-2 py-0.5 text-xs font-medium rounded-md bg-gray-100 text-gray-600">ต่ำ</span>
+                                    @endif
+                                </div>
+                                <p class="text-sm font-medium leading-snug {{ $st === 'closed' ? 'text-gray-600' : 'text-gray-900' }}">
+                                    {{ $t->subject }}
+                                </p>
+                                <p class="mt-1 text-xs text-gray-500 md:hidden">
+                                    {{ $t->user?->name ?? $t->user?->uname ?? '-' }}
+                                </p>
+                            </td>
+                            <td class="px-4 py-4 text-sm text-gray-900 align-top hidden md:table-cell">
+                                <div class="flex items-center gap-2">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600 text-xs font-semibold">
+                                        {{ mb_substr($t->user?->name ?? $t->user?->uname ?? '?', 0, 1) }}
+                                    </span>
+                                    <span class="truncate max-w-[140px]">{{ $t->user?->name ?? $t->user?->uname ?? '-' }}</span>
+                                </div>
+                            </td>
+                            <td class="px-4 py-4 align-top whitespace-nowrap">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full
+                                    @if($st === 'pending') bg-amber-100 text-amber-900 ring-1 ring-amber-200
+                                    @elseif($st === 'in_progress') bg-blue-100 text-blue-900 ring-1 ring-blue-200
+                                    @else bg-gray-200 text-gray-700 ring-1 ring-gray-300 @endif">
+                                    @if($st === 'pending')
+                                        <i class="fas fa-clock text-[10px]"></i>
+                                    @elseif($st === 'in_progress')
+                                        <i class="fas fa-spinner text-[10px]"></i>
+                                    @else
+                                        <i class="fas fa-check text-[10px]"></i>
+                                    @endif
+                                    {{ \App\Models\FeedbackTicket::statusLabel($st) }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-4 text-sm text-gray-500 align-top hidden lg:table-cell whitespace-nowrap">
+                                <div>{{ $t->created_at->format('d/m/Y') }}</div>
+                                <div class="text-xs text-gray-400">{{ $t->created_at->format('H:i') }} น.</div>
+                            </td>
+                            <td class="px-4 py-4 text-right text-sm align-top whitespace-nowrap space-x-2">
                                 <a href="{{ route('feedback.show', $t) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('feedback.admin.edit', $t) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                <a href="{{ route('feedback.show', $t) }}#reply" class="text-success-600 hover:text-success-900">ตอบกลับ</a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-12 text-center text-gray-500">ไม่มีข้อมูล</td>
+                            <td colspan="6" class="px-4 py-16 text-center">
+                                <i class="fas fa-inbox text-4xl text-gray-300 mb-3"></i>
+                                <p class="text-gray-500 font-medium">ไม่มีคำขอ{{ $currentStatus ? 'ในสถานะนี้' : '' }}</p>
+                                @if($currentStatus)
+                                    <a href="{{ route('feedback.admin.index') }}" class="mt-3 inline-block text-sm text-blue-600 hover:text-blue-800">ดูทั้งหมด</a>
+                                @endif
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-        <div class="px-4 py-3 border-t border-gray-200">{{ $tickets->links() }}</div>
+        @if($tickets->hasPages())
+            <div class="px-4 py-3 border-t border-gray-200 bg-gray-50">{{ $tickets->links() }}</div>
+        @endif
     </div>
 </div>
 @endsection

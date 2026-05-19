@@ -67,6 +67,21 @@ class FeedbackTicket extends Model
         return $this->hasMany(FeedbackTicketAttachment::class, 'feedback_ticket_id');
     }
 
+    public function activities(): HasMany
+    {
+        return $this->hasMany(FeedbackTicketActivity::class, 'feedback_ticket_id');
+    }
+
+    public function isOwnedBy(User $user): bool
+    {
+        return (int) $this->user_id === (int) $user->id;
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->status === self::STATUS_CLOSED;
+    }
+
     public static function statusLabel(string $status): string
     {
         return match ($status) {

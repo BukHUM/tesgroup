@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\FeedbackTicket;
+use App\Models\FeedbackTicketActivity;
+use App\Models\FeedbackTicketAttachment;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+class FeedbackTicketActivityService
+{
+    public function logCreated(FeedbackTicket $ticket): FeedbackTicketActivity
+    {
+        return $ticket->activities()->create([
+            'user_id' => $ticket->user_id,
+            'type' => FeedbackTicketActivity::TYPE_CREATED,
+            'body' => $ticket->body,
+            'meta' => [
+                'type' => $ticket->type,
+                'priority' => $ticket->priority,
+                'subject' => $ticket->subject,
+            ],
+            'created_at' => $ticket->created_at,
+            'updated_at' => $ticket->created_at,
+        ]);
+    }
+
+    public function logComment(FeedbackTicket $ticket, User $user, string $body): FeedbackTicketActivity
+    {
+        return $ticket->activities()->create([
+            'user_id' => $user->id,
+            'type' => FeedbackTicketActivity::TYPE_COMMENT,
+            'body' => $body,
+        ]);
+    }
+
+    public function logStatusChange(
+        FeedbackTicket $ticket,
+        User $user,
+        string $from,
+        string $to
+    ): FeedbackTicketActivity {
+        return $ticket->activities()->create([
+            'user_id' => $user->id,
+            'type' => FeedbackTicketActivity::TYPE_STATUS_CHANGED,
+            'meta' => [
+                'from' => $from,
+                'to' => $to,
+            ],
+        ]);
+    }
+
+    public function logAttachmentAdded(
+        FeedbackTicket $ticket,
+        User $user,
+        FeedbackTicketAttachment $attachment
+    ): FeedbackTicketActivity {
+        return $ticket->activities()->create([
+            'user_id' => $user->id,
+            'type' => FeedbackTicketActivity::TYPE_ATTACHMENT_ADDED,
+            'meta' => [
+                'attachment_id' => $attachment->id,
+                'original_name' => $attachment->original_name,
+            ],
+        ]);
+    }
+
+    /**
+     * สร้าง timeline จากข้อมูลเดิม (ครั้งเดียวต่อ ticket)
+     */
+    public function backfillLegacyTimeline(FeedbackTicket $ticket): void
+    {
+        if ($ticket->activities()->exists()) {
+            return;
+        }
+
+        DB::transaction(function () use ($ticket) {
+            $this->logCreated($ticket);
+
+            foreach ($ticket->attachments as $attachment) {
+                $ticket->activities()->create([
+                    'user_id' => $ticket->user_id,
+                    'type' => FeedbackTicketActivity::TYPE_ATTACHMENT_ADDED,
+                    'meta' => [
+                        'attachment_id' => $attachment->id,
+                        'original_name' => $attachment->original_name,
+                    ],
+                    'created_at' => $attachment->created_at ?? $ticket->created_at,
+                    'updated_at' => $attachment->created_at ?? $ticket->created_at,
+                ]);
+            }
+
+            if ($ticket->admin_note) {
+                $ticket->activities()->create([
+                    'user_id' => $ticket->updated_by,
+                    'type' => FeedbackTicketActivity::TYPE_COMMENT,
+                    'body' => $ticket->admin_note,
+                    'created_at' => $ticket->updated_at,
+                    'updated_at' => $ticket->updated_at,
+                ]);
+            }
+
+            if ($ticket->status !== FeedbackTicket::STATUS_PENDING
+                && $ticket->updated_at
+                && $ticket->updated_at->ne($ticket->created_at)) {
+                $ticket->activities()->create([
+                    'user_id' => $ticket->updated_by,
+                    'type' => FeedbackTicketActivity::TYPE_STATUS_CHANGED,
+                    'meta' => [
+                        'from' => FeedbackTicket::STATUS_PENDING,
+                        'to' => $ticket->status,
+                    ],
+                    'created_at' => $ticket->updated_at,
+                    'updated_at' => $ticket->updated_at,
+                ]);
+            }
+        });
+    }
+}

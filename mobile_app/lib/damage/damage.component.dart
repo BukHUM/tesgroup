@@ -164,7 +164,7 @@ class DamageComponents {
   Widget iconCamera(contrl, context, data, setState) {
     return IconButton(
       padding: EdgeInsets.zero,
-      icon: const Icon(Icons.photo_camera, color: Colors.orange, size: 22),
+      icon: const Icon(Icons.photo_camera, color: AppTheme.warning, size: 22),
       onPressed: () {
         contrl.gotoCaptureBinPage(context, data, setState);
       },
@@ -175,11 +175,7 @@ class DamageComponents {
     return TesGradientActionButton(
       label: 'สแกนคิวอาร์โค้ด',
       height: 56,
-      gradientColors: const [
-        Color(0xFFCA0000),
-        Color(0xFFFF0000),
-        Color(0xFFFF5555),
-      ],
+      gradientColors: AppGradients.damage,
       onPressed: () {
         contrl.scanQr(context, setState);
       },

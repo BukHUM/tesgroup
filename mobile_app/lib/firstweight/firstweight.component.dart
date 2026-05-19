@@ -6,18 +6,9 @@ import 'hospitals/firstweight.hospital.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 
 class FirstWeightComponent {
-  static const List<Color> _gradHospital = [
-    Color(0xFF059669),
-    Color(0xFF34D399),
-  ];
-  static const List<Color> _gradOnSite = [
-    AppTheme.primary700,
-    AppTheme.primary500,
-  ];
-  static const List<Color> _gradScan = [
-    Color(0xFF5B21B6),
-    Color(0xFF7C3AED),
-  ];
+  static const List<Color> _gradHospital = AppGradients.hospital;
+  static const List<Color> _gradOnSite = AppGradients.factory;
+  static const List<Color> _gradScan = AppGradients.firstWeight;
 
   /// Primary actions — same visual language as home menu tiles.
   Widget _gradientActionButton({

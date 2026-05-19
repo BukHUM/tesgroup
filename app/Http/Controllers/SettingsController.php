@@ -11,8 +11,10 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
+use App\Services\AuditLogRetentionService;
 use App\Services\BackupService;
 use App\Services\TransactionArchiveService;
+use Illuminate\Validation\Rule;
 use App\Models\AuditLog;
 use Illuminate\Support\Str;
 use Laravel\Telescope\Contracts\ClearableRepository;
@@ -516,8 +518,14 @@ class SettingsController extends Controller
     /**
      * Display audit log page.
      */
-    public function auditLog(Request $request)
+    public function auditLog(Request $request, AuditLogRetentionService $retention)
     {
+        $retention->pruneIfDue();
+
+        $auditRetentionDays = $retention->currentDays();
+        $auditRetentionOptions = $retention->allowedDays();
+        $auditRetentionCutoff = $retention->cutoffDate();
+
         $auditLogs = $this->buildAuditLogQuery($request)
             ->orderBy('created_at', 'desc')
             ->paginate(20);
@@ -550,8 +558,57 @@ class SettingsController extends Controller
             'applicationLogContent',
             'applicationLogError',
             'applicationLogTruncated',
-            'applicationLogSelected'
+            'applicationLogSelected',
+            'auditRetentionDays',
+            'auditRetentionOptions',
+            'auditRetentionCutoff',
         ));
+    }
+
+    /**
+     * ตั้งค่าจำนวนวันเก็บ Audit Log
+     */
+    public function updateAuditLogRetention(Request $request, AuditLogRetentionService $retention)
+    {
+        $validated = $request->validate([
+            'retention_days' => ['required', 'integer', Rule::in($retention->allowedDays())],
+        ], [
+            'retention_days.required' => 'กรุณาเลือกจำนวนวัน',
+            'retention_days.in' => 'จำนวนวันไม่ถูกต้อง',
+        ]);
+
+        try {
+            $oldDays = $retention->currentDays();
+            $newDays = (int) $validated['retention_days'];
+            $retention->setDays($newDays);
+            $deleted = $retention->pruneExpired($newDays);
+
+            AuditLog::logActivity(
+                'settings_update',
+                'ตั้งค่าเก็บ Audit Log '.$newDays.' วัน (เดิม '.$oldDays.' วัน)',
+                [
+                    'setting' => 'audit_log_retention_days',
+                    'retention_days' => $newDays,
+                    'old_retention_days' => $oldDays,
+                    'pruned' => $deleted,
+                ]
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'บันทึกการตั้งค่าเรียบร้อย (เก็บ '.$newDays.' วัน)'.
+                    ($deleted > 0 ? ' — ลบรายการเก่า '.number_format($deleted).' รายการ' : ''),
+                'retention_days' => $newDays,
+                'deleted' => $deleted,
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+            ], 500);
+        }
     }
 
     /**

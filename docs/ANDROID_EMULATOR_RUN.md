@@ -96,13 +96,92 @@ flutter run -d android --dart-define=API_BASE_URL=http://10.0.2.2:8080/tesgroup/
 
 รายละเอียดเพิ่มใน `lib/config/api_config.dart` และ `README.md` ของโฟลเดอร์ `mobile_app`
 
-## 8. คำสั่งเสริม
+## 8. Emulator ค้าง / ไม่ตอบสนอง — รีบูตยังไง
+
+ลองตามลำดับจากเบาไปหนัก (ไม่ต้องรีสตาร์ท PC)
+
+### วิธีที่ 1: Reboot ผ่าน ADB (เร็วที่สุด)
+
+เปิด PowerShell แล้วรัน (ใช้ได้เมื่อ `flutter devices` ยังเห็น emulator)
+
+**ถ้า `adb` ไม่อยู่ใน PATH** (ขึ้น `adb is not recognized`) ใช้ path เต็มแทน:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb devices
+& $adb reboot
+```
+
+หรือเพิ่ม `platform-tools` ใน PATH **เฉพาะเซสชัน PowerShell นี้**:
+
+```powershell
+$env:Path += ";$env:LOCALAPPDATA\Android\Sdk\platform-tools"
+adb devices
+adb reboot
+```
+
+ถ้า `adb` ใช้ได้แล้ว:
+
+```powershell
+adb devices
+adb reboot
+```
+
+ถ้ามีหลายเครื่อง ให้ระบุ serial จาก `adb devices` (เช่น `emulator-5554`):
+
+```powershell
+adb -s emulator-5554 reboot
+```
+
+รอ 1–2 นาที แล้วรัน `flutter devices` อีกครั้ง
+
+### วิธีที่ 2: ปิด emulator แล้วเปิดใหม่
+
+```powershell
+# ถ้า adb ไม่อยู่ใน PATH:
+& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" emu kill
+# หรือหลังเพิ่ม PATH แล้ว:
+adb emu kill
+```
+
+หรือปิดหน้าต่าง emulator แล้วเปิดใหม่:
+
+```powershell
+flutter emulators --launch Medium_Phone_API_36.1
+```
+
+(เปลี่ยน `Medium_Phone_API_36.1` เป็น Id จาก `flutter emulators`)
+
+### วิธีที่ 3: Cold Boot (เมื่อ reboot แล้วยังค้าง)
+
+ใน **Android Studio → Device Manager** → คลิกเมนู ⋮ ที่ AVD → **Cold Boot Now**
+
+หรือปิด emulator ก่อน แล้วใน Device Manager เลือก **Wipe Data** เฉพาะกรณีข้อมูลในเครื่องจำลองเสียหนัก (จะลบแอป/ข้อมูลใน emulator)
+
+### วิธีที่ 4: บังคับปิด process (ค้างจน UI ไม่ขยับ)
+
+1. ปิด `flutter run` ในเทอร์มินัล (กด `q` หรือ `Ctrl+C`)
+2. เปิด **Task Manager** → จบงานชื่อประมาณ `qemu-system-x86_64.exe` หรือ `Android Emulator`
+3. เปิด emulator ใหม่ด้วย `flutter emulators --launch ...`
+
+### หลังรีบูต — รันแอปใหม่
+
+```powershell
+cd c:\xampp\htdocs\tesgroup\mobile_app
+flutter devices
+flutter run -d android --dart-define=API_BASE_URL=http://10.0.2.2/tesgroup/public/
+```
+
+ถ้า `flutter run` ค้างที่ "Waiting for connection" ให้กด `R` (hot restart) หรือ `Ctrl+C` แล้วรันคำสั่งใหม่หลัง emulator boot เสร็จ
+
+## 9. คำสั่งเสริม
 
 | คำสั่ง | ใช้เมื่อ |
 |--------|----------|
 | `flutter doctor -v` | ตรวจ Android SDK, license, ปัญหา toolchain |
 | `flutter clean` แล้ว `flutter pub get` | build แปลก / error ซ้ำหลังแก้ native/plugin |
 | `flutter run --release` | ทดสอบโหมด release (ช้ากว่า debug) |
+| `adb reboot` / `adb emu kill` | emulator ค้าง / ไม่ตอบสนอง |
 
 ## อ้างอิง
 

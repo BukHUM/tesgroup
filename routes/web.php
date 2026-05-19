@@ -192,10 +192,12 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/mine', [FeedbackController::class, 'mine'])->name('mine');
             Route::get('/create', [FeedbackController::class, 'create'])->name('create');
             Route::post('/', [FeedbackController::class, 'store'])->name('store');
-            Route::get('/attachments/{attachment}/download', [FeedbackController::class, 'downloadAttachment'])->name('attachments.download');
-            Route::delete('/attachments/{attachment}', [FeedbackController::class, 'destroyAttachment'])->name('attachments.destroy');
-            Route::get('/{ticket}', [FeedbackController::class, 'show'])->name('show');
         });
+        // ดู/ตอบกลับ — ตรวจสิทธิ์ด้วย Policy (ผู้แจ้งหรือแอดมิน)
+        Route::get('/attachments/{attachment}/download', [FeedbackController::class, 'downloadAttachment'])->name('attachments.download');
+        Route::delete('/attachments/{attachment}', [FeedbackController::class, 'destroyAttachment'])->name('attachments.destroy');
+        Route::post('/{ticket}/reply', [FeedbackController::class, 'reply'])->name('reply');
+        Route::get('/{ticket}', [FeedbackController::class, 'show'])->name('show');
     });
 
     Route::middleware(['web.permission:settings'])->group(function () {
@@ -226,6 +228,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/settings/audit-log', [SettingsController::class, 'auditLog'])->name('settings.audit-log');
         Route::post('/settings/audit-log/clear', [SettingsController::class, 'clearAuditLogs'])->name('settings.audit-log.clear');
         Route::post('/settings/audit-log/clear-app-log', [SettingsController::class, 'clearApplicationLogFile'])->name('settings.audit-log.clear-app-log');
+        Route::post('/settings/audit-log/retention', [SettingsController::class, 'updateAuditLogRetention'])->name('settings.audit-log.retention');
         Route::get('/settings/system-info', [SettingsController::class, 'systemInfo'])->name('settings.system-info');
         Route::get('/settings/scripts', [SettingsScriptController::class, 'index'])->name('settings.scripts.index');
         Route::get('/settings/scripts/{slug}', [SettingsScriptController::class, 'show'])->name('settings.scripts.show');

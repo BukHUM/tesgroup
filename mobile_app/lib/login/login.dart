@@ -8,6 +8,7 @@ import 'package:flutterapp/manual/manual.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -267,20 +268,20 @@ class _LoginState extends State<Login> {
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppTheme.gray200, width: 1),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        borderSide: const BorderSide(color: AppTheme.gray300, width: 1),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppTheme.gray200, width: 1),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        borderSide: const BorderSide(color: AppTheme.gray300, width: 1),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         borderSide: const BorderSide(color: AppTheme.primary500, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppTheme.error, width: 1),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        borderSide: const BorderSide(color: AppTheme.error, width: 1.5),
       ),
     );
   }
@@ -294,13 +295,13 @@ class _LoginState extends State<Login> {
         elevation: 0,
         padding: const EdgeInsets.symmetric(vertical: 16),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const FaIcon(FontAwesomeIcons.rocket, size: 18),
+          const FaIcon(FontAwesomeIcons.rightToBracket, size: 18),
           const SizedBox(width: 10),
           Text(
             'เข้าสู่ระบบ',
@@ -317,57 +318,47 @@ class _LoginState extends State<Login> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.gray50,
+      backgroundColor: AppTheme.primary50,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 64, // Account for padding
+                  minHeight: constraints.maxHeight - 48,
                 ),
                 child: IntrinsicHeight(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 20),
-                      Center(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: Image.asset(
-                            'images/app_icon_wtms.png',
-                            width: 100,
-                            height: 100,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        'ระบบขนส่งมูลฝอยติดเชื้อ',
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        style: GoogleFonts.prompt(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.primary700,
-                          height: 1.25,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Waste Transport Management System (WTMS)',
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.prompt(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          color: AppTheme.gray600,
-                          height: 1.35,
-                        ),
-                      ),
-                      const SizedBox(height: 48),
-                      Form(
+                      const SizedBox(height: 12),
+                      TesElevatedCard(
+                        padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Center(
+                              child: Image.asset(
+                                'images/logo-removebg-preview.png',
+                                width: 260,
+                                height: 72,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            Text(
+                              'Waste Transportation Management System',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.prompt(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppTheme.gray600,
+                                height: 1.35,
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                            Form(
                         key: _formKey,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -466,7 +457,10 @@ class _LoginState extends State<Login> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 24),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
                       OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppTheme.gray700,
@@ -474,7 +468,8 @@ class _LoginState extends State<Login> {
                           backgroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusMd),
                           ),
                         ),
                         onPressed: () {

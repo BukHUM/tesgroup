@@ -104,8 +104,8 @@ class PrintReceipt extends StatelessWidget {
                 label: 'แชร์รูปใบเสร็จ (PNG)',
                 height: 48,
                 gradientColors: const [
-                  Color(0xFF059669),
-                  Color(0xFF34D399),
+                  AppTheme.successDark,
+                  AppTheme.successLight,
                 ],
                 onPressed: () async {
                   final name = docno.isEmpty
