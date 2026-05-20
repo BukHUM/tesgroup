@@ -651,6 +651,22 @@
                             iconClass = 'fas fa-exclamation-triangle';
                             iconColor = 'text-red-500';
                             break;
+                        case 'feedback_ticket_created':
+                            iconClass = 'fas fa-inbox';
+                            iconColor = 'text-violet-500';
+                            break;
+                        case 'feedback_ticket_status':
+                            iconClass = 'fas fa-flag';
+                            iconColor = 'text-amber-500';
+                            break;
+                        case 'feedback_ticket_reply_staff':
+                            iconClass = 'fas fa-headset';
+                            iconColor = 'text-blue-500';
+                            break;
+                        case 'feedback_ticket_reply_reporter':
+                            iconClass = 'fas fa-comment-dots';
+                            iconColor = 'text-teal-500';
+                            break;
                         default:
                             iconClass = 'fas fa-bell';
                             iconColor = 'text-blue-500';
@@ -697,13 +713,16 @@
                 });
                 
                 if (response.ok) {
-                    // Update local data
                     const notification = notifications.find(n => n.id === notificationId);
                     if (notification && !notification.is_read) {
                         notification.is_read = true;
                         notification.read_at = new Date().toISOString();
                         unreadCount--;
                         updateNotificationUI();
+                    }
+                    const targetUrl = notification?.data?.url;
+                    if (targetUrl) {
+                        window.location.href = targetUrl;
                     }
                 }
             } catch (error) {

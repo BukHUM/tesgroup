@@ -6,6 +6,7 @@ use App\Models\FeedbackTicket;
 use App\Models\FeedbackTicketActivity;
 use App\Models\FeedbackTicketAttachment;
 use App\Services\FeedbackAttachmentProcessor;
+use App\Services\FeedbackNotificationService;
 use App\Services\FeedbackTicketActivityService;
 use App\Support\FeedbackHtml;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -24,7 +25,8 @@ class FeedbackController extends Controller
 
     public function __construct(
         protected FeedbackTicketActivityService $activityService,
-        protected FeedbackAttachmentProcessor $attachmentProcessor
+        protected FeedbackAttachmentProcessor $attachmentProcessor,
+        protected FeedbackNotificationService $notificationService
     ) {}
 
     public function create()
@@ -61,10 +63,11 @@ class FeedbackController extends Controller
         }
 
         $ticket = null;
+        $actor = $request->user();
 
-        DB::transaction(function () use ($request, $validated, $body, &$ticket) {
+        DB::transaction(function () use ($request, $validated, $body, $actor, &$ticket) {
             $ticket = FeedbackTicket::create([
-                'user_id' => $request->user()->id,
+                'user_id' => $actor->id,
                 'type' => $validated['type'],
                 'subject' => $validated['subject'],
                 'body' => $body,
@@ -73,8 +76,10 @@ class FeedbackController extends Controller
             ]);
 
             $createdActivity = $this->activityService->logCreated($ticket);
-            $this->persistUploadedFiles($ticket, $request->file('attachments', []), $request->user(), $createdActivity);
+            $this->persistUploadedFiles($ticket, $request->file('attachments', []), $actor, $createdActivity);
         });
+
+        $this->notificationService->ticketCreated($ticket, $actor);
 
         return redirect()
             ->route('feedback.show', $ticket)
@@ -165,9 +170,11 @@ class FeedbackController extends Controller
         }
 
         $activityIdsBefore = $ticket->activities()->pluck('id');
+        $user = $request->user();
+        $statusFrom = $ticket->status;
+        $statusChanged = false;
 
-        DB::transaction(function () use ($request, $ticket, $message, $newStatus, $hasFiles) {
-            $user = $request->user();
+        DB::transaction(function () use ($request, $ticket, $message, $newStatus, $hasFiles, $user, $statusFrom, &$statusChanged) {
             $commentActivity = null;
 
             if ($newStatus && $newStatus !== $ticket->status) {
@@ -177,6 +184,7 @@ class FeedbackController extends Controller
                     'updated_by' => $user->id,
                 ]);
                 $this->activityService->logStatusChange($ticket, $user, $from, $newStatus);
+                $statusChanged = true;
             }
 
             if ($message !== '') {
@@ -206,6 +214,21 @@ class FeedbackController extends Controller
                 $ticket->update(['updated_by' => $user->id]);
             }
         });
+
+        $ticket->refresh();
+
+        if ($statusChanged && $newStatus) {
+            $this->notificationService->statusChanged($ticket, $user, $statusFrom, $newStatus);
+        }
+
+        $hadReply = $message !== '' || $hasFiles;
+        if ($hadReply) {
+            if ($isAdmin) {
+                $this->notificationService->staffReplied($ticket, $user, $message, $hasFiles);
+            } else {
+                $this->notificationService->reporterReplied($ticket, $user, $message, $hasFiles);
+            }
+        }
 
         if ($wantsJson) {
             return $this->jsonReplyResponse($request, $ticket, $activityIdsBefore);

@@ -15,6 +15,10 @@
 - **transaction_updated**: รายการขนส่งถูกอัพเดต
 - **system_update**: อัพเดตระบบ
 - **maintenance**: แจ้งเตือนการบำรุงรักษา
+- **feedback_ticket_created**: มีคำขอ feedback ใหม่ (แจ้งทีมจัดการคำขอ)
+- **feedback_ticket_status**: เปลี่ยนสถานะคำขอ (แจ้งผู้แจ้ง)
+- **feedback_ticket_reply_staff**: ทีมงานตอบกลับ (แจ้งผู้แจ้ง)
+- **feedback_ticket_reply_reporter**: ผู้แจ้งตอบเพิ่ม (แจ้งทีมที่เกี่ยวข้องในเคส)
 
 ### 3. การจัดการการแจ้งเตือน
 - คลิกเพื่ออ่านการแจ้งเตือน

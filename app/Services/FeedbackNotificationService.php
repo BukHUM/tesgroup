@@ -1,0 +1,159 @@
+<?php
+
+namespace App\Services;
+
+use App\Http\Controllers\NotificationController;
+use App\Models\FeedbackTicket;
+use App\Models\FeedbackTicketActivity;
+use App\Models\User;
+use Illuminate\Support\Str;
+
+/**
+ * แจ้งเตือนคำขอ feedback — เฉพาะผู้ที่เกี่ยวข้อง (ไม่ broadcast ทั้งระบบ)
+ *
+ * กฎผู้รับ:
+ * - คำขอใหม่ → ทีมจัดการคำขอ (feedback_tickets) ยกเว้นผู้ส่งเอง
+ * - เปลี่ยนสถานะ / ทีมงานตอบ / แนบไฟล์ → ผู้แจ้ง (เจ้าของคำขอ) ยกเว้นทำเอง
+ * - ผู้แจ้งตอบเพิ่ม → ทีมงานที่เคยมีส่วนร่วมในเคสนั้น; ถ้ายังไม่มี → ทีมจัดการคำขอทั้งหมด (ยกเว้นผู้ส่ง)
+ */
+class FeedbackNotificationService
+{
+    public function ticketCreated(FeedbackTicket $ticket, User $actor): void
+    {
+        $ticket->loadMissing('user');
+        $reporterName = $ticket->user?->display_name ?? $ticket->user?->uname ?? 'ผู้ใช้';
+        $typeLabel = FeedbackTicket::typeLabel($ticket->type);
+
+        $this->notifyUsers(
+            $this->feedbackManagerIds($actor->id),
+            'feedback_ticket_created',
+            'คำขอใหม่ #'.$ticket->id,
+            "{$reporterName} แจ้ง{$typeLabel}: {$ticket->subject}",
+            $this->ticketData($ticket)
+        );
+    }
+
+    public function statusChanged(FeedbackTicket $ticket, User $actor, string $from, string $to): void
+    {
+        if ((int) $ticket->user_id === (int) $actor->id) {
+            return;
+        }
+
+        $actorName = $actor->display_name ?? $actor->uname;
+
+        $this->notifyUsers(
+            [(int) $ticket->user_id],
+            'feedback_ticket_status',
+            'อัปเดตสถานะคำขอ #'.$ticket->id,
+            "{$actorName} เปลี่ยนสถานะเป็น ".FeedbackTicket::statusLabel($to)
+                .' (เดิม: '.FeedbackTicket::statusLabel($from).')',
+            array_merge($this->ticketData($ticket), [
+                'from_status' => $from,
+                'to_status' => $to,
+            ])
+        );
+    }
+
+    public function staffReplied(FeedbackTicket $ticket, User $actor, string $message, bool $hasFiles): void
+    {
+        if ((int) $ticket->user_id === (int) $actor->id) {
+            return;
+        }
+
+        $actorName = $actor->display_name ?? $actor->uname;
+        $preview = $this->messagePreview($message, $hasFiles);
+
+        $this->notifyUsers(
+            [(int) $ticket->user_id],
+            'feedback_ticket_reply_staff',
+            'ทีมงานตอบกลับคำขอ #'.$ticket->id,
+            "{$actorName}: {$preview}",
+            $this->ticketData($ticket)
+        );
+    }
+
+    public function reporterReplied(FeedbackTicket $ticket, User $actor, string $message, bool $hasFiles): void
+    {
+        $preview = $this->messagePreview($message, $hasFiles);
+        $actorName = $actor->display_name ?? $actor->uname;
+
+        $recipientIds = $this->staffParticipantIds($ticket, $actor->id);
+        if ($recipientIds === []) {
+            $recipientIds = $this->feedbackManagerIds($actor->id);
+        }
+
+        $this->notifyUsers(
+            $recipientIds,
+            'feedback_ticket_reply_reporter',
+            'ผู้แจ้งตอบเพิ่มในคำขอ #'.$ticket->id,
+            "{$actorName}: {$preview}",
+            $this->ticketData($ticket)
+        );
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    protected function feedbackManagerIds(?int $exceptUserId = null): array
+    {
+        return User::query()
+            ->where('inactive', 0)
+            ->with('roles')
+            ->get()
+            ->filter(fn (User $user) => $user->canManageFeedbackTickets())
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $exceptUserId === null || $id !== (int) $exceptUserId)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * ทีมงานที่เคยมี activity ในเคส (ไม่รวมผู้แจ้ง)
+     *
+     * @return array<int, int>
+     */
+    protected function staffParticipantIds(FeedbackTicket $ticket, ?int $exceptUserId = null): array
+    {
+        return FeedbackTicketActivity::query()
+            ->where('feedback_ticket_id', $ticket->id)
+            ->where('user_id', '!=', $ticket->user_id)
+            ->whereNotNull('user_id')
+            ->distinct()
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $exceptUserId === null || $id !== (int) $exceptUserId)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<int, int>  $userIds
+     */
+    protected function notifyUsers(array $userIds, string $type, string $title, string $message, array $data = []): void
+    {
+        foreach (array_unique(array_filter($userIds)) as $userId) {
+            NotificationController::createNotification($type, $title, $message, $userId, $data);
+        }
+    }
+
+    protected function ticketData(FeedbackTicket $ticket): array
+    {
+        return [
+            'feedback_ticket_id' => $ticket->id,
+            'url' => route('feedback.show', $ticket),
+        ];
+    }
+
+    protected function messagePreview(string $message, bool $hasFiles): string
+    {
+        $text = trim(strip_tags($message));
+        if ($text !== '') {
+            return Str::limit($text, 120);
+        }
+
+        return $hasFiles ? 'แนบไฟล์เพิ่ม' : 'อัปเดตคำขอ';
+    }
+}
