@@ -226,6 +226,10 @@ window.FeedbackTicketUI = (function () {
                         '<div class="border-t border-gray-200 bg-gray-50 px-5 py-4 text-sm text-gray-600 text-center"><i class="fas fa-lock mr-1 text-gray-400"></i> คำขอนี้ปิดแล้ว</div>';
                 }
 
+                if (typeof window.loadNotifications === 'function') {
+                    window.loadNotifications();
+                }
+
                 Swal.fire({
                     icon: 'success',
                     title: data.message || 'บันทึกเรียบร้อย',

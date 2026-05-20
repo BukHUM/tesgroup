@@ -833,6 +833,7 @@
 
         // Load notifications on page load
         loadNotifications();
+        window.loadNotifications = loadNotifications;
 
         // Auto-refresh notifications every 30 seconds
         setInterval(loadNotifications, 30000);

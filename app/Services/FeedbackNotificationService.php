@@ -13,7 +13,8 @@ use Illuminate\Support\Str;
  *
  * กฎผู้รับ:
  * - คำขอใหม่ → ทีมจัดการคำขอ (feedback_tickets) ยกเว้นผู้ส่งเอง
- * - เปลี่ยนสถานะ / ทีมงานตอบ / แนบไฟล์ → ผู้แจ้ง (เจ้าของคำขอ) ยกเว้นทำเอง
+ * - เปลี่ยนสถานะ → ผู้แจ้ง (เจ้าของคำขอ) เสมอ
+ * - ทีมงานตอบ / แนบไฟล์ → ผู้แจ้ง ยกเว้นผู้แจ้งเป็นคนทำเอง
  * - ผู้แจ้งตอบเพิ่ม → ทีมงานที่เคยมีส่วนร่วมในเคสนั้น; ถ้ายังไม่มี → ทีมจัดการคำขอทั้งหมด (ยกเว้นผู้ส่ง)
  */
 class FeedbackNotificationService
@@ -35,23 +36,29 @@ class FeedbackNotificationService
 
     public function statusChanged(FeedbackTicket $ticket, User $actor, string $from, string $to): void
     {
-        if ((int) $ticket->user_id === (int) $actor->id) {
+        $reporterId = (int) $ticket->user_id;
+        if ($reporterId < 1) {
             return;
         }
 
         $actorName = $actor->display_name ?? $actor->uname;
+        $title = 'อัปเดตสถานะคำขอ #'.$ticket->id;
+        $message = "{$actorName} เปลี่ยนสถานะเป็น ".FeedbackTicket::statusLabel($to)
+            .' (เดิม: '.FeedbackTicket::statusLabel($from).')';
+        $data = array_merge($this->ticketData($ticket), [
+            'from_status' => $from,
+            'to_status' => $to,
+        ]);
 
-        $this->notifyUsers(
-            [(int) $ticket->user_id],
-            'feedback_ticket_status',
-            'อัปเดตสถานะคำขอ #'.$ticket->id,
-            "{$actorName} เปลี่ยนสถานะเป็น ".FeedbackTicket::statusLabel($to)
-                .' (เดิม: '.FeedbackTicket::statusLabel($from).')',
-            array_merge($this->ticketData($ticket), [
-                'from_status' => $from,
-                'to_status' => $to,
-            ])
-        );
+        $this->notifyUsers([$reporterId], 'feedback_ticket_status', $title, $message, $data);
+
+        $otherStaffIds = array_values(array_filter(
+            $this->staffParticipantIds($ticket, $actor->id),
+            fn (int $id) => $id !== $reporterId
+        ));
+        if ($otherStaffIds !== []) {
+            $this->notifyUsers($otherStaffIds, 'feedback_ticket_status', $title, $message, $data);
+        }
     }
 
     public function staffReplied(FeedbackTicket $ticket, User $actor, string $message, bool $hasFiles): void
