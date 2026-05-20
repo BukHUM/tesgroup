@@ -14,7 +14,15 @@ class FeedbackTicketPolicy
 
     public function view(User $user, FeedbackTicket $feedbackTicket): bool
     {
-        return $user->canManageFeedbackTickets() || (int) $feedbackTicket->user_id === (int) $user->id;
+        if ($user->canManageFeedbackTickets()) {
+            return true;
+        }
+
+        if ((int) $feedbackTicket->user_id === (int) $user->id) {
+            return true;
+        }
+
+        return (int) ($feedbackTicket->assigned_to ?? 0) === (int) $user->id;
     }
 
     public function update(User $user, FeedbackTicket $feedbackTicket): bool
@@ -26,6 +34,10 @@ class FeedbackTicketPolicy
     {
         if ($user->canManageFeedbackTickets()) {
             return true;
+        }
+
+        if ((int) ($feedbackTicket->assigned_to ?? 0) === (int) $user->id) {
+            return ! $feedbackTicket->isClosed();
         }
 
         if (! $feedbackTicket->isOwnedBy($user)) {

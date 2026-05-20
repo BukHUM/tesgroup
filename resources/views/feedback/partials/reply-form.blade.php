@@ -10,33 +10,57 @@
         </span>
         <h4 class="text-sm font-semibold text-gray-900">
             @if($isAdmin)
-                ความคิดเห็น / อัปเดตสถานะ
+                ความคิดเห็น / อัปเดตสถานะ / มอบหมาย
             @else
                 ส่งข้อความเพิ่มเติม
             @endif
         </h4>
     </div>
 
-    <form id="feedback-reply-form" action="{{ route('feedback.reply', $ticket) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+    @php
+        $currentStatus = old('status', $ticket->status);
+        $currentAssignee = old('assigned_to', $ticket->assigned_to);
+    @endphp
+    <form id="feedback-reply-form" action="{{ route('feedback.reply', $ticket) }}" method="POST" enctype="multipart/form-data" class="space-y-4"
+          data-ticket-status="{{ $ticket->status }}"
+          data-ticket-assignee="{{ $ticket->assigned_to ?? '' }}">
         @csrf
 
         @if($isAdmin)
-            <div>
-                <label for="status" class="block text-xs font-medium text-gray-600 mb-1">เปลี่ยนสถานะ (ถ้าต้องการ)</label>
-                <select id="status" name="status"
-                        class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white min-w-[200px] focus:ring-1 focus:ring-primary-500">
-                    <option value="">— คงสถานะเดิม —</option>
-                    <option value="pending" {{ old('status') === 'pending' ? 'selected' : '' }}>รอดำเนินการ</option>
-                    <option value="in_progress" {{ old('status') === 'in_progress' ? 'selected' : '' }}>กำลังดำเนินการ</option>
-                    <option value="closed" {{ old('status') === 'closed' ? 'selected' : '' }}>ปิดแล้ว</option>
-                </select>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="status" class="block text-xs font-medium text-gray-600 mb-1">เปลี่ยนสถานะ (ถ้าต้องการ)</label>
+                    <select id="status" name="status"
+                            class="tes-input w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        @foreach(\App\Models\FeedbackTicket::statuses() as $key => $label)
+                            <option value="{{ $key }}" @selected($currentStatus === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="assigned_to" class="block text-xs font-medium text-gray-600 mb-1">มอบหมายให้</label>
+                    <select id="assigned_to" name="assigned_to"
+                            class="tes-input w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white @error('assigned_to') border-red-500 @enderror">
+                        @if(! $currentAssignee)
+                            <option value="" disabled @selected(true)>เลือกผู้รับผิดชอบ</option>
+                        @endif
+                        @foreach($assignableUsers ?? [] as $staff)
+                            <option value="{{ $staff->id }}" @selected((string) $currentAssignee === (string) $staff->id)>
+                                {{ $staff->name ?? $staff->uname }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @error('assigned_to')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
         @endif
 
         <div>
             <label for="message" class="block text-xs font-medium text-gray-600 mb-1">ข้อความ</label>
             <textarea id="message" name="message" rows="4" maxlength="5000"
-                      class="w-full px-4 py-3 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-primary-500 @error('message') border-red-500 @enderror"
+                      class="tes-input w-full px-4 py-3 border border-gray-300 rounded-lg text-sm @error('message') border-red-500 @enderror"
                       placeholder="{{ $isAdmin ? 'อธิบายความคืบหน้าให้ผู้แจ้งทราบ...' : 'พิมพ์ข้อความเพิ่มเติม...' }}">{{ old('message') }}</textarea>
             <p class="mt-1 text-xs text-gray-500">วางรูปจากคลิปบอร์ด (Ctrl+V) ในช่องนี้ได้</p>
             @error('message')

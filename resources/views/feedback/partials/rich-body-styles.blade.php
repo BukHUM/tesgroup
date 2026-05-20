@@ -46,6 +46,15 @@
 #feedback-body-editor .ql-editor {
     min-height: 200px;
 }
+#feedback-body-editor .ql-container.ql-focused,
+#feedback-body-editor:focus-within .ql-toolbar,
+#feedback-body-editor:focus-within .ql-container {
+    border-color: #42a5f5;
+    box-shadow: 0 0 0 3px rgb(66 165 245 / 0.18);
+}
+#feedback-body-editor .ql-editor:focus {
+    outline: none;
+}
 #feedback-body-editor.ql-error .ql-container,
 #feedback-body-editor.ql-error .ql-toolbar {
     border-color: #ef4444;

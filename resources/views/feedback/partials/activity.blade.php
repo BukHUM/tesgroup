@@ -32,6 +32,35 @@
             </div>
         </div>
     </div>
+@elseif($activity->type === 'assigned')
+    @php
+        $fromName = $activity->meta['from_name'] ?? null;
+        $toName = $activity->meta['to_name'] ?? null;
+    @endphp
+    <div class="feedback-timeline-item feedback-timeline-item--system">
+        <div class="feedback-timeline-line" aria-hidden="true"></div>
+        <div class="feedback-timeline-dot feedback-timeline-dot--blue"></div>
+        <div class="feedback-timeline-card feedback-timeline-card--status">
+            <p class="text-xs text-gray-500 mb-2">{{ $activity->created_at->format('d/m/Y H:i') }} น.</p>
+            <div class="text-sm text-gray-800 space-y-1">
+                <p>
+                    <span class="text-gray-500">มอบหมาย:</span>
+                    @if($fromName)
+                        <span class="font-medium">{{ $fromName }}</span>
+                        <span class="text-gray-400 mx-1">→</span>
+                    @endif
+                    @if($toName)
+                        <span class="inline-flex px-2 py-0.5 rounded-md bg-blue-50 text-blue-900 border border-blue-100 text-xs font-medium">{{ $toName }}</span>
+                    @else
+                        <span class="inline-flex px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 text-xs font-medium">ยกเลิกการมอบหมาย</span>
+                    @endif
+                </p>
+                <p class="text-xs text-gray-500 pt-1">
+                    โดย {{ $activity->user?->name ?? $activity->user?->uname ?? 'ระบบ' }}
+                </p>
+            </div>
+        </div>
+    </div>
 @elseif($activity->type === 'attachment_added' && $cardAttachments->isEmpty())
     <div class="feedback-timeline-item feedback-timeline-item--system">
         <div class="feedback-timeline-line" aria-hidden="true"></div>

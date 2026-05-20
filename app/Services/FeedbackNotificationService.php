@@ -79,6 +79,36 @@ class FeedbackNotificationService
         );
     }
 
+    public function ticketAssigned(FeedbackTicket $ticket, User $actor, ?int $fromId, ?int $toId): void
+    {
+        $ticket->loadMissing(['user', 'assignedToUser']);
+        $actorName = $actor->display_name ?? $actor->uname;
+        $data = $this->ticketData($ticket);
+        $title = 'มอบหมายคำขอ #'.$ticket->id;
+
+        if ($toId) {
+            $assigneeName = $ticket->assignedToUser?->display_name ?? $ticket->assignedToUser?->uname ?? '-';
+            $message = "{$actorName} มอบหมายให้ {$assigneeName} ดำเนินการ";
+
+            if ((int) $toId !== (int) $actor->id) {
+                $this->notifyUsers([(int) $toId], 'feedback_ticket_assigned', $title, $message, $data);
+            }
+
+            $reporterId = (int) $ticket->user_id;
+            if ($reporterId > 0 && $reporterId !== (int) $actor->id) {
+                $this->notifyUsers([$reporterId], 'feedback_ticket_assigned', $title, $message, $data);
+            }
+        } elseif ($fromId && (int) $fromId !== (int) $actor->id) {
+            $this->notifyUsers(
+                [(int) $fromId],
+                'feedback_ticket_assigned',
+                'ยกเลิกการมอบหมายคำขอ #'.$ticket->id,
+                "{$actorName} ยกเลิกการมอบหมายคำขอนี้",
+                $data
+            );
+        }
+    }
+
     public function reporterReplied(FeedbackTicket $ticket, User $actor, string $message, bool $hasFiles): void
     {
         $preview = $this->messagePreview($message, $hasFiles);

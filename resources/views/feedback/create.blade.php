@@ -75,7 +75,7 @@
             <div>
                 <label for="subject" class="block text-xs font-medium text-gray-600 mb-1">หัวข้อ *</label>
                 <input type="text" id="subject" name="subject" value="{{ old('subject') }}"
-                       class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:ring-1 focus:ring-primary-500 @error('subject') border-red-500 @enderror"
+                       class="tes-input w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm @error('subject') border-red-500 @enderror"
                        placeholder="สั้นๆ ว่าปัญหาหรือฟีเจอร์คืออะไร" required maxlength="255">
                 @error('subject')
                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -98,7 +98,7 @@
             <div>
                 <label for="priority" class="block text-xs font-medium text-gray-600 mb-1">ความสำคัญ</label>
                 <select id="priority" name="priority"
-                        class="w-full sm:max-w-xs px-4 py-2.5 border border-gray-300 rounded-lg text-sm bg-white focus:ring-1 focus:ring-primary-500">
+                        class="tes-input w-full sm:max-w-xs px-4 py-2.5 border border-gray-300 rounded-lg text-sm bg-white">
                     <option value="low" {{ old('priority') === 'low' ? 'selected' : '' }}>ต่ำ</option>
                     <option value="normal" {{ old('priority', 'normal') === 'normal' ? 'selected' : '' }}>ปกติ</option>
                     <option value="high" {{ old('priority') === 'high' ? 'selected' : '' }}>สูง</option>

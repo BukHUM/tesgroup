@@ -78,10 +78,10 @@
                 <!-- Notifications -->
                 <div class="relative">
                     <button id="notificationToggle" type="button" class="tes-header-btn relative group">
-                        <div class="relative">
-                            <i class="fas fa-bell text-yellow-600 group-hover:text-yellow-700 transition-colors"></i>
-                            <span id="notificationBadge" class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center hidden animate-pulse">0</span>
-                        </div>
+                        <span class="tes-notification-wrap" aria-hidden="true">
+                            <i class="fas fa-bell text-lg text-yellow-600 group-hover:text-yellow-700 transition-colors"></i>
+                            <span id="notificationBadge" class="tes-notification-badge bg-red-500 text-white flex items-center justify-center hidden">0</span>
+                        </span>
                     </button>
                     
                     <!-- Notification Dropdown -->
@@ -112,7 +112,7 @@
                         </div>
                         
                         <div class="p-4 text-center bg-gray-50 border-t border-blue-200">
-                            <a href="#" class="text-sm text-blue-600 hover:text-blue-800 flex items-center justify-center space-x-2 px-3 py-2 rounded-md hover:bg-blue-100 transition-colors">
+                            <a href="{{ route('notifications.index') }}" class="text-sm text-blue-600 hover:text-blue-800 flex items-center justify-center space-x-2 px-3 py-2 rounded-md hover:bg-blue-100 transition-colors">
                                 <i class="fas fa-list"></i>
                                 <span>ดูการแจ้งเตือนทั้งหมด</span>
                             </a>
@@ -666,6 +666,10 @@
                         case 'feedback_ticket_reply_reporter':
                             iconClass = 'fas fa-comment-dots';
                             iconColor = 'text-teal-500';
+                            break;
+                        case 'feedback_ticket_assigned':
+                            iconClass = 'fas fa-user-check';
+                            iconColor = 'text-indigo-500';
                             break;
                         default:
                             iconClass = 'fas fa-bell';

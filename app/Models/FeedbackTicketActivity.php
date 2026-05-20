@@ -18,6 +18,8 @@ class FeedbackTicketActivity extends Model
 
     public const TYPE_ATTACHMENT_ADDED = 'attachment_added';
 
+    public const TYPE_ASSIGNED = 'assigned';
+
     protected $fillable = [
         'feedback_ticket_id',
         'user_id',
@@ -52,7 +54,7 @@ class FeedbackTicketActivity extends Model
 
     public function isSystemEvent(): bool
     {
-        return in_array($this->type, [self::TYPE_STATUS_CHANGED, self::TYPE_ATTACHMENT_ADDED], true);
+        return in_array($this->type, [self::TYPE_STATUS_CHANGED, self::TYPE_ATTACHMENT_ADDED, self::TYPE_ASSIGNED], true);
     }
 
     public function isFromStaff(): bool
@@ -71,6 +73,7 @@ class FeedbackTicketActivity extends Model
             self::TYPE_COMMENT => 'ข้อความ',
             self::TYPE_STATUS_CHANGED => 'เปลี่ยนสถานะ',
             self::TYPE_ATTACHMENT_ADDED => 'แนบไฟล์',
+            self::TYPE_ASSIGNED => 'มอบหมายงาน',
             default => $type,
         };
     }

@@ -35,6 +35,27 @@ class FeedbackTicketActivityService
         ]);
     }
 
+    public function logAssigned(
+        FeedbackTicket $ticket,
+        User $actor,
+        ?int $fromUserId,
+        ?int $toUserId
+    ): FeedbackTicketActivity {
+        $fromUser = $fromUserId ? User::find($fromUserId) : null;
+        $toUser = $toUserId ? User::find($toUserId) : null;
+
+        return $ticket->activities()->create([
+            'user_id' => $actor->id,
+            'type' => FeedbackTicketActivity::TYPE_ASSIGNED,
+            'meta' => [
+                'from_id' => $fromUserId,
+                'to_id' => $toUserId,
+                'from_name' => $fromUser ? ($fromUser->name ?? $fromUser->uname) : null,
+                'to_name' => $toUser ? ($toUser->name ?? $toUser->uname) : null,
+            ],
+        ]);
+    }
+
     public function logStatusChange(
         FeedbackTicket $ticket,
         User $user,

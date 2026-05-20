@@ -8,6 +8,7 @@ use App\Models\FeedbackTicketAttachment;
 use App\Services\FeedbackAttachmentProcessor;
 use App\Services\FeedbackNotificationService;
 use App\Services\FeedbackTicketActivityService;
+use App\Services\FeedbackTicketStaffService;
 use App\Support\FeedbackHtml;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -26,7 +27,8 @@ class FeedbackController extends Controller
     public function __construct(
         protected FeedbackTicketActivityService $activityService,
         protected FeedbackAttachmentProcessor $attachmentProcessor,
-        protected FeedbackNotificationService $notificationService
+        protected FeedbackNotificationService $notificationService,
+        protected FeedbackTicketStaffService $staffService
     ) {}
 
     public function create()
@@ -100,15 +102,16 @@ class FeedbackController extends Controller
     {
         $this->authorize('view', $ticket);
 
-        $ticket->load(['user', 'updatedByUser', 'attachments', 'activities.user', 'activities.attachments']);
+        $ticket->load(['user', 'updatedByUser', 'assignedToUser', 'attachments', 'activities.user', 'activities.attachments']);
 
         $this->activityService->backfillLegacyTimeline($ticket);
         $ticket->load(['activities.user', 'activities.attachments']);
 
         $canReply = $request->user()->can('reply', $ticket);
         $isAdmin = $request->user()->canManageFeedbackTickets();
+        $assignableUsers = $isAdmin ? $this->staffService->assignableUsers() : collect();
 
-        return view('feedback.show', compact('ticket', 'canReply', 'isAdmin'));
+        return view('feedback.show', compact('ticket', 'canReply', 'isAdmin', 'assignableUsers'));
     }
 
     public function reply(Request $request, FeedbackTicket $ticket): RedirectResponse|JsonResponse
@@ -123,7 +126,8 @@ class FeedbackController extends Controller
         ];
 
         if ($isAdmin) {
-            $rules['status'] = 'nullable|in:pending,in_progress,closed';
+            $rules['status'] = 'nullable|in:'.implode(',', FeedbackTicket::statusKeys());
+            $rules['assigned_to'] = 'nullable|integer';
         }
 
         try {
@@ -149,32 +153,45 @@ class FeedbackController extends Controller
         }
 
         $message = trim($validated['message'] ?? '');
-        $newStatus = $isAdmin ? ($validated['status'] ?? null) : null;
-        if ($newStatus === '') {
-            $newStatus = null;
-        }
         $hasFiles = count(array_filter($request->file('attachments', []))) > 0;
 
-        if ($message === '' && ! $newStatus && ! $hasFiles) {
+        $submittedStatus = $isAdmin ? ($request->input('status') ?: null) : null;
+        $statusWillChange = $submittedStatus && $submittedStatus !== $ticket->status;
+        $newStatus = $statusWillChange ? $submittedStatus : null;
+
+        $newAssignee = null;
+        $assignmentChanged = false;
+        if ($isAdmin && $request->filled('assigned_to')) {
+            $newAssignee = (int) $request->input('assigned_to');
+            if (! $this->staffService->isAssignableUser($newAssignee)) {
+                throw ValidationException::withMessages([
+                    'assigned_to' => ['ผู้รับมอบหมายต้องมีสิทธิ์จัดการคำขอ'],
+                ]);
+            }
+            $assignmentChanged = (int) ($ticket->assigned_to ?? 0) !== $newAssignee;
+        }
+
+        if ($message === '' && ! $statusWillChange && ! $hasFiles && ! $assignmentChanged) {
             if ($wantsJson) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'กรุณาพิมพ์ข้อความ เปลี่ยนสถานะ หรือแนบไฟล์',
-                    'errors' => ['message' => ['กรุณาพิมพ์ข้อความ เปลี่ยนสถานะ หรือแนบไฟล์']],
+                    'message' => 'กรุณาพิมพ์ข้อความ เปลี่ยนสถานะ มอบหมาย หรือแนบไฟล์',
+                    'errors' => ['message' => ['กรุณาพิมพ์ข้อความ เปลี่ยนสถานะ มอบหมาย หรือแนบไฟล์']],
                 ], 422);
             }
 
             return back()
                 ->withInput()
-                ->withErrors(['message' => 'กรุณาพิมพ์ข้อความ เปลี่ยนสถานะ หรือแนบไฟล์']);
+                ->withErrors(['message' => 'กรุณาพิมพ์ข้อความ เปลี่ยนสถานะ มอบหมาย หรือแนบไฟล์']);
         }
 
         $activityIdsBefore = $ticket->activities()->pluck('id');
         $user = $request->user();
         $statusFrom = $ticket->status;
         $statusChanged = false;
+        $assignFrom = $ticket->assigned_to ? (int) $ticket->assigned_to : null;
 
-        DB::transaction(function () use ($request, $ticket, $message, $newStatus, $hasFiles, $user, $statusFrom, &$statusChanged) {
+        DB::transaction(function () use ($ticket, $message, $newStatus, $hasFiles, $user, &$statusChanged, $assignmentChanged, $newAssignee, $assignFrom) {
             $commentActivity = null;
 
             if ($newStatus && $newStatus !== $ticket->status) {
@@ -209,13 +226,25 @@ class FeedbackController extends Controller
                 );
             }
 
-            if (! $message && ! $newStatus && $hasFiles) {
+            if ($assignmentChanged) {
+                $ticket->update([
+                    'assigned_to' => $newAssignee,
+                    'updated_by' => $user->id,
+                ]);
+                $this->activityService->logAssigned($ticket, $user, $assignFrom, $newAssignee);
+            }
+
+            if (! $message && ! $newStatus && ! $hasFiles && ! $assignmentChanged) {
                 $ticket->touch();
                 $ticket->update(['updated_by' => $user->id]);
             }
         });
 
         $ticket->refresh();
+
+        if ($assignmentChanged) {
+            $this->notificationService->ticketAssigned($ticket, $user, $assignFrom, $newAssignee);
+        }
 
         if ($statusChanged && $newStatus) {
             $this->notificationService->statusChanged($ticket, $user, $statusFrom, $newStatus);
@@ -242,7 +271,7 @@ class FeedbackController extends Controller
     protected function jsonReplyResponse(Request $request, FeedbackTicket $ticket, $activityIdsBefore): JsonResponse
     {
         $ticket->refresh();
-        $ticket->load(['attachments', 'activities.user', 'activities.attachments']);
+        $ticket->load(['attachments', 'assignedToUser', 'activities.user', 'activities.attachments']);
 
         $newActivities = $ticket->activities
             ->whereNotIn('id', $activityIdsBefore)
@@ -267,16 +296,20 @@ class FeedbackController extends Controller
             'activity_count' => $ticket->activities->count(),
             'last_activity_at' => $lastActivity?->created_at?->format('d/m/Y H:i'),
             'status' => $ticket->status,
+            'ticket_status' => $ticket->status,
+            'ticket_assignee' => $ticket->assigned_to ?? '',
             'status_label' => FeedbackTicket::statusLabel($ticket->status),
             'status_html' => view('feedback.partials.status-badge', compact('ticket'))->render(),
             'sidebar_border' => match ($ticket->status) {
                 'pending' => 'border-l-amber-400',
                 'in_progress' => 'border-l-blue-500',
+                'resolved' => 'border-l-emerald-500',
                 'closed' => 'border-l-gray-400',
                 default => 'border-l-transparent',
             },
             'can_reply' => $canReply,
             'remaining_attachments' => max(0, 5 - $ticket->attachments->count()),
+            'assignee_html' => view('feedback.partials.assignee-sidebar', compact('ticket'))->render(),
         ]);
     }
 

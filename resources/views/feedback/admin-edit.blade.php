@@ -57,9 +57,9 @@
             <div>
                 <label for="status" class="block text-sm font-medium text-gray-700 mb-2">สถานะ *</label>
                 <select id="status" name="status" class="w-full md:w-64 px-4 py-2 border border-gray-300 rounded-lg @error('status') border-red-500 @enderror" required>
-                    <option value="pending" {{ old('status', $ticket->status) === 'pending' ? 'selected' : '' }}>รอดำเนินการ</option>
-                    <option value="in_progress" {{ old('status', $ticket->status) === 'in_progress' ? 'selected' : '' }}>กำลังดำเนินการ</option>
-                    <option value="closed" {{ old('status', $ticket->status) === 'closed' ? 'selected' : '' }}>ปิดแล้ว</option>
+                    @foreach(\App\Models\FeedbackTicket::statuses() as $key => $label)
+                        <option value="{{ $key }}" {{ old('status', $ticket->status) === $key ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
                 </select>
                 @error('status')
                     <p class="mt-2 text-sm text-red-600">{{ $message }}</p>

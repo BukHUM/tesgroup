@@ -6,14 +6,63 @@
 @php
     $currentStatus = request('status');
     $totalAll = $statusCounts->sum();
-    $countPending = $statusCounts[\App\Models\FeedbackTicket::STATUS_PENDING] ?? 0;
-    $countInProgress = $statusCounts[\App\Models\FeedbackTicket::STATUS_IN_PROGRESS] ?? 0;
-    $countClosed = $statusCounts[\App\Models\FeedbackTicket::STATUS_CLOSED] ?? 0;
+    $statCards = [
+        [
+            'status' => null,
+            'label' => 'ทั้งหมด',
+            'count' => $totalAll,
+            'icon' => 'fa-inbox',
+            'icon_bg' => 'bg-gray-100',
+            'icon_color' => 'text-gray-600',
+            'active_border' => 'border-primary-500',
+            'active_bg' => 'bg-primary-50',
+        ],
+        [
+            'status' => \App\Models\FeedbackTicket::STATUS_PENDING,
+            'label' => 'รอดำเนินการ',
+            'count' => $statusCounts[\App\Models\FeedbackTicket::STATUS_PENDING] ?? 0,
+            'icon' => 'fa-clock',
+            'icon_bg' => 'bg-amber-100',
+            'icon_color' => 'text-amber-600',
+            'active_border' => 'border-amber-500',
+            'active_bg' => 'bg-amber-50',
+        ],
+        [
+            'status' => \App\Models\FeedbackTicket::STATUS_IN_PROGRESS,
+            'label' => 'กำลังดำเนินการ',
+            'count' => $statusCounts[\App\Models\FeedbackTicket::STATUS_IN_PROGRESS] ?? 0,
+            'icon' => 'fa-spinner',
+            'icon_bg' => 'bg-blue-100',
+            'icon_color' => 'text-blue-600',
+            'active_border' => 'border-blue-500',
+            'active_bg' => 'bg-blue-50',
+        ],
+        [
+            'status' => \App\Models\FeedbackTicket::STATUS_RESOLVED,
+            'label' => 'แก้ไขแล้ว',
+            'count' => $statusCounts[\App\Models\FeedbackTicket::STATUS_RESOLVED] ?? 0,
+            'icon' => 'fa-check-circle',
+            'icon_bg' => 'bg-emerald-100',
+            'icon_color' => 'text-emerald-600',
+            'active_border' => 'border-emerald-500',
+            'active_bg' => 'bg-emerald-50',
+        ],
+        [
+            'status' => \App\Models\FeedbackTicket::STATUS_CLOSED,
+            'label' => 'ปิดเคส',
+            'count' => $statusCounts[\App\Models\FeedbackTicket::STATUS_CLOSED] ?? 0,
+            'icon' => 'fa-lock',
+            'icon_bg' => 'bg-gray-100',
+            'icon_color' => 'text-gray-500',
+            'active_border' => 'border-gray-400',
+            'active_bg' => 'bg-gray-50',
+        ],
+    ];
 @endphp
 <div class="p-6">
     <div class="mb-8">
         <h2 class="text-2xl font-bold text-gray-900 mb-2">จัดการคำขอ</h2>
-        <p class="text-gray-600">Bug / ขอฟีเจอร์ จากผู้ใช้ทั้งหมด — คลิกการ์ดด้านล่างเพื่อกรองตามสถานะ</p>
+        <p class="text-gray-600">Bug / ขอฟีเจอร์ จากผู้ใช้ทั้งหมด</p>
     </div>
 
     @if(session('success'))
@@ -23,40 +72,29 @@
         </div>
     @endif
 
-    {{-- สรุปสถานะ (กรองได้) --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        <a href="{{ route('feedback.admin.index') }}"
-           class="rounded-xl border p-4 transition-all hover:shadow-md {{ $currentStatus === null || $currentStatus === '' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'border-gray-200 bg-white hover:border-gray-300' }}">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-gray-600">ทั้งหมด</span>
-                <i class="fas fa-inbox text-gray-400"></i>
-            </div>
-            <p class="mt-2 text-2xl font-bold text-gray-900">{{ $totalAll }}</p>
-        </a>
-        <a href="{{ route('feedback.admin.index', ['status' => 'pending']) }}"
-           class="rounded-xl border p-4 transition-all hover:shadow-md {{ $currentStatus === 'pending' ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-200' : 'border-gray-200 bg-white hover:border-amber-200' }}">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-amber-800">รอดำเนินการ</span>
-                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-            </div>
-            <p class="mt-2 text-2xl font-bold text-amber-900">{{ $countPending }}</p>
-        </a>
-        <a href="{{ route('feedback.admin.index', ['status' => 'in_progress']) }}"
-           class="rounded-xl border p-4 transition-all hover:shadow-md {{ $currentStatus === 'in_progress' ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'border-gray-200 bg-white hover:border-blue-200' }}">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-blue-800">กำลังดำเนินการ</span>
-                <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
-            </div>
-            <p class="mt-2 text-2xl font-bold text-blue-900">{{ $countInProgress }}</p>
-        </a>
-        <a href="{{ route('feedback.admin.index', ['status' => 'closed']) }}"
-           class="rounded-xl border p-4 transition-all hover:shadow-md {{ $currentStatus === 'closed' ? 'border-gray-500 bg-gray-100 ring-2 ring-gray-300' : 'border-gray-200 bg-white hover:border-gray-300' }}">
-            <div class="flex items-center justify-between">
-                <span class="text-sm font-medium text-gray-700">ปิดแล้ว</span>
-                <span class="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
-            </div>
-            <p class="mt-2 text-2xl font-bold text-gray-800">{{ $countClosed }}</p>
-        </a>
+    <div class="flex flex-nowrap gap-4 mb-6 overflow-x-auto pb-1">
+        @foreach($statCards as $card)
+            @php
+                $isActive = $card['status'] === null
+                    ? ($currentStatus === null || $currentStatus === '')
+                    : $currentStatus === $card['status'];
+                $href = $card['status'] === null
+                    ? route('feedback.admin.index')
+                    : route('feedback.admin.index', ['status' => $card['status']]);
+            @endphp
+            <a href="{{ $href }}"
+               class="feedback-stats-card flex-1 min-w-[9.5rem] block tes-card stats-card p-4 no-underline text-inherit focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1 {{ $isActive ? $card['active_border'].' '.$card['active_bg'] : '' }}">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-gray-600 truncate">{{ $card['label'] }}</p>
+                        <p class="text-2xl font-bold text-gray-900">{{ $card['count'] }}</p>
+                    </div>
+                    <div class="w-10 h-10 shrink-0 {{ $card['icon_bg'] }} rounded-lg flex items-center justify-center">
+                        <i class="fas {{ $card['icon'] }} {{ $card['icon_color'] }}"></i>
+                    </div>
+                </div>
+            </a>
+        @endforeach
     </div>
 
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
@@ -67,6 +105,7 @@
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full
                         @if($currentStatus === 'pending') bg-amber-100 text-amber-800
                         @elseif($currentStatus === 'in_progress') bg-blue-100 text-blue-800
+                        @elseif($currentStatus === 'resolved') bg-emerald-100 text-emerald-800
                         @else bg-gray-200 text-gray-800 @endif">
                         {{ \App\Models\FeedbackTicket::statusLabel($currentStatus) }}
                     </span>
@@ -79,9 +118,9 @@
                 <label for="status-filter" class="text-xs text-gray-500 whitespace-nowrap">กรองสถานะ:</label>
                 <select id="status-filter" name="status" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white" onchange="this.form.submit()">
                     <option value="" {{ !$currentStatus ? 'selected' : '' }}>ทุกสถานะ</option>
-                    <option value="pending" {{ $currentStatus === 'pending' ? 'selected' : '' }}>รอดำเนินการ</option>
-                    <option value="in_progress" {{ $currentStatus === 'in_progress' ? 'selected' : '' }}>กำลังดำเนินการ</option>
-                    <option value="closed" {{ $currentStatus === 'closed' ? 'selected' : '' }}>ปิดแล้ว</option>
+                    @foreach(\App\Models\FeedbackTicket::statuses() as $key => $label)
+                        <option value="{{ $key }}" {{ $currentStatus === $key ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
                 </select>
             </form>
         </div>
@@ -105,6 +144,7 @@
                             $rowBorder = match($st) {
                                 'pending' => 'border-l-4 border-l-amber-400',
                                 'in_progress' => 'border-l-4 border-l-blue-500',
+                                'resolved' => 'border-l-4 border-l-emerald-500',
                                 'closed' => 'border-l-4 border-l-gray-300',
                                 default => 'border-l-4 border-l-transparent',
                             };
@@ -156,13 +196,16 @@
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full
                                     @if($st === 'pending') bg-amber-100 text-amber-900 ring-1 ring-amber-200
                                     @elseif($st === 'in_progress') bg-blue-100 text-blue-900 ring-1 ring-blue-200
+                                    @elseif($st === 'resolved') bg-emerald-100 text-emerald-900 ring-1 ring-emerald-200
                                     @else bg-gray-200 text-gray-700 ring-1 ring-gray-300 @endif">
                                     @if($st === 'pending')
                                         <i class="fas fa-clock text-[10px]"></i>
                                     @elseif($st === 'in_progress')
                                         <i class="fas fa-spinner text-[10px]"></i>
+                                    @elseif($st === 'resolved')
+                                        <i class="fas fa-check-circle text-[10px]"></i>
                                     @else
-                                        <i class="fas fa-check text-[10px]"></i>
+                                        <i class="fas fa-lock text-[10px]"></i>
                                     @endif
                                     {{ \App\Models\FeedbackTicket::statusLabel($st) }}
                                 </span>

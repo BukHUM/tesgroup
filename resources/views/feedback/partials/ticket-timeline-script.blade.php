@@ -1,5 +1,4 @@
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script>
 window.FeedbackTicketUI = (function () {
     const pendingFiles = [];
@@ -201,8 +200,12 @@ window.FeedbackTicketUI = (function () {
                     statusWrap.innerHTML = '<p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">สถานะปัจจุบัน</p>' + data.status_html;
                 }
                 if (data.sidebar_border && sidebarCard) {
-                    sidebarCard.classList.remove('border-l-amber-400', 'border-l-blue-500', 'border-l-gray-400', 'border-l-transparent');
+                    sidebarCard.classList.remove('border-l-amber-400', 'border-l-blue-500', 'border-l-emerald-500', 'border-l-gray-400', 'border-l-transparent');
                     sidebarCard.classList.add(data.sidebar_border);
+                }
+                const assigneeWrap = document.getElementById('ticket-assignee-wrap');
+                if (data.assignee_html && assigneeWrap) {
+                    assigneeWrap.outerHTML = data.assignee_html;
                 }
                 const countEl = document.getElementById('feedback-activity-count');
             if (countEl && data.activity_count !== undefined) {
@@ -216,29 +219,52 @@ window.FeedbackTicketUI = (function () {
                 }
 
                 form.querySelector('#message').value = '';
-                form.querySelector('#status') && (form.querySelector('#status').value = '');
+                const statusEl = form.querySelector('#status');
+                const assigneeEl = form.querySelector('#assigned_to');
+                if (statusEl) {
+                    statusEl.value = data.ticket_status || form.dataset.ticketStatus || statusEl.value;
+                    if (form.dataset.ticketStatus !== undefined) {
+                        form.dataset.ticketStatus = statusEl.value;
+                    }
+                }
+                if (assigneeEl) {
+                    const assignee = data.ticket_assignee ?? form.dataset.ticketAssignee ?? '';
+                    assigneeEl.value = assignee !== '' && assignee !== null ? String(assignee) : '';
+                    if (data.ticket_assignee !== undefined) {
+                        form.dataset.ticketAssignee = data.ticket_assignee ?? '';
+                    }
+                }
                 pendingFiles.length = 0;
                 syncInputFiles();
                 renderPendingPreviews();
 
                 if (data.can_reply === false) {
                     document.getElementById('reply-panel').innerHTML =
-                        '<div class="border-t border-gray-200 bg-gray-50 px-5 py-4 text-sm text-gray-600 text-center"><i class="fas fa-lock mr-1 text-gray-400"></i> คำขอนี้ปิดแล้ว</div>';
+                        '<div class="border-t border-gray-200 bg-gray-50 px-5 py-4 text-sm text-gray-600 text-center"><i class="fas fa-lock mr-1 text-gray-400"></i> คำขอนี้ปิดเคสแล้ว</div>';
                 }
 
                 if (typeof window.loadNotifications === 'function') {
                     window.loadNotifications();
                 }
 
-                Swal.fire({
-                    icon: 'success',
-                    title: data.message || 'บันทึกเรียบร้อย',
-                    toast: true,
-                    position: 'top-end',
-                    showConfirmButton: false,
-                    timer: 2800,
-                    timerProgressBar: true,
-                });
+                if (typeof window.showAppToast === 'function') {
+                    window.showAppToast({
+                        icon: 'success',
+                        title: data.message || 'บันทึกเรียบร้อย',
+                        timer: 4000,
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'success',
+                        title: data.message || 'บันทึกเรียบร้อย',
+                        toast: true,
+                        position: 'bottom-end',
+                        showConfirmButton: false,
+                        showCloseButton: true,
+                        timer: 4000,
+                        timerProgressBar: true,
+                    });
+                }
             } catch (err) {
                 Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้' });
             } finally {

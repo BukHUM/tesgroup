@@ -21,6 +21,7 @@ class FeedbackTicket extends Model
         'priority',
         'admin_note',
         'updated_by',
+        'assigned_to',
     ];
 
     public const TYPE_BUG = 'bug';
@@ -31,7 +32,27 @@ class FeedbackTicket extends Model
 
     public const STATUS_IN_PROGRESS = 'in_progress';
 
+    public const STATUS_RESOLVED = 'resolved';
+
     public const STATUS_CLOSED = 'closed';
+
+    /**
+     * @return array<string, string>
+     */
+    public static function statuses(): array
+    {
+        return [
+            self::STATUS_PENDING => 'รอดำเนินการ',
+            self::STATUS_IN_PROGRESS => 'กำลังดำเนินการ',
+            self::STATUS_RESOLVED => 'แก้ไขแล้ว',
+            self::STATUS_CLOSED => 'ปิดเคส',
+        ];
+    }
+
+    public static function statusKeys(): array
+    {
+        return array_keys(self::statuses());
+    }
 
     protected static function booted(): void
     {
@@ -62,6 +83,11 @@ class FeedbackTicket extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    public function assignedToUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
+
     public function attachments(): HasMany
     {
         return $this->hasMany(FeedbackTicketAttachment::class, 'feedback_ticket_id');
@@ -84,12 +110,7 @@ class FeedbackTicket extends Model
 
     public static function statusLabel(string $status): string
     {
-        return match ($status) {
-            self::STATUS_PENDING => 'รอดำเนินการ',
-            self::STATUS_IN_PROGRESS => 'กำลังดำเนินการ',
-            self::STATUS_CLOSED => 'ปิดแล้ว',
-            default => $status,
-        };
+        return self::statuses()[$status] ?? $status;
     }
 
     public static function typeLabel(string $type): string

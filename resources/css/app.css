@@ -447,6 +447,37 @@ html.dark nav a:hover:not(.bg-primary-600) {
     color: var(--brand-blue-dark);
 }
 
+/* Notification count on header bell — มุมขวาบน ไม่ทับตัวระฆัง */
+.tes-notification-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.tes-notification-badge {
+    position: absolute;
+    top: -0.125rem;
+    right: -0.5rem;
+    z-index: 1;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.3125rem;
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1;
+    border-radius: 9999px;
+    border: 2px solid #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+    pointer-events: none;
+}
+
+html.dark .tes-notification-badge {
+    border-color: var(--dm-surface, #1e1e1e);
+}
+
 .tes-header-search {
     width: 16rem;
     padding: 0.5rem 0.75rem 0.5rem 2.5rem;
@@ -550,6 +581,41 @@ html.dark nav a:hover:not(.bg-primary-600) {
     box-shadow: var(--tes-shadow-brand);
 }
 
+/* Stats cards (dashboard, feedback admin, etc.) */
+.tes-card.stats-card {
+    cursor: pointer;
+}
+
+.tes-card.stats-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--tes-shadow-brand);
+}
+
+/* SweetAlert2 toast — มุมล่างขวา ไม่ทับ header */
+.swal2-container.swal2-bottom-end {
+    padding: 0 1rem 1.25rem;
+}
+
+.tes-app-toast.swal2-toast {
+    padding: 0.75rem 2rem 0.75rem 0.75rem;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+.tes-app-toast-close.swal2-close {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    font-size: 1.125rem;
+    line-height: 1.25rem;
+    color: #6b7280;
+}
+
+.tes-app-toast-close.swal2-close:hover {
+    color: #111827;
+}
+
 
 .tes-page-header h2 {
     font-weight: 700;
@@ -610,6 +676,27 @@ html.dark nav a:hover:not(.bg-primary-600) {
     border-color: var(--brand-blue);
     box-shadow: 0 0 0 3px rgb(66 165 245 / 0.15);
     outline: none;
+}
+
+/* ช่องกรอกทั่วแอพ — ไม่ใช้ขอบดำตอน focus */
+.tes-input,
+.tes-app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+.tes-app select,
+.tes-app textarea {
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tes-input:focus,
+.tes-input:focus-visible,
+.tes-app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus,
+.tes-app select:focus,
+.tes-app select:focus-visible,
+.tes-app textarea:focus,
+.tes-app textarea:focus-visible {
+    outline: none !important;
+    border-color: var(--brand-blue) !important;
+    box-shadow: 0 0 0 3px rgb(66 165 245 / 0.18) !important;
 }
 
 .btn-login-tes {

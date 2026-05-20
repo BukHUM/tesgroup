@@ -243,6 +243,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/api/system-health/database-performance', [SystemHealthController::class, 'getDatabasePerformance'])->name('system-health.database-performance');
     });
 
+    Route::get('/notifications', [NotificationController::class, 'showIndex'])->name('notifications.index');
+    Route::get('/notifications/{id}/open', [NotificationController::class, 'open'])->name('notifications.open')->whereNumber('id');
+    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.mark-all-read');
+
     Route::get('/api/notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
     Route::get('/api/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('api.notifications.unread-count');
     Route::post('/api/notifications/{id}/mark-read', [NotificationController::class, 'markAsRead'])->name('api.notifications.mark-read');

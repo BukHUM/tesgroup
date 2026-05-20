@@ -10,6 +10,7 @@
     $headerBorder = match($st) {
         'pending' => 'border-l-amber-400',
         'in_progress' => 'border-l-blue-500',
+        'resolved' => 'border-l-emerald-500',
         'closed' => 'border-l-gray-400',
         default => 'border-l-transparent',
     };
@@ -60,6 +61,10 @@
                     @endif
                 </div>
                 <hr class="border-gray-100">
+                @if($isAdmin)
+                    @include('feedback.partials.assignee-sidebar')
+                    <hr class="border-gray-100">
+                @endif
                 <div>
                     <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">ผู้แจ้ง</p>
                     <div class="flex items-center gap-2">
@@ -126,12 +131,12 @@
 
                 <div id="reply-panel">
                     @if($canReply)
-                        @include('feedback.partials.reply-form', compact('ticket', 'isAdmin', 'remainingAttachments'))
+                        @include('feedback.partials.reply-form', compact('ticket', 'isAdmin', 'remainingAttachments', 'assignableUsers'))
                     @else
                         <div class="border-t border-gray-200 bg-gray-50 px-5 py-4 text-sm text-gray-600 text-center">
                             @if($ticket->isClosed())
                                 <i class="fas fa-lock mr-1 text-gray-400"></i>
-                                คำขอนี้ปิดแล้ว — ไม่สามารถส่งข้อความเพิ่มได้
+                                คำขอนี้ปิดเคสแล้ว — ไม่สามารถส่งข้อความเพิ่มได้
                             @else
                                 ไม่มีสิทธิ์ตอบกลับคำขอนี้
                             @endif

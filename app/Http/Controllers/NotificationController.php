@@ -9,6 +9,46 @@ use Illuminate\Support\Facades\Auth;
 class NotificationController extends Controller
 {
     /**
+     * หน้ารายการแจ้งเตือนทั้งหมดของผู้ใช้ที่ล็อกอิน
+     */
+    public function showIndex(Request $request)
+    {
+        $user = $request->user();
+        $filter = $request->get('filter', 'all');
+
+        $query = Notification::ownedByUser($user->id)
+            ->orderByDesc('created_at');
+
+        if ($filter === 'unread') {
+            $query->unread();
+        }
+
+        $notifications = $query->paginate(20)->withQueryString();
+        $unreadCount = Notification::ownedByUser($user->id)->unread()->count();
+
+        return view('notifications.index', compact('notifications', 'unreadCount', 'filter'));
+    }
+
+    /**
+     * ทำเครื่องหมายว่าอ่านแล้ว แล้วไปยังลิงก์ที่เกี่ยวข้อง (ถ้ามี)
+     */
+    public function open(Request $request, int $id)
+    {
+        $notification = Notification::ownedByUser($request->user()->id)->findOrFail($id);
+        $notification->markAsRead();
+
+        $url = $notification->actionUrl();
+
+        if (! $url) {
+            return redirect()
+                ->route('notifications.index')
+                ->with('error', 'ไม่พบลิงก์เนื้อหาที่เกี่ยวข้อง');
+        }
+
+        return redirect()->to($url);
+    }
+
+    /**
      * Get notifications for the authenticated user.
      */
     public function index(Request $request)
@@ -20,14 +60,14 @@ class NotificationController extends Controller
         $user = Auth::user();
         $limit = $request->get('limit', 10);
         
-        $notifications = Notification::forUser($user->id)
+        $notifications = Notification::ownedByUser($user->id)
             ->orderBy('created_at', 'desc')
             ->limit($limit)
             ->get();
 
         return response()->json([
             'notifications' => $notifications,
-            'unread_count' => Notification::forUser($user->id)->unread()->count()
+            'unread_count' => Notification::ownedByUser($user->id)->unread()->count(),
         ]);
     }
 
@@ -41,8 +81,8 @@ class NotificationController extends Controller
         }
         
         $user = Auth::user();
-        $count = Notification::forUser($user->id)->unread()->count();
-        
+        $count = Notification::ownedByUser($user->id)->unread()->count();
+
         return response()->json(['count' => $count]);
     }
 
@@ -52,41 +92,59 @@ class NotificationController extends Controller
     public function markAsRead(Request $request, $id)
     {
         $user = Auth::user();
-        $notification = Notification::forUser($user->id)->findOrFail($id);
-        
+        $notification = Notification::ownedByUser($user->id)->findOrFail($id);
+
         $notification->markAsRead();
-        
-        return response()->json(['success' => true]);
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json(['success' => true]);
+        }
+
+        return redirect()
+            ->route('notifications.index')
+            ->with('success', 'ทำเครื่องหมายว่าอ่านแล้ว');
     }
 
     /**
      * Mark all notifications as read.
      */
-    public function markAllAsRead()
+    public function markAllAsRead(Request $request)
     {
         $user = Auth::user();
-        
-        Notification::forUser($user->id)
+
+        Notification::ownedByUser($user->id)
             ->unread()
             ->update([
                 'is_read' => true,
-                'read_at' => now()
+                'read_at' => now(),
             ]);
-        
-        return response()->json(['success' => true]);
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json(['success' => true]);
+        }
+
+        return redirect()
+            ->route('notifications.index')
+            ->with('success', 'อ่านการแจ้งเตือนทั้งหมดแล้ว');
     }
 
     /**
      * Delete notification.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         $user = Auth::user();
-        $notification = Notification::forUser($user->id)->findOrFail($id);
-        
+        $notification = Notification::ownedByUser($user->id)->findOrFail($id);
+
         $notification->delete();
-        
-        return response()->json(['success' => true]);
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json(['success' => true]);
+        }
+
+        return redirect()
+            ->route('notifications.index')
+            ->with('success', 'ลบการแจ้งเตือนแล้ว');
     }
 
     /**
