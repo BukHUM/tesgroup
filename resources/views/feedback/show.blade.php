@@ -63,9 +63,13 @@
                 <div>
                     <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">ผู้แจ้ง</p>
                     <div class="flex items-center gap-2">
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600 text-sm font-semibold">
-                            {{ mb_substr($ticket->user?->name ?? $ticket->user?->uname ?? '?', 0, 1) }}
-                        </span>
+                        @if($ticket->user)
+                            <x-user-avatar :user="$ticket->user" :size="40" shape="rounded-lg" />
+                        @else
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-100 border border-gray-200">
+                                <i class="fas fa-user text-primary-600 text-sm"></i>
+                            </div>
+                        @endif
                         <span class="text-sm font-medium text-gray-900">{{ $ticket->user?->name ?? $ticket->user?->uname ?? '-' }}</span>
                     </div>
                 </div>

@@ -87,12 +87,12 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-200">
+            <table class="min-w-full md:table-fixed divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-14">#</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">คำขอ</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell">ผู้แจ้ง</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[36%] max-w-md">คำขอ</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell whitespace-nowrap">ผู้แจ้ง</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">วันที่</th>
                         <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-28"></th>
@@ -114,7 +114,7 @@
                             <td class="px-4 py-4 text-sm font-mono text-gray-500 align-top">
                                 #{{ $t->id }}
                             </td>
-                            <td class="px-4 py-4 align-top min-w-[200px]">
+                            <td class="px-4 py-4 align-top max-w-md w-[36%]">
                                 <div class="flex flex-wrap items-center gap-2 mb-1.5">
                                     @if($t->type === 'bug')
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-red-100 text-red-800">
@@ -133,19 +133,23 @@
                                         <span class="inline-flex px-2 py-0.5 text-xs font-medium rounded-md bg-gray-100 text-gray-600">ต่ำ</span>
                                     @endif
                                 </div>
-                                <p class="text-sm font-medium leading-snug {{ $st === 'closed' ? 'text-gray-600' : 'text-gray-900' }}">
+                                <p class="text-sm font-medium leading-snug line-clamp-2 {{ $st === 'closed' ? 'text-gray-600' : 'text-gray-900' }}" title="{{ $t->subject }}">
                                     {{ $t->subject }}
                                 </p>
                                 <p class="mt-1 text-xs text-gray-500 md:hidden">
                                     {{ $t->user?->name ?? $t->user?->uname ?? '-' }}
                                 </p>
                             </td>
-                            <td class="px-4 py-4 text-sm text-gray-900 align-top hidden md:table-cell">
+                            <td class="px-4 py-4 text-sm text-gray-900 align-top hidden md:table-cell whitespace-nowrap">
                                 <div class="flex items-center gap-2">
-                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600 text-xs font-semibold">
-                                        {{ mb_substr($t->user?->name ?? $t->user?->uname ?? '?', 0, 1) }}
-                                    </span>
-                                    <span class="truncate max-w-[140px]">{{ $t->user?->name ?? $t->user?->uname ?? '-' }}</span>
+                                    @if($t->user)
+                                        <x-user-avatar :user="$t->user" :size="40" shape="rounded-lg" />
+                                    @else
+                                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-100 border border-gray-200">
+                                            <i class="fas fa-user text-primary-600 text-sm"></i>
+                                        </div>
+                                    @endif
+                                    <span>{{ $t->user?->name ?? $t->user?->uname ?? '-' }}</span>
                                 </div>
                             </td>
                             <td class="px-4 py-4 align-top whitespace-nowrap">

@@ -50,13 +50,22 @@
         <div class="feedback-timeline-dot {{ $isStaff ? 'feedback-timeline-dot--blue' : 'feedback-timeline-dot--teal' }}"></div>
         <div class="feedback-timeline-card {{ $isStaff ? 'feedback-timeline-card--staff' : 'feedback-timeline-card--reporter' }}">
             <div class="flex flex-wrap items-start justify-between gap-2 mb-2 pb-2 border-b border-gray-100">
-                <div>
-                    <p class="text-sm font-semibold text-gray-900">{{ $activity->user?->name ?? $activity->user?->uname ?? '-' }}</p>
-                    @if($isStaff)
-                        <span class="inline-flex mt-1 px-2 py-0.5 text-xs font-medium rounded-md bg-primary-100 text-primary-800">ทีมงาน</span>
+                <div class="flex items-start gap-3 min-w-0">
+                    @if($activity->user)
+                        <x-user-avatar :user="$activity->user" :size="40" shape="rounded-lg" />
                     @else
-                        <span class="inline-flex mt-1 px-2 py-0.5 text-xs font-medium rounded-md bg-teal-50 text-teal-800">ผู้แจ้ง</span>
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-100 border border-gray-200">
+                            <i class="fas fa-user text-primary-600 text-sm"></i>
+                        </div>
                     @endif
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold text-gray-900">{{ $activity->user?->name ?? $activity->user?->uname ?? '-' }}</p>
+                        @if($isStaff)
+                            <span class="inline-flex mt-1 px-2 py-0.5 text-xs font-medium rounded-md bg-primary-100 text-primary-800">ทีมงาน</span>
+                        @else
+                            <span class="inline-flex mt-1 px-2 py-0.5 text-xs font-medium rounded-md bg-teal-50 text-teal-800">ผู้แจ้ง</span>
+                        @endif
+                    </div>
                 </div>
                 <p class="text-xs text-gray-500 whitespace-nowrap">{{ $activity->created_at->format('d/m/Y H:i') }}</p>
             </div>
