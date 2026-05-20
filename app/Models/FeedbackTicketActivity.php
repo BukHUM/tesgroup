@@ -57,13 +57,18 @@ class FeedbackTicketActivity extends Model
         return in_array($this->type, [self::TYPE_STATUS_CHANGED, self::TYPE_ATTACHMENT_ADDED, self::TYPE_ASSIGNED], true);
     }
 
-    public function isFromStaff(): bool
+    public function isFromStaff(?FeedbackTicket $contextTicket = null): bool
     {
-        if ($this->isSystemEvent() || ! $this->user_id || ! $this->ticket) {
+        if ($this->isSystemEvent() || ! $this->user_id) {
             return false;
         }
 
-        return (int) $this->user_id !== (int) $this->ticket->user_id;
+        $ticket = $contextTicket ?? ($this->relationLoaded('ticket') ? $this->ticket : null);
+        if (! $ticket) {
+            return false;
+        }
+
+        return (int) $this->user_id !== (int) $ticket->user_id;
     }
 
     public static function typeLabel(string $type): string

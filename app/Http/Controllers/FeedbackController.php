@@ -102,10 +102,7 @@ class FeedbackController extends Controller
     {
         $this->authorize('view', $ticket);
 
-        $ticket->load(['user', 'updatedByUser', 'assignedToUser', 'attachments', 'activities.user', 'activities.attachments']);
-
-        $this->activityService->backfillLegacyTimeline($ticket);
-        $ticket->load(['activities.user', 'activities.attachments']);
+        $this->prepareTicketForDisplay($ticket);
 
         $canReply = $request->user()->can('reply', $ticket);
         $isAdmin = $request->user()->canManageFeedbackTickets();
@@ -271,7 +268,7 @@ class FeedbackController extends Controller
     protected function jsonReplyResponse(Request $request, FeedbackTicket $ticket, $activityIdsBefore): JsonResponse
     {
         $ticket->refresh();
-        $ticket->load(['attachments', 'assignedToUser', 'activities.user', 'activities.attachments']);
+        $this->prepareTicketForDisplay($ticket);
 
         $newActivities = $ticket->activities
             ->whereNotIn('id', $activityIdsBefore)
@@ -426,5 +423,18 @@ class FeedbackController extends Controller
                 $this->activityService->logAttachmentAdded($ticket, $user, $attachment);
             }
         }
+    }
+
+    protected function prepareTicketForDisplay(FeedbackTicket $ticket): void
+    {
+        $ticket->load(['attachments', 'activities.attachments']);
+
+        if ($ticket->activities->isEmpty()) {
+            $this->activityService->backfillLegacyTimeline($ticket);
+            $ticket->unsetRelation('activities');
+            $ticket->load(['activities.attachments']);
+        }
+
+        $ticket->loadDisplayUsers();
     }
 }

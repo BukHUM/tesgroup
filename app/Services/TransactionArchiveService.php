@@ -11,6 +11,28 @@ class TransactionArchiveService
     /** Retries for MySQL deadlocks / lock wait (see DB::transaction $attempts). */
     public const TRANSACTION_ATTEMPTS = 8;
 
+    private static ?bool $hasTransactionTable = null;
+
+    private static ?bool $hasTransactionArchiveTable = null;
+
+    private static function transactionTableExists(): bool
+    {
+        if (self::$hasTransactionTable === null) {
+            self::$hasTransactionTable = Schema::hasTable('tb_transaction');
+        }
+
+        return self::$hasTransactionTable;
+    }
+
+    private static function transactionArchiveTableExists(): bool
+    {
+        if (self::$hasTransactionArchiveTable === null) {
+            self::$hasTransactionArchiveTable = Schema::hasTable('tb_transaction_archive');
+        }
+
+        return self::$hasTransactionArchiveTable;
+    }
+
     /**
      * Archive up to $batchSize rows in one DB transaction. Call repeatedly until done=true.
      *
@@ -18,7 +40,7 @@ class TransactionArchiveService
      */
     public function archiveNextBatch(Carbon $cutoffDate, int $batchSize): array
     {
-        if (! Schema::hasTable('tb_transaction_archive')) {
+        if (! self::transactionArchiveTableExists()) {
             throw new \RuntimeException('Archive tables are missing. Run migrations.');
         }
 
@@ -99,14 +121,42 @@ class TransactionArchiveService
 
     public function countCandidates(Carbon $cutoffDate): int
     {
-        if (! Schema::hasTable('tb_transaction')) {
-            return 0;
+        return $this->countCandidatesForCutoffs(['_single' => $cutoffDate])['_single'] ?? 0;
+    }
+
+    /**
+     * นับจำนวนรายการ archive ได้หลาย cutoff ในคำสั่งเดียว
+     *
+     * @param  array<string, Carbon>  $cutoffs
+     * @return array<string, int>
+     */
+    public function countCandidatesForCutoffs(array $cutoffs): array
+    {
+        $keys = array_keys($cutoffs);
+        $zeroed = array_fill_keys($keys, 0);
+
+        if ($cutoffs === [] || ! self::transactionTableExists()) {
+            return $zeroed;
         }
 
-        return (int) DB::table('tb_transaction')
+        $parts = [];
+        $bindings = [];
+        foreach ($cutoffs as $key => $cutoffDate) {
+            $parts[] = 'SUM(CASE WHEN doc_date < ? THEN 1 ELSE 0 END) as `'.$key.'`';
+            $bindings[] = $cutoffDate->format('Y-m-d');
+        }
+
+        $row = DB::table('tb_transaction')
             ->where('inactive', 0)
             ->whereNotNull('time_out')
-            ->where('doc_date', '<', $cutoffDate->format('Y-m-d'))
-            ->count();
+            ->selectRaw(implode(', ', $parts), $bindings)
+            ->first();
+
+        $result = [];
+        foreach ($keys as $key) {
+            $result[$key] = (int) ($row->{$key} ?? 0);
+        }
+
+        return $result;
     }
 }

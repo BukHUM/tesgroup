@@ -81,7 +81,7 @@ class FactoryController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
-        $items = $this->buildFactoryIndexQuery($request)->with('parentZone')->orderBy('shot_name')->get();
+        $items = $this->buildFactoryIndexQuery($request)->orderBy('shot_name')->get();
         $rows = $items->values()->map(fn (Factory $f, int $i) => [
             $i + 1,
             $f->id,
@@ -135,7 +135,7 @@ class FactoryController extends Controller
 
     private function buildFactoryIndexQuery(Request $request): Builder
     {
-        $query = Factory::query();
+        $query = Factory::query()->with('parentZone');
 
         if ($request->filled('search')) {
             $search = $request->search;

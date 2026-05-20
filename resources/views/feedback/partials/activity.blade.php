@@ -1,5 +1,5 @@
 @php
-    $isStaff = $activity->isFromStaff();
+    $isStaff = $activity->isFromStaff($ticket);
     $isSystem = $activity->isSystemEvent();
     $cardAttachments = $activity->attachments;
     if ($activity->type === \App\Models\FeedbackTicketActivity::TYPE_CREATED && $cardAttachments->isEmpty()) {

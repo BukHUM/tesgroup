@@ -95,7 +95,42 @@ class FeedbackTicket extends Model
 
     public function activities(): HasMany
     {
-        return $this->hasMany(FeedbackTicketActivity::class, 'feedback_ticket_id');
+        return $this->hasMany(FeedbackTicketActivity::class, 'feedback_ticket_id')
+            ->orderBy('created_at');
+    }
+
+    /**
+     * โหลด user ที่เกี่ยวข้องครั้งเดียว (ลด duplicate query)
+     */
+    public function loadDisplayUsers(): void
+    {
+        if (! $this->relationLoaded('activities')) {
+            $this->load('activities');
+        }
+
+        $ids = collect([$this->user_id, $this->updated_by, $this->assigned_to])
+            ->merge($this->activities->pluck('user_id'))
+            ->filter(fn ($id) => $id !== null && $id !== '')
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            $this->setRelation('user', null);
+            $this->setRelation('updatedByUser', null);
+            $this->setRelation('assignedToUser', null);
+
+            return;
+        }
+
+        $users = User::query()->whereIn('id', $ids)->get()->keyBy('id');
+
+        $this->setRelation('user', $users->get($this->user_id));
+        $this->setRelation('updatedByUser', $this->updated_by ? $users->get($this->updated_by) : null);
+        $this->setRelation('assignedToUser', $this->assigned_to ? $users->get($this->assigned_to) : null);
+
+        $this->activities->each(function (FeedbackTicketActivity $activity) use ($users) {
+            $activity->setRelation('user', $activity->user_id ? $users->get($activity->user_id) : null);
+        });
     }
 
     public function isOwnedBy(User $user): bool

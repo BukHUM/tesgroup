@@ -92,7 +92,11 @@ class FeedbackTicketActivityService
      */
     public function backfillLegacyTimeline(FeedbackTicket $ticket): void
     {
-        if ($ticket->activities()->exists()) {
+        if ($ticket->relationLoaded('activities') && $ticket->activities->isNotEmpty()) {
+            return;
+        }
+
+        if (! $ticket->relationLoaded('activities') && $ticket->activities()->exists()) {
             return;
         }
 

@@ -219,7 +219,7 @@
                         </td>
                         <td class="px-6 py-4">
                             <div class="text-sm text-gray-900">{{ $factory->address ?? 'ไม่ระบุที่อยู่' }}</div>
-                            <div class="text-sm text-gray-500">{{ $factory->parentZone->parent_zone_name ?? 'ไม่ระบุเขต' }}</div>
+                            <div class="text-sm text-gray-500">{{ $factory->parentZone?->parent_zone_name ?? 'ไม่ระบุเขต' }}</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm text-gray-900">{{ $factory->full_name }}</div>

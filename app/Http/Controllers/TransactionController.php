@@ -681,11 +681,13 @@ class TransactionController extends Controller
                 ];
             });
 
+        $entryTemplates = TransactionEntryTemplate::formRowsForCreatePage();
+
         return [
             'hospitals' => $hospitals,
             'parentZoneRoutes' => $parentZoneRoutes,
-            'scheduleTemplates' => TransactionEntryTemplate::scheduleRowsForForm(),
-            'planTemplates' => TransactionEntryTemplate::planRowsForForm(),
+            'scheduleTemplates' => $entryTemplates['schedule'],
+            'planTemplates' => $entryTemplates['plan'],
         ];
     }
 

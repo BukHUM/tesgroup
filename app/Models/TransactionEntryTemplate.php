@@ -10,6 +10,9 @@ class TransactionEntryTemplate extends Model
 
     public const TYPE_PLAN = 'plan';
 
+    /** @var array{schedule: array, plan: array}|null */
+    private static ?array $formRowsCache = null;
+
     protected $table = 'tb_transaction_entry_template';
 
     protected $fillable = [
@@ -72,20 +75,59 @@ class TransactionEntryTemplate extends Model
     }
 
     /**
-     * @return array<int, array<string, mixed>>
+     * โหลดเทมเพลตรอบเก็บ + แผนงานครั้งเดียว (ใช้ในหน้าบันทึกรายการ)
+     *
+     * @return array{schedule: array<int, array<string, mixed>>, plan: array<int, array<string, mixed>>}
      */
-    public static function scheduleRowsForForm(): array
+    public static function formRowsForCreatePage(): array
     {
+        if (self::$formRowsCache !== null) {
+            return self::$formRowsCache;
+        }
+
+        $defaults = [
+            'schedule' => config('transaction_entry_templates.schedule_templates', []),
+            'plan' => config('transaction_entry_templates.plan_templates', []),
+        ];
+
         try {
-            $q = self::query()->active()->forType(self::TYPE_SCHEDULE)->orderBy('sort_order')->orderBy('id');
-            if ($q->exists()) {
-                return $q->get()->map(fn (self $t) => $t->toScheduleFormRow())->all();
+            $templates = self::query()
+                ->active()
+                ->whereIn('template_type', [self::TYPE_SCHEDULE, self::TYPE_PLAN])
+                ->orderBy('template_type')
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get();
+
+            if ($templates->isEmpty()) {
+                return self::$formRowsCache = $defaults;
             }
+
+            $byType = $templates->groupBy('template_type');
+            $schedule = $byType->get(self::TYPE_SCHEDULE, collect());
+            $plan = $byType->get(self::TYPE_PLAN, collect());
+
+            return self::$formRowsCache = [
+                'schedule' => $schedule->isNotEmpty()
+                    ? $schedule->map(fn (self $t) => $t->toScheduleFormRow())->all()
+                    : $defaults['schedule'],
+                'plan' => $plan->isNotEmpty()
+                    ? $plan->map(fn (self $t) => $t->toPlanFormRow())->all()
+                    : $defaults['plan'],
+            ];
         } catch (\Throwable) {
             // table missing etc.
         }
 
-        return config('transaction_entry_templates.schedule_templates', []);
+        return self::$formRowsCache = $defaults;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public static function scheduleRowsForForm(): array
+    {
+        return self::formRowsForCreatePage()['schedule'];
     }
 
     /**
@@ -93,14 +135,6 @@ class TransactionEntryTemplate extends Model
      */
     public static function planRowsForForm(): array
     {
-        try {
-            $q = self::query()->active()->forType(self::TYPE_PLAN)->orderBy('sort_order')->orderBy('id');
-            if ($q->exists()) {
-                return $q->get()->map(fn (self $t) => $t->toPlanFormRow())->all();
-            }
-        } catch (\Throwable) {
-        }
-
-        return config('transaction_entry_templates.plan_templates', []);
+        return self::formRowsForCreatePage()['plan'];
     }
 }

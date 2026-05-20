@@ -45,12 +45,12 @@ class SettingsController extends Controller
         ];
         try {
             $archiveSvc = app(TransactionArchiveService::class);
-            $archiveCandidates = [
-                '3_months' => $archiveSvc->countCandidates(now()->subMonths(3)),
-                '6_months' => $archiveSvc->countCandidates(now()->subMonths(6)),
-                '1_year' => $archiveSvc->countCandidates(now()->subYear()),
-                '2_years' => $archiveSvc->countCandidates(now()->subYears(2)),
-            ];
+            $archiveCandidates = $archiveSvc->countCandidatesForCutoffs([
+                '3_months' => now()->subMonths(3),
+                '6_months' => now()->subMonths(6),
+                '1_year' => now()->subYear(),
+                '2_years' => now()->subYears(2),
+            ]);
         } catch (\Throwable $e) {
             // หน้านี้ต้องแสดงปุ่มได้เสมอ แม้นับจำนวนล่วงหน้าจะล้มเหลว
         }
@@ -529,7 +529,7 @@ class SettingsController extends Controller
         $auditLogs = $this->buildAuditLogQuery($request)
             ->orderBy('created_at', 'desc')
             ->paginate(20);
-        $auditLogTotal = (int) DB::table('tb_audit_logs')->count();
+        $auditLogTotal = $this->auditLogSystemTotalCount($request, $auditLogs);
         $users = DB::table('tb_user')->select('id', 'uname', 'full_name')->get();
 
         $applicationLogFiles = $this->listStorageLogFiles();
@@ -719,6 +719,26 @@ class SettingsController extends Controller
     /**
      * @return \Illuminate\Database\Query\Builder
      */
+    private function auditLogHasFilters(Request $request): bool
+    {
+        return $request->filled('user_id')
+            || $request->filled('action')
+            || $request->filled('date_from')
+            || $request->filled('date_to');
+    }
+
+    /**
+     * จำนวนรายการทั้งหมดในระบบ (ใช้เมื่อมีตัวกรอง — ไม่ซ้ำกับ count ของ paginate)
+     */
+    private function auditLogSystemTotalCount(Request $request, $paginator): int
+    {
+        if ($this->auditLogHasFilters($request)) {
+            return (int) DB::table('tb_audit_logs')->count();
+        }
+
+        return (int) $paginator->total();
+    }
+
     private function buildAuditLogQuery(Request $request)
     {
         $query = DB::table('tb_audit_logs');
