@@ -3,25 +3,6 @@
 @section('title', 'แก้ไขรายการ - TES Group')
 
 @section('content')
-@php
-    $txTimeHtml = function ($v) {
-        if ($v === null || $v === '') {
-            return '';
-        }
-        $s = preg_replace('/\D/', '', (string) $v);
-        if (strlen($s) >= 6) {
-            return substr($s, 0, 2).':'.substr($s, 2, 2);
-        }
-        if (strlen($s) >= 4) {
-            return substr($s, 0, 2).':'.substr($s, 2, 2);
-        }
-        $x = (string) $v;
-
-        return strlen($x) >= 5 ? substr($x, 0, 5) : $x;
-    };
-    $timeInVal = $txTimeHtml(old('time_in', $transaction->time_in));
-    $timeOutVal = $txTimeHtml(old('time_out', $transaction->time_out));
-@endphp
 <div class="p-6">
     <!-- Page Header -->
     <div class="mb-8">
@@ -175,30 +156,8 @@
                         <p id="plan_template_hint" class="mt-1 text-xs text-gray-500"></p>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <label for="plan_id" class="block text-sm font-semibold text-gray-700 mb-2">
-                            <i class="fas fa-hashtag mr-1 text-indigo-600"></i>
-                            รหัสแผนงาน
-                        </label>
-                        <input type="number" id="plan_id" name="plan_id" value="{{ old('plan_id', $transaction->plan_id) }}" min="0"
-                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('plan_id') border-red-500 @enderror">
-                        @error('plan_id')
-                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-                    <div>
-                        <label for="plan_group" class="block text-sm font-semibold text-gray-700 mb-2">
-                            <i class="fas fa-layer-group mr-1 text-indigo-600"></i>
-                            กลุ่มแผนงาน
-                        </label>
-                        <input type="text" id="plan_group" name="plan_group" value="{{ old('plan_group', $transaction->plan_group) }}" maxlength="20"
-                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('plan_group') border-red-500 @enderror">
-                        @error('plan_group')
-                            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
+                <input type="hidden" id="plan_id" name="plan_id" value="{{ old('plan_id', $transaction->plan_id) }}">
+                <input type="hidden" id="plan_group" name="plan_group" value="{{ old('plan_group', $transaction->plan_group) }}">
             </div>
 
             <!-- Location Information -->
@@ -247,31 +206,14 @@
                             </button>
                         </div>
 
-                        <!-- Time Information - อยู่ใต้โรงพยาบาล -->
-                        <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div>
-                                <label for="time_in" class="block text-sm font-semibold text-gray-700 mb-2">
-                                    <i class="fas fa-sign-in-alt mr-1 text-green-600"></i>
-                                    เวลาเข้าเก็บขน <span class="text-red-500">*</span>
-                                </label>
-                                <input type="time" id="time_in" name="time_in" value="{{ $timeInVal }}" step="60" required
-                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('time_in') border-red-500 @enderror">
-                                @error('time_in')
-                                    <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
-                                @enderror
-                            </div>
-
-                            <div>
-                                <label for="time_out" class="block text-sm font-semibold text-gray-700 mb-2">
-                                    <i class="fas fa-sign-out-alt mr-1 text-red-600"></i>
-                                    เวลาออก
-                                </label>
-                                <input type="time" id="time_out" name="time_out" value="{{ $timeOutVal }}" step="60"
-                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('time_out') border-red-500 @enderror">
-                                @error('time_out')
-                                    <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
-                                @enderror
-                            </div>
+                        <div class="mt-4">
+                            @include('partials.form-time-fields', [
+                                'timeInLabel' => 'เวลาเข้าเก็บขน',
+                                'timeOutLabel' => 'เวลาออก',
+                                'timeInRequired' => true,
+                                'timeInValue' => old('time_in', $transaction->time_in),
+                                'timeOutValue' => old('time_out', $transaction->time_out),
+                            ])
                         </div>
                     </div>
 
@@ -416,7 +358,7 @@
                         พนักงานเก็บขน
                     </label>
                     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                        @for($i = 1; $i <= 5; $i++)
+                        @for($i = 1; $i <= 2; $i++)
                         <div>
                             <label for="worker_id{{ $i }}" class="block text-sm font-semibold text-gray-700 mb-2">พนักงาน {{ $i }}</label>
                             <div class="relative">
@@ -653,7 +595,12 @@ document.addEventListener('DOMContentLoaded', function() {
     function timeForHtmlInput(val) {
         const n = normalizeTimeForInput(val);
         if (!n) return '';
-        return n.length >= 8 ? n.slice(0, 5) : (n.length === 5 ? n : n);
+        const short = n.length >= 8 ? n.slice(0, 5) : (n.length === 5 ? n : n);
+        if (typeof window.tesNormalizeTimeInput === 'function') {
+            const normalized = window.tesNormalizeTimeInput(short);
+            return normalized === null ? short : normalized;
+        }
+        return short;
     }
 
     function updateHospitalContractPanel(item) {
@@ -1005,7 +952,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initSearchableDropdown('car_search', 'car_dropdown', 'car_id', 'car_suggestions', allCars, 'car');
     
     // Initialize worker dropdowns
-    for (let i = 1; i <= 5; i++) {
+    for (let i = 1; i <= 2; i++) {
         initSearchableDropdown(`worker_search${i}`, `worker_dropdown${i}`, `worker_id${i}`, `worker_suggestions${i}`, allWorkers, 'worker');
     }
 
@@ -1061,7 +1008,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (c) document.getElementById('car_search').value = c.car_no;
         }
 
-        for (let i = 1; i <= 5; i++) {
+        for (let i = 1; i <= 2; i++) {
             const workerId = document.getElementById(`worker_id${i}`).value;
             if (workerId) {
                 const w = allWorkers.find(x => String(x.id) === String(workerId));
@@ -1206,4 +1153,5 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 </style>
 @endpush
+@include('partials.bind-time-inputs-script')
 @endsection

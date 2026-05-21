@@ -14,39 +14,8 @@
     $lng = old('longitude', $hospital->longitude ?? '');
     $mapCoordsDisplay = old('map_coords', HospitalCoordinates::toDisplayString($lat, $lng));
 
-    $parseTime = function (?string $value): array {
-        $value = trim((string) $value);
-        if ($value === '') {
-            return ['h' => '', 'm' => ''];
-        }
-        if (preg_match('/^(\d{1,2}):(\d{2})/', $value, $m)) {
-            return ['h' => sprintf('%02d', (int) $m[1]), 'm' => sprintf('%02d', (int) $m[2])];
-        }
-        if (preg_match('/^\d{6}$/', $value)) {
-            return ['h' => substr($value, 0, 2), 'm' => substr($value, 2, 2)];
-        }
-        if (preg_match('/^\d{4}$/', $value)) {
-            return ['h' => substr($value, 0, 2), 'm' => substr($value, 2, 2)];
-        }
-
-        return ['h' => '', 'm' => ''];
-    };
-
-    $formatTimeDisplay = function (?string $value) use ($parseTime): string {
-        $value = trim((string) $value);
-        if ($value === '') {
-            return '';
-        }
-        $parts = $parseTime($value);
-        if ($parts['h'] !== '' && $parts['m'] !== '') {
-            return $parts['h'].':'.$parts['m'];
-        }
-
-        return $value;
-    };
-
-    $timeInDisplay = $formatTimeDisplay(old('time_in', $hospital->time_in ?? ''));
-    $timeOutDisplay = $formatTimeDisplay(old('time_out', $hospital->time_out ?? ''));
+    $timeInValue = old('time_in', $hospital->time_in ?? '');
+    $timeOutValue = old('time_out', $hospital->time_out ?? '');
 @endphp
 
 <div class="{{ $fStack }}" id="hospital-location-fields">
@@ -62,7 +31,7 @@
                    autocomplete="off"
                    placeholder="เช่น 13.7563, 100.5018 หรือลิงก์ maps.app.goo.gl"
                    required
-                   class="{{ $fc }} min-w-0 flex-1 font-mono text-[13px] @error('map_coords') border-red-500 @enderror @error('latitude') border-red-500 @enderror @error('longitude') border-red-500 @enderror">
+                   class="{{ $fc }} min-w-0 flex-1 font-mono text-sm @error('map_coords') border-red-500 @enderror @error('latitude') border-red-500 @enderror @error('longitude') border-red-500 @enderror">
             <button type="button"
                     id="btn_pick_map_coords"
                     class="inline-flex shrink-0 items-center justify-center rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100">
@@ -89,40 +58,15 @@
         @enderror
     </div>
 
-    <div class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
-        <div>
-            <label for="time_in" class="{{ $fl }}">เวลาเปิด</label>
-            <input type="text"
-                   id="time_in"
-                   name="time_in"
-                   value="{{ $timeInDisplay }}"
-                   maxlength="5"
-                   inputmode="numeric"
-                   autocomplete="off"
-                   placeholder="09:00"
-                   class="{{ $fc }} max-w-[8rem] font-mono @error('time_in') border-red-500 @enderror">
-            <p class="{{ $fh }}">รูปแบบ 24 ชม. เช่น <span class="font-mono">09:00</span> หรือ <span class="font-mono">17:30</span> (ไม่ใช้ AM/PM)</p>
-            @error('time_in')
-                <p class="{{ $fe }}">{{ $message }}</p>
-            @enderror
-        </div>
-        <div>
-            <label for="time_out" class="{{ $fl }}">เวลาปิด</label>
-            <input type="text"
-                   id="time_out"
-                   name="time_out"
-                   value="{{ $timeOutDisplay }}"
-                   maxlength="5"
-                   inputmode="numeric"
-                   autocomplete="off"
-                   placeholder="17:00"
-                   class="{{ $fc }} max-w-[8rem] font-mono @error('time_out') border-red-500 @enderror">
-            <p class="{{ $fh }}">รูปแบบ 24 ชม. เช่น <span class="font-mono">08:00</span> หรือ <span class="font-mono">18:30</span></p>
-            @error('time_out')
-                <p class="{{ $fe }}">{{ $message }}</p>
-            @enderror
-        </div>
-    </div>
+    @include('partials.form-time-fields', [
+        'fc' => $fc,
+        'fl' => $fl,
+        'fh' => $fh,
+        'fe' => $fe,
+        'fg' => $fg,
+        'timeInValue' => $timeInValue,
+        'timeOutValue' => $timeOutValue,
+    ])
 </div>
 
 <div id="hospital-map-picker-modal" class="fixed inset-0 z-[60] hidden overflow-y-auto" aria-hidden="true" role="dialog">

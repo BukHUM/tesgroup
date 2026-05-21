@@ -59,9 +59,17 @@ class TransactionUnifiedQueryService
         if ($request->filled('status')) {
             $status = $request->status;
             if ($status === 'pending') {
-                $query->where($alias.'.inactive', 0)->whereNull($alias.'.time_in');
+                $query->where($alias.'.inactive', 0)
+                    ->whereNull($alias.'.time_in')
+                    ->where($alias.'.doc_date', '<=', now()->format('Y-m-d'));
+            } elseif ($status === 'scheduled') {
+                $query->where($alias.'.inactive', 0)
+                    ->where($alias.'.doc_date', '>', now()->format('Y-m-d'));
             } elseif ($status === 'in_progress') {
-                $query->where($alias.'.inactive', 0)->whereNotNull($alias.'.time_in')->whereNull($alias.'.time_out');
+                $query->where($alias.'.inactive', 0)
+                    ->whereNotNull($alias.'.time_in')
+                    ->whereNull($alias.'.time_out')
+                    ->where($alias.'.doc_date', '<=', now()->format('Y-m-d'));
             } elseif ($status === 'completed') {
                 $query->where($alias.'.inactive', 0)->whereNotNull($alias.'.time_out');
             } elseif ($status === 'overdue') {
@@ -117,17 +125,26 @@ class TransactionUnifiedQueryService
                 'filter_value' => '',
             ],
             [
+                'title' => 'รอถึงวันเก็บขน',
+                'value' => $mk()->where('t.inactive', 0)->where('t.doc_date', '>', now()->format('Y-m-d'))->count(),
+                'icon' => 'fas fa-calendar-plus',
+                'color' => 'purple',
+                'subtitle' => 'รายการ',
+                'description' => 'สร้างล่วงหน้าจากชุดทำซ้ำ • ยังไม่ถึงวัน doc_date',
+                'filter_value' => 'scheduled',
+            ],
+            [
                 'title' => 'รอการดำเนินการ',
-                'value' => $mk()->where('t.inactive', 0)->whereNull('t.time_in')->count(),
+                'value' => $mk()->where('t.inactive', 0)->whereNull('t.time_in')->where('t.doc_date', '<=', now()->format('Y-m-d'))->count(),
                 'icon' => 'fas fa-clock',
                 'color' => 'warning',
                 'subtitle' => 'รายการ',
-                'description' => 'ยังไม่ได้เช็คอินที่โรงพยาบาล • รอพนักงานขับรถเริ่มงาน',
+                'description' => 'ถึงวันเก็บขนแล้ว • ยังไม่เช็คอิน',
                 'filter_value' => 'pending',
             ],
             [
                 'title' => 'กำลังดำเนินการ',
-                'value' => $mk()->where('t.inactive', 0)->whereNotNull('t.time_in')->whereNull('t.time_out')->count(),
+                'value' => $mk()->where('t.inactive', 0)->whereNotNull('t.time_in')->whereNull('t.time_out')->where('t.doc_date', '<=', now()->format('Y-m-d'))->count(),
                 'icon' => 'fas fa-truck',
                 'color' => 'info',
                 'subtitle' => 'รายการ',

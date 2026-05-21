@@ -26,6 +26,8 @@ class Transaction extends Model
         'tank_ids',
         'note',
         'ref_transaction_id',
+        'recurrence_series_id',
+        'recurrence_index',
         'created_by',
         'request_edit_by',
         'approve_edit_by',

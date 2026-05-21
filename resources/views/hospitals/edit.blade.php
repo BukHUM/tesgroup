@@ -6,14 +6,8 @@
 @php
     $selRegion = old('region_id', $initialRegionId);
     $selRoute = old('route_id', $initialRouteId);
-    $fc = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
-    $fl = 'mb-2 block text-sm font-medium text-gray-700';
-    $flSm = 'mb-2 block text-xs font-medium text-gray-600';
-    $fh = 'mt-2 text-[11px] leading-relaxed text-gray-500';
-    $fe = 'mt-1.5 text-sm text-red-600';
-    $fg = 'gap-5';
-    $fStack = 'space-y-5';
 @endphp
+@php(extract(\App\Support\FormFieldTokens::vars(), EXTR_SKIP))
 <div class="p-4 md:p-6">
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -43,7 +37,7 @@
 
     <div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
         <div class="border-b border-gray-200 bg-slate-50 px-4 py-3">
-            <p class="text-sm text-gray-600">ช่องที่มี <span class="text-red-500">*</span> ต้องกรอก</p>
+            <p class="text-base text-gray-600">ช่องที่มี <span class="text-red-500">*</span> ต้องกรอก</p>
         </div>
 
         <form id="hospital-main-form" action="{{ route('hospitals.update', $hospital->id) }}" method="POST" enctype="multipart/form-data">
@@ -164,5 +158,6 @@
 @include('hospitals.partials.contract-documents-script')
 @include('hospitals.partials.collection-schedule-script')
 @include('hospitals.partials.form-location-script')
+@include('partials.bind-time-inputs-script')
 @include('hospitals.partials.form-submit-script')
 @endpush

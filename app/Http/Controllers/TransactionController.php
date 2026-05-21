@@ -17,10 +17,13 @@ use App\Models\WasteType;
 use App\Models\User;
 use App\Models\Car;
 use App\Services\TransactionPerformanceService;
+use App\Services\TransactionRecurrenceService;
 use App\Services\TransactionUnifiedQueryService;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\TransactionTables;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\NotificationController;
 
@@ -121,11 +124,11 @@ class TransactionController extends Controller
     {
         $form = $this->transactionsFormLookups();
 
-        $factories = Factory::active()->select('id', 'full_name')->orderBy('full_name', 'asc')->get();
+        $factories = Factory::active()->select('id', 'full_name', 'parent_zone_id')->orderBy('full_name', 'asc')->get();
 
         $wasteTypes = WasteType::active()->select('id', 'waste_name')->orderBy('waste_name', 'asc')->get();
 
-        $users = User::active()->select('id', 'full_name', 'user_level', 'uname', 'user_code')->orderBy('full_name', 'asc')->get();
+        $users = $this->usersForTransactionForm();
 
         $cars = Car::active()->select('id', 'car_no')->orderBy('car_no', 'asc')->get();
 
@@ -135,7 +138,7 @@ class TransactionController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request, TransactionRecurrenceService $recurrence)
     {
         $request->validate([
             'doc_date' => 'required|date',
@@ -153,13 +156,160 @@ class TransactionController extends Controller
             'plan_group' => 'nullable|string|max:20',
             'contract_id' => 'nullable|integer',
             'tn_contract_id' => 'nullable|integer',
+            'repeat_enabled' => 'nullable|boolean',
+            'repeat_frequency' => 'nullable|required_if:repeat_enabled,1|in:daily,weekly,biweekly,monthly,flexible',
+            'repeat_until' => 'nullable|required_if:repeat_enabled,1|date|after_or_equal:doc_date',
+            'repeat_schedule_json' => 'nullable|string',
         ]);
 
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
         $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
+        $this->assertFactoryMatchesRouteRegion((int) $request->route_parent_zone_id, (int) $request->factory_id);
+        $this->assertPersonnelMatchesRoute((int) $request->route_parent_zone_id, (int) $request->driver_id, 'driver_id');
+        foreach ([1, 2, 3, 4, 5] as $workerSlot) {
+            $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
+            if ($workerId > 0) {
+                $this->assertPersonnelMatchesRoute(
+                    (int) $request->route_parent_zone_id,
+                    $workerId,
+                    'worker_id'.$workerSlot
+                );
+            }
+        }
 
-        $transaction = Transaction::create([
-            'doc_date' => $request->doc_date,
+        $hospital = Hospital::query()
+            ->select('id', 'hospital_name', 'contract_end_date')
+            ->findOrFail((int) $request->hospital_id);
+
+        $occurrences = [[
+            'doc_date' => $request->date('doc_date')->toDateString(),
+            'time_in' => $request->time_in,
+            'time_out' => $request->time_out,
+        ]];
+        $seriesId = null;
+
+        if ($request->boolean('repeat_enabled')) {
+            $repeatUntil = $request->date('repeat_until');
+            $contractEnd = $hospital->contract_end_date;
+            $frequency = (string) $request->repeat_frequency;
+
+            if ($contractEnd !== null && $repeatUntil->gt($contractEnd)) {
+                throw ValidationException::withMessages([
+                    'repeat_until' => 'วันสิ้นสุดทำซ้ำต้องไม่เกินวันสิ้นสุดสัญญาโรงพยาบาล ('.$contractEnd->format('d/m/Y').')',
+                ]);
+            }
+
+            if ($frequency === 'flexible') {
+                $schedule = $recurrence->validateFlexibleSchedule($request->input('repeat_schedule_json'));
+                $occurrences = $recurrence->buildOccurrencesFromFlexibleSchedule(
+                    $request->date('doc_date'),
+                    $repeatUntil,
+                    $schedule,
+                    $contractEnd,
+                );
+            } else {
+                $docDates = $recurrence->buildDocDates(
+                    $request->date('doc_date'),
+                    $frequency,
+                    $repeatUntil,
+                    $contractEnd,
+                );
+                $occurrences = array_map(fn (string $docDate) => [
+                    'doc_date' => $docDate,
+                    'time_in' => $request->time_in,
+                    'time_out' => $request->time_out,
+                ], $docDates);
+            }
+
+            if ($occurrences === []) {
+                throw ValidationException::withMessages([
+                    'repeat_until' => 'ไม่มีวันที่เข้าเก็บขนในช่วงที่เลือก (ตรวจสอบวันที่เริ่ม ตารางวัน–เวลา และวันสิ้นสุดสัญญา)',
+                ]);
+            }
+
+            if (count($occurrences) > TransactionRecurrenceService::MAX_OCCURRENCES) {
+                throw ValidationException::withMessages([
+                    'repeat_batch' => 'จำนวนรายการที่จะสร้างเกิน '.TransactionRecurrenceService::MAX_OCCURRENCES.' รายการ — ลดช่วงวันที่หรือเปลี่ยนความถี่',
+                ]);
+            }
+
+            $seriesId = (string) Str::uuid();
+        }
+
+        $basePayload = $this->transactionPayloadFromRequest($request);
+        $created = [];
+        $anchorId = null;
+
+        DB::transaction(function () use ($request, $occurrences, $seriesId, $basePayload, &$created, &$anchorId) {
+            foreach ($occurrences as $index => $occurrence) {
+                $row = array_merge($basePayload, [
+                    'doc_date' => $occurrence['doc_date'],
+                    'time_in' => $occurrence['time_in'],
+                    'time_out' => $occurrence['time_out'],
+                    'recurrence_series_id' => $seriesId,
+                    'recurrence_index' => $index,
+                    'ref_transaction_id' => $index > 0 ? $anchorId : null,
+                ]);
+
+                $transaction = Transaction::create($row);
+                if ($index === 0) {
+                    $anchorId = $transaction->id;
+                }
+                $created[] = $transaction;
+
+                if ($index === 0 && $request->has('details') && is_array($request->details)) {
+                    foreach ($request->details as $detailIndex => $detail) {
+                        if (! empty($detail['waste_type_id']) && ! empty($detail['qr_id'])) {
+                            TransactionDtl::create([
+                                'transaction_id' => $transaction->id,
+                                'seq' => $detailIndex + 1,
+                                'waste_type_id' => $detail['waste_type_id'],
+                                'qr_id' => $detail['qr_id'],
+                                'tank_weight' => $detail['tank_weight'] ?? 0,
+                                'waste_weight' => $detail['waste_weight'] ?? 0,
+                                'tank_waste_weight' => ($detail['tank_weight'] ?? 0) + ($detail['waste_weight'] ?? 0),
+                                'qrcode' => $detail['qrcode'] ?? null,
+                                'is_scan' => $detail['is_scan'] ?? 'N',
+                                'update_by' => auth()->id(),
+                            ]);
+                        }
+                    }
+                }
+            }
+        });
+
+        $transaction = $created[0];
+        $factory = Factory::find($transaction->factory_id);
+        $count = count($created);
+        $message = $count > 1
+            ? "สร้างรายการล่วงหน้า {$count} รายการ (ชุดเดียวกัน) เรียบร้อยแล้ว"
+            : 'เพิ่มรายการเรียบร้อยแล้ว';
+
+        NotificationController::createGlobalNotification(
+            'transaction_created',
+            $count > 1 ? 'สร้างรายการล่วงหน้าหลายรอบ' : 'รายการใหม่ถูกสร้าง',
+            $count > 1
+                ? "สร้าง {$count} รายการจาก {$hospital->hospital_name} ถึง ".Carbon::parse($occurrences[array_key_last($occurrences)]['doc_date'])->format('d/m/Y')
+                : "รายการขนส่ง #{$transaction->ref_no} จาก {$hospital->hospital_name} ไป {$factory->full_name}",
+            [
+                'transaction_id' => $transaction->id,
+                'ref_no' => $transaction->ref_no,
+                'hospital_name' => $hospital->hospital_name,
+                'factory_name' => $factory->full_name,
+                'batch_count' => $count,
+                'recurrence_series_id' => $seriesId,
+            ]
+        );
+
+        return redirect()->route('transactions.index')->with('success', $message);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function transactionPayloadFromRequest(Request $request): array
+    {
+        return [
             'ref_no' => $request->ref_no,
             'hospital_id' => $request->hospital_id,
             'route_parent_zone_id' => $request->route_parent_zone_id,
@@ -183,45 +333,7 @@ class TransactionController extends Controller
             'plan_group' => $request->plan_group,
             'contract_id' => $request->contract_id,
             'tn_contract_id' => $request->tn_contract_id,
-        ]);
-
-        // Create transaction details if provided
-        if ($request->has('details') && is_array($request->details)) {
-            foreach ($request->details as $index => $detail) {
-                if (!empty($detail['waste_type_id']) && !empty($detail['qr_id'])) {
-                    TransactionDtl::create([
-                        'transaction_id' => $transaction->id,
-                        'seq' => $index + 1,
-                        'waste_type_id' => $detail['waste_type_id'],
-                        'qr_id' => $detail['qr_id'],
-                        'tank_weight' => $detail['tank_weight'] ?? 0,
-                        'waste_weight' => $detail['waste_weight'] ?? 0,
-                        'tank_waste_weight' => ($detail['tank_weight'] ?? 0) + ($detail['waste_weight'] ?? 0),
-                        'qrcode' => $detail['qrcode'] ?? null,
-                        'is_scan' => $detail['is_scan'] ?? 'N',
-                        'update_by' => auth()->id(),
-                    ]);
-                }
-            }
-        }
-
-        // Create notification for new transaction
-        $hospital = Hospital::find($transaction->hospital_id);
-        $factory = Factory::find($transaction->factory_id);
-        
-        NotificationController::createGlobalNotification(
-            'transaction_created',
-            'รายการใหม่ถูกสร้าง',
-            "รายการขนส่ง #{$transaction->ref_no} จาก {$hospital->hospital_name} ไป {$factory->full_name}",
-            [
-                'transaction_id' => $transaction->id,
-                'ref_no' => $transaction->ref_no,
-                'hospital_name' => $hospital->hospital_name,
-                'factory_name' => $factory->full_name
-            ]
-        );
-
-        return redirect()->route('transactions.index')->with('success', 'เพิ่มรายการเรียบร้อยแล้ว');
+        ];
     }
 
     /**
@@ -650,7 +762,7 @@ class TransactionController extends Controller
     private function transactionsFormLookups(): array
     {
         $hospitals = Hospital::active()
-            ->select('id', 'hospital_name', 'time_in', 'time_out', 'collection_schedule', 'collection_schedule_note', 'collection_schedule_strict', 'parent_zone_id')
+            ->select('id', 'hospital_name', 'time_in', 'time_out', 'collection_schedule', 'collection_schedule_note', 'collection_schedule_strict', 'parent_zone_id', 'contract_start_date', 'contract_end_date')
             ->with(['parentZone:id,parent_id,parent_zone_name'])
             ->orderBy('hospital_name', 'asc')
             ->get()
@@ -666,6 +778,8 @@ class TransactionController extends Controller
                     ),
                     'collection_schedule_strict' => (bool) $hospital->collection_schedule_strict,
                     'parent_zone_id' => $hospital->parent_zone_id,
+                    'contract_start_date' => $hospital->contract_start_date?->format('Y-m-d'),
+                    'contract_end_date' => $hospital->contract_end_date?->format('Y-m-d'),
                 ];
             });
 
@@ -722,6 +836,61 @@ class TransactionController extends Controller
         if (! $ok) {
             throw ValidationException::withMessages([
                 'hospital_id' => 'โรงพยาบาลที่เลือกไม่อยู่ในสายงานหรือภูมิภาคของสายนี้',
+            ]);
+        }
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    private function usersForTransactionForm()
+    {
+        return User::active()
+            ->select('id', 'full_name', 'user_level', 'uname', 'user_code')
+            ->with(['workRoutes:id'])
+            ->orderBy('full_name', 'asc')
+            ->get()
+            ->map(fn (User $user) => [
+                'id' => $user->id,
+                'full_name' => $user->full_name,
+                'user_level' => $user->user_level,
+                'uname' => $user->uname,
+                'user_code' => $user->user_code,
+                'work_route_ids' => $user->workRoutes->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
+            ]);
+    }
+
+    private function assertPersonnelMatchesRoute(int $routeParentZoneId, int $userId, string $field = 'driver_id'): void
+    {
+        $user = User::query()->active()->with(['workRoutes:id'])->find($userId);
+        if (! $user) {
+            return;
+        }
+        $routeIds = $user->workRouteIds();
+        if ($routeIds === []) {
+            return;
+        }
+        if (! in_array($routeParentZoneId, $routeIds, true)) {
+            throw ValidationException::withMessages([
+                $field => 'บุคลากรที่เลือกไม่ได้อยู่ในสายงานนี้',
+            ]);
+        }
+    }
+
+    private function assertFactoryMatchesRouteRegion(int $routeParentZoneId, int $factoryId): void
+    {
+        $route = ParentZone::query()->active()->find($routeParentZoneId);
+        if (! $route || $route->parent_id === null) {
+            return;
+        }
+        $regionId = (int) $route->parent_id;
+        $factory = Factory::query()->active()->find($factoryId);
+        if (! $factory) {
+            return;
+        }
+        if ((int) $factory->parent_zone_id !== $regionId) {
+            throw ValidationException::withMessages([
+                'factory_id' => 'โรงกำจัดที่เลือกไม่อยู่ในภูมิภาคของสายงานนี้',
             ]);
         }
     }

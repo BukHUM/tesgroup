@@ -14,9 +14,9 @@ return [
     */
     'schedule_templates' => [
         ['code' => '', 'label' => '— เลือกเทมเพลตรอบเก็บ —', 'plan_group' => null, 'plan_id' => null, 'hint' => ''],
-        ['code' => 'daily', 'label' => 'เก็บทุกวัน', 'plan_group' => 'FREQ_DAILY', 'plan_id' => null, 'hint' => 'รอบเก็บรายวัน'],
-        ['code' => 'wed', 'label' => 'เก็บทุกวันพุธ', 'plan_group' => 'FREQ_WED', 'plan_id' => null, 'hint' => 'เช่น คลินิกที่กำหนดวันพุธ'],
-        ['code' => 'mon_fri', 'label' => 'เก็บจันทร์–ศุกร์', 'plan_group' => 'FREQ_MON_FRI', 'plan_id' => null, 'hint' => 'วันทำการ'],
+        ['code' => 'daily', 'label' => 'เก็บทุกวัน', 'plan_group' => 'FREQ_DAILY', 'plan_id' => null, 'hint' => 'รอบเก็บรายวัน', 'repeat_frequency' => 'daily'],
+        ['code' => 'wed', 'label' => 'เก็บทุกวันพุธ', 'plan_group' => 'FREQ_WED', 'plan_id' => null, 'hint' => 'เช่น คลินิกที่กำหนดวันพุธ', 'repeat_frequency' => 'weekly'],
+        ['code' => 'mon_fri', 'label' => 'เก็บจันทร์–ศุกร์', 'plan_group' => 'FREQ_MON_FRI', 'plan_id' => null, 'hint' => 'วันทำการ', 'repeat_frequency' => 'weekly'],
         ['code' => 'contract_days', 'label' => 'กำหนดวันตามสัญญา (ระบุในหมายเหตุ)', 'plan_group' => 'CONTRACT_DAYS', 'plan_id' => null, 'hint' => 'โปรดระบุวัน–เวลาในหมายเหตุด้านล่าง'],
     ],
 

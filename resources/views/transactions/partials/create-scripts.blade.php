@@ -1,0 +1,974 @@
+@push('styles')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+@endpush
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // ตั้งค่า Flatpickr สำหรับ doc_date
+    const docDateInput = document.getElementById('doc_date_display');
+    const docDateHidden = document.getElementById('doc_date');
+    
+    if (docDateInput) {
+        flatpickr(docDateInput, {
+            dateFormat: "d/m/Y",
+            altInput: false,
+            allowInput: true,
+            clickOpens: true,
+            onChange: function(selectedDates, dateStr, instance) {
+                if (selectedDates.length > 0) {
+                    const isoDate = selectedDates[0].toISOString().split('T')[0];
+                    docDateHidden.value = isoDate;
+                    if (typeof countRecurrencePreview === 'function') countRecurrencePreview();
+                } else {
+                    docDateHidden.value = '';
+                }
+            }
+        });
+    }
+
+    const tankcarSelect = document.getElementById('tankcar');
+    const qtyFieldWrap = document.getElementById('qty-field-wrap');
+    const qtyInput = document.getElementById('qty');
+    
+    function toggleQtyField() {
+        if (!qtyFieldWrap || !qtyInput) return;
+        if (tankcarSelect.value === 'N') {
+            qtyFieldWrap.classList.remove('hidden');
+            qtyInput.required = true;
+        } else {
+            qtyFieldWrap.classList.add('hidden');
+            qtyInput.required = false;
+            qtyInput.value = 0;
+        }
+    }
+    
+    tankcarSelect.addEventListener('change', toggleQtyField);
+    
+    // Initial check
+    toggleQtyField();
+    
+    // Accordion functions
+    window.toggleOptionalInfo = function() {
+        const content = document.getElementById('optional-info-content');
+        const icon = document.getElementById('optional-info-icon');
+        
+        if (content.classList.contains('hidden')) {
+            content.classList.remove('hidden');
+            icon.classList.remove('fa-chevron-down');
+            icon.classList.add('fa-chevron-up');
+        } else {
+            content.classList.add('hidden');
+            icon.classList.remove('fa-chevron-up');
+            icon.classList.add('fa-chevron-down');
+        }
+    }
+    
+    // ข้อมูลทั้งหมด (จาก PHP)
+    const allHospitals = {!! json_encode($hospitals) !!};
+    const allFactories = {!! json_encode($factories) !!};
+    const allUsers = {!! json_encode($users) !!};
+    const allCars = {!! json_encode($cars ?? []) !!};
+    const allRoutes = {!! json_encode($parentZoneRoutes) !!};
+
+    const routeHidden = document.getElementById('route_parent_zone_id');
+    const routeSearchInput = document.getElementById('route_search');
+    const regionDisp = document.getElementById('route_region_display');
+    const hospitalSearch = document.getElementById('hospital_search');
+    const hospitalHint = document.getElementById('hospital_route_hint');
+    const factorySearch = document.getElementById('factory_search');
+    const factoryHint = document.getElementById('factory_route_hint');
+    const factoryHidden = document.getElementById('factory_id');
+    const personnelHint = document.getElementById('personnel_route_hint');
+    const driverSearch = document.getElementById('driver_search');
+    const driverHidden = document.getElementById('driver_id');
+    const hospitalWorkflowBlock = document.getElementById('hospital_workflow_block');
+    const contractPanel = document.getElementById('hospital_contract_panel');
+    const contractNameLine = document.getElementById('hospital_contract_name');
+    const contractTimesLine = document.getElementById('hospital_contract_times_line');
+    const contractPeriodLine = document.getElementById('hospital_contract_period_line');
+    const contractScheduleLine = document.getElementById('hospital_contract_schedule_line');
+    const contractStrictLine = document.getElementById('hospital_contract_strict_line');
+    const hospitalTimesSourceHint = document.getElementById('hospital_times_source_hint');
+    const repeatEnabled = document.getElementById('repeat_enabled');
+    const recurrenceFields = document.getElementById('recurrence_fields');
+    const repeatUntilInput = document.getElementById('repeat_until');
+    const repeatFrequencySelect = document.getElementById('repeat_frequency');
+    const repeatPreview = document.getElementById('repeat_preview');
+    const repeatContractCap = document.getElementById('repeat_contract_cap');
+    function getSelectedRouteContext() {
+        if (!routeHidden || !routeHidden.value) {
+            return { routeId: 0, regionId: 0, regionName: '' };
+        }
+        const routeId = parseInt(routeHidden.value, 10) || 0;
+        const regionId = parseInt(routeHidden.getAttribute('data-parent') || '0', 10) || 0;
+        const regionName = routeHidden.getAttribute('data-region') || '';
+        return { routeId, regionId, regionName };
+    }
+
+    function normalizeTimeForInput(val) {
+        if (val === null || val === undefined || val === '') return '';
+        const s = String(val).trim();
+        if (/^\d{6}$/.test(s)) {
+            return s.slice(0, 2) + ':' + s.slice(2, 4) + ':' + s.slice(4, 6);
+        }
+        if (/^\d{4}$/.test(s)) {
+            return s.slice(0, 2) + ':' + s.slice(2, 4);
+        }
+        return s;
+    }
+
+    function timeForHtmlInput(val) {
+        const n = normalizeTimeForInput(val);
+        if (!n) return '';
+        const short = n.length >= 8 ? n.slice(0, 5) : (n.length === 5 ? n : n);
+        if (typeof window.tesNormalizeTimeInput === 'function') {
+            const normalized = window.tesNormalizeTimeInput(short);
+            return normalized === null ? short : normalized;
+        }
+        return short;
+    }
+
+    function formatThaiDate(iso) {
+        if (!iso) return '';
+        const p = String(iso).split('-');
+        if (p.length !== 3) return iso;
+        return p[2] + '/' + p[1] + '/' + p[0];
+    }
+
+    function applyHospitalTimesFromRecord(item, silent) {
+        const ti = document.getElementById('time_in');
+        const to = document.getElementById('time_out');
+        if (!ti || !item) return;
+        const a = timeForHtmlInput(item.time_in);
+        const b = timeForHtmlInput(item.time_out);
+        let applied = false;
+        if (a) {
+            ti.value = a;
+            applied = true;
+        }
+        if (to && b) {
+            to.value = b;
+            applied = true;
+        }
+        if (hospitalTimesSourceHint) {
+            if (applied) {
+                hospitalTimesSourceHint.textContent = 'ดึงเวลาเข้า–ออกจากข้อมูลโรงพยาบาลแล้ว (แก้ไขได้ตามจริงของรอบนี้)';
+                hospitalTimesSourceHint.classList.remove('hidden');
+            } else if (!silent) {
+                hospitalTimesSourceHint.textContent = 'โรงพยาบาลนี้ยังไม่ระบุเวลาในข้อมูลลูกค้า — กรุณากรอกเวลาเอง';
+                hospitalTimesSourceHint.classList.remove('hidden');
+            } else {
+                hospitalTimesSourceHint.classList.add('hidden');
+            }
+        }
+    }
+
+    function setHospitalWorkflowEnabled(enabled) {
+        if (hospitalWorkflowBlock) {
+            hospitalWorkflowBlock.classList.toggle('hidden', !enabled);
+        }
+    }
+
+    function syncRepeatUntilCap(item) {
+        if (!repeatUntilInput || !repeatContractCap) return;
+        const end = item && item.contract_end_date ? String(item.contract_end_date) : '';
+        if (end) {
+            repeatUntilInput.max = end;
+            repeatContractCap.textContent = 'สูงสุดตามสัญญาโรงพยาบาล: ' + formatThaiDate(end);
+            if (!repeatUntilInput.value || repeatUntilInput.value > end) {
+                repeatUntilInput.value = end;
+            }
+        } else {
+            repeatUntilInput.removeAttribute('max');
+            repeatContractCap.textContent = 'โรงพยาบาลนี้ยังไม่ระบุวันสิ้นสุดสัญญา — กรุณาระบุวันสิ้นสุดทำซ้ำเอง';
+        }
+    }
+
+    const recurrenceFlexiblePanel = document.getElementById('recurrence_flexible_panel');
+    const recurrenceFlexibleTimesNote = document.getElementById('recurrence_flexible_times_note');
+    const txRoundTimesBlock = document.getElementById('tx_round_times_block');
+
+    function jsDayOfWeekIso(dateObj) {
+        const d = dateObj.getDay();
+        return d === 0 ? 7 : d;
+    }
+
+    function countFlexibleOccurrences(start, cap, scheduleJson) {
+        let state;
+        try {
+            state = JSON.parse(scheduleJson || '{}');
+        } catch (e) {
+            return [];
+        }
+        const list = [];
+        let cur = new Date(start + 'T12:00:00');
+        const end = new Date(cap + 'T12:00:00');
+        let guard = 0;
+        while (cur <= end && guard < 366) {
+            const dayKey = String(jsDayOfWeekIso(cur));
+            const day = state.days && state.days[dayKey] ? state.days[dayKey] : null;
+            if (day && day.enabled && Array.isArray(day.slots)) {
+                day.slots.forEach(function (slot) {
+                    if (slot.from && slot.to) {
+                        list.push({ doc_date: cur.toISOString().slice(0, 10), time_in: slot.from, time_out: slot.to });
+                    }
+                });
+            }
+            cur.setDate(cur.getDate() + 1);
+            guard++;
+        }
+        return list;
+    }
+
+    function syncRecurrenceFrequencyUi() {
+        const freq = repeatFrequencySelect ? repeatFrequencySelect.value : 'weekly';
+        const repeatOn = repeatEnabled && repeatEnabled.checked;
+        const isFlexible = freq === 'flexible';
+        if (recurrenceFlexiblePanel) {
+            recurrenceFlexiblePanel.classList.toggle('hidden', !repeatOn || !isFlexible);
+        }
+        if (recurrenceFlexibleTimesNote) {
+            recurrenceFlexibleTimesNote.classList.toggle('hidden', !repeatOn || !isFlexible);
+        }
+        if (txRoundTimesBlock) {
+            txRoundTimesBlock.classList.toggle('opacity-60', repeatOn && isFlexible);
+        }
+    }
+
+    function countRecurrencePreview() {
+        syncRecurrenceFrequencyUi();
+        if (!repeatPreview || !repeatEnabled || !repeatEnabled.checked) {
+            if (repeatPreview) repeatPreview.classList.add('hidden');
+            return;
+        }
+        const docHidden = document.getElementById('doc_date');
+        const freq = repeatFrequencySelect ? repeatFrequencySelect.value : 'weekly';
+        const until = repeatUntilInput ? repeatUntilInput.value : '';
+        const start = docHidden ? docHidden.value : '';
+        if (!start || !until || until < start) {
+            repeatPreview.classList.add('hidden');
+            return;
+        }
+        const item = window.__lastPickedHospital;
+        const contractEnd = item && item.contract_end_date ? item.contract_end_date : null;
+        let cap = until;
+        if (contractEnd && contractEnd < cap) cap = contractEnd;
+
+        let total = 0;
+        let firstDate = '';
+        let lastDate = '';
+        let future = 0;
+        const today = new Date().toISOString().slice(0, 10);
+
+        if (freq === 'flexible') {
+            const hidden = document.getElementById('repeat_schedule_json');
+            const occ = countFlexibleOccurrences(start, cap, hidden ? hidden.value : '');
+            total = occ.length;
+            if (total > 0) {
+                firstDate = occ[0].doc_date;
+                lastDate = occ[occ.length - 1].doc_date;
+                future = occ.filter(o => o.doc_date > today).length;
+            }
+        } else {
+            const dates = [];
+            let cur = new Date(start + 'T12:00:00');
+            const end = new Date(cap + 'T12:00:00');
+            let guard = 0;
+            while (cur <= end && guard < 366) {
+                dates.push(cur.toISOString().slice(0, 10));
+                guard++;
+                if (freq === 'daily') cur.setDate(cur.getDate() + 1);
+                else if (freq === 'weekly') cur.setDate(cur.getDate() + 7);
+                else if (freq === 'biweekly') cur.setDate(cur.getDate() + 14);
+                else if (freq === 'monthly') cur.setMonth(cur.getMonth() + 1);
+                else cur.setDate(cur.getDate() + 7);
+            }
+            total = dates.length;
+            if (total > 0) {
+                firstDate = dates[0];
+                lastDate = dates[dates.length - 1];
+                future = dates.filter(d => d > today).length;
+            }
+        }
+
+        if (total <= 0) {
+            repeatPreview.textContent = 'ยังไม่มีรายการในช่วงวันที่ — ตรวจสอบตารางวัน–เวลาหรือช่วงวันที่';
+            repeatPreview.classList.remove('hidden');
+            return;
+        }
+        if (total === 1) {
+            repeatPreview.textContent = 'จะสร้าง 1 รายการ (' + formatThaiDate(firstDate) + ')';
+            repeatPreview.classList.remove('hidden');
+            return;
+        }
+        repeatPreview.textContent = 'จะสร้าง ' + total + ' รายการ (' + formatThaiDate(firstDate) + ' ถึง ' + formatThaiDate(lastDate) +
+            (future ? ' · ' + future + ' รายการรอถึงวันเก็บขน' : '') + ')';
+        repeatPreview.classList.remove('hidden');
+    }
+    window.countRecurrencePreview = countRecurrencePreview;
+
+    function updateHospitalContractPanel(item) {
+        if (!item || !item.id) {
+            setHospitalWorkflowEnabled(false);
+            if (contractPanel) contractPanel.classList.add('hidden');
+            if (hospitalTimesSourceHint) hospitalTimesSourceHint.classList.add('hidden');
+            return;
+        }
+
+        setHospitalWorkflowEnabled(true);
+        syncRepeatUntilCap(item);
+
+        const tin = item.time_in;
+        const tout = item.time_out;
+        const note = item.collection_schedule_note;
+        const strict = !!item.collection_schedule_strict;
+        const cStart = item.contract_start_date;
+        const cEnd = item.contract_end_date;
+
+        if (contractNameLine) contractNameLine.textContent = item.hospital_name || '—';
+
+        if (contractPanel) {
+            contractPanel.classList.remove('hidden');
+            if (contractTimesLine) {
+                if (tin || tout) {
+                    contractTimesLine.textContent = 'เวลาในข้อมูลลูกค้า: เข้า ' + (tin ? normalizeTimeForInput(tin).slice(0, 5) : '—') + ' / ออก ' + (tout ? normalizeTimeForInput(tout).slice(0, 5) : '—');
+                } else {
+                    contractTimesLine.textContent = 'ยังไม่ระบุเวลาเข้า–ออกในข้อมูลโรงพยาบาล';
+                }
+            }
+            if (contractPeriodLine) {
+                if (cStart || cEnd) {
+                    contractPeriodLine.textContent = 'สัญญา: ' + (cStart ? formatThaiDate(cStart) : '—') + ' ถึง ' + (cEnd ? formatThaiDate(cEnd) : '—');
+                } else {
+                    contractPeriodLine.textContent = 'ยังไม่ระบุวันเริ่ม–สิ้นสุดสัญญาในระบบ';
+                }
+            }
+            if (contractStrictLine) {
+                if (strict) {
+                    contractStrictLine.textContent = 'ต้องเข้าเก็บตามเวลาที่กำหนดเท่านั้น';
+                    contractStrictLine.classList.remove('hidden');
+                } else {
+                    contractStrictLine.textContent = '';
+                    contractStrictLine.classList.add('hidden');
+                }
+            }
+            if (contractScheduleLine) {
+                contractScheduleLine.textContent = note ? ('ตาราง/หมายเหตุ: ' + String(note)) : '';
+            }
+        }
+
+        applyHospitalTimesFromRecord(item);
+        countRecurrencePreview();
+    }
+
+    window.__lastPickedHospital = null;
+
+    if (repeatEnabled && recurrenceFields) {
+        repeatEnabled.addEventListener('change', function() {
+            recurrenceFields.classList.toggle('hidden', !this.checked);
+            syncRecurrenceFrequencyUi();
+            countRecurrencePreview();
+        });
+    }
+    if (repeatUntilInput) repeatUntilInput.addEventListener('change', countRecurrencePreview);
+    if (repeatFrequencySelect) {
+        repeatFrequencySelect.addEventListener('change', function() {
+            syncRecurrenceFrequencyUi();
+            countRecurrencePreview();
+        });
+    }
+    syncRecurrenceFrequencyUi();
+
+    const txForm = document.querySelector('form[action*="transactions"]');
+    if (txForm) {
+        txForm.addEventListener('submit', function() {
+            if (typeof window.txRecurrenceScheduleSync === 'function') {
+                window.txRecurrenceScheduleSync();
+            }
+        });
+    }
+    if (docDateHidden) docDateHidden.addEventListener('change', countRecurrencePreview);
+
+    function syncRouteUi() {
+        if (!routeHidden || !regionDisp || !hospitalSearch) return;
+        const { routeId, regionName } = getSelectedRouteContext();
+        const has = routeId > 0;
+        regionDisp.textContent = has ? regionName : '—';
+        hospitalSearch.disabled = !has;
+        if (factorySearch) factorySearch.disabled = !has;
+        if (hospitalHint) hospitalHint.classList.toggle('hidden', has);
+        if (factoryHint) factoryHint.classList.toggle('hidden', has);
+        if (personnelHint) personnelHint.classList.toggle('hidden', has);
+        if (driverSearch) driverSearch.disabled = !has;
+        for (let i = 1; i <= 2; i++) {
+            const ws = document.getElementById('worker_search' + i);
+            if (ws) ws.disabled = !has;
+        }
+        if (!has) {
+            hospitalSearch.value = '';
+            const hid = document.getElementById('hospital_id');
+            if (hid) hid.value = '';
+            window.__lastPickedHospital = null;
+            setHospitalWorkflowEnabled(false);
+            if (contractPanel) contractPanel.classList.add('hidden');
+            if (factorySearch) factorySearch.value = '';
+            if (factoryHidden) factoryHidden.value = '';
+            if (driverSearch) driverSearch.value = '';
+            if (driverHidden) driverHidden.value = '';
+            for (let i = 1; i <= 2; i++) {
+                const wh = document.getElementById('worker_id' + i);
+                const ws = document.getElementById('worker_search' + i);
+                if (wh) wh.value = '';
+                if (ws) ws.value = '';
+            }
+        }
+    }
+
+    function applyRouteChangeSideEffects() {
+        syncRouteUi();
+        const { routeId, regionId } = getSelectedRouteContext();
+
+        const hid = document.getElementById('hospital_id');
+        if (hid && hid.value) {
+            const h = allHospitals.find(x => String(x.id) === String(hid.value));
+            if (h) {
+                const pz = h.parent_zone_id != null ? parseInt(h.parent_zone_id, 10) : NaN;
+                const ok = routeId && (pz === routeId || (regionId > 0 && pz === regionId));
+                if (!ok) {
+                    hid.value = '';
+                    hospitalSearch.value = '';
+                    updateHospitalContractPanel(null);
+                }
+            }
+        }
+
+        if (factoryHidden && factoryHidden.value) {
+            const f = allFactories.find(x => String(x.id) === String(factoryHidden.value));
+            if (!f || !factoryMatchesRouteRegion(f)) {
+                factoryHidden.value = '';
+                if (factorySearch) factorySearch.value = '';
+            }
+        }
+
+        if (driverHidden && driverHidden.value) {
+            const d = allDrivers.find(x => String(x.id) === String(driverHidden.value));
+            if (!d || !personnelMatchesRoute(d)) {
+                driverHidden.value = '';
+                if (driverSearch) driverSearch.value = '';
+            }
+        }
+        for (let i = 1; i <= 2; i++) {
+            const wh = document.getElementById('worker_id' + i);
+            const ws = document.getElementById('worker_search' + i);
+            if (!wh || !wh.value) continue;
+            const w = allWorkers.find(x => String(x.id) === String(wh.value));
+            if (!w || !personnelMatchesRoute(w)) {
+                wh.value = '';
+                if (ws) ws.value = '';
+            }
+        }
+    }
+
+    syncRouteUi();
+
+    // กรองข้อมูลคนขับรถและพนักงาน
+    const allDrivers = allUsers.filter(user => {
+        const level = String(user.user_level);
+        return level === '501' || level === '501.0';
+    });
+    const allWorkers = allUsers.filter(user => {
+        const level = String(user.user_level);
+        return level === '101' || level === '101.0';
+    });
+
+    function hospitalMatchesRoute(item) {
+        const { routeId, regionId } = getSelectedRouteContext();
+        if (!routeId) return false;
+        const pz = item.parent_zone_id != null ? parseInt(item.parent_zone_id, 10) : NaN;
+        return pz === routeId || (regionId > 0 && pz === regionId);
+    }
+
+    function factoryMatchesRouteRegion(item) {
+        const { routeId, regionId } = getSelectedRouteContext();
+        if (!routeId || !regionId) return false;
+        const pz = item.parent_zone_id != null ? parseInt(item.parent_zone_id, 10) : NaN;
+        return pz === regionId;
+    }
+
+    function personnelMatchesRoute(item) {
+        const { routeId } = getSelectedRouteContext();
+        if (!routeId) return false;
+        const ids = item.work_route_ids || [];
+        if (!Array.isArray(ids) || ids.length === 0) return true;
+        return ids.some(id => parseInt(id, 10) === routeId);
+    }
+
+    const dropdownListTypes = new Set(['route', 'hospital', 'factory', 'driver', 'worker']);
+
+    // Searchable dropdown functionality
+    function initSearchableDropdown(searchInputId, dropdownId, hiddenInputId, suggestionsId, dataArray, type) {
+        const searchInput = document.getElementById(searchInputId);
+        const dropdown = document.getElementById(dropdownId);
+        const hiddenInput = document.getElementById(hiddenInputId);
+        const suggestions = document.getElementById(suggestionsId);
+
+        // Show dropdown on focus — แสดงรายการทั้งหมดที่กรองแล้วเมื่อยังไม่พิมพ์ (dropdown + search)
+        searchInput.addEventListener('focus', function() {
+            if (searchInput.disabled) return;
+            dropdown.classList.remove('hidden');
+            if (dropdownListTypes.has(type)) {
+                searchInput.dispatchEvent(new Event('input'));
+            }
+        });
+
+        // Hide dropdown when clicking outside
+        document.addEventListener('click', function(e) {
+            if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
+                dropdown.classList.add('hidden');
+                suggestions.innerHTML = '';
+            }
+        });
+
+        // Search functionality
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase().trim();
+
+            suggestions.innerHTML = '';
+
+            if (!dropdownListTypes.has(type) && searchTerm.length === 0) {
+                return;
+            }
+
+            const filteredData = dataArray.filter(item => {
+                if (type === 'hospital') {
+                    if (!hospitalMatchesRoute(item)) return false;
+                    if (searchTerm.length === 0) return true;
+                    return item.hospital_name.toLowerCase().includes(searchTerm) ||
+                           item.id.toString().includes(searchTerm);
+                } else if (type === 'factory') {
+                    if (!factoryMatchesRouteRegion(item)) return false;
+                    if (searchTerm.length === 0) return true;
+                    return item.full_name.toLowerCase().includes(searchTerm) ||
+                           item.id.toString().includes(searchTerm);
+                } else if (type === 'driver' || type === 'worker') {
+                    if (!personnelMatchesRoute(item)) return false;
+                    if (searchTerm.length === 0) return true;
+                    return item.full_name.toLowerCase().includes(searchTerm) ||
+                           item.id.toString().includes(searchTerm) ||
+                           (item.uname && item.uname.toLowerCase().includes(searchTerm)) ||
+                           (item.user_code && item.user_code.toLowerCase().includes(searchTerm));
+                } else if (type === 'car') {
+                    return item.car_no.toLowerCase().includes(searchTerm) ||
+                           item.id.toString().includes(searchTerm);
+                } else if (type === 'route') {
+                    if (searchTerm.length === 0) return true;
+                    const lab = (item.label || '').toLowerCase();
+                    const reg = (item.region_name || '').toLowerCase();
+                    return lab.includes(searchTerm) || reg.includes(searchTerm) || String(item.id).includes(searchTerm);
+                }
+                return false;
+            });
+            
+            // แสดง suggestions
+            if (filteredData.length > 0) {
+                filteredData.forEach(item => {
+                    const suggestionDiv = document.createElement('div');
+                    suggestionDiv.className = 'cursor-pointer border-b border-gray-50 p-3 last:border-b-0 hover:bg-primary-50';
+                    
+                    let dataId, dataName, iconClass, iconText, searchField;
+                    
+                    if (type === 'hospital') {
+                        dataId = item.id;
+                        dataName = item.hospital_name;
+                        searchField = item.hospital_name;
+                        iconClass = 'fas fa-hospital';
+                        iconText = 'โรงพยาบาล';
+                    } else if (type === 'factory') {
+                        dataId = item.id;
+                        dataName = item.full_name;
+                        searchField = item.full_name;
+                        iconClass = 'fas fa-industry';
+                        iconText = 'โรงกำจัด';
+                    } else if (type === 'driver') {
+                        dataId = item.id;
+                        dataName = item.full_name;
+                        searchField = item.full_name;
+                        iconClass = 'fas fa-user';
+                        iconText = 'คนขับรถ';
+                    } else if (type === 'car') {
+                        dataId = item.id;
+                        dataName = item.car_no;
+                        searchField = item.car_no;
+                        iconClass = 'fas fa-truck';
+                        iconText = 'รถ';
+                    } else if (type === 'route') {
+                        dataId = item.id;
+                        dataName = item.label;
+                        searchField = item.label;
+                        iconClass = 'fas fa-road';
+                        iconText = 'สายงาน';
+                    } else if (type === 'worker') {
+                        dataId = item.id;
+                        dataName = item.full_name;
+                        searchField = item.full_name;
+                        iconClass = 'fas fa-user';
+                        iconText = 'พนักงาน';
+                    }
+                    
+                    suggestionDiv.setAttribute(`data-${type}-id`, dataId);
+                    suggestionDiv.setAttribute(`data-${type}-name`, dataName);
+                    
+                    function escapeHtml(text) {
+                        return String(text)
+                            .replace(/&/g, '&amp;')
+                            .replace(/</g, '&lt;')
+                            .replace(/>/g, '&gt;')
+                            .replace(/"/g, '&quot;');
+                    }
+
+                    // ไฮไลท์เฉพาะคำค้นหาภาษาอังกฤษ/ตัวเลข — หลีกเลี่ยง regex ทับสระภาษาไทย
+                    function highlightKeyword(text, keyword) {
+                        const safe = escapeHtml(text);
+                        if (!keyword || /[^\x00-\x7F]/.test(keyword)) {
+                            return safe;
+                        }
+                        const regex = new RegExp(`(${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+                        return safe.replace(regex, '<mark class="bg-yellow-200 text-yellow-800 px-1 rounded font-semibold">$1</mark>');
+                    }
+
+                    const highlightedName = highlightKeyword(dataName, searchTerm);
+                    const highlightedId = highlightKeyword(dataId.toString(), searchTerm);
+
+                    let additionalInfo = '';
+                    if (type === 'driver' || type === 'worker') {
+                        const uname = item.uname ? `<span class="bg-gray-100 px-2 py-1 rounded-full text-xs mr-1">ชื่อผู้ใช้: ${highlightKeyword(item.uname, searchTerm)}</span>` : '';
+                        const userCode = item.user_code ? `<span class="bg-blue-100 px-2 py-1 rounded-full text-xs">รหัส: ${highlightKeyword(item.user_code, searchTerm)}</span>` : '';
+                        additionalInfo = `<div class="flex flex-wrap gap-1 mt-1">${uname}${userCode}</div>`;
+                    }
+
+                    let metaLines;
+                    if (type === 'route') {
+                        const highlightedRegion = highlightKeyword(String(item.region_name || '—'), searchTerm);
+                        metaLines = `<div class="break-words text-sm text-gray-500">ภูมิภาค: ${highlightedRegion}</div><div class="text-sm text-gray-500">ID: ${highlightedId}</div>`;
+                    } else {
+                        metaLines = `<div class="text-sm text-gray-500">${iconText} (ID: ${highlightedId})</div>${additionalInfo}`;
+                    }
+
+                    suggestionDiv.innerHTML = `
+                        <div class="flex min-w-0 items-start gap-3">
+                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50">
+                                <i class="${iconClass} text-sm text-primary-600"></i>
+                            </div>
+                            <div class="min-w-0 flex-1 break-words">
+                                <div class="text-base font-medium text-gray-900">${highlightedName}</div>
+                                ${metaLines}
+                            </div>
+                        </div>
+                    `;
+                    
+                    // เพิ่ม event listener สำหรับการคลิก
+                    suggestionDiv.addEventListener('click', function() {
+                        const id = this.getAttribute(`data-${type}-id`);
+                        const name = this.getAttribute(`data-${type}-name`);
+                        
+                        // อัปเดต hidden input
+                        hiddenInput.value = id;
+                        
+                        // อัปเดต display input
+                        searchInput.value = name;
+                        
+                        // ซ่อน dropdown
+                        dropdown.classList.add('hidden');
+                        suggestions.innerHTML = '';
+
+                        if (type === 'hospital') {
+                            const picked = dataArray.find(x => String(x.id) === String(id));
+                            window.__lastPickedHospital = picked || null;
+                            updateHospitalContractPanel(picked || null);
+                        }
+                        if (type === 'route') {
+                            if (id) {
+                                const picked = dataArray.find(x => String(x.id) === String(id));
+                                if (picked) {
+                                    hiddenInput.setAttribute('data-region', picked.region_name || '');
+                                    hiddenInput.setAttribute('data-parent', picked.parent_id != null ? String(picked.parent_id) : '');
+                                }
+                            } else {
+                                hiddenInput.removeAttribute('data-region');
+                                hiddenInput.removeAttribute('data-parent');
+                            }
+                            applyRouteChangeSideEffects();
+                        }
+                    });
+                    
+                    suggestions.appendChild(suggestionDiv);
+                });
+            } else {
+                // แสดงข้อความไม่พบผลลัพธ์
+                const noResultsDiv = document.createElement('div');
+                noResultsDiv.className = 'p-8 text-center text-gray-500';
+                
+                let tipText = 'เคล็ดลับ: ลองค้นหาด้วย ID หรือชื่อบางส่วน';
+                if (type === 'driver' || type === 'worker') {
+                    tipText = 'เคล็ดลับ: ลองค้นหาด้วย ID, ชื่อ, ชื่อผู้ใช้ หรือรหัสผู้ใช้';
+                } else if (type === 'route') {
+                    tipText = 'เคล็ดลับ: ลองค้นหาด้วยชื่อสายงาน ภูมิภาค หรือ ID';
+                } else if (type === 'hospital') {
+                    tipText = 'ไม่มีโรงพยาบาลในสายนี้ หรือลองค้นหาด้วยชื่อบางส่วน';
+                } else if (type === 'factory') {
+                    tipText = 'ไม่มีโรงกำจัดในภูมิภาคนี้ หรือลองค้นหาด้วยชื่อบางส่วน';
+                } else if (type === 'driver') {
+                    tipText = 'ไม่มีคนขับในสายนี้ หรือลองค้นหาด้วยชื่อ/รหัส';
+                } else if (type === 'worker') {
+                    tipText = 'ไม่มีพนักงานเก็บขนในสายนี้ หรือลองค้นหาด้วยชื่อ/รหัส';
+                }
+                
+                noResultsDiv.innerHTML = `
+                    <div class="w-16 h-16 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
+                        <i class="fas fa-search text-gray-400 text-lg"></i>
+                    </div>
+                    <div class="text-sm font-semibold mb-2 text-gray-600">ไม่พบข้อมูลที่ค้นหา</div>
+                    <div class="text-xs text-gray-400 mb-3">ลองใช้คำค้นหาอื่น หรือตรวจสอบการสะกด</div>
+                    <div class="text-xs text-gray-300 bg-gray-50 px-3 py-2 rounded-lg inline-block">
+                        <i class="fas fa-lightbulb mr-1"></i>
+                        ${tipText}
+                    </div>
+                `;
+                suggestions.appendChild(noResultsDiv);
+            }
+        });
+    }
+
+    // Initialize all searchable dropdowns
+    initSearchableDropdown('route_search', 'route_dropdown', 'route_parent_zone_id', 'route_suggestions', allRoutes, 'route');
+    initSearchableDropdown('hospital_search', 'hospital_dropdown', 'hospital_id', 'hospital_suggestions', allHospitals, 'hospital');
+    initSearchableDropdown('factory_search', 'factory_dropdown', 'factory_id', 'factory_suggestions', allFactories, 'factory');
+    initSearchableDropdown('driver_search', 'driver_dropdown', 'driver_id', 'driver_suggestions', allDrivers, 'driver');
+    initSearchableDropdown('car_search', 'car_dropdown', 'car_id', 'car_suggestions', allCars, 'car');
+    
+    // Initialize worker dropdowns
+    for (let i = 1; i <= 2; i++) {
+        initSearchableDropdown(`worker_search${i}`, `worker_dropdown${i}`, `worker_id${i}`, `worker_suggestions${i}`, allWorkers, 'worker');
+    }
+
+    const routeClearBtn = document.getElementById('route_clear_choice');
+    if (routeClearBtn && routeHidden && routeSearchInput) {
+        routeClearBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            routeHidden.value = '';
+            routeHidden.removeAttribute('data-region');
+            routeHidden.removeAttribute('data-parent');
+            routeSearchInput.value = '';
+            const rd = document.getElementById('route_dropdown');
+            const rs = document.getElementById('route_suggestions');
+            if (rd) rd.classList.add('hidden');
+            if (rs) rs.innerHTML = '';
+            applyRouteChangeSideEffects();
+        });
+    }
+
+    const hospitalClearBtn = document.getElementById('hospital_clear_choice');
+    if (hospitalClearBtn) {
+        hospitalClearBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const hid = document.getElementById('hospital_id');
+            if (hid) hid.value = '';
+            if (hospitalSearch) hospitalSearch.value = '';
+            window.__lastPickedHospital = null;
+            updateHospitalContractPanel(null);
+            const hd = document.getElementById('hospital_dropdown');
+            const hs = document.getElementById('hospital_suggestions');
+            if (hd) hd.classList.add('hidden');
+            if (hs) hs.innerHTML = '';
+        });
+    }
+
+    const factoryClearBtn = document.getElementById('factory_clear_choice');
+    if (factoryClearBtn && factoryHidden && factorySearch) {
+        factoryClearBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            factoryHidden.value = '';
+            factorySearch.value = '';
+            const fd = document.getElementById('factory_dropdown');
+            const fs = document.getElementById('factory_suggestions');
+            if (fd) fd.classList.add('hidden');
+            if (fs) fs.innerHTML = '';
+        });
+    }
+
+    const driverClearBtn = document.getElementById('driver_clear_choice');
+    if (driverClearBtn && driverHidden && driverSearch) {
+        driverClearBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            driverHidden.value = '';
+            driverSearch.value = '';
+            const dd = document.getElementById('driver_dropdown');
+            const ds = document.getElementById('driver_suggestions');
+            if (dd) dd.classList.add('hidden');
+            if (ds) ds.innerHTML = '';
+        });
+    }
+
+    for (let i = 1; i <= 2; i++) {
+        const wClear = document.getElementById('worker_clear_choice' + i);
+        const wHidden = document.getElementById('worker_id' + i);
+        const wSearch = document.getElementById('worker_search' + i);
+        if (!wClear || !wHidden || !wSearch) continue;
+        wClear.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            wHidden.value = '';
+            wSearch.value = '';
+            const wd = document.getElementById('worker_dropdown' + i);
+            const ws = document.getElementById('worker_suggestions' + i);
+            if (wd) wd.classList.add('hidden');
+            if (ws) ws.innerHTML = '';
+        });
+    }
+
+    // Set initial values from existing transaction data
+    function setInitialValues() {
+        if (routeHidden && routeSearchInput && routeHidden.value && (!routeSearchInput.value || !String(routeSearchInput.value).trim())) {
+            const rr = allRoutes.find(x => String(x.id) === String(routeHidden.value));
+            if (rr) routeSearchInput.value = rr.label;
+        }
+
+        const hospitalId = document.getElementById('hospital_id').value;
+        if (hospitalId) {
+            const h = allHospitals.find(x => String(x.id) === String(hospitalId));
+            if (h) {
+                document.getElementById('hospital_search').value = h.hospital_name;
+                window.__lastPickedHospital = h;
+                updateHospitalContractPanel(h);
+            }
+        }
+
+        const factoryId = document.getElementById('factory_id').value;
+        if (factoryId) {
+            const f = allFactories.find(x => String(x.id) === String(factoryId));
+            if (f) document.getElementById('factory_search').value = f.full_name;
+        }
+
+        const driverId = document.getElementById('driver_id').value;
+        if (driverId) {
+            const d = allDrivers.find(x => String(x.id) === String(driverId));
+            if (d) document.getElementById('driver_search').value = d.full_name;
+        }
+
+        const carId = document.getElementById('car_id').value;
+        if (carId) {
+            const c = allCars.find(x => String(x.id) === String(carId));
+            if (c) document.getElementById('car_search').value = c.car_no;
+        }
+
+        for (let i = 1; i <= 2; i++) {
+            const workerId = document.getElementById(`worker_id${i}`).value;
+            if (workerId) {
+                const w = allWorkers.find(x => String(x.id) === String(workerId));
+                if (w) document.getElementById(`worker_search${i}`).value = w.full_name;
+            }
+        }
+    }
+
+    setInitialValues();
+    syncRouteUi();
+});
+</script>
+
+<style>
+/* Searchable dropdown */
+[id$="_dropdown"] {
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    margin-top: 4px;
+    overflow-x: hidden;
+}
+
+[id$="_suggestions"] {
+    overflow-x: hidden;
+}
+
+[id$="_dropdown"] .border-gray-50 {
+    border-color: #f9fafb;
+}
+
+[id$="_dropdown"] .border-gray-100 {
+    border-color: #f3f4f6;
+}
+
+/* ปรับแต่ง Worker Dropdown (ขนาดเล็ก) */
+[id*="worker_dropdown"] {
+    box-shadow: 0 8px 20px -5px rgba(0, 0, 0, 0.1), 0 8px 8px -5px rgba(0, 0, 0, 0.04);
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    margin-top: 2px;
+}
+
+[id*="worker_dropdown"] {
+    overflow-x: hidden;
+}
+
+/* Highlight styles for search suggestions */
+[id$="_suggestions"] mark {
+    background-color: #fef3c7 !important;
+    color: #92400e !important;
+    padding: 2px 4px !important;
+    border-radius: 4px !important;
+    font-weight: 600 !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* Improved no results styling */
+[id$="_suggestions"] .bg-gradient-to-br {
+    background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+}
+
+/* Smooth animations */
+[id$="_suggestions"] > div {
+    animation: slideIn 0.2s ease-out;
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-5px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ปรับแต่ง Flatpickr */
+.flatpickr-input {
+    cursor: pointer;
+}
+
+.flatpickr-calendar {
+    font-family: inherit;
+    border-radius: 0.5rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+}
+
+.flatpickr-day.selected {
+    background: #3b82f6;
+    border-color: #3b82f6;
+}
+
+.flatpickr-day.today {
+    border-color: #3b82f6;
+}
+
+.flatpickr-day.today:hover {
+    background: #3b82f6;
+    color: white;
+}
+</style>
+@endpush

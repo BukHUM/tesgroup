@@ -150,7 +150,8 @@
                         <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
                         <select name="status" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                             <option value="">ทุกสถานะ</option>
-                            <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>รอการดำเนินการ</option>
+                            <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>รอการดำเนินการ (วันนี้/ย้อนหลัง)</option>
+                            <option value="scheduled" {{ request('status') == 'scheduled' ? 'selected' : '' }}>รอถึงวันเก็บขน</option>
                             <option value="in_progress" {{ request('status') == 'in_progress' ? 'selected' : '' }}>กำลังดำเนินการ</option>
                             <option value="completed" {{ request('status') == 'completed' ? 'selected' : '' }}>เสร็จสิ้น</option>
                             <option value="cancelled" {{ request('status') == 'cancelled' ? 'selected' : '' }}>ยกเลิก</option>
@@ -264,8 +265,9 @@
                         ];
                         
                         $statusFilters = [
-                            ['value' => 'pending', 'label' => 'รอการดำเนินการ', 'icon' => 'fas fa-clock', 'color' => 'yellow'],
-                            ['value' => 'in_progress', 'label' => 'กำลังดำเนินการ', 'icon' => 'fas fa-truck', 'color' => 'blue'],
+                            ['value' => 'pending', 'label' => 'รอดำเนินการ', 'icon' => 'fas fa-clock', 'color' => 'yellow'],
+                            ['value' => 'scheduled', 'label' => 'รอถึงวัน', 'icon' => 'fas fa-calendar-plus', 'color' => 'purple'],
+                            ['value' => 'in_progress', 'label' => 'กำลังทำ', 'icon' => 'fas fa-truck', 'color' => 'blue'],
                             ['value' => 'completed', 'label' => 'เสร็จสิ้น', 'icon' => 'fas fa-check-circle', 'color' => 'green']
                         ];
                     @endphp
@@ -327,9 +329,11 @@
                     @php
                         $statusLabels = [
                             'pending' => 'รอการดำเนินการ',
-                            'in_progress' => 'กำลังดำเนินการ', 
+                            'scheduled' => 'รอถึงวันเก็บขน',
+                            'in_progress' => 'กำลังดำเนินการ',
                             'completed' => 'เสร็จสิ้น',
-                            'cancelled' => 'ยกเลิก'
+                            'overdue' => 'เลยกำหนด',
+                            'cancelled' => 'ยกเลิก',
                         ];
                         $currentStatus = $statusLabels[request('status')] ?? request('status');
                     @endphp
@@ -420,22 +424,18 @@
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            @if($transaction->inactive == 1)
-                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-error-100 text-error-800">
-                                    ถูกยกเลิก
-                                </span>
-                            @elseif($transaction->time_out)
-                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-success-100 text-success-800">
-                                    เสร็จสิ้น
-                                </span>
-                            @elseif($transaction->time_in)
-                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-info-100 text-info-800">
-                                    กำลังดำเนินการ
-                                </span>
-                            @else
-                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-warning-100 text-warning-800">
-                                    รอการดำเนินการ
-                                </span>
+                            @php
+                                $listStatus = \App\Support\TransactionListStatus::resolve($transaction);
+                                $seriesNote = \App\Support\TransactionListStatus::seriesBadge(
+                                    $transaction->recurrence_series_id ?? null,
+                                    (int) ($transaction->recurrence_index ?? 0)
+                                );
+                            @endphp
+                            <span class="{{ $listStatus['badge_class'] }}">{{ $listStatus['label'] }}</span>
+                            @if($seriesNote)
+                                <div class="mt-1 text-xs text-violet-700" title="ชุดรายการล่วงหน้า">
+                                    <i class="fas fa-layer-group mr-0.5"></i>{{ $seriesNote }}
+                                </div>
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
