@@ -13,20 +13,20 @@ class UserAvatarProcessor
     /** ไฟล์ JPEG สุดท้ายไม่เกิน 1MB */
     private const MAX_BYTES = 1_048_576;
 
-    /**
-     * ย่อทันทีหลัง decode — กัน memory exhausted บน production (เช่น memory_limit 256M)
-     * รูปจากกล้องมือถือมัก 3000–8000px ถ้าไม่ย่อก่อนจะใช้ RAM หลายร้อย MB
-     */
+    /** ย่อทันทีหลัง decode (ก่อนประมวลผลต่อ) */
     private const MAX_DECODE_SIDE = 1600;
 
-    /** ด้านยาวสูงสุดของ avatar ที่บันทึก (แสดงบน UI ~128px) */
+    /** ด้านยาวสูงสุดของ avatar ที่บันทึก */
     private const MAX_OUTPUT_SIDE = 800;
 
-    /** ปฏิเสธรูปที่ใหญ่ผิดปกติก่อน decode (ประมาณ 5000×5000) */
-    private const MAX_INPUT_PIXELS = 25_000_000;
+    /** ใช้ Imagick ย่อก่อน GD เมื่อด้านยาวเกินค่านี้ หรือพิกเซลเยอะ */
+    private const IMAGICK_THRESHOLD_SIDE = 2000;
+
+    private const IMAGICK_THRESHOLD_PIXELS = 6_000_000;
 
     /**
      * บันทึกรูปเป็น JPEG ใต้ storage/app/public/user_avatars/{id}/avatar.jpg
+     * ย่อพิกเซลและบีบอัดอัตโนมัติ — ไม่ปฏิเสธรูปความละเอียดสูง
      *
      * @throws RuntimeException
      */
@@ -46,20 +46,11 @@ class UserAvatarProcessor
         }
 
         $info = @getimagesizefromstring($binary);
-        if ($info !== false) {
-            $pixels = ($info[0] ?? 0) * ($info[1] ?? 0);
-            if ($pixels > self::MAX_INPUT_PIXELS) {
-                throw new RuntimeException(
-                    'รูปมีความละเอียดสูงเกินไป ('.$info[0].'×'.$info[1].' px) — กรุณาใช้รูปที่เล็กลงหรือถ่ายใหม่'
-                );
-            }
-        }
+        $width = (int) ($info[0] ?? 0);
+        $height = (int) ($info[1] ?? 0);
 
-        $im = @imagecreatefromstring($binary);
+        $im = $this->decodeToGdImage($binary, $width, $height);
         unset($binary);
-        if ($im === false) {
-            throw new RuntimeException('ไฟล์รูปไม่รองรับหรือเสียหาย (ตรวจสอบว่า PHP GD รองรับรูปแบบนี้ เช่น JPEG/PNG/WebP)');
-        }
 
         try {
             $im = $this->normalizeForJpeg($im);
@@ -96,7 +87,7 @@ class UserAvatarProcessor
 
             if ($jpeg === false || strlen($jpeg) > self::MAX_BYTES) {
                 throw new RuntimeException(
-                    'ไม่สามารถบีบอัดรูปให้เล็กกว่า 1MB ได้ — ระบบย่ออัตโนมัติแล้ว กรุณาลองรูปอื่น'
+                    'ไม่สามารถบีบอัดรูปให้เล็กกว่า 1MB ได้ — กรุณาลองรูปอื่น'
                 );
             }
 
@@ -116,13 +107,123 @@ class UserAvatarProcessor
     }
 
     /**
-     * ตรวจสอบความพร้อมของเซิร์ฟเวอร์สำหรับอัปโหลดรูป (ใช้บน production/staging)
+     * โหลดรูปเป็น GD — รูปใหญ่ใช้ Imagick ย่อก่อน หรือเพิ่ม memory_limit ชั่วคราว
      *
-     * @return list<string> รายการปัญหา (ว่าง = พร้อมใช้งาน)
+     * @return \GdImage
+     */
+    private function decodeToGdImage(string $binary, int $width, int $height)
+    {
+        $pixels = $width * $height;
+        $maxSide = max($width, $height);
+
+        if ($this->shouldDecodeViaImagick($maxSide, $pixels)) {
+            $im = $this->decodeViaImagick($binary);
+            if ($im !== false) {
+                return $im;
+            }
+        }
+
+        $restoreLimit = $this->raiseMemoryLimitForDecode($width, $height);
+
+        try {
+            $im = @imagecreatefromstring($binary);
+        } finally {
+            if ($restoreLimit !== null) {
+                @ini_set('memory_limit', $restoreLimit);
+            }
+        }
+
+        if ($im === false) {
+            throw new RuntimeException(
+                'ไฟล์รูปไม่รองรับหรือเสียหาย — หรือรูปใหญ่เกินไปสำหรับ memory ของเซิร์ฟเวอร์ (แนะนำเปิด Imagick)'
+            );
+        }
+
+        return $im;
+    }
+
+    private function shouldDecodeViaImagick(int $maxSide, int $pixels): bool
+    {
+        if (! class_exists(\Imagick::class)) {
+            return false;
+        }
+
+        return $maxSide > self::IMAGICK_THRESHOLD_SIDE || $pixels > self::IMAGICK_THRESHOLD_PIXELS;
+    }
+
+    /**
+     * @return \GdImage|false
+     */
+    private function decodeViaImagick(string $binary)
+    {
+        try {
+            $img = new \Imagick;
+            $img->readImageBlob($binary);
+            if ($img->getNumberImages() > 1) {
+                $img = $img->coalesceImages();
+                $img->setIteratorIndex(0);
+            }
+            $img->setImageBackgroundColor('white');
+            $img->setImageAlphaChannel(\Imagick::ALPHACHANNEL_REMOVE);
+            $img = $img->mergeImageLayers(\Imagick::LAYERMETHOD_FLATTEN);
+            $img->thumbnailImage(self::MAX_DECODE_SIDE, self::MAX_DECODE_SIDE, true);
+            $img->setImageFormat('jpeg');
+            $img->setImageCompressionQuality(88);
+            $img->stripImage();
+            $small = $img->getImageBlob();
+            $img->clear();
+            $img->destroy();
+            unset($img);
+
+            if ($small === '') {
+                return false;
+            }
+
+            $im = @imagecreatefromstring($small);
+            unset($small);
+
+            return $im instanceof \GdImage ? $im : false;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * เพิ่ม memory_limit ชั่วคราวสำหรับ decode รูปใหญ่ด้วย GD
+     *
+     * @return string|null ค่าเดิมสำหรับ restore
+     */
+    private function raiseMemoryLimitForDecode(int $width, int $height): ?string
+    {
+        if ($width < 1 || $height < 1) {
+            return null;
+        }
+
+        $previous = ini_get('memory_limit');
+        if ($previous === false || $previous === '-1') {
+            return null;
+        }
+
+        $current = self::parseIniBytes($previous);
+        $needed = (int) (($width * $height * 4 * 2.5) + 96 * 1024 * 1024);
+        $target = min(512 * 1024 * 1024, max(256 * 1024 * 1024, $needed));
+
+        if ($current > 0 && $current < $target) {
+            @ini_set('memory_limit', (string) (int) ceil($target / (1024 * 1024)).'M');
+
+            return $previous;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{issues: list<string>, recommendations: list<string>}
      */
     public static function diagnoseEnvironment(): array
     {
         $issues = [];
+        $recommendations = [];
 
         if (! extension_loaded('gd')) {
             $issues[] = 'PHP extension GD ยังไม่เปิด — เปิด extension=gd ใน php.ini';
@@ -135,11 +236,15 @@ class UserAvatarProcessor
             }
         }
 
+        if (! class_exists(\Imagick::class)) {
+            $recommendations[] = 'เปิด PHP Imagick จะย่อรูปใหญ่ (เช่น 6000×6000) ได้เสถียรกว่าใช้ GD + memory_limit อย่างเดียว';
+        }
+
         $memoryLimit = ini_get('memory_limit');
         if (is_string($memoryLimit) && $memoryLimit !== '' && $memoryLimit !== '-1') {
             $bytes = self::parseIniBytes($memoryLimit);
             if ($bytes > 0 && $bytes < 192 * 1024 * 1024) {
-                $issues[] = 'memory_limit ต่ำกว่า 192M ('.$memoryLimit.') — แนะนำ 256M ขึ้นไปสำหรับรูปจากกล้อง';
+                $issues[] = 'memory_limit ต่ำกว่า 192M ('.$memoryLimit.') — แนะนำ 256M ขึ้นไป';
             }
         }
 
@@ -147,7 +252,7 @@ class UserAvatarProcessor
         if (! is_dir($publicRoot) && ! @mkdir($publicRoot, 0755, true) && ! is_dir($publicRoot)) {
             $issues[] = 'ไม่มีโฟลเดอร์ storage/app/public หรือสร้างไม่ได้';
         } elseif (! is_writable($publicRoot)) {
-            $issues[] = 'storage/app/public เขียนไม่ได้ — chown/chmod ให้ user ของ web server (เช่น www-data)';
+            $issues[] = 'storage/app/public เขียนไม่ได้ — chown/chmod ให้ user ของ web server';
         }
 
         $testDir = $publicRoot.'/user_avatars/.write_test';
@@ -165,10 +270,10 @@ class UserAvatarProcessor
 
         $link = public_path('storage');
         if (! is_link($link) && ! is_dir($link)) {
-            $issues[] = 'ยังไม่มี public/storage — รัน php artisan storage:link (หรือใช้ route users.avatar.show แทน)';
+            $issues[] = 'ยังไม่มี public/storage — รัน php artisan storage:link (หรือใช้ route users.avatar.show)';
         }
 
-        return $issues;
+        return ['issues' => $issues, 'recommendations' => $recommendations];
     }
 
     protected static function parseIniBytes(string $value): int
@@ -179,6 +284,7 @@ class UserAvatarProcessor
         }
         $unit = strtolower(substr($value, -1));
         $num = (int) $value;
+
         return match ($unit) {
             'g' => $num * 1024 * 1024 * 1024,
             'm' => $num * 1024 * 1024,
@@ -219,8 +325,6 @@ class UserAvatarProcessor
     }
 
     /**
-     * แปลงเป็น truecolor บนพื้นขาว (ครั้งเดียว ไม่สร้างสำเนาเต็มขนาดซ้ำ)
-     *
      * @param  \GdImage  $im
      * @return \GdImage
      */
@@ -251,8 +355,6 @@ class UserAvatarProcessor
     }
 
     /**
-     * ย่อด้านยาวให้ไม่เกิน $maxSide — คืน resource เดิมถ้าเล็กพอแล้ว
-     *
      * @param  \GdImage  $src
      * @return \GdImage
      */

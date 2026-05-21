@@ -33,7 +33,7 @@
                     <i class="fas fa-cloud-upload-alt text-xl"></i>
                 </span>
                 <p class="text-sm font-medium text-gray-800">ลากรูปมาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</p>
-                <p class="mt-1 text-xs text-gray-500">ย่อและบีบอัดให้ไม่เกิน 1MB อัตโนมัติ · JPEG, PNG, GIF, WebP</p>
+                <p class="mt-1 text-xs text-gray-500">ระบบย่อความละเอียดและบีบอัดอัตโนมัติ (สูงสุด ~800px · ไม่เกิน 1MB) · JPEG, PNG, GIF, WebP</p>
                 @if($optionalLine)
                     <p class="mt-2 text-xs text-gray-600">{{ $optionalLine }}</p>
                 @endif

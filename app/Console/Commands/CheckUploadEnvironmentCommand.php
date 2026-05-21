@@ -29,10 +29,24 @@ class CheckUploadEnvironmentCommand extends Command
             ]
         );
 
-        $issues = UserAvatarProcessor::diagnoseEnvironment();
+        $diag = UserAvatarProcessor::diagnoseEnvironment();
+        $issues = $diag['issues'];
+        $recommendations = $diag['recommendations'];
+
+        $this->line('GD: '.(extension_loaded('gd') ? 'เปิด' : 'ปิด'));
+        $this->line('Imagick: '.(class_exists(\Imagick::class) ? 'เปิด (ย่อรูปใหญ่อัตโนมัติได้ดี)' : 'ไม่มี'));
+        $this->newLine();
+
+        if ($recommendations !== []) {
+            $this->warn('คำแนะนำ:');
+            foreach ($recommendations as $tip) {
+                $this->line('  - '.$tip);
+            }
+            $this->newLine();
+        }
 
         if ($issues === []) {
-            $this->info('ผ่าน: พร้อมอัปโหลดรูปพนักงาน');
+            $this->info('ผ่าน: พร้อมอัปโหลดรูปพนักงาน (ย่อพิกเซล + บีบอัดอัตโนมัติ)');
 
             return self::SUCCESS;
         }
