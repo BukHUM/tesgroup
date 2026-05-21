@@ -166,7 +166,7 @@
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($regions as $region)
-                    <tr class="hover:bg-gray-50">
+                    <x-list-row :href="route('parent-zones.show', $region)">
                         <td class="px-4 py-4 text-center align-middle">
                             <input type="checkbox" class="region-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                                    value="{{ $region->id }}" data-inactive="{{ $region->inactive }}">
@@ -190,13 +190,13 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex items-center gap-2">
+                            <div class="tes-list-row-actions flex items-center gap-2">
                                 <a href="{{ route('parent-zones.show', $region) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('parent-zones.edit', $region) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button type="button" onclick="deleteParentZone({{ $region->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
-                    </tr>
+                    </x-list-row>
                     @empty
                     <tr>
                         <td colspan="6" class="px-6 py-8 text-center text-gray-500">ไม่มีข้อมูลภูมิภาค</td>

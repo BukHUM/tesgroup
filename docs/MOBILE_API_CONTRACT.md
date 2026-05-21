@@ -127,6 +127,24 @@
 
 ---
 
+## 5. LINE แจ้งลูกค้า (API พร้อม — Flutter ยังไม่เรียก)
+
+| Method | Path (canonical + alias) | Auth | หมายเหตุ |
+|--------|--------------------------|------|----------|
+| `POST` | `/api/line/webhook` | ไม่มี (verify `X-Line-Signature`) | Webhook จาก LINE |
+| `POST` | `/api/mobile/transaction/start-departure` | `sanctum` | เริ่มเดินทาง → LINE กำลังจะไป |
+| `POST` | `/api/mobiletransaction/start-departure` | `sanctum` | alias เดียวกัน |
+| `POST` | `/api/mobile/transaction/report-location` | `sanctum` + throttle | พิกัด → อาจ LINE ใกล้ถึง |
+| `POST` | `/api/mobiletransaction/report-location` | `sanctum` + throttle | alias เดียวกัน |
+
+**Body `start-departure`:** `transaction_id` หรือ `transection_id`, optional `next_hospital_id`  
+**Body `report-location`:** `transaction_id` หรือ `transection_id`, `latitude`, `longitude`  
+**Response (ย่อ):** `{ "fnsuccess": "true"|"false", "message": "...", "line_sent": true|false, ... }`  
+
+หลังลายเซ็น `sign_type=hos` ระบบพยายามส่ง LINE สำเร็จ+ลิงก์ประเมิน (ฝั่งเว็บ implement แล้ว — ลิงก์ประเมินยังเป็น placeholder)
+
+---
+
 ## 6. สิ่งที่ยังไม่ทำ (เฟส 1 ต่อจากนี้)
 
 - (ทำแล้วบางส่วน) **`signature/save` + `signature/get`** — รองรับชื่อฟิลด์ Flutter (`transection_id`, `base64`, `sign_type`) และรูปแบบ response `get` ตามแอป (ดู §4.4)
@@ -135,4 +153,5 @@
 - **Refactor `Services` ต่อ** — retry/logging/JSON body เป็นขั้นต่อไป
 - **Implement** เอกสารที่เหลือใน §3 — PDF/แบบฟอร์มทางการเต็ม, หรือเปิด Bluetooth `printpos` เมื่อ dependency พร้อม
 - **ทดสอบ** auth + transaction flow ครบบน Laravel + อุปกรณ์จริง
+- **Flutter:** เรียก `start-departure` / `report-location` + ส่งพิกัดระหว่างทาง (ดู `docs/LINE_IMPLEMENTATION_TODO.md` Phase 3)
 - (ทำแล้ว) **แก้ `AuthController::tokenAuthentication`** — SQL แบบ MySQL เหมือน `login`; `allPOS` ใน `login` ใช้ `CONCAT` สำหรับทะเบียนรถ

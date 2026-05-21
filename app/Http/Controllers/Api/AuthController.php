@@ -60,18 +60,21 @@ class AuthController extends Controller
             $fnsuccess = false;
         }
 
+        $gateUser = null;
         if ($message == '' && $userModel) {
-            $gateUser = User::query()->find($userModel->id);
+            $gateUser = User::query()->with('workRoutes')->find($userModel->id);
             if (! $gateUser || ! $gateUser->canLoginMobile()) {
                 $message = 'บัญชีนี้ไม่ได้รับอนุญาตให้เข้าสู่ระบบผ่านแอปมือถือตามบทบาทที่กำหนด';
                 $fnsuccess = false;
             }
         }
 
-        if ($message == '' && $userModel) {
+        $workRouteIds = [];
+        if ($message == '' && $userModel && $gateUser) {
             $id = $userModel->id;
             $user = $userModel;
             $token = $user->createToken(OnlineUserStats::MOBILE_TOKEN_NAME)->plainTextToken;
+            $workRouteIds = $gateUser->workRouteIds();
 
             $user = DB::select("
                 SELECT 
@@ -138,6 +141,7 @@ class AuthController extends Controller
             'fnsuccess' => $fnsuccess,
             'message' => $message,
             'user' => $user,
+            'work_route_ids' => $workRouteIds,
             'tes_token' => $newToken,
             'original_token' => $token, // เพิ่ม token เดิมสำหรับ API calls
             'secret' => $encode,

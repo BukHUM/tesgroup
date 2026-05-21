@@ -180,7 +180,7 @@
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($tanks ?? [] as $tank)
-                    <tr class="hover:bg-gray-50">
+                    <x-list-row :href="route('tanks.show', $tank)">
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center gap-3">
                                 @if($tank->photo_path)
@@ -195,7 +195,7 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             @if($tank->qrcode)
-                                <div class="flex items-center cursor-pointer" onclick="showQRCodeModal('{{ $tank->qrcode }}', '{{ $tank->tank_code }}')">
+                                <div class="flex items-center cursor-pointer" data-no-row-nav onclick="showQRCodeModal('{{ $tank->qrcode }}', '{{ $tank->tank_code }}')">
                                     <div class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center mr-2 hover:bg-indigo-200 transition-colors">
                                         <i class="fas fa-qrcode text-indigo-600 text-sm"></i>
                                     </div>
@@ -247,13 +247,13 @@
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex items-center gap-2">
+                            <div class="tes-list-row-actions flex items-center gap-2">
                                 <a href="{{ route('tanks.show', $tank) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('tanks.edit', $tank) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button type="button" onclick="deleteTank({{ $tank->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
-                    </tr>
+                    </x-list-row>
                     @empty
                     <tr>
                         <td colspan="7" class="px-6 py-4 text-center text-gray-500">

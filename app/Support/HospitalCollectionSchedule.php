@@ -1,0 +1,263 @@
+<?php
+
+namespace App\Support;
+
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+
+class HospitalCollectionSchedule
+{
+    public const VERSION = 1;
+
+    /** @var array<int, string> 1=จันทร์ … 7=อาทิตย์ */
+    public const DAY_LABELS = [
+        1 => 'จันทร์',
+        2 => 'อังคาร',
+        3 => 'พุธ',
+        4 => 'พฤหัสบดี',
+        5 => 'ศุกร์',
+        6 => 'เสาร์',
+        7 => 'อาทิตย์',
+    ];
+
+    public static function empty(): array
+    {
+        $days = [];
+        foreach (array_keys(self::DAY_LABELS) as $day) {
+            $days[(string) $day] = self::emptyDay();
+        }
+
+        return [
+            'v' => self::VERSION,
+            'remark' => '',
+            'days' => $days,
+        ];
+    }
+
+    public static function emptyDay(): array
+    {
+        return [
+            'enabled' => false,
+            'slots' => [],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public static function fromJsonString(?string $json): ?array
+    {
+        if ($json === null || trim($json) === '') {
+            return null;
+        }
+
+        $decoded = json_decode($json, true);
+        if (! is_array($decoded)) {
+            return null;
+        }
+
+        return self::normalize($decoded);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $data
+     * @return array<string, mixed>|null
+     */
+    public static function normalize(?array $data): ?array
+    {
+        if ($data === null) {
+            return null;
+        }
+
+        $base = self::empty();
+        $base['remark'] = trim((string) ($data['remark'] ?? ''));
+
+        $incomingDays = is_array($data['days'] ?? null) ? $data['days'] : [];
+        foreach (array_keys(self::DAY_LABELS) as $day) {
+            $key = (string) $day;
+            $row = is_array($incomingDays[$key] ?? null) ? $incomingDays[$key] : [];
+            $slots = [];
+            foreach (is_array($row['slots'] ?? null) ? $row['slots'] : [] as $slot) {
+                if (! is_array($slot)) {
+                    continue;
+                }
+                $from = self::normalizeTime((string) ($slot['from'] ?? ''));
+                $to = self::normalizeTime((string) ($slot['to'] ?? ''));
+                if ($from === '' || $to === '') {
+                    continue;
+                }
+                $slots[] = ['from' => $from, 'to' => $to];
+            }
+
+            $base['days'][$key] = [
+                'enabled' => (bool) ($row['enabled'] ?? false),
+                'slots' => $slots,
+            ];
+        }
+
+        return $base;
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    public static function validateFromRequest(?string $json): ?array
+    {
+        if ($json === null || trim($json) === '') {
+            return null;
+        }
+
+        $decoded = json_decode($json, true);
+        if (! is_array($decoded)) {
+            throw ValidationException::withMessages([
+                'collection_schedule' => ['รูปแบบตารางเวลาเข้าเก็บขนไม่ถูกต้อง'],
+            ]);
+        }
+
+        $normalized = self::normalize($decoded);
+        if ($normalized === null) {
+            return null;
+        }
+
+        $errors = [];
+        foreach ($normalized['days'] as $dayKey => $day) {
+            $label = self::DAY_LABELS[(int) $dayKey] ?? $dayKey;
+            if (! $day['enabled']) {
+                continue;
+            }
+            if ($day['slots'] === []) {
+                $errors[] = "วัน{$label}: กรุณาระบุช่วงเวลาอย่างน้อย 1 ช่วง";
+
+                continue;
+            }
+            foreach ($day['slots'] as $i => $slot) {
+                $validator = Validator::make($slot, [
+                    'from' => ['required', 'date_format:H:i'],
+                    'to' => ['required', 'date_format:H:i', 'after:from'],
+                ], [
+                    'from.required' => "วัน{$label} ช่วงที่ ".($i + 1).': กรุณาระบุเวลาเริ่ม',
+                    'to.required' => "วัน{$label} ช่วงที่ ".($i + 1).': กรุณาระบุเวลาสิ้นสุด',
+                    'to.after' => "วัน{$label} ช่วงที่ ".($i + 1).': เวลาสิ้นสุดต้องหลังเวลาเริ่ม',
+                ]);
+                if ($validator->fails()) {
+                    foreach ($validator->errors()->all() as $message) {
+                        $errors[] = $message;
+                    }
+                }
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages([
+                'collection_schedule' => $errors,
+            ]);
+        }
+
+        $remark = $normalized['remark'];
+        if (mb_strlen($remark) > 500) {
+            throw ValidationException::withMessages([
+                'collection_schedule' => ['หมายเหตุเวลาเข้าเก็บขนยาวเกินไป (ไม่เกิน 500 ตัวอักษร)'],
+            ]);
+        }
+
+        return $normalized;
+    }
+
+    public static function toDisplayText(?array $schedule, ?string $legacyNote = null): string
+    {
+        if ($schedule === null) {
+            return trim((string) $legacyNote);
+        }
+
+        $lines = [];
+        foreach (array_keys(self::DAY_LABELS) as $day) {
+            $key = (string) $day;
+            $row = $schedule['days'][$key] ?? self::emptyDay();
+            if (! ($row['enabled'] ?? false)) {
+                continue;
+            }
+            $parts = [];
+            foreach ($row['slots'] ?? [] as $slot) {
+                $from = self::normalizeTime((string) ($slot['from'] ?? ''));
+                $to = self::normalizeTime((string) ($slot['to'] ?? ''));
+                if ($from !== '' && $to !== '') {
+                    $parts[] = $from.'–'.$to;
+                }
+            }
+            if ($parts === []) {
+                continue;
+            }
+            $lines[] = (self::DAY_LABELS[$day] ?? $day).': '.implode(', ', $parts);
+        }
+
+        $remark = trim((string) ($schedule['remark'] ?? ''));
+        if ($remark !== '') {
+            $lines[] = 'หมายเหตุ: '.$remark;
+        }
+
+        if ($lines === [] && $legacyNote) {
+            return trim($legacyNote);
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $schedule
+     */
+    public static function hasContent(?array $schedule, ?string $legacyNote = null): bool
+    {
+        return self::toDisplayText($schedule, $legacyNote) !== '';
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $schedule
+     */
+    public static function isEmpty(?array $schedule): bool
+    {
+        if ($schedule === null) {
+            return true;
+        }
+
+        if (trim((string) ($schedule['remark'] ?? '')) !== '') {
+            return false;
+        }
+
+        foreach (array_keys(self::DAY_LABELS) as $day) {
+            $row = $schedule['days'][(string) $day] ?? self::emptyDay();
+            if ($row['enabled'] ?? false) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public static function normalizeTime(string $value): string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return '';
+        }
+        if (preg_match('/^(\d{1,2}):(\d{2})(?::\d{2})?$/', $value, $m)) {
+            return sprintf('%02d:%02d', (int) $m[1], (int) $m[2]);
+        }
+        if (preg_match('/^\d{4}$/', $value)) {
+            return substr($value, 0, 2).':'.substr($value, 2, 2);
+        }
+
+        return $value;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function forForm(?array $stored): array
+    {
+        if ($stored !== null) {
+            return $stored;
+        }
+
+        return self::empty();
+    }
+}

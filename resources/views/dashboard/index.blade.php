@@ -10,7 +10,7 @@
             <h2 class="text-2xl font-bold text-gray-900 mb-2">แดชบอร์ด</h2>
             <p class="text-gray-600">ระบบจัดการการขนส่งขยะติดเชื้อและขยะอันตราย</p>
         </div>
-        <div class="tes-dashboard-clock tes-card flex items-center gap-3 bg-white px-4 py-3 shrink-0 self-start" aria-live="polite" aria-atomic="true">
+        <div class="tes-dashboard-clock tes-card flex w-full items-center gap-3 bg-white p-6 sm:w-auto sm:shrink-0 sm:self-start sm:p-4 sm:py-3" aria-live="polite" aria-atomic="true">
             <div class="tes-dashboard-clock__icon w-11 h-11 rounded-lg flex items-center justify-center shrink-0">
                 <i class="fas fa-clock text-lg"></i>
             </div>

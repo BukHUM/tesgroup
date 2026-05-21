@@ -120,6 +120,43 @@ class User extends Authenticatable
     }
 
     /**
+     * สายงานที่พนักงานรับผิดชอบ (ระดับสายภายใต้ภูมิภาค) — ใช้กรองข้อมูลในแอปมือถือ
+     */
+    public function workRoutes()
+    {
+        return $this->belongsToMany(
+            ParentZone::class,
+            'tb_user_parent_zone',
+            'user_id',
+            'parent_zone_id'
+        )->withTimestamps();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function workRouteIds(): array
+    {
+        $this->loadMissing('workRoutes');
+
+        return $this->workRoutes->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    /**
+     * ตำแหน่งปัจจุบันบังคับให้เลือกสายงานหรือไม่
+     */
+    public function requiresWorkRoutes(): bool
+    {
+        $this->loadMissing('departments');
+        $depIds = $this->departments->pluck('dep_id')->all();
+        if ($depIds === [] && $this->user_level !== null && trim((string) $this->user_level) !== '') {
+            $depIds = [(string) trim((string) $this->user_level)];
+        }
+
+        return \App\Support\UserWorkRoutePolicy::departmentIdsRequireRoutes($depIds);
+    }
+
+    /**
      * Get the roles that belong to the user.
      */
     public function roles()

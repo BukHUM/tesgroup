@@ -1,0 +1,49 @@
+@extends('layouts.app')
+
+@section('title', 'เพิ่มประเภทโรงพยาบาล - TES Group')
+
+@section('content')
+<div class="p-6">
+    <div class="mb-8">
+        <div class="flex items-center justify-between">
+            <div>
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">เพิ่มประเภทโรงพยาบาล</h2>
+                <p class="text-gray-600">เพิ่มรายการใหม่สำหรับเลือกในฟอร์มโรงพยาบาล</p>
+            </div>
+            <a href="{{ route('hospital-types.index') }}" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                <i class="fas fa-arrow-left mr-2"></i>กลับ
+            </a>
+        </div>
+    </div>
+
+    <div class="max-w-2xl">
+        <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            <div class="border-b border-gray-200 bg-slate-50 px-6 py-4">
+                <h3 class="text-lg font-semibold text-gray-900">ข้อมูลประเภท</h3>
+            </div>
+            <form method="POST" action="{{ route('hospital-types.store') }}" class="p-6">
+                @csrf
+                <div class="mb-6">
+                    <label for="type_name" class="mb-2 block text-sm font-medium text-gray-700">
+                        ชื่อประเภท <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" id="type_name" name="type_name" value="{{ old('type_name') }}" required maxlength="50"
+                           class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 {{ $errors->has('type_name') ? 'border-red-500 ring-red-200' : '' }}"
+                           placeholder="เช่น คลินิก, ศูนย์การแพทย์">
+                </div>
+                <div class="flex justify-end gap-3 border-t border-gray-200 pt-6">
+                    <a href="{{ route('hospital-types.index') }}" class="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">ยกเลิก</a>
+                    <button type="submit" class="rounded-lg bg-primary-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-primary-700">
+                        <i class="fas fa-save mr-2"></i>บันทึก
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endsection
+
+@include('partials.validation-swal', [
+    'validationSwalTitle' => 'ไม่สามารถเพิ่มประเภทโรงพยาบาลได้',
+    'validationSwalHint' => 'ตรวจสอบชื่อประเภท — หากมีอยู่แล้วให้เลือกจากรายการเดิมหรือไปที่เมนู「ประเภทโรงพยาบาล」เพื่อจัดการ',
+])

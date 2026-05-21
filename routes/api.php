@@ -14,6 +14,8 @@ use App\Http\Controllers\Api\BuyItemController;
 use App\Http\Controllers\Api\MobileTransactionController;
 use App\Http\Controllers\Api\MobileDocumentController;
 use App\Http\Controllers\Api\MobileAppLogController;
+use App\Http\Controllers\Api\MobileLineController;
+use App\Http\Controllers\LineWebhookController;
 
 /*
 |--------------------------------------------------------------------------
@@ -34,6 +36,9 @@ Route::options('/{any}', function () {
         ->header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, Accept, Origin')
         ->header('Access-Control-Allow-Credentials', 'true');
 })->where('any', '.*');
+
+// LINE Messaging API webhook (no auth — signature verified in controller)
+Route::post('/line/webhook', [LineWebhookController::class, 'handle']);
 
 // Public API routes (no authentication required)
 Route::post('/auth/login', [AuthController::class, 'login']);
@@ -441,6 +446,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/mobiletransaction/saveSignature', [MobileTransactionController::class, 'saveSignature']);
     Route::post('/mobiletransaction/getSignature', [MobileTransactionController::class, 'getSignature']);
     Route::post('/mobiletransaction/checkIn', [MobileTransactionController::class, 'checkIn']);
+
+    // LINE collection notifications (Flutter จะเรียกทีหลัง — API พร้อมใช้แล้ว)
+    Route::post('/mobile/transaction/start-departure', [MobileLineController::class, 'startDeparture']);
+    Route::post('/mobile/transaction/report-location', [MobileLineController::class, 'reportLocation'])
+        ->middleware('throttle:120,1');
+    Route::post('/mobiletransaction/start-departure', [MobileLineController::class, 'startDeparture']);
+    Route::post('/mobiletransaction/report-location', [MobileLineController::class, 'reportLocation'])
+        ->middleware('throttle:120,1');
     
     // Prepare data routes
     Route::get('/prepare', [MobileTransactionController::class, 'getPrepareData']);

@@ -184,6 +184,7 @@
                         @foreach($departments as $department)
                             <label class="flex items-start gap-2 text-sm text-gray-800 cursor-pointer hover:bg-gray-50 rounded px-1 py-0.5">
                                 <input type="checkbox" name="department_ids[]" value="{{ $department->dep_id }}"
+                                       data-work-route-required="{{ in_array((string) $department->dep_id, array_map('strval', config('user_work_routes.required_department_ids', ['101', '501'])), true) ? '1' : '0' }}"
                                        class="mt-0.5 rounded border-gray-300 text-blue-600 shadow-sm focus:border-blue-300 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
                                        {{ in_array((string) $department->dep_id, $createDeptIdSet, true) ? 'checked' : '' }}>
                                 <span>
@@ -205,6 +206,19 @@
                     @enderror
                 </div>
             </div>
+
+            @php
+                $fc = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
+                $fe = 'mt-1.5 text-sm text-red-600';
+                $createDeptIds = (array) old('department_ids', []);
+            @endphp
+            @include('users.partials.work-route-fields', [
+                'routeZones' => $routeZones,
+                'selectedRouteZoneIds' => old('route_zone_ids', []),
+                'requiresWorkRoutes' => \App\Support\UserWorkRoutePolicy::departmentIdsRequireRoutes($createDeptIds),
+                'fc' => $fc,
+                'fe' => $fe,
+            ])
 
             <!-- Status -->
             <div>
@@ -295,6 +309,20 @@
                 text: 'กรุณาเลือกอย่างน้อยหนึ่งแผนกหรือตำแหน่ง',
                 icon: 'warning'
             });
+            return;
+        }
+
+        if (typeof window.userFormDepartmentIdsRequireWorkRoutes === 'function'
+            && window.userFormDepartmentIdsRequireWorkRoutes()) {
+            const routeChecked = document.querySelectorAll('input[name="route_zone_ids[]"]:checked').length;
+            if (routeChecked < 1) {
+                e.preventDefault();
+                Swal.fire({
+                    title: 'เลือกสายงาน',
+                    text: 'พนักงานเก็บขน/ขับรถ ต้องเลือกอย่างน้อยหนึ่งสายงาน',
+                    icon: 'warning'
+                });
+            }
         }
     });
 

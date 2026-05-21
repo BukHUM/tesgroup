@@ -30,17 +30,27 @@ class Hospital extends Model
         'payment_type3',
         'note',
         'collection_schedule_note',
+        'collection_schedule',
         'contract_document_path',
         'contract_document_original_name',
+        'contract_start_date',
+        'contract_end_date',
         'parent_zone_id',
         'old_hospital_id',
         'contract_id',
+        'line_notify_enabled',
+        'line_near_distance_km',
         'created_by',
         'updated_by',
     ];
 
     protected $casts = [
+        'collection_schedule' => 'array',
+        'contract_start_date' => 'date',
+        'contract_end_date' => 'date',
         'inactive' => 'integer',
+        'line_notify_enabled' => 'boolean',
+        'line_near_distance_km' => 'float',
         'parent_zone_id' => 'integer',
         'contract_id' => 'integer',
         'created_by' => 'integer',
@@ -61,6 +71,16 @@ class Hospital extends Model
     public function transactions()
     {
         return $this->hasMany(Transaction::class, 'hospital_id');
+    }
+
+    public function lineRecipients()
+    {
+        return $this->hasMany(HospitalLineRecipient::class, 'hospital_id');
+    }
+
+    public function activeLineRecipients()
+    {
+        return $this->lineRecipients()->where('is_active', true);
     }
 
     // Scopes

@@ -27,7 +27,8 @@ class HandleApiAuthentication
                 'api/transactions',
                 'api/transactions/test',
                 'api/mobiletransaction/hos',
-                'api/mobiletransaction/hos/test'
+                'api/mobiletransaction/hos/test',
+                'api/line/webhook',
             ];
             
             $isPublicEndpoint = false;

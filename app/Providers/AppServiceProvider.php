@@ -78,6 +78,10 @@ class AppServiceProvider extends ServiceProvider
             \App\Models\User::class,
             \App\Models\Car::class,
             \App\Models\Notification::class,
+            // LINE integration — หลีกเลี่ยง audit ซ้ำกับ HospitalLineRecipient (เช่น ลบผู้รับแล้วสร้าง pending กลับ)
+            \App\Models\LinePendingLink::class,
+            \App\Models\LineMessageLog::class,
+            \App\Models\HospitalLineRecipient::class,
         ];
 
         foreach (File::files(app_path('Models')) as $file) {

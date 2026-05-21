@@ -164,7 +164,7 @@
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @foreach($routes as $route)
-                    <tr class="hover:bg-gray-50">
+                    <x-list-row :href="route('parent-zones.show', $route)">
                         <td class="px-4 py-4 text-center align-middle">
                             <input type="checkbox" class="route-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                                    value="{{ $route->id }}" data-inactive="{{ $route->inactive }}">
@@ -191,13 +191,13 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex items-center gap-2">
+                            <div class="tes-list-row-actions flex items-center gap-2">
                                 <a href="{{ route('parent-zones.show', $route) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('parent-zones.edit', $route) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button type="button" onclick="deleteParentZone({{ $route->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
-                    </tr>
+                    </x-list-row>
                     @endforeach
                     @foreach($orphanRoutes as $route)
                     <tr class="bg-amber-50 hover:bg-amber-100/80">

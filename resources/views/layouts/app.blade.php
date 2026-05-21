@@ -234,11 +234,27 @@
                 @endif
 
                 @if(Auth::user()->hasWebPermission('hospitals'))
-                <!-- Hospital Management -->
-                <a href="{{ route('hospitals.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('hospitals.*') ? 'text-white bg-primary-600' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="โรงพยาบาล">
-                    <i class="fas fa-hospital mr-3 {{ request()->routeIs('hospitals.*') ? 'text-white' : 'text-pink-500' }}"></i>
-                    <span class="sidebar-text">โรงพยาบาล</span>
-                </a>
+                @php
+                    $isHospitalsSection = request()->routeIs('hospitals.*', 'hospital-types.*');
+                @endphp
+                <!-- โรงพยาบาล (เมนูหลัก + ย่อย) -->
+                <div class="space-y-1">
+                    <button type="button" onclick="toggleHospitalMenu()" class="sidebar-nav-parent w-full flex items-center px-3 py-2 text-sm font-medium {{ $isHospitalsSection ? 'text-pink-700 bg-pink-50' : 'text-gray-700 hover:bg-gray-100' }} rounded-lg" data-tooltip="โรงพยาบาล">
+                        <i class="fas fa-hospital mr-3 flex-shrink-0 {{ $isHospitalsSection ? 'text-pink-600' : 'text-pink-500' }}"></i>
+                        <span class="sidebar-text min-w-0 flex-1 text-left">โรงพยาบาล</span>
+                        <i id="hospitalMenuIcon" class="fas {{ $isHospitalsSection ? 'fa-chevron-up' : 'fa-chevron-down' }} text-xs transition-transform duration-200 flex-shrink-0 ml-2 {{ $isHospitalsSection ? 'text-pink-500' : 'text-gray-500' }}"></i>
+                    </button>
+                    <div id="hospitalSubmenu" class="ml-4 space-y-1 {{ $isHospitalsSection ? '' : 'hidden' }}">
+                        <a href="{{ route('hospitals.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('hospitals.*') && !request()->routeIs('hospital-types.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="รายการโรงพยาบาล">
+                            <i class="fas fa-list mr-3 {{ request()->routeIs('hospitals.*') && !request()->routeIs('hospital-types.*') ? 'text-white' : 'text-pink-500' }}"></i>
+                            <span class="sidebar-text">รายการโรงพยาบาล</span>
+                        </a>
+                        <a href="{{ route('hospital-types.index') }}" class="flex items-center px-3 py-2 text-sm font-medium {{ request()->routeIs('hospital-types.*') ? 'text-white bg-primary-600' : 'text-gray-600 hover:bg-gray-100' }} rounded-lg" data-tooltip="ประเภทโรงพยาบาล">
+                            <i class="fas fa-tags mr-3 {{ request()->routeIs('hospital-types.*') ? 'text-white' : 'text-pink-400' }}"></i>
+                            <span class="sidebar-text">ประเภทโรงพยาบาล</span>
+                        </a>
+                    </div>
+                </div>
                 @endif
 
                 @if(Auth::user()->hasWebPermission('factories'))
@@ -990,12 +1006,51 @@
         /* ===== ภูมิภาค / สายงาน SUBMENU ===== */
         let zoneMenuExpanded = localStorage.getItem('zoneMenuExpanded') === 'true';
 
+        /* ===== โรงพยาบาล SUBMENU ===== */
+        let hospitalMenuExpanded = localStorage.getItem('hospitalMenuExpanded') === 'true';
+
         document.addEventListener('DOMContentLoaded', function() {
-            const isZonePage = window.location.pathname.includes('/parent-zones');
+            const path = window.location.pathname;
+            const isHospitalPage = path.startsWith('/hospitals') || path.startsWith('/hospital-types');
+            if (isHospitalPage || hospitalMenuExpanded) {
+                expandHospitalMenu();
+            }
+            const isZonePage = path.includes('/parent-zones');
             if (isZonePage || zoneMenuExpanded) {
                 expandZoneMenu();
             }
         });
+
+        function toggleHospitalMenu() {
+            const submenu = document.getElementById('hospitalSubmenu');
+            const icon = document.getElementById('hospitalMenuIcon');
+            if (!submenu || !icon) return;
+
+            if (hospitalMenuExpanded) {
+                submenu.classList.add('hidden');
+                icon.classList.remove('fa-chevron-up');
+                icon.classList.add('fa-chevron-down');
+                hospitalMenuExpanded = false;
+            } else {
+                submenu.classList.remove('hidden');
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+                hospitalMenuExpanded = true;
+            }
+            localStorage.setItem('hospitalMenuExpanded', hospitalMenuExpanded.toString());
+        }
+
+        function expandHospitalMenu() {
+            const submenu = document.getElementById('hospitalSubmenu');
+            const icon = document.getElementById('hospitalMenuIcon');
+            if (!submenu || !icon) return;
+
+            submenu.classList.remove('hidden');
+            icon.classList.remove('fa-chevron-down');
+            icon.classList.add('fa-chevron-up');
+            hospitalMenuExpanded = true;
+            localStorage.setItem('hospitalMenuExpanded', 'true');
+        }
 
         function toggleZoneMenu() {
             const submenu = document.getElementById('zoneSubmenu');
@@ -1372,6 +1427,7 @@
     };
     </script>
 
+    @include('partials.flash-swal')
     @stack('scripts')
 </body>
 </html>

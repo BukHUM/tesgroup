@@ -7,6 +7,7 @@ use App\Http\Controllers\FactoryController;
 use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\HospitalController;
+use App\Http\Controllers\HospitalTypeController;
 use App\Http\Controllers\InverterController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ParentZoneController;
@@ -86,7 +87,16 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['web.permission:hospitals'])->group(function () {
         Route::get('hospitals/export', [HospitalController::class, 'export'])->name('hospitals.export');
         Route::post('hospitals/bulk-action', [HospitalController::class, 'bulkAction'])->name('hospitals.bulk-action');
+        Route::post('hospitals/routes/ajax', [HospitalController::class, 'ajaxStoreRoute'])->name('hospitals.routes.ajax-store');
+        Route::post('hospitals/types/ajax', [HospitalController::class, 'ajaxStoreHospitalType'])->name('hospitals.types.ajax-store');
+        Route::post('hospitals/{hospital}/line-recipients', [HospitalController::class, 'storeLineRecipient'])->name('hospitals.line-recipients.store');
+        Route::delete('hospitals/{hospital}/line-recipients/{recipient}', [HospitalController::class, 'destroyLineRecipient'])->name('hospitals.line-recipients.destroy');
+        Route::post('hospitals/{hospital}/line-test-push', [HospitalController::class, 'testLinePush'])->name('hospitals.line-test-push');
         Route::get('hospitals/{hospital}/contract-document', [HospitalController::class, 'downloadContractDocument'])->name('hospitals.contract-document');
+        Route::get('hospitals/geocode/search', [HospitalController::class, 'geocodeSearch'])->name('hospitals.geocode-search');
+        Route::get('hospitals/map-url/resolve', [HospitalController::class, 'resolveMapUrl'])->name('hospitals.resolve-map-url');
+        Route::post('hospital-types/bulk-action', [HospitalTypeController::class, 'bulkAction'])->name('hospital-types.bulk-action');
+        Route::resource('hospital-types', HospitalTypeController::class);
         Route::resource('hospitals', HospitalController::class);
     });
 

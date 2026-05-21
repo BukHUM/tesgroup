@@ -6,16 +6,27 @@ use App\Exports\SpreadsheetExporter;
 use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
 use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use App\Http\Controllers\Concerns\ValidatesHospitalTypeName;
+use App\Support\AuditLogRecorder;
+use App\Support\HospitalCollectionSchedule;
+use App\Support\HospitalCoordinates;
 use App\Models\Hospital;
+use App\Models\HospitalLineRecipient;
+use App\Models\HospitalType;
+use App\Models\LinePendingLink;
+use App\Services\LineCollectionNotificationService;
+use App\Services\LineMessagingService;
 use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ParentZone;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -25,6 +36,7 @@ class HospitalController extends Controller
     use DeletesInactiveThenPermanent;
     use HandlesListExportAndBulk;
     use RedirectsToListIndex;
+    use ValidatesHospitalTypeName;
 
     private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status', 'zone', 'type'];
 
@@ -75,12 +87,7 @@ class HospitalController extends Controller
 
         $parentZones = $this->orderedActiveRegions();
 
-        $hospitalTypes = Hospital::select('hospital_type')
-            ->whereNotNull('hospital_type')
-            ->where('hospital_type', '!=', '')
-            ->distinct()
-            ->orderBy('hospital_type', 'asc')
-            ->pluck('hospital_type');
+        $hospitalTypes = $this->hospitalTypesForFilter();
 
         $this->rememberListQuery($request, self::LIST_SESSION_KEY);
         if ($redirect = $this->redirectIfListPageEmpty($hospitals, $request, 'hospitals.index')) {
@@ -299,8 +306,107 @@ class HospitalController extends Controller
     {
         $regions = $this->orderedActiveRegions();
         $routesByRegionId = $this->routesByRegionIdPayload();
+        $hospitalTypes = $this->activeHospitalTypesForForm();
 
-        return view('hospitals.create', compact('regions', 'routesByRegionId'));
+        $linePendingLinks = LinePendingLink::query()
+            ->orderByDesc('last_seen_at')
+            ->limit(30)
+            ->get();
+
+        app(LineMessagingService::class)->enrichPendingLinksWithoutProfile($linePendingLinks);
+
+        return view('hospitals.create', compact('regions', 'routesByRegionId', 'hospitalTypes', 'linePendingLinks'));
+    }
+
+    /**
+     * Create a hospital type from the hospital form modal.
+     */
+    public function ajaxStoreHospitalType(Request $request): JsonResponse
+    {
+        if (! Schema::hasTable('tb_hospital_type')) {
+            return response()->json([
+                'message' => 'ยังไม่ได้ติดตั้งตารางประเภทโรงพยาบาล — รัน php artisan migrate',
+            ], 503);
+        }
+
+        try {
+            $validated = $request->validate(
+                $this->hospitalTypeNameRules(),
+                $this->hospitalTypeNameMessages()
+            );
+        } catch (ValidationException $e) {
+            $first = collect($e->errors())->flatten()->first();
+
+            return response()->json([
+                'message' => $first ?: 'กรุณาตรวจสอบข้อมูลที่กรอก',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
+        $type = HospitalType::create([
+            'type_name' => trim($validated['type_name']),
+            'inactive' => 0,
+            'update_by' => auth()->id() ?? 0,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'เพิ่มประเภทโรงพยาบาลเรียบร้อยแล้ว',
+            'type' => [
+                'id' => $type->id,
+                'name' => $type->type_name,
+            ],
+        ]);
+    }
+
+    /**
+     * Create a route (สายงาน) under a region from the hospital form modal.
+     */
+    public function ajaxStoreRoute(Request $request): JsonResponse
+    {
+        try {
+            $validated = $request->validate([
+                'parent_id' => [
+                    'required',
+                    'integer',
+                    Rule::exists('tb_parent_zone', 'id')->where(function ($q) {
+                        $q->whereNull('parent_id')->where('inactive', 0);
+                    }),
+                ],
+                'parent_zone_code' => [
+                    'required',
+                    'string',
+                    'max:50',
+                    Rule::unique('tb_parent_zone', 'parent_zone_code'),
+                ],
+                'parent_zone_name' => 'required|string|max:255',
+                'inactive' => 'boolean',
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => 'กรุณาตรวจสอบข้อมูลที่กรอก',
+                'errors' => $e->errors(),
+            ], 422);
+        }
+
+        $route = ParentZone::create([
+            'parent_id' => (int) $validated['parent_id'],
+            'parent_zone_code' => $validated['parent_zone_code'],
+            'parent_zone_name' => $validated['parent_zone_name'],
+            'inactive' => $request->boolean('inactive') ? 1 : 0,
+            'update_by' => auth()->id() ?? 0,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'เพิ่มสายงานเรียบร้อยแล้ว',
+            'region_id' => $route->parent_id,
+            'route' => [
+                'id' => $route->id,
+                'label' => $route->parent_zone_name,
+                'code' => $route->parent_zone_code,
+            ],
+        ]);
     }
 
     /**
@@ -314,13 +420,23 @@ class HospitalController extends Controller
             'email011' => 'required|email|max:255',
             'region_id' => ['required', 'integer', Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->whereNull('parent_id')->where('inactive', 0))],
             'route_id' => ['nullable', 'integer', 'exists:tb_parent_zone,id'],
-            'hospital_type' => 'required|string|max:50',
-            'collection_schedule_note' => ['nullable', 'string', 'max:2000'],
+            'hospital_type' => $this->hospitalTypeValidationRules(),
+            'collection_schedule_json' => ['nullable', 'string', 'max:16000'],
+            'contract_start_date' => ['nullable', 'date'],
+            'contract_end_date' => ['nullable', 'date', 'after_or_equal:contract_start_date'],
             'contract_document' => ['nullable', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'],
+            'line_notify_enabled' => ['nullable', 'boolean'],
+            'line_near_distance_km' => ['nullable', 'numeric', 'min:0.5', 'max:50'],
+            'line_recipients_json' => ['nullable', 'string', 'max:32000'],
+            'map_coords' => ['required', 'string', 'max:500'],
+        ], [
+            'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
         ]);
 
         try {
             $parentZoneId = $this->validateAndResolveParentZoneId($request);
+            $collectionSchedule = $this->resolveCollectionScheduleFromRequest($request);
+            $coordinates = $this->resolveCoordinatesFromRequest($request);
 
             DB::beginTransaction();
 
@@ -338,23 +454,31 @@ class HospitalController extends Controller
                 'payment_type1' => $request->payment_type1,
                 'payment_type2' => $request->payment_type2,
                 'payment_type3' => $request->payment_type3,
-                'latitude' => $request->latitude,
-                'longitude' => $request->longitude,
-                'time_in' => $request->time_in,
-                'time_out' => $request->time_out,
+                'latitude' => $coordinates['latitude'],
+                'longitude' => $coordinates['longitude'],
+                'time_in' => $this->normalizeHospitalTime($request->time_in, 'time_in'),
+                'time_out' => $this->normalizeHospitalTime($request->time_out, 'time_out'),
                 'note' => $request->note,
-                'collection_schedule_note' => $request->collection_schedule_note,
+                'collection_schedule' => $collectionSchedule['collection_schedule'],
+                'collection_schedule_note' => $collectionSchedule['collection_schedule_note'],
+                'contract_start_date' => $request->filled('contract_start_date') ? $request->date('contract_start_date') : null,
+                'contract_end_date' => $request->filled('contract_end_date') ? $request->date('contract_end_date') : null,
                 'parent_zone_id' => $parentZoneId,
+                'line_notify_enabled' => $request->boolean('line_notify_enabled'),
+                'line_near_distance_km' => $request->filled('line_near_distance_km')
+                    ? $request->line_near_distance_km
+                    : null,
                 'inactive' => 0,
                 'created_by' => auth()->id(),
                 'updated_by' => auth()->id(),
             ]);
 
             $this->storeContractDocumentIfUploaded($request, $hospital);
+            $this->persistLineRecipientsFromStash($hospital, $request->input('line_recipients_json'));
 
             DB::commit();
 
-            return redirect()->route('hospitals.index')
+            return redirect()->route('hospitals.edit', $hospital)
                 ->with('success', 'เพิ่มโรงพยาบาลเรียบร้อยแล้ว');
 
         } catch (ValidationException $e) {
@@ -399,7 +523,42 @@ class HospitalController extends Controller
             }
         }
 
-        return view('hospitals.edit', compact('hospital', 'regions', 'routesByRegionId', 'initialRegionId', 'initialRouteId'));
+        $hospitalTypes = $this->activeHospitalTypesForForm($hospital->hospital_type);
+        $hospital->load(['lineRecipients' => fn ($q) => $q->orderByDesc('is_active')->orderBy('id')]);
+        $lineMessaging = app(LineMessagingService::class);
+        foreach ($hospital->lineRecipients as $recipient) {
+            if (blank($recipient->line_picture_url)) {
+                $resolved = $lineMessaging->resolveProfileFields(
+                    $recipient->line_user_id,
+                    $recipient->display_name,
+                    null,
+                );
+                if (filled($resolved['pictureUrl'])) {
+                    $recipient->update([
+                        'line_picture_url' => $resolved['pictureUrl'],
+                        'display_name' => $recipient->display_name ?: $resolved['displayName'],
+                    ]);
+                }
+            }
+        }
+        $linkedUserIds = $hospital->lineRecipients->pluck('line_user_id')->filter()->all();
+        $linePendingLinks = LinePendingLink::query()
+            ->when($linkedUserIds !== [], fn ($q) => $q->whereNotIn('line_user_id', $linkedUserIds))
+            ->orderByDesc('last_seen_at')
+            ->limit(30)
+            ->get();
+
+        $lineMessaging->enrichPendingLinksWithoutProfile($linePendingLinks);
+
+        return view('hospitals.edit', compact(
+            'hospital',
+            'regions',
+            'routesByRegionId',
+            'initialRegionId',
+            'initialRouteId',
+            'hospitalTypes',
+            'linePendingLinks',
+        ));
     }
 
     /**
@@ -413,14 +572,23 @@ class HospitalController extends Controller
             'email011' => 'required|email|max:255',
             'region_id' => ['required', 'integer', Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->whereNull('parent_id')->where('inactive', 0))],
             'route_id' => ['nullable', 'integer', 'exists:tb_parent_zone,id'],
-            'hospital_type' => 'required|string|max:50',
-            'collection_schedule_note' => ['nullable', 'string', 'max:2000'],
+            'hospital_type' => $this->hospitalTypeValidationRules(),
+            'collection_schedule_json' => ['nullable', 'string', 'max:16000'],
+            'contract_start_date' => ['nullable', 'date'],
+            'contract_end_date' => ['nullable', 'date', 'after_or_equal:contract_start_date'],
             'contract_document' => ['nullable', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'],
             'remove_contract_document' => ['nullable', 'boolean'],
+            'line_notify_enabled' => ['nullable', 'boolean'],
+            'line_near_distance_km' => ['nullable', 'numeric', 'min:0.5', 'max:50'],
+            'map_coords' => ['required', 'string', 'max:500'],
+        ], [
+            'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
         ]);
 
         try {
             $parentZoneId = $this->validateAndResolveParentZoneId($request);
+            $collectionSchedule = $this->resolveCollectionScheduleFromRequest($request);
+            $coordinates = $this->resolveCoordinatesFromRequest($request);
 
             DB::beginTransaction();
 
@@ -438,13 +606,20 @@ class HospitalController extends Controller
                 'payment_type1' => $request->payment_type1,
                 'payment_type2' => $request->payment_type2,
                 'payment_type3' => $request->payment_type3,
-                'latitude' => $request->latitude,
-                'longitude' => $request->longitude,
-                'time_in' => $request->time_in,
-                'time_out' => $request->time_out,
+                'latitude' => $coordinates['latitude'],
+                'longitude' => $coordinates['longitude'],
+                'time_in' => $this->normalizeHospitalTime($request->time_in, 'time_in'),
+                'time_out' => $this->normalizeHospitalTime($request->time_out, 'time_out'),
                 'note' => $request->note,
-                'collection_schedule_note' => $request->collection_schedule_note,
+                'collection_schedule' => $collectionSchedule['collection_schedule'],
+                'collection_schedule_note' => $collectionSchedule['collection_schedule_note'],
+                'contract_start_date' => $request->filled('contract_start_date') ? $request->date('contract_start_date') : null,
+                'contract_end_date' => $request->filled('contract_end_date') ? $request->date('contract_end_date') : null,
                 'parent_zone_id' => $parentZoneId,
+                'line_notify_enabled' => $request->boolean('line_notify_enabled'),
+                'line_near_distance_km' => $request->filled('line_near_distance_km')
+                    ? $request->line_near_distance_km
+                    : null,
                 'updated_by' => auth()->id(),
             ]);
 
@@ -460,8 +635,8 @@ class HospitalController extends Controller
 
             DB::commit();
 
-            return redirect()->route('hospitals.index')
-                ->with('success', 'อัปเดตข้อมูลโรงพยาบาลเรียบร้อยแล้ว');
+            return redirect()->route('hospitals.edit', $hospital)
+                ->with('success', 'บันทึกข้อมูลโรงพยาบาลเรียบร้อยแล้ว');
 
         } catch (ValidationException $e) {
             return back()->withInput()->withErrors($e->errors());
@@ -554,6 +729,69 @@ class HospitalController extends Controller
     }
 
     /**
+     * @return array<int, string|\Illuminate\Validation\Rules\Exists>
+     */
+    protected function hospitalTypeValidationRules(): array
+    {
+        $rules = ['required', 'string', 'max:50'];
+
+        if (Schema::hasTable('tb_hospital_type')) {
+            $rules[] = Rule::exists('tb_hospital_type', 'type_name')->where('inactive', 0);
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, string>
+     */
+    protected function hospitalTypesForFilter(): Collection
+    {
+        if (! Schema::hasTable('tb_hospital_type')) {
+            return Hospital::select('hospital_type')
+                ->whereNotNull('hospital_type')
+                ->where('hospital_type', '!=', '')
+                ->distinct()
+                ->orderBy('hospital_type', 'asc')
+                ->pluck('hospital_type');
+        }
+
+        $master = HospitalType::active()->orderBy('type_name')->pluck('type_name');
+
+        $inUse = Hospital::select('hospital_type')
+            ->whereNotNull('hospital_type')
+            ->where('hospital_type', '!=', '')
+            ->distinct()
+            ->pluck('hospital_type');
+
+        return $master->merge($inUse)->unique()->sort()->values();
+    }
+
+    /**
+     * Active types for create/edit dropdown; includes current value if missing from master.
+     *
+     * @return \Illuminate\Support\Collection<int, HospitalType|object{type_name: string}>
+     */
+    protected function activeHospitalTypesForForm(?string $currentType = null): Collection
+    {
+        if (! Schema::hasTable('tb_hospital_type')) {
+            return collect(['รัฐบาล', 'เอกชน', 'มหาวิทยาลัย', 'ทหาร'])
+                ->map(fn (string $name) => (object) ['type_name' => $name]);
+        }
+
+        $types = HospitalType::active()->orderBy('type_name')->get();
+
+        if ($currentType !== null && $currentType !== '' && ! $types->contains('type_name', $currentType)) {
+            $types->push((object) [
+                'type_name' => $currentType,
+            ]);
+            $types = $types->sortBy('type_name')->values();
+        }
+
+        return $types;
+    }
+
+    /**
      * @return array<string, list<array{id: int, label: string, code: string|null}>>
      */
     protected function routesByRegionIdPayload(): array
@@ -622,5 +860,387 @@ class HospitalController extends Controller
         }
 
         Storage::disk('public')->delete($hospital->contract_document_path);
+    }
+
+    public function storeLineRecipient(Request $request, Hospital $hospital): JsonResponse
+    {
+        $data = $request->validate([
+            'line_user_id' => ['required', 'string', 'max:64', 'regex:/^U[a-zA-Z0-9]+$/'],
+            'display_name' => ['nullable', 'string', 'max:120'],
+            'line_picture_url' => ['nullable', 'string', 'max:512'],
+            'role' => ['nullable', 'string', Rule::in(['primary', 'backup'])],
+        ], [
+            'line_user_id.required' => 'กรุณาระบุ LINE userId',
+            'line_user_id.regex' => 'LINE userId ต้องขึ้นต้นด้วย U ตามด้วยตัวอักษร/ตัวเลข (ได้จาก Webhook หลังลูกค้า Add Friend — ไม่ใช่ชื่อ LINE หรือ @username)',
+            'line_user_id.max' => 'LINE userId ยาวเกินไป',
+        ], [
+            'line_user_id' => 'LINE userId',
+            'display_name' => 'ชื่อแสดง',
+        ]);
+
+        $exists = HospitalLineRecipient::query()
+            ->where('hospital_id', $hospital->id)
+            ->where('line_user_id', $data['line_user_id'])
+            ->exists();
+
+        if ($exists) {
+            LinePendingLink::query()->where('line_user_id', $data['line_user_id'])->delete();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'ผู้รับ LINE นี้ถูกเพิ่มในโรงพยาบาลนี้แล้ว',
+            ], 422);
+        }
+
+        $lineMessaging = app(LineMessagingService::class);
+        $resolved = $lineMessaging->resolveProfileFields(
+            $data['line_user_id'],
+            $data['display_name'] ?? null,
+            $data['line_picture_url'] ?? null,
+        );
+
+        $recipient = HospitalLineRecipient::create([
+            'hospital_id' => $hospital->id,
+            'line_user_id' => $data['line_user_id'],
+            'display_name' => $resolved['displayName'],
+            'line_picture_url' => $resolved['pictureUrl'],
+            'role' => $data['role'] ?? 'primary',
+            'is_active' => true,
+            'linked_at' => now(),
+            'linked_by' => auth()->id(),
+            'opt_in_at' => now(),
+        ]);
+
+        LinePendingLink::query()->where('line_user_id', $data['line_user_id'])->delete();
+
+        AuditLogRecorder::recordWorkflow(
+            'line_recipient_add',
+            'hospitals.line-recipients.store',
+            $hospital,
+            [
+                'line_user_id' => $recipient->line_user_id,
+                'display_name' => $recipient->display_name,
+            ],
+        );
+
+        return response()->json([
+            'success' => true,
+            'recipient' => [
+                'id' => $recipient->id,
+                'line_user_id' => $recipient->line_user_id,
+                'display_name' => $recipient->display_name,
+                'line_picture_url' => $recipient->line_picture_url,
+                'role' => $recipient->role,
+                'is_active' => $recipient->is_active,
+            ],
+        ]);
+    }
+
+    public function destroyLineRecipient(Hospital $hospital, HospitalLineRecipient $recipient): JsonResponse
+    {
+        if ((int) $recipient->hospital_id !== (int) $hospital->id) {
+            abort(404);
+        }
+
+        $lineUserId = $recipient->line_user_id;
+        $now = now();
+
+        $resolved = app(LineMessagingService::class)->resolveProfileFields(
+            $lineUserId,
+            $recipient->display_name,
+            $recipient->line_picture_url,
+        );
+
+        $recipient->delete();
+
+        $pending = LinePendingLink::query()->where('line_user_id', $lineUserId)->first();
+        if ($pending) {
+            $pending->update([
+                'display_name' => $resolved['displayName'] ?: $pending->display_name,
+                'line_picture_url' => $resolved['pictureUrl'] ?: $pending->line_picture_url,
+                'last_event_type' => 'unlinked',
+                'last_seen_at' => $now,
+            ]);
+            $pending->refresh();
+        } else {
+            $pending = LinePendingLink::create([
+                'line_user_id' => $lineUserId,
+                'display_name' => $resolved['displayName'],
+                'line_picture_url' => $resolved['pictureUrl'],
+                'last_event_type' => 'unlinked',
+                'first_seen_at' => $now,
+                'last_seen_at' => $now,
+            ]);
+        }
+
+        if (blank($pending->line_picture_url)) {
+            app(LineMessagingService::class)->applyProfileToPending($pending);
+            $pending->refresh();
+        }
+
+        AuditLogRecorder::recordWorkflow(
+            'line_recipient_remove',
+            'hospitals.line-recipients.destroy',
+            $hospital,
+            [
+                'line_user_id' => $lineUserId,
+                'display_name' => $resolved['displayName'],
+            ],
+        );
+
+        return response()->json([
+            'success' => true,
+            'pending' => [
+                'line_user_id' => $pending->line_user_id,
+                'display_name' => $pending->display_name,
+                'line_picture_url' => $pending->line_picture_url,
+                'last_seen_at' => $pending->last_seen_at?->format('d/m/Y H:i'),
+            ],
+        ]);
+    }
+
+    public function resolveMapUrl(Request $request): JsonResponse
+    {
+        $url = trim((string) $request->query('url', ''));
+        if ($url === '') {
+            return response()->json(['ok' => false, 'message' => 'กรุณาระบุลิงก์'], 422);
+        }
+
+        if (! HospitalCoordinates::isGoogleMapsUrl($url)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'รองรับเฉพาะลิงก์ Google Maps (เช่น maps.app.goo.gl หรือ google.com/maps)',
+            ], 422);
+        }
+
+        $pair = HospitalCoordinates::parse($url);
+        if ($pair === null) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'ไม่สามารถดึงพิกัดจากลิงก์นี้ได้ — ลองคัดลอกพิกัดตรงๆ หรือเลือกจากแผนที่',
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'lat' => $pair['lat'],
+            'lng' => $pair['lng'],
+            'display' => HospitalCoordinates::toDisplayString($pair['lat'], $pair['lng']),
+        ]);
+    }
+
+    public function geocodeSearch(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json(['results' => []]);
+        }
+
+        try {
+            $response = Http::withHeaders([
+                'User-Agent' => 'TESGroup/1.0 (hospital-location-picker; '.config('app.url').')',
+                'Accept-Language' => 'th',
+            ])->timeout(8)->get('https://nominatim.openstreetmap.org/search', [
+                'format' => 'jsonv2',
+                'q' => $q,
+                'limit' => 8,
+                'countrycodes' => 'th',
+            ]);
+
+            if (! $response->successful()) {
+                return response()->json(['results' => [], 'message' => 'ค้นหาไม่สำเร็จ ลองอีกครั้ง'], 502);
+            }
+
+            $results = collect($response->json())
+                ->map(function (array $row) {
+                    $lat = $row['lat'] ?? null;
+                    $lng = $row['lon'] ?? null;
+                    if ($lat === null || $lng === null) {
+                        return null;
+                    }
+
+                    return [
+                        'label' => (string) ($row['display_name'] ?? $row['name'] ?? ''),
+                        'lat' => (string) $lat,
+                        'lng' => (string) $lng,
+                    ];
+                })
+                ->filter()
+                ->values()
+                ->all();
+
+            return response()->json(['results' => $results]);
+        } catch (\Throwable $e) {
+            return response()->json(['results' => [], 'message' => 'ค้นหาไม่สำเร็จ ลองอีกครั้ง'], 502);
+        }
+    }
+
+    public function testLinePush(Request $request, Hospital $hospital, LineCollectionNotificationService $line): JsonResponse
+    {
+        $data = $request->validate([
+            'line_user_id' => ['required', 'string', 'max:64', 'regex:/^U[a-zA-Z0-9]+$/'],
+        ], [
+            'line_user_id.required' => 'กรุณาระบุ LINE userId',
+            'line_user_id.regex' => 'LINE userId ต้องขึ้นต้นด้วย U (ได้จาก Webhook — ไม่ใช่ชื่อ LINE)',
+        ], [
+            'line_user_id' => 'LINE userId',
+        ]);
+
+        $result = $line->sendTestToHospital($hospital, $data['line_user_id']);
+
+        return response()->json([
+            'success' => (bool) ($result['ok'] ?? false),
+            'message' => $result['message'] ?? '',
+        ], ($result['ok'] ?? false) ? 200 : 422);
+    }
+
+    private function persistLineRecipientsFromStash(Hospital $hospital, ?string $json): void
+    {
+        if ($json === null || trim($json) === '') {
+            return;
+        }
+
+        $items = json_decode($json, true);
+        if (! is_array($items)) {
+            return;
+        }
+
+        $lineMessaging = app(LineMessagingService::class);
+        $seenUserIds = [];
+
+        foreach ($items as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $lineUserId = trim((string) ($item['line_user_id'] ?? ''));
+            if ($lineUserId === '' || ! preg_match('/^U[a-zA-Z0-9]+$/', $lineUserId)) {
+                continue;
+            }
+
+            if (isset($seenUserIds[$lineUserId])) {
+                continue;
+            }
+            $seenUserIds[$lineUserId] = true;
+
+            if (HospitalLineRecipient::query()
+                ->where('hospital_id', $hospital->id)
+                ->where('line_user_id', $lineUserId)
+                ->exists()) {
+                continue;
+            }
+
+            $resolved = $lineMessaging->resolveProfileFields(
+                $lineUserId,
+                $item['display_name'] ?? null,
+                $item['line_picture_url'] ?? null,
+            );
+
+            HospitalLineRecipient::create([
+                'hospital_id' => $hospital->id,
+                'line_user_id' => $lineUserId,
+                'display_name' => $resolved['displayName'],
+                'line_picture_url' => $resolved['pictureUrl'],
+                'role' => in_array($item['role'] ?? 'primary', ['primary', 'backup'], true) ? $item['role'] : 'primary',
+                'is_active' => true,
+                'linked_at' => now(),
+                'linked_by' => auth()->id(),
+                'opt_in_at' => now(),
+            ]);
+
+            LinePendingLink::query()->where('line_user_id', $lineUserId)->delete();
+        }
+    }
+
+    /**
+     * @return array{latitude: ?string, longitude: ?string}
+     */
+    private function resolveCoordinatesFromRequest(Request $request): array
+    {
+        $lat = trim((string) $request->input('latitude', ''));
+        $lng = trim((string) $request->input('longitude', ''));
+
+        if ($request->filled('map_coords')) {
+            $parsed = HospitalCoordinates::parse($request->input('map_coords'));
+            if ($parsed) {
+                $lat = $parsed['lat'];
+                $lng = $parsed['lng'];
+            } elseif ($lat === '' && $lng === '') {
+                throw ValidationException::withMessages([
+                    'map_coords' => ['รูปแบบพิกัดไม่ถูกต้อง — ใช้ ละติจูด,ลองจิจูด หรือลิงก์ Google Maps'],
+                ]);
+            }
+        }
+
+        if ($lat !== '' && $lng !== '') {
+            $pair = HospitalCoordinates::normalizePair($lat, $lng);
+            if ($pair) {
+                return [
+                    'latitude' => $pair['lat'],
+                    'longitude' => $pair['lng'],
+                ];
+            }
+
+            throw ValidationException::withMessages([
+                'map_coords' => ['พิกัดไม่ถูกต้อง — ละติจูดต้องอยู่ระหว่าง -90 ถึง 90 และลองจิจูด -180 ถึง 180'],
+            ]);
+        }
+
+        throw ValidationException::withMessages([
+            'map_coords' => ['กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่'],
+        ]);
+    }
+
+    private function normalizeHospitalTime(mixed $value, string $field = 'time_in'): ?string
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+
+        $invalid = static fn () => ValidationException::withMessages([
+            $field => ['รูปแบบเวลาไม่ถูกต้อง — กรอกแบบ 24 ชม. เช่น 09:00 หรือ 17:30'],
+        ]);
+
+        if (preg_match('/^(\d{1,2}):(\d{2})/', $value, $m)) {
+            $h = (int) $m[1];
+            $min = (int) $m[2];
+            if ($h < 0 || $h > 23 || $min < 0 || $min > 59) {
+                throw $invalid();
+            }
+
+            return sprintf('%02d:%02d:00', $h, $min);
+        }
+
+        if (preg_match('/^(\d{2})(\d{2})$/', $value, $m)) {
+            $h = (int) $m[1];
+            $min = (int) $m[2];
+            if ($h >= 0 && $h <= 23 && $min >= 0 && $min <= 59) {
+                return sprintf('%02d:%02d:00', $h, $min);
+            }
+        }
+
+        throw $invalid();
+    }
+
+    /**
+     * @return array{collection_schedule: array<string, mixed>|null, collection_schedule_note: string|null}
+     */
+    private function resolveCollectionScheduleFromRequest(Request $request): array
+    {
+        $schedule = HospitalCollectionSchedule::validateFromRequest($request->input('collection_schedule_json'));
+        if (HospitalCollectionSchedule::isEmpty($schedule)) {
+            return [
+                'collection_schedule' => null,
+                'collection_schedule_note' => null,
+            ];
+        }
+
+        $note = HospitalCollectionSchedule::toDisplayText($schedule, null);
+
+        return [
+            'collection_schedule' => $schedule,
+            'collection_schedule_note' => $note !== '' ? $note : null,
+        ];
     }
 }

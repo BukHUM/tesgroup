@@ -73,12 +73,18 @@ class HospitalController extends Controller
         $success = 'true';
 
         try {
-            $data = Hospital::select('hospital_type')
-                ->where('inactive', '=', 0)
-                ->where('hospital_type', '<>', '')
-                ->orderBy('hospital_type', 'asc')
-                ->groupBy('hospital_type')
-                ->get();
+            if (\Illuminate\Support\Facades\Schema::hasTable('tb_hospital_type')) {
+                $data = \App\Models\HospitalType::active()
+                    ->orderBy('type_name')
+                    ->get(['type_name as hospital_type']);
+            } else {
+                $data = Hospital::select('hospital_type')
+                    ->where('inactive', '=', 0)
+                    ->where('hospital_type', '<>', '')
+                    ->orderBy('hospital_type', 'asc')
+                    ->groupBy('hospital_type')
+                    ->get();
+            }
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
             $success = 'false';

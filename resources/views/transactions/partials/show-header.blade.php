@@ -1,0 +1,73 @@
+@php
+    $refNo = $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT);
+    $canEditDirect = empty($isArchived)
+        && ! $transaction->request_edit_by
+        && ! $transaction->approve_edit_by
+        && ! $transaction->edit_by;
+    $canEditApproved = empty($isArchived)
+        && $transaction->approve_edit_by
+        && ! $transaction->edit_by;
+    $awaitingEditApproval = empty($isArchived)
+        && $transaction->request_edit_by
+        && ! $transaction->approve_edit_by;
+@endphp
+
+@if(!empty($isArchived))
+    <div class="mb-6 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 flex items-start gap-2">
+        <i class="fas fa-archive mt-0.5 text-slate-500"></i>
+        <span>รายการนี้อยู่ใน Archive (อ่านอย่างเดียว) — ข้อมูลยังปรากฏในรายงานเมื่อเลือกช่วงวันที่ที่ครอบคลุม</span>
+    </div>
+@endif
+
+<div class="mb-8 tes-page-header">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div class="min-w-0">
+            <a href="{{ route('transactions.index') }}" class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 mb-3">
+                <i class="fas fa-arrow-left mr-2"></i>กลับรายการขนส่ง
+            </a>
+            <h2 class="text-2xl font-bold text-gray-900 mb-1">รายละเอียดการขนส่ง</h2>
+            <p class="text-gray-600">รหัสรายการ: <span class="font-medium text-gray-900">{{ $refNo }}</span></p>
+        </div>
+
+        @unless(!empty($isArchived))
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                @if($awaitingEditApproval)
+                    <span class="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">
+                        <i class="fas fa-clock"></i>รอการอนุมัติแก้ไข
+                    </span>
+                @endif
+
+                @if($canEditDirect || $canEditApproved)
+                    <a href="{{ route('transactions.edit', $transaction->id) }}"
+                       class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 transition-colors">
+                        <i class="fas fa-edit mr-2"></i>แก้ไข
+                    </a>
+                @endif
+
+                @if($canEditDirect)
+                    <button type="button" onclick="showRequestEditModal()"
+                            class="inline-flex items-center rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-50 transition-colors">
+                        <i class="fas fa-hand-paper mr-2"></i>ขออนุมัติแก้ไข
+                    </button>
+                @endif
+
+                @if($awaitingEditApproval && auth()->user()->user_level >= 3)
+                    <button type="button" onclick="showApproveEditModal()"
+                            class="inline-flex items-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 transition-colors">
+                        <i class="fas fa-check mr-2"></i>อนุมัติการแก้ไข
+                    </button>
+                @endif
+
+                <button type="button" onclick="showAddDetailModal()"
+                        class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+                    <i class="fas fa-plus mr-2 text-primary-600"></i>เพิ่มรายละเอียด
+                </button>
+
+                <button type="button" onclick="showSignatureModal()"
+                        class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+                    <i class="fas fa-signature mr-2 text-primary-600"></i>เพิ่มลายเซ็นต์
+                </button>
+            </div>
+        @endunless
+    </div>
+</div>

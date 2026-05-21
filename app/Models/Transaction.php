@@ -33,6 +33,14 @@ class Transaction extends Model
         'new_transaction_id',
         'time_in',
         'time_out',
+        'departure_started_at',
+        'next_hospital_id',
+        'line_departure_sent_at',
+        'line_near_arrival_sent_at',
+        'line_completed_sent_at',
+        'driver_last_lat',
+        'driver_last_lng',
+        'driver_location_at',
         'tankcar',
         'qty',
         'plan_id',
@@ -62,6 +70,14 @@ class Transaction extends Model
         'approve_edit_by' => 'integer',
         'edit_by' => 'integer',
         'new_transaction_id' => 'integer',
+        'next_hospital_id' => 'integer',
+        'departure_started_at' => 'datetime',
+        'line_departure_sent_at' => 'datetime',
+        'line_near_arrival_sent_at' => 'datetime',
+        'line_completed_sent_at' => 'datetime',
+        'driver_last_lat' => 'float',
+        'driver_last_lng' => 'float',
+        'driver_location_at' => 'datetime',
         'qty' => 'integer',
         'plan_id' => 'integer',
         'contract_id' => 'integer',
@@ -73,6 +89,11 @@ class Transaction extends Model
     public function hospital()
     {
         return $this->belongsTo(Hospital::class, 'hospital_id');
+    }
+
+    public function nextHospital()
+    {
+        return $this->belongsTo(Hospital::class, 'next_hospital_id');
     }
 
     /** สายงาน (ระดับสายภายใต้ภูมิภาค) ที่เลือกตอนบันทึกรายการ */

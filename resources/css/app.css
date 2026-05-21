@@ -591,6 +591,11 @@ html.dark .tes-notification-badge {
     box-shadow: var(--tes-shadow-brand);
 }
 
+.tes-card.tes-card-static:hover {
+    transform: none;
+    box-shadow: var(--tes-shadow-card);
+}
+
 /* SweetAlert2 toast — มุมล่างขวา ไม่ทับ header */
 .swal2-container.swal2-bottom-end {
     padding: 0 1rem 1.25rem;
@@ -616,6 +621,51 @@ html.dark .tes-notification-badge {
     color: #111827;
 }
 
+/* ตารางรายการ — คลิกทั้งแถวเพื่อเปิดรายละเอียด */
+.tes-list-row {
+    cursor: pointer;
+}
+
+.tes-list-row:focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: -2px;
+}
+
+/* ปุ่ม/ลิงก์ในคอลัมน์การดำเนินการ — ต้องดูคลิกได้ (ไม่ใช้ cursor ของแถวอย่างเดียว) */
+.tes-list-row-actions a,
+.tes-list-row-actions button {
+    cursor: pointer;
+    position: relative;
+    z-index: 1;
+    border-radius: 0.25rem;
+    padding: 0.125rem 0.25rem;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.tes-list-row-actions a:hover,
+.tes-list-row-actions button:hover {
+    text-decoration: underline;
+}
+
+.tes-list-row-actions a.text-success-600:hover,
+.tes-list-row-actions a[class*='text-success']:hover {
+    color: var(--color-success-800, #166534);
+    background-color: rgb(240 253 244);
+}
+
+.tes-list-row-actions button.text-error-600:hover,
+.tes-list-row-actions a.text-error-600:hover,
+.tes-list-row-actions button[class*='text-error']:hover,
+.tes-list-row-actions a[class*='text-error']:hover {
+    color: var(--color-error-800, #991b1b);
+    background-color: rgb(254 242 242);
+}
+
+.tes-list-row-actions a.text-primary-600:hover,
+.tes-list-row-actions a[class*='text-primary']:hover {
+    background-color: rgb(239 246 255);
+}
+
 
 .tes-page-header h2 {
     font-weight: 700;
@@ -633,7 +683,15 @@ html.dark .tes-notification-badge {
 }
 
 .tes-dashboard-clock {
-    min-width: 11.5rem;
+    width: 100%;
+    min-width: 0;
+}
+
+@media (min-width: 640px) {
+    .tes-dashboard-clock {
+        width: auto;
+        min-width: 11.5rem;
+    }
 }
 
 .tes-dashboard-clock__icon {
@@ -673,12 +731,12 @@ html.dark .tes-notification-badge {
 }
 
 .input-field-tes:focus {
-    border-color: var(--brand-blue);
-    box-shadow: 0 0 0 3px rgb(66 165 245 / 0.15);
+    border-color: transparent;
+    box-shadow: 0 0 0 3px rgb(30 136 229 / 0.38);
     outline: none;
 }
 
-/* ช่องกรอกทั่วแอพ — ไม่ใช้ขอบดำตอน focus */
+/* ช่องกรอกทั่วแอพ — โฟกัสใช้แค่ focus ring ไม่เน้น border ด้านใน */
 .tes-input,
 .tes-app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
 .tes-app select,
@@ -690,13 +748,25 @@ html.dark .tes-notification-badge {
 .tes-input:focus,
 .tes-input:focus-visible,
 .tes-app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus,
+.tes-app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):focus-visible,
 .tes-app select:focus,
 .tes-app select:focus-visible,
 .tes-app textarea:focus,
 .tes-app textarea:focus-visible {
     outline: none !important;
-    border-color: var(--brand-blue) !important;
-    box-shadow: 0 0 0 3px rgb(66 165 245 / 0.18) !important;
+    border-color: transparent !important;
+    box-shadow: 0 0 0 3px rgb(30 136 229 / 0.38) !important;
+}
+
+/* Tailwind ring ซ้ำกับ box-shadow ด้านบน — ใช้ชุดเดียวพอ */
+.tes-app input:focus,
+.tes-app input:focus-visible,
+.tes-app select:focus,
+.tes-app select:focus-visible,
+.tes-app textarea:focus,
+.tes-app textarea:focus-visible {
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-ring-offset-shadow: 0 0 #0000;
 }
 
 .btn-login-tes {

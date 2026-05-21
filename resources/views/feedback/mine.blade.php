@@ -36,7 +36,7 @@
                     </thead>
                     <tbody class="divide-y divide-gray-200">
                         @foreach($tickets as $t)
-                            <tr class="hover:bg-gray-50">
+                            <x-list-row :href="route('feedback.show', $t)">
                                 <td class="px-4 py-3 text-sm text-gray-900">{{ $t->id }}</td>
                                 <td class="px-4 py-3 text-sm">{{ \App\Models\FeedbackTicket::typeLabel($t->type) }}</td>
                                 <td class="px-4 py-3 text-sm text-gray-900 max-w-xs truncate">{{ $t->subject }}</td>
@@ -51,10 +51,10 @@
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-sm text-gray-500 whitespace-nowrap">{{ $t->created_at->format('d/m/Y H:i') }}</td>
-                                <td class="px-4 py-3 text-right">
+                                <td class="px-4 py-3 text-right tes-list-row-actions">
                                     <a href="{{ route('feedback.show', $t) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 </td>
-                            </tr>
+                            </x-list-row>
                         @endforeach
                     </tbody>
                 </table>

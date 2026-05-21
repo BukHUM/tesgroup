@@ -113,8 +113,8 @@
                                autocomplete="off">
                         
                         <!-- Search Suggestions Dropdown -->
-                        <div id="search-suggestions" class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg hidden">
-                            <div id="suggestions-list" class="max-h-60 overflow-y-auto">
+                        <div id="search-suggestions" class="absolute z-50 w-full mt-1 overflow-hidden bg-white border border-gray-300 rounded-lg shadow-lg hidden">
+                            <div id="suggestions-list" class="max-h-60 overflow-x-hidden overflow-y-auto">
                                 <!-- Suggestions will be populated here -->
                             </div>
                         </div>
@@ -201,7 +201,7 @@
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($factories as $factory)
-                    <tr class="hover:bg-gray-50">
+                    <x-list-row :href="route('factories.show', $factory->id)">
                         <td class="px-4 py-4 text-center align-middle">
                             <input type="checkbox" class="factory-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                                    value="{{ $factory->id }}" data-inactive="{{ $factory->inactive }}">
@@ -234,7 +234,7 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
+                            <div class="tes-list-row-actions flex space-x-2">
                                 <a href="{{ route('factories.show', $factory->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('factories.edit', $factory->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button type="button"
@@ -242,7 +242,7 @@
                                     class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
-                    </tr>
+                    </x-list-row>
                     @empty
                     <tr>
                         <td colspan="7" class="px-6 py-4 text-center text-gray-500">
@@ -440,15 +440,15 @@
                             </div>
                         </div>
                         <div class="flex-1 min-w-0">
-                            <div class="font-medium text-gray-900 mb-1">${highlightedName}</div>
+                            <div class="font-medium text-gray-900 mb-1 truncate">${highlightedName}</div>
                             <div class="flex flex-wrap gap-2 text-xs text-gray-500 mb-2">
                                 ${suggestion.code ? `<span class="bg-gray-100 px-2 py-1 rounded-full">รหัส: ${suggestion.code}</span>` : ''}
                                 ${suggestion.phone ? `<span class="bg-gray-100 px-2 py-1 rounded-full">${suggestion.phone}</span>` : ''}
                                 ${suggestion.status ? `<span class="bg-blue-100 text-blue-700 px-2 py-1 rounded-full">${suggestion.status}</span>` : ''}
                             </div>
-                            <div class="text-xs text-gray-400 flex items-center">
-                                <i class="fas fa-map-marker-alt mr-1"></i>
-                                ${suggestion.zone}
+                            <div class="text-xs text-gray-400 flex items-center min-w-0">
+                                <i class="fas fa-map-marker-alt mr-1 shrink-0"></i>
+                                <span class="truncate">${suggestion.zone}</span>
                             </div>
                         </div>
                         <div class="flex-shrink-0 flex items-center">
@@ -519,16 +519,15 @@
 <style>
     .suggestion-item.active {
         background-color: #dbeafe;
-        border-left: 3px solid #3b82f6;
+        box-shadow: inset 3px 0 0 #3b82f6;
     }
     
     .suggestion-item:hover {
         background-color: #f0f9ff;
-        transform: translateX(2px);
     }
     
     .suggestion-item {
-        transition: all 0.2s ease-in-out;
+        transition: background-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
     }
     
     #search-suggestions {

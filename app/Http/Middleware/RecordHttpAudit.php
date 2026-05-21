@@ -17,6 +17,11 @@ class RecordHttpAudit
         'dashboard.online-users.detail',
         'users.avatar.show',
         'api.*',
+        'hospitals.geocode-search',
+        'hospitals.line-recipients.*',
+        'hospitals.line-test-push',
+        'hospitals.routes.ajax-store',
+        'hospitals.types.ajax-store',
         'settings.backup.create.step',
         'settings.maintenance.archive-transactions-step',
     ];

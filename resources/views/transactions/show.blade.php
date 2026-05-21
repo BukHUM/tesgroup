@@ -4,431 +4,216 @@
 
 @section('content')
 <div class="p-6">
-    <!-- Page Header -->
-    <div class="mb-8">
-        @if(!empty($isArchived))
-            <div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                <i class="fas fa-archive mr-2"></i>
-                รายการนี้อยู่ใน Archive (อ่านอย่างเดียว) — ข้อมูลยังปรากฏในรายงานเมื่อเลือกช่วงวันที่ที่ครอบคลุม
-            </div>
-        @endif
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">รายละเอียดการขนส่ง</h2>
-                <p class="text-gray-600">รหัสรายการ: {{ $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</p>
-            </div>
-            <div class="flex flex-wrap gap-3">
-                @unless(!empty($isArchived))
-                @if($transaction->request_edit_by && !$transaction->approve_edit_by)
-                    <span class="bg-yellow-100 text-yellow-800 px-4 py-2 rounded-lg border border-yellow-200">
-                        <i class="fas fa-clock mr-2"></i>
-                        รอการอนุมัติแก้ไข
-                    </span>
-                @elseif($transaction->approve_edit_by && !$transaction->edit_by)
-                    <a href="{{ route('transactions.edit', $transaction->id) }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors shadow-sm border border-blue-700">
-                        <i class="fas fa-edit mr-2"></i>
-                        แก้ไขข้อมูล (อนุมัติแล้ว)
-                    </a>
-                @elseif(!$transaction->request_edit_by && !$transaction->approve_edit_by && !$transaction->edit_by)
-                    <a href="{{ route('transactions.edit', $transaction->id) }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors shadow-sm border border-blue-700">
-                        <i class="fas fa-edit mr-2"></i>
-                        แก้ไข
-                    </a>
-                @endif
-                
-                @if(!$transaction->request_edit_by && !$transaction->approve_edit_by && !$transaction->edit_by)
-                    <button onclick="showRequestEditModal()" class="px-4 py-2 rounded-lg hover:opacity-90 transition-colors shadow-sm border-2 border-orange-600 font-semibold" style="background-color: #f97316 !important; color: white !important;">
-                        <i class="fas fa-hand-paper mr-2"></i>
-                        ขออนุมัติแก้ไข
-                    </button>
-                @endif
-                
-                @if($transaction->request_edit_by && !$transaction->approve_edit_by && auth()->user()->user_level >= 3)
-                    <button onclick="showApproveEditModal()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors shadow-sm border border-green-700">
-                        <i class="fas fa-check mr-2"></i>
-                        อนุมัติการแก้ไข
-                    </button>
-                @endif
-                
-                <button onclick="showAddDetailModal()" class="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors shadow-sm border border-purple-700">
-                    <i class="fas fa-plus mr-2"></i>
-                    เพิ่มรายละเอียด
-                </button>
-                
-                <button onclick="showSignatureModal()" class="px-4 py-2 rounded-lg hover:opacity-90 transition-colors shadow-sm border-2 border-indigo-700 font-semibold" style="background-color: #4f46e5 !important; color: white !important;">
-                    <i class="fas fa-signature mr-2"></i>
-                    เพิ่มลายเซ็นต์
-                </button>
-                @endunless
-                
-                <a href="{{ route('transactions.index') }}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-200 transition-colors shadow-sm">
-                    <i class="fas fa-arrow-left mr-2"></i>
-                    กลับ
-                </a>
-            </div>
-        </div>
-    </div>
+    @include('transactions.partials.show-header')
 
-    <!-- Basic Information -->
-    <div class="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
-            <i class="fas fa-info-circle mr-2 text-blue-600"></i>
-            ข้อมูลพื้นฐาน
-        </h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div class="space-y-4">
-                <div class="flex justify-between items-center">
-                    <span class="text-gray-600 flex items-center">
-                        <i class="fas fa-hashtag mr-2 text-blue-600"></i>
-                        รหัสรายการ:
-                    </span>
-                    <span class="font-semibold text-gray-900">{{ $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</span>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-8 space-y-6">
+            <x-transaction-show-section title="ข้อมูลพื้นฐาน" icon="fa-clipboard-list" tone="blue">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <x-transaction-show-field label="รหัสรายการ" icon="fa-hashtag">
+                        <p class="font-semibold">{{ $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</p>
+                    </x-transaction-show-field>
+                    <x-transaction-show-field label="วันที่เอกสาร" icon="fa-calendar-day">
+                        <p>{{ $transaction->doc_date->format('d/m/Y') }}</p>
+                    </x-transaction-show-field>
+                    @if($transaction->wasteType)
+                        <x-transaction-show-field label="ประเภทขยะ" icon="fa-trash-alt">
+                            <p class="font-medium">{{ $transaction->wasteType->waste_name }}</p>
+                        </x-transaction-show-field>
+                    @endif
+                    @if($transaction->note)
+                        <x-transaction-show-field label="หมายเหตุ" icon="fa-sticky-note" :col-span="true">
+                            <p class="whitespace-pre-wrap rounded-lg border border-blue-100 bg-blue-50/50 px-4 py-3 text-sm">{{ $transaction->note }}</p>
+                        </x-transaction-show-field>
+                    @endif
                 </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-gray-600 flex items-center">
-                        <i class="fas fa-calendar mr-2 text-blue-600"></i>
-                        วันที่:
-                    </span>
-                    <span class="font-semibold text-gray-900">{{ $transaction->doc_date->format('d/m/Y') }}</span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-gray-600 flex items-center">
-                        <i class="fas fa-info-circle mr-2 text-blue-600"></i>
-                        สถานะ:
-                    </span>
-                    <span class="px-3 py-1 text-sm font-semibold rounded-full 
-                        @if($transaction->inactive == 1) bg-red-100 text-red-800
-                        @elseif($transaction->time_out) bg-green-100 text-green-800
-                        @elseif($transaction->time_in) bg-blue-100 text-blue-800
-                        @else bg-yellow-100 text-yellow-800 @endif">
-                        @if($transaction->inactive == 1) ถูกยกเลิก
-                        @elseif($transaction->time_out) เสร็จสิ้น
-                        @elseif($transaction->time_in) กำลังดำเนินการ
-                        @else รอการดำเนินการ @endif
-                    </span>
-                </div>
-            </div>
-            <div class="space-y-4">
-                @if($transaction->note)
-                <div>
-                    <span class="text-gray-600 flex items-center mb-2">
-                        <i class="fas fa-file-alt mr-2 text-gray-600"></i>
-                        หมายเหตุ:
-                    </span>
-                    <p class="text-gray-900 bg-gray-50 p-3 rounded-lg border">{{ $transaction->note }}</p>
-                </div>
-                @endif
-            </div>
-        </div>
-    </div>
+            </x-transaction-show-section>
 
-    <!-- Location Information -->
-    <div class="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
-            <i class="fas fa-map-marker-alt mr-2 text-green-600"></i>
-            ข้อมูลสถานที่
-        </h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div class="space-y-4">
-                <div class="flex justify-between items-center">
-                    <span class="text-gray-600 flex items-center">
-                        <i class="fas fa-hospital mr-2 text-blue-600"></i>
-                        โรงพยาบาล:
-                    </span>
-                    <span class="font-semibold text-gray-900">{{ $transaction->hospital->hospital_name ?? 'ไม่ระบุ' }}</span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-gray-600 flex items-center">
-                        <i class="fas fa-industry mr-2 text-orange-600"></i>
-                        โรงงาน:
-                    </span>
-                    <span class="font-semibold text-gray-900">{{ $transaction->factory->full_name ?? 'ไม่ระบุ' }}</span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-gray-600 flex items-center">
-                        <i class="fas fa-truck mr-2 text-purple-600"></i>
-                        รถ:
-                    </span>
-                    <span class="font-semibold text-gray-900">{{ $transaction->car->car_no ?? 'ไม่ระบุ' }}</span>
-                </div>
-            </div>
-            <div class="space-y-4">
-                <div>
-                    <span class="text-gray-600 flex items-center mb-2">
-                        <i class="fas fa-clock mr-2 text-gray-600"></i>
-                        เวลาทำงาน:
-                    </span>
-                    <div class="space-y-2">
-                        @if($transaction->time_in)
-                        <div class="flex items-center">
-                            <i class="fas fa-sign-in-alt text-green-600 mr-2"></i>
-                            <span class="text-sm text-gray-700">เข้า: {{ $transaction->time_in }}</span>
+            <x-transaction-show-section title="ข้อมูลสถานที่และเวลา" icon="fa-map-marker-alt" tone="emerald">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <x-transaction-show-field label="โรงพยาบาล" icon="fa-hospital">
+                        <p class="font-medium">{{ $transaction->hospital->hospital_name ?? 'ไม่ระบุ' }}</p>
+                    </x-transaction-show-field>
+                    <x-transaction-show-field label="โรงกำจัดมูลฝอย" icon="fa-industry">
+                        <p class="font-medium">{{ $transaction->factory->full_name ?? 'ไม่ระบุ' }}</p>
+                    </x-transaction-show-field>
+                    <x-transaction-show-field label="ทะเบียนรถ" icon="fa-truck">
+                        <p>{{ $transaction->car->car_no ?? 'ไม่ระบุ' }}</p>
+                    </x-transaction-show-field>
+                    <x-transaction-show-field label="เวลาทำงาน" icon="fa-clock">
+                        <div class="space-y-1 text-sm">
+                            @if($transaction->time_in)
+                                <p class="flex items-center gap-2">
+                                    <span class="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                                        <i class="fas fa-sign-in-alt text-[10px]"></i>เข้า
+                                    </span>
+                                    {{ $transaction->time_in }}
+                                </p>
+                            @endif
+                            @if($transaction->time_out)
+                                <p class="flex items-center gap-2">
+                                    <span class="inline-flex items-center gap-1 rounded-md bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-800">
+                                        <i class="fas fa-sign-out-alt text-[10px]"></i>ออก
+                                    </span>
+                                    {{ $transaction->time_out }}
+                                </p>
+                            @endif
+                            @if(! $transaction->time_in && ! $transaction->time_out)
+                                <p class="text-gray-500">ยังไม่บันทึกเวลา</p>
+                            @endif
                         </div>
-                        @endif
-                        @if($transaction->time_out)
-                        <div class="flex items-center">
-                            <i class="fas fa-sign-out-alt text-red-600 mr-2"></i>
-                            <span class="text-sm text-gray-700">ออก: {{ $transaction->time_out }}</span>
-                        </div>
-                        @endif
-                    </div>
+                    </x-transaction-show-field>
                 </div>
-            </div>
-        </div>
-    </div>
+            </x-transaction-show-section>
 
-    <!-- Personnel Information -->
-    <div class="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
-            <i class="fas fa-users mr-2 text-purple-600"></i>
-            ข้อมูลบุคลากร
-        </h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-                <h4 class="font-semibold text-gray-700 mb-3 flex items-center">
-                    <i class="fas fa-user mr-2 text-blue-600"></i>
-                    คนขับรถ
-                </h4>
-                <div class="flex items-center bg-blue-50 p-4 rounded-lg border border-blue-200">
-                    <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
-                        <i class="fas fa-user text-blue-600"></i>
+            <x-transaction-show-section title="ข้อมูลบุคลากร" icon="fa-users" tone="violet">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <p class="flex items-center gap-1.5 text-sm font-medium text-violet-700 mb-3">
+                            <i class="fas fa-id-card text-xs"></i>คนขับรถ
+                        </p>
+                        @include('transactions.partials.show-person-card', ['user' => $transaction->driver, 'emptyText' => 'ไม่ระบุคนขับ', 'tone' => 'blue'])
                     </div>
                     <div>
-                        <p class="font-semibold text-gray-900">{{ $transaction->driver->full_name ?? 'ไม่ระบุ' }}</p>
-                        <p class="text-sm text-gray-500">ID: {{ $transaction->driver_id }}</p>
+                        <p class="flex items-center gap-1.5 text-sm font-medium text-violet-700 mb-3">
+                            <i class="fas fa-hard-hat text-xs"></i>พนักงานเก็บขน
+                        </p>
+                        @php
+                            $workers = collect([
+                                $transaction->worker1,
+                                $transaction->worker2,
+                                $transaction->worker3,
+                                $transaction->worker4,
+                                $transaction->worker5,
+                            ])->filter();
+                        @endphp
+                        @if($workers->isNotEmpty())
+                            <div class="space-y-2">
+                                @foreach($workers as $worker)
+                                    @include('transactions.partials.show-person-card', ['user' => $worker, 'tone' => 'emerald'])
+                                @endforeach
+                            </div>
+                        @else
+                            @include('transactions.partials.show-person-card', ['user' => null, 'emptyText' => 'ไม่มีพนักงานเก็บขน', 'tone' => 'emerald'])
+                        @endif
                     </div>
                 </div>
-            </div>
-            <div>
-                <h4 class="font-semibold text-gray-700 mb-3 flex items-center">
-                    <i class="fas fa-users mr-2 text-green-600"></i>
-                    พนักงานเก็บขน
-                </h4>
-                <div class="space-y-2">
-                    @if($transaction->worker_id1)
-                    <div class="flex items-center bg-green-50 p-3 rounded-lg border border-green-200">
-                        <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">
-                            <i class="fas fa-user text-green-600 text-sm"></i>
-                        </div>
-                        <span class="text-sm font-medium text-gray-900">{{ $transaction->worker1->full_name ?? 'ไม่ระบุ' }}</span>
-                    </div>
-                    @endif
-                    @if($transaction->worker_id2)
-                    <div class="flex items-center bg-green-50 p-3 rounded-lg border border-green-200">
-                        <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">
-                            <i class="fas fa-user text-green-600 text-sm"></i>
-                        </div>
-                        <span class="text-sm font-medium text-gray-900">{{ $transaction->worker2->full_name ?? 'ไม่ระบุ' }}</span>
-                    </div>
-                    @endif
-                    @if($transaction->worker_id3)
-                    <div class="flex items-center bg-green-50 p-3 rounded-lg border border-green-200">
-                        <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">
-                            <i class="fas fa-user text-green-600 text-sm"></i>
-                        </div>
-                        <span class="text-sm font-medium text-gray-900">{{ $transaction->worker3->full_name ?? 'ไม่ระบุ' }}</span>
-                    </div>
-                    @endif
-                    @if($transaction->worker_id4)
-                    <div class="flex items-center bg-green-50 p-3 rounded-lg border border-green-200">
-                        <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">
-                            <i class="fas fa-user text-green-600 text-sm"></i>
-                        </div>
-                        <span class="text-sm font-medium text-gray-900">{{ $transaction->worker4->full_name ?? 'ไม่ระบุ' }}</span>
-                    </div>
-                    @endif
-                    @if($transaction->worker_id5)
-                    <div class="flex items-center bg-green-50 p-3 rounded-lg border border-green-200">
-                        <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">
-                            <i class="fas fa-user text-green-600 text-sm"></i>
-                        </div>
-                        <span class="text-sm font-medium text-gray-900">{{ $transaction->worker5->full_name ?? 'ไม่ระบุ' }}</span>
-                    </div>
-                    @endif
-                    @if(!$transaction->worker_id1 && !$transaction->worker_id2 && !$transaction->worker_id3 && !$transaction->worker_id4 && !$transaction->worker_id5)
-                    <div class="text-center text-gray-500 py-4">
-                        <i class="fas fa-user-slash text-2xl mb-2"></i>
-                        <p>ไม่มีพนักงานเก็บขน</p>
-                    </div>
-                    @endif
-                </div>
+            </x-transaction-show-section>
+        </div>
+
+        <div class="lg:col-span-4">
+            <div class="lg:sticky lg:top-6 space-y-6">
+                @include('transactions.partials.show-status-card')
             </div>
         </div>
     </div>
 
-    <!-- Waste and Tank Information -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <!-- Waste Information -->
-        <div class="bg-white rounded-lg border border-gray-200 p-6">
-            <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
-                <i class="fas fa-trash mr-2 text-red-600"></i>
-                ข้อมูลขยะ
-            </h3>
-            <div class="space-y-4">
-                <div>
-                    <h4 class="font-semibold text-gray-700 mb-2 flex items-center">
-                        <i class="fas fa-biohazard mr-2 text-red-600"></i>
-                        ประเภทขยะ
-                    </h4>
-                    <div class="flex items-center bg-red-50 p-4 rounded-lg border border-red-200">
-                        <div class="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center mr-4">
-                            <i class="fas fa-biohazard text-red-600"></i>
-                        </div>
-                        <div>
-                            <p class="font-semibold text-gray-900">{{ $transaction->wasteType->waste_name ?? 'ไม่ระบุ' }}</p>
-                            <p class="text-sm text-gray-500">ID: {{ $transaction->waste_type_id }}</p>
-                        </div>
-                    </div>
-                </div>
-                <div>
-                    <h4 class="font-semibold text-gray-700 mb-2 flex items-center">
-                        <i class="fas fa-list mr-2 text-blue-600"></i>
-                        จำนวนรายการ
-                    </h4>
-                    <div class="flex items-center bg-blue-50 p-4 rounded-lg border border-blue-200">
-                        <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
-                            <i class="fas fa-list text-blue-600"></i>
-                        </div>
-                        <div>
-                            <p class="font-semibold text-gray-900">{{ $transaction->qty }} รายการ</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div class="mt-6 space-y-6">
 
-        <!-- Tank Management Information -->
-        <div class="bg-white rounded-lg border border-gray-200 p-6">
-            <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
-                <i class="fas fa-truck mr-2 text-orange-600"></i>
-                ข้อมูลการขนย้ายถังมูลฝอย
-            </h3>
-            <div class="space-y-4">
-                <div>
-                    <h4 class="font-semibold text-gray-700 mb-2 flex items-center">
-                        <i class="fas fa-truck mr-2 text-orange-600"></i>
-                        สถานะการขนย้ายถัง
-                    </h4>
-                    <div class="flex items-center bg-orange-50 p-4 rounded-lg border border-orange-200">
-                        <div class="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center mr-4">
-                            <i class="fas fa-truck text-orange-600"></i>
-                        </div>
-                        <div>
-                            <p class="font-semibold text-gray-900">
-                                @if($transaction->tankcar == 'N')
-                                    1. ห้ามขนย้ายถัง
-                                @elseif($transaction->tankcar == 'Y')
-                                    2. ต้องนำถังขึ้นรถ
-                                @elseif($transaction->tankcar == 'X')
-                                    3. นำถังขึ้นรถ-บางถัง
-                                @else
-                                    ไม่ระบุ
-                                @endif
-                            </p>
-                        </div>
-                    </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <x-transaction-show-section title="ข้อมูลขยะและปริมาณ" icon="fa-biohazard" tone="rose">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <x-transaction-show-field label="ประเภทขยะ" icon="fa-trash-alt">
+                        <p class="font-medium">{{ $transaction->wasteType->waste_name ?? 'ไม่ระบุ' }}</p>
+                    </x-transaction-show-field>
+                    <x-transaction-show-field label="จำนวนรายการ" icon="fa-list-ol">
+                        <p class="font-medium">{{ $transaction->qty ?? 0 }} รายการ</p>
+                    </x-transaction-show-field>
                 </div>
-                @if($transaction->tankcar == 'N' && $transaction->qty > 0)
-                <div>
-                    <h4 class="font-semibold text-gray-700 mb-2 flex items-center">
-                        <i class="fas fa-list mr-2 text-blue-600"></i>
-                        จำนวนถัง ขึ้น-ลง
-                    </h4>
-                    <div class="flex items-center bg-blue-50 p-4 rounded-lg border border-blue-200">
-                        <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mr-4">
-                            <i class="fas fa-list text-blue-600"></i>
-                        </div>
-                        <div>
-                            <p class="font-semibold text-gray-900">{{ $transaction->qty }} ถัง</p>
-                        </div>
-                    </div>
+            </x-transaction-show-section>
+
+            <x-transaction-show-section title="การขนย้ายถังมูลฝอย" icon="fa-dumpster" tone="orange">
+                <div class="space-y-4">
+                    <x-transaction-show-field label="สถานะการขนย้ายถัง" icon="fa-truck-loading">
+                        <p class="font-medium">
+                            @if($transaction->tankcar == 'N')
+                                ห้ามขนย้ายถัง
+                            @elseif($transaction->tankcar == 'Y')
+                                ต้องนำถังขึ้นรถ
+                            @elseif($transaction->tankcar == 'X')
+                                นำถังขึ้นรถ (บางถัง)
+                            @else
+                                ไม่ระบุ
+                            @endif
+                        </p>
+                    </x-transaction-show-field>
+                    @if($transaction->tankcar == 'N' && $transaction->qty > 0)
+                        <x-transaction-show-field label="จำนวนถัง ขึ้น-ลง" icon="fa-arrows-alt-v">
+                            <p class="font-medium">{{ $transaction->qty }} ถัง</p>
+                        </x-transaction-show-field>
+                    @endif
                 </div>
-                @endif
-            </div>
+            </x-transaction-show-section>
         </div>
-    </div>
         
     <!-- Plan and Contract Information -->
     @if($transaction->plan_id || $transaction->contract_id || $transaction->tn_contract_id || $transaction->plan_group || $transaction->tank_ids)
-    <div class="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-        <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
-            <i class="fas fa-cog mr-2 text-gray-600"></i>
-            ข้อมูลเพิ่มเติม
-        </h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            @if($transaction->plan_id || $transaction->plan_group)
-            <div>
-                <h4 class="font-semibold text-gray-700 mb-3 flex items-center">
-                    <i class="fas fa-calendar-check mr-2 text-indigo-600"></i>
-                    ข้อมูลแผนงาน
-                </h4>
-                <div class="space-y-3">
-                    @if($transaction->plan_id)
-                    <div class="flex justify-between items-center">
-                        <span class="text-gray-600">รหัสแผนงาน:</span>
-                        <span class="font-semibold text-gray-900">{{ $transaction->plan_id }}</span>
+        <x-transaction-show-section title="ข้อมูลเพิ่มเติม" icon="fa-folder-open" tone="indigo">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                @if($transaction->plan_id || $transaction->plan_group)
+                    <div class="rounded-lg border border-indigo-100 bg-indigo-50/50 p-4">
+                        <p class="flex items-center gap-1.5 text-sm font-semibold text-indigo-800 mb-3">
+                            <i class="fas fa-calendar-check text-xs"></i>แผนงาน
+                        </p>
+                        <dl class="space-y-2 text-sm">
+                            @if($transaction->plan_id)
+                                <div class="flex justify-between gap-4">
+                                    <dt class="text-gray-600">รหัสแผนงาน</dt>
+                                    <dd class="font-medium text-gray-900">{{ $transaction->plan_id }}</dd>
+                                </div>
+                            @endif
+                            @if($transaction->plan_group)
+                                <div class="flex justify-between gap-4">
+                                    <dt class="text-gray-600">กลุ่มแผนงาน</dt>
+                                    <dd class="font-medium text-gray-900">{{ $transaction->plan_group }}</dd>
+                                </div>
+                            @endif
+                        </dl>
                     </div>
-                    @endif
-                    @if($transaction->plan_group)
-                    <div class="flex justify-between items-center">
-                        <span class="text-gray-600">กลุ่มแผนงาน:</span>
-                        <span class="font-semibold text-gray-900">{{ $transaction->plan_group }}</span>
+                @endif
+                @if($transaction->contract_id || $transaction->tn_contract_id)
+                    <div class="rounded-lg border border-cyan-100 bg-cyan-50/50 p-4">
+                        <p class="flex items-center gap-1.5 text-sm font-semibold text-cyan-800 mb-3">
+                            <i class="fas fa-file-contract text-xs"></i>สัญญา
+                        </p>
+                        <dl class="space-y-2 text-sm">
+                            @if($transaction->contract_id)
+                                <div class="flex justify-between gap-4">
+                                    <dt class="text-gray-600">รหัสสัญญา</dt>
+                                    <dd class="font-medium text-gray-900">{{ $transaction->contract_id }}</dd>
+                                </div>
+                            @endif
+                            @if($transaction->tn_contract_id)
+                                <div class="flex justify-between gap-4">
+                                    <dt class="text-gray-600">รหัสสัญญา TN</dt>
+                                    <dd class="font-medium text-gray-900">{{ $transaction->tn_contract_id }}</dd>
+                                </div>
+                            @endif
+                        </dl>
                     </div>
-                    @endif
-                </div>
+                @endif
+                @if($transaction->tank_ids)
+                    <div class="md:col-span-2">
+                        <x-transaction-show-field label="รหัสถัง" icon="fa-qrcode">
+                            <p class="rounded-lg border border-violet-100 bg-violet-50/50 px-4 py-3 text-sm font-mono break-all">{{ $transaction->tank_ids }}</p>
+                        </x-transaction-show-field>
+                    </div>
+                @endif
             </div>
-            @endif
-            
-            @if($transaction->contract_id || $transaction->tn_contract_id)
-            <div>
-                <h4 class="font-semibold text-gray-700 mb-3 flex items-center">
-                    <i class="fas fa-file-contract mr-2 text-green-600"></i>
-                    ข้อมูลสัญญา
-                </h4>
-                <div class="space-y-3">
-                    @if($transaction->contract_id)
-                    <div class="flex justify-between items-center">
-                        <span class="text-gray-600">รหัสสัญญา:</span>
-                        <span class="font-semibold text-gray-900">{{ $transaction->contract_id }}</span>
-                    </div>
-                    @endif
-                    @if($transaction->tn_contract_id)
-                    <div class="flex justify-between items-center">
-                        <span class="text-gray-600">รหัสสัญญา TN:</span>
-                        <span class="font-semibold text-gray-900">{{ $transaction->tn_contract_id }}</span>
-                    </div>
-                    @endif
-                </div>
-            </div>
-            @endif
-            
-            @if($transaction->tank_ids)
-            <div class="md:col-span-2">
-                <h4 class="font-semibold text-gray-700 mb-3 flex items-center">
-                    <i class="fas fa-qrcode mr-2 text-purple-600"></i>
-                    รหัสถัง
-                </h4>
-                <div class="bg-purple-50 p-4 rounded-lg border border-purple-200">
-                    <p class="font-semibold text-gray-900">{{ $transaction->tank_ids }}</p>
-                </div>
-            </div>
-            @endif
-        </div>
-    </div>
+        </x-transaction-show-section>
     @endif
 
     <!-- Transaction Details -->
     @if($transaction->details->count() > 0)
-    <div class="bg-white rounded-lg border border-gray-200 mb-6">
-        <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-800 flex items-center">
-                <i class="fas fa-list-alt mr-2 text-indigo-600"></i>
-                รายละเอียดการขนส่ง
-            </h3>
-        </div>
-        <div class="overflow-x-auto">
+        <x-transaction-show-section
+            title="รายละเอียดการขนส่ง"
+            icon="fa-list-alt"
+            tone="cyan"
+            :badge="$transaction->details->count() . ' รายการ'"
+            :no-padding="true">
+            <div class="overflow-x-auto">
             <table class="w-full">
-                <thead class="bg-gray-50">
+                <thead class="bg-cyan-50/80">
                     <tr>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ลำดับ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
@@ -440,7 +225,7 @@
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @foreach($transaction->details as $detail)
-                    <tr class="hover:bg-gray-50">
+                    <tr class="hover:bg-cyan-50/60">
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ $detail->seq }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $detail->qrcode }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ number_format($detail->tank_weight, 2) }} กก.</td>
@@ -456,26 +241,21 @@
                     @endforeach
                 </tbody>
             </table>
-        </div>
-    </div>
+            </div>
+        </x-transaction-show-section>
     @endif
 
-    <!-- Signatures -->
     @if($transaction->signatures->count() > 0)
-    <div class="bg-white rounded-lg border border-gray-200">
-        <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-800 flex items-center">
-                <i class="fas fa-signature mr-2 text-indigo-600"></i>
-                ลายเซ็นต์
-            </h3>
-        </div>
-        <div class="p-6">
+        <x-transaction-show-section title="ลายเซ็นต์" icon="fa-signature" tone="amber" :badge="$transaction->signatures->count() . ' รายการ'">
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 @foreach($transaction->signatures as $signature)
-                <div class="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                <div class="border border-amber-100 rounded-lg p-4 bg-amber-50/40">
                     <div class="flex items-center justify-between mb-3">
-                        <h4 class="font-semibold text-gray-900">{{ $signature->sign_name }}</h4>
-                        <span class="text-sm text-gray-500 bg-white px-2 py-1 rounded-full">ลำดับ: {{ $signature->seq }}</span>
+                        <h4 class="font-semibold text-gray-900 flex items-center gap-2">
+                            <i class="fas fa-pen-nib text-amber-600 text-sm"></i>
+                            {{ $signature->sign_name }}
+                        </h4>
+                        <span class="text-xs font-medium text-amber-800 bg-amber-100 px-2 py-1 rounded-full">#{{ $signature->seq }}</span>
                     </div>
                     <div class="space-y-2 text-sm">
                         <div class="flex justify-between">
@@ -502,9 +282,9 @@
                 </div>
                 @endforeach
             </div>
-        </div>
-    </div>
+        </x-transaction-show-section>
     @endif
+    </div>
 </div>
 
 <!-- Request Edit Modal -->
@@ -523,14 +303,14 @@
                     <div class="mb-4">
                         <label for="reason" class="block text-sm font-medium text-gray-700 mb-2">เหตุผลที่ขอแก้ไข</label>
                         <textarea id="reason" name="reason" rows="4" required
-                                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                  class="tes-input w-full px-3 py-2 border border-gray-300 rounded-lg"
                                   placeholder="กรุณาระบุเหตุผลที่ต้องการแก้ไขข้อมูล..."></textarea>
                     </div>
                     <div class="flex justify-end space-x-3">
                         <button type="button" onclick="hideRequestEditModal()" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
                             ยกเลิก
                         </button>
-                        <button type="submit" class="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600 transition-colors">
+                        <button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-white hover:bg-amber-700 transition-colors">
                             ส่งคำขอ
                         </button>
                     </div>
@@ -564,7 +344,7 @@
                         <button type="button" onclick="hideApproveEditModal()" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
                             ยกเลิก
                         </button>
-                        <button type="submit" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">
+                        <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700 transition-colors">
                             อนุมัติ
                         </button>
                     </div>
@@ -626,7 +406,7 @@
                         <button type="button" onclick="hideAddDetailModal()" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
                             ยกเลิก
                         </button>
-                        <button type="submit" class="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors">
+                        <button type="submit" class="rounded-lg bg-primary-600 px-4 py-2 text-white hover:bg-primary-700 transition-colors">
                             เพิ่มรายละเอียด
                         </button>
                     </div>

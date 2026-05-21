@@ -176,7 +176,7 @@
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($suppliers ?? [] as $supplier)
-                    <tr class="hover:bg-gray-50">
+                    <x-list-row :href="route('suppliers.show', $supplier->id)">
                         <td class="px-4 py-4 text-center align-middle">
                             <input type="checkbox" class="supplier-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                                    value="{{ $supplier->id }}" data-inactive="{{ $supplier->inactive }}">
@@ -201,7 +201,7 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex space-x-2">
+                            <div class="tes-list-row-actions flex space-x-2">
                                 <a href="{{ route('suppliers.show', $supplier->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('suppliers.edit', $supplier->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button type="button"
@@ -209,7 +209,7 @@
                                     class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
-                    </tr>
+                    </x-list-row>
                     @empty
                     <tr>
                         <td colspan="5" class="px-6 py-4 text-center text-gray-500">

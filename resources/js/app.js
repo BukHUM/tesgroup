@@ -1,4 +1,5 @@
 import './bootstrap';
+import './list-clickable-rows';
 import { initTheme } from './theme';
 
 // 1. Import Font Awesome CSS

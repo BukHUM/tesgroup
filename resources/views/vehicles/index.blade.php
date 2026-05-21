@@ -181,7 +181,7 @@
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($cars as $car)
-                    <tr class="hover:bg-gray-50 vehicle-row">
+                    <x-list-row :href="route('vehicles.show', $car)" class="vehicle-row">
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">{{ $car->car_no }}</div>
                             @if($car->note)
@@ -217,7 +217,7 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             @if($car->qrcode)
-                                <div class="flex items-center cursor-pointer" onclick="showQRCodeModal('{{ $car->qrcode }}', '{{ $car->car_no }}')">
+                                <div class="flex items-center cursor-pointer" data-no-row-nav onclick="showQRCodeModal('{{ $car->qrcode }}', '{{ $car->car_no }}')">
                                     <div class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center mr-2 hover:bg-indigo-200 transition-colors">
                                         <i class="fas fa-qrcode text-indigo-600 text-sm"></i>
                                     </div>
@@ -260,7 +260,7 @@
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex items-center gap-2">
+                            <div class="tes-list-row-actions flex items-center gap-2">
                                 <a href="{{ route('vehicles.show', $car) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('vehicles.edit', $car) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button onclick="toggleVehicleStatus({{ $car->id }}, {{ $car->inactive }})" class="text-warning-600 hover:text-warning-900">
@@ -269,7 +269,7 @@
                                 <button type="button" onclick="deleteVehicle({{ $car->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
-                    </tr>
+                    </x-list-row>
                     @empty
                     <tr>
                         <td colspan="7" class="px-6 py-4 text-center text-gray-500">

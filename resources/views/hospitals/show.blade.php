@@ -94,6 +94,26 @@
                             <p class="text-gray-900">{{ $hospital->time_in ?? 'ไม่ระบุ' }} - {{ $hospital->time_out ?? 'ไม่ระบุ' }}</p>
                         </div>
                         <div>
+                            <label class="block text-sm font-medium text-gray-500 mb-1">ระยะเวลาสัญญา</label>
+                            <p class="text-gray-900">
+                                @if($hospital->contract_start_date || $hospital->contract_end_date)
+                                    @if($hospital->contract_start_date)
+                                        @date($hospital->contract_start_date)
+                                    @else
+                                        <span class="text-gray-500">—</span>
+                                    @endif
+                                    <span class="text-gray-400 mx-1">ถึง</span>
+                                    @if($hospital->contract_end_date)
+                                        @date($hospital->contract_end_date)
+                                    @else
+                                        <span class="text-gray-500">—</span>
+                                    @endif
+                                @else
+                                    <span class="text-gray-500">ไม่ระบุ</span>
+                                @endif
+                            </p>
+                        </div>
+                        <div>
                             <label class="block text-sm font-medium text-gray-500 mb-1">เอกสารสัญญา</label>
                             @if($hospital->contract_document_path)
                                 <p>
@@ -109,13 +129,19 @@
                 </div>
             </div>
 
-            @if($hospital->collection_schedule_note)
+            @php
+                $collectionScheduleText = \App\Support\HospitalCollectionSchedule::toDisplayText(
+                    is_array($hospital->collection_schedule) ? $hospital->collection_schedule : null,
+                    $hospital->collection_schedule_note
+                );
+            @endphp
+            @if($collectionScheduleText !== '')
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-lg font-semibold text-gray-900">รายละเอียดเวลาเข้าเก็บขน</h3>
                 </div>
                 <div class="p-6">
-                    <p class="text-gray-900 whitespace-pre-wrap">{{ $hospital->collection_schedule_note }}</p>
+                    <p class="text-gray-900 whitespace-pre-wrap">{{ $collectionScheduleText }}</p>
                 </div>
             </div>
             @endif

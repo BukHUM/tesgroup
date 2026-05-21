@@ -360,7 +360,7 @@
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($transactions ?? [] as $transaction)
-                    <tr class="hover:bg-gray-50 transaction-row">
+                    <x-list-row :href="route('transactions.show', $transaction->id)" class="transaction-row">
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">{{ $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</div>
                             <div class="text-sm text-gray-500">ID: {{ $transaction->id }}
@@ -439,7 +439,7 @@
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex flex-wrap gap-x-2 gap-y-1 items-center">
+                            <div class="tes-list-row-actions flex flex-wrap gap-x-2 gap-y-1 items-center">
                                 <a href="{{ route('transactions.show', $transaction->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 @if(empty($transaction->is_archived))
                                     <a href="{{ route('transactions.edit', $transaction->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
@@ -449,7 +449,7 @@
                                 @endif
                             </div>
                         </td>
-                    </tr>
+                    </x-list-row>
                     @empty
                     <tr>
                         <td colspan="7" class="px-6 py-4 text-center text-gray-500">

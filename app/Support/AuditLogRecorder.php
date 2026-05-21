@@ -139,30 +139,33 @@ class AuditLogRecorder
     /** @return array<string, mixed> */
     public static function userSnapshot(User $user): array
     {
-        $user->loadMissing(['roles', 'departments']);
+        $user->loadMissing(['roles', 'departments', 'workRoutes']);
 
         return self::modelSnapshot($user, [
             'role_id' => (int) ($user->roles->first()?->id ?? 0) ?: null,
             'department_ids' => $user->departments->pluck('dep_id')->map(fn ($id) => (string) $id)->sort()->values()->all(),
+            'route_zone_ids' => $user->workRoutes->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all(),
         ]);
     }
 
   /** @param  array<string, mixed>  $before */
     public static function recordUserUpdate(User $user, array $before): void
     {
-        $user->loadMissing(['roles', 'departments']);
+        $user->loadMissing(['roles', 'departments', 'workRoutes']);
         self::recordModelUpdate($user, $before, [
             'role_id' => (int) ($user->roles->first()?->id ?? 0) ?: null,
             'department_ids' => $user->departments->pluck('dep_id')->map(fn ($id) => (string) $id)->sort()->values()->all(),
+            'route_zone_ids' => $user->workRoutes->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all(),
         ]);
     }
 
     public static function recordUserCreate(User $user): void
     {
-        $user->loadMissing(['roles', 'departments']);
+        $user->loadMissing(['roles', 'departments', 'workRoutes']);
         self::recordModelCreate($user, [
             'role_id' => (int) ($user->roles->first()?->id ?? 0) ?: null,
             'department_ids' => $user->departments->pluck('dep_id')->map(fn ($id) => (string) $id)->sort()->values()->all(),
+            'route_zone_ids' => $user->workRoutes->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all(),
         ]);
     }
 
@@ -366,6 +369,8 @@ class AuditLogRecorder
             'clear_logs' => 'ล้างไฟล์ log แอปพลิเคชัน',
             'archive_transactions' => 'จัดเก็บรายการขนส่งเก่า',
             'document_download' => 'ดาวน์โหลดเอกสารสัญญาโรงพยาบาล',
+            'line_recipient_add' => 'เพิ่มผู้รับแจ้ง LINE โรงพยาบาล',
+            'line_recipient_remove' => 'ลบผู้รับแจ้ง LINE โรงพยาบาล',
         ];
 
         $description = $labels[$action] ?? $action;
@@ -443,6 +448,7 @@ class AuditLogRecorder
         return match (class_basename($model)) {
             'User' => 'ผู้ใช้',
             'Hospital' => 'โรงพยาบาล',
+            'HospitalLineRecipient' => 'ผู้รับแจ้ง LINE (โรงพยาบาล)',
             'Factory' => 'โรงกำจัด',
             'Supplier' => 'ตัวแทนจำหน่าย',
             'WasteType' => 'ประเภทมูลฝอย',

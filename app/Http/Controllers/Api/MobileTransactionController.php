@@ -13,6 +13,7 @@ use App\Models\Car;
 use App\Models\WasteType;
 use App\Models\TankQrcode;
 use App\Http\Controllers\NotificationController;
+use App\Services\LineCollectionNotificationService;
 
 class MobileTransactionController extends Controller
 {
@@ -527,6 +528,20 @@ class MobileTransactionController extends Controller
             }
 
             DB::commit();
+
+            if ($signType === 'hos') {
+                try {
+                    $txForLine = Transaction::find($transactionId);
+                    if ($txForLine) {
+                        app(LineCollectionNotificationService::class)->sendCompletedAfterHospitalSign($txForLine);
+                    }
+                } catch (\Throwable $lineEx) {
+                    \Log::warning('LINE completed notification failed', [
+                        'transaction_id' => $transactionId,
+                        'error' => $lineEx->getMessage(),
+                    ]);
+                }
+            }
 
             if ($signType === 'fac') {
                 $transaction = Transaction::find($transactionId);

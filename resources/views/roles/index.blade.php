@@ -46,7 +46,7 @@
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($roles as $role)
-                        <tr class="hover:bg-gray-50">
+                        <x-list-row :href="route('roles.members', $role)">
                             <td class="px-4 py-4 text-center align-middle">
                                 <input type="checkbox" class="role-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                                        value="{{ $role->id }}" data-inactive="{{ $role->inactive }}"
@@ -112,7 +112,7 @@
                                 </a>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                <div class="flex items-center gap-2">
+                                <div class="tes-list-row-actions flex items-center gap-2">
                                 <a href="{{ route('roles.members', $role) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                     <a href="{{ route('roles.edit', $role) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                     @if($role->name !== 'Admin' && $role->users_count === 0)
@@ -124,7 +124,7 @@
                                     @endif
                                 </div>
                             </td>
-                        </tr>
+                        </x-list-row>
                     @empty
                         <tr>
                             <td colspan="9" class="px-6 py-12 text-center">

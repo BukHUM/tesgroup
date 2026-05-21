@@ -11,11 +11,14 @@ use App\Services\UserAvatarProcessor;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\User;
 use App\Models\Department;
+use App\Models\ParentZone;
 use App\Models\Role;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use App\Support\AuditLogRecorder;
+use App\Support\UserWorkRoutePolicy;
 
 class UserController extends Controller
 {
@@ -83,8 +86,9 @@ class UserController extends Controller
     {
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
         $roles = $this->rolesAssignableByActingUser();
+        $routeZones = $this->assignableWorkRouteZones();
 
-        return view('users.create', compact('departments', 'roles'));
+        return view('users.create', compact('departments', 'roles', 'routeZones'));
     }
 
     /**
@@ -93,6 +97,8 @@ class UserController extends Controller
     public function store(Request $request)
     {
         $this->mergeTrimmedUserIdentifiers($request);
+        $depIds = $this->normalizedDepartmentIds($request);
+        $requiresWorkRoutes = UserWorkRoutePolicy::departmentIdsRequireRoutes($depIds);
 
         $request->validate([
             'uname' => ['required', 'string', 'max:50', Rule::unique('tb_user', 'uname')],
@@ -115,6 +121,11 @@ class UserController extends Controller
             'user_code' => ['nullable', 'string', 'max:20', Rule::unique('tb_user', 'user_code')],
             'inactive' => 'boolean',
             'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
+            'route_zone_ids' => $requiresWorkRoutes ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
+            'route_zone_ids.*' => [
+                'integer',
+                Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->whereNotNull('parent_id')->where('inactive', 0)),
+            ],
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
             'uname.unique' => 'ไม่สามารถใช้ชื่อผู้ใช้นี้ได้',
@@ -128,6 +139,8 @@ class UserController extends Controller
             'avatar.image' => 'ไฟล์รูปต้องเป็นรูปภาพ',
             'avatar.mimes' => 'รองรับเฉพาะ JPEG, PNG, GIF หรือ WebP',
             'avatar.max' => 'ขนาดไฟล์ก่อนประมวลผลต้องไม่เกิน 15MB',
+            'route_zone_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งสายงานสำหรับพนักงานเก็บขน/ขับรถ',
+            'route_zone_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งสายงานสำหรับพนักงานเก็บขน/ขับรถ',
         ]);
 
         $role = Role::query()->whereKey((int) $request->role_id)->where('inactive', 0)->first();
@@ -137,7 +150,7 @@ class UserController extends Controller
                 ->withErrors(['role_id' => 'คุณไม่มีสิทธิ์กำหนดบทบาทนี้']);
         }
 
-        $depIds = $this->normalizedDepartmentIds($request);
+        $routeIds = $this->validatedWorkRouteIds($request);
 
         $primaryDep = $depIds[0] ?? '';
 
@@ -158,6 +171,7 @@ class UserController extends Controller
 
             $user->roles()->sync([(int) $request->role_id]);
             $user->departments()->sync($depIds);
+            $user->workRoutes()->sync($routeIds);
 
             if ($request->hasFile('avatar')) {
                 $path = app(UserAvatarProcessor::class)->storeAndOptimize($request->file('avatar'), (int) $user->id);
@@ -190,7 +204,7 @@ class UserController extends Controller
      */
     public function show(User $user)
     {
-        $user->load(['department', 'departments', 'roles']);
+        $user->load(['department', 'departments', 'roles', 'workRoutes.parentZone']);
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
 
         return view('users.show', compact('user', 'departments'));
@@ -201,7 +215,7 @@ class UserController extends Controller
      */
     public function edit(User $user)
     {
-        $user->load(['department', 'departments', 'roles']);
+        $user->load(['department', 'departments', 'roles', 'workRoutes']);
 
         if (! auth()->user()->canWebManageWebUser($user)) {
             abort(403, 'คุณไม่มีสิทธิ์แก้ไขบัญชีที่มีระดับสิทธิ์สูงกว่าบัญชีของคุณ');
@@ -209,8 +223,9 @@ class UserController extends Controller
 
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
         $roles = $this->rolesAssignableByActingUser();
+        $routeZones = $this->assignableWorkRouteZones();
 
-        return view('users.edit', compact('user', 'departments', 'roles'));
+        return view('users.edit', compact('user', 'departments', 'roles', 'routeZones'));
     }
 
     /**
@@ -225,6 +240,8 @@ class UserController extends Controller
         }
 
         $this->mergeTrimmedUserIdentifiers($request);
+        $depIds = $this->normalizedDepartmentIds($request);
+        $requiresWorkRoutes = UserWorkRoutePolicy::departmentIdsRequireRoutes($depIds);
 
         $request->validate([
             'uname' => ['required', 'string', 'max:50', Rule::unique('tb_user', 'uname')->ignore($user->id)],
@@ -248,6 +265,11 @@ class UserController extends Controller
             'inactive' => 'boolean',
             'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
             'remove_avatar' => 'nullable|boolean',
+            'route_zone_ids' => $requiresWorkRoutes ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
+            'route_zone_ids.*' => [
+                'integer',
+                Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->whereNotNull('parent_id')->where('inactive', 0)),
+            ],
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
             'uname.unique' => 'ไม่สามารถใช้ชื่อผู้ใช้นี้ได้',
@@ -260,6 +282,8 @@ class UserController extends Controller
             'avatar.image' => 'ไฟล์รูปต้องเป็นรูปภาพ',
             'avatar.mimes' => 'รองรับเฉพาะ JPEG, PNG, GIF หรือ WebP',
             'avatar.max' => 'ขนาดไฟล์ก่อนประมวลผลต้องไม่เกิน 15MB',
+            'route_zone_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งสายงานสำหรับพนักงานเก็บขน/ขับรถ',
+            'route_zone_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งสายงานสำหรับพนักงานเก็บขน/ขับรถ',
         ]);
 
         $role = Role::query()->whereKey((int) $request->role_id)->where('inactive', 0)->first();
@@ -269,11 +293,11 @@ class UserController extends Controller
                 ->withErrors(['role_id' => 'คุณไม่มีสิทธิ์กำหนดบทบาทนี้']);
         }
 
-        $depIds = $this->normalizedDepartmentIds($request);
+        $routeIds = $this->validatedWorkRouteIds($request);
 
         $primaryDep = $depIds[0] ?? '';
 
-        $user->loadMissing(['roles', 'departments']);
+        $user->loadMissing(['roles', 'departments', 'workRoutes']);
         $userBefore = AuditLogRecorder::userSnapshot($user);
 
         DB::beginTransaction();
@@ -298,6 +322,7 @@ class UserController extends Controller
 
             $user->roles()->sync([(int) $request->role_id]);
             $user->departments()->sync($depIds);
+            $user->workRoutes()->sync($routeIds);
 
             $processor = app(UserAvatarProcessor::class);
             if ($request->hasFile('avatar')) {
@@ -476,7 +501,58 @@ class UserController extends Controller
 
         app(UserAvatarProcessor::class)->deleteForUserId((int) $user->id);
         $user->roles()->detach();
+        $user->workRoutes()->detach();
         $user->delete();
+    }
+
+    /**
+     * สายงานระดับสาย (ภายใต้ภูมิภาค) สำหรับมอบหมายให้พนักงาน
+     *
+     * @return \Illuminate\Support\Collection<int, ParentZone>
+     */
+    protected function assignableWorkRouteZones()
+    {
+        return ParentZone::query()
+            ->routes()
+            ->active()
+            ->with('parentZone')
+            ->orderBy('parent_zone_name')
+            ->get();
+    }
+
+    /**
+     * @return list<int>
+     */
+    protected function validatedWorkRouteIds(Request $request): array
+    {
+        $raw = $request->input('route_zone_ids', []);
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $ids = collect($raw)
+            ->filter(fn ($v) => $v !== null && $v !== '')
+            ->map(fn ($v) => (int) $v)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        $validIds = ParentZone::query()
+            ->whereIn('id', $ids)
+            ->routes()
+            ->active()
+            ->pluck('id');
+
+        if ($validIds->count() !== $ids->count()) {
+            throw ValidationException::withMessages([
+                'route_zone_ids' => 'มีรายการสายงานที่ไม่ถูกต้องหรือไม่ใช่ระดับสายที่ใช้งาน',
+            ]);
+        }
+
+        return $validIds->map(fn ($id) => (int) $id)->all();
     }
 
     /**

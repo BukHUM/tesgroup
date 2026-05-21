@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Models\Car;
 use App\Services\TransactionPerformanceService;
 use App\Services\TransactionUnifiedQueryService;
+use App\Support\HospitalCollectionSchedule;
 use App\Support\TransactionTables;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -649,7 +650,7 @@ class TransactionController extends Controller
     private function transactionsFormLookups(): array
     {
         $hospitals = Hospital::active()
-            ->select('id', 'hospital_name', 'time_in', 'time_out', 'collection_schedule_note', 'parent_zone_id')
+            ->select('id', 'hospital_name', 'time_in', 'time_out', 'collection_schedule', 'collection_schedule_note', 'parent_zone_id')
             ->with(['parentZone:id,parent_id,parent_zone_name'])
             ->orderBy('hospital_name', 'asc')
             ->get()
@@ -659,7 +660,10 @@ class TransactionController extends Controller
                     'hospital_name' => $hospital->hospital_name,
                     'time_in' => $hospital->time_in,
                     'time_out' => $hospital->time_out,
-                    'collection_schedule_note' => $hospital->collection_schedule_note,
+                    'collection_schedule_note' => HospitalCollectionSchedule::toDisplayText(
+                        is_array($hospital->collection_schedule) ? $hospital->collection_schedule : null,
+                        $hospital->collection_schedule_note
+                    ),
                     'parent_zone_id' => $hospital->parent_zone_id,
                 ];
             });

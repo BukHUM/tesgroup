@@ -150,7 +150,7 @@
                             };
                             $rowBg = $st === 'closed' ? 'bg-gray-50/60' : 'bg-white';
                         @endphp
-                        <tr class="{{ $rowBorder }} {{ $rowBg }} hover:bg-gray-50 transition-colors">
+                        <x-list-row :href="route('feedback.show', $t)" class="{{ $rowBorder }} {{ $rowBg }} transition-colors">
                             <td class="px-4 py-4 text-sm font-mono text-gray-500 align-top">
                                 #{{ $t->id }}
                             </td>
@@ -214,11 +214,11 @@
                                 <div>{{ $t->created_at->format('d/m/Y') }}</div>
                                 <div class="text-xs text-gray-400">{{ $t->created_at->format('H:i') }} น.</div>
                             </td>
-                            <td class="px-4 py-4 text-right text-sm align-top whitespace-nowrap space-x-2">
+                            <td class="px-4 py-4 text-right text-sm align-top whitespace-nowrap space-x-2 tes-list-row-actions">
                                 <a href="{{ route('feedback.show', $t) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 <a href="{{ route('feedback.show', $t) }}#reply" class="text-success-600 hover:text-success-900">ตอบกลับ</a>
                             </td>
-                        </tr>
+                        </x-list-row>
                     @empty
                         <tr>
                             <td colspan="6" class="px-4 py-16 text-center">

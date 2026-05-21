@@ -147,14 +147,7 @@
             <ul class="divide-y divide-gray-200">
                 @foreach($car->parentZones as $z)
                 <li class="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span class="text-gray-900">
-                        <span class="font-medium">{{ $z->parentZone->parent_zone_name ?? '—' }}</span>
-                        <span class="text-gray-400 mx-1">→</span>
-                        {{ $z->parent_zone_name }}
-                        @if($z->parent_zone_code)
-                            <span class="text-gray-500">({{ $z->parent_zone_code }})</span>
-                        @endif
-                    </span>
+                    <x-parent-zone-route-label :route="$z" />
                     <a href="{{ route('parent-zones.show', $z) }}" class="text-primary-600 hover:text-primary-900 shrink-0">ดูสาย</a>
                 </li>
                 @endforeach

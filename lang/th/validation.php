@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'accepted' => 'กรุณายอมรับ :attribute',
+    'required' => 'กรุณากรอก :attribute',
+    'string' => ':attribute ต้องเป็นข้อความ',
+    'max' => [
+        'string' => ':attribute ต้องไม่เกิน :max ตัวอักษร',
+    ],
+    'unique' => ':attribute นี้มีในระบบแล้ว กรุณาใช้ค่าอื่น',
+    'integer' => ':attribute ต้องเป็นตัวเลขจำนวนเต็ม',
+    'in' => 'ค่า :attribute ที่เลือกไม่ถูกต้อง',
+    'regex' => 'รูปแบบ :attribute ไม่ถูกต้อง',
+
+    'attributes' => [
+        'line_user_id' => 'LINE userId',
+        'type_name' => 'ชื่อประเภทโรงพยาบาล',
+        'parent_zone_code' => 'รหัสสาย',
+        'parent_zone_name' => 'รายละเอียดสายงาน',
+        'parent_id' => 'ภูมิภาค',
+        'hospital_type' => 'ประเภทโรงพยาบาล',
+        'hospital_name' => 'ชื่อโรงพยาบาล',
+        'inactive' => 'สถานะ',
+    ],
+];

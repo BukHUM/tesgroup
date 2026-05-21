@@ -60,6 +60,13 @@ class ParentZone extends Model
             ->withTimestamps();
     }
 
+    /** พนักงานที่ผูกกับสายงานนี้ */
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'tb_user_parent_zone', 'parent_zone_id', 'user_id')
+            ->withTimestamps();
+    }
+
     /** ระดับภาค (ไม่มี parent) */
     public function isRegion(): bool
     {
