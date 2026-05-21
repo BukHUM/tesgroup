@@ -90,12 +90,25 @@ class FeedbackController extends Controller
 
     public function mine(Request $request)
     {
-        $tickets = FeedbackTicket::query()
-            ->where('user_id', $request->user()->id)
-            ->orderByDesc('created_at')
-            ->paginate(15);
+        $userId = $request->user()->id;
 
-        return view('feedback.mine', compact('tickets'));
+        $query = FeedbackTicket::query()
+            ->where('user_id', $userId)
+            ->orderByDesc('created_at');
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        $tickets = $query->paginate(15)->withQueryString();
+
+        $statusCounts = FeedbackTicket::query()
+            ->where('user_id', $userId)
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        return view('feedback.mine', compact('tickets', 'statusCounts'));
     }
 
     public function show(Request $request, FeedbackTicket $ticket)
