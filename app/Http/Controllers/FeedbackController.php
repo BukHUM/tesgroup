@@ -187,8 +187,9 @@ class FeedbackController extends Controller
         $statusFrom = $ticket->status;
         $statusChanged = false;
         $assignFrom = $ticket->assigned_to ? (int) $ticket->assigned_to : null;
+        $attachmentFiles = $request->file('attachments', []);
 
-        DB::transaction(function () use ($ticket, $message, $newStatus, $hasFiles, $user, &$statusChanged, $assignmentChanged, $newAssignee, $assignFrom) {
+        DB::transaction(function () use ($ticket, $message, $newStatus, $hasFiles, $user, &$statusChanged, $assignmentChanged, $newAssignee, $assignFrom, $attachmentFiles) {
             $commentActivity = null;
 
             if ($newStatus && $newStatus !== $ticket->status) {
@@ -217,7 +218,7 @@ class FeedbackController extends Controller
                 }
                 $this->persistUploadedFiles(
                     $ticket,
-                    $request->file('attachments', []),
+                    $attachmentFiles,
                     $user,
                     $commentActivity
                 );
