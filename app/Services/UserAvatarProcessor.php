@@ -59,7 +59,8 @@ class UserAvatarProcessor
         $im = $flat;
 
         $relative = "user_avatars/{$userId}/avatar.jpg";
-        Storage::disk('public')->makeDirectory("user_avatars/{$userId}");
+        $disk = Storage::disk('public');
+        $this->ensurePublicDirectoryWritable("user_avatars/{$userId}");
 
         $maxSide = 2048;
         $quality = 90;
@@ -93,9 +94,80 @@ class UserAvatarProcessor
             throw new RuntimeException('ไม่สามารถบีบอัดรูปให้เล็กกว่า 1MB ได้ กรุณาใช้รูปที่มีความละเอียดต่ำกว่า');
         }
 
-        Storage::disk('public')->put($relative, $jpeg);
+        $fullPath = $disk->path($relative);
+        if (@file_put_contents($fullPath, $jpeg) === false) {
+            throw new RuntimeException(
+                'เขียนไฟล์รูปไม่สำเร็จ — ตรวจสอบสิทธิ์โฟลเดอร์ storage/app/public/user_avatars บนเซิร์ฟเวอร์'
+            );
+        }
 
         return $relative;
+    }
+
+    /**
+     * ตรวจสอบความพร้อมของเซิร์ฟเวอร์สำหรับอัปโหลดรูป (ใช้บน production/staging)
+     *
+     * @return list<string> รายการปัญหา (ว่าง = พร้อมใช้งาน)
+     */
+    public static function diagnoseEnvironment(): array
+    {
+        $issues = [];
+
+        if (! extension_loaded('gd')) {
+            $issues[] = 'PHP extension GD ยังไม่เปิด — เปิด extension=gd ใน php.ini';
+        } else {
+            $required = ['imagecreatefromstring', 'imagejpeg', 'imagecopyresampled'];
+            foreach ($required as $fn) {
+                if (! function_exists($fn)) {
+                    $issues[] = "ฟังก์ชัน PHP {$fn} ไม่พร้อมใช้งาน";
+                }
+            }
+        }
+
+        $publicRoot = storage_path('app/public');
+        if (! is_dir($publicRoot) && ! @mkdir($publicRoot, 0755, true) && ! is_dir($publicRoot)) {
+            $issues[] = 'ไม่มีโฟลเดอร์ storage/app/public หรือสร้างไม่ได้';
+        } elseif (! is_writable($publicRoot)) {
+            $issues[] = 'storage/app/public เขียนไม่ได้ — chown/chmod ให้ user ของ web server (เช่น www-data)';
+        }
+
+        $testDir = $publicRoot.'/user_avatars/.write_test';
+        if (! @mkdir($testDir, 0755, true) && ! is_dir($testDir)) {
+            $issues[] = 'สร้างโฟลเดอร์ user_avatars ใต้ storage/app/public ไม่ได้';
+        } else {
+            $testFile = $testDir.'/probe.txt';
+            if (@file_put_contents($testFile, 'ok') === false) {
+                $issues[] = 'เขียนไฟล์ทดสอบใน user_avatars ไม่ได้';
+            } else {
+                @unlink($testFile);
+            }
+            @rmdir($testDir);
+        }
+
+        $link = public_path('storage');
+        if (! is_link($link) && ! is_dir($link)) {
+            $issues[] = 'ยังไม่มี public/storage — รัน php artisan storage:link (หรือใช้ route users.avatar.show แทน)';
+        }
+
+        return $issues;
+    }
+
+    protected function ensurePublicDirectoryWritable(string $relativeDir): void
+    {
+        $disk = Storage::disk('public');
+        $disk->makeDirectory($relativeDir);
+
+        $dir = $disk->path($relativeDir);
+        if (! is_dir($dir)) {
+            throw new RuntimeException(
+                'ไม่สามารถสร้างโฟลเดอร์เก็บรูปได้ ('.$relativeDir.') — ตรวจสอบสิทธิ์ storage/app/public'
+            );
+        }
+        if (! is_writable($dir)) {
+            throw new RuntimeException(
+                'โฟลเดอร์เก็บรูปเขียนไม่ได้ ('.$relativeDir.') — ตั้งสิทธิ์ให้ web server บน production'
+            );
+        }
     }
 
     public function deleteStoredAvatar(User $user): void

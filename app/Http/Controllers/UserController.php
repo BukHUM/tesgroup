@@ -355,16 +355,23 @@ class UserController extends Controller
                     $processor->deleteStoredAvatar($user);
                     $user->forceFill(['user_img' => null])->save();
                 }
-            } catch (\RuntimeException $e) {
+            } catch (\Throwable $e) {
+                report($e);
+
                 return redirect()
                     ->route('users.edit', $user)
-                    ->withInput()
-                    ->with('error', $e->getMessage());
+                    ->with('error', $e instanceof \RuntimeException
+                        ? $e->getMessage()
+                        : 'อัปโหลดรูปไม่สำเร็จ — ตรวจสอบ GD และสิทธิ์ storage บนเซิร์ฟเวอร์');
             }
 
             $user->refresh();
             $user->loadMissing(['roles', 'departments']);
-            AuditLogRecorder::recordUserUpdate($user, $userBefore);
+            try {
+                AuditLogRecorder::recordUserUpdate($user, $userBefore);
+            } catch (\Throwable $e) {
+                report($e);
+            }
 
             if ($request->filled('password')) {
                 AuditLogRecorder::recordPasswordChange($user);

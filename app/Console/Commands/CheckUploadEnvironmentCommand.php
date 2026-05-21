@@ -1,0 +1,47 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Services\UserAvatarProcessor;
+use Illuminate\Console\Command;
+
+class CheckUploadEnvironmentCommand extends Command
+{
+    protected $signature = 'system:check-upload';
+
+    protected $description = 'ตรวจสอบความพร้อมอัปโหลดรูปพนักงาน (GD, storage, .env) สำหรับ production/staging';
+
+    public function handle(): int
+    {
+        $this->info('ตรวจสอบสภาพแวดล้อมอัปโหลดรูปพนักงาน');
+        $this->newLine();
+
+        $this->table(
+            ['รายการ', 'ค่า'],
+            [
+                ['APP_ENV', config('app.env')],
+                ['APP_URL', config('app.url')],
+                ['FILESYSTEM_DISK', config('filesystems.default')],
+                ['TELESCOPE_ENABLED', config('telescope.enabled') ? 'true' : 'false'],
+                ['upload_max_filesize', ini_get('upload_max_filesize') ?: '-'],
+                ['post_max_size', ini_get('post_max_size') ?: '-'],
+                ['memory_limit', ini_get('memory_limit') ?: '-'],
+            ]
+        );
+
+        $issues = UserAvatarProcessor::diagnoseEnvironment();
+
+        if ($issues === []) {
+            $this->info('ผ่าน: พร้อมอัปโหลดรูปพนักงาน');
+
+            return self::SUCCESS;
+        }
+
+        $this->error('พบปัญหา '.count($issues).' รายการ:');
+        foreach ($issues as $issue) {
+            $this->line('  - '.$issue);
+        }
+
+        return self::FAILURE;
+    }
+}

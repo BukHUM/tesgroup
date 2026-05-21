@@ -22,8 +22,14 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
 
         Telescope::filter(function (IncomingEntry $entry) use ($isLocal) {
             if ($entry->type === 'request') {
+                $uri = (string) ($entry->content['uri'] ?? '');
+                $method = (string) ($entry->content['method'] ?? '');
+                if (preg_match('#/users/\d+\b#', $uri) && in_array($method, ['PUT', 'POST', 'PATCH'], true)) {
+                    return false;
+                }
+
                 $encoded = json_encode($entry->content);
-                if ($encoded !== false && strlen($encoded) > 512_000) {
+                if ($encoded !== false && strlen($encoded) > 64_000) {
                     return false;
                 }
             }
