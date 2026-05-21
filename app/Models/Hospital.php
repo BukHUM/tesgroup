@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\HospitalCollectionSchedule;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Hospital extends Model
 {
@@ -31,6 +34,7 @@ class Hospital extends Model
         'note',
         'collection_schedule_note',
         'collection_schedule',
+        'collection_schedule_strict',
         'contract_document_path',
         'contract_document_original_name',
         'contract_start_date',
@@ -46,6 +50,7 @@ class Hospital extends Model
 
     protected $casts = [
         'collection_schedule' => 'array',
+        'collection_schedule_strict' => 'boolean',
         'contract_start_date' => 'date',
         'contract_end_date' => 'date',
         'inactive' => 'integer',
@@ -84,9 +89,148 @@ class Hospital extends Model
     }
 
     // Scopes
-    public function scopeActive($query)
+    public function scopeActive(Builder $query): Builder
     {
         return $query->where('inactive', 0);
+    }
+
+    /** มีตารางเวลาเข้าเก็บ (JSON หรือหมายเหตุเก่า) */
+    public function scopeWithScheduleContent(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->where(function (Builder $q2) {
+                $q2->whereNotNull('collection_schedule')
+                    ->where('collection_schedule', '!=', '')
+                    ->whereRaw("CAST(collection_schedule AS CHAR) NOT IN ('null', '{}', '[]')");
+            })->orWhere(function (Builder $q2) {
+                $q2->whereNotNull('collection_schedule_note')
+                    ->where('collection_schedule_note', '!=', '');
+            });
+        });
+    }
+
+    public function scopeWithoutScheduleContent(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->where(function (Builder $q2) {
+                $q2->whereNull('collection_schedule')
+                    ->orWhere('collection_schedule', '=', '')
+                    ->orWhereRaw("CAST(collection_schedule AS CHAR) IN ('null', '{}', '[]')");
+            })->where(function (Builder $q2) {
+                $q2->whereNull('collection_schedule_note')
+                    ->orWhere('collection_schedule_note', '=', '');
+            });
+        });
+    }
+
+    public function scopeStrictSchedule(Builder $query): Builder
+    {
+        return $query->where('collection_schedule_strict', true);
+    }
+
+    public function scopeLineNotifyEnabled(Builder $query): Builder
+    {
+        return $query->where('line_notify_enabled', true);
+    }
+
+    public function scopeContractExpiringWithinDays(Builder $query, int $days = 30): Builder
+    {
+        $today = now()->startOfDay();
+        $until = now()->addDays($days)->endOfDay();
+
+        return $query->whereNotNull('contract_end_date')
+            ->whereBetween('contract_end_date', [$today, $until]);
+    }
+
+    public function scopeLineWithoutCoordinates(Builder $query): Builder
+    {
+        return $query->lineNotifyEnabled()->where(function (Builder $q) {
+            $q->whereNull('latitude')->orWhere('latitude', '=', '')
+                ->orWhereNull('longitude')->orWhere('longitude', '=', '');
+        });
+    }
+
+    public function hasCollectionScheduleContent(): bool
+    {
+        return HospitalCollectionSchedule::hasContent(
+            is_array($this->collection_schedule) ? $this->collection_schedule : null,
+            $this->collection_schedule_note
+        );
+    }
+
+    /** สรุปสั้นสำหรับตารางรายการ */
+    public function collectionScheduleSummary(int $limit = 72): string
+    {
+        $schedule = is_array($this->collection_schedule) ? $this->collection_schedule : null;
+        $display = HospitalCollectionSchedule::forDisplay($schedule, $this->collection_schedule_note);
+
+        if (! $display['hasContent']) {
+            return '';
+        }
+
+        if ($display['uniformSlots'] !== null && count($display['rows']) >= 2) {
+            $text = 'ทุกวัน '.implode(', ', $display['uniformSlots']);
+        } else {
+            $text = HospitalCollectionSchedule::toDisplayText($schedule, $this->collection_schedule_note);
+            $text = str_replace("\n", ' · ', $text);
+        }
+
+        return Str::limit($text, $limit);
+    }
+
+    public function hasCoordinates(): bool
+    {
+        return filled($this->latitude) && filled($this->longitude);
+    }
+
+    /**
+     * @return array{
+     *     total: int, active: int, new: int, suspended: int,
+     *     strict: int, has_schedule: int, line_notify: int,
+     *     contract_expiring: int, line_no_coords: int, strict_no_schedule: int,
+     *     active_pct: int
+     * }
+     */
+    public static function indexSummaryStats(): array
+    {
+        $newThreshold = now()->subMonth();
+        $contractUntil = now()->addDays(30)->endOfDay();
+
+        $row = static::query()
+            ->selectRaw('
+                COUNT(*) as total,
+                SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as suspended,
+                SUM(CASE WHEN inactive = 0 AND created_at >= ? THEN 1 ELSE 0 END) as new_count,
+                SUM(CASE WHEN inactive = 0 AND collection_schedule_strict = 1 THEN 1 ELSE 0 END) as strict_count,
+                SUM(CASE WHEN inactive = 0 AND line_notify_enabled = 1 THEN 1 ELSE 0 END) as line_count,
+                SUM(CASE WHEN inactive = 0 AND contract_end_date IS NOT NULL AND contract_end_date >= CURDATE() AND contract_end_date <= ? THEN 1 ELSE 0 END) as contract_expiring,
+                SUM(CASE WHEN inactive = 0 AND line_notify_enabled = 1 AND (latitude IS NULL OR latitude = \'\' OR longitude IS NULL OR longitude = \'\') THEN 1 ELSE 0 END) as line_no_coords,
+                SUM(CASE WHEN inactive = 0 AND collection_schedule_strict = 1
+                    AND (collection_schedule IS NULL OR collection_schedule = \'\' OR CAST(collection_schedule AS CHAR) IN (\'null\', \'{}\', \'[]\'))
+                    AND (collection_schedule_note IS NULL OR collection_schedule_note = \'\')
+                    THEN 1 ELSE 0 END) as strict_no_schedule_count
+            ', [$newThreshold, $contractUntil])
+            ->first();
+
+        $hasSchedule = static::query()->active()->withScheduleContent()->count();
+
+        $total = (int) ($row->total ?? 0);
+        $active = (int) ($row->active ?? 0);
+
+        return [
+            'total' => $total,
+            'active' => $active,
+            'new' => (int) ($row->new_count ?? 0),
+            'suspended' => (int) ($row->suspended ?? 0),
+            'strict' => (int) ($row->strict_count ?? 0),
+            'has_schedule' => $hasSchedule,
+            'line_notify' => (int) ($row->line_count ?? 0),
+            'contract_expiring' => (int) ($row->contract_expiring ?? 0),
+            'line_no_coords' => (int) ($row->line_no_coords ?? 0),
+            'strict_no_schedule' => (int) ($row->strict_no_schedule_count ?? 0),
+            'active_pct' => $total > 0 ? (int) round(($active / $total) * 100) : 0,
+        ];
     }
 
     // Accessors

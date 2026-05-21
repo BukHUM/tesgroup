@@ -187,6 +187,30 @@ document.addEventListener('DOMContentLoaded', function () {
         return { enabled: enabled, slots: slots };
     }
 
+    const strictCheckbox = builder.querySelector('.collection-schedule-strict');
+    const strictHint = document.getElementById('collection_schedule_strict_hint');
+
+    function scheduleHasAnySlot() {
+        ensureDays();
+        for (let d = 1; d <= 7; d++) {
+            const day = state.days[String(d)];
+            if (!day?.enabled) continue;
+            if ((day.slots || []).some(function (slot) {
+                return slot.from && slot.to;
+            })) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    function updateStrictHint() {
+        if (!strictHint) return;
+        const show = strictCheckbox?.checked && !scheduleHasAnySlot();
+        strictHint.classList.toggle('hidden', !show);
+    }
+
     function syncStateFromDom() {
         ensureDays();
         for (let d = 1; d <= 7; d++) {
@@ -194,6 +218,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         state.remark = '';
         hiddenJson.value = JSON.stringify(state);
+        updateStrictHint();
     }
 
     function clearSlotRow(slotRow) {
@@ -327,7 +352,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     window.hospitalFormSyncCollectionSchedule = prepareCollectionScheduleForSubmit;
 
+    if (strictCheckbox) {
+        strictCheckbox.addEventListener('change', updateStrictHint);
+    }
+
     renderAll();
+    updateStrictHint();
 });
 </script>
 @endpush

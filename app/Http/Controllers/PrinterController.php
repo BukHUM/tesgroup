@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
 use App\Models\Printer;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 class PrinterController extends Controller
 {
+    use HandlesEquipmentPhoto;
     public function index(Request $request)
     {
         $query = Printer::query();
@@ -108,11 +110,13 @@ class PrinterController extends Controller
             'serial_number' => 'required|string|max:255|unique:tb_printers,serial_number',
             'printer_type' => 'required|string|max:255',
             'status' => 'required|in:active,maintenance,inactive',
-        ]);
+        ] + $this->equipmentPhotoValidationRules());
 
         DB::beginTransaction();
         try {
-            $printer = Printer::create($request->all());
+            $data = $request->except(['photo', 'remove_equipment_photo']);
+            $data['photo_path'] = $this->storeNewEquipmentPhoto($request, 'printer-photos');
+            $printer = Printer::create($data);
 
             // Generate QR Code if requested
             if ($request->has('generate_qr')) {
@@ -149,11 +153,13 @@ class PrinterController extends Controller
             'serial_number' => 'required|string|max:255|unique:tb_printers,serial_number,' . $printer->id,
             'printer_type' => 'required|string|max:255',
             'status' => 'required|in:active,maintenance,inactive',
-        ]);
+        ] + $this->equipmentPhotoValidationRules());
 
         DB::beginTransaction();
         try {
-            $printer->update($request->all());
+            $data = $request->except(['photo', 'remove_equipment_photo']);
+            $data['photo_path'] = $this->resolveEquipmentPhotoPath($request, $printer->photo_path, 'printer-photos');
+            $printer->update($data);
 
             // Generate QR Code if requested and doesn't exist
             if ($request->has('generate_qr') && !$printer->qr_code) {
@@ -176,6 +182,7 @@ class PrinterController extends Controller
     {
         DB::beginTransaction();
         try {
+            $this->deleteEquipmentPhotoFile($printer->photo_path);
             $printer->delete();
             DB::commit();
             

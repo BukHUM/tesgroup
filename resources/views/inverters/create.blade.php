@@ -20,7 +20,7 @@
 
     <!-- Form -->
     <div class="max-w-4xl mx-auto">
-        <form action="{{ route('inverters.store') }}" method="POST" class="space-y-6">
+        <form action="{{ route('inverters.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             
             <!-- Basic Information -->
@@ -313,6 +313,13 @@
                         <p class="text-xs text-gray-500 mt-1">ระบบจะสร้าง QR Code สำหรับเครื่องแปลงไฟนี้โดยอัตโนมัติ</p>
                     </div>
                 </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                @include('partials.equipment-photo-upload', [
+                    'heading' => 'รูปเครื่องแปลงไฟ',
+                    'uid' => 'inverter-create',
+                ])
             </div>
 
             <!-- Notes -->

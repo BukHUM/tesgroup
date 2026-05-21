@@ -171,6 +171,7 @@
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-16">รูป</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">รุ่น/ยี่ห้อ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">กำลังไฟ</th>
@@ -181,112 +182,87 @@
                     </tr>
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
-                    <!-- Sample Data -->
-                    <tr class="hover:bg-gray-50">
+                    @forelse($inverters as $inverter)
+                    <x-list-row :href="route('inverters.show', $inverter)">
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center">
-                                <div class="w-10 h-10 bg-yellow-100 rounded-lg flex items-center justify-center mr-3">
-                                    <i class="fas fa-bolt text-yellow-600"></i>
-                                </div>
-                                <div>
-                                    <div class="text-sm font-medium text-gray-900">Schneider ATV320U15N4C</div>
-                                    <div class="text-sm text-gray-500">AC Drive</div>
-                                </div>
+                            @include('partials.equipment-photo-list-thumb', [
+                                'photoPath' => $inverter->photo_path,
+                                'fallbackIcon' => 'fa-bolt',
+                                'fallbackBg' => 'bg-yellow-50',
+                                'fallbackText' => 'text-yellow-600',
+                            ])
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div>
+                                <div class="text-sm font-medium text-gray-900">{{ $inverter->brand_text }} {{ $inverter->model }}</div>
+                                <div class="text-sm text-gray-500">{{ $inverter->inverter_type_text }}</div>
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center cursor-pointer" onclick="showQRCodeModal('QR-I001', 'Schneider ATV320U15N4C')">
-                                <div class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center mr-2 hover:bg-indigo-200 transition-colors">
-                                    <i class="fas fa-qrcode text-indigo-600 text-sm"></i>
+                            @if($inverter->qr_code)
+                                <div class="flex items-center cursor-pointer" data-no-row-nav onclick="showQRCodeModal('{{ $inverter->qr_code }}', '{{ $inverter->brand_text }} {{ $inverter->model }}')">
+                                    <div class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center mr-2 hover:bg-indigo-200 transition-colors">
+                                        <i class="fas fa-qrcode text-indigo-600 text-sm"></i>
+                                    </div>
+                                    <span class="text-sm text-gray-900 hover:text-indigo-600 transition-colors">{{ $inverter->qr_code }}</span>
                                 </div>
-                                <span class="text-sm text-gray-900 hover:text-indigo-600 transition-colors">QR-I001</span>
-                            </div>
+                            @else
+                                <span class="text-sm text-gray-400">ไม่มี QR Code</span>
+                            @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">1.5 kW</div>
-                            <div class="text-sm text-gray-500">380V / 50Hz</div>
+                            <div class="text-sm text-gray-900">{{ number_format($inverter->power_rating, 1) }} kW</div>
+                            @if($inverter->output_voltage && $inverter->frequency)
+                                <div class="text-sm text-gray-500">{{ $inverter->output_voltage }}V / {{ $inverter->frequency }}Hz</div>
+                            @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">SCH320001</div>
+                            <div class="text-sm text-gray-900">{{ $inverter->serial_number }}</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">โรงพยาบาลกรุงเทพ</div>
-                            <div class="text-sm text-gray-500">ห้องเครื่อง</div>
+                            <div class="text-sm text-gray-900">{{ optional($inverter->hospital)->hospital_name ?? '—' }}</div>
+                            @if($inverter->location_detail || $inverter->department)
+                                <div class="text-sm text-gray-500">{{ $inverter->location_detail ?: $inverter->department }}</div>
+                            @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
-                                ใช้งาน
-                            </span>
+                            @if($inverter->status === 'active')
+                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">ใช้งาน</span>
+                            @elseif($inverter->status === 'maintenance')
+                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">ซ่อมบำรุง</span>
+                            @else
+                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">หยุดใช้งาน</span>
+                            @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex items-center gap-2">
-                                <a href="{{ route('inverters.show', 1) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('inverters.edit', 1) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
-                                <button onclick="printQRCode('QR-I001')" class="text-yellow-600 hover:text-yellow-900">พิมพ์ QR</button>
-                                <button type="button" onclick="deleteInverter(1)" class="text-error-600 hover:text-error-900">ลบ</button>
+                            <div class="tes-list-row-actions flex items-center gap-2">
+                                <a href="{{ route('inverters.show', $inverter) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                <a href="{{ route('inverters.edit', $inverter) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                @if($inverter->qr_code)
+                                    <button onclick="printQRCode('{{ $inverter->qr_code }}')" class="text-yellow-600 hover:text-yellow-900">พิมพ์ QR</button>
+                                @endif
+                                <button type="button" onclick="deleteInverter({{ $inverter->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
+                            </div>
+                        </td>
+                    </x-list-row>
+                    @empty
+                    <tr>
+                        <td colspan="8" class="px-6 py-4 text-center text-gray-500">
+                            <div class="flex flex-col items-center">
+                                <i class="fas fa-bolt text-4xl text-gray-300 mb-2"></i>
+                                <p class="text-lg font-medium">ไม่พบข้อมูลเครื่องแปลงไฟ</p>
+                                <p class="text-sm">กรุณาเพิ่มเครื่องแปลงไฟใหม่</p>
                             </div>
                         </td>
                     </tr>
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center">
-                                <div class="w-10 h-10 bg-yellow-100 rounded-lg flex items-center justify-center mr-3">
-                                    <i class="fas fa-bolt text-yellow-600"></i>
-                                </div>
-                                <div>
-                                    <div class="text-sm font-medium text-gray-900">ABB ACS550-01-03A3-4</div>
-                                    <div class="text-sm text-gray-500">Frequency Converter</div>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center cursor-pointer" onclick="showQRCodeModal('QR-I002', 'ABB ACS550-01-03A3-4')">
-                                <div class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center mr-2 hover:bg-indigo-200 transition-colors">
-                                    <i class="fas fa-qrcode text-indigo-600 text-sm"></i>
-                                </div>
-                                <span class="text-sm text-gray-900 hover:text-indigo-600 transition-colors">QR-I002</span>
-                            </div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">3.0 kW</div>
-                            <div class="text-sm text-gray-500">380V / 50Hz</div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">ABB550002</div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">โรงพยาบาลกรุงเทพ</div>
-                            <div class="text-sm text-gray-500">ห้องควบคุม</div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">
-                                ซ่อมบำรุง
-                            </span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex items-center gap-2">
-                                <a href="{{ route('inverters.show', 2) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('inverters.edit', 2) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
-                                <button onclick="printQRCode('QR-I002')" class="text-yellow-600 hover:text-yellow-900">พิมพ์ QR</button>
-                                <button type="button" onclick="deleteInverter(2)" class="text-error-600 hover:text-error-900">ลบ</button>
-                            </div>
-                        </td>
-                    </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
         
         <!-- Pagination -->
         <div class="px-6 py-4 border-t border-gray-200">
-            <div class="flex items-center justify-between">
-                <div class="text-sm text-gray-700">
-                    แสดง <span class="font-medium">1</span> ถึง <span class="font-medium">2</span> 
-                    จากทั้งหมด <span class="font-medium">2</span> รายการ
-                </div>
-                <div class="flex items-center space-x-2">
-                    <!-- Pagination links would go here -->
-                </div>
-            </div>
+            {{ $inverters->links() }}
         </div>
     </div>
 </div>

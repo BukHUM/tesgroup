@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
 use App\Models\Hospital;
 use App\Models\TankQrcode;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\Storage;
 
 class TankController extends Controller
 {
+    use HandlesEquipmentPhoto;
     /**
      * Display a listing of the resource.
      */
@@ -148,13 +149,9 @@ class TankController extends Controller
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-            'photo' => 'nullable|image|max:4096|mimes:jpeg,jpg,png,webp',
-        ]);
+        ] + $this->equipmentPhotoValidationRules());
 
-        $photoPath = null;
-        if ($request->hasFile('photo')) {
-            $photoPath = $request->file('photo')->store('tank-photos', 'public');
-        }
+        $photoPath = $this->storeNewEquipmentPhoto($request, 'tank-photos');
 
         TankQrcode::create([
             'tank_code' => $validated['tank_code'],
@@ -179,7 +176,7 @@ class TankController extends Controller
 
     public function show(TankQrcode $tank)
     {
-        $tank->load('hospital:id,hospital_name');
+        $tank->load('hospital:id,hospital_name,hospital_code,inactive');
 
         return view('tanks.show', compact('tank'));
     }
@@ -206,23 +203,9 @@ class TankController extends Controller
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-            'photo' => 'nullable|image|max:4096|mimes:jpeg,jpg,png,webp',
-            'remove_tank_photo' => 'sometimes|boolean',
-        ]);
+        ] + $this->equipmentPhotoValidationRules());
 
-        $photoPath = $tank->photo_path;
-        if ($request->boolean('remove_tank_photo')) {
-            if ($photoPath) {
-                Storage::disk('public')->delete($photoPath);
-            }
-            $photoPath = null;
-        }
-        if ($request->hasFile('photo')) {
-            if ($tank->photo_path) {
-                Storage::disk('public')->delete($tank->photo_path);
-            }
-            $photoPath = $request->file('photo')->store('tank-photos', 'public');
-        }
+        $photoPath = $this->resolveEquipmentPhotoPath($request, $tank->photo_path, 'tank-photos');
 
         $tank->update([
             'tank_code' => $validated['tank_code'],
@@ -247,9 +230,7 @@ class TankController extends Controller
 
     public function destroy(TankQrcode $tank)
     {
-        if ($tank->photo_path) {
-            Storage::disk('public')->delete($tank->photo_path);
-        }
+        $this->deleteEquipmentPhotoFile($tank->photo_path);
         $tank->delete();
 
         return redirect()->route('tanks.index')->with('success', 'ลบถังขยะเรียบร้อยแล้ว');

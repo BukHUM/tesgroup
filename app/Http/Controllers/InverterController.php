@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
 use App\Models\Hospital;
 use App\Models\Inverter;
 use Illuminate\Http\Request;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class InverterController extends Controller
 {
+    use HandlesEquipmentPhoto;
     public function index(Request $request)
     {
         $query = Inverter::with('hospital');
@@ -114,11 +116,13 @@ class InverterController extends Controller
             'output_voltage' => 'required|numeric|min:0',
             'hospital_id' => 'required|exists:hospitals,id',
             'status' => 'required|in:active,maintenance,inactive',
-        ]);
+        ] + $this->equipmentPhotoValidationRules());
 
         DB::beginTransaction();
         try {
-            $inverter = Inverter::create($request->all());
+            $data = $request->except(['photo', 'remove_equipment_photo']);
+            $data['photo_path'] = $this->storeNewEquipmentPhoto($request, 'inverter-photos');
+            $inverter = Inverter::create($data);
 
             // Generate QR Code if requested
             if ($request->has('generate_qr')) {
@@ -161,11 +165,13 @@ class InverterController extends Controller
             'output_voltage' => 'required|numeric|min:0',
             'hospital_id' => 'required|exists:hospitals,id',
             'status' => 'required|in:active,maintenance,inactive',
-        ]);
+        ] + $this->equipmentPhotoValidationRules());
 
         DB::beginTransaction();
         try {
-            $inverter->update($request->all());
+            $data = $request->except(['photo', 'remove_equipment_photo']);
+            $data['photo_path'] = $this->resolveEquipmentPhotoPath($request, $inverter->photo_path, 'inverter-photos');
+            $inverter->update($data);
 
             // Generate QR Code if requested and doesn't exist
             if ($request->has('generate_qr') && !$inverter->qr_code) {
@@ -188,6 +194,7 @@ class InverterController extends Controller
     {
         DB::beginTransaction();
         try {
+            $this->deleteEquipmentPhotoFile($inverter->photo_path);
             $inverter->delete();
             DB::commit();
             

@@ -20,6 +20,17 @@ class HospitalCollectionSchedule
         7 => 'อาทิตย์',
     ];
 
+    /** @var array<int, string> */
+    public const DAY_SHORT_LABELS = [
+        1 => 'จ.',
+        2 => 'อ.',
+        3 => 'พ.',
+        4 => 'พฤ.',
+        5 => 'ศ.',
+        6 => 'ส.',
+        7 => 'อา.',
+    ];
+
     public static function empty(): array
     {
         $days = [];
@@ -200,6 +211,74 @@ class HospitalCollectionSchedule
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Structured rows for read-only UI (show page).
+     *
+     * @param  array<string, mixed>|null  $schedule
+     * @return array{
+     *     rows: list<array{day: int, label: string, short: string, slots: list<string>}>,
+     *     remark: string,
+     *     legacyNote: string,
+     *     uniformSlots: string|null,
+     *     hasContent: bool
+     * }
+     */
+    public static function forDisplay(?array $schedule, ?string $legacyNote = null): array
+    {
+        $legacyNote = trim((string) $legacyNote);
+        $rows = [];
+        $remark = '';
+
+        if ($schedule !== null) {
+            foreach (array_keys(self::DAY_LABELS) as $day) {
+                $key = (string) $day;
+                $row = $schedule['days'][$key] ?? self::emptyDay();
+                if (! ($row['enabled'] ?? false)) {
+                    continue;
+                }
+                $slots = [];
+                foreach ($row['slots'] ?? [] as $slot) {
+                    $from = self::normalizeTime((string) ($slot['from'] ?? ''));
+                    $to = self::normalizeTime((string) ($slot['to'] ?? ''));
+                    if ($from !== '' && $to !== '') {
+                        $slots[] = $from.' – '.$to;
+                    }
+                }
+                if ($slots === []) {
+                    continue;
+                }
+                $rows[] = [
+                    'day' => $day,
+                    'label' => self::DAY_LABELS[$day] ?? (string) $day,
+                    'short' => self::DAY_SHORT_LABELS[$day] ?? (string) $day,
+                    'slots' => $slots,
+                ];
+            }
+            $remark = trim((string) ($schedule['remark'] ?? ''));
+        }
+
+        $uniformSlots = null;
+        if (count($rows) >= 2) {
+            $signatures = array_map(
+                fn (array $row) => implode('|', $row['slots']),
+                $rows
+            );
+            if (count(array_unique($signatures)) === 1) {
+                $uniformSlots = $rows[0]['slots'];
+            }
+        }
+
+        $hasContent = $rows !== [] || $remark !== '' || $legacyNote !== '';
+
+        return [
+            'rows' => $rows,
+            'remark' => $remark,
+            'legacyNote' => $legacyNote,
+            'uniformSlots' => $uniformSlots,
+            'hasContent' => $hasContent,
+        ];
     }
 
     /**

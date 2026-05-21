@@ -18,3 +18,7 @@ if (config('telescope.enabled')) {
 Schedule::command('audit:prune')
     ->dailyAt('02:00')
     ->withoutOverlapping();
+
+Schedule::command('feedback:auto-close-resolved')
+    ->hourly()
+    ->withoutOverlapping();

@@ -26,7 +26,7 @@
 
     <!-- Form -->
     <div class="max-w-4xl mx-auto">
-        <form action="{{ route('scales.update', $scale) }}" method="POST" class="space-y-6">
+        <form action="{{ route('scales.update', $scale) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             @method('PUT')
             
@@ -299,6 +299,16 @@
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                @include('partials.equipment-photo-upload', [
+                    'heading' => 'รูปเครื่องชั่ง',
+                    'uid' => 'scale-edit',
+                    'currentPhotoPath' => $scale->photo_path,
+                    'currentPhotoAlt' => 'รูปเครื่องชั่ง ' . $scale->model,
+                    'tallZone' => (bool) $scale->photo_path,
+                ])
             </div>
 
             <!-- Notes -->

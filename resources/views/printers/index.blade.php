@@ -169,6 +169,7 @@
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-16">รูป</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">รุ่น/ยี่ห้อ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">หมายเลขซีเรียล</th>
@@ -180,14 +181,17 @@
                     @forelse($printers as $printer)
                     <x-list-row :href="route('printers.show', $printer)">
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center">
-                                <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center mr-3">
-                                    <i class="fas fa-print text-purple-600"></i>
-                                </div>
-                                <div>
-                                    <div class="text-sm font-medium text-gray-900">{{ $printer->brand }}</div>
-                                    <div class="text-sm text-gray-500">รุ่น {{ $printer->model }}</div>
-                                </div>
+                            @include('partials.equipment-photo-list-thumb', [
+                                'photoPath' => $printer->photo_path,
+                                'fallbackIcon' => 'fa-print',
+                                'fallbackBg' => 'bg-purple-50',
+                                'fallbackText' => 'text-purple-500',
+                            ])
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div>
+                                <div class="text-sm font-medium text-gray-900">{{ $printer->brand_text }}</div>
+                                <div class="text-sm text-gray-500">รุ่น {{ $printer->model }}</div>
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
@@ -233,7 +237,7 @@
                     </x-list-row>
                     @empty
                     <tr>
-                        <td colspan="5" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="6" class="px-6 py-4 text-center text-gray-500">
                             <div class="flex flex-col items-center">
                                 <i class="fas fa-print text-4xl text-gray-300 mb-2"></i>
                                 <p class="text-lg font-medium">ไม่พบข้อมูลปริ๊นเตอร์</p>

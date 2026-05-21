@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
 use App\Models\Hospital;
 use App\Models\Scale;
 use Illuminate\Http\Request;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class ScaleController extends Controller
 {
+    use HandlesEquipmentPhoto;
     public function index(Request $request)
     {
         $query = Scale::with('hospital');
@@ -112,11 +114,13 @@ class ScaleController extends Controller
             'max_capacity' => 'required|numeric|min:0.1',
             'hospital_id' => 'required|exists:hospitals,id',
             'status' => 'required|in:active,maintenance,inactive',
-        ]);
+        ] + $this->equipmentPhotoValidationRules());
 
         DB::beginTransaction();
         try {
-            $scale = Scale::create($request->all());
+            $data = $request->except(['photo', 'remove_equipment_photo']);
+            $data['photo_path'] = $this->storeNewEquipmentPhoto($request, 'scale-photos');
+            $scale = Scale::create($data);
 
             // Generate QR Code if requested
             if ($request->has('generate_qr')) {
@@ -157,11 +161,13 @@ class ScaleController extends Controller
             'max_capacity' => 'required|numeric|min:0.1',
             'hospital_id' => 'required|exists:hospitals,id',
             'status' => 'required|in:active,maintenance,inactive',
-        ]);
+        ] + $this->equipmentPhotoValidationRules());
 
         DB::beginTransaction();
         try {
-            $scale->update($request->all());
+            $data = $request->except(['photo', 'remove_equipment_photo']);
+            $data['photo_path'] = $this->resolveEquipmentPhotoPath($request, $scale->photo_path, 'scale-photos');
+            $scale->update($data);
 
             // Generate QR Code if requested and doesn't exist
             if ($request->has('generate_qr') && !$scale->qr_code) {
@@ -184,6 +190,7 @@ class ScaleController extends Controller
     {
         DB::beginTransaction();
         try {
+            $this->deleteEquipmentPhotoFile($scale->photo_path);
             $scale->delete();
             DB::commit();
             

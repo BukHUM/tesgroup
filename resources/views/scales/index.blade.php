@@ -169,6 +169,7 @@
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-16">รูป</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">รุ่น/ยี่ห้อ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ความจุสูงสุด</th>
@@ -179,120 +180,87 @@
                     </tr>
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
-                    <!-- Sample Data -->
-                    <tr class="hover:bg-gray-50">
+                    @forelse($scales as $scale)
+                    <x-list-row :href="route('scales.show', $scale)">
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center">
-                                <div class="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center mr-3">
-                                    <i class="fas fa-weight text-red-600"></i>
-                                </div>
-                                <div>
-                                    <div class="text-sm font-medium text-gray-900">Tanita HD-350</div>
-                                    <div class="text-sm text-gray-500">เครื่องชั่งดิจิทัล</div>
-                                </div>
+                            @include('partials.equipment-photo-list-thumb', [
+                                'photoPath' => $scale->photo_path,
+                                'fallbackIcon' => 'fa-weight',
+                                'fallbackBg' => 'bg-red-50',
+                                'fallbackText' => 'text-red-500',
+                            ])
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div>
+                                <div class="text-sm font-medium text-gray-900">{{ $scale->brand_text }} {{ $scale->model }}</div>
+                                <div class="text-sm text-gray-500">{{ $scale->scale_type_text }}</div>
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            @if($scale->qr_code ?? 'QR-S001')
-                                <div class="flex items-center cursor-pointer" onclick="showQRCodeModal('{{ $scale->qr_code ?? 'QR-S001' }}', '{{ $scale->brand ?? 'Tanita' }} {{ $scale->model ?? 'HD-350' }}')">
+                            @if($scale->qr_code)
+                                <div class="flex items-center cursor-pointer" data-no-row-nav onclick="showQRCodeModal('{{ $scale->qr_code }}', '{{ $scale->brand_text }} {{ $scale->model }}')">
                                     <div class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center mr-2 hover:bg-indigo-200 transition-colors">
                                         <i class="fas fa-qrcode text-indigo-600 text-sm"></i>
                                     </div>
-                                    <span class="text-sm text-gray-900 hover:text-indigo-600 transition-colors">{{ $scale->qr_code ?? 'QR-S001' }}</span>
+                                    <span class="text-sm text-gray-900 hover:text-indigo-600 transition-colors">{{ $scale->qr_code }}</span>
                                 </div>
                             @else
                                 <span class="text-sm text-gray-400">ไม่มี QR Code</span>
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">300 กก.</div>
-                            <div class="text-sm text-gray-500">ความแม่นยำ ±0.1 กก.</div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">TN350001</div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">โรงพยาบาลกรุงเทพ</div>
-                            <div class="text-sm text-gray-500">ห้องชั่งน้ำหนัก</div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
-                                ใช้งาน
-                            </span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex items-center gap-2">
-                                <a href="{{ route('scales.show', 1) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('scales.edit', 1) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
-                                <button onclick="printQRCode('QR-S001')" class="text-red-600 hover:text-red-900">พิมพ์ QR</button>
-                                <button type="button" onclick="deleteScale(1)" class="text-error-600 hover:text-error-900">ลบ</button>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center">
-                                <div class="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center mr-3">
-                                    <i class="fas fa-weight text-red-600"></i>
-                                </div>
-                                <div>
-                                    <div class="text-sm font-medium text-gray-900">Omron HBF-375</div>
-                                    <div class="text-sm text-gray-500">เครื่องชั่งน้ำหนักตัว</div>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            @if($scale->qr_code ?? 'QR-S002')
-                                <div class="flex items-center cursor-pointer" onclick="showQRCodeModal('{{ $scale->qr_code ?? 'QR-S002' }}', '{{ $scale->brand ?? 'Omron' }} {{ $scale->model ?? 'HBF-375' }}')">
-                                    <div class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center mr-2 hover:bg-indigo-200 transition-colors">
-                                        <i class="fas fa-qrcode text-indigo-600 text-sm"></i>
-                                    </div>
-                                    <span class="text-sm text-gray-900 hover:text-indigo-600 transition-colors">{{ $scale->qr_code ?? 'QR-S002' }}</span>
-                                </div>
-                            @else
-                                <span class="text-sm text-gray-400">ไม่มี QR Code</span>
+                            <div class="text-sm text-gray-900">{{ number_format($scale->max_capacity, 0) }} กก.</div>
+                            @if($scale->accuracy)
+                                <div class="text-sm text-gray-500">ความแม่นยำ {{ $scale->accuracy }}</div>
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">150 กก.</div>
-                            <div class="text-sm text-gray-500">ความแม่นยำ ±0.1 กก.</div>
+                            <div class="text-sm text-gray-900">{{ $scale->serial_number }}</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">OM375002</div>
+                            <div class="text-sm text-gray-900">{{ optional($scale->hospital)->hospital_name ?? '—' }}</div>
+                            @if($scale->location_detail || $scale->department)
+                                <div class="text-sm text-gray-500">{{ $scale->location_detail ?: $scale->department }}</div>
+                            @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">โรงพยาบาลกรุงเทพ</div>
-                            <div class="text-sm text-gray-500">ห้องตรวจสุขภาพ</div>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">
-                                ซ่อมบำรุง
-                            </span>
+                            @if($scale->status === 'active')
+                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">ใช้งาน</span>
+                            @elseif($scale->status === 'maintenance')
+                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">ซ่อมบำรุง</span>
+                            @else
+                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">หยุดใช้งาน</span>
+                            @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <div class="flex items-center gap-2">
-                                <a href="{{ route('scales.show', 2) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('scales.edit', 2) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
-                                <button onclick="printQRCode('QR-S002')" class="text-red-600 hover:text-red-900">พิมพ์ QR</button>
-                                <button type="button" onclick="deleteScale(2)" class="text-error-600 hover:text-error-900">ลบ</button>
+                            <div class="tes-list-row-actions flex items-center gap-2">
+                                <a href="{{ route('scales.show', $scale) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                <a href="{{ route('scales.edit', $scale) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                @if($scale->qr_code)
+                                    <button onclick="printQRCode('{{ $scale->qr_code }}')" class="text-red-600 hover:text-red-900">พิมพ์ QR</button>
+                                @endif
+                                <button type="button" onclick="deleteScale({{ $scale->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
+                            </div>
+                        </td>
+                    </x-list-row>
+                    @empty
+                    <tr>
+                        <td colspan="8" class="px-6 py-4 text-center text-gray-500">
+                            <div class="flex flex-col items-center">
+                                <i class="fas fa-weight text-4xl text-gray-300 mb-2"></i>
+                                <p class="text-lg font-medium">ไม่พบข้อมูลเครื่องชั่งน้ำหนัก</p>
+                                <p class="text-sm">กรุณาเพิ่มเครื่องชั่งใหม่</p>
                             </div>
                         </td>
                     </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
         
         <!-- Pagination -->
         <div class="px-6 py-4 border-t border-gray-200">
-            <div class="flex items-center justify-between">
-                <div class="text-sm text-gray-700">
-                    แสดง <span class="font-medium">1</span> ถึง <span class="font-medium">2</span> 
-                    จากทั้งหมด <span class="font-medium">2</span> รายการ
-                </div>
-                <div class="flex items-center space-x-2">
-                    <!-- Pagination links would go here -->
-                </div>
-            </div>
+            {{ $scales->links() }}
         </div>
     </div>
 </div>

@@ -26,9 +26,16 @@
                     @endif
                     <span class="inline-flex px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-100 text-xs font-medium">{{ \App\Models\FeedbackTicket::statusLabel($to ?? '') }}</span>
                 </p>
-                <p class="text-xs text-gray-500 pt-1">
-                    โดย {{ $activity->user?->name ?? $activity->user?->uname ?? 'ระบบ' }}
-                </p>
+                @if(!empty($activity->meta['auto']))
+                    <p class="text-xs text-emerald-800 pt-1 bg-emerald-50 rounded-md px-2 py-1.5 border border-emerald-100">
+                        <i class="fas fa-robot mr-1"></i>
+                        ระบบปิดเคสอัตโนมัติ — ผู้แจ้งไม่ตอบกลับภายใน {{ (int) ($activity->meta['resolved_hours'] ?? 24) }} ชม. หลังสถานะแก้ไขแล้ว
+                    </p>
+                @else
+                    <p class="text-xs text-gray-500 pt-1">
+                        โดย {{ $activity->user?->name ?? $activity->user?->uname ?? 'ระบบ' }}
+                    </p>
+                @endif
             </div>
         </div>
     </div>

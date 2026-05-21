@@ -1,11 +1,13 @@
 import './bootstrap';
 import './list-clickable-rows';
 import { initTheme } from './theme';
+import { initFontSize } from './font-size';
 
 // 1. Import Font Awesome CSS
 import '@fortawesome/fontawesome-free/css/all.css';
 
 initTheme();
+initFontSize();
 
 // 2. Import SweetAlert2
 import Swal from 'sweetalert2';

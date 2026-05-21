@@ -34,6 +34,34 @@ class FeedbackNotificationService
         );
     }
 
+    public function autoClosedBySystem(FeedbackTicket $ticket, \Illuminate\Support\Carbon $resolvedAt, int $hours): void
+    {
+        $reporterId = (int) $ticket->user_id;
+        if ($reporterId < 1) {
+            return;
+        }
+
+        $title = 'ปิดเคสคำขอ #'.$ticket->id;
+        $message = 'ระบบปิดเคสอัตโนมัติ เนื่องจากไม่มีการตอบกลับจากผู้แจ้งภายใน '
+            .$hours.' ชั่วโมง หลังสถานะ「แก้ไขแล้ว」';
+        $data = array_merge($this->ticketData($ticket), [
+            'from_status' => FeedbackTicket::STATUS_RESOLVED,
+            'to_status' => FeedbackTicket::STATUS_CLOSED,
+            'auto_closed' => true,
+            'resolved_at' => $resolvedAt->toIso8601String(),
+        ]);
+
+        $this->notifyUsers([$reporterId], 'feedback_ticket_status', $title, $message, $data);
+
+        $staffIds = array_values(array_filter(
+            $this->staffParticipantIds($ticket, 0),
+            fn (int $id) => $id !== $reporterId
+        ));
+        if ($staffIds !== []) {
+            $this->notifyUsers($staffIds, 'feedback_ticket_status', $title, $message, $data);
+        }
+    }
+
     public function statusChanged(FeedbackTicket $ticket, User $actor, string $from, string $to): void
     {
         $reporterId = (int) $ticket->user_id;

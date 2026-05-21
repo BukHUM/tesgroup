@@ -2,303 +2,193 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
+use App\Models\Hospital;
+use App\Models\TankQrcode;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Schema;
 
 class TankQrcodeSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
+     * จำนวนถังที่ seed — ออกแบบให้ครอบคลุมฟีเจอร์แอป:
+     * - รายการเว็บ (paginate 20/หน้า) ~4 หน้า
+     * - สถิติสถานะ / กรองขนาดเล็ก-กลาง-ใหญ่
+     * - ผูกโรงพยาบาล (mobile + รายงาน)
+     * - QR Code สำหรับสแกนและ bulk QR list
      */
+    private const TANK_COUNT = 72;
+
+    /** จำนวนโรงพยาบาลที่กระจายถัง (จาก tb_hospital ที่ active) */
+    private const HOSPITAL_SAMPLE = 18;
+
     public function run(): void
     {
-        $tanks = [
-            // ถังขยะติดเชื้อขนาดเล็ก
-            [
-                'tank_code' => 'T001',
-                'tank_name' => 'ถังขยะติดเชื้อขนาดเล็ก',
-                'qrcode' => 'QR-T001',
-                'capacity' => 50.00,
-                'material' => 'พลาสติก',
-                'color' => 'แดง',
-                'note' => 'สำหรับขยะติดเชื้อขนาดเล็ก',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(30),
-                'updated_at' => Carbon::now()->subDays(30),
-            ],
-            [
-                'tank_code' => 'T002',
-                'tank_name' => 'ถังขยะติดเชื้อขนาดเล็ก',
-                'qrcode' => 'QR-T002',
-                'capacity' => 50.00,
-                'material' => 'พลาสติก',
-                'color' => 'แดง',
-                'note' => 'สำหรับขยะติดเชื้อขนาดเล็ก',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(29),
-                'updated_at' => Carbon::now()->subDays(29),
-            ],
-            [
-                'tank_code' => 'T003',
-                'tank_name' => 'ถังขยะติดเชื้อขนาดเล็ก',
-                'qrcode' => 'QR-T003',
-                'capacity' => 50.00,
-                'material' => 'พลาสติก',
-                'color' => 'แดง',
-                'note' => 'สำหรับขยะติดเชื้อขนาดเล็ก',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(28),
-                'updated_at' => Carbon::now()->subDays(28),
-            ],
+        if (! Schema::hasTable('tb_tank_qrcde')) {
+            $this->command?->warn('ตาราง tb_tank_qrcde ไม่พบ — ข้าม TankQrcodeSeeder');
 
-            // ถังขยะติดเชื้อขนาดกลาง
-            [
-                'tank_code' => 'T004',
-                'tank_name' => 'ถังขยะติดเชื้อขนาดกลาง',
-                'qrcode' => 'QR-T004',
-                'capacity' => 120.00,
-                'material' => 'พลาสติก',
-                'color' => 'แดง',
-                'note' => 'สำหรับขยะติดเชื้อขนาดกลาง',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(27),
-                'updated_at' => Carbon::now()->subDays(27),
-            ],
-            [
-                'tank_code' => 'T005',
-                'tank_name' => 'ถังขยะติดเชื้อขนาดกลาง',
-                'qrcode' => 'QR-T005',
-                'capacity' => 120.00,
-                'material' => 'พลาสติก',
-                'color' => 'แดง',
-                'note' => 'สำหรับขยะติดเชื้อขนาดกลาง',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(26),
-                'updated_at' => Carbon::now()->subDays(26),
-            ],
-            [
-                'tank_code' => 'T006',
-                'tank_name' => 'ถังขยะติดเชื้อขนาดกลาง',
-                'qrcode' => 'QR-T006',
-                'capacity' => 120.00,
-                'material' => 'พลาสติก',
-                'color' => 'แดง',
-                'note' => 'สำหรับขยะติดเชื้อขนาดกลาง',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(25),
-                'updated_at' => Carbon::now()->subDays(25),
-            ],
+            return;
+        }
 
-            // ถังขยะติดเชื้อขนาดใหญ่
-            [
-                'tank_code' => 'T007',
-                'tank_name' => 'ถังขยะติดเชื้อขนาดใหญ่',
-                'qrcode' => 'QR-T007',
-                'capacity' => 240.00,
-                'material' => 'พลาสติก',
-                'color' => 'แดง',
-                'note' => 'สำหรับขยะติดเชื้อขนาดใหญ่',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(24),
-                'updated_at' => Carbon::now()->subDays(24),
-            ],
-            [
-                'tank_code' => 'T008',
-                'tank_name' => 'ถังขยะติดเชื้อขนาดใหญ่',
-                'qrcode' => 'QR-T008',
-                'capacity' => 240.00,
-                'material' => 'พลาสติก',
-                'color' => 'แดง',
-                'note' => 'สำหรับขยะติดเชื้อขนาดใหญ่',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(23),
-                'updated_at' => Carbon::now()->subDays(23),
-            ],
+        $updateBy = (int) (User::query()->orderBy('id')->value('id') ?? 1);
 
-            // ถังขยะอันตรายขนาดเล็ก
+        $hospitalIds = Hospital::query()
+            ->where('inactive', 0)
+            ->orderBy('id')
+            ->limit(self::HOSPITAL_SAMPLE)
+            ->pluck('id')
+            ->all();
+
+        if ($hospitalIds === []) {
+            $hospitalIds = Hospital::query()->orderBy('id')->limit(self::HOSPITAL_SAMPLE)->pluck('id')->all();
+        }
+
+        if ($hospitalIds === []) {
+            $this->command?->warn('ไม่พบโรงพยาบาลในระบบ — จะ seed ถังโดยไม่ผูก hospital_id');
+            $hospitalIds = [null];
+        }
+
+        $categories = [
             [
-                'tank_code' => 'H001',
-                'tank_name' => 'ถังขยะอันตรายขนาดเล็ก',
-                'qrcode' => 'QR-H001',
-                'capacity' => 30.00,
+                'prefix' => 'INF',
+                'label' => 'ถังขยะติดเชื้อ',
+                'material' => 'พลาสติก',
+                'color' => 'แดง',
+                'note' => 'ขยะติดเชื้อ — แยกทิ้งตามมาตรฐานโรงพยาบาล',
+                'capacities' => [50, 120, 240],
+                'weights' => [9.5, 14.0, 28.0],
+            ],
+            [
+                'prefix' => 'HAZ',
+                'label' => 'ถังขยะอันตราย',
                 'material' => 'โลหะ',
                 'color' => 'เหลือง',
-                'note' => 'สำหรับขยะอันตรายขนาดเล็ก',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(22),
-                'updated_at' => Carbon::now()->subDays(22),
+                'note' => 'ขยะอันตราย — ของเสียจากห้องปฏิบัติการ/เภสัช',
+                'capacities' => [30, 100, 200],
+                'weights' => [12.0, 22.5, 38.0],
             ],
             [
-                'tank_code' => 'H002',
-                'tank_name' => 'ถังขยะอันตรายขนาดเล็ก',
-                'qrcode' => 'QR-H002',
-                'capacity' => 30.00,
-                'material' => 'โลหะ',
-                'color' => 'เหลือง',
-                'note' => 'สำหรับขยะอันตรายขนาดเล็ก',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(21),
-                'updated_at' => Carbon::now()->subDays(21),
-            ],
-
-            // ถังขยะอันตรายขนาดกลาง
-            [
-                'tank_code' => 'H003',
-                'tank_name' => 'ถังขยะอันตรายขนาดกลาง',
-                'qrcode' => 'QR-H003',
-                'capacity' => 100.00,
-                'material' => 'โลหะ',
-                'color' => 'เหลือง',
-                'note' => 'สำหรับขยะอันตรายขนาดกลาง',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(20),
-                'updated_at' => Carbon::now()->subDays(20),
-            ],
-            [
-                'tank_code' => 'H004',
-                'tank_name' => 'ถังขยะอันตรายขนาดกลาง',
-                'qrcode' => 'QR-H004',
-                'capacity' => 100.00,
-                'material' => 'โลหะ',
-                'color' => 'เหลือง',
-                'note' => 'สำหรับขยะอันตรายขนาดกลาง',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(19),
-                'updated_at' => Carbon::now()->subDays(19),
-            ],
-
-            // ถังขยะทั่วไปขนาดเล็ก
-            [
-                'tank_code' => 'G001',
-                'tank_name' => 'ถังขยะทั่วไปขนาดเล็ก',
-                'qrcode' => 'QR-G001',
-                'capacity' => 60.00,
+                'prefix' => 'GEN',
+                'label' => 'ถังขยะทั่วไป',
                 'material' => 'พลาสติก',
                 'color' => 'เขียว',
-                'note' => 'สำหรับขยะทั่วไปขนาดเล็ก',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(18),
-                'updated_at' => Carbon::now()->subDays(18),
+                'note' => 'ขยะทั่วไป — พื้นที่สาธารณะในโรงพยาบาล',
+                'capacities' => [60, 120, 180],
+                'weights' => [8.0, 13.5, 20.0],
             ],
             [
-                'tank_code' => 'G002',
-                'tank_name' => 'ถังขยะทั่วไปขนาดเล็ก',
-                'qrcode' => 'QR-G002',
-                'capacity' => 60.00,
-                'material' => 'พลาสติก',
-                'color' => 'เขียว',
-                'note' => 'สำหรับขยะทั่วไปขนาดเล็ก',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(17),
-                'updated_at' => Carbon::now()->subDays(17),
-            ],
-
-            // ถังขยะทั่วไปขนาดกลาง
-            [
-                'tank_code' => 'G003',
-                'tank_name' => 'ถังขยะทั่วไปขนาดกลาง',
-                'qrcode' => 'QR-G003',
-                'capacity' => 120.00,
-                'material' => 'พลาสติก',
-                'color' => 'เขียว',
-                'note' => 'สำหรับขยะทั่วไปขนาดกลาง',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(16),
-                'updated_at' => Carbon::now()->subDays(16),
-            ],
-            [
-                'tank_code' => 'G004',
-                'tank_name' => 'ถังขยะทั่วไปขนาดกลาง',
-                'qrcode' => 'QR-G004',
-                'capacity' => 120.00,
-                'material' => 'พลาสติก',
-                'color' => 'เขียว',
-                'note' => 'สำหรับขยะทั่วไปขนาดกลาง',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(15),
-                'updated_at' => Carbon::now()->subDays(15),
-            ],
-
-            // ถังขยะรีไซเคิล
-            [
-                'tank_code' => 'R001',
-                'tank_name' => 'ถังขยะรีไซเคิล',
-                'qrcode' => 'QR-R001',
-                'capacity' => 120.00,
+                'prefix' => 'REC',
+                'label' => 'ถังขยะรีไซเคิล',
                 'material' => 'พลาสติก',
                 'color' => 'น้ำเงิน',
-                'note' => 'สำหรับขยะรีไซเคิล',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(14),
-                'updated_at' => Carbon::now()->subDays(14),
-            ],
-            [
-                'tank_code' => 'R002',
-                'tank_name' => 'ถังขยะรีไซเคิล',
-                'qrcode' => 'QR-R002',
-                'capacity' => 120.00,
-                'material' => 'พลาสติก',
-                'color' => 'น้ำเงิน',
-                'note' => 'สำหรับขยะรีไซเคิล',
-                'inactive' => 0,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(13),
-                'updated_at' => Carbon::now()->subDays(13),
-            ],
-
-            // ถังขยะที่หยุดใช้งาน
-            [
-                'tank_code' => 'T009',
-                'tank_name' => 'ถังขยะติดเชื้อขนาดกลาง (หยุดใช้งาน)',
-                'qrcode' => 'QR-T009',
-                'capacity' => 120.00,
-                'material' => 'พลาสติก',
-                'color' => 'แดง',
-                'note' => 'ถังขยะที่หยุดใช้งาน - ต้องซ่อมแซม',
-                'inactive' => 1,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(12),
-                'updated_at' => Carbon::now()->subDays(12),
-            ],
-            [
-                'tank_code' => 'H005',
-                'tank_name' => 'ถังขยะอันตรายขนาดเล็ก (หยุดใช้งาน)',
-                'qrcode' => 'QR-H005',
-                'capacity' => 30.00,
-                'material' => 'โลหะ',
-                'color' => 'เหลือง',
-                'note' => 'ถังขยะที่หยุดใช้งาน - ต้องซ่อมแซม',
-                'inactive' => 1,
-                'update_by' => 1,
-                'created_at' => Carbon::now()->subDays(11),
-                'updated_at' => Carbon::now()->subDays(11),
+                'note' => 'ขยะรีไซเคิล — กระดาษ/พลาสติกแยกทิ้ง',
+                'capacities' => [80, 120, 150],
+                'weights' => [7.5, 12.0, 16.5],
             ],
         ];
 
-        // Insert data into database
-        foreach ($tanks as $tank) {
-            DB::table('tb_tank_qrcde')->insert($tank);
+        $locationNotes = [
+            'อาคาร A ชั้น 1 หน้าห้องฉุกเฉิน',
+            'อาคาร B ชั้น 2 ทางเดินหลัก',
+            'ห้องผ่าตัด — จุดคัดแยกขยะ',
+            'ห้องเก็บขยะกลาง',
+            'ลานจอดรถด้านหลัง — จุดรวบรวม',
+            'ห้องแล็บ — ทางเข้าหลัก',
+            'ห้องเภสัช — มุมทิ้งขยะ',
+            'โรงอาหาร — ด้านหลังครัว',
+            'ห้องตรวจผู้ป่วยนอก',
+            'ห้องผู้ป่วยใน — สถานีพยาบาล',
+        ];
+
+        $baseLat = 13.7563;
+        $baseLng = 100.5018;
+
+        $created = 0;
+        $updated = 0;
+
+        for ($i = 1; $i <= self::TANK_COUNT; $i++) {
+            $cat = $categories[($i - 1) % count($categories)];
+            $sizeIdx = (int) floor(($i - 1) / count($categories)) % count($cat['capacities']);
+            $capacity = $cat['capacities'][$sizeIdx];
+            $tankWeight = $cat['weights'][$sizeIdx];
+
+            $hospitalId = $hospitalIds[($i - 1) % count($hospitalIds)];
+            $hospitalIndex = array_search($hospitalId, $hospitalIds, true);
+
+            $tankCode = sprintf('TES-T%05d', $i);
+            $qrcode = 'QR-'.$tankCode;
+
+            $inactive = match (true) {
+                $i > self::TANK_COUNT - 2 => 3, // เสียหาย 2 รายการ
+                $i > self::TANK_COUNT - 5 => 2, // ซ่อมบำรุง 3 รายการ
+                $i > self::TANK_COUNT - 10 => 1, // หยุดใช้งาน 5 รายการ
+                default => 0,
+            };
+
+            $sizeLabel = $capacity <= 60 ? 'ขนาดเล็ก' : ($capacity <= 150 ? 'ขนาดกลาง' : 'ขนาดใหญ่');
+            $locationNote = $locationNotes[($i - 1) % count($locationNotes)];
+
+            $daysAgo = self::TANK_COUNT - $i;
+            $timestamp = Carbon::now()->subDays(max(0, $daysAgo))->subHours($i % 12);
+
+            $latOffset = (($hospitalIndex !== false ? $hospitalIndex : 0) * 0.002) + ($i * 0.0001);
+            $lngOffset = (($hospitalIndex !== false ? $hospitalIndex : 0) * 0.002) + ($i * 0.00015);
+
+            $hospital = $hospitalId ? Hospital::query()->find($hospitalId, ['id', 'latitude', 'longitude', 'hospital_name']) : null;
+            $latitude = $hospital?->latitude && is_numeric($hospital->latitude)
+                ? round((float) $hospital->latitude + $latOffset, 7)
+                : round($baseLat + $latOffset, 7);
+            $longitude = $hospital?->longitude && is_numeric($hospital->longitude)
+                ? round((float) $hospital->longitude + $lngOffset, 7)
+                : round($baseLng + $lngOffset, 7);
+
+            $payload = [
+                'tank_name' => $cat['label'].$sizeLabel,
+                'qrcode' => $qrcode,
+                'capacity' => $capacity,
+                'tank_weight' => $tankWeight,
+                'material' => $cat['material'],
+                'color' => $cat['color'],
+                'note' => $cat['note'].' · '.$sizeLabel,
+                'location_note' => $locationNote,
+                'latitude' => $latitude,
+                'longitude' => $longitude,
+                'photo_path' => null,
+                'hospital_id' => $hospitalId,
+                'inactive' => $inactive,
+                'update_by' => $updateBy,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ];
+
+            $tank = TankQrcode::query()->updateOrCreate(
+                ['tank_code' => $tankCode],
+                $payload
+            );
+
+            if ($tank->wasRecentlyCreated) {
+                $created++;
+            } else {
+                $updated++;
+            }
         }
 
-        $this->command->info('Tank QR Code data seeded successfully!');
-        $this->command->info('Total tanks created: ' . count($tanks));
+        $total = TankQrcode::query()->count();
+        $active = TankQrcode::query()->where('inactive', 0)->count();
+
+        $this->command?->info(sprintf(
+            'TankQrcodeSeeder: สร้างใหม่ %d · อัปเดต %d · รวมในระบบ %d ถัง (ใช้งาน %d)',
+            $created,
+            $updated,
+            $total,
+            $active
+        ));
+        $this->command?->info(sprintf(
+            'กระจาย %d ถัง ใน %d โรงพยาบาล (ประมาณ %d ถัง/รพ.)',
+            self::TANK_COUNT,
+            count(array_filter($hospitalIds)),
+            (int) ceil(self::TANK_COUNT / max(1, count(array_filter($hospitalIds, fn ($id) => $id !== null))))
+        ));
     }
 }

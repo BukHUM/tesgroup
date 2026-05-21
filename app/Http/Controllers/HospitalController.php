@@ -38,7 +38,10 @@ class HospitalController extends Controller
     use RedirectsToListIndex;
     use ValidatesHospitalTypeName;
 
-    private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status', 'zone', 'type'];
+    private const LIST_QUERY_KEYS = [
+        'page', 'per_page', 'search', 'status', 'zone', 'type',
+        'schedule_strict', 'has_schedule', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule', 'operational',
+    ];
 
     private const LIST_SESSION_KEY = 'hospitals.index.last_query';
     /**
@@ -46,24 +49,8 @@ class HospitalController extends Controller
      */
     public function index(Request $request)
     {
-        $newHospitalThreshold = now()->subMonth();
         $query = $this->buildHospitalIndexQuery($request);
-
-        $statsRow = Hospital::query()
-            ->selectRaw('
-                COUNT(*) as total,
-                SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active,
-                SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as suspended,
-                SUM(CASE WHEN inactive = 0 AND created_at >= ? THEN 1 ELSE 0 END) as new_count
-            ', [$newHospitalThreshold])
-            ->first();
-
-        $stats = [
-            'total' => (int) ($statsRow->total ?? 0),
-            'active' => (int) ($statsRow->active ?? 0),
-            'new' => (int) ($statsRow->new_count ?? 0),
-            'suspended' => (int) ($statsRow->suspended ?? 0),
-        ];
+        $stats = Hospital::indexSummaryStats();
 
         $perPage = $this->resolvePerPage($request, 20);
         $currentPage = max(1, (int) $request->input('page', 1));
@@ -100,20 +87,38 @@ class HospitalController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $items = $this->buildHospitalIndexQuery($request)->orderBy('hospital_name')->get();
-        $rows = $items->values()->map(fn (Hospital $h, int $i) => [
-            $i + 1,
-            $h->id,
-            $h->hospital_code ?? '',
-            $h->hospital_name,
-            $h->hospital_type ?? '',
-            $h->parentZone?->parentZone?->parent_zone_name ?? $h->parentZone?->parent_zone_name ?? '',
-            $h->tel ?? '',
-            $h->email011 ?? '',
-            (int) $h->inactive === 0 ? 'ใช้งาน' : 'ระงับ',
-        ]);
+        $rows = $items->values()->map(function (Hospital $h, int $i) {
+            $scheduleText = $h->collectionScheduleSummary(200);
+            if ($scheduleText === '' && $h->hasCollectionScheduleContent()) {
+                $scheduleText = HospitalCollectionSchedule::toDisplayText(
+                    is_array($h->collection_schedule) ? $h->collection_schedule : null,
+                    $h->collection_schedule_note
+                );
+            }
+
+            return [
+                $i + 1,
+                $h->id,
+                $h->hospital_code ?? '',
+                $h->hospital_name,
+                $h->hospital_type ?? '',
+                $h->parentZone?->parentZone?->parent_zone_name ?? $h->parentZone?->parent_zone_name ?? '',
+                $h->tel ?? '',
+                $h->email011 ?? '',
+                (int) $h->inactive === 0 ? 'ใช้งาน' : 'ระงับ',
+                $h->collection_schedule_strict ? 'ใช่' : 'ไม่',
+                $scheduleText ?: '—',
+                $h->line_notify_enabled ? 'เปิด' : 'ปิด',
+                $h->contract_end_date?->format('Y-m-d') ?? '—',
+                $h->hasCoordinates() ? 'มี' : 'ไม่มี',
+            ];
+        });
 
         return SpreadsheetExporter::download(
-            ['ลำดับ', 'ID', 'รหัส', 'ชื่อโรงพยาบาล', 'ประเภท', 'ภูมิภาค/สาย', 'โทรศัพท์', 'อีเมล', 'สถานะ'],
+            [
+                'ลำดับ', 'ID', 'รหัส', 'ชื่อโรงพยาบาล', 'ประเภท', 'ภูมิภาค/สาย', 'โทรศัพท์', 'อีเมล', 'สถานะ',
+                'เข้าตามเวลาที่กำหนด', 'ตารางเวลาเข้าเก็บ', 'แจ้ง LINE', 'วันสิ้นสุดสัญญา', 'พิกัด',
+            ],
             $rows,
             'โรงพยาบาล_'.now()->format('Y-m-d_His').'.xlsx',
             'โรงพยาบาล'
@@ -214,35 +219,151 @@ class HospitalController extends Controller
             $query->where('hospital_type', $request->type);
         }
 
+        $this->applyHospitalOperationalFilters($query, $request);
+
         return $query;
     }
 
     /**
-     * When the index has no search/zone/type filters, row counts match dashboard stats buckets.
+     * When the index has no extra filters, row counts match summary stat buckets.
      *
-     * @param  array{total: int, active: int, new: int, suspended: int}  $stats
+     * @param  array<string, int>  $stats
      */
     private function hospitalIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
     {
-        if ($request->filled('search') || $request->filled('zone') || $request->filled('type')) {
+        if ($this->hospitalIndexUsesComplexFilters($request)) {
             return null;
         }
 
         if ($request->filled('status')) {
-            if ($request->status === 'active') {
-                return $stats['active'];
-            }
-            if ($request->status === 'suspended') {
-                return $stats['suspended'];
-            }
-            if ($request->status === 'new') {
-                return $stats['new'];
-            }
+            return match ($request->status) {
+                'active' => $stats['active'],
+                'suspended' => $stats['suspended'],
+                'new' => $stats['new'],
+                default => $stats['total'],
+            };
+        }
 
-            return $stats['total'];
+        if ($request->filled('operational')) {
+            return match ($request->input('operational')) {
+                'schedule_strict' => $stats['strict'],
+                'has_schedule' => $stats['has_schedule'],
+                'no_schedule' => max(0, $stats['active'] - $stats['has_schedule']),
+                'line_notify' => $stats['line_notify'],
+                'contract_expiring' => $stats['contract_expiring'],
+                'line_no_coords' => $stats['line_no_coords'],
+                'strict_no_schedule' => $stats['strict_no_schedule'],
+                default => null,
+            };
+        }
+
+        if ($request->boolean('schedule_strict')) {
+            return $stats['strict'];
+        }
+
+        if ($request->has('has_schedule')) {
+            return $request->boolean('has_schedule') ? $stats['has_schedule'] : max(0, $stats['active'] - $stats['has_schedule']);
+        }
+
+        if ($request->boolean('line_notify')) {
+            return $stats['line_notify'];
+        }
+
+        if ($request->boolean('contract_expiring')) {
+            return $stats['contract_expiring'];
+        }
+
+        if ($request->boolean('line_no_coords')) {
+            return $stats['line_no_coords'];
+        }
+
+        if ($request->boolean('strict_no_schedule')) {
+            return $stats['strict_no_schedule'];
         }
 
         return $stats['active'];
+    }
+
+    private function applyHospitalOperationalFilters(Builder $query, Request $request): void
+    {
+        if ($request->filled('operational')) {
+            match ($request->input('operational')) {
+                'schedule_strict' => $query->strictSchedule(),
+                'has_schedule' => $query->withScheduleContent(),
+                'no_schedule' => $query->withoutScheduleContent(),
+                'line_notify' => $query->lineNotifyEnabled(),
+                'contract_expiring' => $query->contractExpiringWithinDays(30),
+                'line_no_coords' => $query->lineWithoutCoordinates(),
+                'strict_no_schedule' => $query->strictSchedule()->withoutScheduleContent(),
+                default => null,
+            };
+
+            return;
+        }
+
+        if ($request->boolean('schedule_strict')) {
+            $query->strictSchedule();
+        }
+
+        if ($request->has('has_schedule')) {
+            if ($request->boolean('has_schedule')) {
+                $query->withScheduleContent();
+            } else {
+                $query->withoutScheduleContent();
+            }
+        }
+
+        if ($request->boolean('line_notify')) {
+            $query->lineNotifyEnabled();
+        }
+
+        if ($request->boolean('contract_expiring')) {
+            $query->contractExpiringWithinDays(30);
+        }
+
+        if ($request->boolean('line_no_coords')) {
+            $query->lineWithoutCoordinates();
+        }
+
+        if ($request->boolean('strict_no_schedule')) {
+            $query->strictSchedule()->withoutScheduleContent();
+        }
+    }
+
+    private function hospitalIndexUsesComplexFilters(Request $request): bool
+    {
+        return $request->filled('search')
+            || $request->filled('zone')
+            || $request->filled('type')
+            || $request->filled('operational')
+            || $this->hospitalIndexOperationalFilterCount($request) > 1;
+    }
+
+    /** @return int จำนวนตัวกรองการดำเนินงานที่เปิดพร้อมกัน (มากกว่า 1 = ต้องนับจาก query จริง) */
+    private function hospitalIndexOperationalFilterCount(Request $request): int
+    {
+        $count = 0;
+
+        if ($request->boolean('schedule_strict')) {
+            $count++;
+        }
+        if ($request->has('has_schedule')) {
+            $count++;
+        }
+        if ($request->boolean('line_notify')) {
+            $count++;
+        }
+        if ($request->boolean('contract_expiring')) {
+            $count++;
+        }
+        if ($request->boolean('line_no_coords')) {
+            $count++;
+        }
+        if ($request->boolean('strict_no_schedule')) {
+            $count++;
+        }
+
+        return $count;
     }
 
     /**
@@ -422,6 +543,7 @@ class HospitalController extends Controller
             'route_id' => ['nullable', 'integer', 'exists:tb_parent_zone,id'],
             'hospital_type' => $this->hospitalTypeValidationRules(),
             'collection_schedule_json' => ['nullable', 'string', 'max:16000'],
+            'collection_schedule_strict' => ['nullable', 'boolean'],
             'contract_start_date' => ['nullable', 'date'],
             'contract_end_date' => ['nullable', 'date', 'after_or_equal:contract_start_date'],
             'contract_document' => ['nullable', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'],
@@ -461,6 +583,7 @@ class HospitalController extends Controller
                 'note' => $request->note,
                 'collection_schedule' => $collectionSchedule['collection_schedule'],
                 'collection_schedule_note' => $collectionSchedule['collection_schedule_note'],
+                'collection_schedule_strict' => $request->boolean('collection_schedule_strict'),
                 'contract_start_date' => $request->filled('contract_start_date') ? $request->date('contract_start_date') : null,
                 'contract_end_date' => $request->filled('contract_end_date') ? $request->date('contract_end_date') : null,
                 'parent_zone_id' => $parentZoneId,
@@ -496,7 +619,10 @@ class HospitalController extends Controller
      */
     public function show(Hospital $hospital)
     {
-        $hospital->load(['parentZone.parentZone']);
+        $hospital->load([
+            'parentZone.parentZone',
+            'lineRecipients' => fn ($q) => $q->orderByDesc('is_active')->orderBy('id'),
+        ]);
 
         return view('hospitals.show', compact('hospital'));
     }
@@ -574,6 +700,7 @@ class HospitalController extends Controller
             'route_id' => ['nullable', 'integer', 'exists:tb_parent_zone,id'],
             'hospital_type' => $this->hospitalTypeValidationRules(),
             'collection_schedule_json' => ['nullable', 'string', 'max:16000'],
+            'collection_schedule_strict' => ['nullable', 'boolean'],
             'contract_start_date' => ['nullable', 'date'],
             'contract_end_date' => ['nullable', 'date', 'after_or_equal:contract_start_date'],
             'contract_document' => ['nullable', 'file', 'max:10240', 'mimes:pdf,doc,docx,jpg,jpeg,png'],
@@ -613,6 +740,7 @@ class HospitalController extends Controller
                 'note' => $request->note,
                 'collection_schedule' => $collectionSchedule['collection_schedule'],
                 'collection_schedule_note' => $collectionSchedule['collection_schedule_note'],
+                'collection_schedule_strict' => $request->boolean('collection_schedule_strict'),
                 'contract_start_date' => $request->filled('contract_start_date') ? $request->date('contract_start_date') : null,
                 'contract_end_date' => $request->filled('contract_end_date') ? $request->date('contract_end_date') : null,
                 'parent_zone_id' => $parentZoneId,

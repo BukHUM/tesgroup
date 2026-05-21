@@ -20,7 +20,7 @@
 
     <!-- Form -->
     <div class="max-w-4xl mx-auto">
-        <form action="{{ route('scales.store') }}" method="POST" class="space-y-6">
+        <form action="{{ route('scales.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             
             <!-- Basic Information -->
@@ -292,6 +292,13 @@
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                @include('partials.equipment-photo-upload', [
+                    'heading' => 'รูปเครื่องชั่ง',
+                    'uid' => 'scale-create',
+                ])
             </div>
 
             <!-- Notes -->

@@ -24,80 +24,7 @@
         </div>
     </div>
 
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <!-- โรงพยาบาลทั้งหมด -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">โรงพยาบาลทั้งหมด</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['total'] ?? 45 }}</p>
-                    <p class="text-xs text-gray-500 mt-1">แห่ง</p>
-                </div>
-                <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-hospital text-blue-600 text-xl"></i>
-                </div>
-            </div>
-            <div class="mt-4 flex items-center text-sm text-blue-600">
-                <i class="fas fa-arrow-up mr-1"></i>
-                <span>เพิ่มขึ้น 3 แห่ง</span>
-            </div>
-        </div>
-
-        <!-- โรงพยาบาลที่ใช้งาน -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">โรงพยาบาลที่ใช้งาน</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['active'] ?? 42 }}</p>
-                    <p class="text-xs text-gray-500 mt-1">แห่ง</p>
-                </div>
-                <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-check-circle text-green-600 text-xl"></i>
-                </div>
-            </div>
-            <div class="mt-4 flex items-center text-sm text-green-600">
-                <i class="fas fa-arrow-up mr-1"></i>
-                <span>93% ใช้งานอยู่</span>
-            </div>
-        </div>
-
-        <!-- โรงพยาบาลใหม่ -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">โรงพยาบาลใหม่</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['new'] ?? 3 }}</p>
-                    <p class="text-xs text-gray-500 mt-1">แห่ง</p>
-                </div>
-                <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-star text-purple-600 text-xl"></i>
-                </div>
-            </div>
-            <div class="mt-4 flex items-center text-sm text-purple-600">
-                <i class="fas fa-calendar mr-1"></i>
-                <span>เดือนนี้</span>
-            </div>
-        </div>
-
-        <!-- โรงพยาบาลที่ระงับ -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">โรงพยาบาลที่ระงับ</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['suspended'] ?? 3 }}</p>
-                    <p class="text-xs text-gray-500 mt-1">แห่ง</p>
-                </div>
-                <div class="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-pause-circle text-red-600 text-xl"></i>
-                </div>
-            </div>
-            <div class="mt-4 flex items-center text-sm text-red-600">
-                <i class="fas fa-exclamation-triangle mr-1"></i>
-                <span>ต้องตรวจสอบ</span>
-            </div>
-        </div>
-    </div>
+    @include('hospitals.partials.index-stats-cards', compact('stats'))
 
     <!-- Search and Filter -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
@@ -183,7 +110,7 @@
             </div>
             
             <!-- Filter Status Indicator -->
-            @if(request()->hasAny(['search', 'status', 'zone', 'type']))
+            @if(request()->hasAny(['search', 'status', 'zone', 'type', 'schedule_strict', 'has_schedule', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule']))
                 <div class="mt-4 flex items-center text-sm text-primary-600">
                     <i class="fas fa-filter mr-1"></i>
                     <span>กรองข้อมูลแล้ว</span>
@@ -213,8 +140,8 @@
         <x-list-index-toolbar
             title="รายการโรงพยาบาลทั้งหมด"
             :index-route="route('hospitals.index')"
-            :export-route="route('hospitals.export', request()->only(['search', 'status', 'zone', 'type']))"
-            :filter-keys="['search', 'status', 'zone', 'type']"
+            :export-route="route('hospitals.export', request()->only(['search', 'status', 'zone', 'type', 'schedule_strict', 'has_schedule', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule']))"
+            :filter-keys="['search', 'status', 'zone', 'type', 'schedule_strict', 'has_schedule', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule']"
             :default-per-page="20"
         />
         <x-list-bulk-bar :bulk-url="route('hospitals.bulk-action')" prefix="hospital" />
@@ -227,7 +154,7 @@
                         </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงพยาบาล</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ภูมิภาค / สาย</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ติดต่อ</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ติดต่อ / การเก็บ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
                     </tr>
@@ -263,9 +190,10 @@
                             @endif
                             <div class="text-sm text-gray-500">{{ $hospital->hospital_code ?? 'ไม่ระบุรหัส' }}</div>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
+                        <td class="px-6 py-4">
                             <div class="text-sm text-gray-900">{{ $hospital->hospital_type ?? 'ไม่ระบุ' }}</div>
                             <div class="text-sm text-gray-500">{{ $hospital->email011 ?? 'ไม่ระบุ' }}</div>
+                            @include('hospitals.partials.index-row-badges', ['hospital' => $hospital])
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <span class="px-2 py-1 text-xs font-semibold rounded-full {{ $hospital->inactive == 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">

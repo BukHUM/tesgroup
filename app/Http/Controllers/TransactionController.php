@@ -650,7 +650,7 @@ class TransactionController extends Controller
     private function transactionsFormLookups(): array
     {
         $hospitals = Hospital::active()
-            ->select('id', 'hospital_name', 'time_in', 'time_out', 'collection_schedule', 'collection_schedule_note', 'parent_zone_id')
+            ->select('id', 'hospital_name', 'time_in', 'time_out', 'collection_schedule', 'collection_schedule_note', 'collection_schedule_strict', 'parent_zone_id')
             ->with(['parentZone:id,parent_id,parent_zone_name'])
             ->orderBy('hospital_name', 'asc')
             ->get()
@@ -664,6 +664,7 @@ class TransactionController extends Controller
                         is_array($hospital->collection_schedule) ? $hospital->collection_schedule : null,
                         $hospital->collection_schedule_note
                     ),
+                    'collection_schedule_strict' => (bool) $hospital->collection_schedule_strict,
                     'parent_zone_id' => $hospital->parent_zone_id,
                 ];
             });

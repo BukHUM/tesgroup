@@ -126,6 +126,14 @@
 
         <!-- Sidebar -->
         <div class="space-y-6">
+            @include('partials.equipment-photo-show-card', [
+                'photoPath' => $scale->photo_path,
+                'title' => 'รูปเครื่องชั่ง',
+                'alt' => 'รูปเครื่องชั่ง ' . $scale->model,
+                'editRoute' => route('scales.edit', $scale),
+                'placeholderIcon' => 'fa-weight',
+            ])
+
             <!-- Status Card -->
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4">สถานะ</h3>

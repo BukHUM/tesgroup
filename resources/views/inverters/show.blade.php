@@ -131,6 +131,14 @@
 
         <!-- Sidebar -->
         <div class="space-y-6">
+            @include('partials.equipment-photo-show-card', [
+                'photoPath' => $inverter->photo_path,
+                'title' => 'รูปเครื่องแปลงไฟ',
+                'alt' => 'รูปเครื่องแปลงไฟ ' . $inverter->model,
+                'editRoute' => route('inverters.edit', $inverter),
+                'placeholderIcon' => 'fa-bolt',
+            ])
+
             <!-- Status Card -->
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4">สถานะ</h3>

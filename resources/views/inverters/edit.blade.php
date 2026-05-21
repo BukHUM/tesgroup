@@ -26,7 +26,7 @@
 
     <!-- Form -->
     <div class="max-w-4xl mx-auto">
-        <form action="{{ route('inverters.update', $inverter) }}" method="POST" class="space-y-6">
+        <form action="{{ route('inverters.update', $inverter) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             @method('PUT')
             
@@ -331,6 +331,16 @@
                         @endif
                     </div>
                 </div>
+            </div>
+
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                @include('partials.equipment-photo-upload', [
+                    'heading' => 'รูปเครื่องแปลงไฟ',
+                    'uid' => 'inverter-edit',
+                    'currentPhotoPath' => $inverter->photo_path,
+                    'currentPhotoAlt' => 'รูปเครื่องแปลงไฟ ' . $inverter->model,
+                    'tallZone' => (bool) $inverter->photo_path,
+                ])
             </div>
 
             <!-- Notes -->

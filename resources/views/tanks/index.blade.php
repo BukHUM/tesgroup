@@ -169,6 +169,7 @@
             <table class="w-full">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-16">รูป</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">รหัสถัง</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ขนาด</th>
@@ -182,10 +183,15 @@
                     @forelse($tanks ?? [] as $tank)
                     <x-list-row :href="route('tanks.show', $tank)">
                         <td class="px-6 py-4 whitespace-nowrap">
+                            @include('partials.equipment-photo-list-thumb', [
+                                'photoPath' => $tank->photo_path,
+                                'fallbackIcon' => 'fa-trash-alt',
+                                'fallbackBg' => 'bg-blue-50',
+                                'fallbackText' => 'text-blue-400',
+                            ])
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center gap-3">
-                                @if($tank->photo_path)
-                                    <img src="{{ asset('storage/' . $tank->photo_path) }}" alt="" class="h-10 w-10 rounded-lg object-cover border border-gray-200 shrink-0">
-                                @endif
                                 <div>
                                     <div class="text-sm font-medium text-gray-900">{{ $tank->tank_code }}</div>
                                     <div class="text-sm text-gray-500">{{ $tank->tank_name }}</div>
@@ -256,7 +262,7 @@
                     </x-list-row>
                     @empty
                     <tr>
-                        <td colspan="7" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="8" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูลถังขยะ
                         </td>
                     </tr>

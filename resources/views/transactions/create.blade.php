@@ -212,6 +212,7 @@
                         <div id="hospital_contract_panel" class="mt-3 hidden rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">
                             <div class="font-semibold mb-1"><i class="fas fa-file-contract mr-1"></i>เวลาตามข้อมูลโรงพยาบาล / สัญญา</div>
                             <div id="hospital_contract_times_line" class="text-teal-800"></div>
+                            <div id="hospital_contract_strict_line" class="mt-2 hidden text-xs font-semibold text-violet-800"></div>
                             <div id="hospital_contract_schedule_line" class="mt-2 text-teal-800 whitespace-pre-wrap text-xs"></div>
                             <button type="button" id="btn_apply_hospital_times" class="mt-2 inline-flex items-center rounded-md bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800">
                                 <i class="fas fa-arrow-down mr-1"></i>นำเวลาเข้า–ออกไปใส่ในฟอร์มด้านล่าง
@@ -598,6 +599,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const contractPanel = document.getElementById('hospital_contract_panel');
     const contractTimesLine = document.getElementById('hospital_contract_times_line');
     const contractScheduleLine = document.getElementById('hospital_contract_schedule_line');
+    const contractStrictLine = document.getElementById('hospital_contract_strict_line');
 
     function getSelectedRouteContext() {
         if (!routeHidden || !routeHidden.value) {
@@ -636,7 +638,8 @@ document.addEventListener('DOMContentLoaded', function() {
         const tin = item.time_in;
         const tout = item.time_out;
         const note = item.collection_schedule_note;
-        const hasAny = (tin && String(tin).trim()) || (tout && String(tout).trim()) || (note && String(note).trim());
+        const strict = !!item.collection_schedule_strict;
+        const hasAny = (tin && String(tin).trim()) || (tout && String(tout).trim()) || (note && String(note).trim()) || strict;
         if (!hasAny) {
             contractPanel.classList.add('hidden');
             return;
@@ -649,6 +652,15 @@ document.addEventListener('DOMContentLoaded', function() {
             line = 'ไม่ได้ระบุช่วงเวลาในข้อมูลลูกค้า';
         }
         if (contractTimesLine) contractTimesLine.textContent = line;
+        if (contractStrictLine) {
+            if (strict) {
+                contractStrictLine.textContent = 'โรงพยาบาลนี้กำหนด: ต้องเข้าเก็บตามเวลาที่กำหนดเท่านั้น';
+                contractStrictLine.classList.remove('hidden');
+            } else {
+                contractStrictLine.textContent = '';
+                contractStrictLine.classList.add('hidden');
+            }
+        }
         if (contractScheduleLine) contractScheduleLine.textContent = note ? ('รอบ/เงื่อนไขจากข้อมูลลูกค้า: ' + String(note)) : '';
     }
 

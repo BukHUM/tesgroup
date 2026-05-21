@@ -72,6 +72,28 @@ class FeedbackTicketActivityService
         ]);
     }
 
+    /**
+     * เปลี่ยนสถานะโดยระบบ (เช่น ปิดเคสอัตโนมัติ)
+     *
+     * @param  array<string, mixed>  $extraMeta
+     */
+    public function logSystemStatusChange(
+        FeedbackTicket $ticket,
+        string $from,
+        string $to,
+        array $extraMeta = []
+    ): FeedbackTicketActivity {
+        return $ticket->activities()->create([
+            'user_id' => null,
+            'type' => FeedbackTicketActivity::TYPE_STATUS_CHANGED,
+            'meta' => array_merge([
+                'from' => $from,
+                'to' => $to,
+                'system' => true,
+            ], $extraMeta),
+        ]);
+    }
+
     public function logAttachmentAdded(
         FeedbackTicket $ticket,
         User $user,

@@ -101,6 +101,14 @@
 
         <!-- Sidebar -->
         <div class="space-y-6">
+            @include('partials.equipment-photo-show-card', [
+                'photoPath' => $printer->photo_path,
+                'title' => 'รูปปริ๊นเตอร์',
+                'alt' => 'รูปปริ๊นเตอร์ ' . $printer->model,
+                'editRoute' => route('printers.edit', $printer),
+                'placeholderIcon' => 'fa-print',
+            ])
+
             <!-- Status Card -->
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4">สถานะ</h3>

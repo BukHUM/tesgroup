@@ -351,6 +351,7 @@ class AuditLogRecorder
             'feedback_create' => 'ส่งข้อเสนอแนะ/รายงานปัญหา',
             'feedback_update' => 'อัปเดตข้อเสนอแนะ',
             'feedback_attachment_delete' => 'ลบไฟล์แนบข้อเสนอแนะ',
+            'feedback_auto_close' => 'ปิดเคสคำขออัตโนมัติ (ไม่มีการตอบกลับจากผู้แจ้ง)',
             'region_create' => 'สร้างภูมิภาค',
             'route_create' => 'สร้างสายงาน',
             'request_edit' => 'ขอแก้ไขรายการขนส่ง',

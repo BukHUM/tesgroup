@@ -12,7 +12,7 @@
 
     <!-- Form -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <form action="{{ route('printers.store') }}" method="POST" class="space-y-6">
+        <form action="{{ route('printers.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             
             <!-- Basic Information -->
@@ -211,6 +211,13 @@
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
+            </div>
+
+            <div>
+                @include('partials.equipment-photo-upload', [
+                    'heading' => 'รูปปริ๊นเตอร์',
+                    'uid' => 'printer-create',
+                ])
             </div>
 
             <!-- Notes -->

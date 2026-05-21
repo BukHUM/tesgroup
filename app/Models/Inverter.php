@@ -27,6 +27,7 @@ class Inverter extends Model
         'status',
         'qr_code',
         'notes',
+        'photo_path',
     ];
 
     protected $casts = [
