@@ -1,5 +1,3 @@
-<p class="{{ $fh }} mb-5">เลือกโรงพยาบาลก่อน จากนั้นกำหนดเวลาเข้า–ออกและรอบทำซ้ำ (ถ้ามี)</p>
-
 <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
     <div class="min-w-0">
         <div class="{{ $flSlot }}">

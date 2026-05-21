@@ -1,9 +1,9 @@
-<button type="button" onclick="toggleOptionalInfo()" class="-mx-1 mb-4 flex w-full items-center justify-between rounded-md px-1 py-1 text-left hover:bg-gray-100/80">
+<button type="button" onclick="toggleOptionalInfo()" class="tx-optional-toggle -mx-1 mb-4 flex w-full items-center justify-between rounded-md px-1 py-1 text-left hover:bg-gray-100/80">
     <span class="text-base font-medium text-gray-700">แสดงฟิลด์เพิ่มเติม</span>
     <i id="optional-info-icon" class="fas fa-chevron-down text-gray-400 transition-transform duration-200"></i>
 </button>
 
-<div id="optional-info-content" class="hidden space-y-5">
+<div id="optional-info-content" class="space-y-5">
     <div class="grid grid-cols-1 gap-5">
         <div>
             <label for="contract_id" class="{{ $fl }}">รหัสสัญญา</label>

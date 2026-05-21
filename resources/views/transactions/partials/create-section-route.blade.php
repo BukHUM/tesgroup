@@ -5,8 +5,6 @@
         : null;
 @endphp
 
-<p class="{{ $fh }} mb-5">เลือกสายงานก่อน จึงจะค้นหาโรงพยาบาลในสายนั้นได้</p>
-
 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
     <div class="min-w-0">
         <div class="{{ $flSlot }}">
