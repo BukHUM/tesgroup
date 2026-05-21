@@ -84,11 +84,12 @@ class UserController extends Controller
      */
     public function create()
     {
-        $departments = Department::active()->orderBy('dep_name', 'asc')->get();
+        $canAssignRoles = auth()->user()->canAssignUserRoles();
+        $departments = $this->departmentsAssignableByActingUser();
         $roles = $this->rolesAssignableByActingUser();
         $routeZones = $this->assignableWorkRouteZones();
 
-        return view('users.create', compact('departments', 'roles', 'routeZones'));
+        return view('users.create', compact('departments', 'roles', 'routeZones', 'canAssignRoles'));
     }
 
     /**
@@ -100,6 +101,15 @@ class UserController extends Controller
         $depIds = $this->normalizedDepartmentIds($request);
         $requiresWorkRoutes = UserWorkRoutePolicy::departmentIdsRequireRoutes($depIds);
 
+        $canAssignRoles = auth()->user()->canAssignUserRoles();
+        $roleRules = $canAssignRoles
+            ? [
+                'required',
+                'integer',
+                Rule::exists(Role::class, 'id')->where(fn ($q) => $q->where('inactive', 0)),
+            ]
+            : ['nullable', 'integer'];
+
         $request->validate([
             'uname' => ['required', 'string', 'max:50', Rule::unique('tb_user', 'uname')],
             'full_name' => 'nullable|string|max:255',
@@ -107,11 +117,7 @@ class UserController extends Controller
             'phone' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:255',
             'password' => 'required|string|min:8|confirmed',
-            'role_id' => [
-                'required',
-                'integer',
-                Rule::exists(Role::class, 'id')->where(fn ($q) => $q->where('inactive', 0)),
-            ],
+            'role_id' => $roleRules,
             'department_ids' => 'required|array|min:1',
             'department_ids.*' => [
                 'string',
@@ -143,11 +149,14 @@ class UserController extends Controller
             'route_zone_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งสายงานสำหรับพนักงานเก็บขน/ขับรถ',
         ]);
 
-        $role = Role::query()->whereKey((int) $request->role_id)->where('inactive', 0)->first();
-        if (! $role || ! auth()->user()->canAssignWebRole($role)) {
-            return redirect()->back()
-                ->withInput()
-                ->withErrors(['role_id' => 'คุณไม่มีสิทธิ์กำหนดบทบาทนี้']);
+        if ($deptError = $this->validateAssignableDepartments($depIds)) {
+            return redirect()->back()->withInput()->withErrors($deptError);
+        }
+
+        try {
+            $roleId = $this->resolveRoleIdForMutation($request);
+        } catch (ValidationException $e) {
+            return redirect()->back()->withInput()->withErrors($e->errors());
         }
 
         $routeIds = $this->validatedWorkRouteIds($request);
@@ -169,7 +178,7 @@ class UserController extends Controller
                 'update_by' => auth()->id(),
             ]);
 
-            $user->roles()->sync([(int) $request->role_id]);
+            $user->roles()->sync([$roleId]);
             $user->departments()->sync($depIds);
             $user->workRoutes()->sync($routeIds);
 
@@ -221,11 +230,12 @@ class UserController extends Controller
             abort(403, 'คุณไม่มีสิทธิ์แก้ไขบัญชีที่มีระดับสิทธิ์สูงกว่าบัญชีของคุณ');
         }
 
-        $departments = Department::active()->orderBy('dep_name', 'asc')->get();
+        $canAssignRoles = auth()->user()->canAssignUserRoles();
+        $departments = $this->departmentsAssignableByActingUser($user);
         $roles = $this->rolesAssignableByActingUser();
         $routeZones = $this->assignableWorkRouteZones();
 
-        return view('users.edit', compact('user', 'departments', 'roles', 'routeZones'));
+        return view('users.edit', compact('user', 'departments', 'roles', 'routeZones', 'canAssignRoles'));
     }
 
     /**
@@ -240,8 +250,18 @@ class UserController extends Controller
         }
 
         $this->mergeTrimmedUserIdentifiers($request);
+        $this->mergeExistingDepartmentIdsIfMissing($request, $user);
         $depIds = $this->normalizedDepartmentIds($request);
         $requiresWorkRoutes = UserWorkRoutePolicy::departmentIdsRequireRoutes($depIds);
+
+        $canAssignRoles = auth()->user()->canAssignUserRoles();
+        $roleRules = $canAssignRoles
+            ? [
+                'required',
+                'integer',
+                Rule::exists(Role::class, 'id')->where(fn ($q) => $q->where('inactive', 0)),
+            ]
+            : ['nullable', 'integer'];
 
         $request->validate([
             'uname' => ['required', 'string', 'max:50', Rule::unique('tb_user', 'uname')->ignore($user->id)],
@@ -250,11 +270,7 @@ class UserController extends Controller
             'phone' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:255',
             'password' => 'nullable|string|min:8|confirmed',
-            'role_id' => [
-                'required',
-                'integer',
-                Rule::exists(Role::class, 'id')->where(fn ($q) => $q->where('inactive', 0)),
-            ],
+            'role_id' => $roleRules,
             'department_ids' => 'required|array|min:1',
             'department_ids.*' => [
                 'string',
@@ -286,11 +302,14 @@ class UserController extends Controller
             'route_zone_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งสายงานสำหรับพนักงานเก็บขน/ขับรถ',
         ]);
 
-        $role = Role::query()->whereKey((int) $request->role_id)->where('inactive', 0)->first();
-        if (! $role || ! auth()->user()->canAssignWebRole($role)) {
-            return redirect()->back()
-                ->withInput()
-                ->withErrors(['role_id' => 'คุณไม่มีสิทธิ์กำหนดบทบาทนี้']);
+        if ($deptError = $this->validateAssignableDepartments($depIds, $user)) {
+            return redirect()->back()->withInput()->withErrors($deptError);
+        }
+
+        try {
+            $roleId = $this->resolveRoleIdForMutation($request, $user);
+        } catch (ValidationException $e) {
+            return redirect()->back()->withInput()->withErrors($e->errors());
         }
 
         $routeIds = $this->validatedWorkRouteIds($request);
@@ -320,21 +339,28 @@ class UserController extends Controller
 
             $user->update($userData);
 
-            $user->roles()->sync([(int) $request->role_id]);
+            $user->roles()->sync([$roleId]);
             $user->departments()->sync($depIds);
             $user->workRoutes()->sync($routeIds);
 
-            $processor = app(UserAvatarProcessor::class);
-            if ($request->hasFile('avatar')) {
-                $processor->deleteStoredAvatar($user);
-                $path = $processor->storeAndOptimize($request->file('avatar'), (int) $user->id);
-                $user->forceFill(['user_img' => $path])->save();
-            } elseif ($request->boolean('remove_avatar')) {
-                $processor->deleteStoredAvatar($user);
-                $user->forceFill(['user_img' => null])->save();
-            }
-
             DB::commit();
+
+            try {
+                $processor = app(UserAvatarProcessor::class);
+                if ($request->hasFile('avatar')) {
+                    $processor->deleteStoredAvatar($user);
+                    $path = $processor->storeAndOptimize($request->file('avatar'), (int) $user->id);
+                    $user->forceFill(['user_img' => $path])->save();
+                } elseif ($request->boolean('remove_avatar')) {
+                    $processor->deleteStoredAvatar($user);
+                    $user->forceFill(['user_img' => null])->save();
+                }
+            } catch (\RuntimeException $e) {
+                return redirect()
+                    ->route('users.edit', $user)
+                    ->withInput()
+                    ->with('error', $e->getMessage());
+            }
 
             $user->refresh();
             $user->loadMissing(['roles', 'departments']);
@@ -344,14 +370,16 @@ class UserController extends Controller
                 AuditLogRecorder::recordPasswordChange($user);
             }
 
-            return redirect()->route('users.index')
+            return redirect()
+                ->route('users.show', $user)
                 ->with('success', 'อัปเดตข้อมูลผู้ใช้เรียบร้อยแล้ว');
         } catch (\Throwable $e) {
             DB::rollback();
 
             report($e);
 
-            return redirect()->back()
+            return redirect()
+                ->route('users.edit', $user)
                 ->withInput()
                 ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: '.$e->getMessage());
         }
@@ -681,6 +709,27 @@ class UserController extends Controller
     }
 
     /**
+     * กันกรณี POST ไม่ส่ง department_ids (เช่น checkbox ถูก disabled) ให้คงค่าเดิมของผู้ใช้
+     */
+    protected function mergeExistingDepartmentIdsIfMissing(Request $request, User $user): void
+    {
+        $raw = $request->input('department_ids');
+        if (is_array($raw) && count(array_filter($raw, fn ($id) => $id !== null && $id !== '')) > 0) {
+            return;
+        }
+
+        $user->loadMissing('departments');
+        $existing = $user->departments->pluck('dep_id')->map(fn ($id) => (string) $id)->all();
+        if ($existing === [] && $user->user_level) {
+            $existing = [(string) $user->user_level];
+        }
+
+        if ($existing !== []) {
+            $request->merge(['department_ids' => $existing]);
+        }
+    }
+
+    /**
      * บทบาทที่ผู้ใช้ปัจจุบันสามารถมอบให้ผู้อื่นได้
      *
      * @return \Illuminate\Support\Collection<int, Role>
@@ -688,17 +737,116 @@ class UserController extends Controller
     protected function rolesAssignableByActingUser()
     {
         $actor = auth()->user();
-        $roles = Role::where('inactive', 0)->orderBy('name')->get();
-
-        if (! $actor) {
+        if (! $actor || ! $actor->canAssignUserRoles()) {
             return collect();
         }
+
+        $roles = Role::where('inactive', 0)->orderByDesc('hierarchy_level')->orderBy('name')->get();
 
         if ($actor->isAdmin()) {
             return $roles;
         }
 
         return $roles->filter(fn (Role $role) => $actor->canAssignWebRole($role))->values();
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, Department>
+     */
+    protected function departmentsAssignableByActingUser(?User $forUser = null)
+    {
+        $actor = auth()->user();
+        $departments = Department::active()->orderBy('dep_name', 'asc')->get();
+
+        if (! $actor) {
+            return collect();
+        }
+
+        if ($forUser) {
+            $forUser->loadMissing('departments');
+            $departments = $departments
+                ->concat($forUser->departments)
+                ->unique('dep_id')
+                ->sortBy('dep_name')
+                ->values();
+        }
+
+        $existingDeptIds = $forUser
+            ? $forUser->departments->pluck('dep_id')->map(fn ($id) => (string) $id)->all()
+            : [];
+
+        return $departments
+            ->filter(function (Department $department) use ($actor, $existingDeptIds) {
+                if (in_array((string) $department->dep_id, $existingDeptIds, true)) {
+                    return true;
+                }
+
+                return $actor->canSelectDepartmentForUser($department);
+            })
+            ->values();
+    }
+
+    /**
+     * @param  list<string>  $depIds
+     * @return array<string, list<string>>|null
+     */
+    protected function validateAssignableDepartments(array $depIds, ?User $forUser = null): ?array
+    {
+        $actor = auth()->user();
+        if (! $actor) {
+            return ['department_ids' => ['ไม่มีสิทธิ์']];
+        }
+
+        $allowed = $this->departmentsAssignableByActingUser($forUser)->pluck('dep_id')->map(fn ($id) => (string) $id)->all();
+        $invalid = array_values(array_diff($depIds, $allowed));
+        if ($invalid === []) {
+            return null;
+        }
+
+        return ['department_ids' => ['มีแผนก/ตำแหน่งที่คุณไม่มีสิทธิ์เลือก: '.implode(', ', $invalid)]];
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    protected function resolveRoleIdForMutation(Request $request, ?User $existing = null): int
+    {
+        $actor = auth()->user();
+        if (! $actor) {
+            throw ValidationException::withMessages(['role_id' => ['ไม่มีสิทธิ์']]);
+        }
+
+        if ($actor->canAssignUserRoles() && $request->filled('role_id')) {
+            $role = Role::query()->whereKey((int) $request->role_id)->where('inactive', 0)->first();
+            if (! $role || ! $actor->canAssignWebRole($role)) {
+                throw ValidationException::withMessages([
+                    'role_id' => ['คุณไม่มีสิทธิ์กำหนดบทบาทนี้'],
+                ]);
+            }
+
+            return (int) $role->id;
+        }
+
+        if ($existing) {
+            $existing->loadMissing('roles');
+            $currentId = (int) ($existing->roles->first()->id ?? 0);
+            if ($currentId > 0) {
+                return $currentId;
+            }
+        }
+
+        $fallback = Role::query()
+            ->where('inactive', 0)
+            ->where('name', 'ผู้ใช้งาน')
+            ->first();
+
+        if ($fallback && ! $actor->isPrivilegedWebRole($fallback)) {
+            return (int) $fallback->id;
+        }
+
+        throw ValidationException::withMessages([
+            'role_id' => ['คุณไม่มีสิทธิ์กำหนดบทบาท — ติดต่อผู้ดูแลระบบ'],
+        ]);
     }
 
     /**

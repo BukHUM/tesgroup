@@ -93,7 +93,7 @@ class UserAvatarProcessor
             throw new RuntimeException('ไม่สามารถบีบอัดรูปให้เล็กกว่า 1MB ได้ กรุณาใช้รูปที่มีความละเอียดต่ำกว่า');
         }
 
-        Storage::disk('public')->put($relative, $jpeg, ['visibility' => 'public']);
+        Storage::disk('public')->put($relative, $jpeg);
 
         return $relative;
     }

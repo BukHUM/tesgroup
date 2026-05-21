@@ -11,10 +11,12 @@
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">จัดการผู้ใช้</h2>
                 <p class="text-gray-600">จัดการข้อมูลผู้ใช้งานในระบบ</p>
             </div>
-            <a href="{{ route('users.create') }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
-                <i class="fas fa-plus mr-2"></i>
-                เพิ่มผู้ใช้
-            </a>
+            @if(auth()->user()->hasWebPermission('users'))
+                <a href="{{ route('users.create') }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
+                    <i class="fas fa-plus mr-2"></i>
+                    เพิ่มผู้ใช้
+                </a>
+            @endif
         </div>
     </div>
 

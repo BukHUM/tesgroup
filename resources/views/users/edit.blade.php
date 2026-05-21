@@ -52,7 +52,7 @@
 
             <div class="grid grid-cols-1 gap-6 p-5 xl:grid-cols-12 xl:gap-6 xl:p-6">
                 <div class="space-y-6 xl:col-span-8">
-                    @include('users.partials.edit-form-fields', compact('user', 'roles', 'departments', 'routeZones', 'fc', 'fl', 'fh', 'fe', 'fg'))
+                    @include('users.partials.edit-form-fields', compact('user', 'roles', 'departments', 'routeZones', 'canAssignRoles', 'fc', 'fl', 'fh', 'fe', 'fg'))
                 </div>
 
                 <div class="space-y-4 xl:col-span-4">

@@ -242,7 +242,23 @@ class User extends Authenticatable
             return true;
         }
 
+        if ($target->hasPrivilegedWebRole()) {
+            return false;
+        }
+
         return $this->webRoleHierarchyLevel() >= $target->webRoleHierarchyLevel();
+    }
+
+    /**
+     * กำหนดหรือเปลี่ยนบทบาทให้ผู้อื่นในฟอร์มพนักงานได้หรือไม่
+     */
+    public function canAssignUserRoles(): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return $this->hasWebPermission('users_assign_roles');
     }
 
     /**
@@ -250,13 +266,58 @@ class User extends Authenticatable
      */
     public function canAssignWebRole(Role $role): bool
     {
+        if (! $this->canAssignUserRoles()) {
+            return false;
+        }
+
         if ($this->isAdmin()) {
             return true;
+        }
+
+        if ($this->isPrivilegedWebRole($role)) {
+            return false;
         }
 
         $roleLevel = (int) ($role->hierarchy_level ?? 0);
 
         return $this->webRoleHierarchyLevel() >= $roleLevel;
+    }
+
+    /**
+     * บทบาทระดับผู้ดูแลระบบ (มอบได้เฉพาะแอดมิน)
+     */
+    public function isPrivilegedWebRole(Role $role): bool
+    {
+        $adminNames = config('role_hierarchy.admin_role_names', ['Admin', 'System Admin']);
+
+        return in_array($role->name, $adminNames, true);
+    }
+
+    /**
+     * ผู้ใช้เป้าหมายมีบทบาทระดับผู้ดูแลระบบหรือไม่
+     */
+    public function hasPrivilegedWebRole(): bool
+    {
+        return $this->cachedActiveRoles()->contains(
+            fn (Role $role) => $this->isPrivilegedWebRole($role)
+        );
+    }
+
+    /**
+     * เลือกแผนก/ตำแหน่งนี้ในฟอร์มพนักงานได้หรือไม่
+     */
+    public function canSelectDepartmentForUser(Department $department): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $note = (string) ($department->note ?? '');
+        if ($note !== '' && str_contains($note, 'ไม่ให้ผู้ใช้เลือก')) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

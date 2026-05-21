@@ -100,17 +100,35 @@
     <div class="grid grid-cols-1 {{ $fg }} lg:grid-cols-2">
         <div>
             <label for="role_id" class="{{ $fl }}">
-                บทบาท/สิทธิ์ <span class="text-red-500">*</span>
+                บทบาท/สิทธิ์
+                @if($canAssignRoles ?? true)
+                    <span class="text-red-500">*</span>
+                @endif
             </label>
-            <select id="role_id" name="role_id"
-                    class="{{ $fc }} @error('role_id') border-red-500 @enderror" required>
-                <option value="">เลือกบทบาท</option>
-                @foreach($roles as $role)
-                    <option value="{{ $role->id }}" {{ (string) $currentRoleId === (string) $role->id ? 'selected' : '' }}>
-                        {{ $role->name }}@if($role->description) — {{ $role->description }}@endif
-                    </option>
-                @endforeach
-            </select>
+            @if($canAssignRoles ?? true)
+                <select id="role_id" name="role_id"
+                        class="{{ $fc }} @error('role_id') border-red-500 @enderror" required>
+                    <option value="">เลือกบทบาท</option>
+                    @foreach($roles as $role)
+                        <option value="{{ $role->id }}" {{ (string) $currentRoleId === (string) $role->id ? 'selected' : '' }}>
+                            {{ $role->name }}@if($role->description) — {{ $role->description }}@endif
+                        </option>
+                    @endforeach
+                </select>
+            @else
+                @php $lockedRole = $user->roles->first(); @endphp
+                <input type="hidden" name="role_id" value="{{ $currentRoleId }}">
+                <div class="{{ $fc }} bg-gray-50 text-gray-700 cursor-not-allowed flex items-center gap-2">
+                    <i class="fas fa-lock text-gray-400 text-xs"></i>
+                    <span>
+                        {{ $lockedRole?->name ?? '—' }}
+                        @if($lockedRole?->description)
+                            <span class="text-gray-500">— {{ $lockedRole->description }}</span>
+                        @endif
+                    </span>
+                </div>
+                <p class="{{ $fh }}">บัญชีของคุณไม่มีสิทธิ์เปลี่ยนบทบาท — แก้ไขได้เฉพาะข้อมูลอื่น</p>
+            @endif
             @error('role_id')
                 <p class="{{ $fe }}">{{ $message }}</p>
             @enderror
@@ -127,12 +145,20 @@
             <div id="department-list"
                  class="max-h-56 overflow-y-auto rounded-md border border-gray-300 bg-white p-2 shadow-sm @error('department_ids') border-red-500 @enderror @error('department_ids.*') border-red-500 @enderror">
                         @foreach($departments as $department)
-                            <label class="department-item flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm text-gray-800 hover:bg-gray-50"
+                            @php
+                                $deptRestricted = ($department->note ?? '') !== '' && str_contains((string) $department->note, 'ไม่ให้ผู้ใช้เลือก');
+                                $deptReadonly = $deptRestricted && in_array((string) $department->dep_id, $selectedDeptIdSet, true) && ! ($canAssignRoles ?? true);
+                            @endphp
+                            <label class="department-item flex items-start gap-2 rounded-md px-2 py-1.5 text-sm {{ $deptReadonly ? 'cursor-not-allowed opacity-75 bg-gray-50' : 'cursor-pointer text-gray-800 hover:bg-gray-50' }}"
                                    data-search="{{ strtolower($department->dep_id.' '.$department->dep_name.' '.($department->note ?? '')) }}">
                                 <input type="checkbox" name="department_ids[]" value="{{ $department->dep_id }}"
                                        data-work-route-required="{{ in_array((string) $department->dep_id, array_map('strval', config('user_work_routes.required_department_ids', ['101', '501'])), true) ? '1' : '0' }}"
                                class="mt-0.5 rounded border-gray-300 text-primary-600 shadow-sm focus:border-primary-300 focus:ring focus:ring-primary-200 focus:ring-opacity-50"
-                               {{ in_array((string) $department->dep_id, $selectedDeptIdSet, true) ? 'checked' : '' }}>
+                               {{ in_array((string) $department->dep_id, $selectedDeptIdSet, true) ? 'checked' : '' }}
+                               @if($deptReadonly) disabled @endif>
+                                @if($deptReadonly)
+                                    <input type="hidden" name="department_ids[]" value="{{ $department->dep_id }}">
+                                @endif
                         <span>
                             <span class="font-medium text-gray-900">{{ $department->dep_id }}</span>
                             <span class="text-gray-600">— {{ $department->dep_name }}</span>

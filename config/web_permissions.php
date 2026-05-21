@@ -9,6 +9,7 @@ return [
         'dashboard' => ['label' => 'แดชบอร์ด'],
         'transactions' => ['label' => 'บันทึกรายการ'],
         'users' => ['label' => 'พนักงาน'],
+        'users_assign_roles' => ['label' => 'พนักงาน — กำหนด/เปลี่ยนบทบาท (Role)'],
         'roles' => ['label' => 'บทบาท (Role)'],
         'suppliers' => ['label' => 'ตัวแทนจำหน่าย'],
         'hospitals' => ['label' => 'โรงพยาบาล'],
