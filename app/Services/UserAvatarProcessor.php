@@ -10,10 +10,23 @@ use Throwable;
 
 class UserAvatarProcessor
 {
+    /** ไฟล์ JPEG สุดท้ายไม่เกิน 1MB */
     private const MAX_BYTES = 1_048_576;
 
     /**
-     * บันทึกรูปเป็น JPEG ใต้ storage/app/public/user_avatars/{id}/avatar.jpg และบีบให้ไม่เกิน 1MB
+     * ย่อทันทีหลัง decode — กัน memory exhausted บน production (เช่น memory_limit 256M)
+     * รูปจากกล้องมือถือมัก 3000–8000px ถ้าไม่ย่อก่อนจะใช้ RAM หลายร้อย MB
+     */
+    private const MAX_DECODE_SIDE = 1600;
+
+    /** ด้านยาวสูงสุดของ avatar ที่บันทึก (แสดงบน UI ~128px) */
+    private const MAX_OUTPUT_SIDE = 800;
+
+    /** ปฏิเสธรูปที่ใหญ่ผิดปกติก่อน decode (ประมาณ 5000×5000) */
+    private const MAX_INPUT_PIXELS = 25_000_000;
+
+    /**
+     * บันทึกรูปเป็น JPEG ใต้ storage/app/public/user_avatars/{id}/avatar.jpg
      *
      * @throws RuntimeException
      */
@@ -32,76 +45,74 @@ class UserAvatarProcessor
             throw new RuntimeException('อ่านไฟล์รูปไม่สำเร็จ (ไฟล์ว่าง)');
         }
 
+        $info = @getimagesizefromstring($binary);
+        if ($info !== false) {
+            $pixels = ($info[0] ?? 0) * ($info[1] ?? 0);
+            if ($pixels > self::MAX_INPUT_PIXELS) {
+                throw new RuntimeException(
+                    'รูปมีความละเอียดสูงเกินไป ('.$info[0].'×'.$info[1].' px) — กรุณาใช้รูปที่เล็กลงหรือถ่ายใหม่'
+                );
+            }
+        }
+
         $im = @imagecreatefromstring($binary);
+        unset($binary);
         if ($im === false) {
             throw new RuntimeException('ไฟล์รูปไม่รองรับหรือเสียหาย (ตรวจสอบว่า PHP GD รองรับรูปแบบนี้ เช่น JPEG/PNG/WebP)');
         }
 
-        if (! imageistruecolor($im)) {
-            $w = imagesx($im);
-            $h = imagesy($im);
-            $tc = imagecreatetruecolor($w, $h);
-            $white = imagecolorallocate($tc, 255, 255, 255);
-            imagefill($tc, 0, 0, $white);
-            imagecopy($tc, $im, 0, 0, 0, 0, $w, $h);
-            imagedestroy($im);
-            $im = $tc;
-        }
+        try {
+            $im = $this->normalizeForJpeg($im);
+            $im = $this->downscaleInPlace($im, self::MAX_DECODE_SIDE);
 
-        $white = imagecolorallocate($im, 255, 255, 255);
-        imagealphablending($im, true);
-        $w0 = imagesx($im);
-        $h0 = imagesy($im);
-        $flat = imagecreatetruecolor($w0, $h0);
-        imagefill($flat, 0, 0, $white);
-        imagecopy($flat, $im, 0, 0, 0, 0, $w0, $h0);
-        imagedestroy($im);
-        $im = $flat;
+            $relative = "user_avatars/{$userId}/avatar.jpg";
+            $disk = Storage::disk('public');
+            $this->ensurePublicDirectoryWritable("user_avatars/{$userId}");
 
-        $relative = "user_avatars/{$userId}/avatar.jpg";
-        $disk = Storage::disk('public');
-        $this->ensurePublicDirectoryWritable("user_avatars/{$userId}");
+            $maxSide = min(self::MAX_OUTPUT_SIDE, self::MAX_DECODE_SIDE);
+            $quality = 88;
+            $jpeg = null;
 
-        $maxSide = 2048;
-        $quality = 90;
-        $jpeg = null;
+            for ($attempt = 0; $attempt < 32; $attempt++) {
+                $im = $this->downscaleInPlace($im, $maxSide);
 
-        for ($attempt = 0; $attempt < 48; $attempt++) {
-            $work = $this->duplicateImage($im);
-            $scaled = $this->scaleToMaxSide($work, $maxSide);
-            ob_start();
-            $jpegOk = @imagejpeg($scaled, null, $quality);
-            $jpeg = ob_get_clean();
-            imagedestroy($scaled);
+                ob_start();
+                $jpegOk = @imagejpeg($im, null, $quality);
+                $jpeg = ob_get_clean();
 
-            if ($jpegOk && $jpeg !== false && strlen($jpeg) <= self::MAX_BYTES) {
-                break;
+                if ($jpegOk && $jpeg !== false && strlen($jpeg) <= self::MAX_BYTES) {
+                    break;
+                }
+
+                if ($quality > 58) {
+                    $quality -= 6;
+                } elseif ($maxSide > 320) {
+                    $maxSide = (int) max(320, floor($maxSide * 0.82));
+                    $quality = 82;
+                } else {
+                    $quality = max(42, $quality - 5);
+                }
             }
 
-            if ($quality > 55) {
-                $quality -= 5;
-            } elseif ($maxSide > 400) {
-                $maxSide = (int) max(400, floor($maxSide * 0.82));
-                $quality = 85;
-            } else {
-                $quality = max(40, $quality - 4);
+            if ($jpeg === false || strlen($jpeg) > self::MAX_BYTES) {
+                throw new RuntimeException(
+                    'ไม่สามารถบีบอัดรูปให้เล็กกว่า 1MB ได้ — ระบบย่ออัตโนมัติแล้ว กรุณาลองรูปอื่น'
+                );
+            }
+
+            $fullPath = $disk->path($relative);
+            if (@file_put_contents($fullPath, $jpeg) === false) {
+                throw new RuntimeException(
+                    'เขียนไฟล์รูปไม่สำเร็จ — ตรวจสอบสิทธิ์โฟลเดอร์ storage/app/public/user_avatars บนเซิร์ฟเวอร์'
+                );
+            }
+
+            return $relative;
+        } finally {
+            if (isset($im) && $im instanceof \GdImage) {
+                imagedestroy($im);
             }
         }
-
-        imagedestroy($im);
-
-        if ($jpeg === false || strlen($jpeg) > self::MAX_BYTES) {
-            throw new RuntimeException('ไม่สามารถบีบอัดรูปให้เล็กกว่า 1MB ได้ กรุณาใช้รูปที่มีความละเอียดต่ำกว่า');
-        }
-
-        $fullPath = $disk->path($relative);
-        if (@file_put_contents($fullPath, $jpeg) === false) {
-            throw new RuntimeException(
-                'เขียนไฟล์รูปไม่สำเร็จ — ตรวจสอบสิทธิ์โฟลเดอร์ storage/app/public/user_avatars บนเซิร์ฟเวอร์'
-            );
-        }
-
-        return $relative;
     }
 
     /**
@@ -116,11 +127,19 @@ class UserAvatarProcessor
         if (! extension_loaded('gd')) {
             $issues[] = 'PHP extension GD ยังไม่เปิด — เปิด extension=gd ใน php.ini';
         } else {
-            $required = ['imagecreatefromstring', 'imagejpeg', 'imagecopyresampled'];
+            $required = ['imagecreatefromstring', 'imagejpeg', 'imagecopyresampled', 'getimagesizefromstring'];
             foreach ($required as $fn) {
                 if (! function_exists($fn)) {
                     $issues[] = "ฟังก์ชัน PHP {$fn} ไม่พร้อมใช้งาน";
                 }
+            }
+        }
+
+        $memoryLimit = ini_get('memory_limit');
+        if (is_string($memoryLimit) && $memoryLimit !== '' && $memoryLimit !== '-1') {
+            $bytes = self::parseIniBytes($memoryLimit);
+            if ($bytes > 0 && $bytes < 192 * 1024 * 1024) {
+                $issues[] = 'memory_limit ต่ำกว่า 192M ('.$memoryLimit.') — แนะนำ 256M ขึ้นไปสำหรับรูปจากกล้อง';
             }
         }
 
@@ -150,6 +169,22 @@ class UserAvatarProcessor
         }
 
         return $issues;
+    }
+
+    protected static function parseIniBytes(string $value): int
+    {
+        $value = trim($value);
+        if ($value === '-1') {
+            return -1;
+        }
+        $unit = strtolower(substr($value, -1));
+        $num = (int) $value;
+        return match ($unit) {
+            'g' => $num * 1024 * 1024 * 1024,
+            'm' => $num * 1024 * 1024,
+            'k' => $num * 1024,
+            default => (int) $value,
+        };
     }
 
     protected function ensurePublicDirectoryWritable(string $relativeDir): void
@@ -184,40 +219,58 @@ class UserAvatarProcessor
     }
 
     /**
-     * @param  \GdImage  $src
+     * แปลงเป็น truecolor บนพื้นขาว (ครั้งเดียว ไม่สร้างสำเนาเต็มขนาดซ้ำ)
+     *
+     * @param  \GdImage  $im
      * @return \GdImage
      */
-    private function duplicateImage($src)
+    private function normalizeForJpeg($im)
     {
-        $w = imagesx($src);
-        $h = imagesy($src);
-        $dst = imagecreatetruecolor($w, $h);
-        if ($dst === false) {
-            throw new RuntimeException('ไม่สามารถสร้างภาพชั่วคราวได้ (หน่วยความจำเซิร์ฟเวอร์ไม่พอ?)');
+        $w = imagesx($im);
+        $h = imagesy($im);
+        if ($w < 1 || $h < 1) {
+            imagedestroy($im);
+            throw new RuntimeException('รูปมีขนาดไม่ถูกต้อง');
         }
-        $white = imagecolorallocate($dst, 255, 255, 255);
-        imagefill($dst, 0, 0, $white);
-        imagecopy($dst, $src, 0, 0, 0, 0, $w, $h);
 
-        return $dst;
+        if (imageistruecolor($im)) {
+            return $im;
+        }
+
+        $tc = imagecreatetruecolor($w, $h);
+        if ($tc === false) {
+            imagedestroy($im);
+            throw new RuntimeException('ไม่สามารถประมวลผลรูปได้ (หน่วยความจำไม่พอ)');
+        }
+        $white = imagecolorallocate($tc, 255, 255, 255);
+        imagefill($tc, 0, 0, $white);
+        imagecopy($tc, $im, 0, 0, 0, 0, $w, $h);
+        imagedestroy($im);
+
+        return $tc;
     }
 
     /**
+     * ย่อด้านยาวให้ไม่เกิน $maxSide — คืน resource เดิมถ้าเล็กพอแล้ว
+     *
      * @param  \GdImage  $src
      * @return \GdImage
      */
-    private function scaleToMaxSide($src, int $maxSide)
+    private function downscaleInPlace($src, int $maxSide)
     {
         $w = imagesx($src);
         $h = imagesy($src);
         if ($w <= $maxSide && $h <= $maxSide) {
             return $src;
         }
-        $r = min($maxSide / $w, $maxSide / $h);
-        $nw = max(1, (int) round($w * $r));
-        $nh = max(1, (int) round($h * $r));
 
-        $out = @imagescale($src, $nw, $nh);
+        $ratio = min($maxSide / $w, $maxSide / $h);
+        $nw = max(1, (int) round($w * $ratio));
+        $nh = max(1, (int) round($h * $ratio));
+
+        $out = defined('IMG_BILINEAR_FIXED')
+            ? @imagescale($src, $nw, $nh, IMG_BILINEAR_FIXED)
+            : @imagescale($src, $nw, $nh);
         if ($out !== false) {
             imagedestroy($src);
 
@@ -227,14 +280,14 @@ class UserAvatarProcessor
         $out = imagecreatetruecolor($nw, $nh);
         if ($out === false) {
             imagedestroy($src);
-            throw new RuntimeException('ไม่สามารถย่อขนาดรูปได้');
+            throw new RuntimeException('ไม่สามารถย่อขนาดรูปได้ (หน่วยความจำไม่พอ)');
         }
         $white = imagecolorallocate($out, 255, 255, 255);
         imagefill($out, 0, 0, $white);
         if (! @imagecopyresampled($out, $src, 0, 0, 0, 0, $nw, $nh, $w, $h)) {
             imagedestroy($out);
             imagedestroy($src);
-            throw new RuntimeException('ไม่สามารถย่อขนาดรูปได้ (imagecopyresampled ล้มเหลว)');
+            throw new RuntimeException('ไม่สามารถย่อขนาดรูปได้');
         }
         imagedestroy($src);
 
