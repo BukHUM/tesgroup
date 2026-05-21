@@ -179,7 +179,7 @@
 </div>
 
 <style>
-    .tx-create-page { max-width: 1280px; margin-inline: auto; }
+    .tx-create-page { width: 100%; }
 
     .tx-section {
         position: relative;
@@ -190,13 +190,6 @@
         overflow: hidden;
         transition: box-shadow 0.2s ease, transform 0.2s ease;
     }
-    .tx-section::before {
-        content: '';
-        position: absolute;
-        left: 0; top: 0; bottom: 0;
-        width: 4px;
-        background: var(--tx-stripe, #42a5f5);
-    }
     .tx-section:hover {
         box-shadow: 0 2px 4px rgb(15 23 42 / 0.04), 0 8px 24px rgb(66 165 245 / 0.10);
     }
@@ -204,7 +197,7 @@
         display: flex;
         align-items: flex-start;
         gap: 0.875rem;
-        padding: 1rem 1.25rem 0.5rem 1.5rem;
+        padding: 1rem 1.25rem 0.5rem 1.25rem;
     }
     .tx-section__chip {
         display: inline-flex;
@@ -230,7 +223,7 @@
         line-height: 1.4;
     }
     .tx-section__body {
-        padding: 0.5rem 1.25rem 1.25rem 1.5rem;
+        padding: 0.5rem 1.25rem 1.25rem 1.25rem;
     }
 
     /* Sticky right column on large screens */
