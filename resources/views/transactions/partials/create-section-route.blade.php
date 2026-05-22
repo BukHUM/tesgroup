@@ -5,17 +5,12 @@
         : null;
 @endphp
 
-<p class="{{ $fh }} mb-5">เลือกสายงานก่อน จึงจะค้นหาโรงพยาบาลในสายนั้นได้</p>
-
-<div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-    <div class="min-w-0">
-        <div class="{{ $flSlot }}">
-            <label for="route_search" class="{{ $flInSlot }}">สายงาน <span class="text-red-500">*</span></label>
-        </div>
+<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+    <x-transaction-form-field label="สายงาน" icon="fa-road" :required="true" for="route_search">
         <div class="relative">
             <input type="text" id="route_search" name="route_search" autocomplete="off"
                    value="{{ $initialRouteRow['label'] ?? '' }}"
-                   placeholder="พิมพ์ค้นหาสายงาน หรือคลิกเพื่อเลือกรายการทั้งหมด..."
+                   placeholder="พิมพ์ค้นหาหรือคลิกเลือกสายงาน..."
                    class="{{ $fc }} pr-9 @error('route_parent_zone_id') border-red-500 @enderror">
             <input type="hidden" id="route_parent_zone_id" name="route_parent_zone_id"
                    value="{{ $initialRouteId }}"
@@ -39,13 +34,10 @@
         @error('route_parent_zone_id')
             <p class="{{ $fe }}">{{ $message }}</p>
         @enderror
-    </div>
+    </x-transaction-form-field>
 
-    <div class="min-w-0">
-        <div class="{{ $flSlot }} gap-0.5">
-            <label for="route_region_display" class="{{ $flInSlot }}">ภูมิภาค</label>
-            <p class="{{ $fh }}">แสดงอัตโนมัติจากสายงาน</p>
-        </div>
-        <div id="route_region_display" class="{{ $fc }} flex items-center border-gray-200 bg-gray-50 font-medium text-gray-800">—</div>
-    </div>
+    <x-transaction-form-field label="ภูมิภาค" icon="fa-globe-asia">
+        <div id="route_region_display" class="{{ $fc }} flex min-h-[2.5rem] items-center border-gray-200 bg-gray-50 font-medium text-gray-800">—</div>
+        <p class="{{ $fh }}">แสดงอัตโนมัติจากสายงานที่เลือก</p>
+    </x-transaction-form-field>
 </div>

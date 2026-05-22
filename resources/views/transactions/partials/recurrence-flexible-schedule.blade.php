@@ -7,7 +7,7 @@
     $scheduleForForm = HospitalCollectionSchedule::forForm($scheduleFromOld);
 @endphp
 
-<div id="tx-recurrence-schedule-builder" class="mt-4 rounded-lg border border-violet-200 bg-violet-50/40 p-4 sm:p-5">
+<div id="tx-recurrence-schedule-builder" class="rounded-lg border border-violet-100 bg-white p-4 sm:p-5">
     <p class="mb-3 text-sm font-medium text-violet-950">
         <i class="fas fa-calendar-week mr-1"></i>กำหนดวันและเวลาเข้าเก็บขน (24 ชม.)
     </p>
