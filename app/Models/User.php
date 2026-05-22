@@ -427,7 +427,6 @@ class User extends Authenticatable
             'printers' => fn () => route('printers.index'),
             'scales' => fn () => route('scales.index'),
             'inverters' => fn () => route('inverters.index'),
-            'help' => fn () => route('help.index'),
             'settings' => fn () => route('settings.index'),
             'system_health' => fn () => route('system-health.index'),
             'feedback' => fn () => route('feedback.mine'),

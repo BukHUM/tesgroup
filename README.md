@@ -90,10 +90,11 @@
    ```
    *อย่าลืมเข้าไปแก้ไขการเชื่อมต่อฐานข้อมูล (`DB_*`) และกำหนด `APP_URL` ในไฟล์ `.env`*
 
-4. **สร้างฐานข้อมูลและข้อมูลทดสอบ:**
+4. **สร้างฐานข้อมูลและข้อมูลทดสอบ (เฉพาะเครื่อง dev — ห้ามใช้บน production):**
    ```bash
    php artisan migrate:fresh --seed
    ```
+   บน production หลัง `git pull` ใช้ `migrate:check-pending` แล้ว `migrate --force` — ดู [docs/PRODUCTION_MIGRATE.md](docs/PRODUCTION_MIGRATE.md)
 
 5. **คอมไพล์ Assets:**
    ```bash
@@ -133,6 +134,7 @@ cd /www/wwwroot/staging.wtms.thaien.co.th   # เปลี่ยนเป็น 
 /www/server/php/84/bin/php artisan cache:clear
 /www/server/php/84/bin/php artisan config:clear
 /www/server/php/84/bin/php artisan optimize:clear
+/www/server/php/84/bin/php artisan migrate:check-pending
 /www/server/php/84/bin/php artisan migrate --force
 /www/server/php/84/bin/php artisan storage:link
 ```

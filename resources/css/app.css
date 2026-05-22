@@ -74,6 +74,7 @@
     --brand-gray: #757575;
     --brand-gray-divider: #bdbdbd;
     --tes-header-h: 4rem;
+    --tes-footer-h: 3.75rem;
     --tes-sidebar-w: 16rem;
     --tes-font-scale: 1;
     --tes-shadow-brand: 0 6px 20px rgb(66 165 245 / 0.14);
@@ -668,10 +669,16 @@ html.dark .tes-notification-badge {
 }
 
 @media (min-width: 768px) {
+    .tes-header__brand {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: 36rem;
+    }
+
     .tes-header-search-wrap {
         display: flex;
-        flex: 1 1 32rem;
-        width: 32rem;
+        flex: 1 1 auto;
+        width: 100%;
         max-width: 32rem;
         min-width: 12rem;
     }
@@ -755,11 +762,7 @@ html.dark .tes-notification-badge {
     width: 100%;
     text-decoration: none;
     color: inherit;
-    transition: opacity 0.15s ease;
-}
-
-.tes-sidebar__brand-link:hover {
-    opacity: 0.92;
+    background: transparent;
 }
 
 .tes-sidebar__brand-logo-img {
@@ -769,95 +772,47 @@ html.dark .tes-notification-badge {
     max-height: 2.25rem;
     height: auto;
     margin: 0 auto;
-    border-radius: 0.375rem;
+    border-radius: 0;
     object-fit: contain;
-    background: #fff;
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+    background: transparent;
+    /* โลโก้ขาวบน sidebar — ตัดพื้นดำของ PNG ด้วย screen (ไม่ใช้ multiply เพื่อไม่ให้กลืนเป็นสีน้ำเงิน) */
+    mix-blend-mode: screen;
+    filter: grayscale(1) brightness(1.65) contrast(1.05);
+    opacity: 0.9;
+    transition: filter 0.15s ease, opacity 0.15s ease;
+}
+
+.tes-sidebar__brand-link:hover .tes-sidebar__brand-logo-img {
+    filter: grayscale(1) brightness(2.05) contrast(1.02);
+    opacity: 1;
 }
 
 .tes-header__brand-link {
     display: flex;
     align-items: center;
-    flex: 1;
+    flex: 0 1 auto;
     min-width: 0;
     text-decoration: none;
     color: inherit;
 }
 
+/* โลโก้ header — mobile เท่านั้น (desktop ใช้ช่องค้นหาแทน) */
+.tes-header__brand-link--mobile {
+    display: flex;
+}
+
 @media (min-width: 768px) {
-    .tes-header__brand-link {
-        display: block;
+    .tes-header__brand-link--mobile {
+        display: none !important;
     }
 }
 
-.tes-header__brand-logo--mobile {
+.tes-header__brand-logo {
     display: block;
     height: 2rem;
     width: auto;
     max-width: 5.5rem;
     object-fit: contain;
-}
-
-.tes-header__app-name {
-    display: none;
-    min-width: 0;
-}
-
-@media (min-width: 768px) {
-    .tes-header__brand-logo--mobile {
-        display: none;
-    }
-
-    .tes-header__app-name {
-        display: block;
-    }
-}
-
-.tes-header__app-title {
-    display: block;
-    font-family: 'Google Sans', 'Prompt', ui-sans-serif, system-ui, sans-serif;
-    font-size: calc(0.9375rem * var(--tes-font-scale, 1));
-    font-weight: 600;
-    line-height: 1.35;
-    color: #212121;
-}
-
-.tes-header__app-sub {
-    display: block;
-    margin-top: 0.1875rem;
-    font-size: calc(0.875rem * var(--tes-font-scale, 1));
-    font-weight: 400;
-    line-height: 1.4;
-    color: #616161;
-}
-
-@media (min-width: 1024px) {
-    .tes-header__app-title {
-        font-size: calc(1rem * var(--tes-font-scale, 1));
-    }
-
-    .tes-header__app-sub {
-        font-size: calc(0.9375rem * var(--tes-font-scale, 1));
-    }
-}
-
-.tes-sidebar__footer-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: 0.5rem;
-    background: rgb(255 255 255 / 0.1);
-    color: var(--brand-blue-light);
-}
-
-.tes-sidebar__footer-line {
-    color: var(--tes-nav-text-muted);
-}
-
-.tes-sidebar__footer-muted {
-    color: var(--tes-nav-label);
 }
 
 .tes-main-content {
@@ -1524,30 +1479,41 @@ html.dark .sidebar-text {
 }
 
 html.dark #sidebar .border-gray-200,
-html.dark #sidebar .border-t,
-html.dark .tes-sidebar__footer {
+html.dark #sidebar .border-t {
     border-color: var(--dm-border) !important;
 }
 
-html.dark .tes-sidebar__footer {
-    background-color: var(--tes-nav-bg-brand) !important;
+html.dark .tes-app-footer {
+    background-color: var(--dm-surface, #1e1e1e) !important;
+    border-top-color: var(--brand-blue, #42a5f5) !important;
 }
 
-html.dark .tes-sidebar__footer-line {
-    color: var(--dm-text-muted) !important;
-}
-
-html.dark .tes-sidebar__footer-muted {
-    color: var(--dm-text-subtle) !important;
-}
-
-html.dark .tes-header__app-title {
+html.dark .tes-app-footer__title {
     color: var(--dm-text) !important;
 }
 
-html.dark .tes-header__app-sub {
+html.dark .tes-app-footer__sub {
     color: var(--dm-text-muted) !important;
 }
+
+html.dark .tes-app-footer__line {
+    color: var(--dm-text-muted) !important;
+}
+
+html.dark .tes-app-footer__muted,
+html.dark .tes-app-footer__sep {
+    color: var(--dm-text-subtle) !important;
+}
+
+html.dark .tes-app-footer__meta {
+    border-top-color: var(--dm-border) !important;
+}
+
+html.dark .tes-app-footer__icon {
+    background: rgb(66 165 245 / 0.15) !important;
+    color: #64b5f6 !important;
+}
+
 
 
 /* --- Header & dropdowns --- */

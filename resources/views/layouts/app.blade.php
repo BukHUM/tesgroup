@@ -45,18 +45,6 @@
             </div>
 
             @include('layouts.partials.sidebar-nav')
-
-            <div class="tes-sidebar__footer">
-                <div class="flex items-center space-x-3">
-                    <div class="tes-sidebar__footer-icon flex-shrink-0">
-                        <i class="fas fa-info-circle" aria-hidden="true"></i>
-                    </div>
-                    <div class="sidebar-text min-w-0">
-                        <p class="text-xs tes-sidebar__footer-line">เวอร์ชัน 1.0.0</p>
-                        <p class="text-xs tes-sidebar__footer-muted">© {{ now()->year }} TES Group</p>
-                    </div>
-                </div>
-            </div>
         </div>
     </aside>
 
@@ -69,32 +57,19 @@
                 <button id="sidebarToggle" type="button" class="tes-header-btn md:hidden" aria-label="เปิด/ปิดเมนู">
                     <i class="fas fa-bars"></i>
                 </button>
+                {{-- โลโก้ — mobile เท่านั้น --}}
                 <a href="{{ route('dashboard') }}"
-                   class="tes-header__brand-link hover:opacity-90 transition-opacity min-w-0"
+                   class="tes-header__brand-link tes-header__brand-link--mobile hover:opacity-90 transition-opacity min-w-0"
                    title="Waste Transportation Management System (WTMS)">
                     <img src="{{ asset('logo-removebg-preview.png') }}"
                          alt="TES Group"
-                         class="tes-header__brand-logo tes-header__brand-logo--mobile"
+                         class="tes-header__brand-logo"
                          width="80"
                          height="32"
                          decoding="async">
-                    <span class="tes-header__app-name">
-                        <span class="tes-header__app-title">Waste Transportation Management System (WTMS)</span>
-                        <span class="tes-header__app-sub">ระบบจัดการการขนส่งขยะติดเชื้อและขยะอันตราย</span>
-                    </span>
                 </a>
-            </div>
 
-            <div class="tes-header__actions">
-                <button type="button"
-                        id="mobileSearchToggle"
-                        class="tes-header-btn md:hidden"
-                        aria-label="ค้นหา"
-                        aria-expanded="false"
-                        aria-controls="mobileSearchModal">
-                    <i class="fas fa-search text-lg" aria-hidden="true"></i>
-                </button>
-
+                {{-- ช่องค้นหา — desktop เท่านั้น (แทนตำแหน่งโลโก้) --}}
                 <div class="tes-header-search-wrap">
                     <i class="fas fa-search" aria-hidden="true"></i>
                     <input type="text" id="globalSearchInput" placeholder="ค้นหา..."
@@ -117,6 +92,17 @@
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <div class="tes-header__actions">
+                <button type="button"
+                        id="mobileSearchToggle"
+                        class="tes-header-btn md:hidden"
+                        aria-label="ค้นหา"
+                        aria-expanded="false"
+                        aria-controls="mobileSearchModal">
+                    <i class="fas fa-search text-lg" aria-hidden="true"></i>
+                </button>
 
                 <div class="tes-header__tools">
                     <div class="tes-font-size-control" role="group" aria-label="ปรับขนาดตัวอักษร">
@@ -272,6 +258,8 @@
     <main id="mainContent" class="tes-main-content main-content-transition min-h-screen">
         @yield('content')
     </main>
+
+    @include('layouts.partials.app-footer')
 
     <!-- JavaScript -->
     <script>

@@ -207,12 +207,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/reports/export', [ReportController::class, 'exportReport'])->name('reports.export');
     });
 
-    Route::middleware(['web.permission:help'])->group(function () {
-        Route::get('/help', function () {
-            return view('help.index');
-        })->name('help.index');
-    });
-
     Route::prefix('feedback')->name('feedback.')->group(function () {
         Route::middleware(['web.permission:feedback_tickets'])->group(function () {
             Route::get('/admin', [FeedbackController::class, 'adminIndex'])->name('admin.index');

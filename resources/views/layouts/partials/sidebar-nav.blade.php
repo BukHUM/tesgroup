@@ -22,7 +22,7 @@
     $canQrMenu = $navUser->hasWebPermission('qr_codes') || $navUser->hasWebPermission('cars')
         || $navUser->hasWebPermission('tanks') || $navUser->hasWebPermission('printers')
         || $navUser->hasWebPermission('scales') || $navUser->hasWebPermission('inverters');
-    $showReportsSection = $navUser->hasWebPermission('reports') || $navUser->hasWebPermission('help');
+    $showReportsSection = $navUser->hasWebPermission('reports');
     $showSystemSection = $navUser->hasWebPermission('settings')
         || $navUser->hasWebPermission('system_health')
         || $navUser->hasWebPermission('feedback')
@@ -257,7 +257,7 @@
         @endif
 
         @if($showReportsSection)
-        <p class="tes-nav-section-label">รายงาน &amp; ช่วยเหลือ</p>
+        <p class="tes-nav-section-label">รายงาน</p>
         @endif
 
         @if($navUser->hasWebPermission('reports'))
@@ -266,15 +266,6 @@
            data-tooltip="รายงาน">
             <i class="fas fa-chart-bar {{ request()->routeIs('reports.*') ? '' : 'text-emerald-500' }}"></i>
             <span class="sidebar-text">รายงาน</span>
-        </a>
-        @endif
-
-        @if($navUser->hasWebPermission('help'))
-        <a href="{{ route('help.index') }}"
-           class="tes-nav-link {{ request()->routeIs('help.*') ? 'tes-nav-link--active' : '' }}"
-           data-tooltip="ช่วยเหลือ">
-            <i class="fas fa-question-circle {{ request()->routeIs('help.*') ? '' : 'text-blue-500' }}"></i>
-            <span class="sidebar-text">ช่วยเหลือ</span>
         </a>
         @endif
 
