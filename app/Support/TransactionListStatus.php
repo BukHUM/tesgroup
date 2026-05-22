@@ -6,11 +6,130 @@ use Carbon\Carbon;
 
 /**
  * Display / filter status for transaction list rows.
+ *
+ * time_in / time_out = เวลาเข้า–ออกตามแผน (บันทึกจากเว็บตอนสร้างรายการ)
+ * checked_in_at = เวลาเช็คอินจริง (ถึงหน้างาน) — มือถือหรือทดสอบเว็บ
+ * departure_started_at = กำลังเดินทาง (มือถือ)
+ * completed_at = เสร็จสิ้นจริง (เช็คเอาท์) — ดู docs/MOBILE_COLLECTION_STATUS.md
  */
 final class TransactionListStatus
 {
+    public static function isDeparting(object $row): bool
+    {
+        return ! empty($row->departure_started_at)
+            && ! self::hasCheckedIn($row)
+            && ! self::hasCompleted($row);
+    }
+
+    public static function hasNearArrivalNotified(object $row): bool
+    {
+        return ! empty($row->line_near_arrival_sent_at);
+    }
+
     /**
-     * @param  object{inactive?: int, doc_date?: mixed, time_in?: mixed, time_out?: mixed, recurrence_series_id?: ?string}  $row
+     * สถานะปฏิบัติการสำหรับมือถือ (4 ขั้น) — ดู docs/MOBILE_COLLECTION_STATUS.md
+     *
+     * @return array{key: string, label: string, detail: ?string}
+     */
+    public static function resolveOperationalPhase(object $row): array
+    {
+        if ((int) ($row->inactive ?? 0) === 1) {
+            return ['key' => 'cancelled', 'label' => 'ถูกยกเลิก', 'detail' => null];
+        }
+
+        if (self::hasCompleted($row)) {
+            return ['key' => 'checked_out', 'label' => 'เสร็จสิ้น (เช็คเอาท์)', 'detail' => null];
+        }
+
+        if (self::hasCheckedIn($row)) {
+            return ['key' => 'arrived', 'label' => 'ถึงแล้ว (กำลังทำงาน)', 'detail' => null];
+        }
+
+        if (self::isDeparting($row)) {
+            $detail = self::hasNearArrivalNotified($row) ? 'แจ้งใกล้ถึงทาง LINE แล้ว' : null;
+
+            return [
+                'key' => self::hasNearArrivalNotified($row) ? 'near_arrival' : 'departing',
+                'label' => self::hasNearArrivalNotified($row) ? 'ใกล้ถึง' : 'กำลังเดินทาง',
+                'detail' => $detail,
+            ];
+        }
+
+        return ['key' => 'pending', 'label' => 'รอเริ่มเดินทาง', 'detail' => null];
+    }
+
+    public static function hasCheckedIn(object $row): bool
+    {
+        return ! empty($row->checked_in_at);
+    }
+
+    public static function hasCompleted(object $row): bool
+    {
+        return ! empty($row->completed_at);
+    }
+
+    /**
+     * ขั้นที่ 1 — กำลังเดินทาง (เว็บทดสอบ / มือถือ)
+     */
+    public static function canStartDeparture(object $row, bool $isArchived = false): bool
+    {
+        if ($isArchived || (int) ($row->inactive ?? 0) === 1) {
+            return false;
+        }
+        if (self::hasCompleted($row) || self::hasCheckedIn($row) || ! empty($row->departure_started_at)) {
+            return false;
+        }
+        $docDate = $row->doc_date ? Carbon::parse($row->doc_date)->startOfDay() : null;
+
+        return $docDate && $docDate->lte(now()->startOfDay());
+    }
+
+    /**
+     * ขั้นที่ 2 — เช็คอิน (หลังเริ่มเดินทางแล้ว)
+     */
+    public static function canCheckIn(object $row, bool $isArchived = false): bool
+    {
+        if ($isArchived || (int) ($row->inactive ?? 0) === 1) {
+            return false;
+        }
+        if (self::hasCheckedIn($row) || self::hasCompleted($row)) {
+            return false;
+        }
+        if (empty($row->departure_started_at)) {
+            return false;
+        }
+        $docDate = $row->doc_date ? Carbon::parse($row->doc_date)->startOfDay() : null;
+
+        return $docDate && $docDate->lte(now()->startOfDay());
+    }
+
+    /**
+     * ขั้นที่ 3 — เช็คเอาท์ / เสร็จสิ้น
+     */
+    public static function canCheckOut(object $row, bool $isArchived = false): bool
+    {
+        return self::canMarkComplete($row, $isArchived);
+    }
+
+    /**
+     * ทดสอบจากเว็บ: บันทึกเสร็จสิ้น (แทนเซ็นรับที่โรงกำจัดจากแอป)
+     *
+     * @deprecated ใช้ canCheckOut
+     */
+    public static function canMarkComplete(object $row, bool $isArchived = false): bool
+    {
+        if ($isArchived || (int) ($row->inactive ?? 0) === 1) {
+            return false;
+        }
+        if (self::hasCompleted($row) || ! self::hasCheckedIn($row)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  object{inactive?: int, doc_date?: mixed, time_in?: mixed, time_out?: mixed, checked_in_at?: mixed, completed_at?: mixed, recurrence_series_id?: ?string}  $row
      * @return array{key: string, label: string, badge_class: string}
      */
     public static function resolve(object $row): array
@@ -34,7 +153,7 @@ final class TransactionListStatus
             ];
         }
 
-        if (! empty($row->time_out)) {
+        if (self::hasCompleted($row)) {
             return [
                 'key' => 'completed',
                 'label' => 'เสร็จสิ้น',
@@ -42,7 +161,15 @@ final class TransactionListStatus
             ];
         }
 
-        if (! empty($row->time_in)) {
+        if ($docDate && $docDate->lt($today)) {
+            return [
+                'key' => 'overdue',
+                'label' => 'เกินกำหนด',
+                'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800',
+            ];
+        }
+
+        if (self::hasCheckedIn($row)) {
             return [
                 'key' => 'in_progress',
                 'label' => 'กำลังดำเนินการ',
@@ -50,11 +177,15 @@ final class TransactionListStatus
             ];
         }
 
-        if ($docDate && $docDate->lt($today)) {
+        if (self::isDeparting($row)) {
+            $phase = self::resolveOperationalPhase($row);
+
             return [
-                'key' => 'overdue',
-                'label' => 'เลยกำหนด',
-                'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800',
+                'key' => $phase['key'],
+                'label' => $phase['label'],
+                'badge_class' => $phase['key'] === 'near_arrival'
+                    ? 'px-2 py-1 text-xs font-semibold rounded-full bg-violet-100 text-violet-800'
+                    : 'px-2 py-1 text-xs font-semibold rounded-full bg-sky-100 text-sky-800',
             ];
         }
 

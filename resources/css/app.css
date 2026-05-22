@@ -560,12 +560,6 @@ html {
 }
 
 @media (max-width: 767px) {
-    .tes-header-search {
-        max-width: none;
-        padding: 0.4375rem 0.625rem 0.4375rem 2.125rem;
-        font-size: 0.8125rem;
-    }
-
     .tes-header__brand {
         flex: 0 1 auto;
         min-width: 0;
@@ -576,9 +570,14 @@ html {
     }
 
     .tes-header__actions {
-        flex: 1 1 auto;
+        flex: 0 0 auto;
         min-width: 0;
     }
+}
+
+#mobileSearchModal .tes-header-search {
+    max-width: none;
+    padding: 0.5rem 0.75rem 0.5rem 2.5rem;
 }
 
 .tes-header-btn {
@@ -650,7 +649,7 @@ html.dark .tes-notification-badge {
 
 .tes-header-search-wrap {
     position: relative;
-    display: flex;
+    display: none;
     flex: 1 1 auto;
     min-width: 0;
     max-width: none;
@@ -659,10 +658,21 @@ html.dark .tes-notification-badge {
 
 @media (min-width: 768px) {
     .tes-header-search-wrap {
+        display: flex;
         flex: 1 1 32rem;
         width: 32rem;
         max-width: 32rem;
         min-width: 12rem;
+    }
+}
+
+#mobileSearchToggle {
+    display: inline-flex;
+}
+
+@media (min-width: 768px) {
+    #mobileSearchToggle {
+        display: none;
     }
 }
 
@@ -868,6 +878,20 @@ html.dark .tes-notification-badge {
 .tes-card.tes-card-static:hover {
     transform: none;
     box-shadow: var(--tes-shadow-card);
+}
+
+/* Transaction create/edit — searchable dropdowns must escape section cards */
+.tes-form-section {
+    overflow: visible;
+}
+
+.tes-form-section.tes-dropdown-section-active {
+    z-index: 50;
+}
+
+[id$="_dropdown"][data-tes-portaled="1"] {
+    position: fixed !important;
+    z-index: 10050 !important;
 }
 
 /* Hospital index — clickable stat cards (unified white cards + accent) */

@@ -22,6 +22,7 @@
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
         <form action="{{ route('users.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
+            @include('partials.form-return-to', ['fallback' => route('users.index', session('users.index.last_query', []))])
             
             <!-- Basic Information -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -77,9 +78,11 @@
                         <i class="fas fa-phone mr-2 text-orange-600"></i>
                         เบอร์โทรศัพท์
                     </label>
-                    <input type="text" id="phone" name="phone" value="{{ old('phone') }}" 
+                    <input type="tel" id="phone" name="phone" value="{{ old('phone') }}"
+                           data-phone-format
+                           inputmode="numeric" autocomplete="tel" maxlength="12"
                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('phone') border-red-500 @enderror"
-                           placeholder="กรอกเบอร์โทรศัพท์">
+                           placeholder="08x-xxx-xxxx">
                     @error('phone')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
@@ -259,6 +262,7 @@
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('partials.bind-phone-input-script')
 <script>
     // Password strength indicator
     document.getElementById('password').addEventListener('input', function() {

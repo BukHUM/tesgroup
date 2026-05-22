@@ -27,52 +27,83 @@
         </div>
     </div>
 
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <!-- Stats Cards — แถวเดียวบนจอใหญ่ (เลื่อนแนวนอนบนจอเล็ก) -->
+    <div class="tes-stats-cards-scroll mb-8 -mx-1 px-1 py-2">
         @php
             $stats = $indexStats['cards'] ?? [];
             $statsTotalForPct = $indexStats['total_for_percent'] ?? 0;
         @endphp
-        
+        <div class="flex gap-3 min-w-max 2xl:min-w-0 2xl:grid 2xl:grid-cols-6 2xl:gap-3">
         @foreach($stats as $stat)
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-all duration-200 group cursor-pointer stats-card {{ request('status') == $stat['filter_value'] ? 'ring-2 ring-blue-500 ring-opacity-50' : '' }}" 
+        @php
+            $isStatsCardActive = request('status') == $stat['filter_value'];
+            $statsCardActiveTone = match ($stat['color'] ?? '') {
+                'primary' => 'border-primary-500 bg-primary-50/70 shadow-[0_4px_14px_-2px_rgb(66_165_245/0.35)]',
+                'purple' => 'border-purple-500 bg-purple-50/70 shadow-[0_4px_14px_-2px_rgb(168_85_247/0.3)]',
+                'warning' => 'border-amber-500 bg-amber-50/70 shadow-[0_4px_14px_-2px_rgb(245_158_11/0.3)]',
+                'orange' => 'border-orange-500 bg-orange-50/70 shadow-[0_4px_14px_-2px_rgb(249_115_22/0.35)]',
+                'info' => 'border-blue-500 bg-blue-50/70 shadow-[0_4px_14px_-2px_rgb(59_130_246/0.3)]',
+                'success' => 'border-emerald-500 bg-emerald-50/70 shadow-[0_4px_14px_-2px_rgb(16_185_129/0.3)]',
+                default => 'border-gray-500 bg-gray-50/70 shadow-md',
+            };
+            $statsCardHoverBorder = match ($stat['color'] ?? '') {
+                'primary' => 'hover:border-primary-300',
+                'purple' => 'hover:border-purple-300',
+                'warning' => 'hover:border-amber-300',
+                'orange' => 'hover:border-orange-300',
+                'info' => 'hover:border-blue-300',
+                'success' => 'hover:border-emerald-300',
+                default => 'hover:border-gray-300',
+            };
+        @endphp
+        <div class="stats-card flex-shrink-0 w-[11.5rem] 2xl:w-auto overflow-hidden bg-white p-4 rounded-lg shadow-sm border-2 transition-all duration-200 group cursor-pointer {{ $isStatsCardActive ? $statsCardActiveTone.' is-active' : 'border-gray-200 '.$statsCardHoverBorder.' hover:shadow-md' }}"
              title="{{ $stat['description'] ?? '' }}"
              onclick="filterByStatus('{{ $stat['filter_value'] ?? '' }}')"
-             data-filter="{{ $stat['filter_value'] ?? '' }}">
-            <div class="flex items-center justify-between mb-3">
-                <div>
-                    <p class="text-sm font-medium text-gray-600 group-hover:text-{{ $stat['color'] }}-600 transition-colors">{{ $stat['title'] }}</p>
-                    <p class="text-2xl font-bold text-gray-900 group-hover:text-{{ $stat['color'] }}-700 transition-colors">{{ $stat['value'] }}</p>
-                    <p class="text-xs text-gray-500 mt-1">{{ $stat['subtitle'] }}</p>
+             data-filter="{{ $stat['filter_value'] ?? '' }}"
+             data-stat-color="{{ $stat['color'] ?? '' }}">
+            <div class="flex items-start justify-between gap-2 mb-2">
+                <div class="min-w-0">
+                    <p class="text-xs font-medium text-gray-600 group-hover:text-{{ $stat['color'] }}-600 transition-colors leading-tight">{{ $stat['title'] }}</p>
+                    <p class="text-xl font-bold text-gray-900 group-hover:text-{{ $stat['color'] }}-700 transition-colors mt-0.5">{{ $stat['value'] }}</p>
+                    <p class="text-[10px] text-gray-500">{{ $stat['subtitle'] }}</p>
                 </div>
-                <div class="w-12 h-12 bg-{{ $stat['color'] }}-100 rounded-lg flex items-center justify-center group-hover:bg-{{ $stat['color'] }}-200 transition-colors">
-                    <i class="{{ $stat['icon'] }} text-{{ $stat['color'] }}-600 text-xl group-hover:scale-110 transition-transform"></i>
+                <div class="w-9 h-9 shrink-0 bg-{{ $stat['color'] }}-100 rounded-lg flex items-center justify-center group-hover:bg-{{ $stat['color'] }}-200 transition-colors">
+                    <i class="{{ $stat['icon'] }} text-{{ $stat['color'] }}-600 text-sm"></i>
                 </div>
             </div>
             @if(isset($stat['description']))
-            <div class="pt-3 border-t border-gray-100 group-hover:border-{{ $stat['color'] }}-200 transition-colors">
-                <p class="text-xs text-gray-500 leading-relaxed group-hover:text-gray-600 transition-colors mb-2">
-                    <i class="fas fa-info-circle mr-1 text-{{ $stat['color'] }}-500"></i>
+            <div class="pt-2 border-t border-gray-100 group-hover:border-{{ $stat['color'] }}-200 transition-colors">
+                <p class="text-[10px] text-gray-500 leading-snug line-clamp-2 group-hover:text-gray-600 transition-colors mb-1.5" title="{{ $stat['description'] }}">
                     {{ $stat['description'] }}
                 </p>
                 @if($stat['title'] !== 'รายการทั้งหมด')
-                <div class="w-full bg-gray-200 rounded-full h-1.5">
                     @php
                         $total = $statsTotalForPct;
-                        $percentage = $total > 0 ? round(($stat['value'] / $total) * 100, 1) : 0;
+                        $isOverdueStatsCard = ($stat['filter_value'] ?? '') === 'overdue';
+                        $rawPct = $total > 0 ? round(($stat['value'] / $total) * 100, 1) : 0;
+                        $percentage = min(100, $rawPct);
+                        $pctCapped = $rawPct > 100;
                     @endphp
-                    <div class="bg-{{ $stat['color'] }}-500 h-1.5 rounded-full transition-all duration-500 progress-bar" 
-                         style="width: {{ $percentage }}%; --progress-width: {{ $percentage }}%"></div>
-                </div>
-                <div class="flex justify-between items-center mt-1">
-                    <span class="text-xs text-gray-400">{{ $percentage }}%</span>
-                    <span class="text-xs text-gray-400">จาก {{ $total }} รายการ</span>
-                </div>
+                    <div class="w-full overflow-hidden bg-gray-200 rounded-full h-1">
+                        <div class="bg-{{ $stat['color'] }}-500 h-1 max-w-full rounded-full transition-all duration-500 progress-bar"
+                             style="width: {{ $percentage }}%; --progress-width: {{ $percentage }}%"></div>
+                    </div>
+                    <p class="text-[10px] text-gray-400 mt-0.5">
+                        @if($isOverdueStatsCard && $pctCapped)
+                            <span class="text-orange-600 font-medium">ค้าง {{ number_format($stat['value']) }} รายการ</span>
+                            <span class="text-gray-400"> · นับทุกวันย้อนหลัง</span>
+                        @elseif($isOverdueStatsCard)
+                            {{ $percentage }}% · {{ number_format($stat['value']) }} รายการค้าง
+                        @else
+                            {{ $percentage }}% · {{ $total }}
+                        @endif
+                    </p>
                 @endif
             </div>
             @endif
         </div>
         @endforeach
+        </div>
     </div>
 
     <!-- Search and Filter -->
@@ -150,7 +181,8 @@
                         <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
                         <select name="status" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                             <option value="">ทุกสถานะ</option>
-                            <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>รอการดำเนินการ (วันนี้/ย้อนหลัง)</option>
+                            <option value="pending" {{ request('status') == 'pending' ? 'selected' : '' }}>รอการดำเนินการ (วันนี้)</option>
+                            <option value="overdue" {{ request('status') == 'overdue' ? 'selected' : '' }}>เกินกำหนด (ย้อนหลัง ยังไม่เสร็จ)</option>
                             <option value="scheduled" {{ request('status') == 'scheduled' ? 'selected' : '' }}>รอถึงวันเก็บขน</option>
                             <option value="in_progress" {{ request('status') == 'in_progress' ? 'selected' : '' }}>กำลังดำเนินการ</option>
                             <option value="completed" {{ request('status') == 'completed' ? 'selected' : '' }}>เสร็จสิ้น</option>
@@ -265,10 +297,11 @@
                         ];
                         
                         $statusFilters = [
-                            ['value' => 'pending', 'label' => 'รอดำเนินการ', 'icon' => 'fas fa-clock', 'color' => 'yellow'],
+                            ['value' => 'pending', 'label' => 'รอวันนี้', 'icon' => 'fas fa-clock', 'color' => 'yellow'],
+                            ['value' => 'overdue', 'label' => 'เกินกำหนด', 'icon' => 'fas fa-exclamation-triangle', 'color' => 'orange'],
                             ['value' => 'scheduled', 'label' => 'รอถึงวัน', 'icon' => 'fas fa-calendar-plus', 'color' => 'purple'],
                             ['value' => 'in_progress', 'label' => 'กำลังทำ', 'icon' => 'fas fa-truck', 'color' => 'blue'],
-                            ['value' => 'completed', 'label' => 'เสร็จสิ้น', 'icon' => 'fas fa-check-circle', 'color' => 'green']
+                            ['value' => 'completed', 'label' => 'เสร็จสิ้น', 'icon' => 'fas fa-check-circle', 'color' => 'green'],
                         ];
                     @endphp
                     
@@ -332,7 +365,7 @@
                             'scheduled' => 'รอถึงวันเก็บขน',
                             'in_progress' => 'กำลังดำเนินการ',
                             'completed' => 'เสร็จสิ้น',
-                            'overdue' => 'เลยกำหนด',
+                            'overdue' => 'เกินกำหนด',
                             'cancelled' => 'ยกเลิก',
                         ];
                         $currentStatus = $statusLabels[request('status')] ?? request('status');
@@ -443,6 +476,14 @@
                                 <a href="{{ route('transactions.show', $transaction->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 @if(empty($transaction->is_archived))
                                     <a href="{{ route('transactions.edit', $transaction->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                    @if(\App\Support\TransactionListStatus::canMarkComplete($transaction))
+                                        <form method="POST" action="{{ route('transactions.mark-complete', ['transaction' => $transaction->id], false) }}" class="inline"
+                                              onsubmit="return confirm('บันทึกเสร็จสิ้นรายการนี้? (ทดสอบแทนเซ็นรับที่โรงกำจัด)')">
+                                            @csrf
+                                            @include('partials.form-return-to')
+                                            <button type="submit" class="text-green-700 hover:text-green-900 font-medium">เสร็จสิ้น</button>
+                                        </form>
+                                    @endif
                                     <button type="button" onclick="deleteTransaction({{ $transaction->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
                                 @else
                                     <span class="text-xs text-gray-400">Archive</span>
@@ -491,10 +532,29 @@
     transform: translateY(-1px);
 }
 
+/* Stats Cards — แถวเดียวบน 2xl, เลื่อนแนวนอนบนจอเล็ก */
+.tes-stats-cards-scroll {
+    overflow-x: auto;
+    overflow-y: visible;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
+
+.tes-stats-cards-scroll::-webkit-scrollbar {
+    height: 6px;
+}
+
+.tes-stats-cards-scroll::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+}
+
 /* Stats Cards Enhancements */
 .stats-card {
     position: relative;
     overflow: hidden;
+    box-sizing: border-box;
+    isolation: isolate;
 }
 
 .stats-card::before {
@@ -506,26 +566,21 @@
     height: 100%;
     background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
     transition: left 0.5s;
+    border-radius: inherit;
+    pointer-events: none;
+    overflow: hidden;
 }
 
-.stats-card:hover::before {
+.stats-card:not(.is-active):hover::before {
     left: 100%;
 }
 
-.stats-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+.stats-card:not(.is-active):hover {
+    transform: translateY(-1px);
 }
 
-/* Active state for stats cards */
-.stats-card.active {
-    border-color: rgb(59 130 246);
-    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
-}
-
-.stats-card.active:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04), 0 0 0 2px rgba(59, 130, 246, 0.3);
+.stats-card.is-active:hover {
+    transform: none;
 }
 
 /* Progress Bar Animation */

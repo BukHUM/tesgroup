@@ -28,6 +28,8 @@ class HospitalsModel {
     String qty;
     String zoneid;
     String tankhos;
+    /// pending | departing | in_progress | completed
+    String status;
 
 
     HospitalsModel({
@@ -58,6 +60,7 @@ class HospitalsModel {
       this.qty = '',
       this.zoneid = '',
       this.tankhos = '',
+      this.status = 'pending',
     });
 
     // dt_group(){
@@ -113,8 +116,13 @@ class HospitalsModel {
       zoneid: json['zone_id'].toString(),
       tankhos: json['tankhos'].toString(),
       dtgroup: dtgroup,
+      status: json['status']?.toString() ?? 'pending',
     );
   }
+
+  bool get hasCheckedIn => status == 'in_progress' || status == 'completed';
+  bool get hasDeparted => status == 'departing' || hasCheckedIn;
+  bool get isCompleted => status == 'completed';
     Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
       data['id']=id;

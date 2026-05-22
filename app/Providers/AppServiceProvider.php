@@ -15,6 +15,7 @@ use App\Policies\FeedbackTicketAttachmentPolicy;
 use App\Observers\AuditableModelObserver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -45,6 +46,14 @@ class AppServiceProvider extends ServiceProvider
         Carbon::setLocale('th');
 
         Paginator::defaultView('vendor.pagination.tes');
+
+        // ให้ redirect()/route() ใช้โฮสต์ที่ผู้ใช้เปิดจริง (เช่น tesgroup.local) ไม่ยึด APP_URL อย่างเดียว
+        if (! $this->app->runningInConsole()) {
+            $root = request()->getSchemeAndHttpHost();
+            if (is_string($root) && $root !== '') {
+                URL::forceRootUrl($root);
+            }
+        }
 
         // Register Blade directives for datetime formatting
         Blade::directive('datetime', function ($expression) {

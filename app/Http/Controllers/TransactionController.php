@@ -11,7 +11,6 @@ use App\Models\TransactionArchive;
 use App\Models\TransactionDtl;
 use App\Models\ParentZone;
 use App\Models\Hospital;
-use App\Models\TransactionEntryTemplate;
 use App\Models\Factory;
 use App\Models\WasteType;
 use App\Models\User;
@@ -124,13 +123,13 @@ class TransactionController extends Controller
     {
         $form = $this->transactionsFormLookups();
 
-        $factories = Factory::active()->select('id', 'full_name', 'parent_zone_id')->orderBy('full_name', 'asc')->get();
+        $factories = $this->factoriesForTransactionForm();
 
         $wasteTypes = WasteType::active()->select('id', 'waste_name')->orderBy('waste_name', 'asc')->get();
 
         $users = $this->usersForTransactionForm();
 
-        $cars = Car::active()->select('id', 'car_no')->orderBy('car_no', 'asc')->get();
+        $cars = $this->carsForTransactionForm();
 
         return view('transactions.create', array_merge($form, compact('factories', 'wasteTypes', 'users', 'cars')));
     }
@@ -141,7 +140,7 @@ class TransactionController extends Controller
     public function store(Request $request, TransactionRecurrenceService $recurrence)
     {
         $request->validate([
-            'doc_date' => 'required|date',
+            'doc_date' => 'required|date|after_or_equal:today',
             'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',
             'hospital_id' => 'required|exists:tb_hospital,id',
             'factory_id' => 'required|exists:tb_factory,id',
@@ -166,6 +165,9 @@ class TransactionController extends Controller
         $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
         $this->assertFactoryMatchesRouteRegion((int) $request->route_parent_zone_id, (int) $request->factory_id);
         $this->assertPersonnelMatchesRoute((int) $request->route_parent_zone_id, (int) $request->driver_id, 'driver_id');
+        if ($request->filled('car_id') && (int) $request->car_id > 0) {
+            $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
+        }
         foreach ([1, 2, 3, 4, 5] as $workerSlot) {
             $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
             if ($workerId > 0) {
@@ -301,7 +303,12 @@ class TransactionController extends Controller
             ]
         );
 
-        return redirect()->route('transactions.index')->with('success', $message);
+        return $this->redirectAfterFormSave(
+            $request,
+            ['transactions.index', 'transactions.show', 'transactions.edit', 'transactions.create'],
+            route('transactions.show', $transaction),
+            $message
+        );
     }
 
     /**
@@ -363,6 +370,7 @@ class TransactionController extends Controller
                     ->with('wasteType:id,waste_name')
                     ->orderBy('seq');
             },
+            'collectionSatisfaction',
         ];
 
         $model = Transaction::with($relations)->find($id)
@@ -380,13 +388,13 @@ class TransactionController extends Controller
     {
         $form = $this->transactionsFormLookups();
 
-        $factories = Factory::active()->select('id', 'full_name')->orderBy('full_name', 'asc')->get();
+        $factories = $this->factoriesForTransactionForm();
 
         $wasteTypes = WasteType::active()->select('id', 'waste_name')->orderBy('waste_name', 'asc')->get();
 
-        $users = User::active()->select('id', 'full_name', 'user_level', 'uname', 'user_code')->orderBy('full_name', 'asc')->get();
+        $users = $this->usersForTransactionForm();
 
-        $cars = Car::active()->select('id', 'car_no')->orderBy('car_no', 'asc')->get();
+        $cars = $this->carsForTransactionForm();
 
         $transaction->loadMissing('hospital.parentZone');
         $formRouteId = old('route_parent_zone_id', $transaction->route_parent_zone_id);
@@ -425,9 +433,9 @@ class TransactionController extends Controller
 
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
         $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
-
-        // Check if time_out was just added (transaction completed)
-        $wasCompleted = $transaction->time_out;
+        if ($request->filled('car_id') && (int) $request->car_id > 0) {
+            $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
+        }
 
         $transaction->update([
             'doc_date' => $request->doc_date,
@@ -456,29 +464,12 @@ class TransactionController extends Controller
             'update_by' => auth()->id(),
         ]);
 
-        // Create notification if transaction was just completed
-        if (!$wasCompleted && $request->time_out) {
-            $hospital = Hospital::find($transaction->hospital_id);
-            $factory = Factory::find($transaction->factory_id);
-            $driver = User::find($transaction->driver_id);
-            
-            NotificationController::createGlobalNotification(
-                'transaction_completed',
-                'รายการเสร็จสิ้น (Admin)',
-                "รายการ #{$transaction->ref_no} จาก {$hospital->hospital_name} เสร็จสิ้นแล้ว โดย Admin",
-                [
-                    'transaction_id' => $transaction->id,
-                    'ref_no' => $transaction->ref_no,
-                    'hospital_name' => $hospital->hospital_name,
-                    'factory_name' => $factory->full_name,
-                    'driver_name' => $driver->full_name,
-                    'completed_at' => now()->format('Y-m-d H:i:s'),
-                    'completed_by' => 'admin'
-                ]
-            );
-        }
-
-        return redirect()->route('transactions.index')->with('success', 'อัปเดตรายการเรียบร้อยแล้ว');
+        return $this->redirectAfterFormSave(
+            $request,
+            ['transactions.index', 'transactions.show', 'transactions.edit', 'transactions.create'],
+            route('transactions.show', $transaction),
+            'อัปเดตรายการเรียบร้อยแล้ว'
+        );
     }
 
     /**
@@ -495,6 +486,145 @@ class TransactionController extends Controller
             self::LIST_QUERY_KEYS,
             'success',
             'ลบรายการเรียบร้อยแล้ว'
+        );
+    }
+
+    /**
+     * ขั้นที่ 1 — เริ่มเดินทาง (ทดสอบจากเว็บ) → LINE + ลิงก์ติดตาม
+     */
+    public function startDeparture(Request $request, Transaction $transaction): RedirectResponse
+    {
+        if ((int) $transaction->inactive === 1) {
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'ไม่สามารถดำเนินการรายการที่ถูกยกเลิกได้', 'error');
+        }
+
+        if ($transaction->departure_started_at) {
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'เริ่มเดินทางแล้ว', 'error');
+        }
+
+        if ($transaction->checked_in_at || $transaction->completed_at) {
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'รายการนี้ดำเนินการไปแล้ว', 'error');
+        }
+
+        $transaction->loadMissing('hospital');
+        $nextHospitalId = $transaction->next_hospital_id ?? $transaction->hospital_id;
+
+        $testLat = config('line.web_test.driver_lat');
+        $testLng = config('line.web_test.driver_lng');
+        $driverLat = is_numeric($testLat) ? (float) $testLat : null;
+        $driverLng = is_numeric($testLng) ? (float) $testLng : null;
+
+        $lineService = app(\App\Services\LineCollectionNotificationService::class);
+        $result = $lineService->startDeparture(
+            $transaction,
+            $nextHospitalId ? (int) $nextHospitalId : null,
+            $driverLat,
+            $driverLng,
+        );
+
+        if ($driverLat !== null && $driverLng !== null) {
+            $lineService->reportLocation($transaction->fresh(), $driverLat, $driverLng);
+        }
+
+        $message = $result['fnsuccess'] === 'true'
+            ? ($result['message'] ?? 'บันทึกการเดินทางแล้ว')
+            : ($result['message'] ?? 'ไม่สำเร็จ');
+
+        if (($result['line_sent'] ?? false) && ! empty($result['track_url'])) {
+            $message .= ' · ส่ง LINE และลิงก์ติดตามแล้ว';
+        } elseif ($result['fnsuccess'] === 'true') {
+            $message .= ' · (LINE อาจยังไม่ส่ง — ตรวจผู้รับ/การตั้งค่า รพ.)';
+        }
+
+        if ($driverLat !== null && $driverLng !== null) {
+            $message .= sprintf(' · พิกัดทดสอบ %.7f,%.7f', $driverLat, $driverLng);
+        }
+
+        return $this->redirectAfterTransactionCollectionAction(
+            $transaction,
+            $message,
+            $result['fnsuccess'] === 'true' ? 'success' : 'error'
+        );
+    }
+
+    /**
+     * ขั้นที่ 2 — เช็คอิน (ถึงหน้างาน)
+     */
+    public function checkIn(Request $request, Transaction $transaction): RedirectResponse
+    {
+        if ((int) $transaction->inactive === 1) {
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'ไม่สามารถเช็คอินรายการที่ถูกยกเลิกได้', 'error');
+        }
+
+        if (! $transaction->departure_started_at) {
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'กรุณากด «กำลังเดินทาง» ก่อนเช็คอิน', 'error');
+        }
+
+        if ($transaction->checked_in_at) {
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'รายการนี้เช็คอินแล้ว', 'error');
+        }
+
+        if ($transaction->completed_at) {
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'รายการนี้เสร็จสิ้นแล้ว ไม่สามารถเช็คอินได้', 'error');
+        }
+
+        $docDate = Carbon::parse($transaction->doc_date)->startOfDay();
+        if ($docDate->gt(now()->startOfDay())) {
+            return $this->redirectAfterTransactionCollectionAction(
+                $transaction,
+                'ยังไม่ถึงวันเก็บขน (doc_date: '.$docDate->format('d/m/Y').')',
+                'error'
+            );
+        }
+
+        $result = app(\App\Services\TransactionCollectionStatusService::class)->checkIn(
+            $transaction,
+            null,
+            null,
+            null,
+            auth()->id(),
+        );
+
+        if ($result['fnsuccess'] !== 'true') {
+            return $this->redirectAfterTransactionCollectionAction($transaction, $result['message'], 'error');
+        }
+
+        return $this->redirectAfterTransactionCollectionAction(
+            $transaction,
+            'บันทึกเช็คอิน (ถึงหน้างาน) เรียบร้อยแล้ว'
+        );
+    }
+
+    /**
+     * บันทึกเสร็จสิ้นจากเว็บ (ทดสอบ/แทน mobile เซ็นรับที่โรงกำจัด)
+     */
+    public function markComplete(Request $request, Transaction $transaction): RedirectResponse
+    {
+        if ((int) $transaction->inactive === 1) {
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'ไม่สามารถบันทึกรายการที่ถูกยกเลิกได้', 'error');
+        }
+
+        if ($transaction->completed_at) {
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'รายการนี้เสร็จสิ้นแล้ว', 'error');
+        }
+
+        if (! $transaction->checked_in_at) {
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'กรุณาเช็คอินก่อน จึงจะเช็คเอาท์ได้', 'error');
+        }
+
+        $result = app(\App\Services\TransactionCollectionStatusService::class)->checkOut(
+            $transaction,
+            auth()->id(),
+        );
+
+        $message = $result['fnsuccess'] === 'true'
+            ? 'บันทึกเสร็จสิ้นเรียบร้อย'.(($result['line_sent'] ?? false) ? ' (ส่ง LINE ประเมินแล้ว)' : '')
+            : ($result['message'] ?? 'บันทึกไม่สำเร็จ');
+
+        return $this->redirectAfterTransactionCollectionAction(
+            $transaction,
+            $message,
+            $result['fnsuccess'] === 'true' ? 'success' : 'error'
         );
     }
 
@@ -757,7 +887,7 @@ class TransactionController extends Controller
     }
 
     /**
-     * @return array{hospitals: \Illuminate\Support\Collection, parentZoneRoutes: \Illuminate\Support\Collection, scheduleTemplates: array, planTemplates: array}
+     * @return array{hospitals: \Illuminate\Support\Collection, parentZoneRoutes: \Illuminate\Support\Collection}
      */
     private function transactionsFormLookups(): array
     {
@@ -800,13 +930,9 @@ class TransactionController extends Controller
                 ];
             });
 
-        $entryTemplates = TransactionEntryTemplate::formRowsForCreatePage();
-
         return [
             'hospitals' => $hospitals,
             'parentZoneRoutes' => $parentZoneRoutes,
-            'scheduleTemplates' => $entryTemplates['schedule'],
-            'planTemplates' => $entryTemplates['plan'],
         ];
     }
 
@@ -860,6 +986,23 @@ class TransactionController extends Controller
             ]);
     }
 
+    /**
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    private function carsForTransactionForm()
+    {
+        return Car::active()
+            ->select('id', 'car_no')
+            ->with(['parentZones:id'])
+            ->orderBy('car_no', 'asc')
+            ->get()
+            ->map(fn (Car $car) => [
+                'id' => $car->id,
+                'car_no' => $car->car_no,
+                'work_route_ids' => $car->workRouteIds(),
+            ]);
+    }
+
     private function assertPersonnelMatchesRoute(int $routeParentZoneId, int $userId, string $field = 'driver_id'): void
     {
         $user = User::query()->active()->with(['workRoutes:id'])->find($userId);
@@ -877,6 +1020,52 @@ class TransactionController extends Controller
         }
     }
 
+    private function assertCarMatchesRoute(int $routeParentZoneId, int $carId): void
+    {
+        $car = Car::query()->active()->find($carId);
+        if (! $car) {
+            return;
+        }
+        $routeIds = $car->workRouteIds();
+        if ($routeIds === []) {
+            return;
+        }
+        if (! in_array($routeParentZoneId, $routeIds, true)) {
+            throw ValidationException::withMessages([
+                'car_id' => 'รถคันที่เลือกไม่ได้อยู่ในสายงานนี้',
+            ]);
+        }
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    private function factoriesForTransactionForm()
+    {
+        return Factory::active()
+            ->select('id', 'full_name', 'parent_zone_id')
+            ->with(['parentZone:id,parent_id,parent_zone_name'])
+            ->orderBy('full_name', 'asc')
+            ->get()
+            ->map(fn (Factory $factory) => [
+                'id' => $factory->id,
+                'full_name' => $factory->full_name,
+                'parent_zone_id' => $factory->parent_zone_id,
+                'region_id' => $factory->resolvedRegionId(),
+            ]);
+    }
+
+    /** หลังกดทดสอบ 3 ขั้นบนหน้ารายละเอียด — กลับหน้าเดิมเสมอ (path สัมพันธ์กับโฮสต์ปัจจุบัน) */
+    private function redirectAfterTransactionCollectionAction(
+        Transaction $transaction,
+        string $message,
+        string $flashKey = 'success',
+    ): RedirectResponse {
+        $path = '/transactions/'.(int) $transaction->getKey();
+
+        return $this->redirectToRelative($path, $flashKey, $message);
+    }
+
     private function assertFactoryMatchesRouteRegion(int $routeParentZoneId, int $factoryId): void
     {
         $route = ParentZone::query()->active()->find($routeParentZoneId);
@@ -884,13 +1073,14 @@ class TransactionController extends Controller
             return;
         }
         $regionId = (int) $route->parent_id;
-        $factory = Factory::query()->active()->find($factoryId);
+        $factory = Factory::query()->active()->with('parentZone:id,parent_id')->find($factoryId);
         if (! $factory) {
             return;
         }
-        if ((int) $factory->parent_zone_id !== $regionId) {
+        $factoryRegionId = $factory->resolvedRegionId();
+        if ($factoryRegionId === null || $factoryRegionId !== $regionId) {
             throw ValidationException::withMessages([
-                'factory_id' => 'โรงกำจัดที่เลือกไม่อยู่ในภูมิภาคของสายงานนี้',
+                'factory_id' => 'โรงกำจัดที่เลือกไม่อยู่ในภูมิภาคนี้',
             ]);
         }
     }

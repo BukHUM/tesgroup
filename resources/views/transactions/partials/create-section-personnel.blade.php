@@ -1,5 +1,5 @@
 <p id="personnel_route_hint" class="{{ $fh }} mb-4 hidden rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950">
-    <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกสายงานก่อน — แสดงเฉพาะบุคลากรในสาย (ผู้ที่ไม่ระบุสายแสดงทุกสาย)
+    <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกสายงานก่อน — แสดงเฉพาะคนขับ พนักงาน และรถในสาย (ที่ไม่ระบุสาย = ใช้ได้ทุกสาย)
 </p>
 
 <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -12,7 +12,7 @@
                 <input type="text" id="driver_search" name="driver_search"
                        class="{{ $fc }} pr-9 @error('driver_id') border-red-500 @enderror"
                        placeholder="ค้นหาหรือเลือกจากรายการ..." autocomplete="off" disabled>
-                <input type="hidden" id="driver_id" name="driver_id" value="{{ old('driver_id') }}" required>
+                <input type="hidden" id="driver_id" name="driver_id" value="{{ $txv('driver_id') }}" required>
                 <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
                     <i class="fas fa-search text-sm"></i>
                 </span>
@@ -42,7 +42,7 @@
                         <input type="text" id="worker_search{{ $i }}" name="worker_search{{ $i }}"
                                class="{{ $fc }} pr-9"
                                placeholder="ค้นหาหรือเลือกจากรายการ..." autocomplete="off" disabled>
-                        <input type="hidden" id="worker_id{{ $i }}" name="worker_id{{ $i }}" value="{{ old("worker_id$i") }}">
+                        <input type="hidden" id="worker_id{{ $i }}" name="worker_id{{ $i }}" value="{{ $txv("worker_id$i") }}">
                         <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
                             <i class="fas fa-search text-sm"></i>
                         </span>
@@ -64,15 +64,15 @@
         <div class="relative">
             <input type="text" id="car_search" name="car_search"
                    class="{{ $fc }} pr-9 @error('car_id') border-red-500 @enderror"
-                   placeholder="ค้นหาหรือเลือกจากรายการ..." autocomplete="off">
-            <input type="hidden" id="car_id" name="car_id" value="{{ old('car_id') }}">
+                   placeholder="ค้นหาหรือเลือกทะเบียนรถในสาย..." autocomplete="off" disabled>
+            <input type="hidden" id="car_id" name="car_id" value="{{ $txv('car_id') }}">
             <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
                 <i class="fas fa-search text-sm"></i>
             </span>
             <div id="car_dropdown" class="absolute z-50 mt-1 hidden max-h-80 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
                 <div class="sticky top-0 z-10 border-b border-gray-100 bg-gray-50 p-2 text-xs text-gray-600">
-                    <button type="button" class="w-full rounded p-1 text-left transition-colors hover:bg-primary-50" data-car-id="" data-car-name="">
-                        <i class="fas fa-times-circle mr-1 text-gray-500"></i>ล้างการเลือก
+                    <button type="button" id="car_clear_choice" class="w-full rounded p-1 text-left transition-colors hover:bg-primary-50">
+                        <i class="fas fa-times-circle mr-1 text-gray-500"></i>ล้างการเลือกทะเบียนรถ
                     </button>
                 </div>
                 <div id="car_suggestions"></div>
@@ -87,9 +87,9 @@
         <select id="tankcar" name="tankcar"
                 class="{{ $fc }} @error('tankcar') border-red-500 @enderror" required>
             <option value="">เลือกสถานะ</option>
-            <option value="N" {{ old('tankcar') == 'N' ? 'selected' : '' }}>1. ห้ามขนย้ายถัง</option>
-            <option value="Y" {{ old('tankcar') == 'Y' ? 'selected' : '' }}>2. ต้องนำถังขึ้นรถ</option>
-            <option value="X" {{ old('tankcar') == 'X' ? 'selected' : '' }}>3. นำถังขึ้นรถ-บางถัง</option>
+            <option value="N" {{ $txv('tankcar') == 'N' ? 'selected' : '' }}>1. ห้ามขนย้ายถัง</option>
+            <option value="Y" {{ $txv('tankcar') == 'Y' ? 'selected' : '' }}>2. ต้องนำถังขึ้นรถ</option>
+            <option value="X" {{ $txv('tankcar') == 'X' ? 'selected' : '' }}>3. นำถังขึ้นรถ-บางถัง</option>
         </select>
         @error('tankcar')
             <p class="{{ $fe }}">{{ $message }}</p>

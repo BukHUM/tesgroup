@@ -10,7 +10,11 @@ use App\Http\Controllers\HospitalController;
 use App\Http\Controllers\HospitalTypeController;
 use App\Http\Controllers\InverterController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\MapTileController;
 use App\Http\Controllers\ParentZoneController;
+use App\Http\Controllers\PublicSurveyController;
+use App\Http\Controllers\PublicTrackController;
+use App\Http\Controllers\LineMessageLogController;
 use App\Http\Controllers\PrinterController;
 use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\ReportController;
@@ -22,13 +26,27 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SystemHealthController;
 use App\Http\Controllers\TankController;
 use App\Http\Controllers\TransactionController;
-use App\Http\Controllers\TransactionEntryTemplateController;
 use App\Http\Controllers\UserAvatarController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WasteTypeController;
 use App\Models\Notification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+
+// ติดตามรถเก็บขน — ลูกค้าเปิดจากลิงก์ LINE (ไม่ต้อง login)
+Route::get('/track/{token}', [PublicTrackController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]+')
+    ->name('track.show');
+Route::get('/api/public/track/{token}', [PublicTrackController::class, 'json'])
+    ->where('token', '[A-Za-z0-9]+')
+    ->name('track.api');
+Route::get('/tiles/{z}/{x}/{y}.png', [MapTileController::class, 'show'])
+    ->where(['z' => '[0-9]+', 'x' => '[0-9]+', 'y' => '[0-9]+'])
+    ->name('tiles.show');
+
+Route::get('/survey/{token}', [PublicSurveyController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]+')
+    ->name('survey.show');
 
 Route::get('/', function () {
     if (Auth::check()) {
@@ -85,10 +103,13 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission:hospitals'])->group(function () {
+        Route::get('/line-message-log', [LineMessageLogController::class, 'index'])->name('line-message-log.index');
         Route::get('hospitals/export', [HospitalController::class, 'export'])->name('hospitals.export');
         Route::post('hospitals/bulk-action', [HospitalController::class, 'bulkAction'])->name('hospitals.bulk-action');
         Route::post('hospitals/routes/ajax', [HospitalController::class, 'ajaxStoreRoute'])->name('hospitals.routes.ajax-store');
         Route::post('hospitals/types/ajax', [HospitalController::class, 'ajaxStoreHospitalType'])->name('hospitals.types.ajax-store');
+        Route::get('hospitals/line-pending-links', [HospitalController::class, 'refreshLinePendingLinks'])->name('hospitals.line-pending-links');
+        Route::get('hospitals/{hospital}/line-pending-links', [HospitalController::class, 'refreshLinePendingLinks'])->name('hospitals.line-pending-links.hospital');
         Route::post('hospitals/{hospital}/line-recipients', [HospitalController::class, 'storeLineRecipient'])->name('hospitals.line-recipients.store');
         Route::delete('hospitals/{hospital}/line-recipients/{recipient}', [HospitalController::class, 'destroyLineRecipient'])->name('hospitals.line-recipients.destroy');
         Route::post('hospitals/{hospital}/line-test-push', [HospitalController::class, 'testLinePush'])->name('hospitals.line-test-push');
@@ -113,10 +134,10 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission:transactions'])->group(function () {
+        Route::post('/transactions/{transaction}/start-departure', [TransactionController::class, 'startDeparture'])->name('transactions.start-departure');
+        Route::post('/transactions/{transaction}/check-in', [TransactionController::class, 'checkIn'])->name('transactions.check-in');
+        Route::post('/transactions/{transaction}/mark-complete', [TransactionController::class, 'markComplete'])->name('transactions.mark-complete');
         Route::resource('transactions', TransactionController::class);
-        Route::resource('transaction-entry-templates', TransactionEntryTemplateController::class)
-            ->except(['show'])
-            ->parameters(['transaction-entry-templates' => 'entryTemplate']);
         Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
         Route::post('/transactions/{transaction}/approve-edit', [TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');
         Route::post('/transactions/{transaction}/complete-edit', [TransactionController::class, 'completeEdit'])->name('transactions.complete-edit');

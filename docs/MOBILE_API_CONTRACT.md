@@ -127,7 +127,7 @@
 
 ---
 
-## 5. LINE แจ้งลูกค้า (API พร้อม — Flutter ยังไม่เรียก)
+## 5. LINE แจ้งลูกค้า + ติดตามตำแหน่ง
 
 | Method | Path (canonical + alias) | Auth | หมายเหตุ |
 |--------|--------------------------|------|----------|
@@ -135,13 +135,21 @@
 | `POST` | `/api/mobile/transaction/start-departure` | `sanctum` | เริ่มเดินทาง → LINE กำลังจะไป |
 | `POST` | `/api/mobiletransaction/start-departure` | `sanctum` | alias เดียวกัน |
 | `POST` | `/api/mobile/transaction/report-location` | `sanctum` + throttle | พิกัด → อาจ LINE ใกล้ถึง |
+| `POST` | `/api/mobile/transaction/check-in` | `sanctum` | ถึงหน้างาน → `checked_in_at` |
+| `POST` | `/api/mobile/transaction/check-out` | `sanctum` | เช็คเอาท์ → `completed_at` + LINE ประเมิน |
 | `POST` | `/api/mobiletransaction/report-location` | `sanctum` + throttle | alias เดียวกัน |
+| `POST` | `/api/mobiletransaction/check-in` | `sanctum` | alias |
+| `POST` | `/api/mobiletransaction/check-out` | `sanctum` | alias |
 
 **Body `start-departure`:** `transaction_id` หรือ `transection_id`, optional `next_hospital_id`  
 **Body `report-location`:** `transaction_id` หรือ `transection_id`, `latitude`, `longitude`  
-**Response (ย่อ):** `{ "fnsuccess": "true"|"false", "message": "...", "line_sent": true|false, ... }`  
+**Response (ย่อ):** `{ "fnsuccess": "true"|"false", "message": "...", "line_sent": true|false, "track_url": "https://…/track/{token}", ... }`  
 
-หลังลายเซ็น `sign_type=hos` ระบบพยายามส่ง LINE สำเร็จ+ลิงก์ประเมิน (ฝั่งเว็บ implement แล้ว — ลิงก์ประเมินยังเป็น placeholder)
+**Flutter (พ.ค. 2026):** ปุ่ม “กำลังเดินทางไป รพ.” ที่ `hospitals.page.dart` → `LineDepartureApi` / `DriverLocationTrackService` (ส่งพิกัดทุก 90 วินาที)  
+**ลูกค้า:** เปิด `track_url` จาก LINE → `GET /track/{token}` (ดู `docs/PLAN_LINE_REALTIME_DRIVER_TRACKING.md`)
+
+**Survey:** `GET /survey/{token}` · `POST /api/public/survey/{token}` (คะแนน 1–5 + comment)  
+LINE ประเมินส่งเมื่อ **เช็คเอาท์** เท่านั้น (ไม่ส่งจากลายเซ็น `hos`)
 
 ---
 
@@ -153,5 +161,5 @@
 - **Refactor `Services` ต่อ** — retry/logging/JSON body เป็นขั้นต่อไป
 - **Implement** เอกสารที่เหลือใน §3 — PDF/แบบฟอร์มทางการเต็ม, หรือเปิด Bluetooth `printpos` เมื่อ dependency พร้อม
 - **ทดสอบ** auth + transaction flow ครบบน Laravel + อุปกรณ์จริง
-- **Flutter:** เรียก `start-departure` / `report-location` + ส่งพิกัดระหว่างทาง (ดู `docs/LINE_IMPLEMENTATION_TODO.md` Phase 3)
+- (ทำแล้ว) **Flutter:** `start-departure` / `report-location` + ส่งพิกัดระหว่างทาง — รอ E2E บนเครื่อง + LINE credentials
 - (ทำแล้ว) **แก้ `AuthController::tokenAuthentication`** — SQL แบบ MySQL เหมือน `login`; `allPOS` ใน `login` ใช้ `CONCAT` สำหรับทะเบียนรถ

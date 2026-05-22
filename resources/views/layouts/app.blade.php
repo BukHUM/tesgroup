@@ -53,7 +53,7 @@
                     </div>
                     <div class="sidebar-text min-w-0">
                         <p class="text-xs tes-sidebar__footer-line">เวอร์ชัน 1.0.0</p>
-                        <p class="text-xs tes-sidebar__footer-muted">© 2024 TES Group</p>
+                        <p class="text-xs tes-sidebar__footer-muted">© {{ now()->year }} TES Group</p>
                     </div>
                 </div>
             </div>
@@ -86,12 +86,21 @@
             </div>
 
             <div class="tes-header__actions">
+                <button type="button"
+                        id="mobileSearchToggle"
+                        class="tes-header-btn md:hidden"
+                        aria-label="ค้นหา"
+                        aria-expanded="false"
+                        aria-controls="mobileSearchModal">
+                    <i class="fas fa-search text-lg" aria-hidden="true"></i>
+                </button>
+
                 <div class="tes-header-search-wrap">
-                    <i class="fas fa-search"></i>
+                    <i class="fas fa-search" aria-hidden="true"></i>
                     <input type="text" id="globalSearchInput" placeholder="ค้นหา..."
                            class="tes-header-search" autocomplete="off">
-                    
-                    <!-- Search Results Dropdown -->
+
+                    <!-- Search Results Dropdown (desktop) -->
                     <div id="searchResults" class="hidden absolute top-full left-0 right-0 mt-1 bg-white rounded-lg shadow-lg border border-gray-200 z-50 max-h-96 overflow-y-auto">
                         <div id="searchLoading" class="hidden p-4 text-center text-gray-500">
                             <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center mx-auto mb-2">
@@ -99,9 +108,7 @@
                             </div>
                             <p class="text-gray-600">กำลังค้นหา...</p>
                         </div>
-                        <div id="searchContent" class="py-2">
-                            <!-- Search results will be loaded here -->
-                        </div>
+                        <div id="searchContent" class="py-2"></div>
                         <div id="searchFooter" class="hidden p-3 bg-gray-50 border-t border-gray-200 text-center">
                             <a href="#" id="viewAllResults" class="text-sm text-blue-600 hover:text-blue-800 flex items-center justify-center space-x-2 px-3 py-2 rounded-md hover:bg-blue-100 transition-colors">
                                 <i class="fas fa-search"></i>
@@ -219,6 +226,47 @@
             </div>
         </div>
     </header>
+
+    {{-- Mobile search overlay — เปิดจากปุ่มค้นหาใน header --}}
+    <div id="mobileSearchModal"
+         class="fixed inset-0 z-[60] hidden overflow-y-auto md:hidden"
+         aria-hidden="true"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="mobileSearchModalTitle">
+        <div id="mobileSearchBackdrop" class="fixed inset-0 bg-gray-900/50 backdrop-blur-[2px]"></div>
+        <div class="relative mx-3 mt-3 rounded-xl border border-gray-200 bg-white shadow-2xl sm:mx-4 sm:mt-4">
+            <div class="flex items-center gap-2 border-b border-gray-200 p-3">
+                <h2 id="mobileSearchModalTitle" class="sr-only">ค้นหา</h2>
+                <div class="relative min-w-0 flex-1">
+                    <i class="fas fa-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true"></i>
+                    <input type="text"
+                           id="globalSearchInputMobile"
+                           placeholder="ค้นหา..."
+                           class="tes-header-search w-full !max-w-none"
+                           autocomplete="off">
+                </div>
+                <button type="button" id="mobileSearchClose" class="tes-header-btn flex-shrink-0" aria-label="ปิด">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div id="searchResultsMobile" class="hidden max-h-[min(70vh,32rem)] overflow-y-auto">
+                <div id="searchLoadingMobile" class="hidden p-4 text-center text-gray-500">
+                    <div class="mx-auto mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-blue-100">
+                        <i class="fas fa-spinner fa-spin text-blue-600"></i>
+                    </div>
+                    <p class="text-gray-600">กำลังค้นหา...</p>
+                </div>
+                <div id="searchContentMobile" class="py-2"></div>
+                <div id="searchFooterMobile" class="hidden border-t border-gray-200 bg-gray-50 p-3 text-center">
+                    <a href="#" id="viewAllResultsMobile" class="flex items-center justify-center space-x-2 rounded-md px-3 py-2 text-sm text-blue-600 transition-colors hover:bg-blue-100 hover:text-blue-800">
+                        <i class="fas fa-search"></i>
+                        <span>ดูผลการค้นหาทั้งหมด</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Main Content -->
     <main id="mainContent" class="tes-main-content main-content-transition min-h-screen">
@@ -849,7 +897,7 @@
             if (isStaffAdminPage || staffAdminMenuExpanded) {
                 expandStaffAdminMenu();
             }
-            const isTransactionsPage = path.startsWith('/transactions') || path.startsWith('/transaction-entry-templates');
+            const isTransactionsPage = path.startsWith('/transactions');
             if (isTransactionsPage || transactionsMenuExpanded) {
                 expandTransactionsMenu();
             }
@@ -886,7 +934,7 @@
             localStorage.setItem('staffAdminMenuExpanded', 'true');
         }
 
-        /* ===== บันทึกรายการ SUBMENU ===== */
+        /* ===== รายการเก็บขน SUBMENU ===== */
         function toggleTransactionsMenu() {
             const submenu = document.getElementById('transactionsSubmenu');
             const icon = document.getElementById('transactionsMenuIcon');
@@ -919,129 +967,12 @@
         }
 
         /* ===== GLOBAL SEARCH SYSTEM ===== */
-        const globalSearchInput = document.getElementById('globalSearchInput');
-        const searchResults = document.getElementById('searchResults');
-        const searchLoading = document.getElementById('searchLoading');
-        const searchContent = document.getElementById('searchContent');
-        const searchFooter = document.getElementById('searchFooter');
-        const viewAllResults = document.getElementById('viewAllResults');
-        
-        let searchTimeout;
-        let currentQuery = '';
-        
-        // Search functionality
-        async function performGlobalSearch(query) {
-            if (query.length < 2) {
-                hideSearchResults();
-                return;
-            }
-            
-            currentQuery = query;
-            showSearchLoading();
-            
-            try {
-                const response = await fetch(`/api/global-search?q=${encodeURIComponent(query)}&limit=10`, {
-                    method: 'GET',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    credentials: 'same-origin'
-                });
-                
-                if (response.ok) {
-                    const data = await response.json();
-                    displaySearchResults(data.data, query);
-                } else {
-                    showSearchError('เกิดข้อผิดพลาดในการค้นหา');
-                }
-            } catch (error) {
-                console.error('Search error:', error);
-                showSearchError('ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้');
-            }
-        }
-        
-        // Display search results
-        function displaySearchResults(results, query) {
-            searchLoading.classList.add('hidden');
-            
-            if (results.length === 0) {
-                searchContent.innerHTML = `
-                    <div class="p-4 text-center text-gray-500">
-                        <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2">
-                            <i class="fas fa-search text-gray-400"></i>
-                        </div>
-                        <p class="text-gray-600 font-medium">ไม่พบผลการค้นหา</p>
-                        <p class="text-sm text-gray-400 mt-1">ลองใช้คำค้นหาอื่น</p>
-                    </div>
-                `;
-                searchFooter.classList.add('hidden');
-            } else {
-                searchContent.innerHTML = results.map(result => `
-                    <div class="search-result-item px-4 py-3 cursor-pointer border-b border-gray-100 last:border-b-0" onclick="navigateToResult('${result.url}')">
-                        <div class="flex items-start space-x-3">
-                            <div class="flex-shrink-0 mt-1">
-                                <div class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
-                                    <i class="${result.icon} ${result.icon_color} text-sm"></i>
-                                </div>
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <p class="text-sm font-medium text-gray-900">${result.title}</p>
-                                <p class="text-sm text-gray-600 mt-1">${result.subtitle}</p>
-                                <div class="flex items-center mt-1">
-                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                                        ${getTypeLabel(result.type)}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `).join('');
-                
-                // Show footer with view all results
-                searchFooter.classList.remove('hidden');
-                viewAllResults.href = `/search?q=${encodeURIComponent(query)}`;
-            }
-            
-            searchResults.classList.remove('hidden');
-        }
-        
-        // Show search loading
-        function showSearchLoading() {
-            searchLoading.classList.remove('hidden');
-            searchContent.innerHTML = '';
-            searchFooter.classList.add('hidden');
-            searchResults.classList.remove('hidden');
-        }
-        
-        // Show search error
-        function showSearchError(message) {
-            searchLoading.classList.add('hidden');
-            searchContent.innerHTML = `
-                <div class="p-4 text-center text-red-500">
-                    <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-2">
-                        <i class="fas fa-exclamation-triangle text-red-600"></i>
-                    </div>
-                    <p class="text-red-600 font-medium">${message}</p>
-                </div>
-            `;
-            searchFooter.classList.add('hidden');
-            searchResults.classList.remove('hidden');
-        }
-        
-        // Hide search results
-        function hideSearchResults() {
-            searchResults.classList.add('hidden');
-            currentQuery = '';
-        }
-        
-        // Navigate to search result
-        function navigateToResult(url) {
-            window.location.href = url;
-        }
-        
-        // Get type label in Thai
+        const mobileSearchModal = document.getElementById('mobileSearchModal');
+        const mobileSearchToggle = document.getElementById('mobileSearchToggle');
+        const mobileSearchClose = document.getElementById('mobileSearchClose');
+        const mobileSearchBackdrop = document.getElementById('mobileSearchBackdrop');
+        const mobileSearchMq = window.matchMedia('(max-width: 767px)');
+
         function getTypeLabel(type) {
             const labels = {
                 'user': 'พนักงาน',
@@ -1054,42 +985,199 @@
             };
             return labels[type] || type;
         }
-        
-        // Event listeners
-        globalSearchInput.addEventListener('input', function(e) {
-            const query = e.target.value.trim();
-            
-            // Clear previous timeout
-            if (searchTimeout) {
-                clearTimeout(searchTimeout);
+
+        function navigateToResult(url) {
+            window.location.href = url;
+        }
+
+        function bindGlobalSearch({ input, results, loading, content, footer, viewAll }) {
+            let searchTimeout;
+
+            async function performGlobalSearch(query) {
+                if (query.length < 2) {
+                    hideSearchResults();
+                    return;
+                }
+
+                showSearchLoading();
+
+                try {
+                    const response = await fetch(`/api/global-search?q=${encodeURIComponent(query)}&limit=10`, {
+                        method: 'GET',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                            'Accept': 'application/json'
+                        },
+                        credentials: 'same-origin'
+                    });
+
+                    if (response.ok) {
+                        const data = await response.json();
+                        displaySearchResults(data.data, query);
+                    } else {
+                        showSearchError('เกิดข้อผิดพลาดในการค้นหา');
+                    }
+                } catch (error) {
+                    console.error('Search error:', error);
+                    showSearchError('ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้');
+                }
             }
-            
-            // Debounce search - wait 300ms after user stops typing
-            searchTimeout = setTimeout(() => {
-                performGlobalSearch(query);
-            }, 300);
+
+            function displaySearchResults(searchData, query) {
+                loading.classList.add('hidden');
+
+                if (searchData.length === 0) {
+                    content.innerHTML = `
+                        <div class="p-4 text-center text-gray-500">
+                            <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-2">
+                                <i class="fas fa-search text-gray-400"></i>
+                            </div>
+                            <p class="text-gray-600 font-medium">ไม่พบผลการค้นหา</p>
+                            <p class="text-sm text-gray-400 mt-1">ลองใช้คำค้นหาอื่น</p>
+                        </div>
+                    `;
+                    footer.classList.add('hidden');
+                } else {
+                    content.innerHTML = searchData.map(result => `
+                        <div class="search-result-item px-4 py-3 cursor-pointer border-b border-gray-100 last:border-b-0" onclick="navigateToResult('${result.url}')">
+                            <div class="flex items-start space-x-3">
+                                <div class="flex-shrink-0 mt-1">
+                                    <div class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
+                                        <i class="${result.icon} ${result.icon_color} text-sm"></i>
+                                    </div>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-sm font-medium text-gray-900">${result.title}</p>
+                                    <p class="text-sm text-gray-600 mt-1">${result.subtitle}</p>
+                                    <div class="flex items-center mt-1">
+                                        <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                                            ${getTypeLabel(result.type)}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+
+                    footer.classList.remove('hidden');
+                    viewAll.href = `/search?q=${encodeURIComponent(query)}`;
+                }
+
+                results.classList.remove('hidden');
+            }
+
+            function showSearchLoading() {
+                loading.classList.remove('hidden');
+                content.innerHTML = '';
+                footer.classList.add('hidden');
+                results.classList.remove('hidden');
+            }
+
+            function showSearchError(message) {
+                loading.classList.add('hidden');
+                content.innerHTML = `
+                    <div class="p-4 text-center text-red-500">
+                        <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-2">
+                            <i class="fas fa-exclamation-triangle text-red-600"></i>
+                        </div>
+                        <p class="text-red-600 font-medium">${message}</p>
+                    </div>
+                `;
+                footer.classList.add('hidden');
+                results.classList.remove('hidden');
+            }
+
+            function hideSearchResults() {
+                results.classList.add('hidden');
+            }
+
+            input.addEventListener('input', function(e) {
+                const query = e.target.value.trim();
+
+                if (searchTimeout) {
+                    clearTimeout(searchTimeout);
+                }
+
+                searchTimeout = setTimeout(() => {
+                    performGlobalSearch(query);
+                }, 300);
+            });
+
+            input.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape') {
+                    hideSearchResults();
+                    if (mobileSearchMq.matches) {
+                        closeMobileSearchModal();
+                    } else {
+                        input.blur();
+                    }
+                }
+            });
+
+            return { hideSearchResults, performGlobalSearch };
+        }
+
+        const desktopSearch = bindGlobalSearch({
+            input: document.getElementById('globalSearchInput'),
+            results: document.getElementById('searchResults'),
+            loading: document.getElementById('searchLoading'),
+            content: document.getElementById('searchContent'),
+            footer: document.getElementById('searchFooter'),
+            viewAll: document.getElementById('viewAllResults'),
         });
-        
-        // Hide search results when clicking outside
+
+        const mobileSearch = bindGlobalSearch({
+            input: document.getElementById('globalSearchInputMobile'),
+            results: document.getElementById('searchResultsMobile'),
+            loading: document.getElementById('searchLoadingMobile'),
+            content: document.getElementById('searchContentMobile'),
+            footer: document.getElementById('searchFooterMobile'),
+            viewAll: document.getElementById('viewAllResultsMobile'),
+        });
+
+        function openMobileSearchModal() {
+            if (!mobileSearchModal) return;
+            mobileSearchModal.classList.remove('hidden');
+            mobileSearchModal.setAttribute('aria-hidden', 'false');
+            mobileSearchToggle?.setAttribute('aria-expanded', 'true');
+            document.body.classList.add('overflow-hidden');
+            requestAnimationFrame(() => {
+                document.getElementById('globalSearchInputMobile')?.focus();
+            });
+        }
+
+        function closeMobileSearchModal() {
+            if (!mobileSearchModal) return;
+            mobileSearchModal.classList.add('hidden');
+            mobileSearchModal.setAttribute('aria-hidden', 'true');
+            mobileSearchToggle?.setAttribute('aria-expanded', 'false');
+            document.body.classList.remove('overflow-hidden');
+            mobileSearch.hideSearchResults();
+        }
+
+        mobileSearchToggle?.addEventListener('click', openMobileSearchModal);
+        mobileSearchClose?.addEventListener('click', closeMobileSearchModal);
+        mobileSearchBackdrop?.addEventListener('click', closeMobileSearchModal);
+
         document.addEventListener('click', function(e) {
-            if (!globalSearchInput.contains(e.target) && !searchResults.contains(e.target)) {
-                hideSearchResults();
+            const globalSearchInput = document.getElementById('globalSearchInput');
+            const searchResults = document.getElementById('searchResults');
+            if (globalSearchInput && searchResults
+                && !globalSearchInput.contains(e.target)
+                && !searchResults.contains(e.target)) {
+                desktopSearch.hideSearchResults();
             }
         });
-        
-        // Handle keyboard navigation
-        globalSearchInput.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                hideSearchResults();
-                globalSearchInput.blur();
-            }
-        });
-        
-        // Focus search input with Ctrl+K
+
         document.addEventListener('keydown', function(e) {
             if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
                 e.preventDefault();
-                globalSearchInput.focus();
+                if (mobileSearchMq.matches) {
+                    openMobileSearchModal();
+                } else {
+                    document.getElementById('globalSearchInput')?.focus();
+                }
             }
         });
 
@@ -1183,6 +1271,7 @@
     };
     </script>
 
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     @include('partials.flash-swal')
     @stack('scripts')
 </body>

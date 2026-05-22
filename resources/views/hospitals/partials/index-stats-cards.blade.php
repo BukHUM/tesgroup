@@ -1,12 +1,12 @@
 @php
     $filterKeys = [
         'search', 'status', 'zone', 'type',
-        'schedule_strict', 'has_schedule', 'line_notify',
+        'schedule_strict', 'has_schedule', 'line_linked', 'line_notify',
         'contract_expiring', 'line_no_coords', 'strict_no_schedule',
     ];
     $statLink = function (array $overrides = []) use ($filterKeys) {
         $q = request()->only($filterKeys);
-        foreach (['schedule_strict', 'has_schedule', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule'] as $key) {
+        foreach (['schedule_strict', 'has_schedule', 'line_linked', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule'] as $key) {
             unset($q[$key]);
         }
 
@@ -23,7 +23,7 @@
     $operationalCards = [
         ['link' => $statLink(['status' => 'active', 'schedule_strict' => '1']), 'label' => 'เข้าตามเวลาที่กำหนด', 'value' => $stats['strict'], 'unit' => 'แห่ง', 'hint' => 'ต้องเข้าเก็บตามตาราง', 'icon' => 'fas fa-circle-exclamation', 'accent' => 'red', 'emphasis' => true],
         ['link' => $statLink(['status' => 'active', 'has_schedule' => '1']), 'label' => 'มีตารางเวลาเข้าเก็บ', 'value' => $stats['has_schedule'], 'unit' => 'แห่ง', 'hint' => 'กำหนดวัน–เวลาแล้ว', 'icon' => 'fas fa-clock', 'accent' => 'violet'],
-        ['link' => $statLink(['status' => 'active', 'line_notify' => '1']), 'label' => 'เปิดแจ้ง LINE', 'value' => $stats['line_notify'], 'unit' => 'แห่ง', 'hint' => 'แจ้งเตือนผ่าน LINE OA', 'icon' => 'fab fa-line', 'accent' => 'sky'],
+        ['link' => $statLink(['status' => 'active', 'line_linked' => '1']), 'label' => 'ผูก LINE', 'value' => $stats['line_linked'], 'unit' => 'แห่ง', 'hint' => 'มีผู้รับ LINE แล้ว', 'icon' => 'fab fa-line', 'accent' => 'sky'],
         ['link' => $statLink(['status' => 'active', 'contract_expiring' => '1']), 'label' => 'สัญญาใกล้หมดอายุ', 'value' => $stats['contract_expiring'], 'unit' => 'แห่ง', 'hint' => 'ภายใน 30 วัน', 'icon' => 'fas fa-file-contract', 'accent' => 'amber'],
     ];
 @endphp

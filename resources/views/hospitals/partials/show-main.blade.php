@@ -34,8 +34,6 @@
         @endcomponent
         @component('hospitals.partials.show-detail-field', ['label' => 'อีเมลหลัก', 'value' => $hospital->email011])
         @endcomponent
-        @component('hospitals.partials.show-detail-field', ['label' => 'อีเมลสำรอง', 'value' => $hospital->email012])
-        @endcomponent
         @component('hospitals.partials.show-detail-field', ['label' => 'รหัสโรงพยาบาล', 'value' => $hospital->hospital_code, 'mono' => true])
         @endcomponent
         @component('hospitals.partials.show-detail-field', ['label' => 'ประเภทโรงพยาบาล', 'value' => $hospital->hospital_type, 'colSpan' => 'sm:col-span-2'])

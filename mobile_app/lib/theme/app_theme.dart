@@ -218,6 +218,19 @@ class AppGradients {
     AppTheme.successDark,
     AppTheme.success,
   ];
+  /// ปุ่มแจ้ง "กำลังเดินทาง" (LINE + ติดตามลูกค้า)
+  static const List<Color> departure = [
+    AppTheme.primary700,
+    AppTheme.primary500,
+  ];
+  static const List<Color> arrived = [
+    AppTheme.successDark,
+    AppTheme.successLight,
+  ];
+  static const List<Color> checkout = [
+    Color(0xFF37474F),
+    AppTheme.gray600,
+  ];
   static const List<Color> unload = AppGradients.checkIn;
   static const List<Color> scanBin = [
     AppTheme.primary700,

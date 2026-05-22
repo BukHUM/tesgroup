@@ -12,11 +12,15 @@
                 <p class="text-gray-600">จัดการข้อมูลโรงพยาบาลที่เข้าร่วมโครงการ</p>
             </div>
             <div class="flex flex-wrap gap-2">
+                <a href="{{ route('line-message-log.index') }}" class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50">
+                    <i class="fab fa-line mr-2 text-green-600"></i>
+                    ประวัติ LINE
+                </a>
                 <a href="{{ route('hospital-types.index') }}" class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50">
                     <i class="fas fa-tags mr-2 text-pink-500"></i>
                     ประเภทโรงพยาบาล
                 </a>
-                <a href="{{ route('hospitals.create') }}" class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-primary-700">
+                <a href="{{ route('hospitals.create', ['return_to' => url()->full()]) }}" class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-primary-700">
                     <i class="fas fa-plus mr-2"></i>
                     เพิ่มโรงพยาบาล
                 </a>
@@ -110,7 +114,7 @@
             </div>
             
             <!-- Filter Status Indicator -->
-            @if(request()->hasAny(['search', 'status', 'zone', 'type', 'schedule_strict', 'has_schedule', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule']))
+            @if(request()->hasAny(['search', 'status', 'zone', 'type', 'schedule_strict', 'has_schedule', 'line_linked', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule']))
                 <div class="mt-4 flex items-center text-sm text-primary-600">
                     <i class="fas fa-filter mr-1"></i>
                     <span>กรองข้อมูลแล้ว</span>
@@ -140,8 +144,8 @@
         <x-list-index-toolbar
             title="รายการโรงพยาบาลทั้งหมด"
             :index-route="route('hospitals.index')"
-            :export-route="route('hospitals.export', request()->only(['search', 'status', 'zone', 'type', 'schedule_strict', 'has_schedule', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule']))"
-            :filter-keys="['search', 'status', 'zone', 'type', 'schedule_strict', 'has_schedule', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule']"
+            :export-route="route('hospitals.export', request()->only(['search', 'status', 'zone', 'type', 'schedule_strict', 'has_schedule', 'line_linked', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule']))"
+            :filter-keys="['search', 'status', 'zone', 'type', 'schedule_strict', 'has_schedule', 'line_linked', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule']"
             :default-per-page="20"
         />
         <x-list-bulk-bar :bulk-url="route('hospitals.bulk-action')" prefix="hospital" />
@@ -203,7 +207,7 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="tes-list-row-actions flex space-x-2">
                                 <a href="{{ route('hospitals.show', $hospital->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('hospitals.edit', $hospital->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                <a href="{{ route('hospitals.edit', ['hospital' => $hospital->id, 'return_to' => url()->full()]) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button type="button"
                                     onclick="submitListDelete({ url: '{{ route('hospitals.destroy', $hospital->id) }}', confirmText: {{ $hospital->inactive == 0 ? "'ต้องการระงับโรงพยาบาลนี้หรือไม่?'" : "'ต้องการลบโรงพยาบาลนี้ออกจากระบบถาวรหรือไม่? (ลบได้เมื่อไม่มีธุรกรรมหรืออุปกรณ์ผูกอยู่)'" }} })"
                                     class="text-error-600 hover:text-error-900">ลบ</button>

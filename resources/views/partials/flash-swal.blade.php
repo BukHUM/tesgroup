@@ -4,15 +4,15 @@
     document.addEventListener('DOMContentLoaded', function () {
         @if(session('success'))
         const successMsg = @json(session('success'));
-        if (typeof showAppToast === 'function') {
-            showAppToast({ icon: 'success', title: successMsg, timer: 4000 });
-        } else if (typeof Swal !== 'undefined') {
+        if (typeof Swal !== 'undefined') {
             Swal.fire({
                 icon: 'success',
                 title: 'สำเร็จ',
                 text: successMsg,
                 confirmButtonText: 'ตกลง',
             });
+        } else if (typeof showAppToast === 'function') {
+            showAppToast({ icon: 'success', title: successMsg, timer: 4000 });
         }
         @endif
 

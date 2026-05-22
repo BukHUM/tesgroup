@@ -26,6 +26,7 @@
 <div id="line-notify-section"
      class="{{ $fStack }}"
      @if($lineCreateMode) data-line-create-mode="1" @endif
+     data-line-pending-refresh-url="{{ $lineCreateMode ? route('hospitals.line-pending-links') : route('hospitals.line-pending-links.hospital', $hospital->id) }}"
      @unless($lineCreateMode)
          data-line-store-url="{{ route('hospitals.line-recipients.store', $hospital->id) }}"
          data-line-test-url="{{ route('hospitals.line-test-push', $hospital->id) }}"
@@ -44,26 +45,20 @@
         <input type="hidden" name="line_recipients_json" id="line_recipients_json" value="{{ old('line_recipients_json', '[]') }}">
     @endif
 
-    <div class="flex flex-wrap items-start gap-5">
-        <label class="inline-flex cursor-pointer items-center gap-2">
-            <input type="hidden" name="line_notify_enabled" value="0">
-            <input type="checkbox" name="line_notify_enabled" value="1"
-                   class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                   @checked(old('line_notify_enabled', $hospital->line_notify_enabled ?? false))>
-            <span class="text-sm font-medium text-gray-800">เปิดแจ้งเตือน LINE{{ $lineCreateMode ? '' : ' รายนี้' }}</span>
+    <input type="hidden" name="line_notify_enabled" value="1">
+
+    <div class="max-w-xs">
+        <label for="line_near_distance_km" class="{{ $flSm }}">
+            ระยะแจ้ง &quot;ใกล้ถึง&quot; (กม.) <span class="font-normal text-gray-500">ว่าง = global ({{ $globalNearKm }})</span>
         </label>
-        <div class="min-w-[10rem] flex-1">
-            <label for="line_near_distance_km" class="{{ $flSm }}">
-                ระยะแจ้ง &quot;ใกล้ถึง&quot; (กม.) <span class="font-normal text-gray-500">ว่าง = global</span>
-            </label>
-            <input type="number" step="0.1" min="0.5" max="50" id="line_near_distance_km" name="line_near_distance_km"
-                   value="{{ old('line_near_distance_km', $hospital->line_near_distance_km ?? null) }}"
-                   class="{{ $fc ?? 'w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm' }}"
-                   placeholder="{{ $globalNearKm }}">
-        </div>
+        <input type="number" step="0.1" min="0.5" max="50" id="line_near_distance_km" name="line_near_distance_km"
+               value="{{ old('line_near_distance_km', $hospital->line_near_distance_km ?? null) }}"
+               class="{{ $fc ?? 'w-full rounded-md border border-gray-300 px-3 py-2.5 text-sm' }}"
+               placeholder="{{ $globalNearKm }}">
+        <p class="{{ $fh }}">ระบบแจ้งเตือน LINE ให้ผู้รับที่ผูกไว้โดยอัตโนมัติ</p>
     </div>
 
-    @if(old('line_notify_enabled', $hospital->line_notify_enabled ?? false) && ! $hasCoords)
+    @if(! $hasCoords)
         <div class="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
             <i class="fas fa-exclamation-triangle mr-1"></i>
             เปิดแจ้ง LINE แต่ยังไม่มีพิกัด — ระบบจะข้ามแจ้ง &quot;ใกล้จะถึง&quot; จนกว่าจะกรอกละติจูด/ลองจิจูด
@@ -71,15 +66,23 @@
     @endif
 
     @isset($linePendingLinks)
+        <div id="line-pending-toolbar" class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">LINE รอผูก (ทักหา OA แล้ว)</p>
+            <button type="button"
+                    id="line-pending-refresh-btn"
+                    class="inline-flex items-center rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50"
+                    title="ดึงรายการล่าสุดจากระบบ (หลังลูกค้าทัก LINE)">
+                <i class="fas fa-sync-alt mr-1" id="line-pending-refresh-icon"></i>รีเฟรช
+            </button>
+        </div>
         @if($linePendingLinks->isEmpty())
-            <div id="line-pending-empty-hint" class="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950">
+            <div id="line-pending-empty-hint" class="mt-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950">
                 <p class="font-medium">ยังไม่มี LINE รอผูก</p>
-                <p class="mt-2">หลังลูกค้า Add Friend + ส่งข้อความ → รีเฟรชหน้านี้</p>
+                <p class="mt-2">หลังลูกค้า Add Friend + ส่งข้อความ → กด「รีเฟรช」ด้านบน</p>
             </div>
         @endif
         @if($linePendingLinks->isNotEmpty())
-            <div id="line-pending-panel" class="rounded-md border border-gray-200 bg-white px-4 py-3">
-                <p class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">LINE รอผูก (ทักหา OA แล้ว)</p>
+            <div id="line-pending-panel" class="mt-2 rounded-md border border-gray-200 bg-white px-4 py-3">
                 <ul id="line-pending-list" class="max-h-40 space-y-3 overflow-y-auto text-sm text-gray-700">
                     @foreach($linePendingLinks as $pending)
                         <li class="line-pending-item flex flex-wrap items-center gap-3 rounded-md border border-gray-100 bg-gray-50/80 px-3 py-2.5"

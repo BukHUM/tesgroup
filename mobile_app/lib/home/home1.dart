@@ -7,6 +7,7 @@ import 'package:flutterapp/firstweight/firstweight.page.dart';
 import 'package:flutterapp/home/testshare.dart';
 import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos.page.dart';
+import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -393,6 +394,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _performLogout() async {
+    DriverLocationTrackService.instance.stop();
     final sv = Services();
     sv.showLoading = false;
     await sv.revokeAuthTokenOnServer();

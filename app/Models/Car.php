@@ -89,4 +89,14 @@ class Car extends Model
         return $this->belongsToMany(ParentZone::class, 'tb_car_parent_zone', 'car_id', 'parent_zone_id')
             ->withTimestamps();
     }
+
+    /**
+     * @return list<int>
+     */
+    public function workRouteIds(): array
+    {
+        $this->loadMissing('parentZones');
+
+        return $this->parentZones->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
 }

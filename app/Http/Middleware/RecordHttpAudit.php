@@ -17,6 +17,8 @@ class RecordHttpAudit
         'dashboard.online-users.detail',
         'users.avatar.show',
         'api.*',
+        'hospitals.line-pending-links',
+        'hospitals.line-pending-links.hospital',
         'hospitals.geocode-search',
         'hospitals.line-recipients.*',
         'hospitals.line-test-push',

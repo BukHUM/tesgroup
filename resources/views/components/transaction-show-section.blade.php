@@ -61,7 +61,7 @@
 @endphp
 
 <div {{ $attributes->class([
-    'tes-card tes-card-static shadow-sm border border-gray-200 border-l-4 overflow-hidden',
+    'tes-card tes-card-static tes-form-section relative z-0 overflow-visible shadow-sm border border-gray-200 border-l-4',
     $pal['border'],
 ]) }}>
     <div @class([
@@ -81,7 +81,7 @@
             <span class="text-xs text-gray-500 bg-white/80 px-2 py-0.5 rounded-full shrink-0 ring-1 ring-gray-200/80">{{ $badge }}</span>
         @endif
     </div>
-    <div @class(['bg-white', $noPadding ? '' : 'p-5'])>
+    <div @class(['overflow-visible bg-white', $noPadding ? '' : 'p-5'])>
         {{ $slot }}
     </div>
 </div>

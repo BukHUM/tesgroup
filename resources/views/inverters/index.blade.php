@@ -176,7 +176,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">กำลังไฟ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">หมายเลขซีเรียล</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ตำแหน่งที่ตั้ง</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สายงาน</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
                     </tr>
@@ -220,9 +220,12 @@
                             <div class="text-sm text-gray-900">{{ $inverter->serial_number }}</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">{{ optional($inverter->hospital)->hospital_name ?? '—' }}</div>
-                            @if($inverter->location_detail || $inverter->department)
-                                <div class="text-sm text-gray-500">{{ $inverter->location_detail ?: $inverter->department }}</div>
+                            @if($inverter->workRoute)
+                                <div class="text-sm text-gray-900">
+                                    <x-parent-zone-route-label :route="$inverter->workRoute" class="text-sm" />
+                                </div>
+                            @else
+                                <span class="text-sm text-gray-400">—</span>
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">

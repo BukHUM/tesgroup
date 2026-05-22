@@ -118,15 +118,135 @@ document.addEventListener('DOMContentLoaded', function () {
         panel = document.createElement('div');
         panel.id = 'line-pending-panel';
         panel.className = 'rounded-md border border-gray-200 bg-white px-4 py-3';
-        panel.innerHTML = '<p class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">LINE รอผูก (ทักหา OA แล้ว)</p>'
-            + '<ul id="line-pending-list" class="max-h-40 space-y-3 overflow-y-auto text-sm text-gray-700"></ul>';
-        const recipientsBox = lineSection.querySelector('.rounded-lg.border.border-gray-200.bg-white');
-        if (recipientsBox) {
-            lineSection.insertBefore(panel, recipientsBox);
+        panel.className = 'mt-2 rounded-md border border-gray-200 bg-white px-4 py-3';
+        panel.innerHTML = '<ul id="line-pending-list" class="max-h-40 space-y-3 overflow-y-auto text-sm text-gray-700"></ul>';
+        const toolbar = document.getElementById('line-pending-toolbar');
+        if (toolbar) {
+            toolbar.insertAdjacentElement('afterend', panel);
         } else {
-            lineSection.appendChild(panel);
+            const recipientsBox = lineSection.querySelector('.rounded-lg.border.border-gray-200.bg-white');
+            if (recipientsBox) {
+                lineSection.insertBefore(panel, recipientsBox);
+            } else {
+                lineSection.appendChild(panel);
+            }
         }
         return panel;
+    }
+
+    function showPendingEmptyHint() {
+        if (document.getElementById('line-pending-empty-hint')) {
+            return;
+        }
+        const hint = document.createElement('div');
+        hint.id = 'line-pending-empty-hint';
+        hint.className = 'mt-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950';
+        hint.innerHTML = '<p class="font-medium">ยังไม่มี LINE รอผูก</p>'
+            + '<p class="mt-2">หลังลูกค้า Add Friend + ส่งข้อความ → กด「รีเฟรช」ด้านบน</p>';
+        const toolbar = document.getElementById('line-pending-toolbar');
+        if (toolbar) {
+            toolbar.insertAdjacentElement('afterend', hint);
+        } else {
+            lineSection.appendChild(hint);
+        }
+    }
+
+    function hidePendingEmptyHint() {
+        document.getElementById('line-pending-empty-hint')?.remove();
+    }
+
+    function clearPendingListDom() {
+        const pendingList = document.getElementById('line-pending-list');
+        if (pendingList) {
+            pendingList.innerHTML = '';
+        }
+    }
+
+    function renderPendingFromServer(items) {
+        const ids = recipientIdsSet();
+        clearPendingListDom();
+        hidePendingEmptyHint();
+
+        let visibleCount = 0;
+        (items || []).forEach(function (p) {
+            if (!p?.line_user_id) return;
+            pendingStash[p.line_user_id] = p;
+            if (!ids.has(p.line_user_id)) {
+                addPendingRow(p);
+                visibleCount++;
+            }
+        });
+
+        if (visibleCount === 0) {
+            document.getElementById('line-pending-panel')?.remove();
+            if (!items?.length) {
+                showPendingEmptyHint();
+            } else {
+                hidePendingEmptyHint();
+            }
+        } else {
+            hidePendingEmptyHint();
+        }
+        syncPendingPanelVisibility();
+    }
+
+    async function refreshPendingLinks() {
+        const refreshUrl = lineSection?.dataset?.linePendingRefreshUrl;
+        const btn = document.getElementById('line-pending-refresh-btn');
+        const icon = document.getElementById('line-pending-refresh-icon');
+        if (!refreshUrl || !btn) return;
+
+        btn.disabled = true;
+        if (icon) icon.classList.add('fa-spin');
+
+        try {
+            let url = refreshUrl;
+            if (lineCreateMode) {
+                const exclude = [...recipientIdsSet()];
+                if (exclude.length) {
+                    const qs = new URLSearchParams();
+                    qs.set('exclude', exclude.join(','));
+                    url += (url.includes('?') ? '&' : '?') + qs.toString();
+                }
+            }
+
+            const res = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+                throw new Error(firstValidationError(json) || json.message || 'โหลดรายการ LINE ไม่สำเร็จ');
+            }
+
+            renderPendingFromServer(json.pending || []);
+
+            if (typeof Swal !== 'undefined') {
+                const n = json.count ?? (json.pending || []).length;
+                Swal.fire({
+                    icon: n > 0 ? 'success' : 'info',
+                    title: 'อัปเดตแล้ว',
+                    text: n > 0
+                        ? 'พบรายการรอผูก ' + n + ' รายการ (ไม่รวมที่ผูกแล้ว)'
+                        : 'ยังไม่มี LINE รอผูก — รอลูกค้าทัก Official Account',
+                    timer: 2200,
+                    showConfirmButton: false,
+                });
+            }
+        } catch (e) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'error', title: 'รีเฟรชไม่สำเร็จ', text: e.message });
+            } else {
+                alert(e.message);
+            }
+        } finally {
+            btn.disabled = false;
+            if (icon) icon.classList.remove('fa-spin');
+        }
     }
 
     function addPendingRow(p) {
@@ -464,6 +584,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     snapshotPendingFromDom();
+
+    document.getElementById('line-pending-refresh-btn')?.addEventListener('click', function () {
+        refreshPendingLinks();
+    });
 
     lineSection.addEventListener('click', function (e) {
         const btn = e.target.closest('.line-use-pending');

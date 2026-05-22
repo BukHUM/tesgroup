@@ -12,13 +12,19 @@ class LineCollectionNotificationService
 {
     public function __construct(
         private readonly LineMessagingService $lineMessaging,
+        private readonly DriverTrackService $driverTrack,
+        private readonly CollectionSurveyService $collectionSurvey,
     ) {}
 
     /**
      * @return array{fnsuccess: string, message: string, line_sent: bool, line_recipients: int, line_errors?: array}
      */
-    public function startDeparture(Transaction $transaction, ?int $nextHospitalId = null): array
-    {
+    public function startDeparture(
+        Transaction $transaction,
+        ?int $nextHospitalId = null,
+        ?float $driverLat = null,
+        ?float $driverLng = null,
+    ): array {
         $transaction = $transaction->fresh(['hospital']);
         if ($transaction->inactive) {
             return $this->fail('รายการไม่พร้อมใช้งาน');
@@ -37,12 +43,22 @@ class LineCollectionNotificationService
         $transaction->next_hospital_id = $targetHospitalId;
         $transaction->save();
 
+        $this->driverTrack->ensureTrackToken($transaction->fresh());
+
+        $transaction = $transaction->fresh();
+
+        if ($driverLat !== null && $driverLng !== null) {
+            $this->updateDriverLocation($transaction, $driverLat, $driverLng);
+            $transaction = $transaction->fresh();
+        }
+
         if ($transaction->line_departure_sent_at) {
             return [
                 'fnsuccess' => 'true',
                 'message' => 'บันทึกการเดินทางแล้ว (ส่ง LINE ไปแล้วก่อนหน้า)',
                 'line_sent' => false,
                 'line_recipients' => 0,
+                'track_url' => $this->driverTrack->trackUrl($transaction),
             ];
         }
 
@@ -64,6 +80,7 @@ class LineCollectionNotificationService
             'line_sent' => $result['any_sent'],
             'line_recipients' => $result['sent_count'],
             'line_errors' => $result['errors'] ?: null,
+            'track_url' => $this->driverTrack->trackUrl($transaction->fresh()),
         ];
     }
 
@@ -148,11 +165,11 @@ class LineCollectionNotificationService
     }
 
     /**
-     * หลังลายเซ็นโรงพยาบาล (sign_type=hos) — Gate A2 default
+     * หลังเช็คเอาท์ (สถานะที่ 4) — LINE ประเมิน ไม่มีลิงก์ติดตาม
      *
      * @return array{fnsuccess: string, message: string, line_sent: bool}
      */
-    public function sendCompletedAfterHospitalSign(Transaction $transaction): array
+    public function sendCompletedAfterCheckOut(Transaction $transaction): array
     {
         $transaction = $transaction->fresh(['hospital']);
         if ($transaction->line_completed_sent_at) {
@@ -168,11 +185,13 @@ class LineCollectionNotificationService
             return $this->fail('ไม่พบโรงพยาบาล');
         }
 
+        $this->collectionSurvey->ensureSurveyToken($transaction->fresh());
+
         $result = $this->broadcastToHospital(
             $hospital,
-            $transaction,
+            $transaction->fresh(),
             'completed_survey',
-            $this->buildCompletedMessage($transaction, $hospital),
+            $this->buildCompletedMessage($transaction->fresh(), $hospital),
         );
 
         if ($result['any_sent']) {
@@ -184,6 +203,18 @@ class LineCollectionNotificationService
             'fnsuccess' => 'true',
             'message' => $result['message'],
             'line_sent' => $result['any_sent'],
+        ];
+    }
+
+    /**
+     * @deprecated ใช้ sendCompletedAfterCheckOut — ลายเซ็น รพ. ไม่ส่ง LINE อีกต่อไป
+     */
+    public function sendCompletedAfterHospitalSign(Transaction $transaction): array
+    {
+        return [
+            'fnsuccess' => 'true',
+            'message' => 'LINE สำเร็จส่งเมื่อเช็คเอาท์เท่านั้น',
+            'line_sent' => false,
         ];
     }
 
@@ -290,24 +321,30 @@ class LineCollectionNotificationService
     private function buildDepartureMessage(Transaction $transaction, Hospital $hospital): string
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
+        $trackUrl = $this->driverTrack->trackUrl($transaction->fresh());
 
-        return "ทีม TES กำลังเดินทางไป {$hospital->hospital_name} รหัสงาน {$ref}";
+        return "ทีม TES กำลังเดินทางไป {$hospital->hospital_name} รหัสงาน {$ref}\nติดตามตำแหน่ง: {$trackUrl}";
     }
 
     private function buildNearArrivalMessage(Transaction $transaction, Hospital $hospital, float $distanceKm): string
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
         $km = number_format($distanceKm, 1);
+        $trackUrl = $transaction->track_token
+            ? $this->driverTrack->trackUrl($transaction)
+            : '';
 
-        return "ใกล้ถึง {$hospital->hospital_name} แล้ว (ประมาณ {$km} กม.) รหัสงาน {$ref}";
+        $suffix = $trackUrl !== '' ? "\nติดตามตำแหน่ง: {$trackUrl}" : '';
+
+        return "ใกล้ถึง {$hospital->hospital_name} แล้ว (ประมาณ {$km} กม.) รหัสงาน {$ref}{$suffix}";
     }
 
     private function buildCompletedMessage(Transaction $transaction, Hospital $hospital): string
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
-        $surveyUrl = url('/survey/placeholder?tx='.$transaction->id);
+        $surveyUrl = $this->collectionSurvey->surveyUrl($transaction);
 
-        return "เก็บขนสำเร็จที่ {$hospital->hospital_name} รหัสงาน {$ref}\nกรุณาประเมินบริการ: {$surveyUrl}";
+        return "เก็บขนที่ {$hospital->hospital_name} เสร็จสิ้นแล้ว รหัสงาน {$ref}\nกรุณาประเมินบริการ: {$surveyUrl}";
     }
 
     /** @return array{fnsuccess: string, message: string, line_sent: bool} */

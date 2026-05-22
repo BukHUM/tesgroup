@@ -1,5 +1,5 @@
 @php
-    $initialRouteId = old('route_parent_zone_id');
+    $initialRouteId = $txv('route_parent_zone_id', $formRouteId ?? '');
     $initialRouteRow = $initialRouteId !== null && $initialRouteId !== ''
         ? $parentZoneRoutes->first(fn ($r) => (string) ($r['id'] ?? '') === (string) $initialRouteId)
         : null;

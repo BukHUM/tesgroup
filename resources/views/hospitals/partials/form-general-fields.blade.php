@@ -24,6 +24,8 @@
             เบอร์โทรศัพท์ <span class="text-red-500">*</span>
         </label>
         <input type="tel" id="tel" name="tel" value="{{ old('tel', $hospital->tel ?? '') }}"
+               data-phone-format
+               inputmode="numeric" autocomplete="tel" maxlength="12"
                class="{{ $fc }} @error('tel') border-red-500 @enderror" placeholder="02-123-4567" required>
         @error('tel')
             <p class="{{ $fe }}">{{ $message }}</p>
@@ -37,15 +39,6 @@
         <input type="email" id="email011" name="email011" value="{{ old('email011', $hospital->email011 ?? '') }}"
                class="{{ $fc }} @error('email011') border-red-500 @enderror" placeholder="info@hospital.com" required>
         @error('email011')
-            <p class="{{ $fe }}">{{ $message }}</p>
-        @enderror
-    </div>
-
-    <div>
-        <label for="email012" class="{{ $fl }}">อีเมลสำรอง</label>
-        <input type="email" id="email012" name="email012" value="{{ old('email012', $hospital->email012 ?? '') }}"
-               class="{{ $fc }} @error('email012') border-red-500 @enderror" placeholder="backup@hospital.com">
-        @error('email012')
             <p class="{{ $fe }}">{{ $message }}</p>
         @enderror
     </div>

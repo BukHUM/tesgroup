@@ -2,6 +2,14 @@
 /node_modules
 /public/hot
 /public/storage
+# Map tiles (generate ด้วย php artisan track:generate-tiles)
+/public/tiles/**
+!/public/tiles/.gitkeep
+!/public/tiles/_missing.png
+/storage/tiles-cache/
+/storage/tiles-import/**
+!/storage/tiles-import/.gitkeep
+!/storage/tiles-import/README.txt
 /storage/*.key
 /vendor
 .env

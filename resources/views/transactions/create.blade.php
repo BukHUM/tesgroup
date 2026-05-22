@@ -5,7 +5,8 @@
 @section('content')
 @php
     extract(\App\Support\FormFieldTokens::vars(), EXTR_SKIP);
-    $formVars = compact('fc', 'fl', 'flSm', 'fh', 'fe', 'fg', 'flSlot', 'flInSlot', 'parentZoneRoutes', 'wasteTypes');
+    $txv = \App\Support\TransactionFormValues::resolver(null);
+    $formVars = compact('fc', 'fl', 'flSm', 'fh', 'fe', 'fg', 'flSlot', 'flInSlot', 'parentZoneRoutes', 'wasteTypes', 'txv');
 @endphp
 <div class="p-6">
     <div class="mb-8 tes-page-header">
@@ -32,6 +33,7 @@
 
     <form id="tx-create-form" action="{{ route('transactions.store') }}" method="POST">
         @csrf
+        @include('partials.form-return-to', ['fallback' => route('transactions.index', session('transactions.index.last_query', []))])
 
         <div class="mb-6 flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/80 px-4 py-3 text-sm text-blue-950">
             <i class="fas fa-info-circle mt-0.5 shrink-0 text-blue-600"></i>

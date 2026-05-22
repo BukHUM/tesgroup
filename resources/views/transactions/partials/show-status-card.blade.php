@@ -7,7 +7,7 @@
         $iconBg = 'bg-red-100';
         $iconText = 'text-red-600';
         $statusIcon = 'fa-ban';
-    } elseif ($transaction->time_out) {
+    } elseif (\App\Support\TransactionListStatus::hasCompleted($transaction)) {
         $statusLabel = 'เสร็จสิ้น';
         $statusClass = 'bg-emerald-100 text-emerald-800 ring-emerald-200';
         $borderClass = 'border-l-emerald-500';
@@ -15,7 +15,7 @@
         $iconBg = 'bg-emerald-100';
         $iconText = 'text-emerald-600';
         $statusIcon = 'fa-check-circle';
-    } elseif ($transaction->time_in) {
+    } elseif (\App\Support\TransactionListStatus::hasCheckedIn($transaction)) {
         $statusLabel = 'กำลังดำเนินการ';
         $statusClass = 'bg-blue-100 text-blue-800 ring-blue-200';
         $borderClass = 'border-l-blue-500';
@@ -23,6 +23,17 @@
         $iconBg = 'bg-blue-100';
         $iconText = 'text-blue-600';
         $statusIcon = 'fa-spinner';
+    } elseif (\App\Support\TransactionListStatus::isDeparting($transaction)) {
+        $phase = \App\Support\TransactionListStatus::resolveOperationalPhase($transaction);
+        $statusLabel = $phase['label'];
+        $statusClass = ($phase['key'] === 'near_arrival')
+            ? 'bg-violet-100 text-violet-800 ring-violet-200'
+            : 'bg-sky-100 text-sky-800 ring-sky-200';
+        $borderClass = ($phase['key'] === 'near_arrival') ? 'border-l-violet-500' : 'border-l-sky-500';
+        $headerClass = ($phase['key'] === 'near_arrival') ? 'bg-violet-50' : 'bg-sky-50';
+        $iconBg = ($phase['key'] === 'near_arrival') ? 'bg-violet-100' : 'bg-sky-100';
+        $iconText = ($phase['key'] === 'near_arrival') ? 'text-violet-600' : 'text-sky-600';
+        $statusIcon = ($phase['key'] === 'near_arrival') ? 'fa-location-arrow' : 'fa-truck';
     } else {
         $statusLabel = 'รอการดำเนินการ';
         $statusClass = 'bg-amber-100 text-amber-800 ring-amber-200';
@@ -83,6 +94,66 @@
                     </div>
                 </div>
             @endif
+            @if($transaction->departure_started_at)
+                <div class="flex items-start gap-2">
+                    <i class="fas fa-truck mt-0.5 text-sky-500 text-xs"></i>
+                    <div>
+                        <dt class="text-gray-500">เริ่มเดินทาง</dt>
+                        <dd class="font-medium text-gray-900 mt-0.5">
+                            {{ \Carbon\Carbon::parse($transaction->departure_started_at)->format('d/m/Y H:i') }}
+                        </dd>
+                    </div>
+                </div>
+            @endif
+            @if($transaction->line_near_arrival_sent_at)
+                <div class="flex items-start gap-2">
+                    <i class="fab fa-line mt-0.5 text-green-600 text-xs"></i>
+                    <div>
+                        <dt class="text-gray-500">แจ้งใกล้ถึง (LINE)</dt>
+                        <dd class="font-medium text-gray-900 mt-0.5">
+                            {{ \Carbon\Carbon::parse($transaction->line_near_arrival_sent_at)->format('d/m/Y H:i') }}
+                        </dd>
+                    </div>
+                </div>
+            @endif
+            @if(\App\Support\TransactionListStatus::hasCheckedIn($transaction))
+                <div class="flex items-start gap-2">
+                    <i class="fas fa-map-marker-alt mt-0.5 text-blue-500 text-xs"></i>
+                    <div>
+                        <dt class="text-gray-500">เช็คอินจริง (ถึงหน้างาน)</dt>
+                        <dd class="font-medium text-gray-900 mt-0.5">
+                            {{ \Carbon\Carbon::parse($transaction->checked_in_at)->format('d/m/Y H:i') }}
+                        </dd>
+                    </div>
+                </div>
+            @endif
         </dl>
+
+        @if(\App\Support\TransactionListStatus::hasCompleted($transaction))
+            <div class="mt-4 pt-4 border-t border-gray-100">
+                <p class="text-xs text-gray-500">เสร็จสิ้นจริง (เช็คเอาท์)</p>
+                <p class="text-sm font-medium text-gray-900 mt-0.5">
+                    {{ \Carbon\Carbon::parse($transaction->completed_at)->format('d/m/Y H:i') }}
+                </p>
+            </div>
+            @if($transaction->survey_token)
+                <div class="mt-3">
+                    <p class="text-xs text-gray-500">ลิงก์ประเมินลูกค้า</p>
+                    <a href="{{ route('survey.show', $transaction->survey_token) }}" target="_blank" rel="noopener"
+                       class="text-xs text-primary-600 hover:underline break-all">
+                        {{ route('survey.show', $transaction->survey_token) }}
+                    </a>
+                    @if($transaction->collectionSatisfaction)
+                        <p class="text-xs text-green-700 mt-1">
+                            ประเมินแล้ว: {{ $transaction->collectionSatisfaction->score }}/5
+                        </p>
+                    @endif
+                </div>
+            @endif
+        @endif
+
+        @unless(!empty($isArchived))
+            @include('transactions.partials.show-collection-flow', ['layout' => 'sidebar'])
+        @endunless
     </div>
 </div>

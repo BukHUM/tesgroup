@@ -40,26 +40,37 @@
                     <x-transaction-show-field label="ทะเบียนรถ" icon="fa-truck">
                         <p>{{ $transaction->car->car_no ?? 'ไม่ระบุ' }}</p>
                     </x-transaction-show-field>
-                    <x-transaction-show-field label="เวลาทำงาน" icon="fa-clock">
-                        <div class="space-y-1 text-sm">
-                            @if($transaction->time_in)
-                                <p class="flex items-center gap-2">
-                                    <span class="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-                                        <i class="fas fa-sign-in-alt text-[10px]"></i>เข้า
-                                    </span>
-                                    {{ $transaction->time_in }}
-                                </p>
+                    <x-transaction-show-field label="เวลาตามแผน / เช็คอิน" icon="fa-clock">
+                        <div class="space-y-2 text-sm">
+                            @if($transaction->time_in || $transaction->time_out)
+                                <p class="text-xs font-medium text-gray-500">ตามแผน (จากฟอร์มสร้างรายการ)</p>
+                                @if($transaction->time_in)
+                                    <p class="flex items-center gap-2">
+                                        <span class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                                            <i class="fas fa-sign-in-alt text-[10px]"></i>เข้า (แผน)
+                                        </span>
+                                        {{ $transaction->time_in }}
+                                    </p>
+                                @endif
+                                @if($transaction->time_out)
+                                    <p class="flex items-center gap-2">
+                                        <span class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                                            <i class="fas fa-sign-out-alt text-[10px]"></i>ออก (แผน)
+                                        </span>
+                                        {{ $transaction->time_out }}
+                                    </p>
+                                @endif
                             @endif
-                            @if($transaction->time_out)
+                            @if(\App\Support\TransactionListStatus::hasCheckedIn($transaction))
+                                <p class="text-xs font-medium text-gray-500 pt-1">เช็คอินจริง</p>
                                 <p class="flex items-center gap-2">
-                                    <span class="inline-flex items-center gap-1 rounded-md bg-rose-100 px-2 py-0.5 text-xs font-medium text-rose-800">
-                                        <i class="fas fa-sign-out-alt text-[10px]"></i>ออก
+                                    <span class="inline-flex items-center gap-1 rounded-md bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800">
+                                        <i class="fas fa-map-marker-alt text-[10px]"></i>เช็คอิน
                                     </span>
-                                    {{ $transaction->time_out }}
+                                    {{ \Carbon\Carbon::parse($transaction->checked_in_at)->format('d/m/Y H:i') }}
                                 </p>
-                            @endif
-                            @if(! $transaction->time_in && ! $transaction->time_out)
-                                <p class="text-gray-500">ยังไม่บันทึกเวลา</p>
+                            @elseif(! $transaction->time_in && ! $transaction->time_out)
+                                <p class="text-gray-500">ยังไม่กำหนดเวลาเข้า–ออกตามแผน</p>
                             @endif
                         </div>
                     </x-transaction-show-field>

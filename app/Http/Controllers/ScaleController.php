@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\Scale;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 class ScaleController extends Controller
 {
     use HandlesEquipmentPhoto;
+    use RedirectsToListIndex;
+
     public function index(Request $request)
     {
         $query = Scale::with('hospital');
@@ -100,7 +104,7 @@ class ScaleController extends Controller
 
     public function create()
     {
-        $hospitals = Hospital::orderBy('name')->get();
+        $hospitals = Hospital::orderBy('hospital_name')->get();
         return view('scales.create', compact('hospitals'));
     }
 
@@ -112,8 +116,9 @@ class ScaleController extends Controller
             'serial_number' => 'required|string|max:255|unique:tb_scales,serial_number',
             'scale_type' => 'required|string|max:255',
             'max_capacity' => 'required|numeric|min:0.1',
-            'hospital_id' => 'required|exists:hospitals,id',
+            'hospital_id' => 'required|exists:tb_hospital,id',
             'status' => 'required|in:active,maintenance,inactive',
+            'qr_code' => 'nullable|string|max:50|unique:tb_scales,qr_code',
         ] + $this->equipmentPhotoValidationRules());
 
         DB::beginTransaction();
@@ -122,20 +127,19 @@ class ScaleController extends Controller
             $data['photo_path'] = $this->storeNewEquipmentPhoto($request, 'scale-photos');
             $scale = Scale::create($data);
 
-            // Generate QR Code if requested
-            if ($request->has('generate_qr')) {
+            if (empty($scale->qr_code)) {
                 $scale->generateQRCode();
             }
 
             DB::commit();
-            
-            return redirect()->route('scales.index')
-                ->with('success', 'เพิ่มเครื่องชั่งน้ำหนักเรียบร้อยแล้ว');
-                
+
+            return $this->redirectAfterScaleSave($request, 'เพิ่มเครื่องชั่งน้ำหนักเรียบร้อยแล้ว');
         } catch (\Exception $e) {
             DB::rollback();
-            return back()->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการบันทึกข้อมูล: ' . $e->getMessage());
+
+            return redirect()->to(route('scales.create', [], false))
+                ->withInput()
+                ->with('error', 'เกิดข้อผิดพลาดในการบันทึกข้อมูล: '.$e->getMessage());
         }
     }
 
@@ -147,7 +151,7 @@ class ScaleController extends Controller
 
     public function edit(Scale $scale)
     {
-        $hospitals = Hospital::orderBy('name')->get();
+        $hospitals = Hospital::orderBy('hospital_name')->get();
         return view('scales.edit', compact('scale', 'hospitals'));
     }
 
@@ -159,8 +163,9 @@ class ScaleController extends Controller
             'serial_number' => 'required|string|max:255|unique:tb_scales,serial_number,' . $scale->id,
             'scale_type' => 'required|string|max:255',
             'max_capacity' => 'required|numeric|min:0.1',
-            'hospital_id' => 'required|exists:hospitals,id',
+            'hospital_id' => 'required|exists:tb_hospital,id',
             'status' => 'required|in:active,maintenance,inactive',
+            'qr_code' => 'nullable|string|max:50|unique:tb_scales,qr_code,'.$scale->id,
         ] + $this->equipmentPhotoValidationRules());
 
         DB::beginTransaction();
@@ -169,24 +174,23 @@ class ScaleController extends Controller
             $data['photo_path'] = $this->resolveEquipmentPhotoPath($request, $scale->photo_path, 'scale-photos');
             $scale->update($data);
 
-            // Generate QR Code if requested and doesn't exist
-            if ($request->has('generate_qr') && !$scale->qr_code) {
+            if (empty($scale->fresh()->qr_code)) {
                 $scale->generateQRCode();
             }
 
             DB::commit();
-            
-            return redirect()->route('scales.index')
-                ->with('success', 'อัปเดตข้อมูลเครื่องชั่งน้ำหนักเรียบร้อยแล้ว');
-                
+
+            return $this->redirectAfterScaleSave($request, 'อัปเดตข้อมูลเครื่องชั่งน้ำหนักเรียบร้อยแล้ว');
         } catch (\Exception $e) {
             DB::rollback();
-            return back()->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: ' . $e->getMessage());
+
+            return redirect()->to(route('scales.edit', $scale, false))
+                ->withInput()
+                ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: '.$e->getMessage());
         }
     }
 
-    public function destroy(Scale $scale)
+    public function destroy(Request $request, Scale $scale)
     {
         DB::beginTransaction();
         try {
@@ -194,13 +198,27 @@ class ScaleController extends Controller
             $scale->delete();
             DB::commit();
             
-            return redirect()->route('scales.index')
-                ->with('success', 'ลบเครื่องชั่งน้ำหนักเรียบร้อยแล้ว');
-                
+            return $this->redirectAfterScaleSave($request, 'ลบเครื่องชั่งน้ำหนักเรียบร้อยแล้ว');
         } catch (\Exception $e) {
             DB::rollback();
-            return back()->with('error', 'เกิดข้อผิดพลาดในการลบข้อมูล: ' . $e->getMessage());
+
+            return redirect()->to(route('scales.show', $scale, false))
+                ->with('error', 'เกิดข้อผิดพลาดในการลบข้อมูล: '.$e->getMessage());
         }
+    }
+
+    private function redirectAfterScaleSave(
+        Request $request,
+        string $message,
+        string $flashKey = 'success'
+    ): RedirectResponse {
+        return $this->redirectAfterFormSave(
+            $request,
+            ['scales.index', 'scales.create', 'scales.edit', 'scales.show'],
+            route('scales.index', [], false),
+            $message,
+            $flashKey
+        );
     }
 
     public function generateQR(Scale $scale)

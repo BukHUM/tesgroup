@@ -49,6 +49,7 @@
         <form id="user-edit-form" action="{{ route('users.update', $user) }}" method="POST" enctype="multipart/form-data">
             @csrf
             @method('PUT')
+            @include('partials.form-return-to')
 
             <div class="grid grid-cols-1 gap-6 p-5 xl:grid-cols-12 xl:gap-6 xl:p-6">
                 <div class="space-y-6 xl:col-span-8">
@@ -77,6 +78,7 @@
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('partials.bind-phone-input-script')
 @include('partials.validation-swal', [
     'validationSwalTitle' => 'ไม่สามารถบันทึกข้อมูลพนักงานได้',
     'validationSwalHint' => 'ตรวจสอบช่องที่มีเครื่องหมาย * และข้อความใต้ฟอร์ม',

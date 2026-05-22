@@ -50,7 +50,7 @@
                placeholder="09:00"
                @if($timeInRequired) required @endif
                class="{{ $fc }} max-w-[9rem] font-mono text-base @error('time_in') border-red-500 @enderror">
-        <p class="{{ $fh }}">รูปแบบ 24 ชม. เช่น <span class="font-mono">09:00</span> หรือ <span class="font-mono">17:30</span> (ไม่ใช้ AM/PM)</p>
+        <p class="{{ $fh }}">รูปแบบ 24 ชม. เช่น <span class="font-mono">09:00</span> หรือ <span class="font-mono">17:30</span></p>
         @error('time_in')
             <p class="{{ $fe }}">{{ $message }}</p>
         @enderror

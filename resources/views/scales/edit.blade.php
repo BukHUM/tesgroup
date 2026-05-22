@@ -29,7 +29,8 @@
         <form action="{{ route('scales.update', $scale) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             @method('PUT')
-            
+            @include('partials.form-return-to', ['fallback' => route('scales.index', [], false)])
+
             <!-- Basic Information -->
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
@@ -108,6 +109,8 @@
                             <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                         @enderror
                     </div>
+
+                    @include('scales.partials.form-qr-fields', ['scale' => $scale])
                 </div>
             </div>
 
@@ -248,56 +251,25 @@
                 </div>
             </div>
 
-            <!-- Status and QR Code -->
+            <!-- Status -->
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <i class="fas fa-qrcode text-primary-600 mr-2"></i>
-                    สถานะและ QR Code
+                    <i class="fas fa-toggle-on text-primary-600 mr-2"></i>
+                    สถานะ
                 </h3>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Status -->
-                    <div>
-                        <label for="status" class="block text-sm font-medium text-gray-700 mb-2">
-                            สถานะ <span class="text-red-500">*</span>
-                        </label>
-                        <select name="status" id="status" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">เลือกสถานะ</option>
-                            <option value="active" {{ old('status', $scale->status) == 'active' ? 'selected' : '' }}>ใช้งาน</option>
-                            <option value="maintenance" {{ old('status', $scale->status) == 'maintenance' ? 'selected' : '' }}>ซ่อมบำรุง</option>
-                            <option value="inactive" {{ old('status', $scale->status) == 'inactive' ? 'selected' : '' }}>หยุดใช้งาน</option>
-                        </select>
-                        @error('status')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- QR Code -->
-                    <div>
-                        <label for="qr_code" class="block text-sm font-medium text-gray-700 mb-2">
-                            QR Code
-                        </label>
-                        <div class="flex gap-2">
-                            <input type="text" id="qr_code" name="qr_code" value="{{ old('qr_code', $scale->qr_code ?? '') }}"
-                                   class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('qr_code') border-red-500 @enderror"
-                                   placeholder="รหัส QR Code" readonly>
-                            <button type="button" onclick="generateQRCode()" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors">
-                                <i class="fas fa-sync-alt mr-2"></i>
-                                Generate
-                            </button>
-                        </div>
-                        @error('qr_code')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                        
-                        <!-- QR Code Preview -->
-                        <div id="qr-preview" class="mt-4 hidden">
-                            <div class="bg-white p-4 rounded-lg border border-gray-200 text-center">
-                                <div id="qr-code-display" class="inline-block"></div>
-                                <p class="text-sm text-gray-600 mt-2">QR Code Preview</p>
-                            </div>
-                        </div>
-                    </div>
+                <div class="max-w-md">
+                    <label for="status" class="block text-sm font-medium text-gray-700 mb-2">
+                        สถานะ <span class="text-red-500">*</span>
+                    </label>
+                    <select name="status" id="status" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">เลือกสถานะ</option>
+                        <option value="active" {{ old('status', $scale->status) == 'active' ? 'selected' : '' }}>ใช้งาน</option>
+                        <option value="maintenance" {{ old('status', $scale->status) == 'maintenance' ? 'selected' : '' }}>ซ่อมบำรุง</option>
+                        <option value="inactive" {{ old('status', $scale->status) == 'inactive' ? 'selected' : '' }}>หยุดใช้งาน</option>
+                    </select>
+                    @error('status')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
@@ -349,67 +321,5 @@
 @endsection
 
 @push('scripts')
-<script>
-    function generateQRCode() {
-        const brand = document.getElementById('brand').value;
-        const model = document.getElementById('model').value;
-        
-        if (!brand || !model) {
-            alert('กรุณาเลือกยี่ห้อและรุ่นก่อน');
-            return;
-        }
-        
-        // Generate QR Code based on brand, model and timestamp
-        const timestamp = Date.now();
-        const qrData = `QR-S${brand.toUpperCase()}${model.toUpperCase()}_${timestamp}`;
-        
-        // Set QR code value
-        document.getElementById('qr_code').value = qrData;
-        
-        // Generate QR Code image using qrcode-generator
-        const qrDisplay = document.getElementById('qr-code-display');
-        qrDisplay.innerHTML = ''; // Clear previous QR code
-        
-        try {
-            // Generate QR Code using QR Server API
-            const qrCodeURL = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrData)}`;
-            
-            // Create image element
-            const img = document.createElement('img');
-            img.src = qrCodeURL;
-            img.alt = 'QR Code';
-            img.style.width = '200px';
-            img.style.height = '200px';
-            img.style.border = '1px solid #ddd';
-            img.style.borderRadius = '8px';
-            
-            // Handle image load error
-            img.onerror = function() {
-                // Fallback to alternative QR service
-                img.src = `https://chart.googleapis.com/chart?chs=200x200&cht=qr&chl=${encodeURIComponent(qrData)}`;
-            };
-            
-            qrDisplay.appendChild(img);
-            
-            // Show QR preview
-            document.getElementById('qr-preview').classList.remove('hidden');
-        } catch (error) {
-            console.error('QR Code generation error:', error);
-            alert('เกิดข้อผิดพลาดในการสร้าง QR Code');
-        }
-    }
-    
-    // Auto-generate QR code when brand and model are selected
-    document.getElementById('brand').addEventListener('change', function() {
-        if (this.value && document.getElementById('model').value && !document.getElementById('qr_code').value) {
-            generateQRCode();
-        }
-    });
-    
-    document.getElementById('model').addEventListener('change', function() {
-        if (this.value && document.getElementById('brand').value && !document.getElementById('qr_code').value) {
-            generateQRCode();
-        }
-    });
-</script>
+@include('scales.partials.form-qr-script')
 @endpush

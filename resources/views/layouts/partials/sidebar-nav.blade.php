@@ -2,7 +2,7 @@
     $navUser = Auth::user();
     $canStaffAdminMenu = $navUser->hasWebPermission('users') || $navUser->canManageRoles();
     $isUserAdminSection = request()->routeIs('users.*') || request()->routeIs('roles.*');
-    $isTransactionsSection = request()->routeIs('transactions.*') || request()->routeIs('transaction-entry-templates.*');
+    $isTransactionsSection = request()->routeIs('transactions.*');
     $isHospitalsSection = request()->routeIs('hospitals.*', 'hospital-types.*');
     $isParentZonesSection = request()->routeIs('parent-zones.regions.*')
         || request()->routeIs('parent-zones.routes.*')
@@ -49,9 +49,9 @@
             <button type="button"
                     onclick="toggleTransactionsMenu()"
                     class="tes-nav-link sidebar-nav-parent {{ $isTransactionsSection ? 'tes-nav-link--section' : '' }}"
-                    data-tooltip="บันทึกรายการ">
+                    data-tooltip="รายการเก็บขน">
                 <i class="fas fa-clipboard-list flex-shrink-0 {{ $isTransactionsSection ? 'text-purple-700' : 'text-purple-500' }}"></i>
-                <span class="sidebar-text min-w-0 flex-1 text-left">บันทึกรายการ</span>
+                <span class="sidebar-text min-w-0 flex-1 text-left">รายการเก็บขน</span>
                 <i id="transactionsMenuIcon"
                    class="fas {{ $isTransactionsSection ? 'fa-chevron-up' : 'fa-chevron-down' }} tes-nav-chevron"></i>
             </button>
@@ -67,12 +67,6 @@
                    data-tooltip="เพิ่มรายการ">
                     <i class="fas fa-plus-circle {{ request()->routeIs('transactions.create') ? '' : 'text-emerald-500' }}"></i>
                     <span class="sidebar-text">เพิ่มรายการ</span>
-                </a>
-                <a href="{{ route('transaction-entry-templates.index') }}"
-                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('transaction-entry-templates.*') ? 'tes-nav-link--active' : '' }}"
-                   data-tooltip="จัดการเทมเพลต">
-                    <i class="fas fa-layer-group {{ request()->routeIs('transaction-entry-templates.*') ? '' : 'text-violet-500' }}"></i>
-                    <span class="sidebar-text">จัดการเทมเพลต</span>
                 </a>
             </div>
         </div>

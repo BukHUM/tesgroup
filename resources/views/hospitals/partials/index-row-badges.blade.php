@@ -1,6 +1,17 @@
 @php
     /** @var \App\Models\Hospital $hospital */
     $scheduleSummary = $hospital->collectionScheduleSummary(80);
+    $lineRecipientCount = (int) ($hospital->active_line_recipients_count ?? 0);
+    $lineRecipientNames = $hospital->relationLoaded('activeLineRecipients')
+        ? $hospital->activeLineRecipients->pluck('display_name')->filter()->values()
+        : collect();
+    $lineTooltip = $lineRecipientCount > 0
+        ? ($lineRecipientNames->isNotEmpty()
+            ? 'ผู้รับ LINE: '.$lineRecipientNames->implode(', ').($lineRecipientCount > $lineRecipientNames->count() ? ' …' : '')
+            : 'มีผู้รับ LINE '.$lineRecipientCount.' รายการ')
+        : '';
+    $lineCountSuffix = $lineRecipientCount > 1 ? ' ('.$lineRecipientCount.')' : '';
+    $lineNameSuffix = $lineRecipientCount > 1 ? '+'.($lineRecipientCount - 1) : '';
 @endphp
 <div class="mt-1.5 flex flex-wrap gap-1.5">
     @if($hospital->collection_schedule_strict)
@@ -19,15 +30,22 @@
             <i class="fas fa-exclamation-triangle mr-1"></i>ยังไม่มีตาราง
         </span>
     @endif
-    @if($hospital->line_notify_enabled)
-        <span class="inline-flex items-center rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-medium text-sky-800">
-            <i class="fab fa-line mr-1"></i>LINE
+    @if($lineRecipientCount > 0)
+        <span class="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-medium text-green-800"
+              title="{{ $lineTooltip }}">
+            <i class="fab fa-line mr-1"></i>ผูก LINE{{ $lineCountSuffix }}
         </span>
-        @if(! $hospital->hasCoordinates())
-            <span class="inline-flex items-center rounded-full bg-yellow-100 px-2 py-0.5 text-[10px] font-medium text-yellow-900">
-                <i class="fas fa-map-marker-alt mr-1"></i>ไม่มีพิกัด
+        @if($lineRecipientNames->isNotEmpty())
+            <span class="max-w-[12rem] truncate text-[10px] text-green-800" title="{{ $lineTooltip }}">
+                {{ $lineRecipientNames->first() }}{{ $lineNameSuffix }}
             </span>
         @endif
+    @endif
+    @if($lineRecipientCount > 0 && ! $hospital->hasCoordinates())
+        <span class="inline-flex items-center rounded-full bg-yellow-100 px-2 py-0.5 text-[10px] font-medium text-yellow-900"
+              title="มีผู้รับ LINE แต่ยังไม่มีพิกัด — ระบบจะข้ามแจ้ง &quot;ใกล้จะถึง&quot;">
+            <i class="fas fa-map-marker-alt mr-1"></i>ไม่มีพิกัด
+        </span>
     @endif
     @if($hospital->contract_end_date && $hospital->contract_end_date->between(now()->startOfDay(), now()->addDays(30)->endOfDay()))
         <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-900">

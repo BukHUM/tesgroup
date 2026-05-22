@@ -68,15 +68,18 @@ class FactoryController extends Controller
             $factories = $query->orderBy('shot_name', 'asc')->paginate($perPage);
         }
 
-        // Get parent zones for filter dropdown
-        $parentZones = ParentZone::where('inactive', 0)->orderBy('parent_zone_name', 'asc')->get();
+        $regions = ParentZone::query()
+            ->active()
+            ->regions()
+            ->orderBy('parent_zone_name', 'asc')
+            ->get(['id', 'parent_zone_name', 'parent_zone_code']);
 
         $this->rememberListQuery($request, self::LIST_SESSION_KEY);
         if ($redirect = $this->redirectIfListPageEmpty($factories, $request, 'factories.index')) {
             return $redirect;
         }
 
-        return view('factories.index', compact('factories', 'stats', 'parentZones'));
+        return view('factories.index', compact('factories', 'stats', 'regions'));
     }
 
     public function export(Request $request): StreamedResponse
@@ -135,7 +138,7 @@ class FactoryController extends Controller
 
     private function buildFactoryIndexQuery(Request $request): Builder
     {
-        $query = Factory::query()->with('parentZone');
+        $query = Factory::query()->with(['parentZone', 'parentZone.parentZone']);
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -157,10 +160,23 @@ class FactoryController extends Controller
         }
 
         if ($request->filled('zone')) {
-            $query->where('parent_zone_id', $request->zone);
+            $regionId = (int) $request->zone;
+            if (ParentZone::query()->active()->regions()->where('id', $regionId)->exists()) {
+                $this->applyFactoryRegionFilter($query, $regionId);
+            }
         }
 
         return $query;
+    }
+
+    private function applyFactoryRegionFilter(Builder $query, int $regionId): void
+    {
+        $query->where(function ($q) use ($regionId) {
+            $q->where('parent_zone_id', $regionId)
+                ->orWhereHas('parentZone', function ($zoneQuery) use ($regionId) {
+                    $zoneQuery->where('parent_id', $regionId);
+                });
+        });
     }
 
     /**
@@ -229,7 +245,8 @@ class FactoryController extends Controller
      */
     public function create()
     {
-        $parentZones = ParentZone::where('inactive', 0)->orderBy('parent_zone_name', 'asc')->get();
+        $parentZones = ParentZone::query()->active()->regions()->orderBy('parent_zone_name', 'asc')->get();
+
         return view('factories.create', compact('parentZones'));
     }
 
@@ -251,7 +268,7 @@ class FactoryController extends Controller
             'parent_zone_id' => 'nullable|integer|exists:tb_parent_zone,id',
         ]);
 
-        Factory::create([
+        $factory = Factory::create([
             'inactive' => 0,
             'shot_name' => $request->shot_name,
             'full_name' => $request->full_name,
@@ -266,8 +283,11 @@ class FactoryController extends Controller
             'update_by' => auth()->id(),
         ]);
 
-        return redirect()->route('factories.index')
-            ->with('success', 'เพิ่มโรงกำจัดมูลฝอยเรียบร้อยแล้ว');
+        return $this->redirectAfterFactorySave(
+            $request,
+            $factory,
+            'เพิ่มโรงกำจัดมูลฝอยเรียบร้อยแล้ว'
+        );
     }
 
     /**
@@ -285,7 +305,8 @@ class FactoryController extends Controller
     public function edit($id)
     {
         $factory = Factory::findOrFail($id);
-        $parentZones = ParentZone::where('inactive', 0)->orderBy('parent_zone_name', 'asc')->get();
+        $parentZones = ParentZone::query()->active()->regions()->orderBy('parent_zone_name', 'asc')->get();
+
         return view('factories.edit', compact('factory', 'parentZones'));
     }
 
@@ -324,8 +345,21 @@ class FactoryController extends Controller
             'update_by' => auth()->id(),
         ]);
 
-        return redirect()->route('factories.index')
-            ->with('success', 'อัปเดตโรงกำจัดมูลฝอยเรียบร้อยแล้ว');
+        return $this->redirectAfterFactorySave(
+            $request,
+            $factory,
+            'บันทึกโรงกำจัดมูลฝอยเรียบร้อยแล้ว'
+        );
+    }
+
+    private function redirectAfterFactorySave(Request $request, Factory $factory, string $message): RedirectResponse
+    {
+        return $this->redirectAfterFormSave(
+            $request,
+            ['factories.index', 'factories.edit', 'factories.show', 'factories.create'],
+            route('factories.show', $factory),
+            $message
+        );
     }
 
     /**

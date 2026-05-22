@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="p-6">
+    @include('factories.partials.save-success-alert')
     <!-- Page Header -->
     <div class="mb-8">
         <div class="flex items-center justify-between">
@@ -11,7 +12,7 @@
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">โรงกำจัดมูลฝอย</h2>
                 <p class="text-gray-600">จัดการข้อมูลโรงกำจัดมูลฝอยในระบบ</p>
             </div>
-            <a href="{{ route('factories.create') }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
+            <a href="{{ route('factories.create', ['return_to' => url()->full()]) }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
                 <i class="fas fa-plus mr-2"></i>
                 เพิ่มโรงกำจัดมูลฝอย
             </a>
@@ -134,14 +135,14 @@
                         </select>
                     </div>
                     
-                    <!-- Zone Filter -->
+                    <!-- Region Filter -->
                     <div class="w-full sm:w-auto">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">เขตพื้นที่</label>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">ภูมิภาค</label>
                         <select name="zone" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">ทุกเขตพื้นที่</option>
-                            @foreach($parentZones as $zone)
-                                <option value="{{ $zone->id }}" {{ request('zone') == $zone->id ? 'selected' : '' }}>
-                                    {{ $zone->parent_zone_name }}
+                            <option value="">ทุกภูมิภาค</option>
+                            @foreach($regions as $region)
+                                <option value="{{ $region->id }}" {{ (string) request('zone') === (string) $region->id ? 'selected' : '' }}>
+                                    {{ $region->parent_zone_name }}
                                 </option>
                             @endforeach
                         </select>
@@ -217,9 +218,26 @@
                                 </div>
                             </div>
                         </td>
-                        <td class="px-6 py-4">
-                            <div class="text-sm text-gray-900">{{ $factory->address ?? 'ไม่ระบุที่อยู่' }}</div>
-                            <div class="text-sm text-gray-500">{{ $factory->parentZone?->parent_zone_name ?? 'ไม่ระบุเขต' }}</div>
+                        <td class="px-6 py-4 align-top max-w-xs">
+                            <div class="space-y-1.5">
+                                @if(filled($factory->address))
+                                    <p class="text-sm leading-snug text-gray-900">{{ $factory->address }}</p>
+                                @else
+                                    <p class="text-sm text-gray-400">—</p>
+                                @endif
+                                @php($regionName = $factory->regionZoneName())
+                                @if($regionName)
+                                    <span class="inline-flex max-w-full items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-900 ring-1 ring-sky-100">
+                                        <i class="fas fa-globe-asia shrink-0 text-[10px] text-sky-600" aria-hidden="true"></i>
+                                        <span class="truncate">{{ $regionName }}</span>
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1 rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs font-medium text-gray-500">
+                                        <i class="fas fa-globe-asia shrink-0 text-[10px] text-gray-400" aria-hidden="true"></i>
+                                        ไม่ระบุภูมิภาค
+                                    </span>
+                                @endif
+                            </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm text-gray-900">{{ $factory->full_name }}</div>
@@ -236,7 +254,7 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="tes-list-row-actions flex space-x-2">
                                 <a href="{{ route('factories.show', $factory->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('factories.edit', $factory->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                <a href="{{ route('factories.edit', ['factory' => $factory->id, 'return_to' => url()->full()]) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                 <button type="button"
                                     onclick="submitListDelete({ url: '{{ route('factories.destroy', $factory->id) }}', confirmText: 'คุณต้องการลบโรงกำจัดมูลฝอยนี้หรือไม่?' })"
                                     class="text-error-600 hover:text-error-900">ลบ</button>
@@ -260,7 +278,6 @@
 @endsection
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 @include('partials.list-bulk-scripts', [
     'bulkUrl' => route('factories.bulk-action'),
     'prefix' => 'factory',
@@ -268,25 +285,6 @@
     'selectAllId' => 'selectAllFactories',
 ])
 <script>
-    // Show success message if exists
-    @if(session('success'))
-        Swal.fire({
-            title: 'สำเร็จ!',
-            text: '{{ session('success') }}',
-            icon: 'success',
-            confirmButtonText: 'ตกลง'
-        });
-    @endif
-
-    @if(session('error'))
-        Swal.fire({
-            title: 'เกิดข้อผิดพลาด!',
-            text: '{{ session('error') }}',
-            icon: 'error',
-            confirmButtonText: 'ตกลง'
-        });
-    @endif
-
     // AJAX Search Suggestions
     document.addEventListener('DOMContentLoaded', function() {
         const searchInput = document.getElementById('search-input');

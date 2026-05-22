@@ -11,22 +11,81 @@ document.addEventListener('DOMContentLoaded', function() {
     const docDateHidden = document.getElementById('doc_date');
     
     if (docDateInput) {
-        flatpickr(docDateInput, {
+        const isCreateForm = !!document.getElementById('tx-create-form');
+        const docDatePickerOptions = {
             dateFormat: "d/m/Y",
             altInput: false,
             allowInput: true,
             clickOpens: true,
             onChange: function(selectedDates, dateStr, instance) {
                 if (selectedDates.length > 0) {
-                    const isoDate = selectedDates[0].toISOString().split('T')[0];
+                    const isoDate = instance.formatDate(selectedDates[0], 'Y-m-d');
                     docDateHidden.value = isoDate;
+                    docDateHidden.dispatchEvent(new Event('change', { bubbles: true }));
                     if (typeof countRecurrencePreview === 'function') countRecurrencePreview();
                 } else {
                     docDateHidden.value = '';
+                    docDateHidden.dispatchEvent(new Event('change', { bubbles: true }));
                 }
             }
+        };
+        if (isCreateForm) {
+            docDatePickerOptions.minDate = 'today';
+        }
+        flatpickr(docDateInput, docDatePickerOptions);
+    }
+
+    const repeatUntilDisplay = document.getElementById('repeat_until_display');
+    const repeatUntilHidden = document.getElementById('repeat_until');
+    let repeatUntilPicker = null;
+
+    if (repeatUntilDisplay && repeatUntilHidden) {
+        repeatUntilPicker = flatpickr(repeatUntilDisplay, {
+            dateFormat: 'd/m/Y',
+            allowInput: true,
+            clickOpens: true,
+            defaultDate: repeatUntilDisplay.value || null,
+            onChange: function (selectedDates, dateStr, instance) {
+                if (selectedDates.length > 0) {
+                    repeatUntilHidden.value = instance.formatDate(selectedDates[0], 'Y-m-d');
+                } else {
+                    repeatUntilHidden.value = '';
+                }
+                if (typeof countRecurrencePreview === 'function') {
+                    countRecurrencePreview();
+                }
+            },
+            onClose: function (selectedDates, dateStr) {
+                if (!dateStr.trim()) {
+                    repeatUntilHidden.value = '';
+                }
+            },
         });
     }
+
+    function syncRepeatUntilMinFromDocDate() {
+        if (!repeatUntilPicker || !docDateHidden) {
+            return;
+        }
+        const start = docDateHidden.value;
+        if (start) {
+            const parts = start.split('-');
+            if (parts.length === 3) {
+                repeatUntilPicker.set('minDate', new Date(
+                    parseInt(parts[0], 10),
+                    parseInt(parts[1], 10) - 1,
+                    parseInt(parts[2], 10)
+                ));
+            }
+        } else {
+            repeatUntilPicker.set('minDate', null);
+        }
+    }
+
+    if (docDateHidden) {
+        docDateHidden.addEventListener('change', syncRepeatUntilMinFromDocDate);
+    }
+    syncRepeatUntilMinFromDocDate();
 
     const tankcarSelect = document.getElementById('tankcar');
     const qtyFieldWrap = document.getElementById('qty-field-wrap');
@@ -83,6 +142,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const personnelHint = document.getElementById('personnel_route_hint');
     const driverSearch = document.getElementById('driver_search');
     const driverHidden = document.getElementById('driver_id');
+    const carSearch = document.getElementById('car_search');
+    const carHidden = document.getElementById('car_id');
     const hospitalWorkflowBlock = document.getElementById('hospital_workflow_block');
     const contractPanel = document.getElementById('hospital_contract_panel');
     const contractNameLine = document.getElementById('hospital_contract_name');
@@ -102,8 +163,17 @@ document.addEventListener('DOMContentLoaded', function() {
             return { routeId: 0, regionId: 0, regionName: '' };
         }
         const routeId = parseInt(routeHidden.value, 10) || 0;
-        const regionId = parseInt(routeHidden.getAttribute('data-parent') || '0', 10) || 0;
-        const regionName = routeHidden.getAttribute('data-region') || '';
+        let regionId = parseInt(routeHidden.getAttribute('data-parent') || '0', 10) || 0;
+        let regionName = routeHidden.getAttribute('data-region') || '';
+        if ((!regionId || !regionName) && routeId) {
+            const rr = allRoutes.find(x => String(x.id) === String(routeId));
+            if (rr) {
+                regionId = parseInt(rr.parent_id, 10) || regionId;
+                regionName = rr.region_name || regionName;
+                if (regionId) routeHidden.setAttribute('data-parent', String(regionId));
+                if (regionName) routeHidden.setAttribute('data-region', regionName);
+            }
+        }
         return { routeId, regionId, regionName };
     }
 
@@ -175,15 +245,33 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!repeatUntilInput || !repeatContractCap) return;
         const end = item && item.contract_end_date ? String(item.contract_end_date) : '';
         if (end) {
-            repeatUntilInput.max = end;
             repeatContractCap.textContent = 'สูงสุดตามสัญญาโรงพยาบาล: ' + formatThaiDate(end);
-            if (!repeatUntilInput.value || repeatUntilInput.value > end) {
+            if (repeatUntilPicker) {
+                const parts = end.split('-');
+                if (parts.length === 3) {
+                    const endDate = new Date(
+                        parseInt(parts[0], 10),
+                        parseInt(parts[1], 10) - 1,
+                        parseInt(parts[2], 10)
+                    );
+                    repeatUntilPicker.set('maxDate', endDate);
+                    const current = repeatUntilInput.value;
+                    if (!current || current > end) {
+                        repeatUntilPicker.setDate(endDate, true);
+                    }
+                }
+            } else if (!repeatUntilInput.value || repeatUntilInput.value > end) {
                 repeatUntilInput.value = end;
             }
         } else {
-            repeatUntilInput.removeAttribute('max');
+            if (repeatUntilPicker) {
+                repeatUntilPicker.set('maxDate', null);
+            } else {
+                repeatUntilInput.removeAttribute('max');
+            }
             repeatContractCap.textContent = 'โรงพยาบาลนี้ยังไม่ระบุวันสิ้นสุดสัญญา — กรุณาระบุวันสิ้นสุดทำซ้ำเอง';
         }
+        syncRepeatUntilMinFromDocDate();
     }
 
     const recurrenceFlexiblePanel = document.getElementById('recurrence_flexible_panel');
@@ -372,7 +460,9 @@ document.addEventListener('DOMContentLoaded', function() {
             countRecurrencePreview();
         });
     }
-    if (repeatUntilInput) repeatUntilInput.addEventListener('change', countRecurrencePreview);
+    if (repeatUntilInput) {
+        repeatUntilInput.addEventListener('change', countRecurrencePreview);
+    }
     if (repeatFrequencySelect) {
         repeatFrequencySelect.addEventListener('change', function() {
             syncRecurrenceFrequencyUi();
@@ -402,6 +492,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (factoryHint) factoryHint.classList.toggle('hidden', has);
         if (personnelHint) personnelHint.classList.toggle('hidden', has);
         if (driverSearch) driverSearch.disabled = !has;
+        if (carSearch) carSearch.disabled = !has;
         for (let i = 1; i <= 2; i++) {
             const ws = document.getElementById('worker_search' + i);
             if (ws) ws.disabled = !has;
@@ -417,6 +508,8 @@ document.addEventListener('DOMContentLoaded', function() {
             if (factoryHidden) factoryHidden.value = '';
             if (driverSearch) driverSearch.value = '';
             if (driverHidden) driverHidden.value = '';
+            if (carSearch) carSearch.value = '';
+            if (carHidden) carHidden.value = '';
             for (let i = 1; i <= 2; i++) {
                 const wh = document.getElementById('worker_id' + i);
                 const ws = document.getElementById('worker_search' + i);
@@ -446,7 +539,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (factoryHidden && factoryHidden.value) {
             const f = allFactories.find(x => String(x.id) === String(factoryHidden.value));
-            if (!f || !factoryMatchesRouteRegion(f)) {
+            if (!f || !factoryMatchesSelectedRegion(f)) {
                 factoryHidden.value = '';
                 if (factorySearch) factorySearch.value = '';
             }
@@ -467,6 +560,14 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!w || !personnelMatchesRoute(w)) {
                 wh.value = '';
                 if (ws) ws.value = '';
+            }
+        }
+
+        if (carHidden && carHidden.value) {
+            const c = allCars.find(x => String(x.id) === String(carHidden.value));
+            if (!c || !carMatchesRoute(c)) {
+                carHidden.value = '';
+                if (carSearch) carSearch.value = '';
             }
         }
     }
@@ -490,11 +591,16 @@ document.addEventListener('DOMContentLoaded', function() {
         return pz === routeId || (regionId > 0 && pz === regionId);
     }
 
-    function factoryMatchesRouteRegion(item) {
-        const { routeId, regionId } = getSelectedRouteContext();
-        if (!routeId || !regionId) return false;
-        const pz = item.parent_zone_id != null ? parseInt(item.parent_zone_id, 10) : NaN;
-        return pz === regionId;
+    /** โรงกำจัดอิงภูมิภาค (region) ไม่ใช่สายงาน */
+    function factoryMatchesSelectedRegion(item) {
+        const { regionId } = getSelectedRouteContext();
+        if (!regionId) return false;
+        const factoryRegionId = item.region_id != null ? parseInt(item.region_id, 10) : 0;
+        if (factoryRegionId > 0) {
+            return factoryRegionId === regionId;
+        }
+        const pz = item.parent_zone_id != null ? parseInt(item.parent_zone_id, 10) : 0;
+        return pz > 0 && pz === regionId;
     }
 
     function personnelMatchesRoute(item) {
@@ -505,7 +611,142 @@ document.addEventListener('DOMContentLoaded', function() {
         return ids.some(id => parseInt(id, 10) === routeId);
     }
 
-    const dropdownListTypes = new Set(['route', 'hospital', 'factory', 'driver', 'worker']);
+    function carMatchesRoute(item) {
+        const { routeId } = getSelectedRouteContext();
+        if (!routeId) return false;
+        const ids = item.work_route_ids || [];
+        if (!Array.isArray(ids) || ids.length === 0) return true;
+        return ids.some(id => parseInt(id, 10) === routeId);
+    }
+
+    const dropdownListTypes = new Set(['route', 'hospital', 'factory', 'driver', 'worker', 'car']);
+
+    function getFormSectionCard(el) {
+        return el ? el.closest('.tes-form-section') : null;
+    }
+
+    function setDropdownSectionLift(dropdown, lift) {
+        const card = getFormSectionCard(dropdown);
+        if (!card) return;
+        card.classList.toggle('tes-dropdown-section-active', !!lift);
+    }
+
+    function rememberDropdownHome(dropdown) {
+        if (!dropdown || dropdown._tesPortalHome) return;
+        dropdown._tesPortalHome = {
+            parent: dropdown.parentNode,
+            next: dropdown.nextSibling,
+        };
+    }
+
+    function portalSearchableDropdown(dropdown) {
+        if (!dropdown) return;
+        rememberDropdownHome(dropdown);
+        if (dropdown.parentNode !== document.body) {
+            document.body.appendChild(dropdown);
+        }
+        dropdown.setAttribute('data-tes-portaled', '1');
+    }
+
+    function restoreSearchableDropdownDom(dropdown) {
+        if (!dropdown) return;
+        const home = dropdown._tesPortalHome;
+        if (!home || !home.parent) return;
+        if (dropdown.parentNode === document.body) {
+            if (home.next && home.next.parentNode === home.parent) {
+                home.parent.insertBefore(dropdown, home.next);
+            } else {
+                home.parent.appendChild(dropdown);
+            }
+        }
+        dropdown.removeAttribute('data-tes-portaled');
+    }
+
+    function resetSearchableDropdown(dropdown) {
+        if (!dropdown) return;
+        dropdown.style.position = '';
+        dropdown.style.top = '';
+        dropdown.style.left = '';
+        dropdown.style.width = '';
+        dropdown.style.maxHeight = '';
+        dropdown.style.zIndex = '';
+        dropdown.removeAttribute('data-tes-floating');
+    }
+
+    function floatSearchableDropdown(dropdown, searchInput) {
+        if (!dropdown || !searchInput || dropdown.classList.contains('hidden')) return;
+        const rect = searchInput.getBoundingClientRect();
+        const gap = 4;
+        const cap = Math.min(320, Math.floor(window.innerHeight * 0.5));
+        const spaceBelow = window.innerHeight - rect.bottom - gap - 12;
+        const spaceAbove = rect.top - gap - 12;
+        let maxH = cap;
+        let top = rect.bottom + gap;
+        if (spaceBelow < 180 && spaceAbove > spaceBelow) {
+            maxH = Math.min(cap, spaceAbove);
+            top = Math.max(8, rect.top - gap - maxH);
+        } else {
+            maxH = Math.min(cap, Math.max(160, spaceBelow));
+        }
+        dropdown.style.position = 'fixed';
+        dropdown.style.top = `${top}px`;
+        dropdown.style.left = `${rect.left}px`;
+        dropdown.style.width = `${Math.max(rect.width, 220)}px`;
+        dropdown.style.maxHeight = `${maxH}px`;
+        dropdown.style.zIndex = '10050';
+        dropdown.setAttribute('data-tes-floating', '1');
+    }
+
+    function showSearchableDropdown(dropdown, searchInput) {
+        if (!dropdown || !searchInput) return;
+        dropdown.classList.remove('hidden');
+        setDropdownSectionLift(dropdown, true);
+        portalSearchableDropdown(dropdown);
+        floatSearchableDropdown(dropdown, searchInput);
+    }
+
+    function hideSearchableDropdown(dropdown, suggestions) {
+        if (!dropdown) return;
+        dropdown.classList.add('hidden');
+        resetSearchableDropdown(dropdown);
+        restoreSearchableDropdownDom(dropdown);
+        setDropdownSectionLift(dropdown, false);
+        if (suggestions) suggestions.innerHTML = '';
+    }
+
+    function hideAllSearchableDropdowns() {
+        document.querySelectorAll('[id$="_dropdown"]:not(.hidden)').forEach(function(dd) {
+            const suggestions = document.getElementById(dd.id.replace(/_dropdown$/, '_suggestions'));
+            hideSearchableDropdown(dd, suggestions);
+        });
+    }
+
+    function repositionOpenSearchableDropdowns() {
+        document.querySelectorAll('[id$="_dropdown"][data-tes-portaled="1"]:not(.hidden)').forEach(function(dd) {
+            const inputId = dd.id.replace(/_dropdown$/, '_search');
+            const input = document.getElementById(inputId);
+            if (input) floatSearchableDropdown(dd, input);
+        });
+    }
+
+    let dropdownRepositionTimer = null;
+    function scheduleDropdownReposition() {
+        if (dropdownRepositionTimer) clearTimeout(dropdownRepositionTimer);
+        dropdownRepositionTimer = setTimeout(repositionOpenSearchableDropdowns, 16);
+    }
+
+    window.addEventListener('scroll', scheduleDropdownReposition, true);
+    window.addEventListener('resize', scheduleDropdownReposition);
+
+    if (!window.__tesDropdownDismissBound) {
+        window.__tesDropdownDismissBound = true;
+        document.addEventListener('pointerdown', function(e) {
+            if (e.target.closest('[id$="_search"], [id$="_dropdown"], label[for]')) {
+                return;
+            }
+            hideAllSearchableDropdowns();
+        });
+    }
 
     // Searchable dropdown functionality
     function initSearchableDropdown(searchInputId, dropdownId, hiddenInputId, suggestionsId, dataArray, type) {
@@ -513,21 +754,17 @@ document.addEventListener('DOMContentLoaded', function() {
         const dropdown = document.getElementById(dropdownId);
         const hiddenInput = document.getElementById(hiddenInputId);
         const suggestions = document.getElementById(suggestionsId);
+        if (!searchInput || !dropdown || !hiddenInput || !suggestions) return;
 
         // Show dropdown on focus — แสดงรายการทั้งหมดที่กรองแล้วเมื่อยังไม่พิมพ์ (dropdown + search)
         searchInput.addEventListener('focus', function() {
             if (searchInput.disabled) return;
-            dropdown.classList.remove('hidden');
+            showSearchableDropdown(dropdown, searchInput);
             if (dropdownListTypes.has(type)) {
-                searchInput.dispatchEvent(new Event('input'));
-            }
-        });
-
-        // Hide dropdown when clicking outside
-        document.addEventListener('click', function(e) {
-            if (!searchInput.contains(e.target) && !dropdown.contains(e.target)) {
-                dropdown.classList.add('hidden');
-                suggestions.innerHTML = '';
+                requestAnimationFrame(function() {
+                    searchInput.dispatchEvent(new Event('input'));
+                    floatSearchableDropdown(dropdown, searchInput);
+                });
             }
         });
 
@@ -548,7 +785,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     return item.hospital_name.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm);
                 } else if (type === 'factory') {
-                    if (!factoryMatchesRouteRegion(item)) return false;
+                    if (!factoryMatchesSelectedRegion(item)) return false;
                     if (searchTerm.length === 0) return true;
                     return item.full_name.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm);
@@ -560,6 +797,8 @@ document.addEventListener('DOMContentLoaded', function() {
                            (item.uname && item.uname.toLowerCase().includes(searchTerm)) ||
                            (item.user_code && item.user_code.toLowerCase().includes(searchTerm));
                 } else if (type === 'car') {
+                    if (!carMatchesRoute(item)) return false;
+                    if (searchTerm.length === 0) return true;
                     return item.car_no.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm);
                 } else if (type === 'route') {
@@ -680,8 +919,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         searchInput.value = name;
                         
                         // ซ่อน dropdown
-                        dropdown.classList.add('hidden');
-                        suggestions.innerHTML = '';
+                        hideSearchableDropdown(dropdown, suggestions);
 
                         if (type === 'hospital') {
                             const picked = dataArray.find(x => String(x.id) === String(id));
@@ -738,6 +976,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 `;
                 suggestions.appendChild(noResultsDiv);
             }
+
+            if (!dropdown.classList.contains('hidden')) {
+                floatSearchableDropdown(dropdown, searchInput);
+            }
         });
     }
 
@@ -762,10 +1004,10 @@ document.addEventListener('DOMContentLoaded', function() {
             routeHidden.removeAttribute('data-region');
             routeHidden.removeAttribute('data-parent');
             routeSearchInput.value = '';
-            const rd = document.getElementById('route_dropdown');
-            const rs = document.getElementById('route_suggestions');
-            if (rd) rd.classList.add('hidden');
-            if (rs) rs.innerHTML = '';
+            hideSearchableDropdown(
+                document.getElementById('route_dropdown'),
+                document.getElementById('route_suggestions')
+            );
             applyRouteChangeSideEffects();
         });
     }
@@ -780,10 +1022,10 @@ document.addEventListener('DOMContentLoaded', function() {
             if (hospitalSearch) hospitalSearch.value = '';
             window.__lastPickedHospital = null;
             updateHospitalContractPanel(null);
-            const hd = document.getElementById('hospital_dropdown');
-            const hs = document.getElementById('hospital_suggestions');
-            if (hd) hd.classList.add('hidden');
-            if (hs) hs.innerHTML = '';
+            hideSearchableDropdown(
+                document.getElementById('hospital_dropdown'),
+                document.getElementById('hospital_suggestions')
+            );
         });
     }
 
@@ -794,10 +1036,10 @@ document.addEventListener('DOMContentLoaded', function() {
             e.stopPropagation();
             factoryHidden.value = '';
             factorySearch.value = '';
-            const fd = document.getElementById('factory_dropdown');
-            const fs = document.getElementById('factory_suggestions');
-            if (fd) fd.classList.add('hidden');
-            if (fs) fs.innerHTML = '';
+            hideSearchableDropdown(
+                document.getElementById('factory_dropdown'),
+                document.getElementById('factory_suggestions')
+            );
         });
     }
 
@@ -808,10 +1050,24 @@ document.addEventListener('DOMContentLoaded', function() {
             e.stopPropagation();
             driverHidden.value = '';
             driverSearch.value = '';
-            const dd = document.getElementById('driver_dropdown');
-            const ds = document.getElementById('driver_suggestions');
-            if (dd) dd.classList.add('hidden');
-            if (ds) ds.innerHTML = '';
+            hideSearchableDropdown(
+                document.getElementById('driver_dropdown'),
+                document.getElementById('driver_suggestions')
+            );
+        });
+    }
+
+    const carClearBtn = document.getElementById('car_clear_choice');
+    if (carClearBtn && carHidden && carSearch) {
+        carClearBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            carHidden.value = '';
+            carSearch.value = '';
+            hideSearchableDropdown(
+                document.getElementById('car_dropdown'),
+                document.getElementById('car_suggestions')
+            );
         });
     }
 
@@ -825,18 +1081,28 @@ document.addEventListener('DOMContentLoaded', function() {
             e.stopPropagation();
             wHidden.value = '';
             wSearch.value = '';
-            const wd = document.getElementById('worker_dropdown' + i);
-            const ws = document.getElementById('worker_suggestions' + i);
-            if (wd) wd.classList.add('hidden');
-            if (ws) ws.innerHTML = '';
+            hideSearchableDropdown(
+                document.getElementById('worker_dropdown' + i),
+                document.getElementById('worker_suggestions' + i)
+            );
         });
     }
 
     // Set initial values from existing transaction data
     function setInitialValues() {
-        if (routeHidden && routeSearchInput && routeHidden.value && (!routeSearchInput.value || !String(routeSearchInput.value).trim())) {
+        if (routeHidden && routeSearchInput && routeHidden.value) {
             const rr = allRoutes.find(x => String(x.id) === String(routeHidden.value));
-            if (rr) routeSearchInput.value = rr.label;
+            if (rr) {
+                if (!routeSearchInput.value || !String(routeSearchInput.value).trim()) {
+                    routeSearchInput.value = rr.label;
+                }
+                if (rr.parent_id != null) {
+                    routeHidden.setAttribute('data-parent', String(rr.parent_id));
+                }
+                if (rr.region_name) {
+                    routeHidden.setAttribute('data-region', rr.region_name);
+                }
+            }
         }
 
         const hospitalId = document.getElementById('hospital_id').value;
@@ -882,6 +1148,11 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 
 <style>
+/* Form sections: lift stacking when a searchable dropdown is open */
+.tes-form-section.tes-dropdown-section-active {
+    z-index: 50;
+}
+
 /* Searchable dropdown */
 [id$="_dropdown"] {
     box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
@@ -889,6 +1160,13 @@ document.addEventListener('DOMContentLoaded', function() {
     border-radius: 12px;
     margin-top: 4px;
     overflow-x: hidden;
+    z-index: 60;
+}
+
+[id$="_dropdown"][data-tes-portaled="1"] {
+    margin-top: 0;
+    position: fixed !important;
+    z-index: 10050 !important;
 }
 
 [id$="_suggestions"] {
@@ -952,6 +1230,7 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 
 .flatpickr-calendar {
+    z-index: 10000;
     font-family: inherit;
     border-radius: 0.5rem;
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);

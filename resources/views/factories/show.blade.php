@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="p-6">
+    @include('factories.partials.save-success-alert')
     <!-- Page Header -->
     <div class="mb-8">
         <div class="flex items-center justify-between">
@@ -12,7 +13,7 @@
                 <p class="text-gray-600">ข้อมูลรายละเอียดของโรงกำจัดมูลฝอย</p>
             </div>
             <div class="flex space-x-2">
-                <a href="{{ route('factories.edit', $factory->id) }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                <a href="{{ route('factories.edit', ['factory' => $factory->id, 'return_to' => route('factories.show', $factory->id)]) }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
                     <i class="fas fa-edit mr-2"></i>
                     แก้ไข
                 </a>

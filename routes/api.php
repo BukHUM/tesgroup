@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\MobileDocumentController;
 use App\Http\Controllers\Api\MobileAppLogController;
 use App\Http\Controllers\Api\MobileLineController;
 use App\Http\Controllers\LineWebhookController;
+use App\Http\Controllers\PublicSurveyController;
 
 /*
 |--------------------------------------------------------------------------
@@ -36,6 +37,11 @@ Route::options('/{any}', function () {
         ->header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, Accept, Origin')
         ->header('Access-Control-Allow-Credentials', 'true');
 })->where('any', '.*');
+
+// แบบประเมินหลังเช็คเอาท์ (ลูกค้า — ไม่ต้อง login)
+Route::post('/public/survey/{token}', [PublicSurveyController::class, 'store'])
+    ->where('token', '[A-Za-z0-9]+')
+    ->name('survey.store');
 
 // LINE Messaging API webhook (no auth — signature verified in controller)
 Route::post('/line/webhook', [LineWebhookController::class, 'handle']);
@@ -451,9 +457,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/mobile/transaction/start-departure', [MobileLineController::class, 'startDeparture']);
     Route::post('/mobile/transaction/report-location', [MobileLineController::class, 'reportLocation'])
         ->middleware('throttle:120,1');
+    Route::post('/mobile/transaction/check-in', [MobileLineController::class, 'checkIn']);
+    Route::post('/mobile/transaction/check-out', [MobileLineController::class, 'checkOut']);
     Route::post('/mobiletransaction/start-departure', [MobileLineController::class, 'startDeparture']);
     Route::post('/mobiletransaction/report-location', [MobileLineController::class, 'reportLocation'])
         ->middleware('throttle:120,1');
+    Route::post('/mobiletransaction/check-in', [MobileLineController::class, 'checkIn']);
+    Route::post('/mobiletransaction/check-out', [MobileLineController::class, 'checkOut']);
     
     // Prepare data routes
     Route::get('/prepare', [MobileTransactionController::class, 'getPrepareData']);

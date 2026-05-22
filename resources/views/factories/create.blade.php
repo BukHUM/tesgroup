@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="p-6">
+    @include('factories.partials.save-success-alert')
     <!-- Page Header -->
     <div class="mb-8">
         <div class="flex items-center justify-between">
@@ -22,6 +23,7 @@
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
         <form method="POST" action="{{ route('factories.store') }}">
             @csrf
+            @include('partials.form-return-to', ['fallback' => request('return_to', route('factories.index', session('factories.index.last_query', [])))])
             <div class="p-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- ชื่อย่อ -->

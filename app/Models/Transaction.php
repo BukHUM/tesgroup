@@ -35,6 +35,8 @@ class Transaction extends Model
         'new_transaction_id',
         'time_in',
         'time_out',
+        'checked_in_at',
+        'completed_at',
         'departure_started_at',
         'next_hospital_id',
         'line_departure_sent_at',
@@ -43,6 +45,10 @@ class Transaction extends Model
         'driver_last_lat',
         'driver_last_lng',
         'driver_location_at',
+        'track_token',
+        'track_expires_at',
+        'survey_token',
+        'survey_expires_at',
         'tankcar',
         'qty',
         'plan_id',
@@ -73,6 +79,8 @@ class Transaction extends Model
         'edit_by' => 'integer',
         'new_transaction_id' => 'integer',
         'next_hospital_id' => 'integer',
+        'checked_in_at' => 'datetime',
+        'completed_at' => 'datetime',
         'departure_started_at' => 'datetime',
         'line_departure_sent_at' => 'datetime',
         'line_near_arrival_sent_at' => 'datetime',
@@ -80,6 +88,8 @@ class Transaction extends Model
         'driver_last_lat' => 'float',
         'driver_last_lng' => 'float',
         'driver_location_at' => 'datetime',
+        'track_expires_at' => 'datetime',
+        'survey_expires_at' => 'datetime',
         'qty' => 'integer',
         'plan_id' => 'integer',
         'contract_id' => 'integer',
@@ -169,6 +179,11 @@ class Transaction extends Model
         return $this->hasMany(\App\Models\TransactionSign::class, 'transaction_id');
     }
 
+    public function collectionSatisfaction()
+    {
+        return $this->hasOne(CollectionSatisfaction::class, 'transaction_id');
+    }
+
     // Scopes
     public function scopeActive($query)
     {
@@ -177,17 +192,17 @@ class Transaction extends Model
 
     public function scopePending($query)
     {
-        return $query->where('inactive', 0)->whereNull('time_out');
+        return $query->where('inactive', 0)->whereNull('completed_at');
     }
 
     public function scopeInProgress($query)
     {
-        return $query->where('inactive', 0)->whereNotNull('time_in')->whereNull('time_out');
+        return $query->where('inactive', 0)->whereNotNull('checked_in_at')->whereNull('completed_at');
     }
 
     public function scopeCompleted($query)
     {
-        return $query->where('inactive', 0)->whereNotNull('time_out');
+        return $query->where('inactive', 0)->whereNotNull('completed_at');
     }
 
     public function scopeCancelled($query)
@@ -199,11 +214,11 @@ class Transaction extends Model
     {
         switch ($status) {
             case 'pending':
-                return $query->where('inactive', 0)->whereNull('time_out');
+                return $query->where('inactive', 0)->whereNull('checked_in_at')->whereNull('completed_at');
             case 'in_progress':
-                return $query->where('inactive', 0)->whereNotNull('time_in')->whereNull('time_out');
+                return $query->where('inactive', 0)->whereNotNull('checked_in_at')->whereNull('completed_at');
             case 'completed':
-                return $query->where('inactive', 0)->whereNotNull('time_out');
+                return $query->where('inactive', 0)->whereNotNull('completed_at');
             case 'cancelled':
                 return $query->where('inactive', 1);
             default:

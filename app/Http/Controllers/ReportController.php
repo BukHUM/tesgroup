@@ -239,8 +239,8 @@ class ReportController extends Controller
                 DB::raw('DATE(doc_date) as date'),
                 DB::raw('COUNT(*) as total_transactions'),
                 DB::raw('SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed'),
-                DB::raw('SUM(CASE WHEN time_in IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress'),
-                DB::raw('SUM(CASE WHEN time_in IS NULL THEN 1 ELSE 0 END) as pending'),
+                DB::raw('SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress'),
+                DB::raw('SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending'),
                 DB::raw('AVG(CASE WHEN time_in IS NOT NULL AND time_out IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, CONCAT(doc_date, " ", time_in), CONCAT(doc_date, " ", time_out)) ELSE NULL END) as avg_duration_minutes')
             ])
             ->groupBy(DB::raw('DATE(doc_date)'))
@@ -311,8 +311,8 @@ class ReportController extends Controller
     {
         return [
             'total' => $transactions->count(),
-            'pending' => $transactions->where('time_in', null)->count(),
-            'in_progress' => $transactions->where('time_in', '!=', null)->where('time_out', null)->count(),
+            'pending' => $transactions->where('checked_in_at', null)->where('time_out', null)->count(),
+            'in_progress' => $transactions->where('checked_in_at', '!=', null)->where('time_out', null)->count(),
             'completed' => $transactions->where('time_out', '!=', null)->count(),
             'total_qty' => $transactions->sum('qty'),
             'avg_qty' => $transactions->avg('qty'),
@@ -532,7 +532,7 @@ class ReportController extends Controller
                             $transaction->qty,
                             $transaction->time_in ?? '-',
                             $transaction->time_out ?? '-',
-                            $transaction->time_out ? 'เสร็จสิ้น' : ($transaction->time_in ? 'กำลังดำเนินการ' : 'รอการดำเนินการ')
+                            $transaction->time_out ? 'เสร็จสิ้น' : ($transaction->checked_in_at ? 'กำลังดำเนินการ' : 'รอการดำเนินการ')
                         ]);
                     }
                     break;

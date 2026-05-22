@@ -7,7 +7,7 @@
 return [
     'definitions' => [
         'dashboard' => ['label' => 'แดชบอร์ด'],
-        'transactions' => ['label' => 'บันทึกรายการ'],
+        'transactions' => ['label' => 'รายการเก็บขน'],
         'users' => ['label' => 'พนักงาน'],
         'users_assign_roles' => ['label' => 'พนักงาน — กำหนด/เปลี่ยนบทบาท (Role)'],
         'roles' => ['label' => 'บทบาท (Role)'],

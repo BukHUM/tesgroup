@@ -21,6 +21,7 @@ class Inverter extends Model
         'output_voltage',
         'frequency',
         'efficiency',
+        'parent_zone_id',
         'hospital_id',
         'department',
         'location_detail',
@@ -41,6 +42,11 @@ class Inverter extends Model
     ];
 
     // Relationships
+    public function workRoute()
+    {
+        return $this->belongsTo(ParentZone::class, 'parent_zone_id');
+    }
+
     public function hospital()
     {
         return $this->belongsTo(Hospital::class);

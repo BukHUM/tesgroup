@@ -24,9 +24,9 @@ class TransactionPerformanceService
 
             return DB::table($t)->selectRaw('
                 COUNT(*) as total,
-                SUM(CASE WHEN inactive = 0 AND time_out IS NULL THEN 1 ELSE 0 END) as pending,
-                SUM(CASE WHEN inactive = 0 AND time_in IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress,
-                SUM(CASE WHEN inactive = 0 AND time_out IS NOT NULL THEN 1 ELSE 0 END) as completed,
+                SUM(CASE WHEN inactive = 0 AND completed_at IS NULL THEN 1 ELSE 0 END) as pending,
+                SUM(CASE WHEN inactive = 0 AND checked_in_at IS NOT NULL AND completed_at IS NULL THEN 1 ELSE 0 END) as in_progress,
+                SUM(CASE WHEN inactive = 0 AND completed_at IS NOT NULL THEN 1 ELSE 0 END) as completed,
                 SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) as cancelled
             ')->first();
         });

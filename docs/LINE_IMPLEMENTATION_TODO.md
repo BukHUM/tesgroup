@@ -1,7 +1,7 @@
 # LINE แจ้งลูกค้า — ลำดับก่อน–หลัง & To-Do (พร้อมลงมือ)
 
 เอกสารนี้เป็น **แผนปฏิบัติการ** สำหรับทีม dev — ทำตามลำดับ ติ๊ก `[x]` เมื่อเสร็จ  
-อ้างอิง: [`LINE_HOSPITAL_COLLECTION_NOTIFICATIONS.md`](./LINE_HOSPITAL_COLLECTION_NOTIFICATIONS.md) · [`PLAN_LINE_REALTIME_DRIVER_TRACKING.md`](./PLAN_LINE_REALTIME_DRIVER_TRACKING.md)
+อ้างอิง: [`LINE_HOSPITAL_COLLECTION_NOTIFICATIONS.md`](./LINE_HOSPITAL_COLLECTION_NOTIFICATIONS.md) · [`PLAN_LINE_REALTIME_DRIVER_TRACKING.md`](./PLAN_LINE_REALTIME_DRIVER_TRACKING.md) · [`MOBILE_COLLECTION_STATUS.md`](./MOBILE_COLLECTION_STATUS.md)
 
 ---
 
@@ -184,15 +184,15 @@
 
 ### 3.1 UI / flow
 
-- [ ] หลังจบจุดปัจจุบัน: ปุ่ม/ขั้นตอน **“กำลังเดินทางไป [ชื่อ รพ.]”** → เรียก API Phase 1
-- [ ] แสดงผลถ้า LINE ไม่ส่ง (ไม่ผูก LINE / ปิดแจ้ง)
+- [x] หน้ารายการเก็บขน: ปุ่ม **“กำลังเดินทางไป รพ.”** → `start-departure` (`hospitals.page.dart`)
+- [x] แสดงผลถ้า LINE ไม่ส่ง (ไม่ผูก LINE / ปิดแจ้ง)
 
 ### 3.2 พิกัด
 
-- [ ] ขอ permission location (Android/iOS)
-- [ ] ส่งพิกัดเป็นระยะเมื่อสถานะ “กำลังไปปลายทาง” — **ทุก 1–2 นาที** (ตาม Gate A8)
-- [ ] **ไม่ทำ** UI แผนที่ในแอป (ตาม Gate A9)
-- [ ] หยุดส่งเมื่อจบขา / ออกจากสถานะเดินทาง
+- [x] ใช้ `GpsRequirement` ก่อนเริ่มเดินทาง
+- [x] ส่งพิกัดทุก **90 วินาที** ผ่าน `DriverLocationTrackService` (ตาม Gate A8)
+- [x] **ไม่ทำ** UI แผนที่ในแอป (ตาม Gate A9)
+- [x] หยุดส่งเมื่อลายเซ็น รพ. (`hos`) หรือ logout
 - [ ] (Android) พิจารณา foreground service ถ้าต้องส่งต่อเมื่อจอปิด
 
 ### 3.3 ทดสอบ Phase 3
@@ -221,21 +221,21 @@
 
 ---
 
-## Phase 5 — LINE “สำเร็จ + ประเมิน”
+## Phase 5 — LINE “สำเร็จ + ประเมิน” (ผูก **เช็คเอาท์** ไม่ใช่ลายเซ็น)
 
-**เป้าหมาย:** หลังเก็บเสร็จที่ รพ. (ตาม Gate A2) → LINE + ลิงก์สลิป + แบบประเมิน
+**เป้าหมาย:** หลังพนักงานกด **เช็คเอาท์** (สถานะที่ 4 ใน [`MOBILE_COLLECTION_STATUS.md`](./MOBILE_COLLECTION_STATUS.md)) → LINE **ไม่มี**ลิงก์ติดตาม + ลิงก์ประเมิน
 
 ### 5.1 Database
 
-- [ ] `tb_collection_satisfaction` (หรือเทียบเท่า): `transaction_id`, `score`, `comment`, `submitted_at`, `line_user_id` optional
+- [x] `tb_collection_satisfaction` + `survey_token` / `survey_expires_at` บน `tb_transaction`
 
 ### 5.2 Backend
 
-- [x] Hook หลังลายเซ็น `sign_type = hos` → `LineCollectionNotificationService::sendCompletedAfterHospitalSign()` (ลิงก์ประเมิน placeholder)
-- [ ] Token ครั้งเดียวสำหรับลิงก์ประเมิน (signed URL)
-- [ ] Route สาธารณะ `GET /survey/{token}` + `POST` บันทึกคะแนน
-- [ ] (Optional) LIFF app แทนหน้าเว็บสั้น
-- [ ] ลิงก์ดูสลิป/เอกสาร — ใช้ URL ที่มีอยู่แล้วในระบบ (ตรวจ route ปัจจุบัน)
+- [x] LINE ประเมินผูก **เช็คเอาท์** (`sendCompletedAfterCheckOut`) — ไม่ยิงจากลายเซ็น `hos`
+- [x] Token ลิงก์ประเมิน (`survey_token`)
+- [x] `GET /survey/{token}` + `POST /api/public/survey/{token}`
+- [ ] (Optional) LIFF app แทนหน้าเว็บ
+- [ ] ลิงก์ดูสลิปใน LINE (ถ้าต้องการ — ใช้ route เอกสารที่มีอยู่)
 
 ### 5.3 ทดสอบ Phase 5
 
@@ -251,9 +251,9 @@
 
 **ทำหลัง Phase 1–3 (และ 5 ถ้ารวม release)**
 
-- [ ] หน้าแอดมินดู `tb_line_message_log` (filter ตาม รพ. / transaction / สถานะ failed)
-- [ ] เอกสารทีม: วิธีผูก LINE, เปิด/ปิดแจ้ง, ตั้งระยะ กม.
-- [ ] นโยบาย PDPA: เก็บพิกัดพนักงาน, opt-in LINE — ไฟล์ใน `docs/` หรือ privacy page
+- [x] หน้าแอดมิน `/line-message-log`
+- [x] เอกสารทีม: [`LINE_TEAM_SETUP.md`](./LINE_TEAM_SETUP.md)
+- [x] PDPA สรุป: [`LINE_PDPA.md`](./LINE_PDPA.md) · UAT: [`UAT_LINE_COLLECTION.md`](./UAT_LINE_COLLECTION.md)
 - [ ] ตรวจ log ไม่ leak `LINE_CHANNEL_ACCESS_TOKEN`
 - [ ] UAT checklist:
   - [ ] กรณีปิด `line_notify_enabled` → ไม่ส่งทั้ง 3 ขั้น
@@ -270,25 +270,22 @@
 
 ### 7.1 Token + ลิงก์ใน LINE (ร่วม Phase 1)
 
-- [ ] สร้าง `track_token` ต่อขา/transaction (สุ่มยาว, หมดอายุเมื่อจบขา)
-- [ ] URL ใน LINE ครั้งที่ 1 (และ 2 ถ้าต้องการ): `https://{APP_URL}/track/{token}`
-- [ ] บันทึก `track_expires_at` / ปิด token เมื่อจบขา
+- [x] `track_token` + `track_expires_at`
+- [x] URL ใน LINE ครั้งที่ 1 และ 2
+- [x] ปิด token เมื่อเช็คเอาท์
 
 ### 7.2 แผนที่ tiles บน server (Phase 7a)
 
-- [ ] กำหนด bbox พื้นที่ใช้งาน (จังหวัด/เส้นทาง)
-- [ ] เตรียมชุด tiles (OSM → raster/MBTiles) วางใต้ `public/tiles/` หรือ nginx
-- [ ] Route `GET /tiles/{z}/{x}/{y}.png` + cache headers
-- [ ] Attribution OSM ในหน้าเว็บ
+- [x] สร้าง tiles: `php artisan track:generate-tiles` (--docker OSM จริง / --demo) — [`TRACK_LOCAL_TILES.md`](./TRACK_LOCAL_TILES.md)
+- [x] Route `GET /tiles/{z}/{x}/{y}.png`
+- [x] Attribution OSM (default ใช้ OSM tile URL)
 
 ### 7.3 หน้าเว็บลูกค้า (Phase 7b)
 
-- [ ] `GET /track/{token}` — Blade + Leaflet (หรือเทียบเท่า)
-- [ ] `GET /api/public/track/{token}` — JSON พิกัดล่าสุด + ชื่อ รพ. + `updated_at`
-- [ ] JS poll ทุก **15–30 วินาที** อัปเดต marker
-- [ ] Marker รพ. ปลายทาง + marker รถ (พิกัดจาก DB)
-- [ ] Token หมดอายุ / ขาจบ → หน้าแจ้ง “สิ้นสุดการติดตาม”
-- [ ] `noindex`, HTTPS production
+- [x] `GET /track/{token}` + Leaflet + poll
+- [x] `GET /api/public/track/{token}`
+- [x] Marker รพ. + รถ
+- [x] หมดอายุเมื่อจบขา + `noindex`
 
 ### 7.4 ทดสอบ Phase 7
 
@@ -319,12 +316,12 @@
 | 0 — LINE + DB + Push ทดสอบ | [x] โค้ดพร้อม — รอใส่ token + ทดสอบจริง |
 | 1 — กำลังจะไป | [x] API พร้อม |
 | 2 — ใกล้จะถึง | [x] API พร้อม |
-| 3 — แอป Flutter (ไม่มีแผนที่) | [ ] |
-| 7a — tiles บน server | [ ] |
-| 7b — หน้าเว็บ `/track/{token}` | [ ] |
+| 3 — แอป Flutter (ไม่มีแผนที่) | [x] โค้ดพร้อม — รอ E2E บนเครื่อง |
+| 7a — tiles บน server | [x] route พร้อม — รอไฟล์ tiles จริง |
+| 7b — หน้าเว็บ `/track/{token}` | [x] |
 | 4a — ฟอร์ม รพ. | [x] |
-| 4b — UAT + PDPA + log | [ ] |
-| 5 — สำเร็จ + ประเมิน | [ ] |
+| 4b — UAT + PDPA + log | [x] เอกสาร+หน้า log — รอทีมติ๊ก UAT |
+| 5 — สำเร็จ + ประเมิน (เช็คเอาท์) | [x] — รอ E2E |
 | 6 — Go-live | [ ] |
 
 ---

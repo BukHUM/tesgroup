@@ -80,9 +80,9 @@ class DashboardController extends Controller
         // Use single query with conditional aggregation for better performance
         $todayStats = DB::table('tb_transaction')
             ->selectRaw('
-                SUM(CASE WHEN time_in IS NULL THEN 1 ELSE 0 END) as pending_today,
+                SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_today,
                 SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed,
-                SUM(CASE WHEN time_in IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress
+                SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress
             ')
             ->where('doc_date', $today)
             ->where('inactive', 0)
@@ -91,9 +91,9 @@ class DashboardController extends Controller
         $weekStats = DB::table('tb_transaction')
             ->selectRaw('
                 SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed_week,
-                SUM(CASE WHEN time_in IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_week,
-                SUM(CASE WHEN time_in IS NULL THEN 1 ELSE 0 END) as pending_week,
-                SUM(CASE WHEN doc_date < ? AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_week
+                SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_week,
+                SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_week,
+                SUM(CASE WHEN doc_date < ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_week
             ', [$weekStart])
             ->where('doc_date', '>=', $weekStart)
             ->where('doc_date', '<=', $today)
@@ -103,9 +103,9 @@ class DashboardController extends Controller
         $monthStats = DB::table('tb_transaction')
             ->selectRaw('
                 SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed_month,
-                SUM(CASE WHEN time_in IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_month,
-                SUM(CASE WHEN time_in IS NULL THEN 1 ELSE 0 END) as pending_month,
-                SUM(CASE WHEN doc_date < ? AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_month
+                SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_month,
+                SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_month,
+                SUM(CASE WHEN doc_date < ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_month
             ', [$monthStart])
             ->where('doc_date', '>=', $monthStart)
             ->where('doc_date', '<=', $today)
@@ -115,9 +115,9 @@ class DashboardController extends Controller
         $yearStats = DB::table('tb_transaction')
             ->selectRaw('
                 SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed_year,
-                SUM(CASE WHEN time_in IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_year,
-                SUM(CASE WHEN time_in IS NULL THEN 1 ELSE 0 END) as pending_year,
-                SUM(CASE WHEN doc_date < ? AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_year
+                SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_year,
+                SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_year,
+                SUM(CASE WHEN doc_date < ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_year
             ', [$yearStart])
             ->where('doc_date', '>=', $yearStart)
             ->where('doc_date', '<=', $today)
@@ -128,9 +128,9 @@ class DashboardController extends Controller
         $allStats = DB::table($txAll)
             ->selectRaw('
                 SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed_all,
-                SUM(CASE WHEN time_in IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_all,
-                SUM(CASE WHEN time_in IS NULL THEN 1 ELSE 0 END) as pending_all,
-                SUM(CASE WHEN doc_date < ? AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_all
+                SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_all,
+                SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_all,
+                SUM(CASE WHEN doc_date < ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_all
             ', [$today])
             ->where('inactive', 0)
             ->first();
@@ -226,7 +226,7 @@ class DashboardController extends Controller
                 'icon' => 'check-circle',
                 'color' => 'green',
             ];
-        } elseif ($transaction->time_in) {
+        } elseif (! empty($transaction->checked_in_at)) {
             return [
                 'type' => 'in_progress',
                 'description' => "กำลังขนส่ง{$transaction->waste_name}จาก {$transaction->hospital_name}",
@@ -261,8 +261,8 @@ class DashboardController extends Controller
         // Use single query for all alert checks
         $alertStats = DB::table('tb_transaction')
             ->selectRaw('
-                SUM(CASE WHEN doc_date < ? AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_count,
-                SUM(CASE WHEN doc_date = ? AND time_in IS NULL THEN 1 ELSE 0 END) as pending_count,
+                SUM(CASE WHEN doc_date < ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_count,
+                SUM(CASE WHEN doc_date = ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_count,
                 SUM(CASE WHEN doc_date = ? THEN 1 ELSE 0 END) as today_total,
                 SUM(CASE WHEN doc_date = ? AND time_out IS NOT NULL THEN 1 ELSE 0 END) as today_completed
             ', [$today, $today, $today, $today])

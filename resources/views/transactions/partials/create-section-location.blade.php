@@ -44,7 +44,7 @@
             </div>
         </div>
         <p id="factory_route_hint" class="{{ $fh }} mt-1.5 hidden rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950">
-            <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกสายงานก่อน
+            <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกสายงานก่อน (เพื่อระบุภูมิภาคสำหรับโรงกำจัด)
         </p>
         @error('factory_id')
             <p class="{{ $fe }}">{{ $message }}</p>
@@ -103,9 +103,22 @@
                 @enderror
             </x-transaction-form-field>
 
-            <x-transaction-form-field label="ทำซ้ำถึงวันที่" icon="fa-calendar-check" for="repeat_until">
-                <input type="date" id="repeat_until" name="repeat_until" value="{{ old('repeat_until') }}"
-                       class="{{ $fc }} @error('repeat_until') border-red-500 @enderror">
+            <x-transaction-form-field label="ทำซ้ำถึงวันที่" icon="fa-calendar-check" for="repeat_until_display">
+                @php
+                    $repeatUntilIso = old('repeat_until');
+                    $repeatUntilDisplay = $repeatUntilIso
+                        ? \Carbon\Carbon::parse($repeatUntilIso)->format('d/m/Y')
+                        : '';
+                @endphp
+                <div class="relative">
+                    <input type="text" id="repeat_until_display" value="{{ $repeatUntilDisplay }}"
+                           autocomplete="off" placeholder="เลือกวันที่"
+                           class="{{ $fc }} pr-9 @error('repeat_until') border-red-500 @enderror">
+                    <input type="hidden" id="repeat_until" name="repeat_until" value="{{ $repeatUntilIso }}">
+                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-400 text-xs">
+                        <i class="fas fa-calendar-alt"></i>
+                    </span>
+                </div>
                 <p id="repeat_contract_cap" class="{{ $fh }}"></p>
                 @error('repeat_until')
                     <p class="{{ $fe }}">{{ $message }}</p>

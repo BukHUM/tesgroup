@@ -336,6 +336,7 @@ document.addEventListener('DOMContentLoaded', function () {
             li.setAttribute('role', 'option');
             li.dataset.index = String(index);
             const shortLabel = shortMapPlaceLabel(item.label);
+            const secondaryLine = item.secondary ? escapeMapSearchHtml(item.secondary) : '';
             const coordsText = item.lat && item.lng
                 ? escapeMapSearchHtml(item.lat) + ', ' + escapeMapSearchHtml(item.lng)
                 : '';
@@ -345,6 +346,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 + '<i class="fas fa-map-marker-alt text-sm text-emerald-700"></i></div>'
                 + '<div class="min-w-0 flex-1">'
                 + '<p class="truncate text-sm font-medium text-gray-900">' + highlightMapSearchTerm(shortLabel, query) + '</p>'
+                + (secondaryLine ? '<p class="mt-0.5 truncate text-xs text-gray-500">' + secondaryLine + '</p>' : '')
                 + (coordsText ? '<p class="mt-1 font-mono text-[11px] text-gray-500">' + coordsText + '</p>' : '')
                 + '</div>'
                 + '<span class="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] text-gray-500">' + (index + 1) + '</span>'

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Exports\UsersExcelExport;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +23,8 @@ use App\Support\UserWorkRoutePolicy;
 
 class UserController extends Controller
 {
+    use RedirectsToListIndex;
+
     /**
      * Display a listing of the resource.
      */
@@ -192,8 +195,12 @@ class UserController extends Controller
             $user->refresh();
             AuditLogRecorder::recordUserCreate($user);
 
-            return redirect()->route('users.index')
-                ->with('success', 'เพิ่มผู้ใช้เรียบร้อยแล้ว');
+            return $this->redirectAfterFormSave(
+                $request,
+                ['users.index', 'users.edit', 'users.show', 'users.create'],
+                route('users.show', $user),
+                'เพิ่มผู้ใช้เรียบร้อยแล้ว'
+            );
         } catch (\Throwable $e) {
             DB::rollback();
             if (isset($user) && $user->exists) {
@@ -202,9 +209,13 @@ class UserController extends Controller
 
             report($e);
 
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการเพิ่มผู้ใช้: '.$e->getMessage());
+            return $this->redirectBackOrTo(
+                $request,
+                ['users.index', 'users.edit', 'users.show', 'users.create'],
+                route('users.create'),
+                'เกิดข้อผิดพลาดในการเพิ่มผู้ใช้: '.$e->getMessage(),
+                'error'
+            )->withInput();
         }
     }
 
@@ -377,18 +388,24 @@ class UserController extends Controller
                 AuditLogRecorder::recordPasswordChange($user);
             }
 
-            return redirect()
-                ->route('users.show', $user)
-                ->with('success', 'อัปเดตข้อมูลผู้ใช้เรียบร้อยแล้ว');
+            return $this->redirectAfterFormSave(
+                $request,
+                ['users.index', 'users.edit', 'users.show', 'users.create'],
+                route('users.show', $user),
+                'อัปเดตข้อมูลผู้ใช้เรียบร้อยแล้ว'
+            );
         } catch (\Throwable $e) {
             DB::rollback();
 
             report($e);
 
-            return redirect()
-                ->route('users.edit', $user)
-                ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: '.$e->getMessage());
+            return $this->redirectBackOrTo(
+                $request,
+                ['users.index', 'users.edit', 'users.show', 'users.create'],
+                route('users.edit', $user),
+                'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: '.$e->getMessage(),
+                'error'
+            )->withInput();
         }
     }
 
@@ -934,7 +951,7 @@ class UserController extends Controller
     protected function buildUsersIndexRedirectUrl(Request $request, bool $adjustPageAfterDelete = false): string
     {
         $returnTo = $request->input('return_to');
-        if (is_string($returnTo) && $returnTo !== '' && $this->isSafeUsersIndexReturnUrl($returnTo)) {
+        if (is_string($returnTo) && $returnTo !== '' && $this->isSafeModuleReturnUrl($returnTo, ['users.index', 'users.edit', 'users.show', 'users.create'])) {
             if (! $adjustPageAfterDelete) {
                 return $returnTo;
             }
@@ -1011,26 +1028,4 @@ class UserController extends Controller
         return $params;
     }
 
-    protected function isSafeUsersIndexReturnUrl(string $url): bool
-    {
-        $parsed = parse_url($url);
-        if ($parsed === false) {
-            return false;
-        }
-
-        if (isset($parsed['host'])) {
-            $allowedHosts = array_filter([
-                parse_url((string) config('app.url'), PHP_URL_HOST),
-                request()->getHost(),
-            ]);
-            if (! in_array($parsed['host'], $allowedHosts, true)) {
-                return false;
-            }
-        }
-
-        $path = rtrim($parsed['path'] ?? '', '/') ?: '/';
-        $indexPath = rtrim(parse_url(route('users.index', [], false), PHP_URL_PATH) ?: '/users', '/');
-
-        return $path === $indexPath;
-    }
 }

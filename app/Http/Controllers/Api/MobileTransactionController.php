@@ -56,6 +56,9 @@ class MobileTransactionController extends Controller
                     c.address as fac_address,
                     a.time_in,
                     a.time_out,
+                    a.departure_started_at,
+                    a.checked_in_at,
+                    a.completed_at,
                     a.car_id,
                     e.car_no,
                     a.tankcar,
@@ -63,8 +66,9 @@ class MobileTransactionController extends Controller
                     b.zone_id,
                     (SELECT COUNT(DISTINCT td.qr_id) FROM tb_transaction_dtl td WHERE td.transaction_id = a.id AND td.inactive = 0) as tankhos,
                     CASE 
-                        WHEN a.time_out IS NOT NULL THEN 'completed'
-                        WHEN a.time_in IS NOT NULL THEN 'in_progress'
+                        WHEN a.completed_at IS NOT NULL THEN 'completed'
+                        WHEN a.checked_in_at IS NOT NULL THEN 'in_progress'
+                        WHEN a.departure_started_at IS NOT NULL THEN 'departing'
                         ELSE 'pending'
                     END as status
                 FROM tb_transaction a
@@ -73,7 +77,7 @@ class MobileTransactionController extends Controller
                 LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
                 LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
                 WHERE a.inactive = 0 
-                AND a.time_out IS NULL  -- แสดงเฉพาะรายการที่ยังไม่เสร็จสิ้น
+                AND a.completed_at IS NULL
                 ORDER BY a.doc_date DESC
                 LIMIT 50
             ");
@@ -135,6 +139,9 @@ class MobileTransactionController extends Controller
                     c.address as fac_address,
                     a.time_in,
                     a.time_out,
+                    a.departure_started_at,
+                    a.checked_in_at,
+                    a.completed_at,
                     a.car_id,
                     e.car_no,
                     a.tankcar,
@@ -142,8 +149,9 @@ class MobileTransactionController extends Controller
                     b.zone_id,
                     (SELECT COUNT(DISTINCT td.qr_id) FROM tb_transaction_dtl td WHERE td.transaction_id = a.id AND td.inactive = 0) as tankhos,
                     CASE 
-                        WHEN a.time_out IS NOT NULL THEN 'completed'
-                        WHEN a.time_in IS NOT NULL THEN 'in_progress'
+                        WHEN a.completed_at IS NOT NULL THEN 'completed'
+                        WHEN a.checked_in_at IS NOT NULL THEN 'in_progress'
+                        WHEN a.departure_started_at IS NOT NULL THEN 'departing'
                         ELSE 'pending'
                     END as status
                 FROM tb_transaction a
@@ -152,7 +160,7 @@ class MobileTransactionController extends Controller
                 LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
                 LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
                 WHERE a.inactive = 0 
-                AND a.time_out IS NULL
+                AND a.completed_at IS NULL
                 ORDER BY a.doc_date DESC
                 LIMIT 50
             ");
@@ -521,27 +529,13 @@ class MobileTransactionController extends Controller
                 DB::table('tb_transaction')
                     ->where('id', $transactionId)
                     ->update([
-                        'time_out' => $now->format('H:i:s'),
+                        'time_out' => $now->format('H:i'),
                         'update_by' => 1,
                         'updated_at' => $now,
                     ]);
             }
 
             DB::commit();
-
-            if ($signType === 'hos') {
-                try {
-                    $txForLine = Transaction::find($transactionId);
-                    if ($txForLine) {
-                        app(LineCollectionNotificationService::class)->sendCompletedAfterHospitalSign($txForLine);
-                    }
-                } catch (\Throwable $lineEx) {
-                    \Log::warning('LINE completed notification failed', [
-                        'transaction_id' => $transactionId,
-                        'error' => $lineEx->getMessage(),
-                    ]);
-                }
-            }
 
             if ($signType === 'fac') {
                 $transaction = Transaction::find($transactionId);
@@ -590,80 +584,35 @@ class MobileTransactionController extends Controller
      */
     public function checkIn(Request $request)
     {
-        $data = [];
-        $msg = '';
-        $success = 'true';
-        
-        try {
-            $transactionId = $request->transaction_id;
-            $latitude = $request->latitude;
-            $longitude = $request->longitude;
-            $chkAddress = $request->chk_address;
-            
-            // Validate required fields
-            if (!$transactionId) {
-                throw new \Exception('Missing required field: transaction_id');
-            }
-            
-            // Check if transaction exists
-            $transaction = DB::select("SELECT id FROM tb_transaction WHERE id = ? AND inactive = 0", [$transactionId]);
-            if (empty($transaction)) {
-                throw new \Exception('Transaction not found or inactive');
-            }
-            
-            DB::beginTransaction();
-            
-            // Update transaction time_in
-            DB::table('tb_transaction')
-                ->where('id', $transactionId)
-                ->update([
-                    'time_in' => now()->format('H:i:s'),
-                    'update_by' => 1,
-                    'updated_at' => now(),
-                ]);
-            
-            DB::commit();
-            
-            // Create notification for check-in
-            $transaction = Transaction::find($transactionId);
-            $hospital = Hospital::find($transaction->hospital_id);
-            $factory = Factory::find($transaction->factory_id);
-            $driver = User::find($transaction->driver_id);
-            
-            NotificationController::createGlobalNotification(
-                'transaction_checkin',
-                'รายการเริ่มดำเนินการ',
-                "รายการ #{$transaction->ref_no} จาก {$hospital->hospital_name} เริ่มดำเนินการแล้ว โดย {$driver->full_name}",
-                [
-                    'transaction_id' => $transactionId,
-                    'ref_no' => $transaction->ref_no,
-                    'hospital_name' => $hospital->hospital_name,
-                    'factory_name' => $factory->full_name,
-                    'driver_name' => $driver->full_name,
-                    'checkin_at' => now()->format('Y-m-d H:i:s'),
-                    'latitude' => $latitude,
-                    'longitude' => $longitude,
-                    'address' => $chkAddress
-                ]
-            );
-            
-            $data = [
-                'transaction_id' => $transactionId,
-                'time_in' => now()->format('H:i:s'),
-                'status' => 'in_progress'
-            ];
-            $msg = 'Check-in successful';
-            
-        } catch (\Throwable $e) {
-            DB::rollback();
-            $msg = $e->getMessage();
-            $success = 'false';
+        $transactionId = $request->input('transaction_id') ?? $request->input('transection_id');
+        $transaction = $transactionId
+            ? Transaction::query()->where('id', $transactionId)->where('inactive', 0)->first()
+            : null;
+
+        if (! $transaction) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => 'Transaction not found or inactive',
+                'appver' => $this->getAppVersion(),
+            ], 200);
         }
 
+        $lat = $request->latitude !== null ? (float) $request->latitude : null;
+        $lng = $request->longitude !== null ? (float) $request->longitude : null;
+
+        $result = app(\App\Services\TransactionCollectionStatusService::class)->checkIn(
+            $transaction,
+            $lat,
+            $lng,
+            $request->input('chk_address'),
+            $request->user()?->id ?? 1,
+        );
+
         return response()->json([
-            'fnsuccess' => $success,
-            'data' => $data,
-            'message' => $msg,
+            'fnsuccess' => $result['fnsuccess'],
+            'data' => $result['data'] ?? [],
+            'message' => $result['message'],
             'appver' => $this->getAppVersion(),
         ], 200);
     }

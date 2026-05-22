@@ -108,7 +108,12 @@
                             <i class="fas fa-search mr-1.5 text-emerald-600"></i>ค้นหา
                         </button>
                     </div>
-                    <p class="mt-1.5 text-[11px] text-gray-500">พิมพ์อย่างน้อย 2 ตัวอักษร · ลูกศรขึ้น/ลงเลือก · Enter ยืนยัน</p>
+                    <p class="mt-1.5 text-[11px] text-gray-500">
+                        พิมพ์อย่างน้อย 2 ตัวอักษร · ลูกศรขึ้น/ลงเลือก · Enter ยืนยัน
+                        @if(filled(config('google_maps.places_api_key')))
+                            <span class="text-gray-400">· ค้นหา Google Places · แผนที่ OpenStreetMap</span>
+                        @endif
+                    </p>
                 </div>
                 <p class="mb-2 text-xs text-gray-600">คลิกบนแผนที่เพื่อวางหมุด · ลากหมุดเพื่อปรับตำแหน่ง</p>
                 <div id="hospital-map-canvas" class="h-[320px] w-full rounded-lg border border-gray-200 bg-gray-100"></div>

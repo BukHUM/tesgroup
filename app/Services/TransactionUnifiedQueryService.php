@@ -22,9 +22,18 @@ class TransactionUnifiedQueryService
     /**
      * Apply the same filters as the transaction index (dates, search, status, waste/hospital/factory/driver).
      */
-    public function applyIndexFilters(Builder $query, Request $request, string $startDate, string $endDate, string $alias = 't'): void
-    {
-        if (! $request->filled('search')) {
+    public function applyIndexFilters(
+        Builder $query,
+        Request $request,
+        string $startDate,
+        string $endDate,
+        string $alias = 't',
+        bool $applyDateRange = true,
+        bool $ignoreStatusFilter = false,
+    ): void {
+        $status = $request->input('status');
+
+        if (! $request->filled('search') && $applyDateRange && $status !== 'overdue') {
             $query->whereBetween($alias.'.doc_date', [$startDate, $endDate]);
         }
 
@@ -56,26 +65,29 @@ class TransactionUnifiedQueryService
             });
         }
 
-        if ($request->filled('status')) {
-            $status = $request->status;
+        if ($request->filled('status') && ! $ignoreStatusFilter) {
+            $today = now()->format('Y-m-d');
+
             if ($status === 'pending') {
                 $query->where($alias.'.inactive', 0)
-                    ->whereNull($alias.'.time_in')
-                    ->where($alias.'.doc_date', '<=', now()->format('Y-m-d'));
+                    ->whereNull($alias.'.checked_in_at')
+                    ->whereNull($alias.'.completed_at')
+                    ->where($alias.'.doc_date', '=', $today);
             } elseif ($status === 'scheduled') {
                 $query->where($alias.'.inactive', 0)
-                    ->where($alias.'.doc_date', '>', now()->format('Y-m-d'));
+                    ->whereNull($alias.'.completed_at')
+                    ->where($alias.'.doc_date', '>', $today);
             } elseif ($status === 'in_progress') {
                 $query->where($alias.'.inactive', 0)
-                    ->whereNotNull($alias.'.time_in')
-                    ->whereNull($alias.'.time_out')
-                    ->where($alias.'.doc_date', '<=', now()->format('Y-m-d'));
+                    ->whereNotNull($alias.'.checked_in_at')
+                    ->whereNull($alias.'.completed_at')
+                    ->where($alias.'.doc_date', '>=', $today);
             } elseif ($status === 'completed') {
-                $query->where($alias.'.inactive', 0)->whereNotNull($alias.'.time_out');
+                $query->where($alias.'.inactive', 0)->whereNotNull($alias.'.completed_at');
             } elseif ($status === 'overdue') {
                 $query->where($alias.'.inactive', 0)
-                    ->whereNull($alias.'.time_out')
-                    ->where($alias.'.doc_date', '<', now()->format('Y-m-d'));
+                    ->whereNull($alias.'.completed_at')
+                    ->where($alias.'.doc_date', '<', $today);
             } elseif ($status === 'cancelled') {
                 $query->where($alias.'.inactive', 1);
             }
@@ -103,14 +115,15 @@ class TransactionUnifiedQueryService
      */
     public function indexStats(Request $request, string $startDate, string $endDate): array
     {
-        $mk = function () use ($request, $startDate, $endDate) {
+        $mk = function (bool $applyDateRange = true) use ($request, $startDate, $endDate) {
             $q = $this->baseTableAlias('t');
-            $this->applyIndexFilters($q, $request, $startDate, $endDate, 't');
+            $this->applyIndexFilters($q, $request, $startDate, $endDate, 't', $applyDateRange, true);
 
             return $q;
         };
 
         $totalActive = $mk()->where('t.inactive', 0)->count();
+        $today = now()->format('Y-m-d');
 
         $cards = [
             [
@@ -135,29 +148,38 @@ class TransactionUnifiedQueryService
             ],
             [
                 'title' => 'รอการดำเนินการ',
-                'value' => $mk()->where('t.inactive', 0)->whereNull('t.time_in')->where('t.doc_date', '<=', now()->format('Y-m-d'))->count(),
+                'value' => $mk()->where('t.inactive', 0)->whereNull('t.checked_in_at')->whereNull('t.completed_at')->where('t.doc_date', '=', $today)->count(),
                 'icon' => 'fas fa-clock',
                 'color' => 'warning',
                 'subtitle' => 'รายการ',
-                'description' => 'ถึงวันเก็บขนแล้ว • ยังไม่เช็คอิน',
+                'description' => 'วันนี้ถึงกำหนดเก็บขน • ยังไม่เช็คอิน',
                 'filter_value' => 'pending',
             ],
             [
+                'title' => 'เกินกำหนด',
+                'value' => $mk(applyDateRange: false)->where('t.inactive', 0)->whereNull('t.completed_at')->where('t.doc_date', '<', $today)->count(),
+                'icon' => 'fas fa-exclamation-triangle',
+                'color' => 'orange',
+                'subtitle' => 'รายการ',
+                'description' => 'วันก่อนหน้าหรือย้อนหลัง • ยังไม่เสร็จ (ไม่เช็คอิน/ค้างเก็บ/ยังไม่ส่งโรงกำจัด)',
+                'filter_value' => 'overdue',
+            ],
+            [
                 'title' => 'กำลังดำเนินการ',
-                'value' => $mk()->where('t.inactive', 0)->whereNotNull('t.time_in')->whereNull('t.time_out')->where('t.doc_date', '<=', now()->format('Y-m-d'))->count(),
+                'value' => $mk()->where('t.inactive', 0)->whereNotNull('t.checked_in_at')->whereNull('t.completed_at')->where('t.doc_date', '>=', $today)->count(),
                 'icon' => 'fas fa-truck',
                 'color' => 'info',
                 'subtitle' => 'รายการ',
-                'description' => 'เช็คอินแล้ว • กำลังลงถัง/เก็บขน/สแกน QR Code',
+                'description' => 'เช็คอินแล้ว (วันนี้ขึ้นไป) • กำลังลงถัง/เก็บขน/สแกน QR',
                 'filter_value' => 'in_progress',
             ],
             [
                 'title' => 'เสร็จสิ้น',
-                'value' => $mk()->where('t.inactive', 0)->whereNotNull('t.time_out')->count(),
+                'value' => $mk()->where('t.inactive', 0)->whereNotNull('t.completed_at')->count(),
                 'icon' => 'fas fa-check-circle',
                 'color' => 'success',
                 'subtitle' => 'รายการ',
-                'description' => 'ลงลายเซ็นแล้ว หรือ Admin บันทึกเวลาออกแล้ว',
+                'description' => 'เซ็นรับที่โรงกำจัดแล้ว (หรือกดเสร็จสิ้นทดสอบจากเว็บ)',
                 'filter_value' => 'completed',
             ],
         ];

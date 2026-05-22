@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Services\LineCollectionNotificationService;
+use App\Services\TransactionCollectionStatusService;
 use App\Support\GeoDistance;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class MobileLineController extends Controller
 {
     public function __construct(
         private readonly LineCollectionNotificationService $lineNotifications,
+        private readonly TransactionCollectionStatusService $collectionStatus,
     ) {}
 
     /**
@@ -81,5 +84,95 @@ class MobileLineController extends Controller
         $result = $this->lineNotifications->reportLocation($transaction, $lat, $lng);
 
         return response()->json($result, 200);
+    }
+
+    /**
+     * ถึงหน้างาน (เช็คอิน) — บันทึก checked_in_at
+     */
+    public function checkIn(Request $request)
+    {
+        $request->validate([
+            'transaction_id' => 'required_without:transection_id|integer',
+            'transection_id' => 'required_without:transaction_id|integer',
+            'latitude' => 'nullable',
+            'longitude' => 'nullable',
+            'chk_address' => 'nullable|string|max:500',
+        ]);
+
+        $transaction = $this->findTransaction($request);
+        if (! $transaction) {
+            return $this->transactionNotFound();
+        }
+
+        $lat = GeoDistance::parseCoordinate($request->input('latitude'));
+        $lng = GeoDistance::parseCoordinate($request->input('longitude'));
+
+        $result = $this->collectionStatus->checkIn(
+            $transaction,
+            $lat,
+            $lng,
+            $request->input('chk_address'),
+            $request->user()?->id,
+        );
+
+        return response()->json(array_merge($result, [
+            'appver' => $this->getAppVersion(),
+        ]), 200);
+    }
+
+    /**
+     * เสร็จสิ้น (เช็คเอาท์) — LINE ประเมิน ไม่มีลิงก์ติดตาม
+     */
+    public function checkOut(Request $request)
+    {
+        $request->validate([
+            'transaction_id' => 'required_without:transection_id|integer',
+            'transection_id' => 'required_without:transaction_id|integer',
+        ]);
+
+        $transaction = $this->findTransaction($request);
+        if (! $transaction) {
+            return $this->transactionNotFound();
+        }
+
+        $result = $this->collectionStatus->checkOut(
+            $transaction,
+            $request->user()?->id,
+        );
+
+        return response()->json(array_merge($result, [
+            'appver' => $this->getAppVersion(),
+        ]), 200);
+    }
+
+    private function getAppVersion(): string
+    {
+        try {
+            $data = DB::select('SELECT * FROM tb_appversion LIMIT 1');
+            $row = $data[0] ?? null;
+            if ($row === null) {
+                return '1.0.0';
+            }
+
+            return $row->version_id ?? $row->version ?? '1.0.0';
+        } catch (\Throwable $e) {
+            return '1.0.0';
+        }
+    }
+
+    private function findTransaction(Request $request): ?Transaction
+    {
+        $transactionId = (int) ($request->input('transaction_id') ?? $request->input('transection_id'));
+
+        return Transaction::query()->where('id', $transactionId)->where('inactive', 0)->first();
+    }
+
+    private function transactionNotFound()
+    {
+        return response()->json([
+            'fnsuccess' => 'false',
+            'message' => 'ไม่พบรายการขนส่ง',
+            'line_sent' => false,
+        ], 200);
     }
 }

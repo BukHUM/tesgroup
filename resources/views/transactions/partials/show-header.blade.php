@@ -37,6 +37,8 @@
                     </span>
                 @endif
 
+                @include('transactions.partials.show-collection-flow', ['layout' => 'header'])
+
                 @if($canEditDirect || $canEditApproved)
                     <a href="{{ route('transactions.edit', $transaction->id) }}"
                        class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 transition-colors">

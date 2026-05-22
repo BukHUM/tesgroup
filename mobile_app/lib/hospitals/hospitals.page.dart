@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.page.dart';
 import 'package:flutterapp/empscan/empscan.page.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/services/collection_status_service.dart';
+import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
@@ -24,6 +26,7 @@ class _HospitalsState extends State<Hospitals> {
   void initState() {
     super.initState();
     Future.delayed(const Duration(milliseconds: 10), getData);
+    DriverLocationTrackService.instance.resumeIfStored();
   }
 
   @override
@@ -107,7 +110,54 @@ class _HospitalsState extends State<Hospitals> {
     if (data.isEmpty) {
       return const SizedBox.shrink();
     }
-    return Row(
+    final tracking = DriverLocationTrackService.instance.isTrackingTransaction(d.id);
+    final canDepart = !d.hasCheckedIn;
+    final canCheckIn = !d.hasCheckedIn;
+    final canCheckOut = d.hasCheckedIn && !d.isCompleted;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (canDepart) ...[
+          TesGradientActionButton(
+            label: tracking ? 'กำลังส่งตำแหน่ง…' : 'กำลังเดินทางไป รพ.',
+            subtitle: tracking
+                ? 'แจ้งลูกค้าทาง LINE แล้ว'
+                : (d.hasDeparted ? 'เริ่มเดินทางแล้ว' : d.hospitalname),
+            gradientColors: AppGradients.departure,
+            onPressed: () {
+              if (tracking) {
+                Services().alertOK(
+                  context,
+                  'ติดตามอยู่',
+                  'กำลังส่งตำแหน่งสำหรับรายการนี้อยู่แล้ว',
+                );
+                return;
+              }
+              _onStartDeparture(d);
+            },
+          ),
+          SizedBox(height: AppTheme.gapSm),
+        ],
+        if (canCheckIn) ...[
+          TesGradientActionButton(
+            label: 'ถึงแล้ว — เช็คอิน',
+            subtitle: 'บันทึกเวลาเข้าทำงานจริง',
+            gradientColors: AppGradients.arrived,
+            onPressed: () => _onCheckIn(d),
+          ),
+          SizedBox(height: AppTheme.gapSm),
+        ],
+        if (canCheckOut) ...[
+          TesGradientActionButton(
+            label: 'เสร็จสิ้น — เช็คเอาท์',
+            subtitle: 'แจ้ง LINE ประเมิน (ไม่มีลิงก์ติดตาม)',
+            gradientColors: AppGradients.checkout,
+            onPressed: () => _onCheckOut(d),
+          ),
+          SizedBox(height: AppTheme.gapSm),
+        ],
+        Row(
       children: <Widget>[
         Expanded(
           child: TesGradientActionButton(
@@ -143,7 +193,103 @@ class _HospitalsState extends State<Hospitals> {
           ),
         ),
       ],
+    ),
+      ],
     );
+  }
+
+  Future<void> _onStartDeparture(HospitalsModel d) async {
+    final track = DriverLocationTrackService.instance;
+    final result = await track.startDepartureToHospital(
+      context: context,
+      transactionId: d.id,
+      hospitalId: d.hospitalid,
+      hospitalName: d.hospitalname,
+    );
+    if (!mounted) return;
+
+    if (!result.ok) {
+      await Services().alertOK(
+        context,
+        'ไม่สามารถแจ้งการเดินทาง',
+        result.errorMessage ?? 'เกิดข้อผิดพลาด',
+      );
+      return;
+    }
+
+    setState(() {});
+
+    var detail = result.serverMessage;
+    if (!result.lineSent) {
+      detail += '\n\n(ลูกค้าอาจยังไม่ได้ผูก LINE หรือปิดการแจ้งเตือน)';
+    } else if (result.trackUrl != null && result.trackUrl!.isNotEmpty) {
+      detail += '\n\nลิงก์ติดตามถูกส่งใน LINE แล้ว';
+    }
+
+    await Services().alertOK(
+      context,
+      'แจ้งการเดินทางแล้ว',
+      'กำลังไป ${result.hospitalName}\n$detail',
+    );
+
+    _refreshItemStatus(d.id, 'departing');
+  }
+
+  Future<void> _onCheckIn(HospitalsModel d) async {
+    final result = await CollectionStatusService.instance.checkInAtHospital(
+      context: context,
+      transactionId: d.id,
+      hospitalName: d.hospitalname,
+    );
+    if (!mounted) return;
+    if (!result.ok) {
+      await Services().alertOK(context, 'เช็คอินไม่สำเร็จ', result.errorMessage ?? '');
+      return;
+    }
+    await Services().alertOK(context, result.title ?? 'สำเร็จ', result.message ?? '');
+    _refreshItemStatus(d.id, 'in_progress');
+  }
+
+  Future<void> _onCheckOut(HospitalsModel d) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('ยืนยันเช็คเอาท์', style: AppTheme.prompt(fontWeight: FontWeight.w700)),
+        content: Text(
+          'จบงานที่ ${d.hospitalname} และส่ง LINE ประเมินให้ลูกค้า?',
+          style: AppTheme.prompt(),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ยกเลิก')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('ยืนยัน')),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    final result = await CollectionStatusService.instance.checkOutFromHospital(
+      context: context,
+      transactionId: d.id,
+      hospitalName: d.hospitalname,
+    );
+    if (!mounted) return;
+    if (!result.ok) {
+      await Services().alertOK(context, 'เช็คเอาท์ไม่สำเร็จ', result.errorMessage ?? '');
+      return;
+    }
+    await Services().alertOK(context, result.title ?? 'สำเร็จ', result.message ?? '');
+    getData();
+  }
+
+  void _refreshItemStatus(String id, String status) {
+    setState(() {
+      for (var i = 0; i < data.length; i++) {
+        if (data[i].id == id) {
+          data[i].status = status;
+          break;
+        }
+      }
+    });
   }
 
   void gotoChangePage(HospitalsModel parameters) {

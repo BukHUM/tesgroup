@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="p-6">
+    @include('factories.partials.save-success-alert')
     <!-- Page Header -->
     <div class="mb-8">
         <div class="flex items-center justify-between">
@@ -29,6 +30,7 @@
         <form method="POST" action="{{ route('factories.update', $factory->id) }}">
             @csrf
             @method('PUT')
+            @include('partials.form-return-to')
             <div class="p-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <!-- ชื่อย่อ -->

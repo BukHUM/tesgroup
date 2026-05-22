@@ -35,6 +35,33 @@ class Factory extends Model
         return $this->belongsTo(ParentZone::class, 'parent_zone_id');
     }
 
+    /** ภูมิภาค (ระดับภาค) ที่โรงกำจัดสังกัด — ถ้าเลือกสายงานใช้ parent_id ของสาย */
+    public function resolvedRegionId(): ?int
+    {
+        $this->loadMissing('parentZone');
+        $zone = $this->parentZone;
+        if ($zone === null) {
+            return null;
+        }
+
+        return $zone->parent_id !== null ? (int) $zone->parent_id : (int) $zone->id;
+    }
+
+    public function regionZoneName(): ?string
+    {
+        $this->loadMissing(['parentZone.parentZone']);
+        $zone = $this->parentZone;
+        if ($zone === null) {
+            return null;
+        }
+
+        if ($zone->parent_id === null) {
+            return $zone->parent_zone_name;
+        }
+
+        return $zone->parentZone?->parent_zone_name ?? $zone->parent_zone_name;
+    }
+
     public function transactions()
     {
         return $this->hasMany(Transaction::class, 'factory_id');

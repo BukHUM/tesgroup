@@ -75,11 +75,8 @@
             <div>
                 <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">สถานะแจ้งเตือน</dt>
                 <dd class="mt-1">
-                    @if($hospital->line_notify_enabled)
-                        <span class="inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800">เปิดใช้งาน</span>
-                    @else
-                        <span class="inline-flex rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">ปิด</span>
-                    @endif
+                    <span class="inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800">เปิดใช้งาน</span>
+                    <span class="mt-1 block text-xs text-gray-500">แจ้งเตือนอัตโนมัติเมื่อมีผู้รับ LINE</span>
                 </dd>
             </div>
             <div>
@@ -94,7 +91,7 @@
             </div>
         </dl>
 
-        @if($hospital->line_notify_enabled && ! $hasCoords)
+        @if(! $hasCoords)
             <div class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
                 <i class="fas fa-exclamation-triangle mr-1"></i>
                 เปิดแจ้ง LINE แต่ยังไม่มีพิกัด — ระบบจะข้ามแจ้ง &quot;ใกล้จะถึง&quot;

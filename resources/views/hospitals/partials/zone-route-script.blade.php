@@ -1,10 +1,10 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const routesByRegion = @json($routesByRegionId);
-    const regionSelect = document.getElementById('region_id');
+    const allRoutes = @json($allRoutes ?? []);
     const routeSelect = document.getElementById('route_id');
-    const routeHelp = document.getElementById('route_help');
-    const routeRequiredMark = document.getElementById('route_required_mark');
+    const regionDisplay = document.getElementById('region_display');
+    const regionIdInput = document.getElementById('region_id');
     const btnAddRoute = document.getElementById('btn_add_route');
     const addRouteModal = document.getElementById('addRouteModal');
     const addRouteForm = document.getElementById('addRouteForm');
@@ -13,70 +13,95 @@ document.addEventListener('DOMContentLoaded', function () {
     const ajaxStoreUrl = @json(route('hospitals.routes.ajax-store'));
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-    let initialRegionId = @json($initialRegionId ?? null);
     let initialRouteId = @json($initialRouteId ?? null);
     let pendingRouteId = null;
 
+    const routeById = {};
+    allRoutes.forEach(function (r) {
+        routeById[String(r.id)] = r;
+    });
+
     function regionLabel(rid) {
-        const opt = regionSelect.querySelector('option[value="' + rid + '"]');
-        return opt ? opt.textContent.trim() : '—';
-    }
-
-    function syncAddRouteButton() {
-        const hasRegion = !!regionSelect.value;
-        btnAddRoute.disabled = !hasRegion;
-        btnAddRoute.title = hasRegion ? 'เพิ่มสายงานในภูมิภาคที่เลือก' : 'เลือกภูมิภาคก่อน';
-    }
-
-    function rebuildRouteOptions(selectRouteId) {
-        const rid = regionSelect.value;
-        routeSelect.innerHTML = '<option value="">-- เลือกสายงาน --</option>';
-        routeHelp.classList.add('hidden');
-        routeSelect.setAttribute('disabled', 'disabled');
-        routeSelect.removeAttribute('required');
-        routeRequiredMark.classList.add('hidden');
-
-        if (!rid) {
-            routeSelect.innerHTML = '<option value="">เลือกภูมิภาคก่อน</option>';
-            syncAddRouteButton();
-            return;
-        }
-
-        routeSelect.removeAttribute('disabled');
-        const list = routesByRegion[String(rid)] || [];
-
-        if (list.length === 0) {
-            routeSelect.innerHTML = '<option value="">ยังไม่มีสาย — กดเพิ่มสายงาน</option>';
-            routeHelp.classList.remove('hidden');
-            syncAddRouteButton();
-            return;
-        }
-
-        routeRequiredMark.classList.remove('hidden');
-        routeSelect.setAttribute('required', 'required');
-        list.forEach(function (r) {
-            const opt = document.createElement('option');
-            opt.value = r.id;
-            opt.textContent = r.label + (r.code ? ' (' + r.code + ')' : '');
-            routeSelect.appendChild(opt);
+        const match = allRoutes.find(function (r) {
+            return String(r.region_id) === String(rid);
         });
+        if (match) {
+            return match.region_name;
+        }
+        return '—';
+    }
 
-        const pick = selectRouteId ?? pendingRouteId ?? (initialRouteId && String(initialRegionId) === String(rid) ? initialRouteId : null);
-        if (pick) {
-            routeSelect.value = String(pick);
-            pendingRouteId = null;
+    function syncRegionFromRoute() {
+        const routeId = routeSelect.value;
+        if (!routeId) {
+            regionDisplay.value = '';
+            regionIdInput.value = '';
+            btnAddRoute.disabled = true;
+            btnAddRoute.title = 'เลือกสายงานก่อน เพื่อกำหนดภูมิภาคสำหรับเพิ่มสายงาน';
+            return;
         }
 
-        syncAddRouteButton();
+        const opt = routeSelect.options[routeSelect.selectedIndex];
+        const rid = opt?.dataset?.regionId || routeById[String(routeId)]?.region_id || '';
+        const rname = opt?.dataset?.regionName || routeById[String(routeId)]?.region_name || '—';
+
+        regionIdInput.value = rid;
+        regionDisplay.value = rname;
+        btnAddRoute.disabled = !rid;
+        btnAddRoute.title = rid ? 'เพิ่มสายงานในภูมิภาคของสายที่เลือก' : 'เลือกสายงานก่อน';
+    }
+
+    function appendRouteOption(route, selectId) {
+        const exists = routeSelect.querySelector('option[value="' + route.id + '"]');
+        if (exists) {
+            if (selectId) {
+                routeSelect.value = String(selectId);
+            }
+            syncRegionFromRoute();
+            return;
+        }
+
+        const opt = document.createElement('option');
+        opt.value = route.id;
+        opt.textContent = route.label + (route.code ? ' (' + route.code + ')' : '');
+        opt.dataset.regionId = String(route.region_id);
+        opt.dataset.regionName = route.region_name || regionLabel(route.region_id);
+
+        const options = Array.from(routeSelect.options).slice(1);
+        let inserted = false;
+        const labelText = opt.textContent;
+        for (let i = 0; i < options.length; i++) {
+            if (options[i].textContent.localeCompare(labelText, 'th') > 0) {
+                routeSelect.insertBefore(opt, options[i]);
+                inserted = true;
+                break;
+            }
+        }
+        if (!inserted) {
+            routeSelect.appendChild(opt);
+        }
+
+        routeById[String(route.id)] = route;
+        if (selectId) {
+            routeSelect.value = String(selectId);
+        }
+        syncRegionFromRoute();
     }
 
     function openAddRouteModal() {
-        const rid = regionSelect.value;
+        const rid = regionIdInput.value;
         if (!rid) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'เลือกสายงานก่อน',
+                    text: 'กรุณาเลือกสายงานเพื่อกำหนดภูมิภาค ก่อนเพิ่มสายงานใหม่',
+                });
+            }
             return;
         }
         modalParentId.value = rid;
-        modalRegionLabel.textContent = regionLabel(rid);
+        modalRegionLabel.textContent = regionDisplay.value || regionLabel(rid);
         document.getElementById('modal_parent_zone_code').value = '';
         document.getElementById('modal_parent_zone_name').value = '';
         ['modal_code_error', 'modal_name_error', 'modal_form_error'].forEach(function (id) {
@@ -93,11 +118,10 @@ document.addEventListener('DOMContentLoaded', function () {
         document.body.classList.remove('overflow-hidden');
     }
 
-    regionSelect.addEventListener('change', function () {
+    routeSelect.addEventListener('change', function () {
         initialRouteId = null;
         pendingRouteId = null;
-        routeSelect.value = '';
-        rebuildRouteOptions();
+        syncRegionFromRoute();
     });
 
     btnAddRoute.addEventListener('click', openAddRouteModal);
@@ -172,16 +196,23 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (!routesByRegion[rid]) {
                     routesByRegion[rid] = [];
                 }
-                routesByRegion[rid].push({
+                const newRoute = {
                     id: data.route.id,
                     label: data.route.label,
                     code: data.route.code,
-                });
+                };
+                routesByRegion[rid].push(newRoute);
+
+                const routePayload = {
+                    id: data.route.id,
+                    region_id: parseInt(rid, 10),
+                    region_name: regionDisplay.value || regionLabel(rid),
+                    label: data.route.label,
+                    code: data.route.code,
+                };
+                allRoutes.push(routePayload);
                 pendingRouteId = data.route.id;
-                if (regionSelect.value !== rid) {
-                    regionSelect.value = rid;
-                }
-                rebuildRouteOptions(data.route.id);
+                appendRouteOption(routePayload, data.route.id);
                 closeAddRouteModal();
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({
@@ -196,17 +227,17 @@ document.addEventListener('DOMContentLoaded', function () {
             })
             .catch(function (err) {
                 const errors = err.errors || {};
-                const codeEl = document.getElementById('modal_code_error');
-                const nameEl = document.getElementById('modal_name_error');
-                codeEl.classList.add('hidden');
-                nameEl.classList.add('hidden');
+                const codeErr = document.getElementById('modal_code_error');
+                const nameErr = document.getElementById('modal_name_error');
+                codeErr.classList.add('hidden');
+                nameErr.classList.add('hidden');
                 if (errors.parent_zone_code) {
-                    codeEl.textContent = errors.parent_zone_code[0];
-                    codeEl.classList.remove('hidden');
+                    codeErr.textContent = errors.parent_zone_code[0];
+                    codeErr.classList.remove('hidden');
                 }
                 if (errors.parent_zone_name) {
-                    nameEl.textContent = errors.parent_zone_name[0];
-                    nameEl.classList.remove('hidden');
+                    nameErr.textContent = errors.parent_zone_name[0];
+                    nameErr.classList.remove('hidden');
                 }
                 if (errors.parent_id) {
                     formError.textContent = errors.parent_id[0];
@@ -221,6 +252,12 @@ document.addEventListener('DOMContentLoaded', function () {
             });
     });
 
-    rebuildRouteOptions(initialRouteId);
+    if (initialRouteId && !routeSelect.value) {
+        routeSelect.value = String(initialRouteId);
+    }
+    if (pendingRouteId) {
+        routeSelect.value = String(pendingRouteId);
+    }
+    syncRegionFromRoute();
 });
 </script>

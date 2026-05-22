@@ -6,6 +6,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Route;
 
 trait RedirectsToListIndex
 {
@@ -65,17 +66,104 @@ trait RedirectsToListIndex
         array $allowedQueryKeys
     ): string {
         $returnTo = $request->input('return_to');
-        if (is_string($returnTo) && $returnTo !== '' && $this->isSafeListIndexReturnUrl($returnTo, $routeName)) {
-            return $returnTo;
+        if (is_string($returnTo) && $returnTo !== '' && $this->isSafeModuleReturnUrl($returnTo, $routeName)) {
+            return $this->relativeApplicationUrl($returnTo);
         }
 
-        return route($routeName, $this->listIndexParams($request, $sessionKey, $allowedQueryKeys));
+        return route(
+            $routeName,
+            $this->listIndexParams($request, $sessionKey, $allowedQueryKeys),
+            false
+        );
+    }
+
+    /**
+     * หลังบันทึกฟอร์ม — กลับ return_to ถ้าปลอดภัย ไม่งั้นใช้ fallback (เช่น หน้าแก้ไข/รายละเอียด)
+     *
+     * @param  string|array<int, string>  $moduleRouteNames
+     */
+    protected function redirectAfterFormSave(
+        Request $request,
+        string|array $moduleRouteNames,
+        string $fallbackUrl,
+        string $message,
+        string $flashKey = 'success'
+    ): RedirectResponse {
+        $returnTo = $request->input('return_to');
+        if (is_string($returnTo) && $returnTo !== '' && $this->isSafeModuleReturnUrl($returnTo, $moduleRouteNames)) {
+            return redirect()->to($this->relativeApplicationUrl($returnTo))->with($flashKey, $message);
+        }
+
+        return redirect()->to($this->relativeApplicationUrl($fallbackUrl))->with($flashKey, $message);
+    }
+
+    /**
+     * กลับหน้าเดิมหลัง action สั้น ๆ — ไม่ใช้ redirect()->back() เพราะอาจไป "/" → dashboard
+     *
+     * @param  string|array<int, string>  $moduleRouteNames
+     */
+    protected function redirectBackOrTo(
+        Request $request,
+        string|array $moduleRouteNames,
+        string $fallbackUrl,
+        string $message,
+        string $flashKey = 'success'
+    ): RedirectResponse {
+        $returnTo = $request->input('return_to');
+        if (is_string($returnTo) && $returnTo !== '' && $this->isSafeModuleReturnUrl($returnTo, $moduleRouteNames)) {
+            return redirect()->to($this->relativeApplicationUrl($returnTo))->with($flashKey, $message);
+        }
+
+        $previous = url()->previous();
+        if (is_string($previous) && $previous !== '' && $this->isSafeModuleReturnUrl($previous, $moduleRouteNames)) {
+            return redirect()->to($this->relativeApplicationUrl($previous))->with($flashKey, $message);
+        }
+
+        return redirect()->to($this->relativeApplicationUrl($fallbackUrl))->with($flashKey, $message);
+    }
+
+    /**
+     * Redirect ด้วย Location แบบ path สัมพันธ์ (เช่น /transactions/1) — เบราว์เซอร์คงโฮสต์เดิม ไม่ยึด APP_URL
+     */
+    protected function redirectToRelative(string $path, string $flashKey, string $message): RedirectResponse
+    {
+        $response = redirect()->to($path)->with($flashKey, $message);
+        $response->headers->set('Location', $path);
+
+        return $response;
+    }
+
+    protected function relativeApplicationUrl(string $url): string
+    {
+        if (str_starts_with($url, '/')) {
+            return $url;
+        }
+
+        $parsed = parse_url($url);
+        if ($parsed === false) {
+            return '/';
+        }
+
+        $path = $parsed['path'] ?? '/';
+        $query = isset($parsed['query']) && $parsed['query'] !== '' ? '?'.$parsed['query'] : '';
+
+        return $path.$query;
     }
 
     /**
      * @param  string|array<int, string>  $routeName
      */
     protected function isSafeListIndexReturnUrl(string $url, string|array $routeName): bool
+    {
+        return $this->isSafeModuleReturnUrl($url, $routeName);
+    }
+
+    /**
+     * อนุญาต URL ภายในโมดูลเดียวกัน (รายการ / แก้ไข / รายละเอียด) — ห้าม dashboard และหน้าแรก
+     *
+     * @param  string|array<int, string>  $routeNames
+     */
+    protected function isSafeModuleReturnUrl(string $url, string|array $routeNames): bool
     {
         $parsed = parse_url($url);
         if ($parsed === false) {
@@ -93,16 +181,43 @@ trait RedirectsToListIndex
         }
 
         $path = rtrim($parsed['path'] ?? '', '/') ?: '/';
-        $routeNames = is_array($routeName) ? $routeName : [$routeName];
+        if ($this->isDashboardOrRootPath($path)) {
+            return false;
+        }
 
-        foreach ($routeNames as $name) {
-            $indexPath = rtrim(parse_url(route($name, [], false), PHP_URL_PATH) ?: '/', '/');
-            if ($path === $indexPath) {
+        foreach ($this->modulePathPrefixesForRoutes($routeNames) as $prefix) {
+            if ($path === $prefix || str_starts_with($path, $prefix.'/')) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    protected function isDashboardOrRootPath(string $path): bool
+    {
+        return $path === '/' || $path === '/dashboard';
+    }
+
+    /**
+     * @param  string|array<int, string>  $routeNames
+     * @return list<string>
+     */
+    protected function modulePathPrefixesForRoutes(string|array $routeNames): array
+    {
+        $prefixes = [];
+        foreach ((array) $routeNames as $name) {
+            $route = Route::getRoutes()->getByName($name);
+            if ($route === null) {
+                continue;
+            }
+            $firstSegment = explode('/', $route->uri())[0] ?? null;
+            if (is_string($firstSegment) && $firstSegment !== '') {
+                $prefixes[] = '/'.$firstSegment;
+            }
+        }
+
+        return array_values(array_unique($prefixes));
     }
 
     protected function redirectIfListPageEmpty(

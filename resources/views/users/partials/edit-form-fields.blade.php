@@ -70,7 +70,9 @@
 
         <div>
             <label for="phone" class="{{ $fl }}">เบอร์โทรศัพท์</label>
-            <input type="text" id="phone" name="phone" value="{{ old('phone', $user->phone) }}"
+            <input type="tel" id="phone" name="phone" value="{{ old('phone', $user->phone) }}"
+                   data-phone-format
+                   inputmode="numeric" autocomplete="tel" maxlength="12"
                    class="{{ $fc }} @error('phone') border-red-500 @enderror"
                    placeholder="08x-xxx-xxxx">
             @error('phone')

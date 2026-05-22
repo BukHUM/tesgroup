@@ -133,6 +133,12 @@ class Hospital extends Model
         return $query->where('line_notify_enabled', true);
     }
 
+    /** มีผู้รับ LINE ที่ผูกและใช้งานอยู่ */
+    public function scopeWithActiveLineRecipients(Builder $query): Builder
+    {
+        return $query->whereHas('activeLineRecipients');
+    }
+
     public function scopeContractExpiringWithinDays(Builder $query, int $days = 30): Builder
     {
         $today = now()->startOfDay();
@@ -186,7 +192,7 @@ class Hospital extends Model
     /**
      * @return array{
      *     total: int, active: int, new: int, suspended: int,
-     *     strict: int, has_schedule: int, line_notify: int,
+     *     strict: int, has_schedule: int, line_linked: int, line_notify: int,
      *     contract_expiring: int, line_no_coords: int, strict_no_schedule: int,
      *     active_pct: int
      * }
@@ -214,6 +220,7 @@ class Hospital extends Model
             ->first();
 
         $hasSchedule = static::query()->active()->withScheduleContent()->count();
+        $lineLinked = static::query()->active()->withActiveLineRecipients()->count();
 
         $total = (int) ($row->total ?? 0);
         $active = (int) ($row->active ?? 0);
@@ -225,6 +232,7 @@ class Hospital extends Model
             'suspended' => (int) ($row->suspended ?? 0),
             'strict' => (int) ($row->strict_count ?? 0),
             'has_schedule' => $hasSchedule,
+            'line_linked' => $lineLinked,
             'line_notify' => (int) ($row->line_count ?? 0),
             'contract_expiring' => (int) ($row->contract_expiring ?? 0),
             'line_no_coords' => (int) ($row->line_no_coords ?? 0),

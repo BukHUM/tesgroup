@@ -3,18 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
-use App\Models\Hospital;
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Inverter;
+use App\Models\ParentZone;
+use App\Support\ParentZoneRouteLookup;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class InverterController extends Controller
 {
     use HandlesEquipmentPhoto;
+    use RedirectsToListIndex;
+
     public function index(Request $request)
     {
-        $query = Inverter::with('hospital');
+        $query = Inverter::with('workRoute.parentZone');
 
         // Search functionality
         if ($request->filled('search')) {
@@ -100,8 +106,9 @@ class InverterController extends Controller
 
     public function create()
     {
-        $hospitals = Hospital::orderBy('name')->get();
-        return view('inverters.create', compact('hospitals'));
+        $parentZoneRoutes = ParentZoneRouteLookup::assignableRoutesForDropdown();
+
+        return view('inverters.create', compact('parentZoneRoutes'));
     }
 
     public function store(Request $request)
@@ -114,43 +121,51 @@ class InverterController extends Controller
             'power_rating' => 'required|numeric|min:0.1',
             'input_voltage' => 'required|numeric|min:0',
             'output_voltage' => 'required|numeric|min:0',
-            'hospital_id' => 'required|exists:hospitals,id',
+            'parent_zone_id' => 'required|integer',
             'status' => 'required|in:active,maintenance,inactive',
+            'qr_code' => 'nullable|string|max:50|unique:tb_inverters,qr_code',
         ] + $this->equipmentPhotoValidationRules());
 
         DB::beginTransaction();
         try {
             $data = $request->except(['photo', 'remove_equipment_photo']);
+            $data['parent_zone_id'] = $this->validatedParentZoneId($request);
+            $data['hospital_id'] = null;
+            $data['department'] = null;
+            $data['location_detail'] = null;
             $data['photo_path'] = $this->storeNewEquipmentPhoto($request, 'inverter-photos');
             $inverter = Inverter::create($data);
 
-            // Generate QR Code if requested
-            if ($request->has('generate_qr')) {
+            if (empty($inverter->qr_code)) {
                 $inverter->generateQRCode();
             }
 
             DB::commit();
-            
-            return redirect()->route('inverters.index')
-                ->with('success', 'เพิ่มเครื่องแปลงไฟเรียบร้อยแล้ว');
-                
+
+            return $this->redirectAfterInverterSave(
+                $request,
+                'เพิ่มเครื่องแปลงไฟเรียบร้อยแล้ว'
+            );
         } catch (\Exception $e) {
             DB::rollback();
-            return back()->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการบันทึกข้อมูล: ' . $e->getMessage());
+
+            return redirect()->to(route('inverters.create', [], false))
+                ->withInput()
+                ->with('error', 'เกิดข้อผิดพลาดในการบันทึกข้อมูล: '.$e->getMessage());
         }
     }
 
     public function show(Inverter $inverter)
     {
-        $inverter->load('hospital');
+        $inverter->load('workRoute.parentZone');
         return view('inverters.show', compact('inverter'));
     }
 
     public function edit(Inverter $inverter)
     {
-        $hospitals = Hospital::orderBy('name')->get();
-        return view('inverters.edit', compact('inverter', 'hospitals'));
+        $parentZoneRoutes = ParentZoneRouteLookup::assignableRoutesForDropdown();
+
+        return view('inverters.edit', compact('inverter', 'parentZoneRoutes'));
     }
 
     public function update(Request $request, Inverter $inverter)
@@ -163,34 +178,41 @@ class InverterController extends Controller
             'power_rating' => 'required|numeric|min:0.1',
             'input_voltage' => 'required|numeric|min:0',
             'output_voltage' => 'required|numeric|min:0',
-            'hospital_id' => 'required|exists:hospitals,id',
+            'parent_zone_id' => 'required|integer',
             'status' => 'required|in:active,maintenance,inactive',
+            'qr_code' => 'nullable|string|max:50|unique:tb_inverters,qr_code,'.$inverter->id,
         ] + $this->equipmentPhotoValidationRules());
 
         DB::beginTransaction();
         try {
             $data = $request->except(['photo', 'remove_equipment_photo']);
+            $data['parent_zone_id'] = $this->validatedParentZoneId($request);
+            $data['hospital_id'] = null;
+            $data['department'] = null;
+            $data['location_detail'] = null;
             $data['photo_path'] = $this->resolveEquipmentPhotoPath($request, $inverter->photo_path, 'inverter-photos');
             $inverter->update($data);
 
-            // Generate QR Code if requested and doesn't exist
-            if ($request->has('generate_qr') && !$inverter->qr_code) {
+            if (empty($inverter->fresh()->qr_code)) {
                 $inverter->generateQRCode();
             }
 
             DB::commit();
-            
-            return redirect()->route('inverters.index')
-                ->with('success', 'อัปเดตข้อมูลเครื่องแปลงไฟเรียบร้อยแล้ว');
-                
+
+            return $this->redirectAfterInverterSave(
+                $request,
+                'อัปเดตข้อมูลเครื่องแปลงไฟเรียบร้อยแล้ว'
+            );
         } catch (\Exception $e) {
             DB::rollback();
-            return back()->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: ' . $e->getMessage());
+
+            return redirect()->to(route('inverters.edit', $inverter, false))
+                ->withInput()
+                ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: '.$e->getMessage());
         }
     }
 
-    public function destroy(Inverter $inverter)
+    public function destroy(Request $request, Inverter $inverter)
     {
         DB::beginTransaction();
         try {
@@ -198,13 +220,30 @@ class InverterController extends Controller
             $inverter->delete();
             DB::commit();
             
-            return redirect()->route('inverters.index')
-                ->with('success', 'ลบเครื่องแปลงไฟเรียบร้อยแล้ว');
-                
+            return $this->redirectAfterInverterSave(
+                $request,
+                'ลบเครื่องแปลงไฟเรียบร้อยแล้ว'
+            );
         } catch (\Exception $e) {
             DB::rollback();
-            return back()->with('error', 'เกิดข้อผิดพลาดในการลบข้อมูล: ' . $e->getMessage());
+
+            return redirect()->to(route('inverters.show', $inverter, false))
+                ->with('error', 'เกิดข้อผิดพลาดในการลบข้อมูล: '.$e->getMessage());
         }
+    }
+
+    private function redirectAfterInverterSave(
+        Request $request,
+        string $message,
+        string $flashKey = 'success'
+    ): RedirectResponse {
+        return $this->redirectAfterFormSave(
+            $request,
+            ['inverters.index', 'inverters.create', 'inverters.edit', 'inverters.show'],
+            route('inverters.index', [], false),
+            $message,
+            $flashKey
+        );
     }
 
     public function generateQR(Inverter $inverter)
@@ -231,5 +270,24 @@ class InverterController extends Controller
             'brand' => $inverter->brand_text,
             'message' => 'พร้อมพิมพ์ QR Code'
         ]);
+    }
+
+    protected function validatedParentZoneId(Request $request): int
+    {
+        $id = (int) $request->input('parent_zone_id');
+
+        $valid = ParentZone::query()
+            ->where('id', $id)
+            ->whereNotNull('parent_id')
+            ->where('inactive', 0)
+            ->exists();
+
+        if (! $valid) {
+            throw ValidationException::withMessages([
+                'parent_zone_id' => 'กรุณาเลือกสายงานที่ถูกต้อง (ระดับสายภายใต้ภูมิภาค)',
+            ]);
+        }
+
+        return $id;
     }
 }

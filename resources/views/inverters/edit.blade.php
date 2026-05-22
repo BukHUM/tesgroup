@@ -29,7 +29,8 @@
         <form action="{{ route('inverters.update', $inverter) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             @method('PUT')
-            
+            @include('partials.form-return-to', ['fallback' => route('inverters.index', [], false)])
+
             <!-- Basic Information -->
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
@@ -111,6 +112,8 @@
                             <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                         @enderror
                     </div>
+
+                    @include('inverters.partials.form-qr-fields', ['inverter' => $inverter])
                 </div>
             </div>
 
@@ -218,118 +221,30 @@
                 </div>
             </div>
 
-            <!-- Location Information -->
+            @include('inverters.partials.work-route-field', [
+                'parentZoneRoutes' => $parentZoneRoutes,
+                'selectedParentZoneId' => old('parent_zone_id', $inverter->parent_zone_id),
+            ])
+
+            <!-- Status -->
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <i class="fas fa-map-marker-alt text-primary-600 mr-2"></i>
-                    ข้อมูลตำแหน่งที่ตั้ง
+                    <i class="fas fa-toggle-on text-primary-600 mr-2"></i>
+                    สถานะ
                 </h3>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Hospital -->
-                    <div>
-                        <label for="hospital_id" class="block text-sm font-medium text-gray-700 mb-2">
-                            โรงพยาบาล <span class="text-red-500">*</span>
-                        </label>
-                        <select name="hospital_id" id="hospital_id" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">เลือกโรงพยาบาล</option>
-                            @foreach($hospitals as $hospital)
-                                <option value="{{ $hospital->id }}" {{ old('hospital_id', $inverter->hospital_id) == $hospital->id ? 'selected' : '' }}>
-                                    {{ $hospital->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        @error('hospital_id')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Department -->
-                    <div>
-                        <label for="department" class="block text-sm font-medium text-gray-700 mb-2">
-                            แผนก/หน่วยงาน
-                        </label>
-                        <input type="text" 
-                               name="department" 
-                               id="department" 
-                               value="{{ old('department', $inverter->department) }}"
-                               placeholder="เช่น แผนกวิศวกรรม, ห้องเครื่อง"
-                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                        @error('department')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Location Detail -->
-                    <div class="md:col-span-2">
-                        <label for="location_detail" class="block text-sm font-medium text-gray-700 mb-2">
-                            รายละเอียดตำแหน่งที่ตั้ง
-                        </label>
-                        <textarea name="location_detail" 
-                                  id="location_detail" 
-                                  rows="3"
-                                  placeholder="เช่น ห้องเครื่อง ชั้น 1 อาคาร A"
-                                  class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">{{ old('location_detail', $inverter->location_detail) }}</textarea>
-                        @error('location_detail')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
-            </div>
-
-            <!-- Status and QR Code -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <i class="fas fa-qrcode text-primary-600 mr-2"></i>
-                    สถานะและ QR Code
-                </h3>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Status -->
-                    <div>
-                        <label for="status" class="block text-sm font-medium text-gray-700 mb-2">
-                            สถานะ <span class="text-red-500">*</span>
-                        </label>
-                        <select name="status" id="status" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">เลือกสถานะ</option>
-                            <option value="active" {{ old('status', $inverter->status) == 'active' ? 'selected' : '' }}>ใช้งาน</option>
-                            <option value="maintenance" {{ old('status', $inverter->status) == 'maintenance' ? 'selected' : '' }}>ซ่อมบำรุง</option>
-                            <option value="inactive" {{ old('status', $inverter->status) == 'inactive' ? 'selected' : '' }}>หยุดใช้งาน</option>
-                        </select>
-                        @error('status')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Generate QR Code -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-2">
-                            QR Code
-                        </label>
-                        <div class="flex items-center">
-                            @if($inverter->qr_code)
-                                <div class="flex items-center text-sm text-green-600">
-                                    <i class="fas fa-check-circle mr-2"></i>
-                                    <span>มี QR Code: {{ $inverter->qr_code }}</span>
-                                </div>
-                            @else
-                                <div class="flex items-center">
-                                    <input type="checkbox" 
-                                           name="generate_qr" 
-                                           id="generate_qr" 
-                                           value="1"
-                                           {{ old('generate_qr') ? 'checked' : '' }}
-                                           class="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded">
-                                    <label for="generate_qr" class="ml-2 text-sm text-gray-700">
-                                        สร้าง QR Code อัตโนมัติ
-                                    </label>
-                                </div>
-                            @endif
-                        </div>
-                        @if(!$inverter->qr_code)
-                            <p class="text-xs text-gray-500 mt-1">ระบบจะสร้าง QR Code สำหรับเครื่องแปลงไฟนี้โดยอัตโนมัติ</p>
-                        @endif
-                    </div>
+                <div class="max-w-md">
+                    <label for="status" class="block text-sm font-medium text-gray-700 mb-2">
+                        สถานะ <span class="text-red-500">*</span>
+                    </label>
+                    <select name="status" id="status" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">เลือกสถานะ</option>
+                        <option value="active" {{ old('status', $inverter->status) == 'active' ? 'selected' : '' }}>ใช้งาน</option>
+                        <option value="maintenance" {{ old('status', $inverter->status) == 'maintenance' ? 'selected' : '' }}>ซ่อมบำรุง</option>
+                        <option value="inactive" {{ old('status', $inverter->status) == 'inactive' ? 'selected' : '' }}>หยุดใช้งาน</option>
+                    </select>
+                    @error('status')
+                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
@@ -379,3 +294,7 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+@include('inverters.partials.form-qr-script')
+@endpush

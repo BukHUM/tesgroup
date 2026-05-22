@@ -5,6 +5,8 @@
 @section('content')
 @php(extract(\App\Support\FormFieldTokens::vars(), EXTR_SKIP))
 <div class="p-4 md:p-6">
+    @include('hospitals.partials.save-success-alert')
+
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h2 class="text-xl font-bold text-gray-900">เพิ่มโรงพยาบาล</h2>
@@ -15,26 +17,16 @@
         </a>
     </div>
 
-    @if(session('success'))
-        <div class="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
-            <i class="fas fa-check-circle mr-1"></i>{{ session('success') }}
-        </div>
-    @endif
-    @if(session('error'))
-        <div class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-            <i class="fas fa-exclamation-circle mr-1"></i>{{ session('error') }}
-        </div>
-    @endif
-
-    <div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+    <div class="rounded-lg border border-gray-200 bg-white shadow-sm">
         <div class="border-b border-gray-200 bg-slate-50 px-4 py-3">
             <p class="text-base text-gray-600">ช่องที่มี <span class="text-red-500">*</span> ต้องกรอก</p>
         </div>
 
-        <form id="hospital-main-form" action="{{ route('hospitals.store') }}" method="POST" enctype="multipart/form-data">
+        <form id="hospital-main-form" action="{{ route('hospitals.store', [], false) }}" method="POST" enctype="multipart/form-data" novalidate>
             @csrf
+            @include('partials.form-return-to', ['fallback' => request('return_to', route('hospitals.index', session('hospitals.index.last_query', [])))])
 
-            <div class="grid grid-cols-1 gap-6 p-5 xl:grid-cols-12 xl:gap-6 xl:p-6">
+            <div class="grid grid-cols-1 gap-6 p-5 pb-24 xl:grid-cols-12 xl:gap-6 xl:p-6 xl:pb-28">
                 <div class="space-y-6 xl:col-span-8">
                     @component('hospitals.partials.form-section', [
                         'id' => 'section-general',
@@ -57,6 +49,7 @@
                     ])
                         @include('hospitals.partials.zone-route-fields', [
                             'regions' => $regions,
+                            'allRoutes' => $allRoutes,
                             'selRegion' => old('region_id'),
                             'selRoute' => old('route_id'),
                             'fc' => $fc,
@@ -82,7 +75,6 @@
                         'icon' => 'fas fa-map-marker-alt',
                         'iconClass' => 'text-emerald-600',
                         'tone' => 'location',
-                        'class' => 'xl:sticky xl:top-4',
                     ])
                         @include('hospitals.partials.form-location-fields', ['fc' => $fc])
                     @endcomponent
@@ -118,14 +110,9 @@
                 </div>
             </div>
 
-            <div class="flex flex-col-reverse gap-3 border-t border-gray-200 bg-gray-50/90 px-5 py-4 sm:flex-row sm:justify-end xl:px-6">
-                <a href="{{ route('hospitals.index') }}" class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                    ยกเลิก
-                </a>
-                <button type="submit" class="inline-flex items-center justify-center rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">
-                    <i class="fas fa-save mr-1.5"></i>บันทึกข้อมูล
-                </button>
-            </div>
+            @include('hospitals.partials.form-actions-sticky', [
+                'cancelUrl' => route('hospitals.index', session('hospitals.index.last_query', [])),
+            ])
         </form>
 
         @include('hospitals.partials.hospital-type-modal')
@@ -135,9 +122,9 @@
 @endsection
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 @include('hospitals.partials.zone-route-script', [
     'routesByRegionId' => $routesByRegionId,
+    'allRoutes' => $allRoutes,
     'initialRegionId' => old('region_id'),
     'initialRouteId' => old('route_id'),
 ])
@@ -146,6 +133,7 @@
 @include('hospitals.partials.collection-schedule-script')
 @include('hospitals.partials.form-location-script')
 @include('partials.bind-time-inputs-script')
+@include('partials.bind-phone-input-script')
 @include('hospitals.partials.line-notify-script', ['lineCreateMode' => true])
 @include('hospitals.partials.form-submit-script')
 @endpush

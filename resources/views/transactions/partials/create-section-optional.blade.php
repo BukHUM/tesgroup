@@ -5,20 +5,35 @@
 </button>
 
 <div id="optional-info-content" class="hidden space-y-5">
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <x-transaction-form-field label="รหัสแผน (plan_id)" icon="fa-hashtag" for="plan_id">
+            <input type="number" id="plan_id" name="plan_id" value="{{ $txv('plan_id') }}" min="0"
+                   class="{{ $fc }} @error('plan_id') border-red-500 @enderror">
+            @error('plan_id')<p class="{{ $fe }}">{{ $message }}</p>@enderror
+        </x-transaction-form-field>
+
+        <x-transaction-form-field label="กลุ่มแผน (plan_group)" icon="fa-layer-group" for="plan_group">
+            <input type="text" id="plan_group" name="plan_group" value="{{ $txv('plan_group') }}" maxlength="40"
+                   class="{{ $fc }} @error('plan_group') border-red-500 @enderror"
+                   placeholder="เช่น PLAN1, FREQ_DAILY">
+            @error('plan_group')<p class="{{ $fe }}">{{ $message }}</p>@enderror
+        </x-transaction-form-field>
+    </div>
+
     <x-transaction-form-field label="รหัสสัญญา" icon="fa-file-contract" for="contract_id">
-        <input type="number" id="contract_id" name="contract_id" value="{{ old('contract_id') }}" min="0"
+        <input type="number" id="contract_id" name="contract_id" value="{{ $txv('contract_id') }}" min="0"
                class="{{ $fc }} @error('contract_id') border-red-500 @enderror">
         @error('contract_id')<p class="{{ $fe }}">{{ $message }}</p>@enderror
     </x-transaction-form-field>
 
     <x-transaction-form-field label="รหัสสัญญา TN" icon="fa-file-alt" for="tn_contract_id">
-        <input type="number" id="tn_contract_id" name="tn_contract_id" value="{{ old('tn_contract_id') }}" min="0"
+        <input type="number" id="tn_contract_id" name="tn_contract_id" value="{{ $txv('tn_contract_id') }}" min="0"
                class="{{ $fc }} @error('tn_contract_id') border-red-500 @enderror">
         @error('tn_contract_id')<p class="{{ $fe }}">{{ $message }}</p>@enderror
     </x-transaction-form-field>
 
     <x-transaction-form-field label="รหัสถัง" icon="fa-box" for="tank_ids">
-        <input type="text" id="tank_ids" name="tank_ids" value="{{ old('tank_ids') }}"
+        <input type="text" id="tank_ids" name="tank_ids" value="{{ $txv('tank_ids') }}"
                class="{{ $fc }} @error('tank_ids') border-red-500 @enderror">
         @error('tank_ids')<p class="{{ $fe }}">{{ $message }}</p>@enderror
     </x-transaction-form-field>
@@ -26,7 +41,7 @@
     <x-transaction-form-field label="หมายเหตุ" icon="fa-sticky-note" for="note" :colSpan="true">
         <textarea id="note" name="note" rows="3"
                   class="{{ $fc }} @error('note') border-red-500 @enderror"
-                  placeholder="หมายเหตุ (ถ้ามี)">{{ old('note') }}</textarea>
+                  placeholder="หมายเหตุ (ถ้ามี)">{{ $txv('note') }}</textarea>
         @error('note')<p class="{{ $fe }}">{{ $message }}</p>@enderror
     </x-transaction-form-field>
 </div>
