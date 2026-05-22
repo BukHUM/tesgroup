@@ -247,8 +247,8 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!day || !day.enabled || !Array.isArray(day.slots)) return null;
         for (let i = 0; i < day.slots.length; i++) {
             const slot = day.slots[i];
-            if (slot && slot.from && slot.to) {
-                return { time_in: slot.from, time_out: slot.to };
+            if (slot && slot.from) {
+                return { time_in: slot.from, time_out: slot.to || '' };
             }
         }
         return null;
@@ -409,8 +409,8 @@ document.addEventListener('DOMContentLoaded', function() {
             const day = state.days && state.days[dayKey] ? state.days[dayKey] : null;
             if (day && day.enabled && Array.isArray(day.slots)) {
                 day.slots.forEach(function (slot) {
-                    if (slot.from && slot.to) {
-                        list.push({ doc_date: cur.toISOString().slice(0, 10), time_in: slot.from, time_out: slot.to });
+                    if (slot.from) {
+                        list.push({ doc_date: cur.toISOString().slice(0, 10), time_in: slot.from, time_out: slot.to || '' });
                     }
                 });
             }

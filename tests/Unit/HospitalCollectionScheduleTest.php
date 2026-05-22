@@ -3,7 +3,7 @@
 namespace Tests\Unit;
 
 use App\Support\HospitalCollectionSchedule;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class HospitalCollectionScheduleTest extends TestCase
 {
@@ -33,6 +33,22 @@ class HospitalCollectionScheduleTest extends TestCase
         $schedule['days']['1']['enabled'] = true;
         $schedule['days']['1']['slots'] = [['from' => '09:00', 'to' => '11:00']];
         $this->assertTrue(HospitalCollectionSchedule::hasEnabledSlots($schedule));
+    }
+
+    public function test_slot_with_check_in_only_is_valid(): void
+    {
+        $schedule = HospitalCollectionSchedule::empty();
+        $schedule['days']['1']['enabled'] = true;
+        $schedule['days']['1']['slots'] = [['from' => '09:00', 'to' => '']];
+
+        $normalized = HospitalCollectionSchedule::normalize($schedule);
+        $this->assertSame([['from' => '09:00', 'to' => '']], $normalized['days']['1']['slots']);
+        $this->assertTrue(HospitalCollectionSchedule::hasEnabledSlots($normalized));
+
+        $json = json_encode($schedule);
+        $validated = HospitalCollectionSchedule::validateFromRequest($json);
+        $this->assertSame('09:00', $validated['days']['1']['slots'][0]['from']);
+        $this->assertSame('', $validated['days']['1']['slots'][0]['to']);
     }
 
     public function test_time_presets_includes_legacy_times_when_not_in_schedule(): void

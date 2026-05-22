@@ -137,7 +137,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     'maxlength="5" inputmode="numeric" autocomplete="off" placeholder="09:00" aria-label="เวลาเริ่ม">' +
                 '<span class="slot-separator">ถึง</span>' +
                 '<input type="text" class="slot-to collection-time-input" value="' + escAttr(displayTime(to)) + '" ' +
-                    'maxlength="5" inputmode="numeric" autocomplete="off" placeholder="11:00" aria-label="เวลาสิ้นสุด">' +
+                    'maxlength="5" inputmode="numeric" autocomplete="off" placeholder="ไม่บังคับ" aria-label="เวลาออก (ไม่บังคับ)">' +
                 '<button type="button" class="slot-remove rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600" title="ลบช่วงเวลา">' +
                     '<i class="fas fa-times text-xs"></i>' +
                 '</button>' +
@@ -180,8 +180,8 @@ document.addEventListener('DOMContentLoaded', function () {
         row.querySelectorAll('.collection-slot-row').forEach(function (slotRow) {
             const from = readTimeFromInput(slotRow.querySelector('.slot-from'));
             const to = readTimeFromInput(slotRow.querySelector('.slot-to'));
-            if (from && to) {
-                slots.push({ from: from, to: to });
+            if (from) {
+                slots.push({ from: from, to: to || '' });
             }
         });
         return { enabled: enabled, slots: slots };
@@ -196,7 +196,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const day = state.days[String(d)];
             if (!day?.enabled) continue;
             if ((day.slots || []).some(function (slot) {
-                return slot.from && slot.to;
+                return slot.from;
             })) {
                 return true;
             }

@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return '<div class="collection-slot-row">' +
             '<input type="text" class="slot-from collection-time-input" value="' + escAttr(f) + '" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="09:00">' +
             '<span class="slot-separator text-xs text-gray-500">ถึง</span>' +
-            '<input type="text" class="slot-to collection-time-input" value="' + escAttr(t) + '" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="11:00">' +
+            '<input type="text" class="slot-to collection-time-input" value="' + escAttr(t) + '" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="ไม่บังคับ">' +
             '<button type="button" class="slot-remove rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><i class="fas fa-times text-xs"></i></button>' +
             '</div>';
     }
@@ -128,7 +128,7 @@ document.addEventListener('DOMContentLoaded', function () {
         row.querySelectorAll('.collection-slot-row').forEach(function (slotRow) {
             const from = readTimeFromInput(slotRow.querySelector('.slot-from'));
             const to = readTimeFromInput(slotRow.querySelector('.slot-to'));
-            if (from && to) slots.push({ from: from, to: to });
+            if (from) slots.push({ from: from, to: to || '' });
         });
         return { enabled: enabled, slots: slots };
     }
@@ -200,7 +200,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!day || !day.enabled || !Array.isArray(day.slots)) continue;
             for (let i = 0; i < day.slots.length; i++) {
                 const slot = day.slots[i];
-                if (slot && slot.from && slot.to) return true;
+                if (slot && slot.from) return true;
             }
         }
         return false;

@@ -94,7 +94,7 @@ class HospitalCollectionSchedule
                 }
                 $from = self::normalizeTime((string) ($slot['from'] ?? ''));
                 $to = self::normalizeTime((string) ($slot['to'] ?? ''));
-                if ($from === '' || $to === '') {
+                if ($from === '') {
                     continue;
                 }
                 $slots[] = ['from' => $from, 'to' => $to];
@@ -144,16 +144,22 @@ class HospitalCollectionSchedule
             foreach ($day['slots'] as $i => $slot) {
                 $validator = Validator::make($slot, [
                     'from' => ['required', 'date_format:H:i'],
-                    'to' => ['required', 'date_format:H:i', 'after:from'],
+                    'to' => ['nullable', 'date_format:H:i'],
                 ], [
-                    'from.required' => "วัน{$label} ช่วงที่ ".($i + 1).': กรุณาระบุเวลาเริ่ม',
-                    'to.required' => "วัน{$label} ช่วงที่ ".($i + 1).': กรุณาระบุเวลาสิ้นสุด',
-                    'to.after' => "วัน{$label} ช่วงที่ ".($i + 1).': เวลาสิ้นสุดต้องหลังเวลาเริ่ม',
+                    'from.required' => "วัน{$label} ช่วงที่ ".($i + 1).': กรุณาระบุเวลาเข้า',
+                    'to.date_format' => "วัน{$label} ช่วงที่ ".($i + 1).': รูปแบบเวลาออกไม่ถูกต้อง',
                 ]);
                 if ($validator->fails()) {
                     foreach ($validator->errors()->all() as $message) {
                         $errors[] = $message;
                     }
+
+                    continue;
+                }
+                $from = (string) ($slot['from'] ?? '');
+                $to = (string) ($slot['to'] ?? '');
+                if ($to !== '' && strcmp($to, $from) <= 0) {
+                    $errors[] = "วัน{$label} ช่วงที่ ".($i + 1).': เวลาออกต้องหลังเวลาเข้า';
                 }
             }
         }
@@ -174,6 +180,17 @@ class HospitalCollectionSchedule
         return $normalized;
     }
 
+    public static function formatSlotRange(string $from, string $to = ''): string
+    {
+        $from = self::normalizeTime($from);
+        $to = self::normalizeTime($to);
+        if ($from === '') {
+            return '';
+        }
+
+        return $to !== '' ? $from.' – '.$to : $from;
+    }
+
     public static function toDisplayText(?array $schedule, ?string $legacyNote = null): string
     {
         if ($schedule === null) {
@@ -191,8 +208,8 @@ class HospitalCollectionSchedule
             foreach ($row['slots'] ?? [] as $slot) {
                 $from = self::normalizeTime((string) ($slot['from'] ?? ''));
                 $to = self::normalizeTime((string) ($slot['to'] ?? ''));
-                if ($from !== '' && $to !== '') {
-                    $parts[] = $from.'–'.$to;
+                if ($from !== '') {
+                    $parts[] = self::formatSlotRange($from, $to);
                 }
             }
             if ($parts === []) {
@@ -242,8 +259,8 @@ class HospitalCollectionSchedule
                 foreach ($row['slots'] ?? [] as $slot) {
                     $from = self::normalizeTime((string) ($slot['from'] ?? ''));
                     $to = self::normalizeTime((string) ($slot['to'] ?? ''));
-                    if ($from !== '' && $to !== '') {
-                        $slots[] = $from.' – '.$to;
+                    if ($from !== '') {
+                        $slots[] = self::formatSlotRange($from, $to);
                     }
                 }
                 if ($slots === []) {
@@ -332,7 +349,7 @@ class HospitalCollectionSchedule
                 }
                 $from = self::normalizeTime((string) ($slot['from'] ?? ''));
                 $to = self::normalizeTime((string) ($slot['to'] ?? ''));
-                if ($from !== '' && $to !== '') {
+                if ($from !== '') {
                     return true;
                 }
             }
@@ -392,7 +409,7 @@ class HospitalCollectionSchedule
                     }
                     $from = self::normalizeTime((string) ($slot['from'] ?? ''));
                     $to = self::normalizeTime((string) ($slot['to'] ?? ''));
-                    if ($from === '' || $to === '') {
+                    if ($from === '') {
                         continue;
                     }
                     $slotKey = $from.'|'.$to;
@@ -420,7 +437,7 @@ class HospitalCollectionSchedule
             $presets[] = [
                 'time_in' => $row['time_in'],
                 'time_out' => $row['time_out'],
-                'label' => $row['time_in'].' – '.$row['time_out'],
+                'label' => self::formatSlotRange($row['time_in'], $row['time_out']),
                 'detail' => implode(', ', $dayLabels),
                 'days' => $row['days'],
             ];

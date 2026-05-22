@@ -131,13 +131,13 @@ class TransactionRecurrenceService
                 foreach ($day['slots'] ?? [] as $slot) {
                     $from = HospitalCollectionSchedule::normalizeTime((string) ($slot['from'] ?? ''));
                     $to = HospitalCollectionSchedule::normalizeTime((string) ($slot['to'] ?? ''));
-                    if ($from === '' || $to === '') {
+                    if ($from === '') {
                         continue;
                     }
                     $occurrences[] = [
                         'doc_date' => $cursor->toDateString(),
                         'time_in' => $from,
-                        'time_out' => $to,
+                        'time_out' => $to !== '' ? $to : null,
                     ];
                     if (count($occurrences) >= self::MAX_OCCURRENCES) {
                         break 2;
@@ -163,8 +163,7 @@ class TransactionRecurrenceService
             }
             foreach ($row['slots'] ?? [] as $slot) {
                 $from = HospitalCollectionSchedule::normalizeTime((string) ($slot['from'] ?? ''));
-                $to = HospitalCollectionSchedule::normalizeTime((string) ($slot['to'] ?? ''));
-                if ($from !== '' && $to !== '') {
+                if ($from !== '') {
                     return true;
                 }
             }

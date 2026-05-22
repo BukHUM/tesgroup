@@ -93,7 +93,7 @@
     </div>
 
     <p class="{{ $fh }}">
-        รูปแบบเวลา 24 ชม. เช่น <span class="font-mono">09:00</span> ถึง <span class="font-mono">11:00</span>
+        รูปแบบ 24 ชม. — บังคับเฉพาะ<strong>เวลาเข้า</strong> เช่น <span class="font-mono">09:00</span> หรือ <span class="font-mono">09:00</span> ถึง <span class="font-mono">11:00</span>
     </p>
 
     <input type="hidden" name="collection_schedule_json" id="collection_schedule_json" value="">
