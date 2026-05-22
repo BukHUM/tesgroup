@@ -306,7 +306,7 @@ class TransactionController extends Controller
         return $this->redirectAfterFormSave(
             $request,
             ['transactions.index', 'transactions.show', 'transactions.edit', 'transactions.create'],
-            route('transactions.show', $transaction),
+            $this->relativeRoute('transactions.show', $transaction),
             $message
         );
     }
@@ -467,7 +467,7 @@ class TransactionController extends Controller
         return $this->redirectAfterFormSave(
             $request,
             ['transactions.index', 'transactions.show', 'transactions.edit', 'transactions.create'],
-            route('transactions.show', $transaction),
+            $this->relativeRoute('transactions.show', $transaction),
             'อัปเดตรายการเรียบร้อยแล้ว'
         );
     }
@@ -642,7 +642,12 @@ class TransactionController extends Controller
             'note' => $request->reason,
         ]);
 
-        return redirect()->route('transactions.show', $transaction)->with('success', 'ส่งคำขอแก้ไขข้อมูลเรียบร้อยแล้ว');
+        return $this->redirectBackOrTo(
+            $request,
+            ['transactions.index', 'transactions.show', 'transactions.edit'],
+            $this->relativeRoute('transactions.show', $transaction),
+            'ส่งคำขอแก้ไขข้อมูลเรียบร้อยแล้ว'
+        );
     }
 
     /**
@@ -659,7 +664,12 @@ class TransactionController extends Controller
             'note' => $request->approve_note ?? $transaction->note,
         ]);
 
-        return redirect()->route('transactions.show', $transaction)->with('success', 'อนุมัติการแก้ไขข้อมูลเรียบร้อยแล้ว');
+        return $this->redirectBackOrTo(
+            $request,
+            ['transactions.index', 'transactions.show', 'transactions.edit'],
+            $this->relativeRoute('transactions.show', $transaction),
+            'อนุมัติการแก้ไขข้อมูลเรียบร้อยแล้ว'
+        );
     }
 
     /**
@@ -716,7 +726,12 @@ class TransactionController extends Controller
             'update_by' => auth()->id(),
         ]);
 
-        return redirect()->route('transactions.show', $transaction)->with('success', 'แก้ไขข้อมูลเรียบร้อยแล้ว');
+        return $this->redirectAfterFormSave(
+            $request,
+            ['transactions.index', 'transactions.show', 'transactions.edit', 'transactions.create'],
+            $this->relativeRoute('transactions.show', $transaction),
+            'แก้ไขข้อมูลเรียบร้อยแล้ว'
+        );
     }
 
     /**

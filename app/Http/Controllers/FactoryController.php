@@ -357,7 +357,7 @@ class FactoryController extends Controller
         return $this->redirectAfterFormSave(
             $request,
             ['factories.index', 'factories.edit', 'factories.show', 'factories.create'],
-            route('factories.show', $factory),
+            $this->relativeRoute('factories.show', $factory),
             $message
         );
     }

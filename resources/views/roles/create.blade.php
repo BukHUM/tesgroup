@@ -17,6 +17,7 @@
 
     <form action="{{ route('roles.store') }}" method="POST" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
         @csrf
+            @include('partials.form-return-to')
         @include('roles._form', ['role' => null])
         <div class="mt-6 flex justify-end gap-3">
             <a href="{{ route('roles.index') }}" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">ยกเลิก</a>

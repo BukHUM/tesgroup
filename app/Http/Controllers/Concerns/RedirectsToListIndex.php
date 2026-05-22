@@ -10,6 +10,81 @@ use Illuminate\Support\Facades\Route;
 
 trait RedirectsToListIndex
 {
+    /**
+     * สร้าง path สัมพันธ์จากชื่อ route (ไม่ผูก APP_URL — คงโฮสต์ที่ผู้ใช้เปิดอยู่)
+     */
+    protected function relativeRoute(string $routeName, mixed $parameters = []): string
+    {
+        return $this->ensureApplicationBasePath(route($routeName, $parameters, false));
+    }
+
+    /**
+     * Base path ของแอปบนเว็บเซิร์ฟเวอร์ (เช่น /tesgroup/public) — ว่างถ้ารันที่ root
+     */
+    protected function applicationBasePath(): string
+    {
+        $base = request()->getBasePath();
+        if (! is_string($base) || $base === '' || $base === '/') {
+            return '';
+        }
+
+        return rtrim($base, '/');
+    }
+
+    protected function stripApplicationBasePath(string $path): string
+    {
+        $base = $this->applicationBasePath();
+        if ($base === '') {
+            return $path;
+        }
+
+        if ($path === $base) {
+            return '/';
+        }
+
+        if (str_starts_with($path, $base.'/')) {
+            return substr($path, strlen($base));
+        }
+
+        return $path;
+    }
+
+    protected function ensureApplicationBasePath(string $path): string
+    {
+        $base = $this->applicationBasePath();
+        if ($base === '') {
+            return $path;
+        }
+
+        if (str_starts_with($path, $base.'/') || $path === $base) {
+            return $path;
+        }
+
+        if (str_starts_with($path, '/')) {
+            return $base.$path;
+        }
+
+        return $path;
+    }
+
+    /**
+     * Redirect ไป route ในแอปด้วย path สัมพันธ์ + flash (แทน redirect()->route())
+     */
+    protected function redirectToRoute(
+        string $routeName,
+        mixed $parameters = [],
+        string $flashKey = 'success',
+        ?string $message = null
+    ): RedirectResponse {
+        $path = $this->relativeRoute($routeName, $parameters);
+
+        if ($message === null) {
+            return redirect()->to($path);
+        }
+
+        return $this->redirectToRelative($path, $flashKey, $message);
+    }
+
     protected function rememberListQuery(Request $request, string $sessionKey): void
     {
         session([$sessionKey => $request->query()]);
@@ -70,10 +145,9 @@ trait RedirectsToListIndex
             return $this->relativeApplicationUrl($returnTo);
         }
 
-        return route(
+        return $this->relativeRoute(
             $routeName,
-            $this->listIndexParams($request, $sessionKey, $allowedQueryKeys),
-            false
+            $this->listIndexParams($request, $sessionKey, $allowedQueryKeys)
         );
     }
 
@@ -114,10 +188,7 @@ trait RedirectsToListIndex
             return redirect()->to($this->relativeApplicationUrl($returnTo))->with($flashKey, $message);
         }
 
-        $previous = url()->previous();
-        if (is_string($previous) && $previous !== '' && $this->isSafeModuleReturnUrl($previous, $moduleRouteNames)) {
-            return redirect()->to($this->relativeApplicationUrl($previous))->with($flashKey, $message);
-        }
+        // ไม่ใช้ url()->previous() — มักชี้ dashboard เมื่อเปิดเมนูจาก sidebar
 
         return redirect()->to($this->relativeApplicationUrl($fallbackUrl))->with($flashKey, $message);
     }
@@ -136,18 +207,18 @@ trait RedirectsToListIndex
     protected function relativeApplicationUrl(string $url): string
     {
         if (str_starts_with($url, '/')) {
-            return $url;
+            return $this->ensureApplicationBasePath($url);
         }
 
         $parsed = parse_url($url);
         if ($parsed === false) {
-            return '/';
+            return $this->ensureApplicationBasePath('/');
         }
 
         $path = $parsed['path'] ?? '/';
         $query = isset($parsed['query']) && $parsed['query'] !== '' ? '?'.$parsed['query'] : '';
 
-        return $path.$query;
+        return $this->ensureApplicationBasePath($path.$query);
     }
 
     /**
@@ -185,6 +256,8 @@ trait RedirectsToListIndex
             return false;
         }
 
+        $path = $this->stripApplicationBasePath($path);
+
         foreach ($this->modulePathPrefixesForRoutes($routeNames) as $prefix) {
             if ($path === $prefix || str_starts_with($path, $prefix.'/')) {
                 return true;
@@ -196,6 +269,8 @@ trait RedirectsToListIndex
 
     protected function isDashboardOrRootPath(string $path): bool
     {
+        $path = $this->stripApplicationBasePath(rtrim($path, '/') ?: '/');
+
         return $path === '/' || $path === '/dashboard';
     }
 
@@ -226,9 +301,12 @@ trait RedirectsToListIndex
         string $routeName
     ): ?RedirectResponse {
         if ($paginator->isEmpty() && $paginator->currentPage() > 1) {
-            return redirect()->route($routeName, array_merge(
-                $request->except('page'),
-                ['page' => max(1, $paginator->lastPage())]
+            return redirect()->to($this->relativeRoute(
+                $routeName,
+                array_merge(
+                    $request->except('page'),
+                    ['page' => max(1, $paginator->lastPage())]
+                )
             ));
         }
 

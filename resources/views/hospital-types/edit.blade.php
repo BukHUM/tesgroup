@@ -30,6 +30,7 @@
             </div>
             <form method="POST" action="{{ route('hospital-types.update', $hospitalType) }}" class="p-6">
                 @csrf
+            @include('partials.form-return-to')
                 @method('PUT')
 
                 <div class="mb-6">

@@ -7,7 +7,42 @@
     }
 @endphp
 
-@if($activity->type === 'status_changed')
+@if($activity->type === 'merged')
+    @php
+        $direction = $activity->meta['direction'] ?? 'into';
+    @endphp
+    <div class="feedback-timeline-item feedback-timeline-item--system">
+        <div class="feedback-timeline-line" aria-hidden="true"></div>
+        <div class="feedback-timeline-dot feedback-timeline-dot--violet"></div>
+        <div class="feedback-timeline-card feedback-timeline-card--status">
+            <p class="text-xs text-gray-500 mb-2">{{ $activity->created_at->format('d/m/Y H:i') }} น.</p>
+            <div class="text-sm text-gray-800">
+                @if($direction === 'into')
+                    <p>
+                        <i class="fas fa-compress-arrows-alt text-violet-600 mr-1"></i>
+                        รวมเคส
+                        <span class="font-mono font-medium text-violet-800">#{{ $activity->meta['from_ticket_id'] ?? '?' }}</span>
+                        เข้าเคสนี้
+                        @if(!empty($activity->meta['from_subject']))
+                            <span class="block text-xs text-gray-600 mt-1">「{{ $activity->meta['from_subject'] }}」</span>
+                        @endif
+                    </p>
+                @else
+                    <p>
+                        <i class="fas fa-compress-arrows-alt text-violet-600 mr-1"></i>
+                        เคสนี้ถูกรวมเข้า
+                        <a href="{{ route('feedback.show', $activity->meta['to_ticket_id'] ?? 0) }}" class="font-mono font-medium text-violet-800 hover:underline">
+                            #{{ $activity->meta['to_ticket_id'] ?? '?' }}
+                        </a>
+                    </p>
+                @endif
+                <p class="text-xs text-gray-500 pt-1">
+                    โดย {{ $activity->user?->name ?? $activity->user?->uname ?? 'ระบบ' }}
+                </p>
+            </div>
+        </div>
+    </div>
+@elseif($activity->type === 'status_changed')
     @php
         $from = $activity->meta['from'] ?? null;
         $to = $activity->meta['to'] ?? null;

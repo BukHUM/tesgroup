@@ -189,8 +189,12 @@ class SupplierController extends Controller
             'update_by' => auth()->id(),
         ]);
 
-        return redirect()->route('suppliers.index')
-            ->with('success', 'เพิ่มตัวแทนจำหน่ายเรียบร้อยแล้ว');
+        return $this->redirectAfterFormSave(
+            $request,
+            ['suppliers.index', 'suppliers.create', 'suppliers.edit', 'suppliers.show'],
+            $this->relativeRoute('suppliers.index'),
+            'เพิ่มตัวแทนจำหน่ายเรียบร้อยแล้ว'
+        );
     }
 
     /**
@@ -227,8 +231,12 @@ class SupplierController extends Controller
             'update_by' => auth()->id(),
         ]);
 
-        return redirect()->route('suppliers.index')
-            ->with('success', 'อัปเดตข้อมูลตัวแทนจำหน่ายเรียบร้อยแล้ว');
+        return $this->redirectAfterFormSave(
+            $request,
+            ['suppliers.index', 'suppliers.create', 'suppliers.edit', 'suppliers.show'],
+            $this->relativeRoute('suppliers.index'),
+            'อัปเดตข้อมูลตัวแทนจำหน่ายเรียบร้อยแล้ว'
+        );
     }
 
     /**
@@ -275,8 +283,7 @@ class SupplierController extends Controller
 
         $status = $supplier->inactive ? 'หยุดใช้งาน' : 'ใช้งาน';
         
-        return redirect()->route('suppliers.index')
-            ->with('success', "เปลี่ยนสถานะตัวแทนจำหน่ายเป็น {$status} เรียบร้อยแล้ว");
+        return $this->redirectToRoute('suppliers.index', [], 'success', "เปลี่ยนสถานะตัวแทนจำหน่ายเป็น {$status} เรียบร้อยแล้ว");
     }
 
     /**

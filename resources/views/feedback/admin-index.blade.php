@@ -5,6 +5,10 @@
 @section('content')
 @php
     $currentStatus = request('status');
+    $feedbackListReturnTo = route('feedback.admin.index', request()->only(['status', 'show_merged']), false);
+    $feedbackShowUrl = static function ($ticket) use ($feedbackListReturnTo) {
+        return route('feedback.show', $ticket, false).'?return_to='.urlencode($feedbackListReturnTo);
+    };
     $totalAll = $statusCounts->sum();
     $statCards = [
         [
@@ -71,6 +75,21 @@
             {{ session('success') }}
         </div>
     @endif
+    @if(session('info'))
+        <div class="mb-4 p-4 bg-blue-50 border border-blue-200 text-blue-800 rounded-lg text-sm flex items-center gap-2">
+            <i class="fas fa-info-circle text-blue-600"></i>
+            {{ session('info') }}
+        </div>
+    @endif
+    @if($errors->any())
+        <div class="mb-4 p-4 bg-red-50 border border-red-200 text-red-800 rounded-lg text-sm">
+            <ul class="list-disc list-inside space-y-1">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <div class="flex flex-nowrap gap-4 mb-6 overflow-x-auto pb-1">
         @foreach($statCards as $card)
@@ -114,21 +133,40 @@
                     </a>
                 @endif
             </div>
-            <form method="get" class="flex items-center gap-2">
-                <label for="status-filter" class="text-xs text-gray-500 whitespace-nowrap">กรองสถานะ:</label>
-                <select id="status-filter" name="status" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white" onchange="this.form.submit()">
-                    <option value="" {{ !$currentStatus ? 'selected' : '' }}>ทุกสถานะ</option>
-                    @foreach(\App\Models\FeedbackTicket::statuses() as $key => $label)
-                        <option value="{{ $key }}" {{ $currentStatus === $key ? 'selected' : '' }}>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </form>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button"
+                        id="feedback-merge-open"
+                        disabled
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-violet-200 text-violet-800 bg-violet-50 hover:bg-violet-100 disabled:opacity-40 disabled:cursor-not-allowed">
+                    <i class="fas fa-compress-arrows-alt text-xs"></i>
+                    รวมเคสที่เลือก
+                </button>
+                <form method="get" class="flex items-center gap-2">
+                    @if($currentStatus)
+                        <input type="hidden" name="status" value="{{ $currentStatus }}">
+                    @endif
+                    <label class="inline-flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer">
+                        <input type="checkbox" name="show_merged" value="1" class="rounded border-gray-300"
+                               {{ request('show_merged') ? 'checked' : '' }}
+                               onchange="this.form.submit()">
+                        แสดงเคสที่ถูกรวมแล้ว
+                    </label>
+                    <label for="status-filter" class="text-xs text-gray-500 whitespace-nowrap">กรองสถานะ:</label>
+                    <select id="status-filter" name="status" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white" onchange="this.form.submit()">
+                        <option value="" {{ !$currentStatus ? 'selected' : '' }}>ทุกสถานะ</option>
+                        @foreach(\App\Models\FeedbackTicket::statuses() as $key => $label)
+                            <option value="{{ $key }}" {{ $currentStatus === $key ? 'selected' : '' }}>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </form>
+            </div>
         </div>
 
         <div class="overflow-x-auto">
             <table class="min-w-full md:table-fixed divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
+                        <th class="px-3 py-3 w-10" aria-label="เลือกรวมเคส"></th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-14">#</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[36%] max-w-md">คำขอ</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell whitespace-nowrap">ผู้แจ้ง</th>
@@ -150,9 +188,24 @@
                             };
                             $rowBg = $st === 'closed' ? 'bg-gray-50/60' : 'bg-white';
                         @endphp
-                        <x-list-row :href="route('feedback.show', $t)" class="{{ $rowBorder }} {{ $rowBg }} transition-colors">
+                        <x-list-row :href="$feedbackShowUrl($t)" class="{{ $rowBorder }} {{ $rowBg }} transition-colors">
+                            <td class="px-3 py-4 align-top" onclick="event.stopPropagation()">
+                                @if(!$t->merged_into_id)
+                                    <input type="checkbox"
+                                           class="feedback-merge-checkbox rounded border-gray-300 text-primary-600"
+                                           value="{{ $t->id }}"
+                                           data-subject="{{ e($t->subject) }}"
+                                           aria-label="เลือกคำขอ #{{ $t->id }}">
+                                @endif
+                            </td>
                             <td class="px-4 py-4 text-sm font-mono text-gray-500 align-top">
                                 #{{ $t->id }}
+                                @if($t->merged_into_id)
+                                    <div class="text-xs text-violet-700 mt-1 font-sans">
+                                        <i class="fas fa-compress-arrows-alt text-[10px]"></i>
+                                        รวมเข้า #{{ $t->merged_into_id }}
+                                    </div>
+                                @endif
                             </td>
                             <td class="px-4 py-4 align-top max-w-md w-[36%]">
                                 <div class="flex flex-wrap items-center gap-2 mb-1.5">
@@ -215,13 +268,13 @@
                                 <div class="text-xs text-gray-400">{{ $t->created_at->format('H:i') }} น.</div>
                             </td>
                             <td class="px-4 py-4 text-right text-sm align-top whitespace-nowrap space-x-2 tes-list-row-actions">
-                                <a href="{{ route('feedback.show', $t) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('feedback.show', $t) }}#reply" class="text-success-600 hover:text-success-900">ตอบกลับ</a>
+                                <a href="{{ $feedbackShowUrl($t) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                <a href="{{ $feedbackShowUrl($t) }}#reply" class="text-success-600 hover:text-success-900">ตอบกลับ</a>
                             </td>
                         </x-list-row>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-4 py-16 text-center">
+                            <td colspan="7" class="px-4 py-16 text-center">
                                 <i class="fas fa-inbox text-4xl text-gray-300 mb-3"></i>
                                 <p class="text-gray-500 font-medium">ไม่มีคำขอ{{ $currentStatus ? 'ในสถานะนี้' : '' }}</p>
                                 @if($currentStatus)
@@ -238,4 +291,7 @@
         @endif
     </div>
 </div>
+
+@include('feedback.partials.merge-modal')
+@include('feedback.partials.merge-script')
 @endsection

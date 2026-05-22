@@ -35,7 +35,7 @@ class ParentZoneController extends Controller
      */
     public function index()
     {
-        return redirect()->route('parent-zones.regions.index');
+        return redirect()->to($this->relativeRoute('parent-zones.regions.index'));
     }
 
     /**
@@ -137,7 +137,7 @@ class ParentZoneController extends Controller
             'update_by' => auth()->id() ?? 0,
         ]);
 
-        return redirect()->route('parent-zones.regions.index')
+        return redirect()->to(route('parent-zones.regions.index', [], false))
             ->with('success', 'เพิ่มข้อมูลภูมิภาคเรียบร้อยแล้ว');
     }
 
@@ -282,7 +282,7 @@ class ParentZoneController extends Controller
             'update_by' => auth()->id() ?? 0,
         ]);
 
-        return redirect()->route('parent-zones.routes.index')
+        return redirect()->to(route('parent-zones.routes.index', [], false))
             ->with('success', 'เพิ่มข้อมูลสายงานเรียบร้อยแล้ว');
     }
 

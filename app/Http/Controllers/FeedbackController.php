@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\FeedbackTicket;
 use App\Models\FeedbackTicketActivity;
 use App\Models\FeedbackTicketAttachment;
 use App\Services\FeedbackAttachmentProcessor;
 use App\Services\FeedbackNotificationService;
 use App\Services\FeedbackTicketActivityService;
+use App\Services\FeedbackTicketMergeService;
 use App\Services\FeedbackTicketStaffService;
 use App\Support\FeedbackHtml;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -23,12 +25,14 @@ use Illuminate\Validation\ValidationException;
 class FeedbackController extends Controller
 {
     use AuthorizesRequests;
+    use RedirectsToListIndex;
 
     public function __construct(
         protected FeedbackTicketActivityService $activityService,
         protected FeedbackAttachmentProcessor $attachmentProcessor,
         protected FeedbackNotificationService $notificationService,
-        protected FeedbackTicketStaffService $staffService
+        protected FeedbackTicketStaffService $staffService,
+        protected FeedbackTicketMergeService $mergeService,
     ) {}
 
     public function create()
@@ -94,6 +98,7 @@ class FeedbackController extends Controller
 
         $query = FeedbackTicket::query()
             ->where('user_id', $userId)
+            ->whereNull('merged_into_id')
             ->orderByDesc('created_at');
 
         if ($request->filled('status')) {
@@ -104,6 +109,7 @@ class FeedbackController extends Controller
 
         $statusCounts = FeedbackTicket::query()
             ->where('user_id', $userId)
+            ->whereNull('merged_into_id')
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
@@ -115,13 +121,34 @@ class FeedbackController extends Controller
     {
         $this->authorize('view', $ticket);
 
+        if ($ticket->merged_into_id) {
+            $ticket->loadMissing('mergedInto');
+
+            return redirect()
+                ->route('feedback.show', $ticket->merged_into_id)
+                ->with('info', 'คำขอ #'.$ticket->id.' ถูกรวมเข้าเคสหลัก #'.$ticket->merged_into_id.' แล้ว');
+        }
+
         $this->prepareTicketForDisplay($ticket);
 
         $canReply = $request->user()->can('reply', $ticket);
         $isAdmin = $request->user()->canManageFeedbackTickets();
         $assignableUsers = $isAdmin ? $this->staffService->assignableUsers() : collect();
+        $mergedTickets = $isAdmin
+            ? $ticket->mergedTickets()->with('user')->get()
+            : collect();
+        $mergeCandidates = $isAdmin
+            ? $this->mergeService->mergeCandidates($ticket->id)
+            : collect();
 
-        return view('feedback.show', compact('ticket', 'canReply', 'isAdmin', 'assignableUsers'));
+        return view('feedback.show', compact(
+            'ticket',
+            'canReply',
+            'isAdmin',
+            'assignableUsers',
+            'mergedTickets',
+            'mergeCandidates'
+        ));
     }
 
     public function reply(Request $request, FeedbackTicket $ticket): RedirectResponse|JsonResponse
@@ -274,9 +301,12 @@ class FeedbackController extends Controller
             return $this->jsonReplyResponse($request, $ticket, $activityIdsBefore);
         }
 
-        return redirect()
-            ->to(route('feedback.show', $ticket).'#reply')
-            ->with('success', 'บันทึกการอัปเดตเรียบร้อยแล้ว');
+        return $this->redirectAfterFormSave(
+            $request,
+            ['feedback.admin.index', 'feedback.show', 'feedback.mine', 'feedback.create'],
+            $this->relativeRoute('feedback.show', $ticket).'#reply',
+            'บันทึกการอัปเดตเรียบร้อยแล้ว'
+        );
     }
 
     protected function jsonReplyResponse(Request $request, FeedbackTicket $ticket, $activityIdsBefore): JsonResponse
@@ -357,6 +387,10 @@ class FeedbackController extends Controller
 
         $query = FeedbackTicket::query()->with('user')->orderByDesc('created_at');
 
+        if (! $request->boolean('show_merged')) {
+            $query->whereNull('merged_into_id');
+        }
+
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
@@ -364,6 +398,7 @@ class FeedbackController extends Controller
         $tickets = $query->paginate(20)->withQueryString();
 
         $statusCounts = FeedbackTicket::query()
+            ->whereNull('merged_into_id')
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
@@ -371,11 +406,77 @@ class FeedbackController extends Controller
         return view('feedback.admin-index', compact('tickets', 'statusCounts'));
     }
 
+    public function merge(Request $request): RedirectResponse
+    {
+        $this->authorize('merge', FeedbackTicket::class);
+
+        $validated = $request->validate([
+            'primary_id' => 'required|integer|exists:tb_feedback_tickets,id',
+            'ticket_ids' => 'required|array|min:1',
+            'ticket_ids.*' => 'integer|distinct|exists:tb_feedback_tickets,id',
+        ], [
+            'primary_id.required' => 'กรุณาเลือกเคสหลัก',
+            'ticket_ids.required' => 'กรุณาเลือกเคสที่จะรวม',
+            'ticket_ids.min' => 'กรุณาเลือกเคสที่จะรวมอย่างน้อย 1 รายการ',
+        ]);
+
+        $primary = FeedbackTicket::query()->findOrFail((int) $validated['primary_id']);
+
+        try {
+            $result = $this->mergeService->merge(
+                $request->user(),
+                $primary,
+                $validated['ticket_ids']
+            );
+        } catch (ValidationException $e) {
+            return redirect()
+                ->to($this->relativeRoute('feedback.admin.index', $this->feedbackAdminIndexQuery($request)))
+                ->withInput()
+                ->withErrors($e->errors());
+        }
+
+        $ids = implode(', #', $result['merged_ids']);
+        $message = 'รวมคำขอ #'.$ids.' เข้าเคสหลัก #'.$result['primary']->id.' เรียบร้อยแล้ว';
+        $moduleRoutes = ['feedback.admin.index', 'feedback.show', 'feedback.mine'];
+
+        $returnTo = $request->input('return_to');
+        if (is_string($returnTo) && $returnTo !== '' && $this->isSafeModuleReturnUrl($returnTo, $moduleRoutes)) {
+            return $this->redirectToRelative($this->relativeApplicationUrl($returnTo), 'success', $message);
+        }
+
+        // รวมจากหน้ารายละเอียดเคสหลัก — กลับไปเคสหลักให้เห็น timeline ที่รวมแล้ว
+        if ((int) $request->input('primary_id') === (int) $result['primary']->id
+            && count($result['merged_ids']) === 1) {
+            return $this->redirectToRelative(
+                $this->relativeRoute('feedback.show', $result['primary']),
+                'success',
+                $message
+            );
+        }
+
+        return $this->redirectToRelative(
+            $this->relativeRoute('feedback.admin.index', $this->feedbackAdminIndexQuery($request)),
+            'success',
+            $message
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function feedbackAdminIndexQuery(Request $request): array
+    {
+        return array_filter([
+            'status' => $request->input('status'),
+            'show_merged' => $request->boolean('show_merged') ? '1' : null,
+        ], static fn ($v) => $v !== null && $v !== '');
+    }
+
     public function adminEdit(Request $request, FeedbackTicket $ticket)
     {
         $this->authorize('update', $ticket);
 
-        return redirect()->route('feedback.show', $ticket)->withFragment('reply');
+        return redirect()->to($this->relativeRoute('feedback.show', $ticket).'#reply');
     }
 
     public function adminUpdate(Request $request, FeedbackTicket $ticket)

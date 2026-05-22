@@ -5,7 +5,7 @@
 @section('content')
 @php
     $st = $ticket->status;
-    $backUrl = $isAdmin ? route('feedback.admin.index') : route('feedback.mine');
+    $backUrl = $isAdmin ? route('feedback.admin.index', [], false) : route('feedback.mine', [], false);
     $backLabel = $isAdmin ? 'กลับไปจัดการคำขอ' : 'กลับไปคำขอของฉัน';
     $headerBorder = match($st) {
         'pending' => 'border-l-amber-400',
@@ -16,6 +16,10 @@
     };
     $remainingAttachments = max(0, 5 - $ticket->attachments->count());
     $lastActivity = $ticket->activities->last();
+    $formReturnTo = request('return_to');
+    if (! is_string($formReturnTo) || $formReturnTo === '') {
+        $formReturnTo = $backUrl;
+    }
 @endphp
 <div class="p-6">
     <div class="mb-6 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
@@ -32,6 +36,12 @@
         <div class="mb-4 p-4 bg-green-50 border border-green-200 text-green-800 rounded-lg text-sm flex items-center gap-2">
             <i class="fas fa-check-circle text-green-600"></i>
             {{ session('success') }}
+        </div>
+    @endif
+    @if(session('info'))
+        <div class="mb-4 p-4 bg-blue-50 border border-blue-200 text-blue-800 rounded-lg text-sm flex items-center gap-2">
+            <i class="fas fa-info-circle text-blue-600"></i>
+            {{ session('info') }}
         </div>
     @endif
 
@@ -88,6 +98,22 @@
                         @if($lastActivity){{ $lastActivity->created_at->format('d/m/Y H:i') }} น.@endif
                     </p>
                 </div>
+                @if($isAdmin && $mergedTickets->isNotEmpty())
+                    <div>
+                        <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">เคสที่รวมเข้ามา</p>
+                        <ul class="space-y-1 text-sm">
+                            @foreach($mergedTickets as $merged)
+                                <li>
+                                    <span class="text-gray-500 font-mono">#{{ $merged->id }}</span>
+                                    <span class="text-gray-700">{{ Str::limit($merged->subject, 40) }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+                @if($isAdmin && !$ticket->isClosed())
+                    @include('feedback.partials.merge-into-form', compact('ticket', 'mergeCandidates', 'formReturnTo'))
+                @endif
                 @if($ticket->attachments->isNotEmpty())
                     <div>
                         <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">ไฟล์แนบ ({{ $ticket->attachments->count() }})</p>

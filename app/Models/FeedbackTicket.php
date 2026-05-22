@@ -22,6 +22,7 @@ class FeedbackTicket extends Model
         'admin_note',
         'updated_by',
         'assigned_to',
+        'merged_into_id',
     ];
 
     public const TYPE_BUG = 'bug';
@@ -86,6 +87,21 @@ class FeedbackTicket extends Model
     public function assignedToUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'merged_into_id');
+    }
+
+    public function mergedTickets(): HasMany
+    {
+        return $this->hasMany(self::class, 'merged_into_id')->orderByDesc('id');
+    }
+
+    public function wasMergedAway(): bool
+    {
+        return $this->merged_into_id !== null;
     }
 
     public function attachments(): HasMany

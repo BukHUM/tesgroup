@@ -216,6 +216,7 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('feedback')->name('feedback.')->group(function () {
         Route::middleware(['web.permission:feedback_tickets'])->group(function () {
             Route::get('/admin', [FeedbackController::class, 'adminIndex'])->name('admin.index');
+            Route::post('/admin/merge', [FeedbackController::class, 'merge'])->name('admin.merge');
             Route::get('/admin/{ticket}/edit', [FeedbackController::class, 'adminEdit'])->name('admin.edit');
             Route::put('/admin/{ticket}', [FeedbackController::class, 'adminUpdate'])->name('admin.update');
         });

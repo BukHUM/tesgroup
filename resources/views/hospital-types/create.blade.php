@@ -23,6 +23,7 @@
             </div>
             <form method="POST" action="{{ route('hospital-types.store') }}" class="p-6">
                 @csrf
+            @include('partials.form-return-to')
                 <div class="mb-6">
                     <label for="type_name" class="mb-2 block text-sm font-medium text-gray-700">
                         ชื่อประเภท <span class="text-red-500">*</span>

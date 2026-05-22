@@ -319,7 +319,7 @@ class QrCodeController extends Controller
     {
         // This would handle QR code creation logic
         // For now, redirect back to index
-        return redirect()->route('qr-codes.index')
+        return redirect()->to(route('qr-codes.index', [], false))
             ->with('success', 'QR Code created successfully');
     }
 
@@ -345,7 +345,7 @@ class QrCodeController extends Controller
     public function update(Request $request, $id)
     {
         // This would handle QR code update logic
-        return redirect()->route('qr-codes.index')
+        return redirect()->to(route('qr-codes.index', [], false))
             ->with('success', 'QR Code updated successfully');
     }
 

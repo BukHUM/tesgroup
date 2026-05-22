@@ -30,6 +30,11 @@ class FeedbackTicketPolicy
         return $user->canManageFeedbackTickets();
     }
 
+    public function merge(User $user): bool
+    {
+        return $user->canManageFeedbackTickets();
+    }
+
     public function reply(User $user, FeedbackTicket $feedbackTicket): bool
     {
         if ($user->canManageFeedbackTickets()) {

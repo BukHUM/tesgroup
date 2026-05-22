@@ -60,6 +60,7 @@
                 <div class="p-6">
                     <form method="POST" action="{{ route('suppliers.store') }}" class="supplier-form">
                         @csrf
+            @include('partials.form-return-to')
                         
                         @include('suppliers.components.supplier-form-fields', ['isEdit' => false])
 

@@ -27,6 +27,7 @@
             
             <form method="POST" action="{{ route('waste-types.update', $wasteType->id) }}" class="p-6">
                 @csrf
+            @include('partials.form-return-to')
                 @method('PUT')
                 
                 <!-- Waste Name -->

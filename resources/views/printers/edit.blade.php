@@ -14,6 +14,7 @@
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
         <form action="{{ route('printers.update', $printer) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
+            @include('partials.form-return-to')
             @method('PUT')
             
             <!-- Basic Information -->

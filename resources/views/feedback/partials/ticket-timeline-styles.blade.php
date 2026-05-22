@@ -79,6 +79,7 @@
 .feedback-timeline-dot--blue { background: #3b82f6; }
 .feedback-timeline-dot--teal { background: #14b8a6; }
 .feedback-timeline-dot--gray { background: #9ca3af; }
+.feedback-timeline-dot--violet { background: #8b5cf6; }
 
 .feedback-timeline-card--staff {
     border-color: #bfdbfe;

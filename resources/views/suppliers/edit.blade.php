@@ -60,6 +60,7 @@
                 <div class="p-6">
                     <form method="POST" action="{{ route('suppliers.update', $supplier->id) }}">
                         @csrf
+            @include('partials.form-return-to')
                         @method('PUT')
                         
                         @include('suppliers.components.supplier-form-fields', ['supplier' => $supplier, 'isEdit' => true])
@@ -148,6 +149,7 @@
                     
                     <form method="POST" action="{{ route('suppliers.destroy', $supplier->id) }}" class="w-full">
                         @csrf
+            @include('partials.form-return-to')
                         @method('DELETE')
                         <button type="submit" class="w-full bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors flex items-center justify-center" onclick="return confirm('คุณต้องการลบตัวแทนจำหน่ายนี้หรือไม่?')">
                             <i class="fas fa-trash mr-2"></i>

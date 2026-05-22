@@ -27,6 +27,7 @@
             
             <form method="POST" action="{{ route('waste-types.store') }}" class="p-6">
                 @csrf
+            @include('partials.form-return-to')
                 
                 <!-- Waste Name -->
                 <div class="mb-6">

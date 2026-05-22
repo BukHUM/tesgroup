@@ -38,6 +38,7 @@
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
         <form action="{{ route('vehicles.update', $car) }}" method="POST" class="space-y-6">
             @csrf
+            @include('partials.form-return-to')
             @method('PUT')
             
             <!-- Basic Information -->

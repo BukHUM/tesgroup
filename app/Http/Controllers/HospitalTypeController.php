@@ -112,8 +112,12 @@ class HospitalTypeController extends Controller
             'update_by' => auth()->id() ?? 0,
         ]);
 
-        return redirect()->route('hospital-types.index')
-            ->with('success', 'เพิ่มประเภทโรงพยาบาลเรียบร้อยแล้ว');
+        return $this->redirectAfterFormSave(
+            $request,
+            ['hospital-types.index', 'hospital-types.create', 'hospital-types.edit'],
+            $this->relativeRoute('hospital-types.index'),
+            'เพิ่มประเภทโรงพยาบาลเรียบร้อยแล้ว'
+        );
     }
 
     public function edit(HospitalType $hospitalType)
@@ -150,8 +154,12 @@ class HospitalTypeController extends Controller
             }
         });
 
-        return redirect()->route('hospital-types.index')
-            ->with('success', 'อัปเดตประเภทโรงพยาบาลเรียบร้อยแล้ว');
+        return $this->redirectAfterFormSave(
+            $request,
+            ['hospital-types.index', 'hospital-types.create', 'hospital-types.edit'],
+            $this->relativeRoute('hospital-types.index'),
+            'อัปเดตประเภทโรงพยาบาลเรียบร้อยแล้ว'
+        );
     }
 
     public function destroy(Request $request, HospitalType $hospitalType): RedirectResponse|JsonResponse

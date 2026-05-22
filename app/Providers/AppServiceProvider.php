@@ -47,10 +47,10 @@ class AppServiceProvider extends ServiceProvider
 
         Paginator::defaultView('vendor.pagination.tes');
 
-        // ให้ redirect()/route() ใช้โฮสต์ที่ผู้ใช้เปิดจริง (เช่น tesgroup.local) ไม่ยึด APP_URL อย่างเดียว
+        // ให้ route()/redirect() ใช้โฮสต์ + base path จริง (รองรับ XAMPP ใน subdirectory เช่น /tesgroup/public)
         if (! $this->app->runningInConsole()) {
-            $root = request()->getSchemeAndHttpHost();
-            if (is_string($root) && $root !== '') {
+            $root = rtrim((string) request()->root(), '/');
+            if ($root !== '') {
                 URL::forceRootUrl($root);
             }
         }

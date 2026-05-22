@@ -40,10 +40,10 @@ class UserController extends Controller
         $users = $query->orderBy('uname', 'asc')->paginate($perPage)->withQueryString();
 
         if ($users->isEmpty() && $users->currentPage() > 1) {
-            return redirect()->route('users.index', array_merge(
+            return redirect()->to($this->relativeRoute('users.index', array_merge(
                 $request->except('page'),
                 ['page' => max(1, $users->lastPage())]
-            ));
+            )));
         }
 
         $sameUnameCounts = $this->sameUnameCountsForUsers(collect($users->items()));
@@ -153,13 +153,25 @@ class UserController extends Controller
         ]);
 
         if ($deptError = $this->validateAssignableDepartments($depIds)) {
-            return redirect()->back()->withInput()->withErrors($deptError);
+            return $this->redirectBackOrTo(
+                $request,
+                ['users.index', 'users.edit', 'users.show', 'users.create'],
+                $this->relativeRoute('users.create'),
+                collect($deptError)->flatten()->first() ?? 'ข้อมูลไม่ถูกต้อง',
+                'error'
+            )->withInput()->withErrors($deptError);
         }
 
         try {
             $roleId = $this->resolveRoleIdForMutation($request);
         } catch (ValidationException $e) {
-            return redirect()->back()->withInput()->withErrors($e->errors());
+            return $this->redirectBackOrTo(
+                $request,
+                ['users.index', 'users.edit', 'users.show', 'users.create'],
+                $this->relativeRoute('users.create'),
+                collect($e->errors())->flatten()->first() ?? 'ข้อมูลไม่ถูกต้อง',
+                'error'
+            )->withInput()->withErrors($e->errors());
         }
 
         $routeIds = $this->validatedWorkRouteIds($request);
@@ -198,7 +210,7 @@ class UserController extends Controller
             return $this->redirectAfterFormSave(
                 $request,
                 ['users.index', 'users.edit', 'users.show', 'users.create'],
-                route('users.show', $user),
+                $this->relativeRoute('users.show', $user),
                 'เพิ่มผู้ใช้เรียบร้อยแล้ว'
             );
         } catch (\Throwable $e) {
@@ -212,7 +224,7 @@ class UserController extends Controller
             return $this->redirectBackOrTo(
                 $request,
                 ['users.index', 'users.edit', 'users.show', 'users.create'],
-                route('users.create'),
+                $this->relativeRoute('users.create'),
                 'เกิดข้อผิดพลาดในการเพิ่มผู้ใช้: '.$e->getMessage(),
                 'error'
             )->withInput();
@@ -314,13 +326,25 @@ class UserController extends Controller
         ]);
 
         if ($deptError = $this->validateAssignableDepartments($depIds, $user)) {
-            return redirect()->back()->withInput()->withErrors($deptError);
+            return $this->redirectBackOrTo(
+                $request,
+                ['users.index', 'users.edit', 'users.show', 'users.create'],
+                $this->relativeRoute('users.edit', $user),
+                collect($deptError)->flatten()->first() ?? 'ข้อมูลไม่ถูกต้อง',
+                'error'
+            )->withInput()->withErrors($deptError);
         }
 
         try {
             $roleId = $this->resolveRoleIdForMutation($request, $user);
         } catch (ValidationException $e) {
-            return redirect()->back()->withInput()->withErrors($e->errors());
+            return $this->redirectBackOrTo(
+                $request,
+                ['users.index', 'users.edit', 'users.show', 'users.create'],
+                $this->relativeRoute('users.edit', $user),
+                collect($e->errors())->flatten()->first() ?? 'ข้อมูลไม่ถูกต้อง',
+                'error'
+            )->withInput()->withErrors($e->errors());
         }
 
         $routeIds = $this->validatedWorkRouteIds($request);
@@ -370,7 +394,7 @@ class UserController extends Controller
                 report($e);
 
                 return redirect()
-                    ->route('users.edit', $user)
+                    ->to($this->relativeRoute('users.edit', $user))
                     ->with('error', $e instanceof \RuntimeException
                         ? $e->getMessage()
                         : 'อัปโหลดรูปไม่สำเร็จ — ตรวจสอบ GD และสิทธิ์ storage บนเซิร์ฟเวอร์');
@@ -391,7 +415,7 @@ class UserController extends Controller
             return $this->redirectAfterFormSave(
                 $request,
                 ['users.index', 'users.edit', 'users.show', 'users.create'],
-                route('users.show', $user),
+                $this->relativeRoute('users.show', $user),
                 'อัปเดตข้อมูลผู้ใช้เรียบร้อยแล้ว'
             );
         } catch (\Throwable $e) {
@@ -402,7 +426,7 @@ class UserController extends Controller
             return $this->redirectBackOrTo(
                 $request,
                 ['users.index', 'users.edit', 'users.show', 'users.create'],
-                route('users.edit', $user),
+                $this->relativeRoute('users.edit', $user),
                 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: '.$e->getMessage(),
                 'error'
             )->withInput();

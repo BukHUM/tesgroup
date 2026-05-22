@@ -125,7 +125,7 @@ class PrinterController extends Controller
 
             DB::commit();
             
-            return redirect()->route('printers.index')
+            return redirect()->to(route('printers.index', [], false))
                 ->with('success', 'เพิ่มปริ๊นเตอร์เรียบร้อยแล้ว');
                 
         } catch (\Exception $e) {
@@ -168,7 +168,7 @@ class PrinterController extends Controller
 
             DB::commit();
             
-            return redirect()->route('printers.index')
+            return redirect()->to(route('printers.index', [], false))
                 ->with('success', 'อัปเดตข้อมูลปริ๊นเตอร์เรียบร้อยแล้ว');
                 
         } catch (\Exception $e) {
@@ -186,7 +186,7 @@ class PrinterController extends Controller
             $printer->delete();
             DB::commit();
             
-            return redirect()->route('printers.index')
+            return redirect()->to(route('printers.index', [], false))
                 ->with('success', 'ลบปริ๊นเตอร์เรียบร้อยแล้ว');
                 
         } catch (\Exception $e) {

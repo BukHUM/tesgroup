@@ -129,7 +129,7 @@ class RoleController extends Controller
             'allow_mobile_login' => $request->boolean('allow_mobile_login'),
         ]);
 
-        return redirect()->route('roles.index')
+        return redirect()->to(route('roles.index', [], false))
             ->with('success', 'สร้างบทบาท "'.$role->name.'" เรียบร้อยแล้ว');
     }
 
@@ -155,7 +155,7 @@ class RoleController extends Controller
             'allow_mobile_login' => $request->boolean('allow_mobile_login'),
         ]);
 
-        return redirect()->route('roles.index')
+        return redirect()->to(route('roles.index', [], false))
             ->with('success', 'อัปเดตบทบาท "'.$role->name.'" เรียบร้อยแล้ว');
     }
 

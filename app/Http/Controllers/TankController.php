@@ -3,14 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\TankQrcode;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class TankController extends Controller
 {
     use HandlesEquipmentPhoto;
+    use RedirectsToListIndex;
     /**
      * Display a listing of the resource.
      */
@@ -171,7 +174,7 @@ class TankController extends Controller
             'update_by' => auth()->id() ?? 1,
         ]);
 
-        return redirect()->route('tanks.index')->with('success', 'เพิ่มถังขยะเรียบร้อยแล้ว');
+        return $this->redirectAfterTankSave($request, 'เพิ่มถังขยะเรียบร้อยแล้ว');
     }
 
     public function show(TankQrcode $tank)
@@ -225,15 +228,29 @@ class TankController extends Controller
             'update_by' => auth()->id() ?? 1,
         ]);
 
-        return redirect()->route('tanks.index')->with('success', 'อัปเดตถังขยะเรียบร้อยแล้ว');
+        return $this->redirectAfterTankSave($request, 'อัปเดตถังขยะเรียบร้อยแล้ว');
     }
 
-    public function destroy(TankQrcode $tank)
+    public function destroy(Request $request, TankQrcode $tank)
     {
         $this->deleteEquipmentPhotoFile($tank->photo_path);
         $tank->delete();
 
-        return redirect()->route('tanks.index')->with('success', 'ลบถังขยะเรียบร้อยแล้ว');
+        return $this->redirectAfterTankSave($request, 'ลบถังขยะเรียบร้อยแล้ว');
+    }
+
+    private function redirectAfterTankSave(
+        Request $request,
+        string $message,
+        string $flashKey = 'success'
+    ): RedirectResponse {
+        return $this->redirectAfterFormSave(
+            $request,
+            ['tanks.index', 'tanks.create', 'tanks.edit', 'tanks.show'],
+            $this->relativeRoute('tanks.index'),
+            $message,
+            $flashKey
+        );
     }
 
     public function generateQR(TankQrcode $tank)

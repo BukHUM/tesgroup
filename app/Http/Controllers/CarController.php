@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\RecordsAuditLog;
+use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Car;
 use App\Models\Factory;
 use App\Models\ParentZone;
 use App\Support\TransactionTables;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 class CarController extends Controller
 {
     use RecordsAuditLog;
+    use RedirectsToListIndex;
 
     /**
      * Display a listing of the resource.
@@ -268,8 +271,7 @@ class CarController extends Controller
         // Clear cache when data changes
         cache()->forget('vehicles_stats');
 
-        return redirect()->route('vehicles.index')
-            ->with('success', 'เพิ่มข้อมูลรถเรียบร้อยแล้ว');
+        return $this->redirectAfterVehicleSave($request, 'เพิ่มข้อมูลรถเรียบร้อยแล้ว');
     }
 
     /**
@@ -300,7 +302,7 @@ class CarController extends Controller
     {
         // Check if user is authenticated
         if (! auth()->check()) {
-            return redirect()->route('login')->with('error', 'กรุณาเข้าสู่ระบบใหม่');
+            return redirect()->to($this->relativeRoute('login'))->with('error', 'กรุณาเข้าสู่ระบบใหม่');
         }
 
         $request->validate([
@@ -356,12 +358,20 @@ class CarController extends Controller
             // Clear cache when data changes
             cache()->forget('vehicles_stats');
 
-            return redirect()->route('vehicles.show', $car)
-                ->with('success', 'อัปเดตข้อมูลรถเรียบร้อยแล้ว');
+            return $this->redirectAfterFormSave(
+                $request,
+                ['vehicles.index', 'vehicles.create', 'vehicles.edit', 'vehicles.show'],
+                $this->relativeRoute('vehicles.show', $car),
+                'อัปเดตข้อมูลรถเรียบร้อยแล้ว'
+            );
         } catch (\Exception $e) {
-            return redirect()->back()
-                ->withInput()
-                ->with('error', 'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: '.$e->getMessage());
+            return $this->redirectBackOrTo(
+                $request,
+                ['vehicles.index', 'vehicles.create', 'vehicles.edit', 'vehicles.show'],
+                $this->relativeRoute('vehicles.edit', $car),
+                'เกิดข้อผิดพลาดในการอัปเดตข้อมูล: '.$e->getMessage(),
+                'error'
+            )->withInput();
         }
     }
 
@@ -490,5 +500,19 @@ class CarController extends Controller
         }
 
         return $validIds->all();
+    }
+
+    private function redirectAfterVehicleSave(
+        Request $request,
+        string $message,
+        string $flashKey = 'success'
+    ): RedirectResponse {
+        return $this->redirectAfterFormSave(
+            $request,
+            ['vehicles.index', 'vehicles.create', 'vehicles.edit', 'vehicles.show'],
+            $this->relativeRoute('vehicles.index'),
+            $message,
+            $flashKey
+        );
     }
 }

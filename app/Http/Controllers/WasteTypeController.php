@@ -206,8 +206,12 @@ class WasteTypeController extends Controller
             'update_by' => auth()->id(),
         ]);
 
-        return redirect()->route('waste-types.index')
-            ->with('success', 'เพิ่มประเภทมูลฝอยเรียบร้อยแล้ว');
+        return $this->redirectAfterFormSave(
+            $request,
+            ['waste-types.index', 'waste-types.create', 'waste-types.edit', 'waste-types.show'],
+            $this->relativeRoute('waste-types.index'),
+            'เพิ่มประเภทมูลฝอยเรียบร้อยแล้ว'
+        );
     }
 
     /**
@@ -247,8 +251,12 @@ class WasteTypeController extends Controller
             'update_by' => auth()->id(),
         ]);
 
-        return redirect()->route('waste-types.index')
-            ->with('success', 'อัปเดตประเภทมูลฝอยเรียบร้อยแล้ว');
+        return $this->redirectAfterFormSave(
+            $request,
+            ['waste-types.index', 'waste-types.create', 'waste-types.edit', 'waste-types.show'],
+            $this->relativeRoute('waste-types.index'),
+            'อัปเดตประเภทมูลฝอยเรียบร้อยแล้ว'
+        );
     }
 
     /**

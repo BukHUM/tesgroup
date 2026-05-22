@@ -45,6 +45,7 @@
 
         <form id="tank-main-form" action="{{ route('tanks.update', $tank) }}" method="POST" enctype="multipart/form-data">
             @csrf
+            @include('partials.form-return-to')
             @method('PUT')
 
             <div class="grid grid-cols-1 gap-6 p-5 xl:grid-cols-12 xl:gap-6 xl:p-6">

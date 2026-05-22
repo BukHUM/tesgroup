@@ -17,6 +17,7 @@
 
     <form action="{{ route('roles.update', $role) }}" method="POST" class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
         @csrf
+            @include('partials.form-return-to')
         @method('PUT')
         @include('roles._form', ['role' => $role])
         <div class="mt-6 flex justify-end gap-3">

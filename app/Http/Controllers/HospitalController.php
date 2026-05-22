@@ -1036,14 +1036,17 @@ class HospitalController extends Controller
             return redirect()->to(route('hospitals.edit', ['hospital' => $hospital->getKey()], false));
         }
 
-        return redirect()->route('hospitals.create');
+        return redirect()->to($this->relativeRoute('hospitals.create'));
     }
 
     private function redirectAfterHospitalSave(Request $request, Hospital $hospital, string $message): RedirectResponse
     {
-        return redirect()
-            ->to(route('hospitals.edit', ['hospital' => $hospital->getKey()], false))
-            ->with('success', $message);
+        return $this->redirectAfterFormSave(
+            $request,
+            ['hospitals.index', 'hospitals.create', 'hospitals.edit', 'hospitals.show'],
+            $this->relativeRoute('hospitals.edit', ['hospital' => $hospital->getKey()]),
+            $message
+        );
     }
 
     protected function validateAndResolveParentZoneId(Request $request): int
