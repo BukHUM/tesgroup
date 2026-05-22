@@ -155,7 +155,7 @@
                     </button>
                     
                     <!-- Notification Dropdown -->
-                    <div id="notificationDropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                    <div id="notificationDropdown" class="hidden absolute right-0 mt-2 w-96 max-w-[calc(100vw-1.5rem)] bg-white rounded-lg shadow-lg border border-gray-200 z-50 overflow-hidden">
                         <div class="p-4 bg-primary-50 border-b border-gray-200">
                             <div class="flex items-center justify-between">
                                 <div class="flex items-center space-x-2">
@@ -171,7 +171,7 @@
                             </div>
                         </div>
                         
-                        <div id="notificationList" class="max-h-96 overflow-y-auto">
+                        <div id="notificationList" class="max-h-96 overflow-y-auto overflow-x-hidden">
                             <!-- Notifications will be loaded here -->
                             <div class="p-4 text-center text-gray-500">
                                 <div class="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center mx-auto mb-2">
@@ -495,20 +495,20 @@
                     }
                     
                     return `
-                        <div class="p-4 border-b border-blue-200 hover:bg-blue-50 cursor-pointer ${!notification.is_read ? 'bg-blue-50' : ''}" 
+                        <div class="p-4 border-b border-blue-200 hover:bg-blue-50 cursor-pointer overflow-hidden ${!notification.is_read ? 'bg-blue-50' : ''}" 
                              onclick="markAsRead(${notification.id})">
-                            <div class="flex items-start space-x-3">
+                            <div class="flex items-start gap-3 min-w-0">
                                 <div class="flex-shrink-0">
                                     <div class="w-8 h-8 rounded-full bg-white flex items-center justify-center shadow-sm">
                                         <i class="${iconClass} ${iconColor} text-sm"></i>
                                     </div>
                                 </div>
-                                <div class="flex-1 min-w-0">
-                                    <p class="text-sm font-medium text-gray-900">${notification.title}</p>
-                                    <p class="text-sm text-gray-600 mt-1">${notification.message}</p>
+                                <div class="flex-1 min-w-0 overflow-hidden">
+                                    <p class="text-sm font-medium text-gray-900 break-words">${notification.title}</p>
+                                    <p class="text-sm text-gray-600 mt-1 break-words line-clamp-3">${notification.message}</p>
                                     <p class="text-xs text-gray-400 mt-1">${formatTime(notification.created_at)}</p>
                                 </div>
-                                <div class="flex items-center space-x-2">
+                                <div class="flex flex-shrink-0 items-center gap-1.5">
                                     ${!notification.is_read ? '<div class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></div>' : ''}
                                     <button onclick="deleteNotification(${notification.id}, event)" class="text-gray-400 hover:text-red-500 p-1 rounded-full hover:bg-red-50 transition-colors" title="ลบการแจ้งเตือน">
                                         <i class="fas fa-trash-alt text-xs"></i>

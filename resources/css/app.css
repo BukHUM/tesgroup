@@ -629,6 +629,17 @@ html.dark .tes-notification-badge {
     border-color: var(--dm-surface, #1e1e1e);
 }
 
+/* กล่องแจ้งเตือน header — ไม่ให้ scrollbar แนวนอน ข้อความยาวตัดบรรทัด */
+#notificationDropdown,
+#notificationList {
+    overflow-x: hidden;
+}
+
+#notificationList .break-words {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
 .tes-header-search {
     width: 100%;
     max-width: 32rem;
