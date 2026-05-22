@@ -2,6 +2,7 @@
     $prefix = $prefix ?? 'route';
     $hiddenId = $hiddenId ?? 'parent_zone_id';
     $regionDisplayId = ($prefix ?? 'route').'_region_display';
+    $routesWindowKey = $routesWindowKey ?? null;
     $routesJson = json_encode($routes ?? []);
 @endphp
 @push('scripts')
@@ -11,6 +12,7 @@
         prefix: @json($prefix),
         hiddenId: @json($hiddenId),
         regionDisplayId: @json($regionDisplayId),
+        routesWindowKey: @json($routesWindowKey),
         routes: {!! $routesJson !!},
     };
 
@@ -32,6 +34,13 @@
                 if (!regionDisp) return;
                 const region = hiddenInput.getAttribute('data-region') || '';
                 regionDisp.textContent = region || '—';
+            }
+
+            function notifyRouteChange(item) {
+                hiddenInput.dispatchEvent(new CustomEvent('tes-route-change', {
+                    bubbles: true,
+                    detail: { item: item || null },
+                }));
             }
 
             function rememberDropdownHome(el) {
@@ -159,6 +168,7 @@
                         searchInput.value = item.label;
                         hideDropdown();
                         syncRegionDisplay();
+                        notifyRouteChange(item);
                     });
                     suggestions.appendChild(row);
                 });
@@ -189,6 +199,7 @@
                     searchInput.value = '';
                     hideDropdown();
                     syncRegionDisplay();
+                    notifyRouteChange(null);
                 });
             }
 
@@ -223,6 +234,9 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        if (config.routesWindowKey && Array.isArray(window[config.routesWindowKey])) {
+            config.routes = window[config.routesWindowKey];
+        }
         window.tesBindSearchableRouteDropdown(config);
     });
 })();

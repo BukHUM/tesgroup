@@ -28,11 +28,23 @@
                 <div class="space-y-5 px-6 py-6 sm:px-7 sm:py-7">
                     <div>
                         <label class="mb-2 block text-sm font-medium text-gray-700">ภูมิภาค</label>
-                        <div class="flex items-center gap-3 rounded-xl border border-gray-200 bg-slate-50 px-4 py-3.5">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-primary-600 shadow-sm">
-                                <i class="fas fa-map-marked-alt text-sm"></i>
-                            </span>
-                            <p id="modal_region_label" class="min-w-0 text-sm font-medium leading-snug text-gray-900">—</p>
+                        <div id="modal_region_readonly_wrap">
+                            <div class="flex items-center gap-3 rounded-xl border border-gray-200 bg-slate-50 px-4 py-3.5">
+                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-primary-600 shadow-sm">
+                                    <i class="fas fa-map-marked-alt text-sm"></i>
+                                </span>
+                                <p id="modal_region_label" class="min-w-0 text-sm font-medium leading-snug text-gray-900">—</p>
+                            </div>
+                        </div>
+                        <div id="modal_region_pick_wrap" class="hidden">
+                            <select id="modal_region_select"
+                                    class="tes-input w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500">
+                                <option value="">-- เลือกภูมิภาค --</option>
+                                @foreach($regions ?? [] as $region)
+                                    <option value="{{ $region->id }}">{{ $region->parent_zone_name }}</option>
+                                @endforeach
+                            </select>
+                            <p class="mt-1.5 text-xs text-gray-500">เลือกภูมิภาคที่จะเพิ่มสายงานใหม่</p>
                         </div>
                         <input type="hidden" id="modal_parent_id" value="">
                     </div>

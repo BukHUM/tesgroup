@@ -116,7 +116,7 @@
         </form>
 
         @include('hospitals.partials.hospital-type-modal')
-        @include('hospitals.partials.zone-route-modal')
+        @include('hospitals.partials.zone-route-modal', ['regions' => $regions])
     </div>
 </div>
 @endsection

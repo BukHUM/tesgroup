@@ -25,36 +25,39 @@
         }
     }
     $regionReadonlyClass = 'w-full cursor-not-allowed rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-700 shadow-sm';
+    $searchRoutes = collect($allRoutes)->map(function ($routeRow) {
+        $code = $routeRow['code'] ?? null;
+
+        return [
+            'id' => $routeRow['id'],
+            'label' => $routeRow['label'].($code ? ' ('.$code.')' : ''),
+            'region_name' => $routeRow['region_name'] ?? '—',
+            'parent_id' => $routeRow['region_id'] ?? null,
+        ];
+    })->values();
 @endphp
 
 <div class="grid grid-cols-1 {{ $fg }} lg:grid-cols-3">
     <div class="lg:col-span-2">
-        <label for="route_id" class="{{ $fl }}">
-            สายงาน <span class="text-red-500">*</span>
-        </label>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
-            <select id="route_id" name="route_id" required
-                    class="{{ $fc }} flex-1 min-w-0 @error('route_id') border-red-500 @enderror">
-                <option value="">-- เลือกสายงาน --</option>
-                @foreach($allRoutes as $routeRow)
-                    <option value="{{ $routeRow['id'] }}"
-                            data-region-id="{{ $routeRow['region_id'] }}"
-                            data-region-name="{{ $routeRow['region_name'] }}"
-                            {{ (string) $selRoute === (string) $routeRow['id'] ? 'selected' : '' }}>
-                        {{ $routeRow['label'] }}{{ $routeRow['code'] ? ' (' . $routeRow['code'] . ')' : '' }}
-                    </option>
-                @endforeach
-            </select>
+            <div class="min-w-0 flex-1">
+                @include('partials.searchable-route-dropdown', [
+                    'prefix' => 'hospital_route',
+                    'hiddenName' => 'route_id',
+                    'hiddenId' => 'route_id',
+                    'routes' => $searchRoutes,
+                    'selectedId' => $selRoute,
+                    'showRegion' => false,
+                    'required' => true,
+                    'inputClass' => $fc,
+                ])
+            </div>
             <button type="button" id="btn_add_route"
-                    class="inline-flex shrink-0 items-center justify-center rounded-lg border border-primary-300 bg-primary-50 px-3 py-2.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100 disabled:cursor-not-allowed disabled:opacity-50"
-                    disabled
-                    title="เลือกสายงานก่อน (หรือเลือกสายงานเพื่อกำหนดภูมิภาค)">
+                    class="inline-flex shrink-0 items-center justify-center rounded-lg border border-primary-300 bg-primary-50 px-3 py-2.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100"
+                    title="เพิ่มสายงานใหม่">
                 <i class="fas fa-plus mr-1.5"></i>เพิ่มสายงาน
             </button>
         </div>
-        @error('route_id')
-            <p class="{{ $fe }}">{{ $message }}</p>
-        @enderror
     </div>
     <div class="lg:col-span-1">
         <label for="region_display" class="{{ $fl }}">ภูมิภาค</label>
