@@ -312,6 +312,35 @@ class HospitalCollectionSchedule
         return true;
     }
 
+    /**
+     * มีวันเปิดใช้งานพร้อมช่วงเวลาเข้า–ออกอย่างน้อย 1 ช่วง
+     */
+    public static function hasEnabledSlots(?array $schedule): bool
+    {
+        if ($schedule === null) {
+            return false;
+        }
+
+        foreach (array_keys(self::DAY_LABELS) as $day) {
+            $row = $schedule['days'][(string) $day] ?? self::emptyDay();
+            if (! ($row['enabled'] ?? false)) {
+                continue;
+            }
+            foreach ($row['slots'] ?? [] as $slot) {
+                if (! is_array($slot)) {
+                    continue;
+                }
+                $from = self::normalizeTime((string) ($slot['from'] ?? ''));
+                $to = self::normalizeTime((string) ($slot['to'] ?? ''));
+                if ($from !== '' && $to !== '') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public static function normalizeTime(string $value): string
     {
         $value = trim($value);
@@ -338,5 +367,88 @@ class HospitalCollectionSchedule
         }
 
         return self::empty();
+    }
+
+    /**
+     * ช่วงเวลาที่เลือกได้ในฟอร์มบันทึกรายการ (รวมช่วงซ้ำตามเวลาเข้า–ออก)
+     *
+     * @return list<array{time_in: string, time_out: string, label: string, detail: string, days: list<int>}>
+     */
+    public static function timePresetsForForm(?array $schedule, ?string $legacyTimeIn = null, ?string $legacyTimeOut = null): array
+    {
+        /** @var array<string, array{time_in: string, time_out: string, days: list<int>}> $byKey */
+        $byKey = [];
+
+        if ($schedule !== null) {
+            foreach (array_keys(self::DAY_LABELS) as $day) {
+                $key = (string) $day;
+                $row = $schedule['days'][$key] ?? self::emptyDay();
+                if (! ($row['enabled'] ?? false)) {
+                    continue;
+                }
+                foreach ($row['slots'] ?? [] as $slot) {
+                    if (! is_array($slot)) {
+                        continue;
+                    }
+                    $from = self::normalizeTime((string) ($slot['from'] ?? ''));
+                    $to = self::normalizeTime((string) ($slot['to'] ?? ''));
+                    if ($from === '' || $to === '') {
+                        continue;
+                    }
+                    $slotKey = $from.'|'.$to;
+                    if (! isset($byKey[$slotKey])) {
+                        $byKey[$slotKey] = [
+                            'time_in' => $from,
+                            'time_out' => $to,
+                            'days' => [],
+                        ];
+                    }
+                    if (! in_array($day, $byKey[$slotKey]['days'], true)) {
+                        $byKey[$slotKey]['days'][] = $day;
+                    }
+                }
+            }
+        }
+
+        $presets = [];
+        foreach ($byKey as $row) {
+            sort($row['days']);
+            $dayLabels = array_map(
+                static fn (int $d) => self::DAY_SHORT_LABELS[$d] ?? (string) $d,
+                $row['days']
+            );
+            $presets[] = [
+                'time_in' => $row['time_in'],
+                'time_out' => $row['time_out'],
+                'label' => $row['time_in'].' – '.$row['time_out'],
+                'detail' => implode(', ', $dayLabels),
+                'days' => $row['days'],
+            ];
+        }
+
+        usort($presets, static fn (array $a, array $b) => strcmp($a['time_in'].$a['time_out'], $b['time_in'].$b['time_out']));
+
+        $legacyIn = self::normalizeTime((string) $legacyTimeIn);
+        $legacyOut = self::normalizeTime((string) $legacyTimeOut);
+        if ($legacyIn !== '' || $legacyOut !== '') {
+            $duplicate = false;
+            foreach ($presets as $preset) {
+                if ($preset['time_in'] === $legacyIn && $preset['time_out'] === $legacyOut) {
+                    $duplicate = true;
+                    break;
+                }
+            }
+            if (! $duplicate) {
+                array_unshift($presets, [
+                    'time_in' => $legacyIn,
+                    'time_out' => $legacyOut,
+                    'label' => ($legacyIn !== '' ? $legacyIn : '—').' – '.($legacyOut !== '' ? $legacyOut : '—'),
+                    'detail' => 'เวลาเข้า–ออกในข้อมูลโรงพยาบาล',
+                    'days' => [],
+                ]);
+            }
+        }
+
+        return $presets;
     }
 }

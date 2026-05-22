@@ -7,11 +7,11 @@
     $scheduleForForm = HospitalCollectionSchedule::forForm($scheduleFromOld);
 @endphp
 
-<div id="tx-recurrence-schedule-builder" class="rounded-lg border border-violet-100 bg-white p-4 sm:p-5">
-    <p class="mb-3 text-sm font-medium text-violet-950">
-        <i class="fas fa-calendar-week mr-1"></i>กำหนดวันและเวลาเข้าเก็บขน (24 ชม.)
+<div id="tx-recurrence-schedule-builder" class="rounded-lg border border-violet-100 bg-white/70 p-4 sm:p-5">
+    <p class="mb-1 text-sm font-medium text-gray-800">
+        เวลาเข้าเก็บขน <span class="font-normal text-gray-400">(ตารางรายสัปดาห์)</span>
     </p>
-    <p class="{{ $fh }} mb-4">เลือกวันในสัปดาห์และช่วงเวลา — ระบบจะสร้างรายการตามตารางนี้จนถึงวันสิ้นสุดที่กำหนด</p>
+    <p class="{{ $fh }} mb-4">24 ชม. — กำหนดวันและช่วงเวลาแยกตามวัน ระบบจะสร้างรายการซ้ำตามตารางนี้จนถึงวันสิ้นสุดที่กำหนด</p>
 
     <div class="mb-4 flex flex-wrap items-center gap-2">
         <span class="w-full text-xs font-medium text-gray-600 sm:w-auto">ตั้งค่าเร็ว:</span>
@@ -38,7 +38,7 @@
 
     <div class="space-y-3" id="tx_recurrence_schedule_days">
         @foreach(HospitalCollectionSchedule::DAY_LABELS as $dayNum => $dayLabel)
-            <div class="tx-collection-schedule-day collection-schedule-day rounded-md border border-gray-200/90 bg-white px-3 py-3"
+            <div class="tx-collection-schedule-day collection-schedule-day rounded-md border border-gray-200/90 bg-gray-50/50 px-3 py-3"
                  data-day="{{ $dayNum }}">
                 <label class="collection-day-label inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-gray-800">
                     <input type="checkbox"

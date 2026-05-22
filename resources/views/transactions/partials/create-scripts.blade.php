@@ -23,6 +23,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     docDateHidden.value = isoDate;
                     docDateHidden.dispatchEvent(new Event('change', { bubbles: true }));
                     if (typeof countRecurrencePreview === 'function') countRecurrencePreview();
+                    if (window.__lastPickedHospital) {
+                        applyHospitalRoundTimes(window.__lastPickedHospital);
+                        countRecurrencePreview();
+                    }
                 } else {
                     docDateHidden.value = '';
                     docDateHidden.dispatchEvent(new Event('change', { bubbles: true }));
@@ -33,6 +37,14 @@ document.addEventListener('DOMContentLoaded', function() {
             docDatePickerOptions.minDate = 'today';
         }
         flatpickr(docDateInput, docDatePickerOptions);
+    }
+
+    if (docDateHidden) {
+        docDateHidden.addEventListener('change', function () {
+            if (window.__lastPickedHospital) {
+                applyHospitalRoundTimes(window.__lastPickedHospital);
+            }
+        });
     }
 
     const repeatUntilDisplay = document.getElementById('repeat_until_display');
@@ -147,11 +159,18 @@ document.addEventListener('DOMContentLoaded', function() {
     const hospitalWorkflowBlock = document.getElementById('hospital_workflow_block');
     const contractPanel = document.getElementById('hospital_contract_panel');
     const contractNameLine = document.getElementById('hospital_contract_name');
-    const contractTimesLine = document.getElementById('hospital_contract_times_line');
     const contractPeriodLine = document.getElementById('hospital_contract_period_line');
-    const contractScheduleLine = document.getElementById('hospital_contract_schedule_line');
-    const contractStrictLine = document.getElementById('hospital_contract_strict_line');
+    const contractStrictBadge = document.getElementById('hospital_contract_strict_badge');
+    const contractLegacyTimes = document.getElementById('hospital_contract_legacy_times');
+    const contractLegacyTimesText = document.getElementById('hospital_contract_legacy_times_text');
+    const contractScheduleArea = document.getElementById('hospital_contract_schedule_area');
+    const contractScheduleContent = document.getElementById('hospital_contract_schedule_content');
+    const contractEmptySchedule = document.getElementById('hospital_contract_empty_schedule');
     const hospitalTimesSourceHint = document.getElementById('hospital_times_source_hint');
+    const hospitalRecurrenceScheduleNote = document.getElementById('hospital_recurrence_schedule_note');
+    const hospitalRecurrenceScheduleNoteText = document.getElementById('hospital_recurrence_schedule_note_text');
+    const btnApplyHospitalTimes = document.getElementById('btn_apply_hospital_times');
+    const txRoundTimesBlock = document.getElementById('tx_round_times_block');
     const repeatEnabled = document.getElementById('repeat_enabled');
     const recurrenceFields = document.getElementById('recurrence_fields');
     const repeatUntilInput = document.getElementById('repeat_until');
@@ -207,32 +226,129 @@ document.addEventListener('DOMContentLoaded', function() {
         return p[2] + '/' + p[1] + '/' + p[0];
     }
 
-    function applyHospitalTimesFromRecord(item, silent) {
-        const ti = document.getElementById('time_in');
-        const to = document.getElementById('time_out');
-        if (!ti || !item) return;
-        const a = timeForHtmlInput(item.time_in);
-        const b = timeForHtmlInput(item.time_out);
-        let applied = false;
-        if (a) {
-            ti.value = a;
-            applied = true;
+    function jsDayOfWeekIso(dateObj) {
+        const d = dateObj.getDay();
+        return d === 0 ? 7 : d;
+    }
+
+    function hospitalHasCollectionSchedule(item) {
+        if (!item) return false;
+        if (item.has_collection_schedule) return true;
+        if (typeof window.txRecurrenceScheduleHasSlots === 'function') {
+            return window.txRecurrenceScheduleHasSlots(item.collection_schedule);
         }
-        if (to && b) {
-            to.value = b;
-            applied = true;
-        }
-        if (hospitalTimesSourceHint) {
-            if (applied) {
-                hospitalTimesSourceHint.textContent = 'ดึงเวลาเข้า–ออกจากข้อมูลโรงพยาบาลแล้ว (แก้ไขได้ตามจริงของรอบนี้)';
-                hospitalTimesSourceHint.classList.remove('hidden');
-            } else if (!silent) {
-                hospitalTimesSourceHint.textContent = 'โรงพยาบาลนี้ยังไม่ระบุเวลาในข้อมูลลูกค้า — กรุณากรอกเวลาเอง';
-                hospitalTimesSourceHint.classList.remove('hidden');
-            } else {
-                hospitalTimesSourceHint.classList.add('hidden');
+        return false;
+    }
+
+    function timesFromScheduleForDocDate(schedule, docIso) {
+        if (!schedule || !schedule.days || !docIso) return null;
+        const dayKey = String(jsDayOfWeekIso(new Date(docIso + 'T12:00:00')));
+        const day = schedule.days[dayKey];
+        if (!day || !day.enabled || !Array.isArray(day.slots)) return null;
+        for (let i = 0; i < day.slots.length; i++) {
+            const slot = day.slots[i];
+            if (slot && slot.from && slot.to) {
+                return { time_in: slot.from, time_out: slot.to };
             }
         }
+        return null;
+    }
+
+    function syncHospitalRoundTimesVisibility(item) {
+        const hasSchedule = !!(item && hospitalHasCollectionSchedule(item));
+        window.__hospitalScheduleLoaded = hasSchedule;
+        if (txRoundTimesBlock) {
+            txRoundTimesBlock.classList.toggle('hidden', hasSchedule);
+        }
+        if (hospitalTimesSourceHint) {
+            hospitalTimesSourceHint.classList.add('hidden');
+        }
+    }
+
+    function applyHospitalRoundTimes(item) {
+        if (!item) return;
+        const ti = document.getElementById('time_in');
+        const to = document.getElementById('time_out');
+        if (!ti) return;
+
+        const hasSchedule = hospitalHasCollectionSchedule(item);
+        syncHospitalRoundTimesVisibility(item);
+
+        const docIso = document.getElementById('doc_date') ? document.getElementById('doc_date').value : '';
+        let slot = docIso ? timesFromScheduleForDocDate(item.collection_schedule, docIso) : null;
+        if (!slot) {
+            const a = timeForHtmlInput(item.time_in);
+            const b = timeForHtmlInput(item.time_out);
+            if (a || b) slot = { time_in: a, time_out: b };
+        }
+        if (!slot) {
+            if (!hasSchedule && hospitalTimesSourceHint) {
+                hospitalTimesSourceHint.textContent = 'โรงพยาบาลนี้ยังไม่ระบุเวลา — กรุณากรอกเวลาเอง';
+                hospitalTimesSourceHint.classList.remove('hidden');
+            }
+            return;
+        }
+        const a = timeForHtmlInput(slot.time_in);
+        const b = timeForHtmlInput(slot.time_out);
+        if (a) ti.value = a;
+        if (to && b) to.value = b;
+        if (!hasSchedule && hospitalTimesSourceHint) {
+            hospitalTimesSourceHint.textContent = 'ใส่เวลารอบนี้จากข้อมูลโรงพยาบาลแล้ว (' + (a || '—') + ' – ' + (b || '—') + ') — แก้ไขได้';
+            hospitalTimesSourceHint.classList.remove('hidden');
+        }
+    }
+
+    function applyHospitalScheduleToRecurrence(item) {
+        const hasSchedule = hospitalHasCollectionSchedule(item);
+        syncHospitalRoundTimesVisibility(item);
+
+        if (hospitalRecurrenceScheduleNote) {
+            hospitalRecurrenceScheduleNote.classList.toggle('hidden', !hasSchedule);
+        }
+        if (hospitalRecurrenceScheduleNoteText && item && item.hospital_name) {
+            hospitalRecurrenceScheduleNoteText.textContent = 'ดึงตารางเข้าเก็บจาก ' + item.hospital_name + ' แล้ว — ปรับได้ก่อนสร้างรายการซ้ำ';
+        }
+
+        if (!hasSchedule) {
+            if (repeatFrequencySelect && repeatFrequencySelect.value === 'flexible' && repeatEnabled && !repeatEnabled.checked) {
+                /* keep user choice */
+            }
+            syncRecurrenceFrequencyUi();
+            return;
+        }
+
+        if (typeof window.txRecurrenceScheduleLoad === 'function' && item.collection_schedule) {
+            window.txRecurrenceScheduleLoad(item.collection_schedule);
+        }
+
+        if (repeatEnabled) {
+            repeatEnabled.checked = true;
+        }
+        if (recurrenceFields) {
+            recurrenceFields.classList.remove('hidden');
+        }
+        if (repeatFrequencySelect) {
+            repeatFrequencySelect.value = 'flexible';
+        }
+        syncRecurrenceFrequencyUi();
+        countRecurrencePreview();
+    }
+
+    function applyHospitalTimesFromRecord(item) {
+        if (!item) return;
+        applyHospitalRoundTimes(item);
+        applyHospitalScheduleToRecurrence(item);
+    }
+
+    if (btnApplyHospitalTimes) {
+        btnApplyHospitalTimes.addEventListener('click', function () {
+            const item = window.__lastPickedHospital;
+            if (!item) return;
+            applyHospitalRoundTimes(item);
+            if (hospitalHasCollectionSchedule(item)) {
+                applyHospitalScheduleToRecurrence(item);
+            }
+        });
     }
 
     function setHospitalWorkflowEnabled(enabled) {
@@ -276,12 +392,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const recurrenceFlexiblePanel = document.getElementById('recurrence_flexible_panel');
     const recurrenceFlexibleTimesNote = document.getElementById('recurrence_flexible_times_note');
-    const txRoundTimesBlock = document.getElementById('tx_round_times_block');
-
-    function jsDayOfWeekIso(dateObj) {
-        const d = dateObj.getDay();
-        return d === 0 ? 7 : d;
-    }
 
     function countFlexibleOccurrences(start, cap, scheduleJson) {
         let state;
@@ -320,7 +430,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (recurrenceFlexibleTimesNote) {
             recurrenceFlexibleTimesNote.classList.toggle('hidden', !repeatOn || !isFlexible);
         }
-        if (txRoundTimesBlock) {
+        if (txRoundTimesBlock && !window.__hospitalScheduleLoaded) {
             txRoundTimesBlock.classList.toggle('opacity-60', repeatOn && isFlexible);
         }
     }
@@ -397,10 +507,87 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     window.countRecurrencePreview = countRecurrencePreview;
 
+    function escHtml(s) {
+        return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    }
+
+    function renderHospitalContractScheduleContent(display) {
+        const d = display || {};
+        const rows = Array.isArray(d.rows) ? d.rows : [];
+        if (rows.length === 0 && d.legacyNote) {
+            return '<div class="rounded-lg border border-emerald-100 bg-white/90 px-3 py-2.5 text-sm leading-relaxed text-gray-800 whitespace-pre-wrap">' +
+                escHtml(d.legacyNote) + '</div>';
+        }
+        if (rows.length === 0) return '';
+
+        let html = '';
+        const uniform = d.uniformSlots;
+        const isAllWeek = rows.length === 7;
+
+        if (uniform && uniform.length && rows.length >= 2) {
+            html += '<div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200/90 bg-emerald-50/70 px-3 py-2.5">' +
+                '<span class="inline-flex items-center rounded-md bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white">' +
+                escHtml(isAllWeek ? 'ทุกวัน' : 'ช่วงเวลาเดียวกัน') + '</span>';
+            uniform.forEach(function (slot) {
+                html += '<span class="inline-flex items-center rounded-md border border-emerald-200 bg-white px-3 py-1.5 font-mono text-sm font-semibold text-emerald-900 shadow-sm">' +
+                    '<i class="fas fa-truck-clock mr-1.5 text-emerald-600 text-xs"></i>' + escHtml(slot) + '</span>';
+            });
+            if (!isAllWeek) {
+                html += '<span class="w-full text-xs text-emerald-800/80 sm:w-auto">' + rows.length + ' วัน</span>';
+            }
+            html += '</div>';
+        }
+
+        const showGrid = !(uniform && rows.length >= 2);
+        if (showGrid) {
+            html += '<ul class="grid grid-cols-1 gap-2 sm:grid-cols-2" role="list">';
+            rows.forEach(function (row) {
+                html += '<li class="flex items-center gap-2.5 rounded-lg border border-emerald-100/90 bg-white px-3 py-2 shadow-sm">' +
+                    '<span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-xs font-bold text-emerald-800" title="' + escHtml(row.label) + '">' +
+                    escHtml(row.short) + '</span>' +
+                    '<div class="min-w-0 flex-1">' +
+                    '<p class="text-sm font-medium text-gray-800">' + escHtml(row.label) + '</p>' +
+                    '<div class="mt-0.5 flex flex-wrap gap-1">';
+                (row.slots || []).forEach(function (slot) {
+                    html += '<span class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-sm font-medium text-emerald-900 ring-1 ring-emerald-100">' +
+                        escHtml(slot) + '</span>';
+                });
+                html += '</div></div></li>';
+            });
+            html += '</ul>';
+        } else {
+            html += '<details class="group">' +
+                '<summary class="cursor-pointer text-xs font-medium text-emerald-800 hover:text-emerald-950">' +
+                '<i class="fas fa-chevron-down mr-1 transition-transform group-open:rotate-180"></i>ดูรายวัน</summary>' +
+                '<ul class="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2" role="list">';
+            rows.forEach(function (row) {
+                html += '<li class="flex items-center gap-2 rounded-md border border-gray-200/80 bg-gray-50/80 px-2.5 py-1.5">' +
+                    '<span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-gray-200/80 text-[10px] font-bold text-gray-700">' +
+                    escHtml(row.short) + '</span>' +
+                    '<span class="min-w-0 flex-1 text-xs text-gray-800">' +
+                    '<span class="font-medium">' + escHtml(row.label) + '</span> ' +
+                    '<span class="font-mono text-emerald-900">' + escHtml((row.slots || []).join(', ')) + '</span></span></li>';
+            });
+            html += '</ul></details>';
+        }
+
+        if (d.remark) {
+            html += '<div class="mt-2 flex gap-2 rounded-lg border border-amber-100 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">' +
+                '<i class="fas fa-sticky-note mt-0.5 shrink-0 text-amber-600"></i>' +
+                '<p class="min-w-0 leading-relaxed"><span class="font-medium">หมายเหตุ:</span> ' + escHtml(d.remark) + '</p></div>';
+        }
+
+        return html;
+    }
+
     function updateHospitalContractPanel(item) {
         if (!item || !item.id) {
             setHospitalWorkflowEnabled(false);
             if (contractPanel) contractPanel.classList.add('hidden');
+            if (hospitalTimesSourceHint) hospitalTimesSourceHint.classList.add('hidden');
+            if (hospitalRecurrenceScheduleNote) hospitalRecurrenceScheduleNote.classList.add('hidden');
+            window.__hospitalScheduleLoaded = false;
+            if (txRoundTimesBlock) txRoundTimesBlock.classList.remove('hidden');
             if (hospitalTimesSourceHint) hospitalTimesSourceHint.classList.add('hidden');
             return;
         }
@@ -408,42 +595,62 @@ document.addEventListener('DOMContentLoaded', function() {
         setHospitalWorkflowEnabled(true);
         syncRepeatUntilCap(item);
 
+        const display = item.schedule_display || {};
         const tin = item.time_in;
         const tout = item.time_out;
-        const note = item.collection_schedule_note;
         const strict = !!item.collection_schedule_strict;
         const cStart = item.contract_start_date;
         const cEnd = item.contract_end_date;
+        const hasScheduleRows = Array.isArray(display.rows) && display.rows.length > 0;
+        const hasLegacyTimes = !!(tin || tout);
+        const hasContent = !!display.hasContent || hasLegacyTimes;
 
         if (contractNameLine) contractNameLine.textContent = item.hospital_name || '—';
 
         if (contractPanel) {
             contractPanel.classList.remove('hidden');
-            if (contractTimesLine) {
-                if (tin || tout) {
-                    contractTimesLine.textContent = 'เวลาในข้อมูลลูกค้า: เข้า ' + (tin ? normalizeTimeForInput(tin).slice(0, 5) : '—') + ' / ออก ' + (tout ? normalizeTimeForInput(tout).slice(0, 5) : '—');
-                } else {
-                    contractTimesLine.textContent = 'ยังไม่ระบุเวลาเข้า–ออกในข้อมูลโรงพยาบาล';
-                }
+
+            if (contractStrictBadge) {
+                contractStrictBadge.classList.toggle('hidden', !strict);
             }
+
             if (contractPeriodLine) {
                 if (cStart || cEnd) {
-                    contractPeriodLine.textContent = 'สัญญา: ' + (cStart ? formatThaiDate(cStart) : '—') + ' ถึง ' + (cEnd ? formatThaiDate(cEnd) : '—');
+                    contractPeriodLine.innerHTML = '<i class="fas fa-file-contract text-emerald-600/80"></i>' +
+                        '<span>สัญญา</span> <span class="font-medium text-gray-800">' +
+                        (cStart ? formatThaiDate(cStart) : '—') + ' – ' + (cEnd ? formatThaiDate(cEnd) : '—') + '</span>';
                 } else {
-                    contractPeriodLine.textContent = 'ยังไม่ระบุวันเริ่ม–สิ้นสุดสัญญาในระบบ';
+                    contractPeriodLine.innerHTML = '<i class="fas fa-file-contract text-gray-400"></i>' +
+                        '<span class="text-gray-500">ยังไม่ระบุวันเริ่ม–สิ้นสุดสัญญา</span>';
                 }
             }
-            if (contractStrictLine) {
-                if (strict) {
-                    contractStrictLine.textContent = 'ต้องเข้าเก็บตามเวลาที่กำหนดเท่านั้น';
-                    contractStrictLine.classList.remove('hidden');
+
+            if (contractLegacyTimes && contractLegacyTimesText) {
+                if (hasScheduleRows) {
+                    contractLegacyTimes.classList.add('hidden');
+                } else if (hasLegacyTimes) {
+                    contractLegacyTimes.classList.remove('hidden');
+                    const a = tin ? normalizeTimeForInput(tin).slice(0, 5) : '—';
+                    const b = tout ? normalizeTimeForInput(tout).slice(0, 5) : '—';
+                    contractLegacyTimesText.textContent = 'เข้า ' + a + ' · ออก ' + b;
                 } else {
-                    contractStrictLine.textContent = '';
-                    contractStrictLine.classList.add('hidden');
+                    contractLegacyTimes.classList.add('hidden');
                 }
             }
-            if (contractScheduleLine) {
-                contractScheduleLine.textContent = note ? ('ตาราง/หมายเหตุ: ' + String(note)) : '';
+
+            if (contractScheduleArea && contractScheduleContent) {
+                const scheduleHtml = renderHospitalContractScheduleContent(display);
+                if (hasScheduleRows || (display.legacyNote && !hasScheduleRows)) {
+                    contractScheduleArea.classList.remove('hidden');
+                    contractScheduleContent.innerHTML = scheduleHtml;
+                } else {
+                    contractScheduleArea.classList.add('hidden');
+                    contractScheduleContent.innerHTML = '';
+                }
+            }
+
+            if (contractEmptySchedule) {
+                contractEmptySchedule.classList.toggle('hidden', hasContent);
             }
         }
 
@@ -476,6 +683,9 @@ document.addEventListener('DOMContentLoaded', function() {
         txForm.addEventListener('submit', function() {
             if (typeof window.txRecurrenceScheduleSync === 'function') {
                 window.txRecurrenceScheduleSync();
+            }
+            if (window.__lastPickedHospital && window.__hospitalScheduleLoaded) {
+                applyHospitalRoundTimes(window.__lastPickedHospital);
             }
         });
     }

@@ -53,13 +53,7 @@
 </div>
 
 <div id="hospital_workflow_block" class="mt-6 hidden space-y-6">
-    <div id="hospital_contract_panel" class="hidden rounded-lg border border-emerald-100 bg-emerald-50/60 px-4 py-3 text-sm text-emerald-950">
-        <div class="font-semibold text-emerald-900"><i class="fas fa-hospital mr-1"></i><span id="hospital_contract_name">—</span></div>
-        <div id="hospital_contract_times_line" class="mt-1 text-emerald-800"></div>
-        <div id="hospital_contract_period_line" class="mt-1 text-emerald-800"></div>
-        <div id="hospital_contract_strict_line" class="mt-1 hidden text-xs font-semibold text-red-700"></div>
-        <div id="hospital_contract_schedule_line" class="mt-1 whitespace-pre-wrap text-xs text-emerald-800"></div>
-    </div>
+    @include('transactions.partials.hospital-contract-panel')
 
     <div id="tx_round_times_block" class="rounded-lg border border-gray-100 bg-gray-50/50 p-4">
         <p class="mb-4 flex items-center gap-1.5 text-sm font-medium text-emerald-800">
@@ -127,10 +121,14 @@
         </div>
 
         <div id="recurrence_flexible_panel" class="{{ old('repeat_frequency') === 'flexible' && old('repeat_enabled') ? 'mt-4' : 'hidden' }}">
+            <p id="hospital_recurrence_schedule_note" class="{{ $fh }} mb-3 hidden rounded-lg border border-emerald-200 bg-emerald-50/90 px-3 py-2 text-emerald-950">
+                <i class="fas fa-hospital mr-1 text-emerald-700"></i>
+                <span id="hospital_recurrence_schedule_note_text">ดึงตารางเข้าเก็บจากข้อมูลโรงพยาบาลแล้ว — ปรับได้ก่อนสร้างรายการซ้ำ</span>
+            </p>
             @include('transactions.partials.recurrence-flexible-schedule')
         </div>
         <p id="recurrence_flexible_times_note" class="{{ $fh }} mt-2 hidden rounded-lg border border-violet-100 bg-violet-50/80 px-3 py-2 text-violet-900">
-            <i class="fas fa-info-circle mr-1"></i>แบบยืดหยุ่น: เวลาแต่ละรายการมาจากตารางวัน–เวลาด้านล่าง
+            <i class="fas fa-info-circle mr-1"></i>เวลาแต่ละรายการมาจากตารางวัน–เวลาด้านล่าง (เลือกความถี่ «แบบยืดหยุ่น»)
         </p>
         <p id="repeat_preview" class="mt-2 hidden rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm text-violet-900"></p>
         @error('repeat_batch')

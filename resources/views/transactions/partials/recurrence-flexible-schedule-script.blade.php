@@ -181,6 +181,31 @@ document.addEventListener('DOMContentLoaded', function () {
         syncStateFromDom();
     }
 
+    window.txRecurrenceScheduleLoad = function (data) {
+        try {
+            state = data && typeof data === 'object'
+                ? JSON.parse(JSON.stringify(data))
+                : { v: 1, remark: '', days: {} };
+        } catch (e) {
+            state = { v: 1, remark: '', days: {} };
+        }
+        ensureDays();
+        renderAll();
+    };
+
+    window.txRecurrenceScheduleHasSlots = function (data) {
+        if (!data || !data.days) return false;
+        for (let d = 1; d <= 7; d++) {
+            const day = data.days[String(d)];
+            if (!day || !day.enabled || !Array.isArray(day.slots)) continue;
+            for (let i = 0; i < day.slots.length; i++) {
+                const slot = day.slots[i];
+                if (slot && slot.from && slot.to) return true;
+            }
+        }
+        return false;
+    };
+
     builder.querySelectorAll('.collection-day-enabled').forEach(function (cb) {
         cb.addEventListener('change', function () {
             const dayKey = cb.getAttribute('data-day');

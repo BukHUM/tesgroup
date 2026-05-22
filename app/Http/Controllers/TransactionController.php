@@ -912,14 +912,27 @@ class TransactionController extends Controller
             ->orderBy('hospital_name', 'asc')
             ->get()
             ->map(function (Hospital $hospital) {
+                $schedule = is_array($hospital->collection_schedule) ? $hospital->collection_schedule : null;
+
                 return [
                     'id' => $hospital->id,
                     'hospital_name' => $hospital->hospital_name,
                     'time_in' => $hospital->time_in,
                     'time_out' => $hospital->time_out,
-                    'collection_schedule_note' => HospitalCollectionSchedule::toDisplayText(
-                        is_array($hospital->collection_schedule) ? $hospital->collection_schedule : null,
+                    'collection_schedule' => $schedule,
+                    'has_collection_schedule' => HospitalCollectionSchedule::hasEnabledSlots($schedule),
+                    'schedule_display' => HospitalCollectionSchedule::forDisplay(
+                        $schedule,
                         $hospital->collection_schedule_note
+                    ),
+                    'collection_schedule_note' => HospitalCollectionSchedule::toDisplayText(
+                        $schedule,
+                        $hospital->collection_schedule_note
+                    ),
+                    'time_presets' => HospitalCollectionSchedule::timePresetsForForm(
+                        $schedule,
+                        $hospital->time_in,
+                        $hospital->time_out
                     ),
                     'collection_schedule_strict' => (bool) $hospital->collection_schedule_strict,
                     'parent_zone_id' => $hospital->parent_zone_id,

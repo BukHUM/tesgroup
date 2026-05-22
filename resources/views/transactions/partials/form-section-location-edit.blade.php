@@ -53,16 +53,7 @@
 </div>
 
 <div id="hospital_workflow_block" class="mt-6 hidden space-y-6">
-    <div id="hospital_contract_panel" class="hidden rounded-lg border border-emerald-100 bg-emerald-50/60 px-4 py-3 text-sm text-emerald-950">
-        <div class="font-semibold text-emerald-900"><i class="fas fa-hospital mr-1"></i><span id="hospital_contract_name">—</span></div>
-        <div id="hospital_contract_times_line" class="mt-1 text-emerald-800"></div>
-        <div id="hospital_contract_period_line" class="mt-1 text-emerald-800"></div>
-        <div id="hospital_contract_strict_line" class="mt-1 hidden text-xs font-semibold text-red-700"></div>
-        <div id="hospital_contract_schedule_line" class="mt-1 whitespace-pre-wrap text-xs text-emerald-800"></div>
-        <button type="button" id="btn_apply_hospital_times" class="mt-3 inline-flex items-center rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800">
-            <i class="fas fa-arrow-down mr-1"></i>นำเวลาเข้า–ออกจากข้อมูลโรงพยาบาล
-        </button>
-    </div>
+    @include('transactions.partials.hospital-contract-panel', ['showApplyTimesButton' => true])
 
     <div id="tx_round_times_block" class="rounded-lg border border-gray-100 bg-gray-50/50 p-4">
         <p class="mb-4 flex items-center gap-1.5 text-sm font-medium text-emerald-800">
