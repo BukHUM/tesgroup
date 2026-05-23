@@ -68,11 +68,18 @@
             color: #dc2626;
         }
         .legend-icon.vehicle {
-            background: linear-gradient(145deg, #22c55e, #15803d);
-            border: 2px solid #fff;
-            color: #fff;
+            background: #fff;
+            border: 2px solid #16a34a;
+            padding: 1px;
+            overflow: hidden;
         }
         .legend-icon svg { width: 18px; height: 18px; }
+        .legend-icon .track-truck-img {
+            width: 14px;
+            height: 14px;
+            display: block;
+            object-fit: contain;
+        }
         .muted { color: #6b7280; font-size: 12px; margin-top: 4px; }
         .leaflet-control-attribution { font-size: 10px !important; }
         .track-marker-label {
@@ -119,32 +126,27 @@
         .track-vehicle-body {
             position: relative;
             z-index: 2;
-            width: 50px;
-            height: 50px;
-            background: linear-gradient(145deg, #22c55e 0%, #16a34a 55%, #15803d 100%);
+            width: 52px;
+            height: 52px;
+            background: #fff;
             border-radius: 50%;
-            border: 3px solid #fff;
+            border: 3px solid #16a34a;
             box-shadow:
-                0 0 0 2px rgba(22, 163, 74, 0.25),
-                0 4px 16px rgba(22, 163, 74, 0.45),
-                0 2px 8px rgba(0, 0, 0, 0.22);
+                0 0 0 2px rgba(22, 163, 74, 0.2),
+                0 4px 16px rgba(22, 163, 74, 0.35),
+                0 2px 8px rgba(0, 0, 0, 0.18);
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 4px;
         }
-        .track-vehicle-body .track-truck-svg {
-            width: 32px;
-            height: 32px;
+        .track-truck-img {
+            width: 40px;
+            height: 40px;
             display: block;
-            overflow: visible;
-            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+            object-fit: contain;
+            pointer-events: none;
         }
-        .track-truck-cargo { fill: #fff; }
-        .track-truck-cab { fill: #f8fafc; }
-        .track-truck-glass { fill: #38bdf8; }
-        .track-truck-accent { fill: #f59e0b; }
-        .track-truck-wheel { fill: #334155; }
-        .track-truck-wheel-rim { fill: #94a3b8; }
         .track-hospital-wrap {
             position: relative;
             width: 48px;
@@ -200,16 +202,7 @@
         <div class="legend" id="legend" style="display:none">
             <span class="legend-item">
                 <span class="legend-icon vehicle" aria-hidden="true">
-                    <svg class="track-truck-svg" viewBox="0 0 48 48" aria-hidden="true">
-                        <rect class="track-truck-cargo" x="14" y="20" width="20" height="18" rx="3"/>
-                        <rect class="track-truck-cab" x="16" y="10" width="16" height="12" rx="2"/>
-                        <rect class="track-truck-glass" x="18" y="12" width="12" height="6" rx="1"/>
-                        <rect class="track-truck-accent" x="17" y="24" width="14" height="3" rx="1"/>
-                        <circle class="track-truck-wheel" cx="13" cy="22" r="2.5"/>
-                        <circle class="track-truck-wheel" cx="35" cy="22" r="2.5"/>
-                        <circle class="track-truck-wheel" cx="13" cy="34" r="2.5"/>
-                        <circle class="track-truck-wheel" cx="35" cy="34" r="2.5"/>
-                    </svg>
+                    <img src="{{ asset('delivery-truck_3774204.svg') }}" class="track-truck-img" width="14" height="14" alt="">
                 </span>
                 รถเก็บขน
             </span>
@@ -248,20 +241,7 @@
                 attribution: attribution,
             }).addTo(map);
 
-            const TRUCK_SVG = '<svg class="track-truck-svg" viewBox="0 0 48 48" aria-hidden="true">'
-                + '<rect class="track-truck-cargo" x="13" y="19" width="22" height="20" rx="3"/>'
-                + '<rect class="track-truck-cab" x="15" y="9" width="18" height="13" rx="2.5"/>'
-                + '<rect class="track-truck-glass" x="17" y="11" width="14" height="7" rx="1.5"/>'
-                + '<rect class="track-truck-accent" x="16" y="24" width="16" height="3.5" rx="1"/>'
-                + '<circle class="track-truck-wheel" cx="11.5" cy="22" r="3"/>'
-                + '<circle class="track-truck-wheel-rim" cx="11.5" cy="22" r="1.2"/>'
-                + '<circle class="track-truck-wheel" cx="36.5" cy="22" r="3"/>'
-                + '<circle class="track-truck-wheel-rim" cx="36.5" cy="22" r="1.2"/>'
-                + '<circle class="track-truck-wheel" cx="11.5" cy="34" r="3"/>'
-                + '<circle class="track-truck-wheel-rim" cx="11.5" cy="34" r="1.2"/>'
-                + '<circle class="track-truck-wheel" cx="36.5" cy="34" r="3"/>'
-                + '<circle class="track-truck-wheel-rim" cx="36.5" cy="34" r="1.2"/>'
-                + '</svg>';
+            const truckIconUrl = @json(asset('delivery-truck_3774204.svg'));
             const HOSPITAL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z"/></svg>';
 
             function vehicleMarkerHtml() {
@@ -269,7 +249,9 @@
                     + '<div class="track-vehicle-wrap">'
                     + '<span class="track-vehicle-pulse"></span>'
                     + '<span class="track-vehicle-pulse delay"></span>'
-                    + '<div class="track-vehicle-body">' + TRUCK_SVG + '</div>'
+                    + '<div class="track-vehicle-body">'
+                    + '<img src="' + truckIconUrl + '" class="track-truck-img" width="40" height="40" alt="">'
+                    + '</div>'
                     + '</div>'
                     + '<div class="track-marker-label">รถเก็บขน</div>'
                     + '</div>';
