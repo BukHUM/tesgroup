@@ -52,16 +52,27 @@
             color: #4b5563;
         }
         .legend-item { display: inline-flex; align-items: center; gap: 6px; }
-        .legend-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            border: 2px solid #fff;
-            box-shadow: 0 1px 3px rgba(0,0,0,.25);
+        .legend-icon {
+            width: 18px;
+            height: 18px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             flex-shrink: 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,.18);
         }
-        .legend-dot.dest { background: #dc2626; }
-        .legend-dot.vehicle { background: #16a34a; }
+        .legend-icon.hospital {
+            background: #fff;
+            border: 2px solid #dc2626;
+            color: #dc2626;
+        }
+        .legend-icon.vehicle {
+            background: linear-gradient(145deg, #22c55e, #15803d);
+            border: 2px solid #fff;
+            color: #fff;
+        }
+        .legend-icon svg { width: 11px; height: 11px; fill: currentColor; }
         .muted { color: #6b7280; font-size: 12px; margin-top: 4px; }
         .leaflet-control-attribution { font-size: 10px !important; }
         .track-marker-label {
@@ -69,13 +80,108 @@
             font-size: 11px;
             font-weight: 600;
             color: #111827;
-            background: rgba(255,255,255,.92);
-            padding: 2px 6px;
-            border-radius: 4px;
+            background: rgba(255,255,255,.95);
+            padding: 3px 8px;
+            border-radius: 6px;
             border: 1px solid #e5e7eb;
-            box-shadow: 0 1px 3px rgba(0,0,0,.12);
-            margin-top: 2px;
+            box-shadow: 0 2px 6px rgba(0,0,0,.12);
+            margin-top: 4px;
             text-align: center;
+            max-width: 140px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .track-vehicle-marker,
+        .track-dest-marker {
+            text-align: center;
+            pointer-events: none;
+        }
+        .track-vehicle-wrap {
+            position: relative;
+            width: 56px;
+            height: 56px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .track-vehicle-pulse {
+            position: absolute;
+            inset: 4px;
+            border-radius: 50%;
+            background: rgba(34, 197, 94, 0.35);
+            animation: track-pulse-ring 2.2s ease-out infinite;
+        }
+        .track-vehicle-pulse.delay {
+            animation-delay: 1.1s;
+        }
+        .track-vehicle-body {
+            position: relative;
+            z-index: 2;
+            width: 46px;
+            height: 46px;
+            background: linear-gradient(145deg, #22c55e 0%, #16a34a 55%, #15803d 100%);
+            border-radius: 50%;
+            border: 3px solid #fff;
+            box-shadow:
+                0 0 0 2px rgba(22, 163, 74, 0.25),
+                0 4px 16px rgba(22, 163, 74, 0.45),
+                0 2px 8px rgba(0, 0, 0, 0.22);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: rotate(var(--track-heading, 0deg));
+            animation: track-vehicle-float 2.4s ease-in-out infinite;
+        }
+        .track-vehicle-body svg {
+            width: 26px;
+            height: 26px;
+            fill: #fff;
+            filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
+        }
+        .track-hospital-wrap {
+            position: relative;
+            width: 48px;
+            height: 48px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .track-hospital-body {
+            position: relative;
+            z-index: 2;
+            width: 42px;
+            height: 42px;
+            background: linear-gradient(145deg, #fff 0%, #fef2f2 100%);
+            border-radius: 12px;
+            border: 3px solid #dc2626;
+            box-shadow:
+                0 0 0 2px rgba(220, 38, 38, 0.12),
+                0 4px 14px rgba(220, 38, 38, 0.28),
+                0 2px 6px rgba(0, 0, 0, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: track-hospital-glow 3s ease-in-out infinite;
+        }
+        .track-hospital-body svg {
+            width: 22px;
+            height: 22px;
+            fill: #dc2626;
+        }
+        @keyframes track-pulse-ring {
+            0% { transform: scale(0.75); opacity: 0.65; }
+            70% { transform: scale(1.85); opacity: 0; }
+            100% { transform: scale(1.85); opacity: 0; }
+        }
+        @keyframes track-vehicle-float {
+            0%, 100% { transform: translateY(0) rotate(var(--track-heading, 0deg)); }
+            50% { transform: translateY(-2px) rotate(var(--track-heading, 0deg)); }
+        }
+        @keyframes track-hospital-glow {
+            0%, 100% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12), 0 4px 14px rgba(220, 38, 38, 0.28), 0 2px 6px rgba(0, 0, 0, 0.15); }
+            50% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.18), 0 4px 18px rgba(220, 38, 38, 0.36), 0 2px 8px rgba(0, 0, 0, 0.18); }
         }
     </style>
 </head>
@@ -86,8 +192,18 @@
         <div id="status-line" class="status">{{ $active ? 'กำลังโหลดตำแหน่ง…' : 'การติดตามสิ้นสุดแล้ว' }}</div>
         <div id="eta-line" class="eta muted-box" style="display:none"></div>
         <div class="legend" id="legend" style="display:none">
-            <span class="legend-item"><span class="legend-dot vehicle"></span>รถเก็บขน</span>
-            <span class="legend-item"><span class="legend-dot dest"></span>ปลายทาง (ลูกค้า)</span>
+            <span class="legend-item">
+                <span class="legend-icon vehicle" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+                </span>
+                รถเก็บขน
+            </span>
+            <span class="legend-item">
+                <span class="legend-icon hospital" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z"/></svg>
+                </span>
+                โรงพยาบาล / คลินิก
+            </span>
         </div>
         <div id="detail-line" class="muted"></div>
     </div>
@@ -117,31 +233,103 @@
                 attribution: attribution,
             }).addTo(map);
 
-            function markerHtml(color, label, icon) {
-                return '<div style="text-align:center">'
-                    + '<div style="background:' + color + ';width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);margin:0 auto;display:flex;align-items:center;justify-content:center;font-size:10px">' + icon + '</div>'
-                    + '<div class="track-marker-label">' + label + '</div>'
+            const TRUCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>';
+            const HOSPITAL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z"/></svg>';
+
+            function vehicleMarkerHtml(headingDeg) {
+                const heading = Number.isFinite(headingDeg) ? Math.round(headingDeg) : 0;
+                return '<div class="track-vehicle-marker">'
+                    + '<div class="track-vehicle-wrap">'
+                    + '<span class="track-vehicle-pulse"></span>'
+                    + '<span class="track-vehicle-pulse delay"></span>'
+                    + '<div class="track-vehicle-body" style="--track-heading:' + heading + 'deg">' + TRUCK_SVG + '</div>'
+                    + '</div>'
+                    + '<div class="track-marker-label">รถเก็บขน</div>'
                     + '</div>';
             }
 
-            const destIcon = L.divIcon({
-                className: '',
-                html: markerHtml('#dc2626', 'ปลายทาง', '📍'),
-                iconSize: [72, 42],
-                iconAnchor: [36, 18],
-            });
-            const vehicleIcon = L.divIcon({
-                className: '',
-                html: markerHtml('#16a34a', 'รถเก็บขน', '🚛'),
-                iconSize: [72, 42],
-                iconAnchor: [36, 18],
-            });
+            function hospitalMarkerHtml(label) {
+                const safeLabel = String(label || 'โรงพยาบาล').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return '<div class="track-dest-marker">'
+                    + '<div class="track-hospital-wrap">'
+                    + '<div class="track-hospital-body">' + HOSPITAL_SVG + '</div>'
+                    + '</div>'
+                    + '<div class="track-marker-label">' + safeLabel + '</div>'
+                    + '</div>';
+            }
+
+            function createVehicleIcon(headingDeg) {
+                return L.divIcon({
+                    className: '',
+                    html: vehicleMarkerHtml(headingDeg),
+                    iconSize: [88, 72],
+                    iconAnchor: [44, 36],
+                });
+            }
+
+            function createHospitalIcon(label) {
+                return L.divIcon({
+                    className: '',
+                    html: hospitalMarkerHtml(label),
+                    iconSize: [96, 68],
+                    iconAnchor: [48, 34],
+                });
+            }
+
+            function bearingDeg(from, to) {
+                const lat1 = from[0] * Math.PI / 180;
+                const lat2 = to[0] * Math.PI / 180;
+                const dLng = (to[1] - from[1]) * Math.PI / 180;
+                const y = Math.sin(dLng) * Math.cos(lat2);
+                const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+                return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+            }
+
+            function setVehicleHeading(marker, headingDeg) {
+                if (!marker || !Number.isFinite(headingDeg)) {
+                    return;
+                }
+                const body = marker.getElement()?.querySelector('.track-vehicle-body');
+                if (body) {
+                    body.style.setProperty('--track-heading', Math.round(headingDeg) + 'deg');
+                }
+            }
+
+            function updateVehicleMarker(latlng, headingDeg) {
+                if (!vehicleMarker) {
+                    vehicleMarker = L.marker(latlng, {
+                        icon: createVehicleIcon(headingDeg),
+                        zIndexOffset: 200,
+                    }).addTo(map).bindPopup('ตำแหน่งรถเก็บขนล่าสุด — กำลังเดินทาง');
+                    return;
+                }
+                vehicleMarker.setLatLng(latlng);
+                setVehicleHeading(vehicleMarker, headingDeg);
+            }
+
+            function updateHospitalMarker(latlng, hospitalName) {
+                const label = hospitalName || 'โรงพยาบาล';
+                const popup = 'ปลายทาง: ' + label;
+                if (!destMarker) {
+                    destMarker = L.marker(latlng, {
+                        icon: createHospitalIcon(label),
+                        zIndexOffset: 100,
+                    }).addTo(map).bindPopup(popup);
+                    return;
+                }
+                destMarker.setLatLng(latlng);
+                destMarker.setIcon(createHospitalIcon(label));
+                destMarker.setPopupContent(popup);
+            }
 
             let destMarker = null;
             let vehicleMarker = null;
             let routeLayer = null;
             let pollTimer = null;
             let lastRouteKey = '';
+            let lastVehicleLatLng = null;
+            let vehicleHeading = 0;
+            let destHospitalName = 'โรงพยาบาล';
 
             function setExpired(message) {
                 statusEl.textContent = message || 'การติดตามสิ้นสุดแล้ว';
@@ -207,10 +395,11 @@
             }
 
             function updateEtaPanel(data) {
+                const name = data.hospital_name || destHospitalName || 'โรงพยาบาล';
                 if (data.eta_label && data.has_driver_position && data.has_destination) {
                     etaEl.style.display = 'block';
                     etaEl.className = 'eta';
-                    let text = 'ถึงปลายทางโดยประมาณ ' + data.eta_label;
+                    let text = 'ถึง ' + name + ' โดยประมาณ ' + data.eta_label;
                     if (data.distance_km != null) {
                         text += ' · ระยะทาง ' + data.distance_km + ' กม.';
                     }
@@ -221,7 +410,7 @@
                 } else if (data.has_destination && !data.has_driver_position) {
                     etaEl.style.display = 'block';
                     etaEl.className = 'eta muted-box';
-                    etaEl.textContent = 'รอตำแหน่งรถจากแอปพนักงาน — จะแสดงเส้นทางและเวลาถึงเมื่อมีพิกัดรถ';
+                    etaEl.textContent = 'รอตำแหน่งรถจากแอปพนักงาน — จะแสดงเส้นทางและเวลาถึง ' + name + ' เมื่อมีพิกัดรถ';
                 } else {
                     etaEl.style.display = 'none';
                 }
@@ -232,12 +421,8 @@
 
                 if (data.hospital_lat != null && data.hospital_lng != null) {
                     const latlng = [data.hospital_lat, data.hospital_lng];
-                    const popup = 'ปลายทาง (ลูกค้า): ' + (data.hospital_name || 'โรงพยาบาล');
-                    if (!destMarker) {
-                        destMarker = L.marker(latlng, { icon: destIcon, zIndexOffset: 100 }).addTo(map).bindPopup(popup);
-                    } else {
-                        destMarker.setLatLng(latlng);
-                    }
+                    destHospitalName = data.hospital_name || 'โรงพยาบาล';
+                    updateHospitalMarker(latlng, destHospitalName);
                     points.push(latlng);
                 } else if (destMarker) {
                     map.removeLayer(destMarker);
@@ -246,21 +431,28 @@
 
                 if (data.driver_lat != null && data.driver_lng != null) {
                     const latlng = [data.driver_lat, data.driver_lng];
-                    if (!vehicleMarker) {
-                        vehicleMarker = L.marker(latlng, { icon: vehicleIcon, zIndexOffset: 200 }).addTo(map).bindPopup('ตำแหน่งรถเก็บขนล่าสุด');
-                    } else {
-                        vehicleMarker.setLatLng(latlng);
+                    if (lastVehicleLatLng) {
+                        const moved = Math.abs(lastVehicleLatLng[0] - latlng[0]) > 0.00001
+                            || Math.abs(lastVehicleLatLng[1] - latlng[1]) > 0.00001;
+                        if (moved) {
+                            vehicleHeading = bearingDeg(lastVehicleLatLng, latlng);
+                        }
+                    } else if (data.hospital_lat != null && data.hospital_lng != null) {
+                        vehicleHeading = bearingDeg(latlng, [data.hospital_lat, data.hospital_lng]);
                     }
+                    updateVehicleMarker(latlng, vehicleHeading);
+                    lastVehicleLatLng = latlng.slice();
                     points.push(latlng);
                 } else if (vehicleMarker) {
                     map.removeLayer(vehicleMarker);
                     vehicleMarker = null;
+                    lastVehicleLatLng = null;
                 }
 
                 drawRoute(data);
                 fitMap(points);
 
-                const name = data.hospital_name || 'ปลายทาง';
+                const name = data.hospital_name || destHospitalName || 'โรงพยาบาล';
                 if (data.has_driver_position) {
                     statusEl.textContent = 'กำลังเดินทางไป: ' + name;
                 } else {
