@@ -72,7 +72,10 @@
             border: 2px solid #fff;
             color: #fff;
         }
-        .legend-icon svg { width: 11px; height: 11px; fill: currentColor; }
+        .legend-icon .track-truck-wheel,
+        .legend-icon .track-truck-wheel-hub {
+            animation: none;
+        }
         .muted { color: #6b7280; font-size: 12px; margin-top: 4px; }
         .leaflet-control-attribution { font-size: 10px !important; }
         .track-marker-label {
@@ -104,6 +107,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            animation: track-vehicle-float 2.4s ease-in-out infinite;
         }
         .track-vehicle-pulse {
             position: absolute;
@@ -118,8 +122,8 @@
         .track-vehicle-body {
             position: relative;
             z-index: 2;
-            width: 46px;
-            height: 46px;
+            width: 50px;
+            height: 50px;
             background: linear-gradient(145deg, #22c55e 0%, #16a34a 55%, #15803d 100%);
             border-radius: 50%;
             border: 3px solid #fff;
@@ -131,13 +135,31 @@
             align-items: center;
             justify-content: center;
             transform: rotate(var(--track-heading, 0deg));
-            animation: track-vehicle-float 2.4s ease-in-out infinite;
         }
-        .track-vehicle-body svg {
-            width: 26px;
-            height: 26px;
-            fill: #fff;
-            filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
+        .track-vehicle-body .track-truck-svg {
+            width: 30px;
+            height: 38px;
+            display: block;
+            overflow: visible;
+            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+        }
+        .track-truck-body-fill { fill: #fff; }
+        .track-truck-cab-fill { fill: #ecfdf5; }
+        .track-truck-window { fill: #86efac; }
+        .track-truck-bumper { fill: #14532d; }
+        .track-truck-wheel {
+            fill: #1e293b;
+            stroke: #94a3b8;
+            stroke-width: 1.2;
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: track-wheel-spin 0.5s linear infinite;
+        }
+        .track-truck-wheel-hub {
+            fill: #cbd5e1;
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: track-wheel-spin 0.5s linear infinite;
         }
         .track-hospital-wrap {
             position: relative;
@@ -176,8 +198,12 @@
             100% { transform: scale(1.85); opacity: 0; }
         }
         @keyframes track-vehicle-float {
-            0%, 100% { transform: translateY(0) rotate(var(--track-heading, 0deg)); }
-            50% { transform: translateY(-2px) rotate(var(--track-heading, 0deg)); }
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-2px); }
+        }
+        @keyframes track-wheel-spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
         }
         @keyframes track-hospital-glow {
             0%, 100% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12), 0 4px 14px rgba(220, 38, 38, 0.28), 0 2px 6px rgba(0, 0, 0, 0.15); }
@@ -194,7 +220,13 @@
         <div class="legend" id="legend" style="display:none">
             <span class="legend-item">
                 <span class="legend-icon vehicle" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+                    <svg class="track-truck-svg" viewBox="0 0 40 52" aria-hidden="true">
+                        <rect class="track-truck-body-fill" x="6" y="14" width="28" height="22" rx="2"/>
+                        <rect class="track-truck-cab-fill" x="10" y="4" width="20" height="14" rx="2"/>
+                        <rect class="track-truck-window" x="13" y="7" width="14" height="7" rx="1"/>
+                        <circle class="track-truck-wheel" cx="12" cy="40" r="4"/>
+                        <circle class="track-truck-wheel" cx="28" cy="40" r="4"/>
+                    </svg>
                 </span>
                 รถเก็บขน
             </span>
@@ -233,11 +265,27 @@
                 attribution: attribution,
             }).addTo(map);
 
-            const TRUCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>';
+            const TRUCK_SVG = '<svg class="track-truck-svg" viewBox="0 0 40 52" aria-hidden="true">'
+                + '<rect class="track-truck-bumper" x="11" y="2" width="18" height="3" rx="1"/>'
+                + '<rect class="track-truck-cab-fill" x="9" y="5" width="22" height="14" rx="2"/>'
+                + '<rect class="track-truck-window" x="12" y="8" width="16" height="7" rx="1"/>'
+                + '<rect class="track-truck-body-fill" x="5" y="17" width="30" height="19" rx="2"/>'
+                + '<circle class="track-truck-wheel" cx="11" cy="41" r="5"/>'
+                + '<circle class="track-truck-wheel-hub" cx="11" cy="41" r="2"/>'
+                + '<circle class="track-truck-wheel" cx="29" cy="41" r="5"/>'
+                + '<circle class="track-truck-wheel-hub" cx="29" cy="41" r="2"/>'
+                + '</svg>';
             const HOSPITAL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z"/></svg>';
 
+            function displayHeading(bearingDeg) {
+                if (!Number.isFinite(bearingDeg)) {
+                    return 0;
+                }
+                return Math.round((bearingDeg % 360 + 360) % 360);
+            }
+
             function vehicleMarkerHtml(headingDeg) {
-                const heading = Number.isFinite(headingDeg) ? Math.round(headingDeg) : 0;
+                const heading = displayHeading(headingDeg);
                 return '<div class="track-vehicle-marker">'
                     + '<div class="track-vehicle-wrap">'
                     + '<span class="track-vehicle-pulse"></span>'
@@ -291,7 +339,7 @@
                 }
                 const body = marker.getElement()?.querySelector('.track-vehicle-body');
                 if (body) {
-                    body.style.setProperty('--track-heading', Math.round(headingDeg) + 'deg');
+                    body.style.setProperty('--track-heading', displayHeading(headingDeg) + 'deg');
                 }
             }
 
