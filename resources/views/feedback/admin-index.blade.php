@@ -189,15 +189,14 @@
                             $rowBg = $st === 'closed' ? 'bg-gray-50/60' : 'bg-white';
                         @endphp
                         <x-list-row :href="$feedbackShowUrl($t)" class="{{ $rowBorder }} {{ $rowBg }} transition-colors">
-                            <td class="px-3 py-4 align-top" onclick="event.stopPropagation()">
-                                @if(!$t->merged_into_id)
-                                    <input type="checkbox"
-                                           class="feedback-merge-checkbox rounded border-gray-300 text-primary-600"
-                                           value="{{ $t->id }}"
-                                           data-subject="{{ e($t->subject) }}"
-                                           aria-label="เลือกคำขอ #{{ $t->id }}">
-                                @endif
-                            </td>
+                            <x-list-row-select
+                                class="px-3 text-left align-top"
+                                :value="$t->id"
+                                checkbox-class="feedback-merge-checkbox"
+                                :show="!$t->merged_into_id"
+                                :subject="$t->subject"
+                                :aria-label="'เลือกคำขอ #' . $t->id"
+                            />
                             <td class="px-4 py-4 text-sm font-mono text-gray-500 align-top">
                                 #{{ $t->id }}
                                 @if($t->merged_into_id)

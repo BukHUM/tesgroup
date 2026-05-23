@@ -122,10 +122,10 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($qrCodes as $qrCode)
                     <tr class="hover:bg-gray-50">
-                        <td class="px-4 py-4 text-center align-middle">
-                            <input type="checkbox" class="qr-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                                   value="{{ $qrCode['bulk_key'] }}">
-                        </td>
+                        <x-list-row-select
+                            :value="$qrCode['bulk_key']"
+                            checkbox-class="qr-bulk-checkbox"
+                        />
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center mr-3">

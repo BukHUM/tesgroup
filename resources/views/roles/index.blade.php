@@ -47,11 +47,13 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($roles as $role)
                         <x-list-row :href="route('roles.members', $role)">
-                            <td class="px-4 py-4 text-center align-middle">
-                                <input type="checkbox" class="role-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                                       value="{{ $role->id }}" data-inactive="{{ $role->inactive }}"
-                                       @if($role->name === 'Admin') disabled title="ไม่สามารถเลือกบทบาท Admin" @endif>
-                            </td>
+                            <x-list-row-select
+                                :value="$role->id"
+                                checkbox-class="role-bulk-checkbox"
+                                :inactive="$role->inactive"
+                                :disabled="$role->name === 'Admin'"
+                                :title="$role->name === 'Admin' ? 'ไม่สามารถเลือกบทบาท Admin' : null"
+                            />
                             <td class="px-6 py-4 whitespace-nowrap align-top">
                                 <div class="flex flex-col gap-1">
                                     <span class="inline-flex w-fit items-center rounded-md bg-gray-100 px-2 py-0.5 text-xs font-mono font-semibold text-gray-800">

@@ -167,10 +167,11 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($regions as $region)
                     <x-list-row :href="route('parent-zones.show', $region)">
-                        <td class="px-4 py-4 text-center align-middle">
-                            <input type="checkbox" class="region-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                                   value="{{ $region->id }}" data-inactive="{{ $region->inactive }}">
-                        </td>
+                        <x-list-row-select
+                            :value="$region->id"
+                            checkbox-class="region-bulk-checkbox"
+                            :inactive="$region->inactive"
+                        />
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center mr-3 shrink-0">

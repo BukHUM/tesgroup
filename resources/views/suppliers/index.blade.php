@@ -177,10 +177,11 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($suppliers ?? [] as $supplier)
                     <x-list-row :href="route('suppliers.show', $supplier->id)">
-                        <td class="px-4 py-4 text-center align-middle">
-                            <input type="checkbox" class="supplier-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                                   value="{{ $supplier->id }}" data-inactive="{{ $supplier->inactive }}">
-                        </td>
+                        <x-list-row-select
+                            :value="$supplier->id"
+                            checkbox-class="supplier-bulk-checkbox"
+                            :inactive="$supplier->inactive"
+                        />
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">{{ $supplier->sup_code ?? '-' }}</div>
                             <div class="text-sm text-gray-500">ID: {{ $supplier->id }}</div>

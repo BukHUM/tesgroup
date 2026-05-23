@@ -165,10 +165,11 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @foreach($routes as $route)
                     <x-list-row :href="route('parent-zones.show', $route)">
-                        <td class="px-4 py-4 text-center align-middle">
-                            <input type="checkbox" class="route-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                                   value="{{ $route->id }}" data-inactive="{{ $route->inactive }}">
-                        </td>
+                        <x-list-row-select
+                            :value="$route->id"
+                            checkbox-class="route-bulk-checkbox"
+                            :inactive="$route->inactive"
+                        />
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center mr-3 shrink-0">

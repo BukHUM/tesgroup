@@ -203,10 +203,11 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($factories as $factory)
                     <x-list-row :href="route('factories.show', $factory->id)">
-                        <td class="px-4 py-4 text-center align-middle">
-                            <input type="checkbox" class="factory-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                                   value="{{ $factory->id }}" data-inactive="{{ $factory->inactive }}">
-                        </td>
+                        <x-list-row-select
+                            :value="$factory->id"
+                            checkbox-class="factory-bulk-checkbox"
+                            :inactive="$factory->inactive"
+                        />
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center mr-3">

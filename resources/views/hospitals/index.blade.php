@@ -166,10 +166,11 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @forelse($hospitals ?? [] as $hospital)
                     <x-list-row :href="route('hospitals.show', $hospital->id)">
-                        <td class="px-4 py-4 text-center align-middle">
-                            <input type="checkbox" class="hospital-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                                   value="{{ $hospital->id }}" data-inactive="{{ $hospital->inactive }}">
-                        </td>
+                        <x-list-row-select
+                            :value="$hospital->id"
+                            checkbox-class="hospital-bulk-checkbox"
+                            :inactive="$hospital->inactive"
+                        />
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center mr-3">

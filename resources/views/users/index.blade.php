@@ -240,12 +240,12 @@
                     @forelse($users ?? [] as $user)
                     @php $canManage = auth()->user()->canWebManageWebUser($user); @endphp
                     <x-list-row :href="route('users.show', $user)" class="user-row" data-user-id="{{ $user->id }}" data-inactive="{{ $user->inactive }}">
-                        <td class="px-4 py-4 text-center align-middle">
-                            @if($canManage)
-                                <input type="checkbox" class="user-bulk-checkbox rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                                       value="{{ $user->id }}" data-inactive="{{ $user->inactive }}">
-                            @endif
-                        </td>
+                        <x-list-row-select
+                            :value="$user->id"
+                            checkbox-class="user-bulk-checkbox"
+                            :inactive="$user->inactive"
+                            :show="$canManage"
+                        />
                         <td class="px-4 py-4 whitespace-nowrap text-center align-middle">
                             <div class="inline-flex justify-center">
                                 <x-user-avatar :user="$user" :size="40" shape="rounded-lg" />

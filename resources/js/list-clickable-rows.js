@@ -5,7 +5,7 @@ function isListRowInteractiveTarget(target) {
     }
 
     return !!target.closest(
-        'a, button, input, select, textarea, label, [data-no-row-nav], .tes-list-row-actions'
+        'a, button, input, select, textarea, label, [data-no-row-nav], .tes-list-row-actions, .tes-list-row-select'
     );
 }
 
