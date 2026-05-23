@@ -22,7 +22,7 @@
             align-items: center;
             gap: 12px;
             padding: 10px 16px;
-            background: #1e40af;
+            background: #133e5e;
             color: #fff;
             font-size: 15px;
             font-weight: 600;
