@@ -10,102 +10,180 @@
     <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <style>
+        :root {
+            --tes-sky: #42a5f5;
+            --tes-sky-dark: #1e88e5;
+            --tes-sky-soft: #e3f2fd;
+            --tes-green: #7cb342;
+            --tes-green-dark: #558b2f;
+            --tes-green-soft: rgba(124, 179, 66, 0.22);
+            --tes-grey: #808285;
+            --tes-bg: #f4f7f9;
+            --tes-card: #ffffff;
+            --tes-text: #111827;
+            --tes-text-muted: #6b7280;
+            --tes-border: #e5e7eb;
+            --tes-radius: 12px;
+            --tes-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 14px rgba(66, 165, 245, 0.08);
+        }
+
         * { box-sizing: border-box; }
+
         body {
             margin: 0;
             font-family: 'Google Sans', ui-sans-serif, system-ui, sans-serif;
-            background: #f3f4f6;
-            color: #111827;
+            background: var(--tes-bg);
+            color: var(--tes-text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
         }
+
         header {
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 10px 16px;
-            background: #1e40af;
-            color: #fff;
-            font-size: 15px;
-            font-weight: 600;
-            min-height: 52px;
+            gap: 14px;
+            padding: 12px 16px;
+            background: var(--tes-card);
+            border-bottom: 1px solid var(--tes-border);
+            box-shadow: var(--tes-shadow);
+            flex-shrink: 0;
         }
+
         .track-header-logo {
             flex-shrink: 0;
             display: block;
-            height: 32px;
+            height: 36px;
             width: auto;
-            max-width: 120px;
+            max-width: 148px;
             object-fit: contain;
             object-position: left center;
         }
-        .track-header-title {
-            line-height: 1.3;
+
+        .track-header-text {
             min-width: 0;
+            border-left: 1px solid #d1d5db;
+            padding-left: 14px;
         }
-        #map { height: calc(100vh - 168px); min-height: 260px; width: 100%; }
+
+        .track-header-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            line-height: 1.3;
+            color: var(--tes-sky-dark);
+        }
+
+        .track-header-sub {
+            margin: 2px 0 0;
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--tes-grey);
+        }
+
+        .track-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        #map {
+            flex: 1;
+            min-height: 260px;
+            width: 100%;
+            border-bottom: 1px solid var(--tes-border);
+        }
+
         .panel {
-            padding: 10px 16px 14px;
-            background: #fff;
-            border-top: 1px solid #e5e7eb;
+            margin: 0;
+            padding: 14px 16px 16px;
+            background: var(--tes-card);
             font-size: 13px;
             line-height: 1.5;
+            flex-shrink: 0;
         }
-        .status { color: #111827; font-weight: 600; }
-        .status.error { color: #b91c1c; }
-        .eta {
-            margin-top: 6px;
-            padding: 8px 10px;
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            border-radius: 8px;
-            color: #1e3a8a;
+
+        .status {
+            color: var(--tes-text);
             font-weight: 600;
             font-size: 14px;
         }
+
+        .status.error { color: #dc2626; }
+
+        .eta {
+            margin-top: 8px;
+            padding: 10px 12px;
+            background: var(--tes-sky-soft);
+            border: 1px solid #bbdefb;
+            border-radius: var(--tes-radius);
+            color: var(--tes-sky-dark);
+            font-weight: 600;
+            font-size: 14px;
+        }
+
         .eta.muted-box {
-            background: #f9fafb;
-            border-color: #e5e7eb;
-            color: #4b5563;
+            background: var(--tes-bg);
+            border-color: var(--tes-border);
+            color: var(--tes-text-muted);
             font-weight: 500;
             font-size: 13px;
         }
+
         .legend {
             display: flex;
             flex-wrap: wrap;
             gap: 10px 16px;
-            margin-top: 8px;
+            margin-top: 10px;
             font-size: 12px;
-            color: #4b5563;
+            color: var(--tes-text-muted);
         }
+
         .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+
         .legend-icon {
-            width: 18px;
-            height: 18px;
-            border-radius: 6px;
+            width: 20px;
+            height: 20px;
+            border-radius: 8px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
-            box-shadow: 0 1px 3px rgba(0,0,0,.18);
+            background: var(--tes-card);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
         }
+
         .legend-icon.hospital {
-            background: #fff;
-            border: 2px solid #dc2626;
-            color: #dc2626;
+            border: 2px solid var(--tes-sky);
+            color: var(--tes-sky-dark);
         }
+
         .legend-icon.vehicle {
-            background: #fff;
-            border: 2px solid #16a34a;
+            border: 2px solid var(--tes-green);
             padding: 1px;
             overflow: hidden;
         }
-        .legend-icon svg { width: 18px; height: 18px; }
+
+        .legend-icon svg { width: 12px; height: 12px; fill: currentColor; }
+
         .legend-icon .track-truck-img {
             width: 14px;
             height: 14px;
             display: block;
             object-fit: contain;
         }
-        .muted { color: #6b7280; font-size: 12px; margin-top: 4px; }
+
+        .muted {
+            color: var(--tes-grey);
+            font-size: 12px;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid var(--tes-border);
+        }
+
         .leaflet-control-attribution { font-size: 10px !important; }
         .track-marker-label {
             white-space: nowrap;
@@ -142,7 +220,7 @@
             position: absolute;
             inset: 4px;
             border-radius: 50%;
-            background: rgba(34, 197, 94, 0.35);
+            background: var(--tes-green-soft);
             animation: track-pulse-ring 2.2s ease-out infinite;
         }
         .track-vehicle-pulse.delay {
@@ -155,11 +233,11 @@
             height: 52px;
             background: #fff;
             border-radius: 50%;
-            border: 3px solid #16a34a;
+            border: 3px solid var(--tes-green);
             box-shadow:
-                0 0 0 2px rgba(22, 163, 74, 0.2),
-                0 4px 16px rgba(22, 163, 74, 0.35),
-                0 2px 8px rgba(0, 0, 0, 0.18);
+                0 0 0 2px rgba(124, 179, 66, 0.2),
+                0 4px 16px rgba(124, 179, 66, 0.35),
+                0 2px 8px rgba(0, 0, 0, 0.15);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -186,13 +264,13 @@
             z-index: 2;
             width: 42px;
             height: 42px;
-            background: linear-gradient(145deg, #fff 0%, #fef2f2 100%);
+            background: linear-gradient(145deg, #fff 0%, var(--tes-sky-soft) 100%);
             border-radius: 12px;
-            border: 3px solid #dc2626;
+            border: 3px solid var(--tes-sky);
             box-shadow:
-                0 0 0 2px rgba(220, 38, 38, 0.12),
-                0 4px 14px rgba(220, 38, 38, 0.28),
-                0 2px 6px rgba(0, 0, 0, 0.15);
+                0 0 0 2px rgba(66, 165, 245, 0.14),
+                0 4px 14px rgba(66, 165, 245, 0.28),
+                0 2px 6px rgba(0, 0, 0, 0.12);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -201,7 +279,7 @@
         .track-hospital-body svg {
             width: 22px;
             height: 22px;
-            fill: #dc2626;
+            fill: var(--tes-sky-dark);
         }
         @keyframes track-pulse-ring {
             0% { transform: scale(0.75); opacity: 0.65; }
@@ -213,23 +291,27 @@
             50% { transform: translateY(-2px); }
         }
         @keyframes track-hospital-glow {
-            0%, 100% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12), 0 4px 14px rgba(220, 38, 38, 0.28), 0 2px 6px rgba(0, 0, 0, 0.15); }
-            50% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.18), 0 4px 18px rgba(220, 38, 38, 0.36), 0 2px 8px rgba(0, 0, 0, 0.18); }
+            0%, 100% { box-shadow: 0 0 0 2px rgba(66, 165, 245, 0.14), 0 4px 14px rgba(66, 165, 245, 0.28), 0 2px 6px rgba(0, 0, 0, 0.12); }
+            50% { box-shadow: 0 0 0 4px rgba(66, 165, 245, 0.2), 0 4px 18px rgba(66, 165, 245, 0.34), 0 2px 8px rgba(0, 0, 0, 0.14); }
         }
     </style>
 </head>
 <body>
     <header>
         <img
-            src="{{ asset('logo-grayscale-Photoroom.png') }}"
-            alt="TES Group"
+            src="{{ asset('logo-landscape-white-background.jpg') }}"
+            alt="TES Group — Energy for Environment"
             class="track-header-logo"
-            width="120"
-            height="32"
+            width="148"
+            height="36"
             decoding="async"
         >
-        <span class="track-header-title">ติดตามรถเก็บขน TES</span>
+        <div class="track-header-text">
+            <h1 class="track-header-title">ติดตามรถเก็บขน</h1>
+            <p class="track-header-sub">Energy for Environment</p>
+        </div>
     </header>
+    <div class="track-main">
     <div id="map" role="application" aria-label="แผนที่ติดตาม"></div>
     <div class="panel">
         <div id="status-line" class="status">{{ $active ? 'กำลังโหลดตำแหน่ง…' : 'การติดตามสิ้นสุดแล้ว' }}</div>
@@ -249,6 +331,7 @@
             </span>
         </div>
         <div id="detail-line" class="muted"></div>
+    </div>
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -392,9 +475,9 @@
                 }
 
                 routeLayer = L.polyline(data.route.coordinates, {
-                    color: '#4f46e5',
+                    color: '#42a5f5',
                     weight: 5,
-                    opacity: data.route.source === 'osrm' ? 0.42 : 0.28,
+                    opacity: data.route.source === 'osrm' ? 0.5 : 0.32,
                     dashArray: data.route.source === 'osrm' ? null : '10, 14',
                     lineCap: 'round',
                     lineJoin: 'round',
