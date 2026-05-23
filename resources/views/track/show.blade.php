@@ -5,16 +5,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>ติดตามรถเก็บขน — TES</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <style>
         * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: #f3f4f6; color: #111827; }
+        body {
+            margin: 0;
+            font-family: 'Google Sans', ui-sans-serif, system-ui, sans-serif;
+            background: #f3f4f6;
+            color: #111827;
+        }
         header {
-            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
             background: #1e40af;
             color: #fff;
             font-size: 15px;
             font-weight: 600;
+            min-height: 52px;
+        }
+        .track-header-logo {
+            flex-shrink: 0;
+            display: block;
+            height: 32px;
+            width: auto;
+            max-width: 120px;
+            object-fit: contain;
+            object-position: left center;
+        }
+        .track-header-title {
+            line-height: 1.3;
+            min-width: 0;
         }
         #map { height: calc(100vh - 168px); min-height: 260px; width: 100%; }
         .panel {
@@ -194,7 +219,17 @@
     </style>
 </head>
 <body>
-    <header>ติดตามรถเก็บขน TES</header>
+    <header>
+        <img
+            src="{{ asset('logo-grayscale-Photoroom.png') }}"
+            alt="TES Group"
+            class="track-header-logo"
+            width="120"
+            height="32"
+            decoding="async"
+        >
+        <span class="track-header-title">ติดตามรถเก็บขน TES</span>
+    </header>
     <div id="map" role="application" aria-label="แผนที่ติดตาม"></div>
     <div class="panel">
         <div id="status-line" class="status">{{ $active ? 'กำลังโหลดตำแหน่ง…' : 'การติดตามสิ้นสุดแล้ว' }}</div>
