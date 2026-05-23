@@ -72,10 +72,7 @@
             border: 2px solid #fff;
             color: #fff;
         }
-        .legend-icon .track-truck-wheel,
-        .legend-icon .track-truck-wheel-hub {
-            animation: none;
-        }
+        .legend-icon svg { width: 18px; height: 18px; }
         .muted { color: #6b7280; font-size: 12px; margin-top: 4px; }
         .leaflet-control-attribution { font-size: 10px !important; }
         .track-marker-label {
@@ -134,33 +131,20 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            transform: rotate(var(--track-heading, 0deg));
         }
         .track-vehicle-body .track-truck-svg {
-            width: 30px;
-            height: 38px;
+            width: 32px;
+            height: 32px;
             display: block;
             overflow: visible;
-            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
         }
-        .track-truck-body-fill { fill: #fff; }
-        .track-truck-cab-fill { fill: #ecfdf5; }
-        .track-truck-window { fill: #86efac; }
-        .track-truck-bumper { fill: #14532d; }
-        .track-truck-wheel {
-            fill: #1e293b;
-            stroke: #94a3b8;
-            stroke-width: 1.2;
-            transform-box: fill-box;
-            transform-origin: center;
-            animation: track-wheel-spin 0.5s linear infinite;
-        }
-        .track-truck-wheel-hub {
-            fill: #cbd5e1;
-            transform-box: fill-box;
-            transform-origin: center;
-            animation: track-wheel-spin 0.5s linear infinite;
-        }
+        .track-truck-cargo { fill: #fff; }
+        .track-truck-cab { fill: #f8fafc; }
+        .track-truck-glass { fill: #38bdf8; }
+        .track-truck-accent { fill: #f59e0b; }
+        .track-truck-wheel { fill: #334155; }
+        .track-truck-wheel-rim { fill: #94a3b8; }
         .track-hospital-wrap {
             position: relative;
             width: 48px;
@@ -201,10 +185,6 @@
             0%, 100% { transform: translateY(0); }
             50% { transform: translateY(-2px); }
         }
-        @keyframes track-wheel-spin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
-        }
         @keyframes track-hospital-glow {
             0%, 100% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12), 0 4px 14px rgba(220, 38, 38, 0.28), 0 2px 6px rgba(0, 0, 0, 0.15); }
             50% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.18), 0 4px 18px rgba(220, 38, 38, 0.36), 0 2px 8px rgba(0, 0, 0, 0.18); }
@@ -220,12 +200,15 @@
         <div class="legend" id="legend" style="display:none">
             <span class="legend-item">
                 <span class="legend-icon vehicle" aria-hidden="true">
-                    <svg class="track-truck-svg" viewBox="0 0 40 52" aria-hidden="true">
-                        <rect class="track-truck-body-fill" x="6" y="14" width="28" height="22" rx="2"/>
-                        <rect class="track-truck-cab-fill" x="10" y="4" width="20" height="14" rx="2"/>
-                        <rect class="track-truck-window" x="13" y="7" width="14" height="7" rx="1"/>
-                        <circle class="track-truck-wheel" cx="12" cy="40" r="4"/>
-                        <circle class="track-truck-wheel" cx="28" cy="40" r="4"/>
+                    <svg class="track-truck-svg" viewBox="0 0 48 48" aria-hidden="true">
+                        <rect class="track-truck-cargo" x="14" y="20" width="20" height="18" rx="3"/>
+                        <rect class="track-truck-cab" x="16" y="10" width="16" height="12" rx="2"/>
+                        <rect class="track-truck-glass" x="18" y="12" width="12" height="6" rx="1"/>
+                        <rect class="track-truck-accent" x="17" y="24" width="14" height="3" rx="1"/>
+                        <circle class="track-truck-wheel" cx="13" cy="22" r="2.5"/>
+                        <circle class="track-truck-wheel" cx="35" cy="22" r="2.5"/>
+                        <circle class="track-truck-wheel" cx="13" cy="34" r="2.5"/>
+                        <circle class="track-truck-wheel" cx="35" cy="34" r="2.5"/>
                     </svg>
                 </span>
                 รถเก็บขน
@@ -265,36 +248,39 @@
                 attribution: attribution,
             }).addTo(map);
 
-            const TRUCK_SVG = '<svg class="track-truck-svg" viewBox="0 0 40 52" aria-hidden="true">'
-                + '<rect class="track-truck-bumper" x="11" y="2" width="18" height="3" rx="1"/>'
-                + '<rect class="track-truck-cab-fill" x="9" y="5" width="22" height="14" rx="2"/>'
-                + '<rect class="track-truck-window" x="12" y="8" width="16" height="7" rx="1"/>'
-                + '<rect class="track-truck-body-fill" x="5" y="17" width="30" height="19" rx="2"/>'
-                + '<circle class="track-truck-wheel" cx="11" cy="41" r="5"/>'
-                + '<circle class="track-truck-wheel-hub" cx="11" cy="41" r="2"/>'
-                + '<circle class="track-truck-wheel" cx="29" cy="41" r="5"/>'
-                + '<circle class="track-truck-wheel-hub" cx="29" cy="41" r="2"/>'
+            const TRUCK_SVG = '<svg class="track-truck-svg" viewBox="0 0 48 48" aria-hidden="true">'
+                + '<rect class="track-truck-cargo" x="13" y="19" width="22" height="20" rx="3"/>'
+                + '<rect class="track-truck-cab" x="15" y="9" width="18" height="13" rx="2.5"/>'
+                + '<rect class="track-truck-glass" x="17" y="11" width="14" height="7" rx="1.5"/>'
+                + '<rect class="track-truck-accent" x="16" y="24" width="16" height="3.5" rx="1"/>'
+                + '<circle class="track-truck-wheel" cx="11.5" cy="22" r="3"/>'
+                + '<circle class="track-truck-wheel-rim" cx="11.5" cy="22" r="1.2"/>'
+                + '<circle class="track-truck-wheel" cx="36.5" cy="22" r="3"/>'
+                + '<circle class="track-truck-wheel-rim" cx="36.5" cy="22" r="1.2"/>'
+                + '<circle class="track-truck-wheel" cx="11.5" cy="34" r="3"/>'
+                + '<circle class="track-truck-wheel-rim" cx="11.5" cy="34" r="1.2"/>'
+                + '<circle class="track-truck-wheel" cx="36.5" cy="34" r="3"/>'
+                + '<circle class="track-truck-wheel-rim" cx="36.5" cy="34" r="1.2"/>'
                 + '</svg>';
             const HOSPITAL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z"/></svg>';
 
-            function displayHeading(bearingDeg) {
-                if (!Number.isFinite(bearingDeg)) {
-                    return 0;
-                }
-                return Math.round((bearingDeg % 360 + 360) % 360);
-            }
-
-            function vehicleMarkerHtml(headingDeg) {
-                const heading = displayHeading(headingDeg);
+            function vehicleMarkerHtml() {
                 return '<div class="track-vehicle-marker">'
                     + '<div class="track-vehicle-wrap">'
                     + '<span class="track-vehicle-pulse"></span>'
                     + '<span class="track-vehicle-pulse delay"></span>'
-                    + '<div class="track-vehicle-body" style="--track-heading:' + heading + 'deg">' + TRUCK_SVG + '</div>'
+                    + '<div class="track-vehicle-body">' + TRUCK_SVG + '</div>'
                     + '</div>'
                     + '<div class="track-marker-label">รถเก็บขน</div>'
                     + '</div>';
             }
+
+            const vehicleIcon = L.divIcon({
+                className: '',
+                html: vehicleMarkerHtml(),
+                iconSize: [88, 72],
+                iconAnchor: [44, 36],
+            });
 
             function hospitalMarkerHtml(label) {
                 const safeLabel = String(label || 'โรงพยาบาล').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -306,15 +292,6 @@
                     + '</div>';
             }
 
-            function createVehicleIcon(headingDeg) {
-                return L.divIcon({
-                    className: '',
-                    html: vehicleMarkerHtml(headingDeg),
-                    iconSize: [88, 72],
-                    iconAnchor: [44, 36],
-                });
-            }
-
             function createHospitalIcon(label) {
                 return L.divIcon({
                     className: '',
@@ -324,35 +301,15 @@
                 });
             }
 
-            function bearingDeg(from, to) {
-                const lat1 = from[0] * Math.PI / 180;
-                const lat2 = to[0] * Math.PI / 180;
-                const dLng = (to[1] - from[1]) * Math.PI / 180;
-                const y = Math.sin(dLng) * Math.cos(lat2);
-                const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
-                return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-            }
-
-            function setVehicleHeading(marker, headingDeg) {
-                if (!marker || !Number.isFinite(headingDeg)) {
-                    return;
-                }
-                const body = marker.getElement()?.querySelector('.track-vehicle-body');
-                if (body) {
-                    body.style.setProperty('--track-heading', displayHeading(headingDeg) + 'deg');
-                }
-            }
-
-            function updateVehicleMarker(latlng, headingDeg) {
+            function updateVehicleMarker(latlng) {
                 if (!vehicleMarker) {
                     vehicleMarker = L.marker(latlng, {
-                        icon: createVehicleIcon(headingDeg),
+                        icon: vehicleIcon,
                         zIndexOffset: 200,
                     }).addTo(map).bindPopup('ตำแหน่งรถเก็บขนล่าสุด — กำลังเดินทาง');
                     return;
                 }
                 vehicleMarker.setLatLng(latlng);
-                setVehicleHeading(vehicleMarker, headingDeg);
             }
 
             function updateHospitalMarker(latlng, hospitalName) {
@@ -375,8 +332,6 @@
             let routeLayer = null;
             let pollTimer = null;
             let lastRouteKey = '';
-            let lastVehicleLatLng = null;
-            let vehicleHeading = 0;
             let destHospitalName = 'โรงพยาบาล';
 
             function setExpired(message) {
@@ -479,22 +434,11 @@
 
                 if (data.driver_lat != null && data.driver_lng != null) {
                     const latlng = [data.driver_lat, data.driver_lng];
-                    if (lastVehicleLatLng) {
-                        const moved = Math.abs(lastVehicleLatLng[0] - latlng[0]) > 0.00001
-                            || Math.abs(lastVehicleLatLng[1] - latlng[1]) > 0.00001;
-                        if (moved) {
-                            vehicleHeading = bearingDeg(lastVehicleLatLng, latlng);
-                        }
-                    } else if (data.hospital_lat != null && data.hospital_lng != null) {
-                        vehicleHeading = bearingDeg(latlng, [data.hospital_lat, data.hospital_lng]);
-                    }
-                    updateVehicleMarker(latlng, vehicleHeading);
-                    lastVehicleLatLng = latlng.slice();
+                    updateVehicleMarker(latlng);
                     points.push(latlng);
                 } else if (vehicleMarker) {
                     map.removeLayer(vehicleMarker);
                     vehicleMarker = null;
-                    lastVehicleLatLng = null;
                 }
 
                 drawRoute(data);
