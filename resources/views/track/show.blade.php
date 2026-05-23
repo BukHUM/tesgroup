@@ -4,22 +4,32 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>ติดตามรถเก็บขน — TES</title>
+    <title>ติดตามสถานะรถบริการเก็บขน — TES</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <style>
         * { box-sizing: border-box; }
+        html {
+            height: 100%;
+            overflow: hidden;
+        }
         body {
             margin: 0;
             font-family: 'Google Sans', ui-sans-serif, system-ui, sans-serif;
             background: #f3f4f6;
             color: #111827;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
         }
         header {
             display: flex;
             align-items: center;
+            justify-content: space-between;
             gap: 12px;
             padding: 10px 16px;
             background: #133e5e;
@@ -27,6 +37,7 @@
             font-size: 15px;
             font-weight: 600;
             min-height: 52px;
+            flex-shrink: 0;
         }
         .track-header-logo {
             flex-shrink: 0;
@@ -36,18 +47,29 @@
             max-width: 120px;
             object-fit: contain;
             object-position: left center;
+            /* ทำให้โลโก้เทาเข้มเป็นสีเงินอ่อนบนพื้น header น้ำเงินเข้ม */
+            filter: brightness(0) invert(1);
+            opacity: 0.88;
         }
         .track-header-title {
             line-height: 1.3;
             min-width: 0;
+            margin-left: auto;
+            text-align: right;
+            flex: 1 1 auto;
         }
-        #map { height: calc(100vh - 168px); min-height: 260px; width: 100%; }
+        #map {
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
+        }
         .panel {
-            padding: 10px 16px 14px;
+            flex-shrink: 0;
+            padding: 10px 16px 12px;
             background: #fff;
             border-top: 1px solid #e5e7eb;
             font-size: 13px;
-            line-height: 1.5;
+            line-height: 1.45;
         }
         .status { color: #111827; font-weight: 600; }
         .status.error { color: #b91c1c; }
@@ -216,6 +238,40 @@
             0%, 100% { box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12), 0 4px 14px rgba(220, 38, 38, 0.28), 0 2px 6px rgba(0, 0, 0, 0.15); }
             50% { box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.18), 0 4px 18px rgba(220, 38, 38, 0.36), 0 2px 8px rgba(0, 0, 0, 0.18); }
         }
+        @media (max-width: 640px) {
+            header {
+                padding: 8px 12px;
+                min-height: 48px;
+                font-size: 13px;
+            }
+            .track-header-logo {
+                height: 28px;
+                max-width: 96px;
+            }
+            .track-header-title {
+                font-size: 13px;
+                max-width: 62%;
+            }
+            .panel {
+                padding: 8px 12px 10px;
+                font-size: 12px;
+                line-height: 1.4;
+            }
+            .eta {
+                margin-top: 4px;
+                padding: 6px 8px;
+                font-size: 12px;
+            }
+            .legend {
+                margin-top: 6px;
+                gap: 6px 12px;
+                font-size: 11px;
+            }
+            .muted {
+                font-size: 11px;
+                margin-top: 2px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -228,7 +284,7 @@
             height="32"
             decoding="async"
         >
-        <span class="track-header-title">ติดตามรถเก็บขน TES</span>
+        <span class="track-header-title">ติดตามสถานะรถบริการเก็บขน</span>
     </header>
     <div id="map" role="application" aria-label="แผนที่ติดตาม"></div>
     <div class="panel">
@@ -268,6 +324,8 @@
             const legendEl = document.getElementById('legend');
 
             const map = L.map('map', { zoomControl: true }).setView([13.7563, 100.5018], 10);
+            setTimeout(function () { map.invalidateSize(); }, 0);
+            window.addEventListener('resize', function () { map.invalidateSize(); });
             const attribution = tilesDemoMode
                 ? (tileAttribution + ' · <span style="color:#b45309">Demo tiles</span> — รัน <code>php artisan track:generate-tiles --docker</code> สำหรับแผนที่จริง')
                 : tileAttribution;
