@@ -123,3 +123,7 @@
 
 @include('transactions.partials.create-scripts')
 @include('partials.bind-time-inputs-script')
+@include('partials.validation-swal', [
+    'validationSwalTitle' => 'ไม่สามารถบันทึกการแก้ไขรายการเก็บขนได้',
+    'validationSwalHint' => 'ตรวจสอบรายการด้านบนแล้วแก้ไขตามที่แจ้ง',
+])

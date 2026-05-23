@@ -1,5 +1,7 @@
 # สร้างแผนที่ Tile บน Server เอง (TES — หน้า `/track`)
 
+> **Production แยกเครื่อง (TileServer GL + OSRM บน Docker/aaPanel):** ดู [`TRACK_MAP_SERVICES_INSTALL.md`](./TRACK_MAP_SERVICES_INSTALL.md)
+
 เอกสารนี้สรุปขั้นตอนจาก **ศูนย์** ถึงเปิดใช้ `TRACK_USE_LOCAL_TILES=true`  
 โค้ด Laravel **พร้อมแล้ว** — สิ่งที่ยังต้องทำคือ **สร้างไฟล์ PNG** แล้ววางใน `public/tiles/`
 

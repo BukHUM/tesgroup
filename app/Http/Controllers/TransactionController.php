@@ -61,18 +61,10 @@ class TransactionController extends Controller
 
         $indexStats = $unified->indexStats($request, $startDate, $endDate);
 
-        $dtlTable = TransactionTables::allTransactionDtl();
-        $weightSub = DB::table($dtlTable)
-            ->selectRaw('transaction_id, SUM(tank_waste_weight) as dw_sum')
-            ->where('inactive', 0)
-            ->whereNull('delete_at')
-            ->groupBy('transaction_id');
-
         $query = $unified->baseTableAlias('t')
-            ->leftJoinSub($weightSub, 'dw', 'dw.transaction_id', '=', 't.id')
             ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
             ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
-            ->selectRaw('t.*, h.hospital_name, f.full_name as factory_name, dw.dw_sum as details_sum_weight');
+            ->selectRaw('t.*, h.hospital_name, f.full_name as factory_name');
 
         $unified->applyIndexFilters($query, $request, $startDate, $endDate, 't');
 
@@ -82,12 +74,30 @@ class TransactionController extends Controller
         $wasteTypesById = WasteType::whereIn('id', $wasteTypeIds)->get()->keyBy('id');
         $liveIdSet = Transaction::whereIn('id', $transactions->pluck('id'))->pluck('id')->flip();
 
+        $userIds = $transactions->flatMap(function ($row) {
+            return array_filter([
+                $row->driver_id,
+                $row->worker_id1,
+                $row->worker_id2,
+                $row->worker_id3,
+                $row->worker_id4,
+                $row->worker_id5,
+            ]);
+        })->unique()->values();
+        $usersById = User::whereIn('id', $userIds)->get(['id', 'full_name', 'uname'])->keyBy('id');
+
         foreach ($transactions as $row) {
             $row->hospital = (object) ['hospital_name' => $row->hospital_name ?? null];
             $row->factory = (object) ['full_name' => $row->factory_name ?? null];
             $row->wasteType = $wasteTypesById[$row->waste_type_id] ?? null;
-            $sum = (float) ($row->details_sum_weight ?? 0);
-            $row->details = collect([(object) ['inactive' => 0, 'tank_waste_weight' => $sum]]);
+            $row->driver = $row->driver_id ? ($usersById[$row->driver_id] ?? null) : null;
+            $row->collection_workers = collect([
+                $row->worker_id1,
+                $row->worker_id2,
+                $row->worker_id3,
+                $row->worker_id4,
+                $row->worker_id5,
+            ])->filter()->map(fn ($id) => $usersById[$id] ?? null)->filter()->values();
             $row->is_archived = ! $liveIdSet->has($row->id);
         }
 

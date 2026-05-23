@@ -99,3 +99,7 @@
 @include('transactions.partials.create-scripts')
 @include('transactions.partials.recurrence-flexible-schedule-script')
 @include('partials.bind-time-inputs-script')
+@include('partials.validation-swal', [
+    'validationSwalTitle' => 'ไม่สามารถบันทึกรายการเก็บขนได้',
+    'validationSwalHint' => 'ตรวจสอบรายการด้านบนแล้วแก้ไขตามที่แจ้ง — หรือกรอกข้อมูลให้ครบก่อนกดบันทึกอีกครั้ง',
+])

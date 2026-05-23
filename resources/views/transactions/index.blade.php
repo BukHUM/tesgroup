@@ -389,7 +389,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">รหัสรายการ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงพยาบาล</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ประเภทขยะ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">น้ำหนัก</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">เจ้าหน้าที่เก็บขน</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">วันที่</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
@@ -424,26 +424,28 @@
                                 <div class="text-sm text-gray-900">{{ $transaction->wasteType->waste_name ?? 'ไม่ระบุประเภทขยะ' }}</div>
                             </div>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
+                        <td class="px-6 py-4">
                             @php
-                                // ดึงน้ำหนักจาก details ถ้ามี ไม่งั้นใช้ค่าเริ่มต้น
-                                $totalWeight = $transaction->details->where('inactive', 0)->sum('tank_waste_weight');
-                                if ($totalWeight == 0) {
-                                    // ถ้าไม่มี details ให้แสดง "ยังไม่ระบุ"
-                                    $totalWeight = null;
-                                }
-                                
-                                // ดึงจำนวนรายการ
-                                $qty = $transaction->qty ?? 0;
+                                $driverName = $transaction->driver
+                                    ? ($transaction->driver->full_name ?: $transaction->driver->uname)
+                                    : null;
+                                $workerNames = ($transaction->collection_workers ?? collect())
+                                    ->map(fn ($w) => $w->full_name ?: $w->uname)
+                                    ->filter()
+                                    ->values();
                             @endphp
                             <div class="text-sm text-gray-900">
-                                @if($totalWeight !== null)
-                                    {{ number_format($totalWeight, 2) }} กก.
+                                <span class="text-gray-500">พนักงานขับรถ:</span>
+                                {{ $driverName ?? 'ไม่ระบุ' }}
+                            </div>
+                            <div class="text-sm text-gray-500">
+                                <span class="text-gray-400">เก็บขน:</span>
+                                @if($workerNames->isNotEmpty())
+                                    {{ $workerNames->join(', ') }}
                                 @else
-                                    <span class="text-gray-400">ยังไม่ระบุ</span>
+                                    <span class="text-gray-400">ไม่ระบุ</span>
                                 @endif
                             </div>
-                            <div class="text-sm text-gray-500">{{ $qty }} รายการ</div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm text-gray-900">{{ \Carbon\Carbon::parse($transaction->doc_date)->format('d/m/Y') }}</div>

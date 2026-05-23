@@ -254,6 +254,72 @@ document.addEventListener('DOMContentLoaded', function() {
         return null;
     }
 
+    function firstSlotFromSchedule(schedule) {
+        if (!schedule || !schedule.days) return null;
+        for (let d = 1; d <= 7; d++) {
+            const day = schedule.days[String(d)];
+            if (!day || !day.enabled || !Array.isArray(day.slots)) continue;
+            for (let i = 0; i < day.slots.length; i++) {
+                const slot = day.slots[i];
+                if (slot && slot.from) {
+                    return { time_in: slot.from, time_out: slot.to || '' };
+                }
+            }
+        }
+        return null;
+    }
+
+    function syncTimeInRequired() {
+        const ti = document.getElementById('time_in');
+        if (!ti) return;
+        const workflowOn = hospitalWorkflowBlock && !hospitalWorkflowBlock.classList.contains('hidden');
+        const manualBlockOn = txRoundTimesBlock && !txRoundTimesBlock.classList.contains('hidden');
+        ti.required = workflowOn && manualBlockOn;
+    }
+
+    function ensureTimeInForSubmit() {
+        const ti = document.getElementById('time_in');
+        const to = document.getElementById('time_out');
+        if (!ti) return true;
+        if (ti.value.trim()) return true;
+
+        const item = window.__lastPickedHospital;
+        if (item) {
+            applyHospitalRoundTimes(item);
+            if (ti.value.trim()) return true;
+        }
+
+        if (repeatEnabled && repeatEnabled.checked && repeatFrequencySelect && repeatFrequencySelect.value === 'flexible') {
+            const hidden = document.getElementById('repeat_schedule_json');
+            const docHidden = document.getElementById('doc_date');
+            const start = docHidden ? docHidden.value : '';
+            const until = repeatUntilInput && repeatUntilInput.value ? repeatUntilInput.value : start;
+            if (hidden && start) {
+                const occ = countFlexibleOccurrences(start, until || start, hidden.value);
+                if (occ.length > 0) {
+                    const a = timeForHtmlInput(occ[0].time_in);
+                    const b = timeForHtmlInput(occ[0].time_out);
+                    if (a) ti.value = a;
+                    if (to && b) to.value = b;
+                    if (ti.value.trim()) return true;
+                }
+            }
+        }
+
+        if (item && hospitalHasCollectionSchedule(item) && item.collection_schedule) {
+            const slot = firstSlotFromSchedule(item.collection_schedule);
+            if (slot) {
+                const a = timeForHtmlInput(slot.time_in);
+                const b = timeForHtmlInput(slot.time_out);
+                if (a) ti.value = a;
+                if (to && b) to.value = b;
+                if (ti.value.trim()) return true;
+            }
+        }
+
+        return !!ti.value.trim();
+    }
+
     function syncHospitalRoundTimesVisibility(item) {
         const hasSchedule = !!(item && hospitalHasCollectionSchedule(item));
         window.__hospitalScheduleLoaded = hasSchedule;
@@ -263,6 +329,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (hospitalTimesSourceHint) {
             hospitalTimesSourceHint.classList.add('hidden');
         }
+        syncTimeInRequired();
     }
 
     function applyHospitalRoundTimes(item) {
@@ -355,6 +422,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (hospitalWorkflowBlock) {
             hospitalWorkflowBlock.classList.toggle('hidden', !enabled);
         }
+        syncTimeInRequired();
     }
 
     function syncRepeatUntilCap(item) {
@@ -433,6 +501,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (txRoundTimesBlock && !window.__hospitalScheduleLoaded) {
             txRoundTimesBlock.classList.toggle('opacity-60', repeatOn && isFlexible);
         }
+        syncTimeInRequired();
     }
 
     function countRecurrencePreview() {
@@ -677,17 +746,232 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
     syncRecurrenceFrequencyUi();
+    syncTimeInRequired();
+
+    function txFormEscapeHtml(text) {
+        return String(text == null ? '' : text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function showTxFormValidationSwal(issues) {
+        if (!issues || issues.length === 0) {
+            return;
+        }
+        if (typeof Swal === 'undefined') {
+            window.alert(issues.map(function (issue) {
+                return issue.label + ': ' + issue.message;
+            }).join('\n'));
+            return;
+        }
+        let html = '<ul class="mt-1 list-none space-y-2 pl-0 text-left text-sm">';
+        issues.forEach(function (issue) {
+            html += '<li class="flex gap-2 rounded-md border border-amber-100 bg-amber-50/90 px-3 py-2.5">' +
+                '<i class="fas fa-exclamation-circle mt-0.5 shrink-0 text-amber-600"></i>' +
+                '<span class="min-w-0"><strong class="text-gray-900">' + txFormEscapeHtml(issue.label) + '</strong>' +
+                '<br><span class="text-gray-600">' + txFormEscapeHtml(issue.message) + '</span></span></li>';
+        });
+        html += '</ul>';
+        html += '<p class="mt-3 text-left text-xs text-gray-500">ระบบจะเลื่อนไปยังช่องแรกที่ต้องแก้ไขให้อัตโนมัติ</p>';
+        Swal.fire({
+            icon: 'warning',
+            title: issues.length === 1 ? 'กรุณาแก้ไขข้อมูล' : 'ข้อมูลยังไม่ครบ (' + issues.length + ' จุด)',
+            html: html,
+            confirmButtonText: 'ตกลง',
+            focusConfirm: true,
+        });
+    }
+
+    function txRevealFieldContext(focusFieldId) {
+        if (focusFieldId === 'time_in' || focusFieldId === 'time_out') {
+            setHospitalWorkflowEnabled(true);
+            if (txRoundTimesBlock) {
+                txRoundTimesBlock.classList.remove('hidden');
+            }
+            syncTimeInRequired();
+        }
+        if (focusFieldId === 'hospital_search' || focusFieldId === 'factory_search' ||
+            focusFieldId === 'repeat_until_display' || focusFieldId === 'recurrence_flexible_panel') {
+            setHospitalWorkflowEnabled(true);
+        }
+        if (focusFieldId === 'repeat_until_display' || focusFieldId === 'recurrence_flexible_panel') {
+            if (repeatEnabled) {
+                repeatEnabled.checked = true;
+            }
+            if (recurrenceFields) {
+                recurrenceFields.classList.remove('hidden');
+            }
+            syncRecurrenceFrequencyUi();
+        }
+        if (focusFieldId === 'qty') {
+            if (qtyFieldWrap) {
+                qtyFieldWrap.classList.remove('hidden');
+            }
+        }
+    }
+
+    function txFocusValidationField(focusFieldId) {
+        if (!focusFieldId) {
+            return;
+        }
+        txRevealFieldContext(focusFieldId);
+        const el = document.getElementById(focusFieldId);
+        if (!el) {
+            return;
+        }
+        el.classList.add('border-red-500');
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (typeof el.focus === 'function') {
+            el.focus({ preventScroll: true });
+        }
+    }
+
+    function validateTxFormBeforeSubmit() {
+        const issues = [];
+        let focusFieldId = null;
+
+        function addIssue(label, message, fieldId) {
+            issues.push({ label: label, message: message });
+            if (!focusFieldId && fieldId) {
+                focusFieldId = fieldId;
+            }
+            const el = document.getElementById(fieldId);
+            if (el) {
+                el.classList.add('border-red-500');
+            }
+        }
+
+        if (typeof window.txRecurrenceScheduleSync === 'function') {
+            window.txRecurrenceScheduleSync();
+        }
+        syncTimeInRequired();
+        ensureTimeInForSubmit();
+
+        const docDateEl = document.getElementById('doc_date');
+        if (!docDateEl || !String(docDateEl.value || '').trim()) {
+            addIssue('วันที่เข้าเก็บขน', 'กรุณาเลือกวันที่เข้าเก็บขน', 'doc_date_display');
+        }
+
+        const wasteTypeEl = document.getElementById('waste_type_id');
+        if (!wasteTypeEl || !String(wasteTypeEl.value || '').trim()) {
+            addIssue('ประเภทขยะ', 'กรุณาเลือกประเภทขยะ', 'waste_type_id');
+        }
+
+        if (!routeHidden || !String(routeHidden.value || '').trim()) {
+            addIssue('สายงาน', 'กรุณาเลือกสายงานก่อน — จึงจะเลือกโรงพยาบาลและบุคลากรในสายได้', 'route_search');
+        }
+
+        const hospitalIdEl = document.getElementById('hospital_id');
+        if (!hospitalIdEl || !String(hospitalIdEl.value || '').trim()) {
+            addIssue('โรงพยาบาล', 'กรุณาเลือกโรงพยาบาลในสายงานที่เลือก', 'hospital_search');
+        }
+
+        if (!factoryHidden || !String(factoryHidden.value || '').trim()) {
+            addIssue('โรงกำจัดมูลฝอย', 'กรุณาเลือกโรงกำจัดในภูมิภาคเดียวกับสายงาน', 'factory_search');
+        }
+
+        const ti = document.getElementById('time_in');
+        const to = document.getElementById('time_out');
+        if (!ti || !String(ti.value || '').trim()) {
+            addIssue(
+                'เวลาเข้าเก็บขน',
+                'กรุณาระบุเวลาเข้าเก็บขน (รูปแบบ 24 ชม. เช่น 09:00) — หรือเลือกโรงพยาบาลที่มีตารางเวลา',
+                'time_in'
+            );
+        } else if (typeof window.tesNormalizeTimeInput === 'function') {
+            const normalizedIn = window.tesNormalizeTimeInput(String(ti.value).trim());
+            if (normalizedIn === null) {
+                addIssue('เวลาเข้าเก็บขน', 'รูปแบบเวลาไม่ถูกต้อง — ใช้ HH:MM เช่น 09:00 หรือ 17:30', 'time_in');
+            } else {
+                ti.value = normalizedIn;
+            }
+        }
+
+        if (to && String(to.value || '').trim() && typeof window.tesNormalizeTimeInput === 'function') {
+            const normalizedOut = window.tesNormalizeTimeInput(String(to.value).trim());
+            if (normalizedOut === null) {
+                addIssue('เวลาออก', 'รูปแบบเวลาไม่ถูกต้อง — ใช้ HH:MM เช่น 17:00 หรือ 18:30', 'time_out');
+            } else {
+                to.value = normalizedOut;
+            }
+        }
+
+        if (repeatEnabled && repeatEnabled.checked) {
+            const untilVal = repeatUntilInput ? String(repeatUntilInput.value || '').trim() : '';
+            if (!untilVal) {
+                addIssue('ทำซ้ำถึงวันที่', 'เปิดใช้รายการซ้ำแล้ว — กรุณาระบุวันสิ้นสุดที่ต้องการสร้างรายการ', 'repeat_until_display');
+            }
+            const freq = repeatFrequencySelect ? repeatFrequencySelect.value : '';
+            if (freq === 'flexible') {
+                const hidden = document.getElementById('repeat_schedule_json');
+                let scheduleData = null;
+                try {
+                    scheduleData = JSON.parse(hidden && hidden.value ? hidden.value : '{}');
+                } catch (err) {
+                    scheduleData = null;
+                }
+                const hasSlots = typeof window.txRecurrenceScheduleHasSlots === 'function'
+                    ? window.txRecurrenceScheduleHasSlots(scheduleData)
+                    : false;
+                if (!hasSlots) {
+                    addIssue(
+                        'ตารางวัน–เวลาเข้าเก็บ',
+                        'เลือกความถี่ «แบบยืดหยุ่น» — กรุณาเลือกอย่างน้อยหนึ่งวันและระบุช่วงเวลาเข้าเก็บขน',
+                        'recurrence_flexible_panel'
+                    );
+                }
+            }
+        }
+
+        if (!driverHidden || !String(driverHidden.value || '').trim()) {
+            addIssue('คนขับรถ', 'กรุณาเลือกคนขับรถในสายงาน', 'driver_search');
+        }
+
+        if (!tankcarSelect || !String(tankcarSelect.value || '').trim()) {
+            addIssue('สถานะการขนย้ายถัง', 'กรุณาเลือกสถานะการขนย้ายถัง (ห้ามขนย้าย / ต้องนำขึ้นรถ / บางถัง)', 'tankcar');
+        }
+
+        if (tankcarSelect && tankcarSelect.value === 'N' && qtyInput) {
+            const qtyVal = String(qtyInput.value ?? '').trim();
+            if (qtyVal === '' || Number.isNaN(parseInt(qtyVal, 10)) || parseInt(qtyVal, 10) < 0) {
+                addIssue('จำนวนถัง', 'เลือกสถานะ «ห้ามขนย้ายถัง» — กรุณาระบุจำนวนถัง', 'qty');
+            }
+        }
+
+        return {
+            ok: issues.length === 0,
+            issues: issues,
+            focusFieldId: focusFieldId,
+        };
+    }
 
     const txForm = document.querySelector('form[action*="transactions"]');
     if (txForm) {
-        txForm.addEventListener('submit', function() {
-            if (typeof window.txRecurrenceScheduleSync === 'function') {
-                window.txRecurrenceScheduleSync();
+        txForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (txForm.dataset.txSubmitting === '1') {
+                return;
             }
-            if (window.__lastPickedHospital && window.__hospitalScheduleLoaded) {
-                applyHospitalRoundTimes(window.__lastPickedHospital);
+
+            txForm.querySelectorAll('input, select, textarea').forEach(function(field) {
+                field.classList.remove('border-red-500');
+            });
+
+            syncTimeInRequired();
+            const result = validateTxFormBeforeSubmit();
+            if (!result.ok) {
+                showTxFormValidationSwal(result.issues);
+                txFocusValidationField(result.focusFieldId);
+                return;
             }
-        });
+
+            syncTimeInRequired();
+            txForm.dataset.txSubmitting = '1';
+            HTMLFormElement.prototype.submit.call(txForm);
+        }, true);
     }
     if (docDateHidden) docDateHidden.addEventListener('change', countRecurrencePreview);
 
