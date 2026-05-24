@@ -133,6 +133,7 @@ class FeedbackController extends Controller
 
         $canReply = $request->user()->can('reply', $ticket);
         $isAdmin = $request->user()->canManageFeedbackTickets();
+        $canDeleteTickets = $request->user()->canDeleteFeedbackTickets();
         $assignableUsers = $isAdmin ? $this->staffService->assignableUsers() : collect();
         $mergedTickets = $isAdmin
             ? $ticket->mergedTickets()->with('user')->get()
@@ -145,6 +146,7 @@ class FeedbackController extends Controller
             'ticket',
             'canReply',
             'isAdmin',
+            'canDeleteTickets',
             'assignableUsers',
             'mergedTickets',
             'mergeCandidates'
@@ -381,6 +383,123 @@ class FeedbackController extends Controller
         return back()->with('success', 'ลบไฟล์แนบแล้ว');
     }
 
+    public function close(Request $request, FeedbackTicket $ticket): RedirectResponse
+    {
+        $this->authorize('close', $ticket);
+
+        $user = $request->user();
+        $statusFrom = $ticket->status;
+
+        DB::transaction(function () use ($ticket, $user, $statusFrom) {
+            $ticket->update([
+                'status' => FeedbackTicket::STATUS_CLOSED,
+                'updated_by' => $user->id,
+            ]);
+            $this->activityService->logStatusChange(
+                $ticket,
+                $user,
+                $statusFrom,
+                FeedbackTicket::STATUS_CLOSED
+            );
+        });
+
+        $this->notificationService->statusChanged(
+            $ticket->fresh(),
+            $user,
+            $statusFrom,
+            FeedbackTicket::STATUS_CLOSED
+        );
+
+        return $this->redirectBackOrTo(
+            $request,
+            ['feedback.admin.index', 'feedback.show'],
+            $this->relativeRoute('feedback.admin.index', $this->feedbackAdminIndexQuery($request)),
+            'ปิดเคส #'.$ticket->id.' แล้ว — ข้อมูลยังอยู่ในระบบ'
+        );
+    }
+
+    public function destroyBulk(Request $request): RedirectResponse
+    {
+        if (! $request->user()->canDeleteFeedbackTickets()) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'ticket_ids' => 'required|array|min:1',
+            'ticket_ids.*' => 'integer|distinct|exists:tb_feedback_tickets,id',
+        ], [
+            'ticket_ids.required' => 'กรุณาเลือกคำขอที่จะลบ',
+            'ticket_ids.min' => 'กรุณาเลือกคำขอที่จะลบอย่างน้อย 1 รายการ',
+        ]);
+
+        $tickets = FeedbackTicket::query()
+            ->whereIn('id', $validated['ticket_ids'])
+            ->withCount('mergedTickets')
+            ->get();
+
+        $deletedIds = [];
+        $blockedIds = [];
+
+        DB::transaction(function () use ($tickets, $request, &$deletedIds, &$blockedIds) {
+            foreach ($tickets as $ticket) {
+                if (! $request->user()->can('delete', $ticket)) {
+                    continue;
+                }
+
+                if ($ticket->merged_tickets_count > 0) {
+                    $blockedIds[] = $ticket->id;
+
+                    continue;
+                }
+
+                $ticket->delete();
+                $deletedIds[] = $ticket->id;
+            }
+        });
+
+        if ($deletedIds === [] && $blockedIds !== []) {
+            return $this->redirectToFeedbackAdminList(
+                $request,
+                'error',
+                'ไม่สามารถลบได้ — เคส #'.implode(', #', $blockedIds).' มีเคสที่ถูกรวมเข้ามา กรุณาลบเคสย่อยก่อน'
+            );
+        }
+
+        if ($deletedIds === []) {
+            return $this->redirectToFeedbackAdminList($request, 'error', 'ไม่มีรายการที่ลบได้');
+        }
+
+        $message = 'ลบคำขอ #'.implode(', #', $deletedIds).' แล้ว ('.count($deletedIds).' รายการ)';
+        if ($blockedIds !== []) {
+            $message .= ' — ข้าม #'.implode(', #', $blockedIds).' (มีเคสที่ถูกรวมเข้ามา)';
+        }
+
+        return $this->redirectToFeedbackAdminList($request, 'success', $message);
+    }
+
+    public function destroy(Request $request, FeedbackTicket $ticket): RedirectResponse
+    {
+        $this->authorize('delete', $ticket);
+
+        if ($ticket->mergedTickets()->exists()) {
+            return $this->redirectToFeedbackAdminList(
+                $request,
+                'error',
+                'ไม่สามารถลบได้ — มีเคสที่ถูกรวมเข้ามา กรุณาแยกหรือลบเคสย่อยก่อน'
+            );
+        }
+
+        $ticketId = $ticket->id;
+
+        DB::transaction(fn () => $ticket->delete());
+
+        return $this->redirectToFeedbackAdminList(
+            $request,
+            'success',
+            'ลบคำขอ #'.$ticketId.' แล้ว'
+        );
+    }
+
     public function adminIndex(Request $request)
     {
         $this->authorize('viewAny', FeedbackTicket::class);
@@ -403,7 +522,9 @@ class FeedbackController extends Controller
             ->groupBy('status')
             ->pluck('total', 'status');
 
-        return view('feedback.admin-index', compact('tickets', 'statusCounts'));
+        $canDeleteTickets = $request->user()->canDeleteFeedbackTickets();
+
+        return view('feedback.admin-index', compact('tickets', 'statusCounts', 'canDeleteTickets'));
     }
 
     public function merge(Request $request): RedirectResponse
@@ -466,10 +587,47 @@ class FeedbackController extends Controller
      */
     private function feedbackAdminIndexQuery(Request $request): array
     {
-        return array_filter([
+        $fromRequest = array_filter([
             'status' => $request->input('status'),
             'show_merged' => $request->boolean('show_merged') ? '1' : null,
+            'page' => $request->input('page'),
         ], static fn ($v) => $v !== null && $v !== '');
+
+        if ($fromRequest !== []) {
+            return $fromRequest;
+        }
+
+        $returnTo = $request->input('return_to');
+        if (! is_string($returnTo) || $returnTo === '') {
+            return [];
+        }
+
+        $queryString = parse_url($returnTo, PHP_URL_QUERY);
+        if (! is_string($queryString) || $queryString === '') {
+            return [];
+        }
+
+        parse_str($queryString, $params);
+
+        return array_filter([
+            'status' => $params['status'] ?? null,
+            'show_merged' => ! empty($params['show_merged']) ? '1' : null,
+            'page' => $params['page'] ?? null,
+        ], static fn ($v) => $v !== null && $v !== '');
+    }
+
+    private function redirectToFeedbackAdminList(
+        Request $request,
+        string $flashKey,
+        string $message
+    ): RedirectResponse {
+        return $this->redirectBackOrTo(
+            $request,
+            ['feedback.admin.index', 'feedback.show', 'feedback.mine'],
+            $this->relativeRoute('feedback.admin.index', $this->feedbackAdminIndexQuery($request)),
+            $message,
+            $flashKey
+        );
     }
 
     public function adminEdit(Request $request, FeedbackTicket $ticket)

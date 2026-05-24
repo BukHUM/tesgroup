@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\FeedbackTicket;
 use App\Services\ApplicationLogAlertReader;
 use App\Services\FeedbackNotificationService;
 use App\Services\FeedbackTicketActivityService;
@@ -43,5 +44,15 @@ class LogAutoFeedbackTicketServiceTest extends TestCase
         ];
 
         $this->assertSame($service->fingerprint($alert), $service->fingerprint($alert));
+    }
+
+    public function test_auto_from_log_ticket_uses_system_reporter_label(): void
+    {
+        $ticket = new FeedbackTicket([
+            'admin_note' => FeedbackTicket::ADMIN_NOTE_AUTO_LOG,
+        ]);
+
+        $this->assertTrue($ticket->isAutoFromLog());
+        $this->assertSame('ระบบ (อัตโนมัติจาก log)', $ticket->reporterLabel());
     }
 }

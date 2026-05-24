@@ -17,7 +17,7 @@
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
         <p class="text-sm text-gray-500">คำขอ #{{ $ticket->id }}</p>
         <h2 class="text-lg font-semibold text-gray-900 mt-1">{{ $ticket->subject }}</h2>
-        <p class="text-sm text-gray-600 mt-2">ผู้แจ้ง: {{ $ticket->user?->name ?? $ticket->user?->uname }}</p>
+        <p class="text-sm text-gray-600 mt-2">ผู้แจ้ง: {{ $ticket->reporterLabel() }}</p>
         <a href="{{ route('feedback.show', $ticket) }}" class="text-sm text-blue-600 hover:underline mt-2 inline-block">เปิดมุมมองผู้ใช้</a>
     </div>
 
@@ -98,9 +98,17 @@
                 @endforeach
             </div>
 
-            <div class="flex justify-end gap-3 pt-4 border-t border-gray-200">
-                <a href="{{ route('feedback.admin.index') }}" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">ยกเลิก</a>
-                <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">บันทึก</button>
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-gray-200">
+                @include('feedback.partials.delete-ticket-form', [
+                    'ticket' => $ticket,
+                    'showIcon' => true,
+                    'label' => 'ลบคำขอทั้งเคส',
+                    'buttonClass' => 'text-sm text-red-600 hover:text-red-800',
+                ])
+                <div class="flex gap-3 ml-auto">
+                    <a href="{{ route('feedback.admin.index') }}" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">ยกเลิก</a>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">บันทึก</button>
+                </div>
             </div>
         </form>
     </div>

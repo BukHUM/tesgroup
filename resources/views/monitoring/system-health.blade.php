@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'System Health Monitoring - TES Group')
+@section('title', 'ตรวจสอบระบบ - TES Group')
 
 @section('content')
 <div class="p-6">
@@ -10,11 +10,11 @@
             <div>
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">
                     <i class="fas fa-heartbeat text-error-600 mr-2"></i>
-                    System Health Monitoring
+                    ตรวจสอบระบบ
                 </h2>
-                <p class="text-gray-600">ระบบตรวจสอบและติดตามประสิทธิภาพของระบบ TES Group</p>
+                <p class="text-gray-600">ติดตามประสิทธิภาพและทรัพยากรของระบบ</p>
             </div>
-            <div class="flex items-center space-x-3">
+            <div class="flex flex-wrap items-center gap-3">
                 <span class="px-3 py-1 text-sm font-medium rounded-full bg-green-100 text-green-800" id="last-update">
                     <i class="fas fa-clock mr-1"></i>
                     Last Update: {{ $healthData['timestamp'] ?? 'N/A' }}
@@ -412,88 +412,7 @@
         </div>
     </div>
 
-    <!-- Recent Errors -->
-    @if(isset($recentErrors) && !empty($recentErrors))
-    <div class="mb-8">
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">
-                    <i class="fas fa-exclamation-triangle text-error-600 mr-2"></i>
-                    Recent Errors
-                </h3>
-            </div>
-            <div class="p-6">
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Timestamp</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Level</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Message</th>
-                            </tr>
-                        </thead>
-                        <tbody class="bg-white divide-y divide-gray-200">
-                            @foreach($recentErrors as $error)
-                            <tr class="hover:bg-gray-50">
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $error['timestamp'] }}</td>
-                                <td class="px-6 py-4 whitespace-nowrap">
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $error['level'] === 'CRITICAL' ? 'bg-red-100 text-red-800' : ($error['level'] === 'ERROR' ? 'bg-orange-100 text-orange-800' : 'bg-gray-100 text-gray-800') }}">
-                                        {{ $error['level'] }}
-                                    </span>
-                                </td>
-                                <td class="px-6 py-4 text-sm text-gray-900 max-w-3xl min-w-0 break-words" title="{{ $error['message'] }}">
-                                    {{ $error['message'] }}
-                                </td>
-                            </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-    @endif
-
-    <!-- System Information -->
-    @if(isset($healthData['uptime']) || isset($healthData['api_calls_last_hour']))
-    <div class="mb-8">
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="p-6 border-b border-gray-200">
-                <h3 class="text-lg font-semibold text-gray-900">
-                    <i class="fas fa-info-circle text-primary-600 mr-2"></i>
-                    System Information
-                </h3>
-            </div>
-            <div class="p-6">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    @if(isset($healthData['uptime']))
-                    <div class="bg-gray-50 p-4 rounded-lg">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <h4 class="text-sm font-medium text-gray-600">System Uptime</h4>
-                                <p class="text-xs text-gray-500 mt-1">server uptime</p>
-                            </div>
-                            <div class="text-lg font-semibold text-gray-900">{{ $healthData['uptime'] }}</div>
-                        </div>
-                    </div>
-                    @endif
-                    
-                    @if(isset($healthData['api_calls_last_hour']))
-                    <div class="bg-gray-50 p-4 rounded-lg">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <h4 class="text-sm font-medium text-gray-600">API Calls (Last Hour)</h4>
-                                <p class="text-xs text-gray-500 mt-1">requests</p>
-                            </div>
-                            <div class="text-lg font-semibold text-gray-900">{{ $healthData['api_calls_last_hour'] ?? 0 }}</div>
-                        </div>
-                    </div>
-                    @endif
-                </div>
-            </div>
-        </div>
-    </div>
-    @endif
+    @include('monitoring.partials.system-environment', ['systemInfo' => $systemInfo])
 </div>
 
 <!-- Chart.js CDN -->

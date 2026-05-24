@@ -213,6 +213,9 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/admin/merge', [FeedbackController::class, 'merge'])->name('admin.merge');
             Route::get('/admin/{ticket}/edit', [FeedbackController::class, 'adminEdit'])->name('admin.edit');
             Route::put('/admin/{ticket}', [FeedbackController::class, 'adminUpdate'])->name('admin.update');
+            Route::post('/admin/{ticket}/close', [FeedbackController::class, 'close'])->name('admin.close');
+            Route::post('/admin/bulk-destroy', [FeedbackController::class, 'destroyBulk'])->name('admin.destroy-bulk');
+            Route::delete('/admin/{ticket}', [FeedbackController::class, 'destroy'])->name('admin.destroy');
         });
         Route::middleware(['web.permission:feedback'])->group(function () {
             Route::get('/mine', [FeedbackController::class, 'mine'])->name('mine');
@@ -226,9 +229,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/{ticket}', [FeedbackController::class, 'show'])->name('show');
     });
 
-    Route::middleware(['web.permission:settings'])->group(function () {
+    Route::middleware(['web.permission.any:settings'])->group(function () {
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
-        Route::get('/settings/maintenance', [SettingsController::class, 'maintenance'])->name('settings.maintenance');
         Route::get('/settings/notifications', [\App\Http\Controllers\SettingsNotificationController::class, 'index'])->name('settings.notifications.index');
         Route::post('/settings/notifications/import-env', [\App\Http\Controllers\SettingsNotificationController::class, 'importFromEnv'])->name('settings.notifications.import-env');
         Route::post('/settings/notifications/line', [\App\Http\Controllers\SettingsNotificationController::class, 'updateLine'])->name('settings.notifications.line');
@@ -245,15 +247,6 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/settings/security', [SettingsController::class, 'updateSecurity'])->name('settings.security');
         Route::get('/settings/export-data', [SettingsController::class, 'exportData'])->name('settings.export-data');
         Route::post('/settings/clear-data', [SettingsController::class, 'clearData'])->name('settings.clear-data');
-        Route::post('/settings/clear-cache', [SettingsController::class, 'clearCache'])->name('settings.clear-cache');
-        Route::post('/settings/maintenance/optimize-clear', [SettingsController::class, 'optimizeClear'])->name('settings.maintenance.optimize-clear');
-        Route::post('/settings/maintenance/queue-restart', [SettingsController::class, 'queueRestart'])->name('settings.maintenance.queue-restart');
-        Route::post('/settings/maintenance/clear-logs', [SettingsController::class, 'clearLogs'])->name('settings.maintenance.clear-logs');
-        Route::post('/settings/maintenance/telescope/prune', [SettingsController::class, 'telescopePrune'])->name('settings.maintenance.telescope.prune');
-        Route::post('/settings/maintenance/telescope/clear', [SettingsController::class, 'telescopeClear'])->name('settings.maintenance.telescope.clear');
-        Route::post('/settings/maintenance/archive-transactions', [SettingsController::class, 'archiveTransactions'])->name('settings.maintenance.archive-transactions');
-        Route::post('/settings/maintenance/archive-transactions/start', [SettingsController::class, 'archiveTransactionsStart'])->name('settings.maintenance.archive-transactions-start');
-        Route::post('/settings/maintenance/archive-transactions/step', [SettingsController::class, 'archiveTransactionsStep'])->name('settings.maintenance.archive-transactions-step');
         Route::get('/settings/backup', [SettingsController::class, 'backup'])->name('settings.backup');
         Route::post('/settings/backup/create', [SettingsController::class, 'createBackup'])->name('settings.backup.create');
         Route::post('/settings/backup/create/init', [SettingsController::class, 'createBackupInit'])->name('settings.backup.create.init');
@@ -262,6 +255,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/settings/backup/{filename}/contents', [SettingsController::class, 'backupContents'])->name('settings.backup.contents')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
         Route::get('/settings/backup/{filename}/file', [SettingsController::class, 'backupFilePreview'])->name('settings.backup.file')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
         Route::delete('/settings/backup/{filename}', [SettingsController::class, 'deleteBackup'])->name('settings.backup.delete')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
+        Route::redirect('/settings/system-info', '/system-health#environment')->name('settings.system-info');
+    });
+
+    Route::middleware(['web.permission.any:audit_log,settings'])->group(function () {
         Route::get('/settings/audit-log', [SettingsController::class, 'auditLog'])->name('settings.audit-log');
         Route::get('/settings/audit-log/log-entry', [SettingsController::class, 'applicationLogEntry'])->name('settings.audit-log.log-entry');
         Route::get('/settings/audit-log/log-tail', [SettingsController::class, 'applicationLogTail'])->name('settings.audit-log.log-tail');
@@ -271,13 +268,28 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/settings/audit-log/clear-all-app-logs', [SettingsController::class, 'clearAllApplicationLogFiles'])->name('settings.audit-log.clear-all-app-logs');
         Route::post('/settings/audit-log/retention', [SettingsController::class, 'updateAuditLogRetention'])->name('settings.audit-log.retention');
         Route::post('/settings/audit-log/app-log-retention', [SettingsController::class, 'updateApplicationLogRetention'])->name('settings.audit-log.app-log-retention');
-        Route::get('/settings/system-info', [SettingsController::class, 'systemInfo'])->name('settings.system-info');
+    });
+
+    Route::middleware(['web.permission.any:maintenance,settings'])->group(function () {
+        Route::get('/settings/maintenance', [SettingsController::class, 'maintenance'])->name('settings.maintenance');
+        Route::post('/settings/clear-cache', [SettingsController::class, 'clearCache'])->name('settings.clear-cache');
+        Route::post('/settings/maintenance/optimize-clear', [SettingsController::class, 'optimizeClear'])->name('settings.maintenance.optimize-clear');
+        Route::post('/settings/maintenance/queue-restart', [SettingsController::class, 'queueRestart'])->name('settings.maintenance.queue-restart');
+        Route::post('/settings/maintenance/clear-logs', [SettingsController::class, 'clearLogs'])->name('settings.maintenance.clear-logs');
+        Route::post('/settings/maintenance/telescope/prune', [SettingsController::class, 'telescopePrune'])->name('settings.maintenance.telescope.prune');
+        Route::post('/settings/maintenance/telescope/clear', [SettingsController::class, 'telescopeClear'])->name('settings.maintenance.telescope.clear');
+        Route::post('/settings/maintenance/archive-transactions', [SettingsController::class, 'archiveTransactions'])->name('settings.maintenance.archive-transactions');
+        Route::post('/settings/maintenance/archive-transactions/start', [SettingsController::class, 'archiveTransactionsStart'])->name('settings.maintenance.archive-transactions-start');
+        Route::post('/settings/maintenance/archive-transactions/step', [SettingsController::class, 'archiveTransactionsStep'])->name('settings.maintenance.archive-transactions-step');
+    });
+
+    Route::middleware(['web.permission.any:scripts,settings'])->group(function () {
         Route::get('/settings/scripts', [SettingsScriptController::class, 'index'])->name('settings.scripts.index');
         Route::get('/settings/scripts/{slug}', [SettingsScriptController::class, 'show'])->name('settings.scripts.show');
         Route::post('/settings/scripts/{slug}/run', [SettingsScriptController::class, 'run'])->name('settings.scripts.run');
     });
 
-    Route::middleware(['web.permission:system_health'])->group(function () {
+    Route::middleware(['system.health.access'])->group(function () {
         Route::get('/system-health', [SystemHealthController::class, 'index'])->name('system-health.index');
         Route::get('/api/system-health/data', [SystemHealthController::class, 'getHealthData'])->name('system-health.data');
         Route::get('/api/system-health/slow-queries', [SystemHealthController::class, 'getSlowQueries'])->name('system-health.slow-queries');

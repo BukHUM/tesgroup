@@ -77,16 +77,7 @@
                 @endif
                 <div>
                     <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">ผู้แจ้ง</p>
-                    <div class="flex items-center gap-2">
-                        @if($ticket->user)
-                            <x-user-avatar :user="$ticket->user" :size="40" shape="rounded-lg" />
-                        @else
-                            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-100 border border-gray-200">
-                                <i class="fas fa-user text-primary-600 text-sm"></i>
-                            </div>
-                        @endif
-                        <span class="text-sm font-medium text-gray-900">{{ $ticket->user?->name ?? $ticket->user?->uname ?? '-' }}</span>
-                    </div>
+                    @include('feedback.partials.reporter-cell', ['ticket' => $ticket])
                 </div>
                 <div>
                     <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">เปิดเมื่อ</p>
@@ -113,6 +104,25 @@
                 @endif
                 @if($isAdmin && !$ticket->isClosed())
                     @include('feedback.partials.merge-into-form', compact('ticket', 'mergeCandidates', 'formReturnTo'))
+                @endif
+                @if($isAdmin)
+                    <div class="pt-2 border-t border-gray-100 space-y-2">
+                        @include('feedback.partials.close-ticket-form', [
+                            'ticket' => $ticket,
+                            'showIcon' => true,
+                            'buttonClass' => 'text-sm text-gray-600 hover:text-gray-900',
+                        ])
+                        @if($canDeleteTickets ?? false)
+                            @include('feedback.partials.delete-ticket-form', [
+                                'ticket' => $ticket,
+                                'canDeleteFeedback' => true,
+                                'showIcon' => true,
+                                'label' => 'ลบคำขอถาวร',
+                                'buttonClass' => 'text-sm text-red-600 hover:text-red-800',
+                                'returnTo' => $formReturnTo,
+                            ])
+                        @endif
+                    </div>
                 @endif
                 @if($ticket->attachments->isNotEmpty())
                     <div>

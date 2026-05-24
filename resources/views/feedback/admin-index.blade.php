@@ -5,7 +5,7 @@
 @section('content')
 @php
     $currentStatus = request('status');
-    $feedbackListReturnTo = route('feedback.admin.index', request()->only(['status', 'show_merged']), false);
+    $feedbackListReturnTo = route('feedback.admin.index', request()->only(['status', 'show_merged', 'page']), false);
     $feedbackShowUrl = static function ($ticket) use ($feedbackListReturnTo) {
         return route('feedback.show', $ticket, false).'?return_to='.urlencode($feedbackListReturnTo);
     };
@@ -81,6 +81,12 @@
             {{ session('info') }}
         </div>
     @endif
+    @if(session('error'))
+        <div class="mb-4 p-4 bg-red-50 border border-red-200 text-red-800 rounded-lg text-sm flex items-center gap-2">
+            <i class="fas fa-exclamation-circle text-red-600"></i>
+            {{ session('error') }}
+        </div>
+    @endif
     @if($errors->any())
         <div class="mb-4 p-4 bg-red-50 border border-red-200 text-red-800 rounded-lg text-sm">
             <ul class="list-disc list-inside space-y-1">
@@ -141,6 +147,19 @@
                     <i class="fas fa-compress-arrows-alt text-xs"></i>
                     รวมเคสที่เลือก
                 </button>
+                @if($canDeleteTickets ?? false)
+                    <form id="feedback-bulk-delete-form" method="POST" action="{{ route('feedback.admin.destroy-bulk') }}" class="hidden">
+                        @csrf
+                        @include('partials.form-return-to', ['fallback' => $feedbackListReturnTo])
+                    </form>
+                    <button type="button"
+                            id="feedback-bulk-delete-btn"
+                            disabled
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg border border-red-200 text-red-800 bg-red-50 hover:bg-red-100 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <i class="fas fa-trash-alt text-xs"></i>
+                        ลบที่เลือก
+                    </button>
+                @endif
                 <form method="get" class="flex items-center gap-2">
                     @if($currentStatus)
                         <input type="hidden" name="status" value="{{ $currentStatus }}">
@@ -172,7 +191,7 @@
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell whitespace-nowrap">ผู้แจ้ง</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">วันที่</th>
-                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-28"></th>
+                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-44"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -229,20 +248,11 @@
                                     {{ $t->subject }}
                                 </p>
                                 <p class="mt-1 text-xs text-gray-500 md:hidden">
-                                    {{ $t->user?->name ?? $t->user?->uname ?? '-' }}
+                                    {{ $t->reporterLabel() }}
                                 </p>
                             </td>
-                            <td class="px-4 py-4 text-sm text-gray-900 align-top hidden md:table-cell whitespace-nowrap">
-                                <div class="flex items-center gap-2">
-                                    @if($t->user)
-                                        <x-user-avatar :user="$t->user" :size="40" shape="rounded-lg" />
-                                    @else
-                                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-100 border border-gray-200">
-                                            <i class="fas fa-user text-primary-600 text-sm"></i>
-                                        </div>
-                                    @endif
-                                    <span>{{ $t->user?->name ?? $t->user?->uname ?? '-' }}</span>
-                                </div>
+                            <td class="px-4 py-4 text-sm text-gray-900 align-top hidden md:table-cell">
+                                @include('feedback.partials.reporter-cell', ['ticket' => $t])
                             </td>
                             <td class="px-4 py-4 align-top whitespace-nowrap">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full
@@ -268,7 +278,19 @@
                             </td>
                             <td class="px-4 py-4 text-right text-sm align-top whitespace-nowrap space-x-2 tes-list-row-actions">
                                 <a href="{{ $feedbackShowUrl($t) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ $feedbackShowUrl($t) }}#reply" class="text-success-600 hover:text-success-900">ตอบกลับ</a>
+                                @if(!$t->isClosed())
+                                    <a href="{{ $feedbackShowUrl($t) }}#reply" class="text-success-600 hover:text-success-900">ตอบกลับ</a>
+                                @endif
+                                @include('feedback.partials.close-ticket-form', ['ticket' => $t, 'showIcon' => true])
+                                @if($canDeleteTickets ?? false)
+                                    @include('feedback.partials.delete-ticket-form', [
+                                        'ticket' => $t,
+                                        'canDeleteFeedback' => true,
+                                        'showIcon' => true,
+                                        'label' => 'ลบ',
+                                        'returnTo' => $feedbackListReturnTo,
+                                    ])
+                                @endif
                             </td>
                         </x-list-row>
                     @empty
@@ -292,5 +314,5 @@
 </div>
 
 @include('feedback.partials.merge-modal')
-@include('feedback.partials.merge-script')
+@include('feedback.partials.admin-bulk-script')
 @endsection

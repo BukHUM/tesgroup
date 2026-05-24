@@ -35,6 +35,24 @@ class FeedbackTicketPolicy
         return $user->canManageFeedbackTickets();
     }
 
+    public function delete(User $user, FeedbackTicket $feedbackTicket): bool
+    {
+        return $user->canDeleteFeedbackTickets();
+    }
+
+    public function close(User $user, FeedbackTicket $feedbackTicket): bool
+    {
+        if (! $user->canManageFeedbackTickets()) {
+            return false;
+        }
+
+        if ($feedbackTicket->wasMergedAway()) {
+            return false;
+        }
+
+        return ! $feedbackTicket->isClosed();
+    }
+
     public function reply(User $user, FeedbackTicket $feedbackTicket): bool
     {
         if ($user->canManageFeedbackTickets()) {

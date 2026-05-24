@@ -26,13 +26,13 @@
         'settings.audit-log.*',
         'settings.maintenance',
         'settings.maintenance.*',
-        'settings.system-info',
         'settings.scripts*',
         'system-health.*'
     );
     $isFeedbackSection = request()->routeIs('feedback.*');
-    $showSystemToolsMenu = $navUser->hasWebPermission('settings')
-        || $navUser->hasWebPermission('system_health');
+    $showSystemToolsMenu = $navUser->hasAnyWebPermission([
+        'system_health', 'audit_log', 'maintenance', 'scripts', 'settings',
+    ]);
 
     $showWorkSection = $navUser->hasWebPermission('dashboard') || $navUser->hasWebPermission('transactions');
     $showOrgSection = $canStaffAdminMenu
@@ -336,33 +336,31 @@
                    class="fas {{ $isSystemToolsSection ? 'fa-chevron-up' : 'fa-chevron-down' }} tes-nav-chevron"></i>
             </button>
             <div id="systemToolsSubmenu" class="tes-nav-submenu {{ $isSystemToolsSection ? '' : 'hidden' }}">
-                @if($navUser->hasWebPermission('system_health'))
+                @if($navUser->hasAnyWebPermission(['system_health', 'settings']))
                 <a href="{{ route('system-health.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('system-health.*') ? 'tes-nav-link--active' : '' }}"
-                   data-tooltip="สถานะและประสิทธิภาพระบบ">
+                   data-tooltip="สถานะ ประสิทธิภาพ และข้อมูลสภาพแวดล้อม">
                     <i class="fas fa-heartbeat {{ request()->routeIs('system-health.*') ? '' : 'text-red-500' }}"></i>
                     <span class="sidebar-text">ตรวจสอบระบบ</span>
                 </a>
                 @endif
-                @if($navUser->hasWebPermission('settings'))
-                <a href="{{ route('settings.system-info') }}"
-                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.system-info') ? 'tes-nav-link--active' : '' }}"
-                   data-tooltip="PHP, เซิร์ฟเวอร์และสภาพแวดล้อม">
-                    <i class="fas fa-info-circle {{ request()->routeIs('settings.system-info') ? '' : 'text-gray-500' }}"></i>
-                    <span class="sidebar-text">ข้อมูลระบบ</span>
-                </a>
+                @if($navUser->hasAnyWebPermission(['audit_log', 'settings']))
                 <a href="{{ route('settings.audit-log') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.audit-log*') ? 'tes-nav-link--active' : '' }}"
                    data-tooltip="ประวัติใช้งานและ log แอป">
                     <i class="fas fa-clipboard-list {{ request()->routeIs('settings.audit-log*') ? '' : 'text-blue-500' }}"></i>
                     <span class="sidebar-text">Audit Log</span>
                 </a>
+                @endif
+                @if($navUser->hasAnyWebPermission(['maintenance', 'settings']))
                 <a href="{{ route('settings.maintenance') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.maintenance*') ? 'tes-nav-link--active' : '' }}"
                    data-tooltip="ล้าง cache, queue และ archive">
                     <i class="fas fa-tools {{ request()->routeIs('settings.maintenance*') ? '' : 'text-orange-500' }}"></i>
                     <span class="sidebar-text">บำรุงรักษา</span>
                 </a>
+                @endif
+                @if($navUser->hasAnyWebPermission(['scripts', 'settings']))
                 <a href="{{ route('settings.scripts.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.scripts*') ? 'tes-nav-link--active' : '' }}"
                    data-tooltip="รันสคริปต์ CLI (dry-run ก่อนเสมอ)">

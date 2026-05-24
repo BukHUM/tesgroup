@@ -37,6 +37,9 @@ class FeedbackTicket extends Model
 
     public const STATUS_CLOSED = 'closed';
 
+    /** ค่าใน admin_note สำหรับเคสที่ cron สร้างจาก log แอป */
+    public const ADMIN_NOTE_AUTO_LOG = 'auto:log_feedback';
+
     /**
      * @return array<string, string>
      */
@@ -152,6 +155,20 @@ class FeedbackTicket extends Model
     public function isOwnedBy(User $user): bool
     {
         return (int) $this->user_id === (int) $user->id;
+    }
+
+    public function isAutoFromLog(): bool
+    {
+        return str_starts_with(trim((string) $this->admin_note), self::ADMIN_NOTE_AUTO_LOG);
+    }
+
+    public function reporterLabel(): string
+    {
+        if ($this->isAutoFromLog()) {
+            return (string) config('feedback.log_auto_ticket.reporter_label', 'ระบบ (อัตโนมัติจาก log)');
+        }
+
+        return $this->user?->name ?? $this->user?->uname ?? '-';
     }
 
     public function isClosed(): bool

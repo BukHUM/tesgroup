@@ -490,9 +490,6 @@ html {
 @media (min-width: 768px) {
     .tes-header__tools {
         display: flex;
-        padding-left: 0.5rem;
-        margin-left: 0.125rem;
-        border-left: 1px solid var(--brand-gray-divider);
     }
 }
 
@@ -630,7 +627,30 @@ html.dark .tes-notification-badge {
     border-color: var(--dm-surface, #1e1e1e);
 }
 
-/* กล่องแจ้งเตือน header — ไม่ให้ scrollbar แนวนอน ข้อความยาวตัดบรรทัด */
+/* กล่องแจ้งเตือน header — ไม่ล้นจอมือถือ */
+.tes-notification-dropdown {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 0.5rem;
+    width: min(24rem, calc(100vw - 1.5rem));
+    max-width: calc(100vw - 1.5rem);
+    box-sizing: border-box;
+}
+
+@media (max-width: 767px) {
+    .tes-notification-dropdown {
+        position: fixed;
+        top: calc(var(--tes-header-h) + 0.5rem);
+        right: max(0.75rem, env(safe-area-inset-right, 0px));
+        left: max(0.75rem, env(safe-area-inset-left, 0px));
+        width: auto;
+        max-width: none;
+        margin-top: 0;
+        z-index: 60;
+    }
+}
+
 #notificationDropdown,
 #notificationList {
     overflow-x: hidden;
@@ -639,6 +659,10 @@ html.dark .tes-notification-badge {
 #notificationList .break-words {
     overflow-wrap: anywhere;
     word-break: break-word;
+}
+
+#notificationList > div {
+    max-width: 100%;
 }
 
 .tes-header-search {
@@ -1677,10 +1701,6 @@ html.dark .tes-header-btn {
 html.dark .tes-header-btn:hover {
     background-color: var(--dm-surface-2) !important;
     color: var(--dm-text) !important;
-}
-
-html.dark .tes-header__tools {
-    border-left-color: var(--dm-border) !important;
 }
 
 html.dark .tes-font-size-control {

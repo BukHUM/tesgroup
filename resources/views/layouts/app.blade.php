@@ -141,9 +141,9 @@
                     </button>
                     
                     <!-- Notification Dropdown -->
-                    <div id="notificationDropdown" class="hidden absolute right-0 mt-2 w-96 max-w-[calc(100vw-1.5rem)] bg-white rounded-lg shadow-lg border border-gray-200 z-50 overflow-hidden">
+                    <div id="notificationDropdown" class="tes-notification-dropdown hidden bg-white rounded-lg shadow-lg border border-gray-200 z-50 overflow-hidden">
                         <div class="p-4 bg-primary-50 border-b border-gray-200">
-                            <div class="flex items-center justify-between">
+                            <div class="flex items-center justify-between gap-2 min-w-0">
                                 <div class="flex items-center space-x-2">
                                     <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center">
                                         <i class="fas fa-bell text-blue-600"></i>
@@ -775,7 +775,6 @@
         function isSystemToolsNavPath(path) {
             return path.startsWith('/system-health')
                 || path.startsWith('/settings/scripts')
-                || path === '/settings/system-info'
                 || path.startsWith('/settings/audit-log')
                 || path === '/settings/maintenance'
                 || path.startsWith('/settings/maintenance/');

@@ -449,6 +449,49 @@ class User extends Authenticatable
         return $this->hasWebPermission('feedback_tickets');
     }
 
+    /**
+     * ลบคำขอ feedback ทั้งเคส (สิทธิ์ feedback_tickets_delete หรือแอดมินระบบ)
+     */
+    public function canDeleteFeedbackTickets(): bool
+    {
+        if (! $this->canManageFeedbackTickets()) {
+            return false;
+        }
+
+        if ($this->hasWebPermission('feedback_tickets_delete')) {
+            return true;
+        }
+
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        // ไม่มีบทบาท active = สิทธิ์เต็มเหมือน hasWebPermission (พฤติกรรมเดิมของระบบ)
+        if ($this->cachedActiveRoles()->isEmpty()) {
+            return true;
+        }
+
+        $adminLevel = (int) config('role_hierarchy.levels.Admin', 100000);
+
+        return $this->webRoleHierarchyLevel() >= $adminLevel;
+    }
+
+    /**
+     * มีสิทธิ์อย่างน้อยหนึ่งคีย์ (OR) — ใช้จับคู่เมนูที่รองรับสิทธิ์เก่า settings
+     *
+     * @param  list<string>  $keys
+     */
+    public function hasAnyWebPermission(array $keys): bool
+    {
+        foreach ($keys as $key) {
+            if ($this->hasWebPermission($key)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
 
     /**
      * Get the user's status text

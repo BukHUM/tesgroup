@@ -188,7 +188,7 @@ class LogAutoFeedbackTicketService
                 'status' => FeedbackTicket::STATUS_PENDING,
                 'priority' => $priority,
                 'page_url' => route('settings.audit-log', ['tab' => 'app']),
-                'admin_note' => 'auto:log_feedback',
+                'admin_note' => FeedbackTicket::ADMIN_NOTE_AUTO_LOG,
             ]);
 
             $this->activityService->logCreated($ticket);

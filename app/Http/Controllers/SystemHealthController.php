@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SystemEnvironmentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -17,13 +18,13 @@ class SystemHealthController extends Controller
         $healthData = $this->getSystemHealth();
         $performanceMetrics = $this->getPerformanceMetrics();
         $databaseStats = $this->getDatabaseStats();
-        $recentErrors = $this->getRecentErrors();
+        $systemInfo = app(SystemEnvironmentService::class)->snapshot();
 
         return view('monitoring.system-health', compact(
             'healthData',
             'performanceMetrics',
             'databaseStats',
-            'recentErrors'
+            'systemInfo',
         ));
     }
 
@@ -125,97 +126,6 @@ class SystemHealthController extends Controller
             Log::error('Database stats failed: '.$e->getMessage());
 
             return [];
-        }
-    }
-
-    /**
-     * Get recent errors
-     */
-    private function getRecentErrors()
-    {
-        try {
-            // Get recent errors from Laravel logs
-            $logFile = storage_path('logs/laravel.log');
-            $errors = [];
-
-            if (file_exists($logFile)) {
-                // Avoid loading huge log files into memory.
-                $recentLines = $this->tailFileLines($logFile, 300);
-
-                foreach ($recentLines as $line) {
-                    // เฉพาะบรรทัดหัวของ Monolog / Laravel (ไม่เอาบรรทัดต่อของ stack trace)
-                    if (! preg_match('/^\[\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\]/', trim($line))) {
-                        continue;
-                    }
-                    if (! preg_match('/\.(ERROR|CRITICAL|WARNING|ALERT|EMERGENCY):/i', $line)) {
-                        continue;
-                    }
-                    $errors[] = [
-                        'timestamp' => $this->extractTimestamp($line),
-                        'message' => $this->extractErrorMessage($line),
-                        'level' => $this->extractLogLevel($line),
-                    ];
-                }
-            }
-
-            return array_slice($errors, -10); // Last 10 errors
-        } catch (\Exception $e) {
-            Log::error('Recent errors check failed: '.$e->getMessage());
-
-            return [];
-        }
-    }
-
-    /**
-     * Read the last N lines from a file efficiently.
-     *
-     * @return array<int, string>
-     */
-    private function tailFileLines(string $path, int $lines = 200): array
-    {
-        if ($lines <= 0) {
-            return [];
-        }
-
-        $fp = @fopen($path, 'rb');
-        if ($fp === false) {
-            return [];
-        }
-
-        try {
-            $buffer = '';
-            $chunkSize = 8192;
-            $pos = -1;
-            $lineCount = 0;
-
-            // Jump to end of file.
-            fseek($fp, 0, SEEK_END);
-            $fileSize = ftell($fp);
-            if ($fileSize === false || $fileSize === 0) {
-                return [];
-            }
-
-            $pos = $fileSize;
-
-            while ($pos > 0 && $lineCount <= $lines) {
-                $readSize = $pos >= $chunkSize ? $chunkSize : $pos;
-                $pos -= $readSize;
-                fseek($fp, $pos);
-                $chunk = fread($fp, $readSize);
-                if ($chunk === false) {
-                    break;
-                }
-
-                $buffer = $chunk.$buffer;
-                $lineCount = substr_count($buffer, "\n");
-            }
-
-            $allLines = preg_split("/\r\n|\n|\r/", $buffer) ?: [];
-            $allLines = array_values(array_filter($allLines, static fn ($l) => $l !== ''));
-
-            return array_slice($allLines, -$lines);
-        } finally {
-            fclose($fp);
         }
     }
 
@@ -520,59 +430,6 @@ class SystemHealthController extends Controller
     }
 
     /**
-     * Extract timestamp from log line
-     */
-    private function extractTimestamp($line)
-    {
-        if (preg_match('/\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]/', $line, $matches)) {
-            return $matches[1];
-        }
-
-        return 'Unknown';
-    }
-
-    /**
-     * Extract error message from log line
-     */
-    private function extractErrorMessage(string $line): string
-    {
-        $line = trim($line);
-        // [2026-05-14 12:00:00] local.ERROR: message...
-        if (preg_match('/^\[[^\]]+\]\s+\S+\.(?:ERROR|CRITICAL|WARNING|ALERT|EMERGENCY):\s*(.+)$/i', $line, $m)) {
-            $msg = trim($m[1]);
-        } elseif (str_contains($line, ']: ')) {
-            $parts = explode(']: ', $line, 2);
-            $msg = trim($parts[1] ?? '');
-        } else {
-            $msg = $line;
-        }
-
-        if ($msg === '') {
-            return 'ไม่สามารถอ่านข้อความจากบรรทัด log ได้';
-        }
-
-        $msg = $this->truncateLogMessage($msg, 1200);
-        if (stripos($msg, 'max_allowed_packet') !== false) {
-            $msg .= ' [คำแนะ: ใน MySQL (เช่น my.ini ของ XAMPP) เพิ่ม max_allowed_packet เช่น 64M แล้วรีสตาร์ท MySQL — มักเกิดเมื่อมี query/ผลลัพธ์หรือ PROCESSLIST ขนาดใหญ่]';
-        }
-
-        return $msg;
-    }
-
-    /**
-     * ตัดข้อความ log ให้สั้นลง (ลดความจำ + แสดงในตารางได้พอดี)
-     */
-    private function truncateLogMessage(string $message, int $maxChars = 1200): string
-    {
-        $oneLine = preg_replace('/\s+/u', ' ', $message) ?? $message;
-        if (mb_strlen($oneLine) <= $maxChars) {
-            return $oneLine;
-        }
-
-        return mb_substr($oneLine, 0, $maxChars - 3).'...';
-    }
-
-    /**
      * ตัด SQL / ข้อความจาก MySQL PROCESSLIST ให้ไม่เกินขนาดแพ็กเกตและไม่ท่วม JSON หน้า UI
      */
     private function truncateProcessInfo(?string $info, int $max = 4000): ?string
@@ -585,24 +442,6 @@ class SystemHealthController extends Controller
         }
 
         return mb_substr($info, 0, $max - 12).'… [ตัดต่อ]';
-    }
-
-    /**
-     * Extract log level from log line
-     */
-    private function extractLogLevel($line)
-    {
-        if (strpos($line, 'CRITICAL') !== false) {
-            return 'CRITICAL';
-        }
-        if (strpos($line, 'ERROR') !== false) {
-            return 'ERROR';
-        }
-        if (strpos($line, 'WARNING') !== false) {
-            return 'WARNING';
-        }
-
-        return 'INFO';
     }
 
     /**

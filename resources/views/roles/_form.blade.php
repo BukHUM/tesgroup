@@ -123,17 +123,39 @@
 
 <div class="mt-8 border-t border-gray-200 pt-6">
     <h3 class="text-lg font-semibold text-gray-900 mb-3">สิทธิ์เมนูเว็บ</h3>
-    <p class="text-sm text-gray-600 mb-4">เลือกโมดูลที่บทบาทนี้ใช้งานได้ (ผู้ใช้ที่มีหลายบทบาทจะได้สิทธิ์รวมแบบ OR)</p>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        @foreach($definitions as $key => $meta)
-            @php $checked = !empty($wp[$key]); @endphp
-            <label class="flex items-start gap-2 rounded-lg border border-gray-200 p-3 hover:bg-gray-50 cursor-pointer">
-                <input type="checkbox" name="web_permissions[{{ $key }}]" value="1" class="mt-1 rounded border-gray-300 text-primary-600" @checked($checked)>
-                <span>
-                    <span class="text-sm font-medium text-gray-900">{{ $meta['label'] ?? $key }}</span>
-                    <span class="block text-xs text-gray-400 font-mono">{{ $key }}</span>
-                </span>
-            </label>
+    <p class="text-sm text-gray-600 mb-6">เลือกโมดูลที่บทบาทนี้ใช้งานได้ (ผู้ใช้ที่มีหลายบทบาทจะได้สิทธิ์รวมแบบ OR) — จัดกลุ่มตามเมนู sidebar</p>
+    @php
+        $permissionGroups = $permissionGroups ?? config('web_permissions.groups', []);
+        $definitions = $definitions ?? config('web_permissions.definitions', []);
+    @endphp
+    <div class="space-y-8">
+        @foreach($permissionGroups as $group)
+            <section>
+                <div class="mb-3">
+                    <h4 class="text-sm font-semibold text-gray-900">{{ $group['label'] ?? '' }}</h4>
+                    @if(!empty($group['description']))
+                        <p class="text-xs text-gray-500 mt-0.5">{{ $group['description'] }}</p>
+                    @endif
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    @foreach($group['permissions'] ?? [] as $key)
+                        @php
+                            $meta = $definitions[$key] ?? [];
+                            $checked = !empty($wp[$key]);
+                        @endphp
+                        <label class="flex items-start gap-2 rounded-lg border border-gray-200 p-3 hover:bg-gray-50 cursor-pointer">
+                            <input type="checkbox" name="web_permissions[{{ $key }}]" value="1" class="mt-1 rounded border-gray-300 text-primary-600" @checked($checked)>
+                            <span>
+                                <span class="text-sm font-medium text-gray-900">{{ $meta['label'] ?? $key }}</span>
+                                @if(!empty($meta['hint']))
+                                    <span class="block text-xs text-gray-500 mt-0.5">{{ $meta['hint'] }}</span>
+                                @endif
+                                <span class="block text-xs text-gray-400 font-mono mt-1">{{ $key }}</span>
+                            </span>
+                        </label>
+                    @endforeach
+                </div>
+            </section>
         @endforeach
     </div>
 </div>

@@ -59,7 +59,7 @@
             </div>
             <h3 class="text-lg font-semibold text-gray-900 mb-2">ข้อมูลระบบ</h3>
             <p class="text-gray-600 text-sm mb-4">ดูข้อมูลเวอร์ชันและสถานะของระบบ</p>
-            <a href="{{ route('settings.system-info') }}" class="inline-flex items-center text-gray-600 hover:text-gray-700 font-medium">
+            <a href="{{ route('system-health.index') }}#environment" class="inline-flex items-center text-gray-600 hover:text-gray-700 font-medium">
                 ดูข้อมูล
                 <i class="fas fa-arrow-right ml-2"></i>
             </a>

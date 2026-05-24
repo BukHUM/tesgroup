@@ -29,6 +29,7 @@ return [
         'max_per_run' => max(1, (int) env('FEEDBACK_LOG_AUTO_MAX_PER_RUN', 5)),
         'scan_limit' => max(10, (int) env('FEEDBACK_LOG_AUTO_SCAN_LIMIT', 100)),
         'system_user_id' => (int) env('FEEDBACK_LOG_AUTO_USER_ID', 0) ?: null,
+        'reporter_label' => env('FEEDBACK_LOG_AUTO_REPORTER_LABEL', 'ระบบ (อัตโนมัติจาก log)'),
     ],
 
     'attachments' => [

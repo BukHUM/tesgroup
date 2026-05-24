@@ -19,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'performance.logging' => \App\Http\Middleware\PerformanceLogging::class,
             'database.logging' => \App\Http\Middleware\DatabaseQueryLogging::class,
             'web.permission' => \App\Http\Middleware\EnsureWebPermission::class,
+            'web.permission.any' => \App\Http\Middleware\EnsureAnyWebPermission::class,
+            'system.health.access' => \App\Http\Middleware\EnsureSystemHealthAccess::class,
         ]);
 
 

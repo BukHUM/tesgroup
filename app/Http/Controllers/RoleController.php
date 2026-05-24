@@ -109,9 +109,7 @@ class RoleController extends Controller
 
     public function create(): View
     {
-        $definitions = config('web_permissions.definitions', []);
-
-        return view('roles.create', compact('definitions'));
+        return view('roles.create', $this->webPermissionFormData());
     }
 
     public function store(Request $request): RedirectResponse
@@ -135,9 +133,7 @@ class RoleController extends Controller
 
     public function edit(Role $role): View
     {
-        $definitions = config('web_permissions.definitions', []);
-
-        return view('roles.edit', compact('role', 'definitions'));
+        return view('roles.edit', array_merge(['role' => $role], $this->webPermissionFormData()));
     }
 
     public function update(Request $request, Role $role): RedirectResponse
@@ -205,6 +201,17 @@ class RoleController extends Controller
             'name.unique' => 'ชื่อบทบาทนี้มีในระบบแล้ว',
             'hierarchy_level.required' => 'กรุณาระบุระดับสิทธิ์ (ลำดับชั้น)',
         ]);
+    }
+
+    /**
+     * @return array{definitions: array<string, array<string, string>>, permissionGroups: array<string, array<string, mixed>>}
+     */
+    private function webPermissionFormData(): array
+    {
+        return [
+            'definitions' => config('web_permissions.definitions', []),
+            'permissionGroups' => config('web_permissions.groups', []),
+        ];
     }
 
     /**

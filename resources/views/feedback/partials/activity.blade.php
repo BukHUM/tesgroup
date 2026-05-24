@@ -103,6 +103,22 @@
             </div>
         </div>
     </div>
+@elseif($activity->type === 'created' && ($ticket->isAutoFromLog() || !empty($activity->meta['auto_from_log'])))
+    <div class="feedback-timeline-item feedback-timeline-item--system">
+        <div class="feedback-timeline-line" aria-hidden="true"></div>
+        <div class="feedback-timeline-dot feedback-timeline-dot--gray"></div>
+        <div class="feedback-timeline-card feedback-timeline-card--status">
+            <p class="text-xs text-gray-500 mb-2">{{ $activity->created_at->format('d/m/Y H:i') }} น.</p>
+            <p class="text-sm text-gray-800">
+                <i class="fas fa-robot text-slate-600 mr-1"></i>
+                <strong>{{ $ticket->reporterLabel() }}</strong>
+                เปิดคำขออัตโนมัติจาก log แอปพลิเคชัน
+            </p>
+            @if(trim((string) $activity->body) !== '')
+                <div class="feedback-activity-body text-sm text-gray-700 whitespace-pre-wrap leading-relaxed mt-3 pt-3 border-t border-gray-100 max-h-48 overflow-y-auto">{{ \Illuminate\Support\Str::limit($activity->body, 800) }}</div>
+            @endif
+        </div>
+    </div>
 @elseif($activity->type === 'attachment_added' && $cardAttachments->isEmpty())
     <div class="feedback-timeline-item feedback-timeline-item--system">
         <div class="feedback-timeline-line" aria-hidden="true"></div>
