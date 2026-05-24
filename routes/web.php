@@ -266,10 +266,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/settings/audit-log/log-entry', [SettingsController::class, 'applicationLogEntry'])->name('settings.audit-log.log-entry');
         Route::get('/settings/audit-log/log-tail', [SettingsController::class, 'applicationLogTail'])->name('settings.audit-log.log-tail');
         Route::post('/settings/audit-log/log-auto-feedback', [SettingsController::class, 'updateLogAutoFeedback'])->name('settings.audit-log.log-auto-feedback');
-        Route::post('/settings/audit-log/log-auto-feedback/run', [SettingsController::class, 'runLogAutoFeedback'])->name('settings.audit-log.log-auto-feedback-run');
         Route::post('/settings/audit-log/clear', [SettingsController::class, 'clearAuditLogs'])->name('settings.audit-log.clear');
         Route::post('/settings/audit-log/clear-app-log', [SettingsController::class, 'clearApplicationLogFile'])->name('settings.audit-log.clear-app-log');
+        Route::post('/settings/audit-log/clear-all-app-logs', [SettingsController::class, 'clearAllApplicationLogFiles'])->name('settings.audit-log.clear-all-app-logs');
         Route::post('/settings/audit-log/retention', [SettingsController::class, 'updateAuditLogRetention'])->name('settings.audit-log.retention');
+        Route::post('/settings/audit-log/app-log-retention', [SettingsController::class, 'updateApplicationLogRetention'])->name('settings.audit-log.app-log-retention');
         Route::get('/settings/system-info', [SettingsController::class, 'systemInfo'])->name('settings.system-info');
         Route::get('/settings/scripts', [SettingsScriptController::class, 'index'])->name('settings.scripts.index');
         Route::get('/settings/scripts/{slug}', [SettingsScriptController::class, 'show'])->name('settings.scripts.show');

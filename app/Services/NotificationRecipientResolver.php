@@ -38,7 +38,7 @@ class NotificationRecipientResolver
     }
 
     /**
-     * @param  array{reporter_id?: int, explicit_user_ids?: array<int, int>}  $context
+     * @param  array{reporter_id?: int, explicit_user_ids?: array<int, int>, preference_event_key?: string}  $context
      * @return array<int, string>
      */
     public function resolveEmails(string $eventKey, array $context = []): array
@@ -46,6 +46,7 @@ class NotificationRecipientResolver
         $rule = $this->rules->findRule($eventKey, 'email');
         $mode = $rule?->recipient_mode ?? $this->defaultMode($eventKey, 'email');
         $payload = $this->decodePayload($rule?->recipient_payload);
+        $preferenceEventKey = (string) ($context['preference_event_key'] ?? $eventKey);
 
         $emails = [];
 
@@ -64,7 +65,7 @@ class NotificationRecipientResolver
                     ->whereNotNull('email')
                     ->where('email', '!=', '')
                     ->get(['id', 'email'])
-                    ->filter(fn (User $user) => $this->userPreferences->allows((int) $user->id, $eventKey, 'email'))
+                    ->filter(fn (User $user) => $this->userPreferences->allows((int) $user->id, $preferenceEventKey, 'email'))
                     ->pluck('email')
                     ->map(fn ($e) => strtolower((string) $e))
                     ->all();

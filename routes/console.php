@@ -19,6 +19,10 @@ Schedule::command('audit:prune')
     ->dailyAt('02:00')
     ->withoutOverlapping();
 
+Schedule::command('logs:prune')
+    ->dailyAt('02:15')
+    ->withoutOverlapping();
+
 Schedule::command('feedback:auto-close-resolved')
     ->hourly()
     ->withoutOverlapping();

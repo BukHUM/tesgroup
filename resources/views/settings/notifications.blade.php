@@ -4,20 +4,10 @@
 
 @section('content')
 <div class="p-6">
-    <div class="mb-8">
-        <div class="flex items-center justify-between flex-wrap gap-4">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">ตั้งค่าการแจ้งเตือน</h2>
-                <p class="text-gray-600">จัดการช่องทางอีเมล, LINE OA และกฎการแจ้งเตือนระดับระบบ</p>
-            </div>
-            <a href="{{ route('settings.index') }}" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors shrink-0">
-                <i class="fas fa-arrow-left mr-2"></i>
-                กลับภาพรวม
-            </a>
-        </div>
+    <div class="tes-page-header mb-4">
+        <h2 class="text-2xl font-bold text-gray-900 mb-2">การแจ้งเตือน</h2>
+        <p class="text-gray-600">จัดการช่องทางอีเมล, LINE OA และกฎการแจ้งเตือนระดับระบบ</p>
     </div>
-
-    @include('settings.partials.subnav')
 
     @if(session('success'))
         <div class="mb-4 p-4 rounded-lg bg-green-50 border border-green-200 text-green-800 text-sm">
@@ -35,14 +25,21 @@
         ];
     @endphp
 
-    <nav class="mb-6 flex flex-wrap gap-2 border-b border-gray-200 pb-2" aria-label="แท็บตั้งค่าการแจ้งเตือน">
-        @foreach($tabs as $key => $meta)
-            <a href="{{ route('settings.notifications.index', ['tab' => $key]) }}"
-               class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors {{ $tab === $key ? 'bg-primary-600 text-white' : 'text-gray-700 hover:bg-gray-100' }}">
-                <i class="{{ ($meta['icon_style'] ?? 'fas') }} {{ $meta['icon'] }} {{ $tab === $key ? 'text-white' : ($meta['icon_color'] ?? 'text-gray-500') }}"></i>
-                {{ $meta['label'] }}
-            </a>
-        @endforeach
+    <nav class="mb-6 bg-white rounded-lg shadow-sm border border-gray-200 p-2 overflow-x-auto" aria-label="แท็บตั้งค่าการแจ้งเตือน">
+        <ul class="flex flex-wrap gap-1 min-w-max" role="tablist">
+            @foreach($tabs as $key => $meta)
+                @php $tabActive = $tab === $key; @endphp
+                <li role="presentation">
+                    <a href="{{ route('settings.notifications.index', ['tab' => $key]) }}"
+                       role="tab"
+                       aria-selected="{{ $tabActive ? 'true' : 'false' }}"
+                       class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors {{ $tabActive ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-700 bg-gray-50 border border-gray-200 hover:bg-gray-100' }}">
+                        <i class="{{ ($meta['icon_style'] ?? 'fas') }} {{ $meta['icon'] }} {{ $tabActive ? 'text-white' : ($meta['icon_color'] ?? 'text-gray-500') }}"></i>
+                        {{ $meta['label'] }}
+                    </a>
+                </li>
+            @endforeach
+        </ul>
     </nav>
 
     @if($tab === 'overview')
@@ -111,6 +108,32 @@
                 <a href="{{ route('settings.notifications.index', ['tab' => 'email']) }}" class="mt-4 inline-flex items-center text-blue-600 hover:text-blue-700 text-sm font-medium">
                     ตั้งค่าอีเมล <i class="fas fa-arrow-right ml-2"></i>
                 </a>
+            </div>
+
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 md:col-span-2">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-clock-rotate-left text-slate-600"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-semibold text-gray-900">ประวัติการส่ง</h3>
+                        <p class="text-xs text-gray-500">อีเมล (delivery log) และ LINE (message log)</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-4">
+                    <a href="{{ route('settings.notifications.index', ['tab' => 'logs', 'log_source' => 'email']) }}"
+                       class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 font-medium">
+                        ประวัติอีเมล <i class="fas fa-arrow-right ml-1 text-xs"></i>
+                    </a>
+                    <a href="{{ route('settings.notifications.index', ['tab' => 'logs', 'log_source' => 'line']) }}"
+                       class="inline-flex items-center text-sm text-primary-600 hover:text-primary-800 font-medium">
+                        ประวัติ LINE <i class="fas fa-arrow-right ml-1 text-xs"></i>
+                    </a>
+                    <a href="{{ route('settings.notifications.index', ['tab' => 'rules']) }}"
+                       class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 font-medium">
+                        กฎเหตุการณ์ <i class="fas fa-arrow-right ml-1 text-xs"></i>
+                    </a>
+                </div>
             </div>
         </div>
 

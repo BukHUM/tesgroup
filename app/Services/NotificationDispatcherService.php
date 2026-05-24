@@ -114,20 +114,30 @@ class NotificationDispatcherService
         array $data,
         array $context,
     ): void {
+        $subject = $context['email_subject'] ?? $title;
+
         if (! $this->rules->isEnabled($ruleKey, 'email')) {
             return;
         }
 
         if (! $this->emailChannel->canSend()) {
+            $this->emailChannel->logSkipped($eventKey, 'email_channel_disabled_or_not_configured', $subject, $data);
+
             return;
         }
 
-        $emails = $this->resolver->resolveEmails($ruleKey, $context);
+        $emailContext = array_merge($context, ['preference_event_key' => $eventKey]);
+        $emails = $this->resolver->resolveEmails($ruleKey, $emailContext);
         if ($emails === []) {
+            $this->emailChannel->logSkipped(
+                $eventKey,
+                $this->describeSkippedEmail($ruleKey, $emailContext),
+                $subject,
+                $data,
+            );
+
             return;
         }
-
-        $subject = $context['email_subject'] ?? $title;
 
         foreach ($emails as $email) {
             try {
@@ -140,6 +150,42 @@ class NotificationDispatcherService
                 ]);
             }
         }
+    }
+
+    /**
+     * @param  array{explicit_user_ids?: array<int, int>, reporter_id?: int, preference_event_key?: string}  $context
+     */
+    private function describeSkippedEmail(string $ruleKey, array $context): string
+    {
+        $prefKey = (string) ($context['preference_event_key'] ?? $ruleKey);
+        $userIds = $this->resolver->resolveUserIds($ruleKey, 'email', $context);
+
+        if ($userIds === []) {
+            return 'no_recipients: ไม่พบผู้รับตามกฎ (โหมดผู้รับหรือบริบทไม่ตรง)';
+        }
+
+        $users = \App\Models\User::query()
+            ->whereIn('id', $userIds)
+            ->where('inactive', 0)
+            ->get(['id', 'email']);
+
+        $noEmail = $users->filter(fn (\App\Models\User $u) => trim((string) $u->email) === '')->count();
+        $optedOut = $users->filter(function (\App\Models\User $u) use ($prefKey) {
+            return trim((string) $u->email) !== ''
+                && ! $this->userPreferences->allows((int) $u->id, $prefKey, 'email');
+        })->count();
+
+        $parts = [];
+        if ($noEmail > 0) {
+            $parts[] = "ผู้ใช้ {$noEmail} คนไม่มีอีเมลในระบบ";
+        }
+        if ($optedOut > 0) {
+            $parts[] = "ผู้ใช้ {$optedOut} คนปิดรับอีเมลเหตุการณ์นี้";
+        }
+
+        return $parts !== []
+            ? 'no_deliverable_email: '.implode('; ', $parts)
+            : 'no_deliverable_email: ไม่พบอีเมลที่ส่งได้';
     }
 
     /**

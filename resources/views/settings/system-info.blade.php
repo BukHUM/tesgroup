@@ -5,30 +5,22 @@
 @section('content')
 <div class="p-6">
     <!-- Page Header -->
-    <div class="tes-page-header mb-8">
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">ข้อมูลระบบ</h2>
-                <p class="text-gray-600">ข้อมูลเวอร์ชันและสถานะของระบบ TES Group</p>
-            </div>
-            <div class="flex flex-wrap gap-2 shrink-0">
-                <button onclick="refreshSystemInfo()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
-                    <i class="fas fa-sync-alt mr-2"></i>
-                    รีเฟรชข้อมูล
-                </button>
-                <button onclick="exportSystemInfo()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">
-                    <i class="fas fa-download mr-2"></i>
-                    ส่งออกข้อมูล
-                </button>
-                <a href="{{ route('settings.index') }}" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors">
-                    <i class="fas fa-arrow-left mr-2"></i>
-                    กลับภาพรวม
-                </a>
-            </div>
+    <div class="tes-page-header mb-4 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-900 mb-2">ข้อมูลระบบ</h2>
+            <p class="text-gray-600">ข้อมูลเวอร์ชันและสถานะของระบบ TES Group</p>
+        </div>
+        <div class="flex flex-wrap gap-2 shrink-0">
+            <button onclick="refreshSystemInfo()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors text-sm">
+                <i class="fas fa-sync-alt mr-2"></i>
+                รีเฟรชข้อมูล
+            </button>
+            <button onclick="exportSystemInfo()" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors text-sm">
+                <i class="fas fa-download mr-2"></i>
+                ส่งออกข้อมูล
+            </button>
         </div>
     </div>
-
-    @include('settings.partials.subnav')
 
     <!-- System Information Cards -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">

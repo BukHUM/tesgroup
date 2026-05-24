@@ -720,9 +720,20 @@
         /* ===== SETTINGS SUBMENU ===== */
         let settingsMenuExpanded = localStorage.getItem('settingsMenuExpanded') === 'true';
 
+        function isSettingsNavPath(path) {
+            if (path.startsWith('/settings/notifications')) {
+                return true;
+            }
+            if (path === '/settings' || path === '/settings/backup' || path.startsWith('/settings/backup/')) {
+                return true;
+            }
+
+            return false;
+        }
+
         document.addEventListener('DOMContentLoaded', function() {
-            const isSettingsPage = window.location.pathname.startsWith('/settings');
-            if (isSettingsPage || settingsMenuExpanded) {
+            const path = window.location.pathname;
+            if (isSettingsNavPath(path) || settingsMenuExpanded) {
                 expandSettingsMenu();
             }
         });
@@ -756,6 +767,56 @@
             icon.classList.add('fa-chevron-up');
             settingsMenuExpanded = true;
             localStorage.setItem('settingsMenuExpanded', 'true');
+        }
+
+        /* ===== SYSTEM TOOLS SUBMENU ===== */
+        let systemToolsMenuExpanded = localStorage.getItem('systemToolsMenuExpanded') === 'true';
+
+        function isSystemToolsNavPath(path) {
+            return path.startsWith('/system-health')
+                || path.startsWith('/settings/scripts')
+                || path === '/settings/system-info'
+                || path.startsWith('/settings/audit-log')
+                || path === '/settings/maintenance'
+                || path.startsWith('/settings/maintenance/');
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const path = window.location.pathname;
+            if (isSystemToolsNavPath(path) || systemToolsMenuExpanded) {
+                expandSystemToolsMenu();
+            }
+        });
+
+        function toggleSystemToolsMenu() {
+            const submenu = document.getElementById('systemToolsSubmenu');
+            const icon = document.getElementById('systemToolsMenuIcon');
+            if (!submenu || !icon) return;
+
+            if (systemToolsMenuExpanded) {
+                submenu.classList.add('hidden');
+                icon.classList.remove('fa-chevron-up');
+                icon.classList.add('fa-chevron-down');
+                systemToolsMenuExpanded = false;
+            } else {
+                submenu.classList.remove('hidden');
+                icon.classList.remove('fa-chevron-down');
+                icon.classList.add('fa-chevron-up');
+                systemToolsMenuExpanded = true;
+            }
+            localStorage.setItem('systemToolsMenuExpanded', systemToolsMenuExpanded.toString());
+        }
+
+        function expandSystemToolsMenu() {
+            const submenu = document.getElementById('systemToolsSubmenu');
+            const icon = document.getElementById('systemToolsMenuIcon');
+            if (!submenu || !icon) return;
+
+            submenu.classList.remove('hidden');
+            icon.classList.remove('fa-chevron-down');
+            icon.classList.add('fa-chevron-up');
+            systemToolsMenuExpanded = true;
+            localStorage.setItem('systemToolsMenuExpanded', 'true');
         }
 
         /* ===== FEEDBACK SUBMENU ===== */

@@ -14,8 +14,6 @@
         </a>
     </div>
 
-    @include('settings.partials.subnav')
-
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div class="xl:col-span-1 space-y-4">
             <div class="bg-white rounded-lg border border-gray-200 shadow-sm p-5">

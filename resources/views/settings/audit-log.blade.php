@@ -5,20 +5,10 @@
 @section('content')
 <div class="p-6">
     <!-- Page Header -->
-    <div class="tes-page-header mb-8">
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">Audit Log</h2>
-                <p class="text-gray-600">ประวัติการใช้งาน (ฐานข้อมูล) และ log แอปพลิเคชัน (ไฟล์ .log)</p>
-            </div>
-            <a href="{{ route('settings.index') }}" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors shrink-0">
-                <i class="fas fa-arrow-left mr-2"></i>
-                กลับภาพรวม
-            </a>
-        </div>
+    <div class="tes-page-header mb-4">
+        <h2 class="text-2xl font-bold text-gray-900 mb-2">Audit Log</h2>
+        <p class="text-gray-600">ประวัติการใช้งาน (ฐานข้อมูล) และ log แอปพลิเคชัน (ไฟล์ .log)</p>
     </div>
-
-    @include('settings.partials.subnav')
 
     @php
         $auditTab = $tab ?? 'usage';
@@ -29,27 +19,34 @@
         $appAlertCount = count($recentLogAlerts ?? []);
     @endphp
 
-    <nav class="mb-6 flex flex-wrap gap-2 border-b border-gray-200 pb-2" aria-label="แท็บ Audit Log">
-        @foreach($auditTabs as $key => $meta)
-            @php
-                $auditTabHref = array_filter(array_merge(
-                    ['tab' => $key],
-                    $key === 'usage'
-                        ? request()->only(['user_id', 'action', 'date_from', 'date_to', 'page'])
-                        : request()->only(['log_file', 'log_tail_kb'])
-                ));
-            @endphp
-            <a href="{{ route('settings.audit-log', $auditTabHref) }}"
-               class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors {{ $auditTab === $key ? 'bg-primary-600 text-white' : 'text-gray-700 hover:bg-gray-100' }}">
-                <i class="fas {{ $meta['icon'] }} {{ $auditTab === $key ? 'text-white' : $meta['icon_color'] }}"></i>
-                {{ $meta['label'] }}
-                @if($key === 'app' && $appAlertCount > 0)
-                    <span class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full text-[10px] font-bold {{ $auditTab === 'app' ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800' }}">
-                        {{ $appAlertCount }}
-                    </span>
-                @endif
-            </a>
-        @endforeach
+    <nav class="mb-6 bg-white rounded-lg shadow-sm border border-gray-200 p-2 overflow-x-auto" aria-label="แท็บ Audit Log">
+        <ul class="flex flex-wrap gap-1 min-w-max" role="tablist">
+            @foreach($auditTabs as $key => $meta)
+                @php
+                    $auditTabHref = array_filter(array_merge(
+                        ['tab' => $key],
+                        $key === 'usage'
+                            ? request()->only(['user_id', 'action', 'date_from', 'date_to', 'page'])
+                            : request()->only(['log_file', 'log_tail_kb'])
+                    ));
+                    $auditTabActive = $auditTab === $key;
+                @endphp
+                <li role="presentation">
+                    <a href="{{ route('settings.audit-log', $auditTabHref) }}"
+                       role="tab"
+                       aria-selected="{{ $auditTabActive ? 'true' : 'false' }}"
+                       class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors {{ $auditTabActive ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-700 bg-gray-50 border border-gray-200 hover:bg-gray-100' }}">
+                        <i class="fas {{ $meta['icon'] }} {{ $auditTabActive ? 'text-white' : $meta['icon_color'] }}"></i>
+                        {{ $meta['label'] }}
+                        @if($key === 'app' && $appAlertCount > 0)
+                            <span class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full text-[10px] font-bold {{ $auditTabActive ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800' }}">
+                                {{ $appAlertCount }}
+                            </span>
+                        @endif
+                    </a>
+                </li>
+            @endforeach
+        </ul>
     </nav>
 
     @if($auditTab === 'usage')
@@ -378,6 +375,8 @@
 
     @include('settings.partials.audit-log-auto-feedback')
 
+    @include('settings.partials.application-log-management')
+
     @include('settings.partials.application-log-alerts', ['recentLogAlerts' => $recentLogAlerts ?? []])
 
     <!-- Application / Laravel logs (storage/logs) -->
@@ -460,7 +459,9 @@
 <script>
 const auditLogClearUrl = @json(route('settings.audit-log.clear'));
 const auditLogClearAppUrl = @json(route('settings.audit-log.clear-app-log'));
+const auditLogClearAllAppUrl = @json(route('settings.audit-log.clear-all-app-logs'));
 const auditLogRetentionUrl = @json(route('settings.audit-log.retention'));
+const auditLogAppLogRetentionUrl = @json(route('settings.audit-log.app-log-retention'));
 const auditLogFilters = @json($auditLogFiltersForJs);
 
 function csrfToken() {
@@ -562,6 +563,36 @@ function saveAuditLogRetention() {
         'บันทึกการตั้งค่า',
         'เก็บประวัติ Audit Log ' + days + ' วัน — ระบบจะลบรายการที่เก่ากว่านี้ทันที',
         { retention_days: days }
+    );
+}
+
+function saveApplicationLogRetention() {
+    const el = document.getElementById('appLogRetentionDays');
+    if (!el) return;
+    const days = parseInt(el.value, 10);
+    postAuditAction(
+        auditLogAppLogRetentionUrl,
+        'บันทึกการตั้งค่า',
+        'เก็บไฟล์ log แอป ' + days + ' วัน — ระบบจะลบไฟล์ที่เก่ากว่านี้ทันที',
+        { retention_days: days }
+    );
+}
+
+function clearSelectedApplicationLog() {
+    const sel = document.getElementById('appLogFileSelect');
+    if (!sel || !sel.value) {
+        Swal.fire({ icon: 'info', title: 'เลือกไฟล์ log', text: 'กรุณาเลือกไฟล์ในช่อง「ไฟล์ log」ก่อน' });
+        return;
+    }
+    clearApplicationLogFile(sel.value);
+}
+
+function clearAllApplicationLogFiles() {
+    postAuditAction(
+        auditLogClearAllAppUrl,
+        'ลบไฟล์ log ทั้งหมด',
+        'ลบทุกไฟล์ .log ใน storage/logs (ย้อนกลับไม่ได้) — แอปจะสร้างไฟล์ใหม่เมื่อมีการเขียน log',
+        {}
     );
 }
 

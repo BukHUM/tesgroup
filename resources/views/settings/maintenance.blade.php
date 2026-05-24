@@ -4,12 +4,10 @@
 
 @section('content')
 <div class="p-6">
-    <div class="tes-page-header mb-8">
-        <h2 class="text-2xl font-bold text-gray-900 mb-2">ตั้งค่าระบบ</h2>
-        <p class="text-gray-600">บำรุงรักษาระบบ — ล้าง cache/log, queue, Telescope และ archive รายการ</p>
+    <div class="tes-page-header mb-4">
+        <h2 class="text-2xl font-bold text-gray-900 mb-2">บำรุงรักษา</h2>
+        <p class="text-gray-600">ล้าง cache/log, queue, Telescope และ archive รายการ</p>
     </div>
-
-    @include('settings.partials.subnav')
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Cache / Optimize -->

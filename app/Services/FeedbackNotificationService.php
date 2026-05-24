@@ -26,7 +26,7 @@ class FeedbackNotificationService
         $typeLabel = FeedbackTicket::typeLabel($ticket->type);
 
         $this->notifyUsers(
-            $this->feedbackManagerIds($actor->id),
+            $this->feedbackManagerIds((int) $ticket->user_id),
             'feedback_ticket_created',
             'คำขอใหม่ #'.$ticket->id,
             "{$reporterName} แจ้ง{$typeLabel}: {$ticket->subject}",
@@ -204,12 +204,20 @@ class FeedbackNotificationService
             return;
         }
 
+        $context = ['explicit_user_ids' => $ids];
+        if (! empty($data['feedback_ticket_id'])) {
+            $ticket = FeedbackTicket::query()->find((int) $data['feedback_ticket_id']);
+            if ($ticket && (int) $ticket->user_id > 0) {
+                $context['reporter_id'] = (int) $ticket->user_id;
+            }
+        }
+
         app(NotificationDispatcherService::class)->dispatch(
             $type,
             $title,
             $message,
             $data,
-            ['explicit_user_ids' => $ids],
+            $context,
         );
     }
 

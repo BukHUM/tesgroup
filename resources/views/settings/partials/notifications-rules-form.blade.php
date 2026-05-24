@@ -24,6 +24,11 @@
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6 overflow-hidden">
             <div class="px-6 py-3 bg-gray-50 border-b border-gray-200">
                 <h3 class="font-semibold text-gray-900">{{ $groupTitle }}</h3>
+                @if($groupKey === 'feedback')
+                    <p class="text-xs text-amber-800 mt-1">
+                        อีเมลจะส่งไปเฉพาะผู้ใช้ที่มีอีเมลในข้อมูลบัญชี — ทีมจัดการ Feedback ที่ไม่มีอีเมลจะไม่ได้รับ (ดูประวัติการส่ง → อีเมล สถานะ skipped)
+                    </p>
+                @endif
             </div>
             <div class="divide-y divide-gray-100">
                 @foreach($groupEvents as $eventKey => $event)

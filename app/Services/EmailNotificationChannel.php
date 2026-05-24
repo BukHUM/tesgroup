@@ -209,6 +209,14 @@ class EmailNotificationChannel
     /**
      * @param  array<string, mixed>|null  $meta
      */
+    /**
+     * บันทึกเมื่อไม่ส่ง (ไม่มีผู้รับ / ช่องทางปิด) — ให้เห็นในประวัติการส่ง
+     */
+    public function logSkipped(string $eventKey, string $reason, ?string $subject = null, ?array $meta = null): void
+    {
+        $this->logDelivery('-', 'skipped', $reason, $eventKey, $subject, $meta);
+    }
+
     private function logDelivery(
         string $recipient,
         string $status,

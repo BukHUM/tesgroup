@@ -4,12 +4,10 @@
 
 @section('content')
 <div class="p-6">
-    <div class="tes-page-header mb-8">
-        <h2 class="text-2xl font-bold text-gray-900 mb-2">ตั้งค่าระบบ</h2>
-        <p class="text-gray-600">เครื่องมือสคริปต์สำหรับผู้ดูแลระบบ — รัน dry-run ก่อนทุกครั้ง</p>
+    <div class="tes-page-header mb-4">
+        <h2 class="text-2xl font-bold text-gray-900 mb-2">เครื่องมือสคริปต์</h2>
+        <p class="text-gray-600">รันสคริปต์ดูแลระบบ — ควร dry-run ก่อนทุกครั้ง</p>
     </div>
-
-    @include('settings.partials.subnav')
 
     <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         <i class="fas fa-exclamation-triangle mr-2"></i>

@@ -153,9 +153,19 @@ class SettingsNotificationController extends Controller
 
         $appSettings->set('notification_delivery_log_retention_days', (string) $validated['days']);
 
+        $message = 'บันทึกระยะเก็บประวัติอีเมล '.$validated['days'].' วันแล้ว';
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'days' => (int) $validated['days'],
+            ]);
+        }
+
         return redirect()
             ->route('settings.notifications.index', ['tab' => 'logs', 'log_source' => 'email'])
-            ->with('success', 'บันทึกระยะเก็บประวัติอีเมล '.$validated['days'].' วันแล้ว');
+            ->with('success', $message);
     }
 
     public function updateRules(Request $request)

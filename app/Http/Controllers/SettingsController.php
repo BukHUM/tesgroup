@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
 use App\Services\AppSettingService;
 use App\Services\ApplicationLogAlertReader;
+use App\Services\ApplicationLogRetentionService;
 use App\Services\AuditLogRetentionService;
 use App\Services\LogAutoFeedbackTicketService;
 use App\Services\BackupService;
@@ -532,6 +533,7 @@ class SettingsController extends Controller
     public function auditLog(
         Request $request,
         AuditLogRetentionService $retention,
+        ApplicationLogRetentionService $appLogRetention,
         ApplicationLogAlertReader $logAlerts,
         LogAutoFeedbackTicketService $logAutoFeedback,
     ) {
@@ -564,7 +566,8 @@ class SettingsController extends Controller
             $auditLogTotal = 0;
             $users = collect();
 
-            $applicationLogFiles = $this->listStorageLogFiles();
+            $appLogRetention->pruneIfDue();
+            $applicationLogFiles = $appLogRetention->listLogFiles();
         } else {
             $auditLogs = $this->buildAuditLogQuery($request)
                 ->orderBy('created_at', 'desc')
@@ -577,6 +580,10 @@ class SettingsController extends Controller
         $logAutoFeedbackEnabled = $logAutoFeedback->isEnabled();
         $logAutoFeedbackDedupeHours = $logAutoFeedback->dedupeHours();
         $logAutoFeedbackMinLevel = $logAutoFeedback->minLevel();
+
+        $appLogRetentionDays = $appLogRetention->currentDays();
+        $appLogRetentionOptions = $appLogRetention->allowedDays();
+        $appLogRetentionCutoff = $appLogRetention->cutoffDate();
 
         return view('settings.audit-log', compact(
             'tab',
@@ -592,6 +599,9 @@ class SettingsController extends Controller
             'auditRetentionDays',
             'auditRetentionOptions',
             'auditRetentionCutoff',
+            'appLogRetentionDays',
+            'appLogRetentionOptions',
+            'appLogRetentionCutoff',
             'logAutoFeedbackEnabled',
             'logAutoFeedbackDedupeHours',
             'logAutoFeedbackMinLevel',
@@ -619,34 +629,6 @@ class SettingsController extends Controller
             'enabled' => in_array((string) $appSettings->get('log_auto_feedback_enabled', '0'), ['1', 'true'], true),
             'dedupe_hours' => (int) $appSettings->get('log_auto_feedback_dedupe_hours', '24'),
         ]);
-    }
-
-    public function runLogAutoFeedback(LogAutoFeedbackTicketService $service): \Illuminate\Http\JsonResponse
-    {
-        if (! $service->isEnabled()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'ยังไม่ได้เปิดใช้งาน — ติ๊กเปิดใช้งานแล้วบันทึกก่อน',
-            ], 422);
-        }
-
-        $result = $service->process();
-
-        $message = sprintf(
-            'สร้างเคส %d รายการ · ข้าม (dedupe) %d รายการ',
-            $result['created'],
-            $result['skipped'],
-        );
-
-        if (! empty($result['errors'])) {
-            $message .= ' · มีข้อผิดพลาด '.count($result['errors']).' รายการ';
-        }
-
-        return response()->json([
-            'success' => empty($result['errors']),
-            'message' => $message,
-            'result' => $result,
-        ], empty($result['errors']) ? 200 : 422);
     }
 
     /**
@@ -824,34 +806,104 @@ class SettingsController extends Controller
     /**
      * ล้างเนื้อหาไฟล์ log แอปพลิเคชันที่เลือก (storage/logs)
      */
-    public function clearApplicationLogFile(Request $request)
+    public function clearApplicationLogFile(Request $request, ApplicationLogRetentionService $appLogRetention)
     {
         $validated = $request->validate([
             'log_file' => 'required|string|max:255',
         ]);
 
         $filename = $validated['log_file'];
-        $resolvedPath = $this->resolveStorageLogFilePath($filename);
-
-        if ($resolvedPath === null) {
-            return response()->json([
-                'success' => false,
-                'message' => 'ไม่พบไฟล์หรือไม่อนุญาตให้ล้างไฟล์นี้',
-            ], 422);
-        }
 
         try {
-            File::put($resolvedPath, '');
+            $appLogRetention->clearFileContent($filename);
 
             AuditLog::logActivity(
                 'clear_logs',
-                'ล้างไฟล์ log แอปพลิเคชัน: '.$filename,
+                'ล้างเนื้อหาไฟล์ log แอปพลิเคชัน: '.$filename,
                 ['log_file' => $filename],
             );
 
             return response()->json([
                 'success' => true,
-                'message' => 'ล้างไฟล์ '.$filename.' เรียบร้อยแล้ว',
+                'message' => 'ล้างเนื้อหาไฟล์ '.$filename.' เรียบร้อยแล้ว (ไฟล์ยังอยู่)',
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function clearAllApplicationLogFiles(ApplicationLogRetentionService $appLogRetention)
+    {
+        try {
+            $deleted = $appLogRetention->deleteAllLogFiles();
+
+            AuditLog::logActivity(
+                'clear_logs',
+                'ลบไฟล์ log แอปพลิเคชันทั้งหมด '.count($deleted).' ไฟล์',
+                ['deleted_files' => $deleted],
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => 'ลบไฟล์ log ทั้งหมดเรียบร้อยแล้ว ('.count($deleted).' ไฟล์)',
+                'deleted' => $deleted,
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'เกิดข้อผิดพลาด: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function updateApplicationLogRetention(Request $request, ApplicationLogRetentionService $appLogRetention)
+    {
+        $validated = $request->validate([
+            'retention_days' => ['required', 'integer', Rule::in($appLogRetention->allowedDays())],
+        ], [
+            'retention_days.required' => 'กรุณาเลือกจำนวนวัน',
+            'retention_days.in' => 'จำนวนวันไม่ถูกต้อง',
+        ]);
+
+        try {
+            $oldDays = $appLogRetention->currentDays();
+            $newDays = (int) $validated['retention_days'];
+            $appLogRetention->setDays($newDays);
+            $deleted = $appLogRetention->pruneExpired($newDays);
+
+            AuditLog::logActivity(
+                'settings_update',
+                'ตั้งค่าเก็บไฟล์ log แอป '.$newDays.' วัน (เดิม '.$oldDays.' วัน)',
+                [
+                    'setting' => 'app_log_retention_days',
+                    'retention_days' => $newDays,
+                    'old_retention_days' => $oldDays,
+                    'pruned_files' => $deleted,
+                ]
+            );
+
+            $message = 'บันทึกการตั้งค่าเรียบร้อย (เก็บไฟล์ log '.$newDays.' วัน)';
+            if ($deleted !== []) {
+                $message .= ' — ลบไฟล์เก่า '.count($deleted).' ไฟล์';
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'retention_days' => $newDays,
+                'deleted_files' => $deleted,
             ]);
         } catch (\Throwable $e) {
             report($e);

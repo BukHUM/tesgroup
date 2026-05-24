@@ -5,10 +5,10 @@
             เปิดเคส Feedback อัตโนมัติจาก Log
         </h3>
         <p class="text-sm text-gray-600 mt-1">
-            เมื่อพบ log ระดับ <strong>{{ strtoupper($logAutoFeedbackMinLevel ?? 'error') }}</strong> ขึ้นไป
-            ระบบจะสร้างคำขอ Feedback (เคส) และแจ้งทีม — ข้อความเดิมไม่สร้างซ้ำภายใน
-            <strong>{{ (int) ($logAutoFeedbackDedupeHours ?? 24) }}</strong> ชั่วโมง
-            · ตรวจทุก <strong>10 นาที</strong>
+            เมื่อพบ log ระดับ <strong>Error, Critical, Alert, Emergency</strong>
+            (ไม่รวม Warning) ระบบจะสร้างคำขอ Feedback (เคส) และแจ้งทีม —
+            ข้อความเดิมไม่สร้างซ้ำภายใน <strong>{{ (int) ($logAutoFeedbackDedupeHours ?? 24) }}</strong> ชั่วโมง
+            · ตรวจทุก <strong>10 นาที</strong> (cron)
         </p>
     </div>
     <div class="p-6 flex flex-col lg:flex-row lg:flex-wrap lg:items-end gap-4">
@@ -23,16 +23,10 @@
                    value="{{ (int) ($logAutoFeedbackDedupeHours ?? 24) }}"
                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
         </div>
-        <div class="flex flex-wrap gap-2">
-            <button type="button" id="logAutoFeedbackSaveBtn"
-                    class="px-4 py-2 text-sm rounded-lg bg-primary-600 text-white hover:bg-primary-700">
-                <i class="fas fa-save mr-1"></i>บันทึก
-            </button>
-            <button type="button" id="logAutoFeedbackRunBtn"
-                    class="px-4 py-2 text-sm rounded-lg border border-violet-300 text-violet-800 bg-violet-50 hover:bg-violet-100">
-                <i class="fas fa-play mr-1"></i>รันทดสอบตอนนี้
-            </button>
-        </div>
+        <button type="button" id="logAutoFeedbackSaveBtn"
+                class="px-4 py-2 text-sm rounded-lg bg-primary-600 text-white hover:bg-primary-700">
+            <i class="fas fa-save mr-1"></i>บันทึก
+        </button>
         <p id="logAutoFeedbackResult" class="w-full text-sm hidden"></p>
     </div>
 </div>
@@ -41,14 +35,12 @@
 <script>
 (function () {
     const saveBtn = document.getElementById('logAutoFeedbackSaveBtn');
-    const runBtn = document.getElementById('logAutoFeedbackRunBtn');
     const enabledEl = document.getElementById('logAutoFeedbackEnabled');
     const dedupeEl = document.getElementById('logAutoFeedbackDedupeHours');
     const resultEl = document.getElementById('logAutoFeedbackResult');
     if (!saveBtn || !enabledEl) return;
 
     const saveUrl = @json(route('settings.audit-log.log-auto-feedback'));
-    const runUrl = @json(route('settings.audit-log.log-auto-feedback-run'));
     const csrf = @json(csrf_token());
 
     function showResult(text, ok) {
@@ -78,27 +70,6 @@
             saveBtn.disabled = false;
         }
     });
-
-    if (runBtn) {
-        runBtn.addEventListener('click', async function () {
-            runBtn.disabled = true;
-            try {
-                const body = new FormData();
-                body.append('_token', csrf);
-                const res = await fetch(runUrl, {
-                    method: 'POST',
-                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                    body,
-                });
-                const data = await res.json();
-                showResult(data.message || '', data.success);
-            } catch (e) {
-                showResult('รันไม่สำเร็จ', false);
-            } finally {
-                runBtn.disabled = false;
-            }
-        });
-    }
 })();
 </script>
 @endpush
