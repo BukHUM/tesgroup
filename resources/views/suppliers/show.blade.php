@@ -5,7 +5,7 @@
 @section('content')
 <div class="p-6">
     <!-- Page Header -->
-    <div class="mb-8">
+    <div class="tes-page-header mb-8">
         <div class="flex items-center justify-between">
             <div class="flex items-center space-x-4">
                 <a href="{{ route('suppliers.index') }}" class="p-2 rounded-lg hover:bg-gray-100 transition-colors">

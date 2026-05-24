@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Http\Controllers\NotificationController;
 use App\Models\Transaction;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -10,8 +9,8 @@ use Illuminate\Support\Facades\Log;
 class TransactionCollectionStatusService
 {
     public function __construct(
-        private readonly DriverTrackService $driverTrack,
         private readonly LineCollectionNotificationService $lineNotifications,
+        private readonly CollectionSurveyService $collectionSurvey,
     ) {}
 
     /**
@@ -79,7 +78,7 @@ class TransactionCollectionStatusService
      */
     public function checkOut(Transaction $transaction, ?int $updateBy = null): array
     {
-        $transaction = $transaction->fresh(['hospital']);
+        $transaction->loadMissing(['hospital', 'factory', 'driver']);
         if ($transaction->inactive) {
             return $this->fail('รายการไม่พร้อมใช้งาน', lineSent: false);
         }
@@ -107,13 +106,14 @@ class TransactionCollectionStatusService
         if ($updateBy) {
             $transaction->update_by = $updateBy;
         }
+        if (! $transaction->track_expires_at || $transaction->track_expires_at->isFuture()) {
+            $transaction->track_expires_at = $now;
+        }
+        $this->collectionSurvey->prepareSurveyToken($transaction);
         $transaction->save();
 
-        $this->driverTrack->expire($transaction->fresh());
+        $lineResult = $this->lineNotifications->sendCompletedAfterCheckOut($transaction);
 
-        $lineResult = $this->lineNotifications->sendCompletedAfterCheckOut($transaction->fresh(['hospital']));
-
-        $transaction->loadMissing(['hospital', 'factory', 'driver']);
         $this->notifyWebCompleted($transaction);
 
         return [
@@ -144,7 +144,7 @@ class TransactionCollectionStatusService
                 ? ($driver->full_name ?? $driver->uname ?? '—')
                 : '—';
 
-            NotificationController::createGlobalNotification(
+            app(NotificationDispatcherService::class)->dispatch(
                 'transaction_checkin',
                 'รายการเริ่มดำเนินการ',
                 'รายการ #'.$transaction->ref_no.' จาก '.($hospital->hospital_name ?? '—').' ถึงหน้างานแล้ว โดย '.$driverLabel,
@@ -159,7 +159,7 @@ class TransactionCollectionStatusService
                     'longitude' => $longitude,
                     'address' => $chkAddress,
                     'checkin_source' => 'web',
-                ]
+                ],
             );
         } catch (\Throwable $e) {
             Log::warning('notifyWebCheckIn failed', [
@@ -171,7 +171,7 @@ class TransactionCollectionStatusService
 
     private function notifyWebCompleted(Transaction $transaction): void
     {
-        NotificationController::createGlobalNotification(
+        app(NotificationDispatcherService::class)->dispatch(
             'transaction_completed',
             'รายการเสร็จสิ้น',
             'รายการ #'.$transaction->ref_no.' เช็คเอาท์แล้ว โดย '.($transaction->driver->full_name ?? $transaction->driver->uname ?? '—'),
@@ -182,7 +182,7 @@ class TransactionCollectionStatusService
                 'factory_name' => $transaction->factory->full_name ?? '',
                 'completed_at' => $transaction->completed_at?->format('Y-m-d H:i:s'),
                 'completed_source' => 'mobile_checkout',
-            ]
+            ],
         );
     }
 

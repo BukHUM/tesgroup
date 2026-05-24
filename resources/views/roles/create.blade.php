@@ -4,9 +4,9 @@
 
 @section('content')
 <div class="p-6 max-w-5xl">
-    <div class="mb-6">
+    <div class="tes-page-header mb-8">
         <a href="{{ route('roles.index') }}" class="text-sm text-blue-600 hover:text-blue-800"><i class="fas fa-arrow-left mr-1"></i>กลับรายการ</a>
-        <h2 class="text-2xl font-bold text-gray-900 mt-2">เพิ่มบทบาท</h2>
+        <h2 class="text-2xl font-bold text-gray-900 mb-2 mt-2">เพิ่มบทบาท</h2>
     </div>
 
     @if ($errors->any())

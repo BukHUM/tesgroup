@@ -4,9 +4,9 @@
 
 @section('content')
 <div class="p-6">
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="tes-page-header mb-8 flex flex-wrap items-start justify-between gap-3">
         <div>
-            <h2 class="text-2xl font-bold text-gray-900">ประวัติข้อความ LINE</h2>
+            <h2 class="text-2xl font-bold text-gray-900 mb-2">ประวัติข้อความ LINE</h2>
             <p class="text-gray-600 text-sm mt-1">ตรวจสอบการส่งแจ้งลูกค้า (departure / near_arrival / completed_survey)</p>
         </div>
         <a href="{{ route('hospitals.index') }}" class="text-sm text-primary-600 hover:underline">

@@ -58,6 +58,14 @@ final class TransactionListStatus
         return ['key' => 'pending', 'label' => 'รอเริ่มเดินทาง', 'detail' => null];
     }
 
+    /**
+     * เริ่มดำเนินการแล้ว (เดินทาง / ใกล้ถึง / เช็คอิน) แต่ยังไม่เสร็จสิ้น
+     */
+    public static function hasOperationalActivity(object $row): bool
+    {
+        return self::hasCheckedIn($row) || ! empty($row->departure_started_at);
+    }
+
     public static function hasCheckedIn(object $row): bool
     {
         return ! empty($row->checked_in_at);

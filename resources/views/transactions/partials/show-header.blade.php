@@ -25,7 +25,7 @@
             <a href="{{ route('transactions.index') }}" class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 mb-3">
                 <i class="fas fa-arrow-left mr-2"></i>กลับรายการขนส่ง
             </a>
-            <h2 class="text-2xl font-bold text-gray-900 mb-1">รายละเอียดการขนส่ง</h2>
+            <h2 class="text-2xl font-bold text-gray-900 mb-2">รายละเอียดการขนส่ง</h2>
             <p class="text-gray-600">รหัสรายการ: <span class="font-medium text-gray-900">{{ $refNo }}</span></p>
         </div>
 

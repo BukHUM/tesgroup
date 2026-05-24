@@ -2,15 +2,22 @@
 
 อ้างอิง: [`MOBILE_COLLECTION_STATUS.md`](./MOBILE_COLLECTION_STATUS.md) · [`NGROK.md`](./NGROK.md) · [`LINE_IMPLEMENTATION_TODO.md`](./LINE_IMPLEMENTATION_TODO.md)
 
-## 1. ตั้งค่า `.env`
+## 1. ตั้งค่า Channel (เว็บหรือ `.env`)
+
+**แนะนำ:** เว็บ → **ตั้งค่าระบบ** → **การแจ้งเตือน** → แท็บ **LINE OA** (มี hint และลิงก์ไป LINE Developers Console)
+
+หรือใส่ใน `.env` แล้วรัน `php artisan notification:import-env`:
 
 ```env
-LINE_CHANNEL_SECRET=
-LINE_CHANNEL_ACCESS_TOKEN=
+LINE_CHANNEL_SECRET=        # Console → Channel → Basic settings → Channel secret
+LINE_CHANNEL_ACCESS_TOKEN=   # Console → Channel → Messaging API → Issue (Long-lived)
 LINE_NEAR_DISTANCE_KM=3
 LINE_WEBHOOK_ENABLED=true
 APP_URL=https://your-public-url   # ต้องเป็น HTTPS สำหรับ LINE webhook + ลิงก์ลูกค้า
 ```
+
+- [LINE Developers Console](https://developers.line.biz/console/)
+- [Channel access token (เอกสาร LINE)](https://developers.line.biz/en/docs/basics/channel-access-token/)
 
 ## 2. Webhook (ทดสอบ local)
 

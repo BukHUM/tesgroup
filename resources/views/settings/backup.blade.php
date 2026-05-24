@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="p-6">
-    <div class="mb-8 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+    <div class="tes-page-header mb-8 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-2">สำรองข้อมูล</h2>
             <p class="text-gray-600">สร้างและจัดการไฟล์สำรองฐานข้อมูล ไฟล์ระบบ หรือทั้งหมด</p>

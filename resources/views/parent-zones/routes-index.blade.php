@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="p-6">
-    <div class="mb-8">
+    <div class="tes-page-header mb-8">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">สายงาน</h2>

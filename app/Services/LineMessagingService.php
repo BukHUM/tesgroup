@@ -10,11 +10,27 @@ use Illuminate\Support\Facades\Log;
 
 class LineMessagingService
 {
+    public function __construct(
+        private readonly ChannelSettingsService $channelSettings,
+    ) {}
+
     public function isConfigured(): bool
     {
-        $token = config('line.channel_access_token');
+        if (! $this->channelSettings->getBool('line', 'enabled', true)) {
+            return false;
+        }
 
-        return is_string($token) && $token !== '';
+        return $this->channelSettings->isLineConfigured();
+    }
+
+    private function accessToken(): ?string
+    {
+        return $this->channelSettings->getString('line', 'channel_access_token');
+    }
+
+    private function channelSecret(): ?string
+    {
+        return $this->channelSettings->getString('line', 'channel_secret');
     }
 
     /**
@@ -42,7 +58,7 @@ class LineMessagingService
         ];
 
         try {
-            $response = Http::withToken(config('line.channel_access_token'))
+            $response = Http::withToken($this->accessToken())
                 ->timeout(15)
                 ->post($url, $body);
 
@@ -55,11 +71,13 @@ class LineMessagingService
             $error = 'HTTP '.$response->status().': '.$response->body();
             $this->logMessage($hospitalId, $transactionId, $messageType, $lineUserId, 'failed', null, $error, $message);
             Log::warning('LINE push failed', ['user' => $lineUserId, 'status' => $response->status()]);
+            $this->notifyLinePushFailed($lineUserId, $messageType, $error);
 
             return ['ok' => false, 'error' => $error];
         } catch (\Throwable $e) {
             $this->logMessage($hospitalId, $transactionId, $messageType, $lineUserId, 'failed', null, $e->getMessage(), $message);
             Log::error('LINE push exception', ['message' => $e->getMessage()]);
+            $this->notifyLinePushFailed($lineUserId, $messageType, $e->getMessage());
 
             return ['ok' => false, 'error' => $e->getMessage()];
         }
@@ -77,7 +95,7 @@ class LineMessagingService
         }
 
         try {
-            $response = Http::withToken(config('line.channel_access_token'))
+            $response = Http::withToken($this->accessToken())
                 ->timeout(10)
                 ->get(config('line.api_base').'/profile/'.$lineUserId);
 
@@ -171,7 +189,7 @@ class LineMessagingService
 
     public function verifyWebhookSignature(string $body, ?string $signature): bool
     {
-        $secret = config('line.channel_secret');
+        $secret = $this->channelSecret();
         if (! is_string($secret) || $secret === '' || $signature === null || $signature === '') {
             return false;
         }
@@ -179,6 +197,20 @@ class LineMessagingService
         $hash = base64_encode(hash_hmac('sha256', $body, $secret, true));
 
         return hash_equals($hash, $signature);
+    }
+
+    private function notifyLinePushFailed(?string $lineUserId, string $messageType, string $error): void
+    {
+        try {
+            app(NotificationDispatcherService::class)->dispatch(
+                'line_push_failed',
+                'ส่ง LINE ไม่สำเร็จ',
+                'ประเภท: '.$messageType.' — '.mb_substr($error, 0, 300),
+                ['line_user_id' => $lineUserId, 'message_type' => $messageType],
+            );
+        } catch (\Throwable) {
+            // ไม่ให้กระทบ flow หลัก
+        }
     }
 
     private function logMessage(

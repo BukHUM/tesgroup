@@ -5,7 +5,7 @@
 @section('content')
 <div class="p-6">
     <!-- Page header (สอดคล้องหน้าพนักงาน — ไม่มี stats / filter) -->
-    <div class="mb-8">
+    <div class="tes-page-header mb-8">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
                 <a href="{{ route('roles.index') }}" class="inline-flex items-center text-sm font-medium text-primary-600 hover:text-primary-800 mb-2">

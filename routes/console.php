@@ -22,3 +22,7 @@ Schedule::command('audit:prune')
 Schedule::command('feedback:auto-close-resolved')
     ->hourly()
     ->withoutOverlapping();
+
+Schedule::command('notification:prune-delivery-logs')
+    ->dailyAt('03:00')
+    ->withoutOverlapping();

@@ -199,9 +199,18 @@ class FeedbackNotificationService
      */
     protected function notifyUsers(array $userIds, string $type, string $title, string $message, array $data = []): void
     {
-        foreach (array_unique(array_filter($userIds)) as $userId) {
-            NotificationController::createNotification($type, $title, $message, $userId, $data);
+        $ids = array_values(array_unique(array_filter(array_map('intval', $userIds), fn (int $id) => $id > 0)));
+        if ($ids === []) {
+            return;
         }
+
+        app(NotificationDispatcherService::class)->dispatch(
+            $type,
+            $title,
+            $message,
+            $data,
+            ['explicit_user_ids' => $ids],
+        );
     }
 
     protected function ticketData(FeedbackTicket $ticket): array

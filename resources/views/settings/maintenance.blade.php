@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="p-6">
-    <div class="mb-6">
+    <div class="tes-page-header mb-8">
         <h2 class="text-2xl font-bold text-gray-900 mb-2">ตั้งค่าระบบ</h2>
         <p class="text-gray-600">บำรุงรักษาระบบ — ล้าง cache/log, queue, Telescope และ archive รายการ</p>
     </div>

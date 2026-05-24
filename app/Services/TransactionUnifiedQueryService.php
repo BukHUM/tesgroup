@@ -71,6 +71,7 @@ class TransactionUnifiedQueryService
             if ($status === 'pending') {
                 $query->where($alias.'.inactive', 0)
                     ->whereNull($alias.'.checked_in_at')
+                    ->whereNull($alias.'.departure_started_at')
                     ->whereNull($alias.'.completed_at')
                     ->where($alias.'.doc_date', '=', $today);
             } elseif ($status === 'scheduled') {
@@ -79,9 +80,9 @@ class TransactionUnifiedQueryService
                     ->where($alias.'.doc_date', '>', $today);
             } elseif ($status === 'in_progress') {
                 $query->where($alias.'.inactive', 0)
-                    ->whereNotNull($alias.'.checked_in_at')
                     ->whereNull($alias.'.completed_at')
                     ->where($alias.'.doc_date', '>=', $today);
+                $this->whereHasOperationalActivity($query, $alias);
             } elseif ($status === 'completed') {
                 $query->where($alias.'.inactive', 0)->whereNotNull($alias.'.completed_at');
             } elseif ($status === 'overdue') {
@@ -148,11 +149,16 @@ class TransactionUnifiedQueryService
             ],
             [
                 'title' => 'รอการดำเนินการ',
-                'value' => $mk()->where('t.inactive', 0)->whereNull('t.checked_in_at')->whereNull('t.completed_at')->where('t.doc_date', '=', $today)->count(),
+                'value' => $mk()->where('t.inactive', 0)
+                    ->whereNull('t.checked_in_at')
+                    ->whereNull('t.departure_started_at')
+                    ->whereNull('t.completed_at')
+                    ->where('t.doc_date', '=', $today)
+                    ->count(),
                 'icon' => 'fas fa-clock',
                 'color' => 'warning',
                 'subtitle' => 'รายการ',
-                'description' => 'วันนี้ถึงกำหนดเก็บขน • ยังไม่เช็คอิน',
+                'description' => 'วันนี้ถึงกำหนดเก็บขน • ยังไม่เริ่มดำเนินการ',
                 'filter_value' => 'pending',
             ],
             [
@@ -166,11 +172,13 @@ class TransactionUnifiedQueryService
             ],
             [
                 'title' => 'กำลังดำเนินการ',
-                'value' => $mk()->where('t.inactive', 0)->whereNotNull('t.checked_in_at')->whereNull('t.completed_at')->where('t.doc_date', '>=', $today)->count(),
+                'value' => tap($mk()->where('t.inactive', 0)->whereNull('t.completed_at')->where('t.doc_date', '>=', $today), function ($q) {
+                    $this->whereHasOperationalActivity($q, 't');
+                })->count(),
                 'icon' => 'fas fa-truck',
                 'color' => 'info',
                 'subtitle' => 'รายการ',
-                'description' => 'เช็คอินแล้ว (วันนี้ขึ้นไป) • กำลังลงถัง/เก็บขน/สแกน QR',
+                'description' => 'เริ่มแล้ว (เดินทาง/ใกล้ถึง/เช็คอิน) • ยังไม่เสร็จสิ้น',
                 'filter_value' => 'in_progress',
             ],
             [
@@ -188,5 +196,16 @@ class TransactionUnifiedQueryService
             'cards' => $cards,
             'total_for_percent' => $totalActive,
         ];
+    }
+
+    /**
+     * มีการเริ่มงานแล้ว: เช็คอิน หรือเริ่มเดินทาง (รวมใกล้ถึง)
+     */
+    private function whereHasOperationalActivity(Builder $query, string $alias = 't'): void
+    {
+        $query->where(function ($q) use ($alias) {
+            $q->whereNotNull($alias.'.checked_in_at')
+                ->orWhereNotNull($alias.'.departure_started_at');
+        });
     }
 }

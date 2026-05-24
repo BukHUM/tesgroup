@@ -8,7 +8,10 @@ use Illuminate\Support\Str;
 
 class CollectionSurveyService
 {
-    public function ensureSurveyToken(Transaction $transaction): string
+    /**
+     * ตั้งค่า survey token บน model (ยังไม่ save) — ใช้ร่วมกับ checkOut save ครั้งเดียว
+     */
+    public function prepareSurveyToken(Transaction $transaction): string
     {
         if ($transaction->survey_token && $this->canSubmit($transaction)) {
             return $transaction->survey_token;
@@ -16,9 +19,19 @@ class CollectionSurveyService
 
         $transaction->survey_token = Str::random(48);
         $transaction->survey_expires_at = now()->addDays((int) config('line.survey.token_ttl_days', 30));
-        $transaction->save();
 
         return $transaction->survey_token;
+    }
+
+    public function ensureSurveyToken(Transaction $transaction): string
+    {
+        $token = $this->prepareSurveyToken($transaction);
+
+        if ($transaction->isDirty(['survey_token', 'survey_expires_at'])) {
+            $transaction->save();
+        }
+
+        return $token;
     }
 
     public function surveyUrl(Transaction $transaction): string

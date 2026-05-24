@@ -543,7 +543,7 @@ class MobileTransactionController extends Controller
                     $hospital = Hospital::find($transaction->hospital_id);
                     $factory = Factory::find($transaction->factory_id);
                     $driver = User::find($transaction->driver_id);
-                    NotificationController::createGlobalNotification(
+                    app(\App\Services\NotificationDispatcherService::class)->dispatch(
                         'transaction_completed',
                         'รายการเสร็จสิ้น',
                         'รายการ #'.$transaction->ref_no.' จาก '.($hospital->hospital_name ?? '—').' เสร็จสิ้นแล้ว โดย '.($driver?->full_name ?? $driver?->uname ?? '—'),
@@ -554,7 +554,7 @@ class MobileTransactionController extends Controller
                             'factory_name' => $factory->full_name ?? '',
                             'driver_name' => $driver->full_name ?? '',
                             'completed_at' => $now->format('Y-m-d H:i:s'),
-                        ]
+                        ],
                     );
                 }
             }

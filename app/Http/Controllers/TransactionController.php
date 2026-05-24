@@ -297,7 +297,7 @@ class TransactionController extends Controller
             ? "สร้างรายการล่วงหน้า {$count} รายการ (ชุดเดียวกัน) เรียบร้อยแล้ว"
             : 'เพิ่มรายการเรียบร้อยแล้ว';
 
-        NotificationController::createGlobalNotification(
+        app(\App\Services\NotificationDispatcherService::class)->dispatch(
             'transaction_created',
             $count > 1 ? 'สร้างรายการล่วงหน้าหลายรอบ' : 'รายการใหม่ถูกสร้าง',
             $count > 1
@@ -310,7 +310,7 @@ class TransactionController extends Controller
                 'factory_name' => $factory->full_name,
                 'batch_count' => $count,
                 'recurrence_series_id' => $seriesId,
-            ]
+            ],
         );
 
         return $this->redirectAfterFormSave(
@@ -519,8 +519,9 @@ class TransactionController extends Controller
         $transaction->loadMissing('hospital');
         $nextHospitalId = $transaction->next_hospital_id ?? $transaction->hospital_id;
 
-        $testLat = config('line.web_test.driver_lat');
-        $testLng = config('line.web_test.driver_lng');
+        $channelSettings = app(\App\Services\ChannelSettingsService::class);
+        $testLat = $channelSettings->get('line', 'web_test_driver_lat');
+        $testLng = $channelSettings->get('line', 'web_test_driver_lng');
         $driverLat = is_numeric($testLat) ? (float) $testLat : null;
         $driverLng = is_numeric($testLng) ? (float) $testLng : null;
 

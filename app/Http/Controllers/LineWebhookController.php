@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LinePendingLink;
+use App\Services\ChannelSettingsService;
 use App\Services\LineMessagingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -11,18 +12,19 @@ class LineWebhookController extends Controller
 {
     public function __construct(
         private readonly LineMessagingService $lineMessaging,
+        private readonly ChannelSettingsService $channelSettings,
     ) {}
 
     public function handle(Request $request)
     {
-        if (! config('line.webhook_enabled', true)) {
+        if (! $this->channelSettings->getBool('line', 'webhook_enabled', true)) {
             return response('OK', 200);
         }
 
         $body = $request->getContent();
         $signature = $request->header('X-Line-Signature');
 
-        $skipVerify = config('app.debug') && config('line.webhook_skip_signature_verify', false);
+        $skipVerify = config('app.debug') && $this->channelSettings->getBool('line', 'webhook_skip_signature_verify', false);
 
         if (! $skipVerify && ! $this->lineMessaging->verifyWebhookSignature($body, $signature)) {
             Log::warning('LINE webhook: invalid signature (ตรวจ LINE_CHANNEL_SECRET ใน .env ให้ตรงกับ Channel secret ใน LINE Console)');

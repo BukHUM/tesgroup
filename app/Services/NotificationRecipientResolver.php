@@ -1,0 +1,193 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+class NotificationRecipientResolver
+{
+    public function __construct(
+        private readonly NotificationRuleService $rules,
+        private readonly UserNotificationPreferenceService $userPreferences,
+    ) {}
+
+    /**
+     * @param  array{reporter_id?: int, explicit_user_ids?: array<int, int>}  $context
+     * @return array<int, int>
+     */
+    public function resolveUserIds(string $eventKey, string $channel, array $context = []): array
+    {
+        if (! empty($context['explicit_user_ids'])) {
+            return $this->uniqueIntIds($context['explicit_user_ids']);
+        }
+
+        $rule = $this->rules->findRule($eventKey, $channel);
+        $mode = $rule?->recipient_mode ?? $this->defaultMode($eventKey, $channel);
+        $payload = $this->decodePayload($rule?->recipient_payload);
+
+        return match ($mode) {
+            'reporter' => isset($context['reporter_id']) ? [(int) $context['reporter_id']] : [],
+            'feedback_managers' => $this->feedbackManagerIds($context['exclude_user_ids'] ?? []),
+            'roles' => $this->usersByRoleIds($payload['role_ids'] ?? []),
+            'users' => $this->uniqueIntIds($payload['user_ids'] ?? []),
+            'permission' => $this->usersByPermissions($payload['permissions'] ?? []),
+            'none' => $this->resolveNoneMode($eventKey, $channel),
+            default => [],
+        };
+    }
+
+    /**
+     * @param  array{reporter_id?: int, explicit_user_ids?: array<int, int>}  $context
+     * @return array<int, string>
+     */
+    public function resolveEmails(string $eventKey, array $context = []): array
+    {
+        $rule = $this->rules->findRule($eventKey, 'email');
+        $mode = $rule?->recipient_mode ?? $this->defaultMode($eventKey, 'email');
+        $payload = $this->decodePayload($rule?->recipient_payload);
+
+        $emails = [];
+
+        if ($mode === 'external_emails') {
+            foreach ($payload['emails'] ?? [] as $email) {
+                if (is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $emails[] = strtolower($email);
+                }
+            }
+        } else {
+            $userIds = $this->resolveUserIds($eventKey, 'email', $context);
+            if ($userIds !== []) {
+                $emails = User::query()
+                    ->whereIn('id', $userIds)
+                    ->where('inactive', 0)
+                    ->whereNotNull('email')
+                    ->where('email', '!=', '')
+                    ->get(['id', 'email'])
+                    ->filter(fn (User $user) => $this->userPreferences->allows((int) $user->id, $eventKey, 'email'))
+                    ->pluck('email')
+                    ->map(fn ($e) => strtolower((string) $e))
+                    ->all();
+            }
+        }
+
+        return array_values(array_unique(array_filter($emails)));
+    }
+
+    /**
+     * @param  array<int, int>  $exclude
+     * @return array<int, int>
+     */
+    private function feedbackManagerIds(array $exclude = []): array
+    {
+        return User::query()
+            ->where('inactive', 0)
+            ->with('roles')
+            ->get()
+            ->filter(fn (User $user) => $user->canManageFeedbackTickets())
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => ! in_array($id, $exclude, true))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  array<int, mixed>  $roleIds
+     * @return array<int, int>
+     */
+    private function usersByRoleIds(array $roleIds): array
+    {
+        $roleIds = $this->uniqueIntIds($roleIds);
+        if ($roleIds === []) {
+            return [];
+        }
+
+        return DB::table('tb_user_roles')
+            ->join('tb_user', 'tb_user.id', '=', 'tb_user_roles.user_id')
+            ->whereIn('tb_user_roles.role_id', $roleIds)
+            ->where('tb_user.inactive', 0)
+            ->distinct()
+            ->pluck('tb_user.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * @param  array<int, string>  $permissions
+     * @return array<int, int>
+     */
+    private function usersByPermissions(array $permissions): array
+    {
+        if ($permissions === []) {
+            return [];
+        }
+
+        return User::query()
+            ->where('inactive', 0)
+            ->with('roles')
+            ->get()
+            ->filter(function (User $user) use ($permissions) {
+                foreach ($permissions as $perm) {
+                    if (is_string($perm) && $perm !== '' && $user->hasWebPermission($perm)) {
+                        return true;
+                    }
+                }
+
+                return false;
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+  /**
+     * @return array<int, int>
+     */
+    private function resolveNoneMode(string $eventKey, string $channel): array
+    {
+        if ($channel !== 'web') {
+            return [];
+        }
+
+        $group = config("notification.events.{$eventKey}.group");
+
+        return match ($group) {
+            'transactions' => $this->usersByPermissions(['transactions']),
+            'feedback' => [],
+            'system' => $this->usersByPermissions(['settings']),
+            default => [],
+        };
+    }
+
+    private function defaultMode(string $eventKey, string $channel): string
+    {
+        return (string) (config("notification.events.{$eventKey}.default.{$channel}.recipient_mode") ?? 'none');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function decodePayload(?string $json): array
+    {
+        if ($json === null || $json === '') {
+            return [];
+        }
+
+        $decoded = json_decode($json, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    /**
+     * @param  array<int, mixed>  $ids
+     * @return array<int, int>
+     */
+    private function uniqueIntIds(array $ids): array
+    {
+        return array_values(array_unique(array_filter(array_map('intval', $ids), fn (int $id) => $id > 0)));
+    }
+}

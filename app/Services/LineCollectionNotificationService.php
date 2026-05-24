@@ -14,6 +14,7 @@ class LineCollectionNotificationService
         private readonly LineMessagingService $lineMessaging,
         private readonly DriverTrackService $driverTrack,
         private readonly CollectionSurveyService $collectionSurvey,
+        private readonly ChannelSettingsService $channelSettings,
     ) {}
 
     /**
@@ -171,7 +172,7 @@ class LineCollectionNotificationService
      */
     public function sendCompletedAfterCheckOut(Transaction $transaction): array
     {
-        $transaction = $transaction->fresh(['hospital']);
+        $transaction->loadMissing(['hospital']);
         if ($transaction->line_completed_sent_at) {
             return [
                 'fnsuccess' => 'true',
@@ -185,13 +186,11 @@ class LineCollectionNotificationService
             return $this->fail('ไม่พบโรงพยาบาล');
         }
 
-        $this->collectionSurvey->ensureSurveyToken($transaction->fresh());
-
         $result = $this->broadcastToHospital(
             $hospital,
-            $transaction->fresh(),
+            $transaction,
             'completed_survey',
-            $this->buildCompletedMessage($transaction->fresh(), $hospital),
+            $this->buildCompletedMessage($transaction, $hospital),
         );
 
         if ($result['any_sent']) {
@@ -241,7 +240,7 @@ class LineCollectionNotificationService
             return (float) $hospital->line_near_distance_km;
         }
 
-        return (float) config('line.near_distance_km', 3);
+        return $this->channelSettings->getFloat('line', 'near_distance_km', 3.0);
     }
 
     private function updateDriverLocation(Transaction $transaction, float $lat, float $lng): void
@@ -342,7 +341,9 @@ class LineCollectionNotificationService
     private function buildCompletedMessage(Transaction $transaction, Hospital $hospital): string
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
-        $surveyUrl = $this->collectionSurvey->surveyUrl($transaction);
+        $surveyUrl = $transaction->survey_token
+            ? url('/survey/'.$transaction->survey_token)
+            : $this->collectionSurvey->surveyUrl($transaction);
 
         return "เก็บขนที่ {$hospital->hospital_name} เสร็จสิ้นแล้ว รหัสงาน {$ref}\nกรุณาประเมินบริการ: {$surveyUrl}";
     }

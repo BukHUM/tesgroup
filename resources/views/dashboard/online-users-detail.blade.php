@@ -4,8 +4,7 @@
 
 @section('content')
 <div class="p-6">
-    <!-- Page Header -->
-    <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="tes-page-header mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-2">ผู้ใช้งานออนไลน์</h2>
             <p class="text-gray-600">

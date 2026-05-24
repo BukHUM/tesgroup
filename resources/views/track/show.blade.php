@@ -324,8 +324,11 @@
             const legendEl = document.getElementById('legend');
 
             const map = L.map('map', { zoomControl: true }).setView([13.7563, 100.5018], 10);
-            setTimeout(function () { map.invalidateSize(); }, 0);
-            window.addEventListener('resize', function () { map.invalidateSize(); });
+            function refreshMapSize() {
+                setTimeout(function () { map.invalidateSize(); }, 0);
+            }
+            refreshMapSize();
+            window.addEventListener('resize', refreshMapSize);
             const attribution = tilesDemoMode
                 ? (tileAttribution + ' · <span style="color:#b45309">Demo tiles</span> — รัน <code>php artisan track:generate-tiles --docker</code> สำหรับแผนที่จริง')
                 : tileAttribution;
@@ -418,6 +421,7 @@
                     clearInterval(pollTimer);
                     pollTimer = null;
                 }
+                refreshMapSize();
             }
 
             function formatThaiTime(iso) {
@@ -532,6 +536,7 @@
 
                 detailEl.textContent = 'อัปเดตตำแหน่งรถ: ' + formatThaiTime(data.driver_updated_at)
                     + (data.ref_no ? ' · รหัสงาน ' + data.ref_no : '');
+                refreshMapSize();
             }
 
             async function poll() {

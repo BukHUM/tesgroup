@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="p-6">
-    <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="tes-page-header mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-2">{{ $script['title'] }}</h2>
             <p class="text-gray-600">{{ $script['description'] }}</p>

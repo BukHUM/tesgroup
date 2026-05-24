@@ -10,7 +10,7 @@
         </div>
     @endif
 
-    <div class="mb-8 flex items-center justify-between">
+    <div class="tes-page-header mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-2">รายละเอียด</h2>
             <p class="text-gray-600">{{ $parentZone->display_label }}</p>

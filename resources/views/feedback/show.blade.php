@@ -22,12 +22,12 @@
     }
 @endphp
 <div class="p-6">
-    <div class="mb-6 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+    <div class="tes-page-header mb-8 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
         <div>
             <a href="{{ $backUrl }}" class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 mb-3">
                 <i class="fas fa-arrow-left mr-2"></i>{{ $backLabel }}
             </a>
-            <h2 class="text-2xl font-bold text-gray-900">คำขอ #{{ $ticket->id }}</h2>
+            <h2 class="text-2xl font-bold text-gray-900 mb-2">คำขอ #{{ $ticket->id }}</h2>
             <p class="text-lg text-gray-800 mt-1 font-medium">{{ $ticket->subject }}</p>
         </div>
     </div>

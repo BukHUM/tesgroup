@@ -64,7 +64,7 @@
     ];
 @endphp
 <div class="p-6">
-    <div class="mb-8">
+    <div class="tes-page-header mb-8">
         <h2 class="text-2xl font-bold text-gray-900 mb-2">จัดการคำขอ</h2>
         <p class="text-gray-600">Bug / ขอฟีเจอร์ จากผู้ใช้ทั้งหมด</p>
     </div>

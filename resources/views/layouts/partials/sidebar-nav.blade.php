@@ -322,6 +322,12 @@
                     <i class="fas fa-terminal {{ request()->routeIs('settings.scripts*') ? '' : 'text-indigo-500' }}"></i>
                     <span class="sidebar-text">เครื่องมือสคริปต์</span>
                 </a>
+                <a href="{{ route('settings.notifications.index') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.notifications*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="การแจ้งเตือน">
+                    <i class="fas fa-bell {{ request()->routeIs('settings.notifications*') ? '' : 'text-amber-500' }}"></i>
+                    <span class="sidebar-text">การแจ้งเตือน</span>
+                </a>
             </div>
         </div>
         @endif

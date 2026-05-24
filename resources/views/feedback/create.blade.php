@@ -12,12 +12,12 @@
         : '';
 @endphp
 <div class="p-6 max-w-4xl mx-auto">
-    <div class="mb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+    <div class="tes-page-header mb-8 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div>
             <a href="{{ route('feedback.mine') }}" class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 mb-3">
                 <i class="fas fa-arrow-left mr-2"></i>คำขอของฉัน
             </a>
-            <h2 class="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            <h2 class="text-2xl font-bold text-gray-900 mb-2 flex items-center gap-2">
                 <span class="flex h-9 w-9 items-center justify-center rounded-full bg-amber-100 text-amber-600">
                     <i class="fas fa-life-ring text-sm"></i>
                 </span>

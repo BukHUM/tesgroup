@@ -229,7 +229,18 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['web.permission:settings'])->group(function () {
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
         Route::get('/settings/maintenance', [SettingsController::class, 'maintenance'])->name('settings.maintenance');
-        Route::post('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications');
+        Route::get('/settings/notifications', [\App\Http\Controllers\SettingsNotificationController::class, 'index'])->name('settings.notifications.index');
+        Route::post('/settings/notifications/import-env', [\App\Http\Controllers\SettingsNotificationController::class, 'importFromEnv'])->name('settings.notifications.import-env');
+        Route::post('/settings/notifications/line', [\App\Http\Controllers\SettingsNotificationController::class, 'updateLine'])->name('settings.notifications.line');
+        Route::post('/settings/notifications/line/test-push', [\App\Http\Controllers\SettingsNotificationController::class, 'testLinePush'])->name('settings.notifications.line-test-push');
+        Route::post('/settings/notifications/email', [\App\Http\Controllers\SettingsNotificationController::class, 'updateEmail'])->name('settings.notifications.email');
+        Route::post('/settings/notifications/email/test', [\App\Http\Controllers\SettingsNotificationController::class, 'testEmail'])->name('settings.notifications.email-test');
+        Route::post('/settings/notifications/email/test-connection', [\App\Http\Controllers\SettingsNotificationController::class, 'testEmailConnection'])->name('settings.notifications.email-test-connection');
+        Route::post('/settings/notifications/rules', [\App\Http\Controllers\SettingsNotificationController::class, 'updateRules'])->name('settings.notifications.rules');
+        Route::post('/settings/notifications/rules/preset', [\App\Http\Controllers\SettingsNotificationController::class, 'applyRulesPreset'])->name('settings.notifications.rules-preset');
+        Route::post('/settings/notifications/delivery-log-retention', [\App\Http\Controllers\SettingsNotificationController::class, 'updateDeliveryLogRetention'])->name('settings.notifications.delivery-log-retention');
+        Route::post('/settings/notifications/dispatcher-toggle', [\App\Http\Controllers\SettingsNotificationController::class, 'updateDispatcherToggle'])->name('settings.notifications.dispatcher-toggle');
+        Route::post('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications.legacy');
         Route::post('/settings/display', [SettingsController::class, 'updateDisplay'])->name('settings.display');
         Route::post('/settings/security', [SettingsController::class, 'updateSecurity'])->name('settings.security');
         Route::get('/settings/export-data', [SettingsController::class, 'exportData'])->name('settings.export-data');
@@ -272,6 +283,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/notifications', [NotificationController::class, 'showIndex'])->name('notifications.index');
     Route::get('/notifications/{id}/open', [NotificationController::class, 'open'])->name('notifications.open')->whereNumber('id');
     Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.mark-all-read');
+
+    Route::get('/my/notification-preferences', [\App\Http\Controllers\MyNotificationPreferencesController::class, 'edit'])->name('my.notification-preferences');
+    Route::post('/my/notification-preferences', [\App\Http\Controllers\MyNotificationPreferencesController::class, 'update'])->name('my.notification-preferences.update');
 
     Route::get('/api/notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
     Route::get('/api/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('api.notifications.unread-count');

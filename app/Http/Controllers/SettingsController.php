@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
 use App\Services\AuditLogRetentionService;
 use App\Services\BackupService;
+use App\Services\NotificationDispatcherService;
 use App\Services\TransactionArchiveService;
 use Illuminate\Validation\Rule;
 use App\Models\AuditLog;
@@ -275,7 +276,8 @@ class SettingsController extends Controller
             ]
         ]);
 
-        return redirect()->route('settings.index')->with('success', 'อัปเดตการตั้งค่าการแจ้งเตือนเรียบร้อยแล้ว');
+        return redirect()->route('settings.notifications.index')
+            ->with('success', 'อัปเดตการตั้งค่า (ชั่วคราวใน session) — ใช้หน้าตั้งค่าการแจ้งเตือนเพื่อบันทึถาวร');
     }
 
     /**
@@ -439,6 +441,10 @@ class SettingsController extends Controller
 
         $result = $backupService->runCreateJobStep($jobId, (int) Auth::id());
 
+        if (! empty($result['done'])) {
+            $this->notifyBackupResult((bool) ($result['success'] ?? false), (string) ($result['message'] ?? ''), $result['filename'] ?? null);
+        }
+
         return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
     }
 
@@ -451,6 +457,8 @@ class SettingsController extends Controller
         $comment = (string) $request->input('comment', '');
 
         $result = $backupService->create($type, $comment);
+
+        $this->notifyBackupResult((bool) ($result['success'] ?? false), (string) ($result['message'] ?? ''), $result['filename'] ?? null);
 
         if ($request->expectsJson()) {
             return response()->json($result, $result['success'] ? 200 : 422);
@@ -1194,5 +1202,21 @@ class SettingsController extends Controller
         }
 
         return round($bytes, $precision) . ' ' . $units[$i];
+    }
+
+    private function notifyBackupResult(bool $success, string $message, ?string $filename = null): void
+    {
+        try {
+            $event = $success ? 'backup_completed' : 'backup_failed';
+            $title = $success ? 'สำรองข้อมูลสำเร็จ' : 'สำรองข้อมูลล้มเหลว';
+            app(NotificationDispatcherService::class)->dispatch(
+                $event,
+                $title,
+                $message,
+                array_filter(['filename' => $filename]),
+            );
+        } catch (\Throwable) {
+            // ไม่ให้กระทบ flow สำรองข้อมูล
+        }
     }
 }

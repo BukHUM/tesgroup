@@ -5,7 +5,7 @@
 @section('content')
 <div class="p-6">
     <!-- Page Header -->
-    <div class="mb-8">
+    <div class="tes-page-header mb-8">
         <h2 class="text-2xl font-bold text-gray-900 mb-2">แก้ไขข้อมูลปริ๊นเตอร์</h2>
         <p class="text-gray-600">แก้ไขข้อมูลปริ๊นเตอร์: {{ $printer->model }}</p>
     </div>

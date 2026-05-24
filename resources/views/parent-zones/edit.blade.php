@@ -12,7 +12,7 @@
 
     @if($parentZone->isRegion())
         {{-- แก้ไขภูมิภาค — โครงเดียวกับหน้าเพิ่มภูมิภาค --}}
-        <div class="mb-8">
+        <div class="tes-page-header mb-8">
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-2xl font-bold text-gray-900 mb-2">แก้ไขภูมิภาค</h2>
@@ -79,7 +79,7 @@
         </div>
     @else
         {{-- แก้ไขสายงาน — โครงเดียวกับหน้าเพิ่มสายงาน --}}
-        <div class="mb-8">
+        <div class="tes-page-header mb-8">
             <div class="flex items-center justify-between">
                 <div>
                     <h2 class="text-2xl font-bold text-gray-900 mb-2">แก้ไขสายงาน</h2>

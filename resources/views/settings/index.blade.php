@@ -5,7 +5,7 @@
 @section('content')
 <div class="p-6">
     <!-- Page Header -->
-    <div class="mb-8">
+    <div class="tes-page-header mb-8">
         <div class="flex items-center justify-between">
             <div>
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">ตั้งค่าระบบ</h2>
@@ -95,6 +95,22 @@
             <p class="text-gray-600 text-sm mb-4">รันสคริปต์ดูแลระบบจากเว็บ (dry-run ก่อนลบจริง)</p>
             <a href="{{ route('settings.scripts.index') }}" class="inline-flex items-center text-indigo-600 hover:text-indigo-700 font-medium">
                 เปิดเครื่องมือ
+                <i class="fas fa-arrow-right ml-2"></i>
+            </a>
+        </div>
+
+        <!-- Notification Settings -->
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between mb-4">
+                <div class="w-12 h-12 bg-amber-100 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-bell text-amber-600 text-xl"></i>
+                </div>
+                <span class="text-sm text-gray-500">แจ้งเตือน</span>
+            </div>
+            <h3 class="text-lg font-semibold text-gray-900 mb-2">ตั้งค่าการแจ้งเตือน</h3>
+            <p class="text-gray-600 text-sm mb-4">อีเมล, LINE OA และกฎการแจ้งเตือนระดับระบบ</p>
+            <a href="{{ route('settings.notifications.index') }}" class="inline-flex items-center text-amber-600 hover:text-amber-700 font-medium">
+                ไปตั้งค่า
                 <i class="fas fa-arrow-right ml-2"></i>
             </a>
         </div>

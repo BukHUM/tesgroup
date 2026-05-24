@@ -193,6 +193,10 @@
                             <i class="fas fa-user mr-3 text-blue-600"></i>
                             โปรไฟล์
                         </a>
+                        <a href="{{ route('my.notification-preferences') }}" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 {{ request()->routeIs('my.notification-preferences') ? 'bg-amber-50' : '' }}">
+                            <i class="fas fa-bell-slash mr-3 text-amber-600"></i>
+                            การแจ้งเตือนของฉัน
+                        </a>
                         @if(Auth::user()->hasWebPermission('feedback'))
                         <a href="{{ route('feedback.create') }}" class="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 {{ request()->routeIs('feedback.create') ? 'bg-rose-50' : '' }}">
                             <i class="fas fa-bug mr-3 text-rose-600"></i>

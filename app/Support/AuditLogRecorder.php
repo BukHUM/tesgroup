@@ -105,7 +105,6 @@ class AuditLogRecorder
             return;
         }
 
-        $model->refresh();
         $after = self::modelSnapshot($model, $extra);
 
         if ($before === $after) {
