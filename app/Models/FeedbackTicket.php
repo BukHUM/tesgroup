@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
 
 class FeedbackTicket extends Model
@@ -119,6 +120,36 @@ class FeedbackTicket extends Model
     {
         return $this->hasMany(FeedbackTicketActivity::class, 'feedback_ticket_id')
             ->orderBy('created_at');
+    }
+
+    public function logDedupe(): HasOne
+    {
+        return $this->hasOne(LogFeedbackTicketDedupe::class, 'feedback_ticket_id');
+    }
+
+    /**
+     * จำนวนครั้งที่ log error ชนิดเดียวกันเกิดขึ้น (เฉพาะเคสจาก log อัตโนมัติ)
+     */
+    public function logOccurrenceCount(): ?int
+    {
+        if (! $this->isAutoFromLog()) {
+            return null;
+        }
+
+        if ($this->relationLoaded('logDedupe') && $this->logDedupe !== null) {
+            return max(1, (int) $this->logDedupe->occurrence_count);
+        }
+
+        return 1;
+    }
+
+    public function logLastTriggeredAt(): ?\Illuminate\Support\Carbon
+    {
+        if ($this->relationLoaded('logDedupe') && $this->logDedupe?->last_triggered_at !== null) {
+            return $this->logDedupe->last_triggered_at;
+        }
+
+        return null;
     }
 
     /**

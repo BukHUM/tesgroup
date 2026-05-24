@@ -190,6 +190,7 @@
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-[36%] max-w-md">คำขอ</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden md:table-cell whitespace-nowrap">ผู้แจ้ง</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
+                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider hidden sm:table-cell w-24">เกิดซ้ำ</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider hidden lg:table-cell">วันที่</th>
                         <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-44"></th>
                     </tr>
@@ -243,6 +244,11 @@
                                     @elseif($t->priority === 'low')
                                         <span class="inline-flex px-2 py-0.5 text-xs font-medium rounded-md bg-gray-100 text-gray-600">ต่ำ</span>
                                     @endif
+                                    @if($t->logOccurrenceCount() !== null)
+                                        <span class="sm:hidden">
+                                            @include('feedback.partials.occurrence-count-cell', ['ticket' => $t])
+                                        </span>
+                                    @endif
                                 </div>
                                 <p class="text-sm font-medium leading-snug line-clamp-2 {{ $st === 'closed' ? 'text-gray-600' : 'text-gray-900' }}" title="{{ $t->subject }}">
                                     {{ $t->subject }}
@@ -272,6 +278,9 @@
                                     {{ \App\Models\FeedbackTicket::statusLabel($st) }}
                                 </span>
                             </td>
+                            <td class="px-4 py-4 align-top text-center hidden sm:table-cell">
+                                @include('feedback.partials.occurrence-count-cell', ['ticket' => $t])
+                            </td>
                             <td class="px-4 py-4 text-sm text-gray-500 align-top hidden lg:table-cell whitespace-nowrap">
                                 <div>{{ $t->created_at->format('d/m/Y') }}</div>
                                 <div class="text-xs text-gray-400">{{ $t->created_at->format('H:i') }} น.</div>
@@ -295,7 +304,7 @@
                         </x-list-row>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-16 text-center">
+                            <td colspan="8" class="px-4 py-16 text-center">
                                 <i class="fas fa-inbox text-4xl text-gray-300 mb-3"></i>
                                 <p class="text-gray-500 font-medium">ไม่มีคำขอ{{ $currentStatus ? 'ในสถานะนี้' : '' }}</p>
                                 @if($currentStatus)

@@ -504,7 +504,7 @@ class FeedbackController extends Controller
     {
         $this->authorize('viewAny', FeedbackTicket::class);
 
-        $query = FeedbackTicket::query()->with('user')->orderByDesc('created_at');
+        $query = FeedbackTicket::query()->with(['user', 'logDedupe'])->orderByDesc('created_at');
 
         if (! $request->boolean('show_merged')) {
             $query->whereNull('merged_into_id');
