@@ -47,6 +47,8 @@ class AppServiceProvider extends ServiceProvider
 
         Paginator::defaultView('vendor.pagination.tes');
 
+        $this->ensureStorageFrameworkDirectoriesExist();
+
         // ให้ route()/redirect() ใช้โฮสต์ + base path จริง (รองรับ XAMPP ใน subdirectory เช่น /tesgroup/public)
         if (! $this->app->runningInConsole()) {
             $root = rtrim((string) request()->root(), '/');
@@ -77,6 +79,29 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->registerAuditableModelObservers();
+    }
+
+    /**
+     * สร้างโฟลเดอร์ storage/framework ที่ Laravel ต้องเขียน (cache สร้างย่อย d9/78 ตอน runtime)
+     */
+    protected function ensureStorageFrameworkDirectoriesExist(): void
+    {
+        $paths = [
+            storage_path('app'),
+            storage_path('app/public'),
+            storage_path('framework/cache'),
+            storage_path('framework/cache/data'),
+            storage_path('framework/sessions'),
+            storage_path('framework/views'),
+            storage_path('logs'),
+            base_path('bootstrap/cache'),
+        ];
+
+        foreach ($paths as $path) {
+            if (! is_dir($path)) {
+                @mkdir($path, 0775, true);
+            }
+        }
     }
 
     protected function registerAuditableModelObservers(): void
