@@ -116,13 +116,13 @@
         </div>
         <div id="appLogEntryModalError" class="hidden p-4 m-4 rounded-lg bg-red-50 text-red-800 text-sm border border-red-100"></div>
         <div id="appLogEntryModalToolbar" class="hidden flex-shrink-0 px-4 py-2 border-b border-gray-100 bg-white flex flex-wrap items-center justify-between gap-2">
-            <p class="text-xs text-gray-500">จัดกลุ่มตามวัน · ไฮไลต์ระดับ log · JSON อ่านง่าย</p>
+            <p id="appLogViewHint" class="text-xs text-gray-500">แถวเต็มความกว้าง · แบ่งตามวัน · ไฮไลต์ระดับ log</p>
             <div class="flex rounded-lg border border-gray-200 p-0.5 text-xs" role="group" aria-label="รูปแบบการแสดง">
                 <button type="button" id="appLogViewFormatted" class="app-log-view-mode px-3 py-1 rounded-md bg-primary-600 text-white font-medium">จัดรูปแบบ</button>
-                <button type="button" id="appLogViewRaw" class="app-log-view-mode px-3 py-1 rounded-md text-gray-600 hover:bg-gray-50">ข้อความดิบ</button>
+                <button type="button" id="appLogViewRaw" class="app-log-view-mode px-3 py-1 rounded-md text-gray-600 hover:bg-gray-50">ข้อความเดิม</button>
             </div>
         </div>
-        <div id="appLogEntryModalContent" class="hidden flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden bg-gray-50"></div>
+        <div id="appLogEntryModalContent" class="hidden flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden bg-gray-50 font-mono text-xs leading-relaxed"></div>
         <pre id="appLogEntryModalContentRaw" class="hidden flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden p-4 text-xs text-gray-800 bg-gray-50 font-mono leading-relaxed whitespace-pre-wrap break-all [overflow-wrap:anywhere]"></pre>
         <div class="px-5 py-3 border-t border-gray-200 bg-gray-50 flex justify-end flex-shrink-0">
             <button type="button" data-close-app-log-modal class="px-4 py-2 text-sm rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
@@ -134,84 +134,79 @@
 
 @push('styles')
 <style>
-    .app-log-day + .app-log-day { margin-top: 0.25rem; }
+    #appLogEntryModalContent:not(.hidden) {
+        display: block;
+        width: 100%;
+    }
+    .app-log-day {
+        display: block;
+        width: 100%;
+    }
     .app-log-day-header {
         position: sticky;
         top: 0;
         z-index: 2;
+        display: block;
+        width: 100%;
         padding: 0.5rem 1rem;
+        font-family: ui-sans-serif, system-ui, sans-serif;
         font-size: 0.75rem;
         font-weight: 600;
-        color: #374151;
-        background: linear-gradient(to bottom, #f3f4f6 0%, #f9fafb 100%);
+        color: #1e40af;
+        background: #dbeafe;
+        border-bottom: 2px solid #93c5fd;
+        box-shadow: 0 1px 0 #fff;
+    }
+    .app-log-day + .app-log-day .app-log-day-header {
+        border-top: 3px solid #9ca3af;
+    }
+    .app-log-row {
+        display: block;
+        width: 100%;
+        padding: 0.35rem 1rem;
         border-bottom: 1px solid #e5e7eb;
-        border-top: 1px solid #e5e7eb;
-    }
-    .app-log-entry {
-        border-left: 3px solid #d1d5db;
-        margin: 0.5rem 0.75rem;
-        padding: 0.625rem 0.75rem;
         background: #fff;
-        border-radius: 0.5rem;
-        box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        color: #1f2937;
     }
-    .app-log-entry--emergency, .app-log-entry--alert, .app-log-entry--critical { border-left-color: #dc2626; background: #fef2f2; }
-    .app-log-entry--error { border-left-color: #ea580c; background: #fff7ed; }
-    .app-log-entry--warning { border-left-color: #d97706; background: #fffbeb; }
-    .app-log-entry--notice { border-left-color: #ca8a04; }
-    .app-log-entry--info { border-left-color: #2563eb; background: #eff6ff; }
-    .app-log-entry--debug { border-left-color: #6b7280; background: #f9fafb; }
-    .app-log-entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.5rem; margin-bottom: 0.375rem; }
-    .app-log-entry-time { font-family: ui-monospace, monospace; font-size: 0.6875rem; color: #4b5563; }
-    .app-log-level-badge {
-        display: inline-flex;
-        padding: 0.125rem 0.5rem;
-        border-radius: 0.25rem;
-        font-size: 0.625rem;
+    .app-log-row:nth-child(even) { background: #fafafa; }
+    .app-log-row--emergency, .app-log-row--alert, .app-log-row--critical { background: #fef2f2; }
+    .app-log-row--error { background: #fff7ed; }
+    .app-log-row--warning { background: #fffbeb; }
+    .app-log-row--info { background: #eff6ff; }
+    .app-log-row--debug { background: #f9fafb; }
+    .app-log-row-level {
+        display: inline;
         font-weight: 700;
-        letter-spacing: 0.03em;
         text-transform: uppercase;
     }
-    .app-log-level-badge--emergency, .app-log-level-badge--alert, .app-log-level-badge--critical { background: #fecaca; color: #7f1d1d; }
-    .app-log-level-badge--error { background: #fed7aa; color: #9a3412; }
-    .app-log-level-badge--warning { background: #fde68a; color: #92400e; }
-    .app-log-level-badge--notice { background: #fef08a; color: #854d0e; }
-    .app-log-level-badge--info { background: #bfdbfe; color: #1e40af; }
-    .app-log-level-badge--debug { background: #e5e7eb; color: #374151; }
-    .app-log-channel { font-size: 0.625rem; color: #9ca3af; font-family: ui-monospace, monospace; }
-    .app-log-message { font-size: 0.75rem; color: #111827; line-height: 1.5; word-break: break-word; }
-    .app-log-json {
-        margin-top: 0.5rem;
-        padding: 0.5rem 0.625rem;
-        font-size: 0.6875rem;
-        line-height: 1.45;
-        background: #111827;
-        color: #e5e7eb;
-        border-radius: 0.375rem;
-        overflow-x: auto;
+    .app-log-row-level--emergency, .app-log-row-level--alert, .app-log-row-level--critical { color: #b91c1c; }
+    .app-log-row-level--error { color: #c2410c; }
+    .app-log-row-level--warning { color: #b45309; }
+    .app-log-row-level--notice { color: #a16207; }
+    .app-log-row-level--info { color: #1d4ed8; }
+    .app-log-row-level--debug { color: #4b5563; }
+    .app-log-row-detail {
+        display: block;
+        margin-top: 0.25rem;
+        padding-left: 0.5rem;
+        color: #374151;
         white-space: pre-wrap;
         word-break: break-word;
-        max-height: 14rem;
-        overflow-y: auto;
-    }
-    .app-log-continuation {
-        margin-top: 0.375rem;
-        font-size: 0.6875rem;
-        font-family: ui-monospace, monospace;
-        color: #6b7280;
-        white-space: pre-wrap;
-        word-break: break-word;
+        overflow-wrap: anywhere;
     }
     .app-log-unparsed {
-        margin: 0.5rem 0.75rem;
-        padding: 0.5rem 0.75rem;
-        font-size: 0.6875rem;
-        font-family: ui-monospace, monospace;
+        display: block;
+        width: 100%;
+        padding: 0.5rem 1rem;
         color: #6b7280;
         background: #f3f4f6;
-        border-radius: 0.375rem;
+        border-bottom: 1px solid #e5e7eb;
         white-space: pre-wrap;
         word-break: break-word;
+        overflow-wrap: anywhere;
     }
 </style>
 @endpush
@@ -231,6 +226,7 @@
     const contentRawEl = document.getElementById('appLogEntryModalContentRaw');
     const viewFormattedBtn = document.getElementById('appLogViewFormatted');
     const viewRawBtn = document.getElementById('appLogViewRaw');
+    const viewHintEl = document.getElementById('appLogViewHint');
     const entryUrl = @json(route('settings.audit-log.log-entry'));
     const tailUrl = @json(route('settings.audit-log.log-tail'));
 
@@ -246,7 +242,7 @@
     function setVisible(el, show) {
         if (!el) return;
         el.classList.toggle('hidden', !show);
-        if (el === contentEl || el === contentRawEl || el === loadingEl) {
+        if (el === contentRawEl || el === loadingEl) {
             el.classList.toggle('flex', show);
         }
     }
@@ -256,6 +252,9 @@
         const isFormatted = viewMode === 'formatted';
         setVisible(contentEl, isFormatted);
         setVisible(contentRawEl, !isFormatted);
+        if (viewHintEl) {
+            viewHintEl.classList.toggle('hidden', !isFormatted);
+        }
         if (viewFormattedBtn) {
             viewFormattedBtn.classList.toggle('bg-primary-600', isFormatted);
             viewFormattedBtn.classList.toggle('text-white', isFormatted);
@@ -397,57 +396,38 @@
             section.appendChild(header);
 
             byDay.get(day).forEach(function (entry) {
-                const article = document.createElement('article');
-                article.className = 'app-log-entry app-log-entry--' + entry.level;
+                const row = document.createElement('div');
+                row.className = 'app-log-row app-log-row--' + entry.level;
 
-                const head = document.createElement('div');
-                head.className = 'app-log-entry-head';
-
-                const timeEl = document.createElement('time');
-                timeEl.className = 'app-log-entry-time';
-                timeEl.dateTime = entry.at;
-                timeEl.textContent = entry.time;
-                head.appendChild(timeEl);
-
-                const badge = document.createElement('span');
-                badge.className = 'app-log-level-badge app-log-level-badge--' + entry.level;
-                badge.textContent = entry.level;
-                head.appendChild(badge);
-
-                const ch = document.createElement('span');
-                ch.className = 'app-log-channel';
-                ch.textContent = entry.channel;
-                head.appendChild(ch);
-
-                article.appendChild(head);
-
-                if (entry.message) {
-                    const msg = document.createElement('div');
-                    msg.className = 'app-log-message';
-                    msg.textContent = entry.message;
-                    article.appendChild(msg);
-                }
+                const line = document.createElement('div');
+                const levelSpan = document.createElement('span');
+                levelSpan.className = 'app-log-row-level app-log-row-level--' + entry.level;
+                levelSpan.textContent = entry.level.toUpperCase();
+                line.appendChild(document.createTextNode('[' + entry.at + '] ' + entry.channel + '.'));
+                line.appendChild(levelSpan);
+                line.appendChild(document.createTextNode(': ' + (entry.message || '')));
+                row.appendChild(line);
 
                 if (entry.json) {
-                    const pre = document.createElement('pre');
-                    pre.className = 'app-log-json';
-                    pre.textContent = JSON.stringify(entry.json, null, 2);
-                    article.appendChild(pre);
+                    const detail = document.createElement('span');
+                    detail.className = 'app-log-row-detail';
+                    detail.textContent = JSON.stringify(entry.json, null, 2);
+                    row.appendChild(detail);
                 } else if (entry.jsonRaw) {
-                    const pre = document.createElement('pre');
-                    pre.className = 'app-log-json';
-                    pre.textContent = entry.jsonRaw;
-                    article.appendChild(pre);
+                    const detail = document.createElement('span');
+                    detail.className = 'app-log-row-detail';
+                    detail.textContent = entry.jsonRaw;
+                    row.appendChild(detail);
                 }
 
                 if (entry.continuation) {
-                    const cont = document.createElement('pre');
-                    cont.className = 'app-log-continuation';
-                    cont.textContent = entry.continuation;
-                    article.appendChild(cont);
+                    const detail = document.createElement('span');
+                    detail.className = 'app-log-row-detail';
+                    detail.textContent = entry.continuation;
+                    row.appendChild(detail);
                 }
 
-                section.appendChild(article);
+                section.appendChild(row);
             });
 
             container.appendChild(section);
@@ -623,15 +603,14 @@
     if (viewFormattedBtn) {
         viewFormattedBtn.addEventListener('click', function () {
             setViewMode('formatted');
-            setVisible(contentEl, true);
-            setVisible(contentRawEl, false);
         });
     }
     if (viewRawBtn) {
         viewRawBtn.addEventListener('click', function () {
+            if (contentRawEl && lastRawContent !== '') {
+                contentRawEl.textContent = lastRawContent;
+            }
             setViewMode('raw');
-            setVisible(contentEl, false);
-            setVisible(contentRawEl, true);
         });
     }
 
