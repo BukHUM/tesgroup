@@ -11,6 +11,7 @@
         'fc', 'fl', 'flSm', 'fh', 'fe', 'fg', 'flSlot', 'flInSlot',
         'parentZoneRoutes', 'wasteTypes', 'txv', 'transaction', 'formRouteId'
     );
+    $seriesSummary = $seriesSummary ?? null;
 @endphp
 <div class="p-6">
     <div class="mb-8 tes-page-header">
@@ -39,11 +40,26 @@
             @csrf
             @method('PUT')
             @include('partials.form-return-to')
+            <input type="hidden" name="edit_scope" id="edit_scope" value="{{ old('edit_scope', 'single') }}">
+
+        @if($seriesSummary)
+            <div class="mb-6 flex items-start gap-2 rounded-lg border border-violet-200 bg-violet-50/90 px-4 py-3 text-sm text-violet-950">
+                <i class="fas fa-layer-group mt-0.5 shrink-0 text-violet-700"></i>
+                <div>
+                    <p class="font-medium">รายการนี้อยู่ในชุดสร้างล่วงหน้า — {{ $seriesSummary['badge'] }}</p>
+                    <p class="mt-1 text-violet-900/90">
+                        ชุดนี้มี {{ number_format($seriesSummary['total']) }} รายการ
+                        · จากรายการนี้ไปมี {{ number_format($seriesSummary['remaining_from_here']) }} รายการ
+                    </p>
+                    <p class="mt-1 text-xs text-violet-800/80">เมื่อบันทึก ระบบจะถามว่าต้องการแก้ไขเฉพาะรายการนี้ หรือรวมรายการที่เหลือในชุดด้วย</p>
+                </div>
+            </div>
+        @endif
 
         <div class="mb-6 flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/80 px-4 py-3 text-sm text-blue-950">
             <i class="fas fa-info-circle mt-0.5 shrink-0 text-blue-600"></i>
             <span>ช่องที่มี <span class="font-semibold text-red-600">*</span> ต้องกรอก — เลือก<strong>สายงาน</strong>ก่อน แล้วเลือกโรงพยาบาล / โรงกำจัด / บุคลากรในสายนั้น</span>
-                    </div>
+        </div>
 
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div class="space-y-6 lg:col-span-8">
@@ -118,6 +134,10 @@
                 </button>
             </div>
         </form>
+
+        @if($seriesSummary)
+            @include('transactions.partials.edit-series-modal')
+        @endif
     </div>
 @endsection
 
@@ -127,3 +147,4 @@
     'validationSwalTitle' => 'ไม่สามารถบันทึกการแก้ไขรายการเก็บขนได้',
     'validationSwalHint' => 'ตรวจสอบรายการด้านบนแล้วแก้ไขตามที่แจ้ง',
 ])
+@include('transactions.partials.edit-series-script', ['seriesSummary' => $seriesSummary ?? null, 'transaction' => $transaction])

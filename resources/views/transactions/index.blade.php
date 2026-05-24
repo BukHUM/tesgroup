@@ -475,9 +475,15 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="tes-list-row-actions flex flex-wrap gap-x-2 gap-y-1 items-center">
+                                @php
+                                    $canEditRow = \App\Support\TransactionEditEligibility::canEdit($transaction, false);
+                                    $canDeleteRow = \App\Support\TransactionEditEligibility::canDelete($transaction, false);
+                                @endphp
                                 <a href="{{ route('transactions.show', $transaction->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
                                 @if(empty($transaction->is_archived))
-                                    <a href="{{ route('transactions.edit', $transaction->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                    @if($canEditRow)
+                                        <a href="{{ route('transactions.edit', $transaction->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                    @endif
                                     @if(\App\Support\TransactionListStatus::canMarkComplete($transaction))
                                         <form method="POST" action="{{ route('transactions.mark-complete', ['transaction' => $transaction->id], false) }}" class="inline"
                                               onsubmit="return confirm('บันทึกเสร็จสิ้นรายการนี้? (ทดสอบแทนเซ็นรับที่โรงกำจัด)')">
@@ -486,7 +492,11 @@
                                             <button type="submit" class="text-green-700 hover:text-green-900 font-medium">เสร็จสิ้น</button>
                                         </form>
                                     @endif
-                                    <button type="button" onclick="deleteTransaction({{ $transaction->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
+                                    @if($canDeleteRow)
+                                        <button type="button"
+                                                onclick="deleteTransaction({{ $transaction->id }}, {{ ! empty($transaction->recurrence_series_id) ? 'true' : 'false' }})"
+                                                class="text-error-600 hover:text-error-900">ลบ</button>
+                                    @endif
                                 @else
                                     <span class="text-xs text-gray-400">Archive</span>
                                 @endif
@@ -520,6 +530,12 @@
         @endif
     </div>
 </div>
+
+@include('transactions.partials.delete-series-script', [
+    'dynamic' => true,
+    'transaction' => null,
+])
+
 @endsection
 
 @push('styles')
@@ -1096,9 +1112,16 @@ function initializeFilters() {
     }
 
 
-    function deleteTransaction(id) {
+    function deleteTransaction(id, hasSeries) {
+        if (typeof openTxDeleteModal === 'function') {
+            openTxDeleteModal({
+                destroyUrl: '/transactions/' + id,
+                hasSeries: !!hasSeries,
+            });
+            return;
+        }
         submitListDelete({
-            url: `/transactions/${id}`,
+            url: '/transactions/' + id,
             confirmText: 'คุณต้องการลบรายการนี้หรือไม่?',
         });
     }

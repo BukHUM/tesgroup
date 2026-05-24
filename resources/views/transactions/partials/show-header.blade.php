@@ -1,15 +1,11 @@
 @php
     $refNo = $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT);
-    $canEditDirect = empty($isArchived)
-        && ! $transaction->request_edit_by
-        && ! $transaction->approve_edit_by
-        && ! $transaction->edit_by;
-    $canEditApproved = empty($isArchived)
-        && $transaction->approve_edit_by
-        && ! $transaction->edit_by;
+    $canEdit = \App\Support\TransactionEditEligibility::canEdit($transaction, ! empty($isArchived));
+    $canDelete = \App\Support\TransactionEditEligibility::canDelete($transaction, ! empty($isArchived));
+    $canRequestEdit = \App\Support\TransactionEditEligibility::canRequestEditApproval($transaction, ! empty($isArchived));
+    $hasSeries = ! empty($transaction->recurrence_series_id);
     $awaitingEditApproval = empty($isArchived)
-        && $transaction->request_edit_by
-        && ! $transaction->approve_edit_by;
+        && \App\Support\TransactionEditEligibility::awaitingEditApproval($transaction);
 @endphp
 
 @if(!empty($isArchived))
@@ -39,14 +35,21 @@
 
                 @include('transactions.partials.show-collection-flow', ['layout' => 'header'])
 
-                @if($canEditDirect || $canEditApproved)
+                @if($canEdit)
                     <a href="{{ route('transactions.edit', $transaction->id) }}"
                        class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700 transition-colors">
                         <i class="fas fa-edit mr-2"></i>แก้ไข
                     </a>
                 @endif
 
-                @if($canEditDirect)
+                @if($canDelete)
+                    <button type="button" onclick="openTxDeleteModal()"
+                            class="inline-flex items-center rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 transition-colors">
+                        <i class="fas fa-trash mr-2"></i>ลบ
+                    </button>
+                @endif
+
+                @if($canRequestEdit)
                     <button type="button" onclick="showRequestEditModal()"
                             class="inline-flex items-center rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-50 transition-colors">
                         <i class="fas fa-hand-paper mr-2"></i>ขออนุมัติแก้ไข
@@ -73,3 +76,10 @@
         @endunless
     </div>
 </div>
+
+@if($canDelete)
+@include('transactions.partials.delete-series-script', [
+    'transaction' => $transaction,
+    'hasSeries' => $hasSeries,
+])
+@endif

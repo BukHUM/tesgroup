@@ -17,8 +17,11 @@ use App\Models\User;
 use App\Models\Car;
 use App\Services\TransactionPerformanceService;
 use App\Services\TransactionRecurrenceService;
+use App\Services\TransactionRecurrenceSeriesService;
+use App\Services\TransactionSeriesUpdateService;
 use App\Services\TransactionUnifiedQueryService;
 use App\Support\HospitalCollectionSchedule;
+use App\Support\TransactionEditEligibility;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -147,7 +150,7 @@ class TransactionController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request, TransactionRecurrenceService $recurrence)
+    public function store(Request $request, TransactionRecurrenceService $recurrence, TransactionRecurrenceSeriesService $seriesService)
     {
         $request->validate([
             'doc_date' => 'required|date|after_or_equal:today',
@@ -199,11 +202,16 @@ class TransactionController extends Controller
             'time_out' => $request->time_out,
         ]];
         $seriesId = null;
+        $repeatFrequency = null;
+        $flexSchedule = null;
+        $repeatUntilDate = null;
 
         if ($request->boolean('repeat_enabled')) {
             $repeatUntil = $request->date('repeat_until');
+            $repeatUntilDate = $repeatUntil;
             $contractEnd = $hospital->contract_end_date;
             $frequency = (string) $request->repeat_frequency;
+            $repeatFrequency = $frequency;
 
             if ($contractEnd !== null && $repeatUntil->gt($contractEnd)) {
                 throw ValidationException::withMessages([
@@ -213,6 +221,7 @@ class TransactionController extends Controller
 
             if ($frequency === 'flexible') {
                 $schedule = $recurrence->validateFlexibleSchedule($request->input('repeat_schedule_json'));
+                $flexSchedule = $schedule;
                 $occurrences = $recurrence->buildOccurrencesFromFlexibleSchedule(
                     $request->date('doc_date'),
                     $repeatUntil,
@@ -252,7 +261,10 @@ class TransactionController extends Controller
         $created = [];
         $anchorId = null;
 
-        DB::transaction(function () use ($request, $occurrences, $seriesId, $basePayload, &$created, &$anchorId) {
+        DB::transaction(function () use (
+            $request, $occurrences, $seriesId, $basePayload, $repeatFrequency, $flexSchedule,
+            $repeatUntilDate, $hospital, $seriesService, &$created, &$anchorId
+        ) {
             foreach ($occurrences as $index => $occurrence) {
                 $row = array_merge($basePayload, [
                     'doc_date' => $occurrence['doc_date'],
@@ -260,6 +272,7 @@ class TransactionController extends Controller
                     'time_out' => $occurrence['time_out'],
                     'recurrence_series_id' => $seriesId,
                     'recurrence_index' => $index,
+                    'recurrence_overridden' => false,
                     'ref_transaction_id' => $index > 0 ? $anchorId : null,
                 ]);
 
@@ -287,6 +300,22 @@ class TransactionController extends Controller
                         }
                     }
                 }
+            }
+
+            if ($seriesId && $repeatFrequency && $repeatUntilDate && $anchorId) {
+                $seriesService->createMetadata(
+                    $seriesId,
+                    (int) $request->hospital_id,
+                    (int) $request->factory_id,
+                    (int) $request->route_parent_zone_id,
+                    $repeatFrequency,
+                    $flexSchedule,
+                    $request->date('doc_date'),
+                    $repeatUntilDate,
+                    count($occurrences),
+                    (int) $anchorId,
+                    (int) auth()->id(),
+                );
             }
         });
 
@@ -354,6 +383,38 @@ class TransactionController extends Controller
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function transactionUpdatePayloadFromRequest(Request $request): array
+    {
+        return [
+            'doc_date' => $request->doc_date,
+            'ref_no' => $request->ref_no,
+            'hospital_id' => $request->hospital_id,
+            'route_parent_zone_id' => $request->route_parent_zone_id,
+            'factory_id' => $request->factory_id,
+            'driver_id' => $request->driver_id,
+            'worker_id1' => $request->worker_id1,
+            'worker_id2' => $request->worker_id2,
+            'worker_id3' => $request->worker_id3,
+            'worker_id4' => $request->worker_id4,
+            'worker_id5' => $request->worker_id5,
+            'car_id' => $request->car_id ?? 0,
+            'waste_type_id' => $request->waste_type_id,
+            'tank_ids' => $request->tank_ids,
+            'note' => $request->note,
+            'time_in' => $request->time_in,
+            'time_out' => $request->time_out,
+            'tankcar' => $request->tankcar,
+            'qty' => $request->qty ?? 0,
+            'plan_id' => $request->plan_id,
+            'plan_group' => $request->plan_group,
+            'contract_id' => $request->contract_id,
+            'tn_contract_id' => $request->tn_contract_id,
+        ];
+    }
+
+    /**
      * Display the specified resource.
      */
     public function show($transaction)
@@ -388,7 +449,54 @@ class TransactionController extends Controller
 
         $isArchived = $model instanceof TransactionArchive;
 
-        return view('transactions.show', compact('isArchived'))->with('transaction', $model);
+        $seriesContext = $model instanceof Transaction
+            ? app(TransactionRecurrenceSeriesService::class)->contextForTransaction($model)
+            : [
+                'series' => null,
+                'siblings' => collect(),
+                'stats' => ['total' => 0, 'completed' => 0, 'pending' => 0, 'overdue' => 0, 'editable' => 0],
+                'can_extend' => false,
+                'extend_hint' => null,
+            ];
+
+        return view('transactions.show', compact('isArchived', 'seriesContext'))->with('transaction', $model);
+    }
+
+    /**
+     * หน้าจัดการชุดรายการล่วงหน้า
+     */
+    public function recurrenceSeries(string $seriesId, TransactionRecurrenceSeriesService $seriesService)
+    {
+        $anchor = Transaction::query()
+            ->with('hospital:id,hospital_name')
+            ->where('recurrence_series_id', $seriesId)
+            ->orderBy('recurrence_index')
+            ->firstOrFail();
+
+        $seriesContext = $seriesService->contextForTransaction($anchor);
+        $seriesContext['series']?->loadMissing(['hospital:id,hospital_name', 'creator:id,full_name']);
+
+        return view('transactions.recurrence-series', [
+            'seriesId' => $seriesId,
+            'anchor' => $anchor,
+            'seriesContext' => $seriesContext,
+        ]);
+    }
+
+    /**
+     * ขยายชุดล่วงหน้า — สร้างรายการเพิ่มจนถึง repeat_until
+     */
+    public function extendRecurrenceSeries(
+        Request $request,
+        string $seriesId,
+        TransactionRecurrenceSeriesService $seriesService,
+        TransactionRecurrenceService $recurrence,
+    ): RedirectResponse {
+        $result = $seriesService->extend($seriesId, $recurrence);
+
+        return redirect()
+            ->route('transactions.recurrence-series', $seriesId)
+            ->with($result['created_count'] > 0 ? 'success' : 'info', $result['message']);
     }
 
     /**
@@ -396,6 +504,12 @@ class TransactionController extends Controller
      */
     public function edit(Transaction $transaction)
     {
+        if (! TransactionEditEligibility::canEdit($transaction)) {
+            return redirect()
+                ->route('transactions.show', $transaction)
+                ->with('error', TransactionEditEligibility::lockReason($transaction) ?? 'ไม่สามารถแก้ไขรายการนี้ได้');
+        }
+
         $form = $this->transactionsFormLookups();
 
         $factories = $this->factoriesForTransactionForm();
@@ -415,14 +529,50 @@ class TransactionController extends Controller
             }
         }
 
-        return view('transactions.edit', array_merge($form, compact('transaction', 'factories', 'wasteTypes', 'users', 'cars', 'formRouteId')));
+        $seriesSummary = TransactionEditEligibility::seriesSummary($transaction);
+
+        return view('transactions.edit', array_merge($form, compact(
+            'transaction',
+            'factories',
+            'wasteTypes',
+            'users',
+            'cars',
+            'formRouteId',
+            'seriesSummary',
+        )));
+    }
+
+    /**
+     * Preview how many series rows would be updated for a given edit scope.
+     */
+    public function seriesEditPreview(Request $request, Transaction $transaction, TransactionSeriesUpdateService $seriesUpdate): JsonResponse
+    {
+        $request->validate([
+            'scope' => 'nullable|in:single,this_and_following',
+        ]);
+
+        if (! TransactionEditEligibility::canEdit($transaction)) {
+            return response()->json([
+                'message' => TransactionEditEligibility::lockReason($transaction) ?? 'ไม่สามารถแก้ไขรายการนี้ได้',
+            ], 422);
+        }
+
+        return response()->json(
+            $seriesUpdate->preview($transaction, (string) $request->input('scope', 'single'))
+        );
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Transaction $transaction)
+    public function update(Request $request, Transaction $transaction, TransactionSeriesUpdateService $seriesUpdate)
     {
+        if (! TransactionEditEligibility::canEdit($transaction)) {
+            throw ValidationException::withMessages([
+                'edit' => TransactionEditEligibility::lockReason($transaction) ?? 'ไม่สามารถแก้ไขรายการนี้ได้',
+            ]);
+        }
+
         $request->validate([
             'doc_date' => 'required|date',
             'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',
@@ -439,6 +589,7 @@ class TransactionController extends Controller
             'plan_group' => 'nullable|string|max:20',
             'contract_id' => 'nullable|integer',
             'tn_contract_id' => 'nullable|integer',
+            'edit_scope' => 'nullable|in:single,this_and_following',
         ]);
 
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
@@ -447,47 +598,71 @@ class TransactionController extends Controller
             $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
         }
 
-        $transaction->update([
-            'doc_date' => $request->doc_date,
-            'ref_no' => $request->ref_no,
-            'hospital_id' => $request->hospital_id,
-            'route_parent_zone_id' => $request->route_parent_zone_id,
-            'factory_id' => $request->factory_id,
-            'driver_id' => $request->driver_id,
-            'worker_id1' => $request->worker_id1,
-            'worker_id2' => $request->worker_id2,
-            'worker_id3' => $request->worker_id3,
-            'worker_id4' => $request->worker_id4,
-            'worker_id5' => $request->worker_id5,
-            'car_id' => $request->car_id ?? 0,
-            'waste_type_id' => $request->waste_type_id,
-            'tank_ids' => $request->tank_ids,
-            'note' => $request->note,
-            'time_in' => $request->time_in,
-            'time_out' => $request->time_out,
-            'tankcar' => $request->tankcar,
-            'qty' => $request->qty ?? 0,
-            'plan_id' => $request->plan_id,
-            'plan_group' => $request->plan_group,
-            'contract_id' => $request->contract_id,
-            'tn_contract_id' => $request->tn_contract_id,
-            'update_by' => auth()->id(),
-        ]);
+        $scope = (string) $request->input('edit_scope', 'single');
+        $payload = $this->transactionUpdatePayloadFromRequest($request);
+        $result = $seriesUpdate->apply($transaction, $scope, $payload, (int) auth()->id());
+
+        if ($result['updated_count'] === 0) {
+            throw ValidationException::withMessages([
+                'edit_scope' => 'ไม่มีรายการที่แก้ไขได้ในขอบเขตที่เลือก',
+            ]);
+        }
+
+        $message = $result['updated_count'] > 1
+            ? "อัปเดต {$result['updated_count']} รายการในชุดล่วงหน้าเรียบร้อยแล้ว"
+            : 'อัปเดตรายการเรียบร้อยแล้ว';
+
+        if ($result['skipped_count'] > 0) {
+            $message .= " (ข้าม {$result['skipped_count']} รายการที่แก้ไขไม่ได้)";
+        }
 
         return $this->redirectAfterFormSave(
             $request,
             ['transactions.index', 'transactions.show', 'transactions.edit', 'transactions.create'],
-            $this->relativeRoute('transactions.show', $transaction),
-            'อัปเดตรายการเรียบร้อยแล้ว'
+            $this->relativeRoute('transactions.show', $transaction->fresh()),
+            $message
         );
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Request $request, Transaction $transaction): RedirectResponse|JsonResponse
+    public function destroy(Request $request, Transaction $transaction, TransactionSeriesUpdateService $seriesUpdate): RedirectResponse|JsonResponse
     {
-        $transaction->delete();
+        $scope = (string) $request->input('delete_scope', 'single');
+
+        if (! TransactionEditEligibility::canDelete($transaction)) {
+            $message = TransactionEditEligibility::lockReason($transaction) ?? 'ไม่สามารถลบรายการนี้ได้';
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+
+            return redirect()
+                ->back()
+                ->with('error', $message);
+        }
+
+        $targets = TransactionEditEligibility::seriesCandidates($transaction, $scope);
+        $result = $seriesUpdate->deleteTargets($targets);
+
+        if ($result['deleted_count'] === 0) {
+            $message = 'ไม่มีรายการที่ลบได้ในขอบเขตที่เลือก';
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+
+            return redirect()->back()->with('error', $message);
+        }
+
+        $message = $result['deleted_count'] > 1
+            ? "ลบ {$result['deleted_count']} รายการในชุดล่วงหน้าเรียบร้อยแล้ว"
+            : 'ลบรายการเรียบร้อยแล้ว';
+
+        if ($result['skipped_count'] > 0) {
+            $message .= " (ข้าม {$result['skipped_count']} รายการที่ลบไม่ได้)";
+        }
 
         return $this->respondAfterListMutation(
             $request,
@@ -495,7 +670,7 @@ class TransactionController extends Controller
             self::LIST_SESSION_KEY,
             self::LIST_QUERY_KEYS,
             'success',
-            'ลบรายการเรียบร้อยแล้ว'
+            $message
         );
     }
 

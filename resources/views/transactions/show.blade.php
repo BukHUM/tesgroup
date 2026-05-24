@@ -115,6 +115,7 @@
         <div class="lg:col-span-4">
             <div class="lg:sticky lg:top-6 space-y-6">
                 @include('transactions.partials.show-status-card')
+                @include('transactions.partials.show-series-panel', ['seriesContext' => $seriesContext ?? null])
             </div>
         </div>
     </div>

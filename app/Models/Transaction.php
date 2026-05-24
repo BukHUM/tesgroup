@@ -28,6 +28,7 @@ class Transaction extends Model
         'ref_transaction_id',
         'recurrence_series_id',
         'recurrence_index',
+        'recurrence_overridden',
         'created_by',
         'request_edit_by',
         'approve_edit_by',
@@ -73,6 +74,7 @@ class Transaction extends Model
         'car_id' => 'integer',
         'waste_type_id' => 'integer',
         'ref_transaction_id' => 'integer',
+        'recurrence_overridden' => 'boolean',
         'created_by' => 'integer',
         'request_edit_by' => 'integer',
         'approve_edit_by' => 'integer',
@@ -182,6 +184,11 @@ class Transaction extends Model
     public function collectionSatisfaction()
     {
         return $this->hasOne(CollectionSatisfaction::class, 'transaction_id');
+    }
+
+    public function recurrenceSeries()
+    {
+        return $this->belongsTo(TransactionRecurrenceSeries::class, 'recurrence_series_id', 'id');
     }
 
     // Scopes

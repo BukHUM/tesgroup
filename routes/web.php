@@ -135,6 +135,9 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['web.permission:transactions'])->group(function () {
         Route::post('/transactions/{transaction}/start-departure', [TransactionController::class, 'startDeparture'])->name('transactions.start-departure');
+        Route::get('/transactions/{transaction}/series-edit-preview', [TransactionController::class, 'seriesEditPreview'])->name('transactions.series-edit-preview');
+        Route::get('/transactions/recurrence-series/{seriesId}', [TransactionController::class, 'recurrenceSeries'])->name('transactions.recurrence-series');
+        Route::post('/transactions/recurrence-series/{seriesId}/extend', [TransactionController::class, 'extendRecurrenceSeries'])->name('transactions.recurrence-series.extend');
         Route::post('/transactions/{transaction}/check-in', [TransactionController::class, 'checkIn'])->name('transactions.check-in');
         Route::post('/transactions/{transaction}/mark-complete', [TransactionController::class, 'markComplete'])->name('transactions.mark-complete');
         Route::resource('transactions', TransactionController::class);
