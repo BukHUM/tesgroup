@@ -27,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(\App\Services\AppSettingService::class);
+
         // Fruitcake Debugbar: โดยค่าเริ่มจะปิดถ้า APP_ENV=production แม้ APP_DEBUG=true (ดู LaravelDebugbar::canBeEnabled).
         // บน staging ที่ใช้ APP_ENV=production ให้ตั้ง DEBUGBAR_ALLOW_ON_PRODUCTION=true ใน .env (ห้ามบน production จริง)
         if (filter_var(env('DEBUGBAR_ALLOW_ON_PRODUCTION', false), FILTER_VALIDATE_BOOLEAN)) {
@@ -82,6 +84,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->registerAuditableModelObservers();
+        $this->warnIfCacheEnvMismatch();
     }
 
     /**

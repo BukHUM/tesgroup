@@ -529,12 +529,18 @@ class SystemHealthController extends Controller
     {
         try {
             $chartData = [];
+            $keys = [];
 
-            // Get data for last 24 hours
             for ($i = 23; $i >= 0; $i--) {
                 $hour = now()->subHours($i);
-                $key = 'performance_metrics_'.$hour->format('Y-m-d-H');
-                $metrics = Cache::get($key, []);
+                $keys[] = 'performance_metrics_'.$hour->format('Y-m-d-H');
+            }
+
+            $metricsByKey = Cache::many($keys);
+
+            foreach ($keys as $index => $key) {
+                $hour = now()->subHours(23 - $index);
+                $metrics = $metricsByKey[$key] ?? [];
 
                 $chartData[] = [
                     'hour' => $hour->format('H:i'),

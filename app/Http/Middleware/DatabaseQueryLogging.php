@@ -104,6 +104,13 @@ class DatabaseQueryLogging
         }
 
         if (!empty($duplicateQueries)) {
+            $duplicateQueries = array_values(array_filter(
+                $duplicateQueries,
+                fn (array $row): bool => ! $this->isIgnorableDuplicateQuery($row['sql'] ?? ''),
+            ));
+        }
+
+        if (!empty($duplicateQueries)) {
             Log::warning('Duplicate queries detected', [
                 'request_url' => $request->fullUrl(),
                 'request_method' => $request->method(),
@@ -273,5 +280,22 @@ class DatabaseQueryLogging
         } catch (\Exception $e) {
             Log::error('Failed to store slow queries: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * ข้าม duplicate ที่เกิดจาก cache driver = database (ปกติเมื่ออ่านหลาย key ต่อ request)
+     */
+    private function isIgnorableDuplicateQuery(string $sql): bool
+    {
+        if (config('cache.default') !== 'database') {
+            return false;
+        }
+
+        $normalized = strtolower(preg_replace('/\s+/', ' ', trim($sql)) ?? '');
+
+        return str_contains($normalized, ' from `cache` ')
+            || str_contains($normalized, ' from cache ')
+            || str_contains($normalized, ' into `cache` ')
+            || str_contains($normalized, ' into cache ');
     }
 }
