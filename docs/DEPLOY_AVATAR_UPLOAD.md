@@ -86,7 +86,7 @@ tail -n 80 storage/logs/laravel.log
 ข้อความที่พบบ่อย:
 
 - `PHP extension GD` — เปิด gd ใน php.ini
-- `max_allowed_packet` + `telescope_entries` — ตั้ง `TELESCOPE_ENABLED=false`
+- `max_allowed_packet` — เพิ่มค่าใน MySQL หรือลดขนาด payload อัปโหลด
 - `เขียนไฟล์รูปไม่สำเร็จ` — สิทธิ์ `storage/app/public`
 - `POST Content-Length exceeds` — เพิ่ม `post_max_size`
 

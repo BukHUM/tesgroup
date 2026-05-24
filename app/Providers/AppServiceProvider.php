@@ -15,6 +15,7 @@ use App\Policies\FeedbackTicketAttachmentPolicy;
 use App\Observers\AuditableModelObserver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
@@ -84,6 +85,26 @@ class AppServiceProvider extends ServiceProvider
     /**
      * สร้างโฟลเดอร์ storage/framework ที่ Laravel ต้องเขียน (cache สร้างย่อย d9/78 ตอน runtime)
      */
+    /**
+     * แจ้งเมื่อ .env ตั้ง CACHE_STORE แล้ว แต่ config ที่รันจริงยังเป็น driver อื่น (มักเพราะ config:cache ค้าง)
+     */
+    protected function warnIfCacheEnvMismatch(): void
+    {
+        $envStore = env('CACHE_STORE') ?? env('CACHE_DRIVER');
+        if ($envStore === null || $envStore === '') {
+            return;
+        }
+
+        $configured = (string) config('cache.default');
+        if (strtolower((string) $envStore) !== strtolower($configured)) {
+            Log::warning('CACHE_STORE ใน .env ไม่ตรงกับ config ที่ใช้งานจริง', [
+                'env_cache_store' => $envStore,
+                'config_cache_default' => $configured,
+                'hint' => 'รัน php artisan config:clear แล้วตรวจว่าใน .env ใช้ CACHE_STORE=database (ตัวพิมพ์ใหญ่)',
+            ]);
+        }
+    }
+
     protected function ensureStorageFrameworkDirectoriesExist(): void
     {
         $paths = [

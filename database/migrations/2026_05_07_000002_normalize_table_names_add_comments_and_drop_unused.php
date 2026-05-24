@@ -15,7 +15,7 @@ return new class extends Migration
         Schema::dropIfExists('tb_transaction_contract');
 
         // 2) Normalize non-core table names to match the app's "tb_*" convention.
-        // Laravel core tables are excluded from renames: migrations, sessions, personal_access_tokens, telescope_*.
+        // Laravel core tables are excluded from renames: migrations, sessions, personal_access_tokens.
 
         // notifications -> tb_notifications (has FK to tb_user)
         if (Schema::hasTable('notifications') && !Schema::hasTable('tb_notifications')) {
@@ -87,9 +87,6 @@ return new class extends Migration
         $this->commentTable('migrations', 'Laravel core: ประวัติการรัน migration');
         $this->commentTable('personal_access_tokens', 'Laravel Sanctum: access tokens');
         $this->commentTable('sessions', 'Laravel core: session storage');
-        $this->commentTable('telescope_entries', 'Laravel Telescope: request/exception entries');
-        $this->commentTable('telescope_entries_tags', 'Laravel Telescope: tags for entries');
-        $this->commentTable('telescope_monitoring', 'Laravel Telescope: monitored tags');
     }
 
     public function down(): void
@@ -100,8 +97,7 @@ return new class extends Migration
             'tb_supplier','tb_car','tb_tank_qrcde','tb_department','tb_user','tb_itemgroup','tb_item_qrcde',
             'tb_buyitem','tb_hospital_contract','tb_transaction','tb_transaction_dtl','tb_transaction_sign',
             'tb_checkin','tb_transaction_emp','tb_printers','tb_scales','tb_inverters','tb_roles','tb_user_roles',
-            'tb_audit_logs','tb_notifications','migrations','personal_access_tokens','sessions','telescope_entries',
-            'telescope_entries_tags','telescope_monitoring'
+            'tb_audit_logs','tb_notifications','migrations','personal_access_tokens','sessions'
         ] as $table) {
             $this->commentTable($table, '');
         }

@@ -22,8 +22,6 @@ use App\Services\TransactionArchiveService;
 use Illuminate\Validation\Rule;
 use App\Models\AuditLog;
 use Illuminate\Support\Str;
-use Laravel\Telescope\Contracts\ClearableRepository;
-use Laravel\Telescope\Contracts\PrunableRepository;
 
 class SettingsController extends Controller
 {
@@ -38,9 +36,10 @@ class SettingsController extends Controller
     /**
      * Display maintenance tools page.
      */
-    public function maintenance()
-    {
-        $telescopePruneHours = (int) env('TELESCOPE_PRUNE_HOURS', 48);
+    public function maintenance(
+        \App\Services\DatabaseCacheRetentionService $databaseCacheRetention,
+    ) {
+        $databaseCacheRetention->pruneIfDue();
 
         $archiveCandidates = [
             '3_months' => 0,
@@ -61,9 +60,65 @@ class SettingsController extends Controller
         }
 
         return view('settings.maintenance', [
-            'telescopePruneHours' => $telescopePruneHours,
             'archiveCandidates' => $archiveCandidates,
+            'cacheRetention' => $databaseCacheRetention,
+            'cacheStats' => $databaseCacheRetention->stats(),
+            'cacheAutoPruneEnabled' => $databaseCacheRetention->autoPruneEnabled(),
+            'cacheAutoPruneIntervalHours' => $databaseCacheRetention->autoPruneIntervalHours(),
+            'cacheAutoPruneIntervalOptions' => $databaseCacheRetention->allowedIntervalHours(),
         ]);
+    }
+
+    public function pruneDatabaseCache(\App\Services\DatabaseCacheRetentionService $databaseCacheRetention): \Illuminate\Http\JsonResponse
+    {
+        try {
+            $deleted = $databaseCacheRetention->pruneExpired();
+            $total = $deleted['cache'] + $deleted['locks'];
+
+            return response()->json([
+                'success' => true,
+                'message' => $total > 0
+                    ? 'ล้าง cache หมดอายุในฐานข้อมูลแล้ว '.$total.' แถว (cache '.$deleted['cache'].', locks '.$deleted['locks'].')'
+                    : 'ไม่มีแถว cache หมดอายุที่ต้องลบ',
+                'deleted' => $deleted,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ล้าง cache ไม่สำเร็จ: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function updateDatabaseCacheRetention(
+        Request $request,
+        \App\Services\DatabaseCacheRetentionService $databaseCacheRetention,
+    ): \Illuminate\Http\JsonResponse {
+        $request->validate([
+            'auto_prune_enabled' => ['required', 'boolean'],
+            'auto_prune_interval_hours' => [
+                'required',
+                'integer',
+                Rule::in($databaseCacheRetention->allowedIntervalHours()),
+            ],
+        ], [
+            'auto_prune_interval_hours.in' => 'ช่วงเวลาล้างอัตโนมัติไม่ถูกต้อง',
+        ]);
+
+        try {
+            $databaseCacheRetention->setAutoPruneEnabled($request->boolean('auto_prune_enabled'));
+            $databaseCacheRetention->setAutoPruneIntervalHours((int) $request->input('auto_prune_interval_hours'));
+
+            return response()->json([
+                'success' => true,
+                'message' => 'บันทึกการตั้งค่า cache ในฐานข้อมูลแล้ว',
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
     }
 
     /**
@@ -537,17 +592,9 @@ class SettingsController extends Controller
         ApplicationLogAlertReader $logAlerts,
         LogAutoFeedbackTicketService $logAutoFeedback,
     ) {
-        $retention->pruneIfDue();
-
         $tab = in_array($request->query('tab'), ['usage', 'app'], true)
             ? $request->query('tab')
             : ($request->filled('log_file') ? 'app' : 'usage');
-
-        $recentLogAlerts = $logAlerts->recentAlerts(5);
-
-        $auditRetentionDays = $retention->currentDays();
-        $auditRetentionOptions = $retention->allowedDays();
-        $auditRetentionCutoff = $retention->cutoffDate();
 
         $applicationLogFiles = [];
         $applicationLogContent = null;
@@ -555,7 +602,19 @@ class SettingsController extends Controller
         $applicationLogTruncated = false;
         $applicationLogSelected = '';
 
+        $auditRetentionOptions = $retention->allowedDays();
+        $appLogRetentionOptions = $appLogRetention->allowedDays();
+
         if ($tab === 'app') {
+            $appSettings = app(AppSettingService::class);
+            $appSettings->warmUp([
+                (string) config('app_log.setting_key', 'app_log_retention_days') => (string) $appLogRetention->defaultDays(),
+                'log_auto_feedback_enabled' => config('feedback.log_auto_ticket.enabled', false) ? '1' : '0',
+                'log_auto_feedback_dedupe_hours' => (string) config('feedback.log_auto_ticket.dedupe_hours', 24),
+            ]);
+
+            $appLogRetention->pruneIfDue();
+
             $auditLogs = new \Illuminate\Pagination\LengthAwarePaginator(
                 [],
                 0,
@@ -565,25 +624,44 @@ class SettingsController extends Controller
             );
             $auditLogTotal = 0;
             $users = collect();
-
-            $appLogRetention->pruneIfDue();
             $applicationLogFiles = $appLogRetention->listLogFiles();
+            $recentLogAlerts = $logAlerts->recentAlerts(5);
+
+            $auditRetentionDays = $retention->defaultDays();
+            $auditRetentionCutoff = now()->subDays($auditRetentionDays);
+
+            $appLogRetentionDays = $appLogRetention->currentDays();
+            $appLogRetentionCutoff = $appLogRetention->cutoffDate($appLogRetentionDays);
+
+            $logAutoFeedbackEnabled = $logAutoFeedback->isEnabled();
+            $logAutoFeedbackDedupeHours = $logAutoFeedback->dedupeHours();
+            $logAutoFeedbackMinLevel = $logAutoFeedback->minLevel();
         } else {
+            $appSettings = app(AppSettingService::class);
+            $appSettings->warmUp([
+                (string) config('audit.setting_key', 'audit_log_retention_days') => (string) $retention->defaultDays(),
+            ]);
+
+            $retention->pruneIfDue();
+
             $auditLogs = $this->buildAuditLogQuery($request)
                 ->orderBy('created_at', 'desc')
                 ->paginate(20);
             $auditLogs->appends(array_merge(['tab' => 'usage'], $request->only(['user_id', 'action', 'date_from', 'date_to'])));
             $auditLogTotal = $this->auditLogSystemTotalCount($request, $auditLogs);
             $users = DB::table('tb_user')->select('id', 'uname', 'full_name')->get();
+            $recentLogAlerts = [];
+
+            $auditRetentionDays = $retention->currentDays();
+            $auditRetentionCutoff = $retention->cutoffDate($auditRetentionDays);
+
+            $appLogRetentionDays = $appLogRetention->defaultDays();
+            $appLogRetentionCutoff = now()->subDays($appLogRetentionDays);
+
+            $logAutoFeedbackEnabled = false;
+            $logAutoFeedbackDedupeHours = (int) config('feedback.log_auto_ticket.dedupe_hours', 24);
+            $logAutoFeedbackMinLevel = $logAutoFeedback->minLevel();
         }
-
-        $logAutoFeedbackEnabled = $logAutoFeedback->isEnabled();
-        $logAutoFeedbackDedupeHours = $logAutoFeedback->dedupeHours();
-        $logAutoFeedbackMinLevel = $logAutoFeedback->minLevel();
-
-        $appLogRetentionDays = $appLogRetention->currentDays();
-        $appLogRetentionOptions = $appLogRetention->allowedDays();
-        $appLogRetentionCutoff = $appLogRetention->cutoffDate();
 
         return view('settings.audit-log', compact(
             'tab',
@@ -1182,56 +1260,6 @@ class SettingsController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'ล้างไฟล์ log เรียบร้อยแล้ว',
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: ' . $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
-     * Prune Telescope entries older than N hours.
-     */
-    public function telescopePrune(Request $request)
-    {
-        $hours = (int) ($request->input('hours') ?? env('TELESCOPE_PRUNE_HOURS', 48));
-        if ($hours <= 0) {
-            $hours = 48;
-        }
-
-        try {
-            // Telescope registers `telescope:prune` only when runningInConsole(), so
-            // Artisan::call from HTTP would fail; mirror PruneCommand::handle instead.
-            $pruned = app(PrunableRepository::class)->prune(
-                now()->subHours($hours),
-                (bool) $request->boolean('keep_exceptions')
-            );
-
-            return response()->json([
-                'success' => true,
-                'message' => "Prune Telescope เรียบร้อยแล้ว (ลบ {$pruned} รายการที่เก่ากว่า {$hours} ชั่วโมง)",
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'เกิดข้อผิดพลาด: ' . $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    /**
-     * Clear all Telescope entries (dangerous: removes all Telescope history).
-     */
-    public function telescopeClear()
-    {
-        try {
-            app(ClearableRepository::class)->clear();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'เคลียร์ข้อมูล Telescope ทั้งหมดเรียบร้อยแล้ว',
             ]);
         } catch (\Exception $e) {
             return response()->json([

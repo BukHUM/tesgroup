@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 class AuditLogRetentionService
 {
+    private ?int $cachedCurrentDays = null;
+
     public function __construct(
         private readonly AppSettingService $settings,
     ) {}
@@ -30,12 +32,18 @@ class AuditLogRetentionService
 
     public function currentDays(): int
     {
+        if ($this->cachedCurrentDays !== null) {
+            return $this->cachedCurrentDays;
+        }
+
         $days = $this->settings->getInt(
             (string) config('audit.setting_key', 'audit_log_retention_days'),
             $this->defaultDays()
         );
 
-        return in_array($days, $this->allowedDays(), true) ? $days : $this->defaultDays();
+        return $this->cachedCurrentDays = in_array($days, $this->allowedDays(), true)
+            ? $days
+            : $this->defaultDays();
     }
 
     public function setDays(int $days): void
@@ -48,6 +56,8 @@ class AuditLogRetentionService
             (string) config('audit.setting_key', 'audit_log_retention_days'),
             $days
         );
+
+        $this->cachedCurrentDays = null;
     }
 
     public function cutoffDate(?int $days = null): Carbon

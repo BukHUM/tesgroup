@@ -22,7 +22,9 @@ class CheckUploadEnvironmentCommand extends Command
                 ['APP_ENV', config('app.env')],
                 ['APP_URL', config('app.url')],
                 ['FILESYSTEM_DISK', config('filesystems.default')],
-                ['TELESCOPE_ENABLED', config('telescope.enabled') ? 'true' : 'false'],
+                ['CACHE_STORE (.env)', env('CACHE_STORE') ?? env('CACHE_DRIVER') ?? '(ไม่ได้ตั้ง)'],
+                ['cache.default (รันจริง)', config('cache.default')],
+                ['SESSION_DRIVER', config('session.driver')],
                 ['upload_max_filesize', ini_get('upload_max_filesize') ?: '-'],
                 ['post_max_size', ini_get('post_max_size') ?: '-'],
                 ['memory_limit', ini_get('memory_limit') ?: '-'],
@@ -43,6 +45,15 @@ class CheckUploadEnvironmentCommand extends Command
                 $this->line('  - '.$tip);
             }
             $this->newLine();
+        }
+
+        $envCache = strtolower((string) (env('CACHE_STORE') ?? env('CACHE_DRIVER') ?? ''));
+        $activeCache = strtolower((string) config('cache.default'));
+        if ($envCache !== '' && $envCache !== $activeCache) {
+            $issues[] = "CACHE ใน .env ({$envCache}) ไม่ตรง config ที่รัน ({$activeCache}) — รัน php artisan config:clear";
+        }
+        if ($activeCache === 'file' && ! is_writable(storage_path('framework/cache/data'))) {
+            $issues[] = 'storage/framework/cache/data เขียนไม่ได้ (หรือใช้ CACHE_STORE=database แทน file)';
         }
 
         if ($issues === []) {

@@ -15,7 +15,8 @@ return [
     |
     */
 
-    'default' => env('CACHE_STORE', 'file'),
+    // ใช้ CACHE_STORE (Laravel 11+) — รองรับ CACHE_DRIVER เก่าเพื่อ backward compat
+    'default' => env('CACHE_STORE', env('CACHE_DRIVER', 'file')),
 
     /*
     |--------------------------------------------------------------------------

@@ -10,6 +10,8 @@ use Illuminate\Support\Str;
 
 class ApplicationLogRetentionService
 {
+    private ?int $cachedCurrentDays = null;
+
     public function __construct(
         private readonly AppSettingService $settings,
     ) {}
@@ -31,12 +33,18 @@ class ApplicationLogRetentionService
 
     public function currentDays(): int
     {
+        if ($this->cachedCurrentDays !== null) {
+            return $this->cachedCurrentDays;
+        }
+
         $days = $this->settings->getInt(
             (string) config('app_log.setting_key', 'app_log_retention_days'),
             $this->defaultDays()
         );
 
-        return in_array($days, $this->allowedDays(), true) ? $days : $this->defaultDays();
+        return $this->cachedCurrentDays = in_array($days, $this->allowedDays(), true)
+            ? $days
+            : $this->defaultDays();
     }
 
     public function setDays(int $days): void
@@ -49,6 +57,8 @@ class ApplicationLogRetentionService
             (string) config('app_log.setting_key', 'app_log_retention_days'),
             $days
         );
+
+        $this->cachedCurrentDays = null;
     }
 
     public function cutoffDate(?int $days = null): Carbon

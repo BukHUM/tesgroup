@@ -1060,16 +1060,12 @@ class BackupService
         if ($skip === null) {
             $configured = (string) env(
                 'BACKUP_STRUCTURE_ONLY_TABLES',
-                'telescope_entries,telescope_entries_tags,telescope_monitoring,tb_audit_logs'
+                'tb_audit_logs'
             );
             $skip = array_flip(array_filter(array_map('trim', explode(',', $configured))));
         }
 
-        if (isset($skip[$tableName])) {
-            return true;
-        }
-
-        return str_starts_with($tableName, 'telescope_');
+        return isset($skip[$tableName]);
     }
 
     private function buildInsertLine(string $tableName, object $row): string

@@ -276,11 +276,11 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/settings/maintenance/optimize-clear', [SettingsController::class, 'optimizeClear'])->name('settings.maintenance.optimize-clear');
         Route::post('/settings/maintenance/queue-restart', [SettingsController::class, 'queueRestart'])->name('settings.maintenance.queue-restart');
         Route::post('/settings/maintenance/clear-logs', [SettingsController::class, 'clearLogs'])->name('settings.maintenance.clear-logs');
-        Route::post('/settings/maintenance/telescope/prune', [SettingsController::class, 'telescopePrune'])->name('settings.maintenance.telescope.prune');
-        Route::post('/settings/maintenance/telescope/clear', [SettingsController::class, 'telescopeClear'])->name('settings.maintenance.telescope.clear');
         Route::post('/settings/maintenance/archive-transactions', [SettingsController::class, 'archiveTransactions'])->name('settings.maintenance.archive-transactions');
         Route::post('/settings/maintenance/archive-transactions/start', [SettingsController::class, 'archiveTransactionsStart'])->name('settings.maintenance.archive-transactions-start');
         Route::post('/settings/maintenance/archive-transactions/step', [SettingsController::class, 'archiveTransactionsStep'])->name('settings.maintenance.archive-transactions-step');
+        Route::post('/settings/maintenance/cache-database/prune', [SettingsController::class, 'pruneDatabaseCache'])->name('settings.maintenance.cache-database.prune');
+        Route::post('/settings/maintenance/cache-database/retention', [SettingsController::class, 'updateDatabaseCacheRetention'])->name('settings.maintenance.cache-database.retention');
     });
 
     Route::middleware(['web.permission.any:scripts,settings'])->group(function () {

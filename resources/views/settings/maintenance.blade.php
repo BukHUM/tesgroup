@@ -3,122 +3,263 @@
 @section('title', 'บำรุงรักษาระบบ - TES Group')
 
 @section('content')
+@php
+    $cacheStats = $cacheStats ?? [];
+    $cacheDriver = $cacheStats['driver'] ?? config('cache.default');
+    $ac = $archiveCandidates ?? [];
+    $isDbCache = $cacheDriver === 'database';
+    $cacheReady = $cacheStats['tables_ready'] ?? false;
+    $cacheExpired = (int) ($cacheStats['cache_expired'] ?? 0);
+@endphp
 <div class="p-6">
-    <div class="tes-page-header mb-4">
-        <h2 class="text-2xl font-bold text-gray-900 mb-2">บำรุงรักษา</h2>
-        <p class="text-gray-600">ล้าง cache/log, queue, Telescope และ archive รายการ</p>
+    <div class="tes-page-header mb-6">
+        <a href="{{ route('settings.index') }}" class="inline-flex items-center text-sm text-gray-600 hover:text-gray-900 mb-3">
+            <i class="fas fa-arrow-left mr-2 text-xs"></i>กลับไปตั้งค่าระบบ
+        </a>
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">บำรุงรักษา</h2>
+                <p class="text-gray-600">
+                    เครื่องมือสำหรับผู้ดูแล — ล้าง cache, restart queue และย้ายธุรกรรมเก่าไปคลัง
+                </p>
+            </div>
+            <p class="text-xs text-amber-900 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 max-w-sm shrink-0">
+                <i class="fas fa-triangle-exclamation mr-1"></i>
+                การล้างข้อมูลบางอย่างย้อนกลับไม่ได้ — ระบบจะถามยืนยันก่อนทำทุกครั้ง
+            </p>
+        </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Cache / Optimize -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-2">Cache & Optimize</h3>
-            <p class="text-gray-600 text-sm mb-4">ล้าง cache/compiled files เพื่อลดปัญหาค้างจาก config/route/view</p>
-
-            <div class="flex flex-wrap gap-3">
-                <button onclick="postAction('{{ route('settings.clear-cache') }}', 'ล้าง Cache', 'ล้าง cache ระบบทั้งหมด')"
-                        class="px-4 py-2 rounded-lg bg-purple-600 text-white hover:bg-purple-700">
-                    ล้าง Cache (เดิม)
-                </button>
-
-                <button onclick="postAction('{{ route('settings.maintenance.optimize-clear') }}', 'Optimize: Clear', 'ล้าง cache + compiled files (optimize:clear)')"
-                        class="px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">
-                    optimize:clear
-                </button>
-            </div>
-        </div>
-
-        <!-- Queue -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-2">Queue</h3>
-            <p class="text-gray-600 text-sm mb-4">ใช้เมื่อ deploy/เปลี่ยน config แล้วต้องให้ worker โหลดใหม่</p>
-
-            <button onclick="postAction('{{ route('settings.maintenance.queue-restart') }}', 'Restart Queue', 'สั่ง queue:restart')"
-                    class="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700">
-                queue:restart
-            </button>
-        </div>
-
-        <!-- Logs -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-2">Logs</h3>
-            <p class="text-gray-600 text-sm mb-4">ล้าง `storage/logs/laravel.log` และไฟล์ performance log ของวันปัจจุบัน</p>
-
-            <button onclick="postAction('{{ route('settings.maintenance.clear-logs') }}', 'ล้าง Logs', 'ล้างไฟล์ log เพื่อให้ดู error ใหม่ได้ง่ายขึ้น')"
-                    class="px-4 py-2 rounded-lg bg-gray-800 text-white hover:bg-gray-900">
-                ล้าง Logs
-            </button>
-        </div>
-
-        <!-- Telescope -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-2">Telescope</h3>
-            <p class="text-gray-600 text-sm mb-4">
-                ตาราง `telescope_entries*` โตเร็วมาก แนะนำให้ใช้ <span class="font-medium">Prune</span> เป็นหลัก และใช้ <span class="font-medium">Clear</span> เมื่อจำเป็น
-            </p>
-
-            <div class="flex flex-wrap items-end gap-3">
-                <div>
-                    <label class="block text-sm text-gray-700 mb-1">Prune (ชั่วโมงย้อนหลังที่ต้องการเก็บ)</label>
-                    <input id="telescopeHours" type="number" min="1" value="{{ $telescopePruneHours }}"
-                           class="w-40 border border-gray-300 rounded-lg px-3 py-2" />
+    <div class="space-y-5">
+        {{-- แถวบน: การดำเนินการด่วน (ความสูงใกล้เคียงกัน) --}}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <x-settings.maintenance-section
+                title="Cache แอป"
+                description="หลัง deploy หรือ config/route/view ค้าง"
+                icon="fa-bolt"
+                icon-bg="bg-purple-100"
+                icon-color="text-purple-600"
+                compact
+            >
+                <div class="flex flex-wrap gap-2">
+                    <button type="button"
+                            onclick="postAction('{{ route('settings.clear-cache') }}', 'ล้าง Cache', 'ล้าง cache, config, route และ view')"
+                            class="maint-btn maint-btn--primary flex-1 min-w-[8rem]">
+                        <i class="fas fa-trash-can"></i>
+                        ล้าง cache
+                    </button>
+                    <button type="button"
+                            onclick="postAction('{{ route('settings.maintenance.optimize-clear') }}', 'Optimize: Clear', 'รัน optimize:clear')"
+                            class="maint-btn maint-btn--secondary flex-1 min-w-[8rem]">
+                        <i class="fas fa-broom"></i>
+                        optimize:clear
+                    </button>
                 </div>
+            </x-settings.maintenance-section>
 
-                <button onclick="pruneTelescope()"
-                        class="px-4 py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">
-                    telescope:prune
+            <x-settings.maintenance-section
+                title="Queue"
+                description="ให้ worker โหลดโค้ดใหม่หลัง deploy"
+                icon="fa-list-check"
+                icon-bg="bg-blue-100"
+                icon-color="text-blue-600"
+                compact
+            >
+                <button type="button"
+                        onclick="postAction('{{ route('settings.maintenance.queue-restart') }}', 'Restart Queue', 'สั่ง queue:restart')"
+                        class="maint-btn maint-btn--secondary w-full">
+                    <i class="fas fa-rotate"></i>
+                    queue:restart
                 </button>
-
-                <button onclick="postAction('{{ route('settings.maintenance.telescope.clear') }}', 'เคลียร์ Telescope', 'ลบข้อมูล Telescope ทั้งหมด (ย้อนกลับไม่ได้)')"
-                        class="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700">
-                    telescope:clear
-                </button>
-            </div>
+            </x-settings.maintenance-section>
         </div>
 
-        @php
-            $ac = $archiveCandidates ?? [];
-        @endphp
-        <!-- Archive old transactions -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 lg:col-span-2">
-            <h3 class="text-lg font-semibold text-gray-900 mb-2">Archive ธุรกรรม</h3>
-            <p class="text-gray-600 text-sm mb-4">
-                ย้ายเฉพาะรายการที่<strong>เสร็จสิ้นแล้ว</strong> (มีเวลาออก) และ<strong>วันที่เอกสารย้อนหลังเกิน</strong>ช่วงที่เลือก จากตารางหลักไปตารางคลังเพื่อลดขนาด DB
-                — รายงานและการค้นหายังรวมข้อมูลจากคลังได้ตามปกติ
-            </p>
-            <p class="text-sm font-medium text-gray-800 mb-2">
-                <i class="fas fa-hand-pointer text-gray-500 mr-1"></i>
-                คลิกปุ่มด้านล่างเพื่อเริ่ม Archive (มีการยืนยันก่อนทำจริง)
-            </p>
-            <div class="flex flex-wrap gap-3 items-stretch">
-                <button type="button" onclick="archivePreset('3_months')"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 text-sm font-medium shadow-sm border border-indigo-700 min-h-[44px]">
-                    <i class="fas fa-archive"></i>
-                    เก่ากว่า 3 เดือน
-                    <span class="ml-1 rounded border border-white/40 px-2 py-0.5 text-xs">{{ ($ac['3_months'] ?? 0) }} รายการ</span>
-                </button>
-                <button type="button" onclick="archivePreset('6_months')"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-purple-600 text-white hover:bg-purple-700 text-sm font-medium shadow-sm border border-purple-700 min-h-[44px]">
-                    <i class="fas fa-archive"></i>
-                    เก่ากว่า 6 เดือน
-                    <span class="ml-1 rounded border border-white/40 px-2 py-0.5 text-xs">{{ ($ac['6_months'] ?? 0) }} รายการ</span>
-                </button>
-                <button type="button" onclick="archivePreset('1_year')"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700 text-sm font-medium shadow-sm border border-blue-700 min-h-[44px]">
-                    <i class="fas fa-archive"></i>
-                    เก่ากว่า 1 ปี
-                    <span class="ml-1 rounded border border-white/40 px-2 py-0.5 text-xs">{{ ($ac['1_year'] ?? 0) }} รายการ</span>
-                </button>
-                <button type="button" onclick="archivePreset('2_years')"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-sm font-medium shadow-sm border border-emerald-700 min-h-[44px]">
-                    <i class="fas fa-archive"></i>
-                    เก่ากว่า 2 ปี
-                    <span class="ml-1 rounded border border-white/40 px-2 py-0.5 text-xs">{{ ($ac['2_years'] ?? 0) }} รายการ</span>
-                </button>
+        {{-- Cache DB (แยกเต็มความกว้าง — ไม่จับคู่กับ cache แอป) --}}
+        @if($isDbCache)
+            <x-settings.maintenance-section
+                title="Cache ในฐานข้อมูล"
+                description="แต่ละ key มี TTL ของตัวเอง — ลบเฉพาะแถวหมดอายุ (ไม่ใช่เก็บตามวันแบบ audit log)"
+                icon="fa-database"
+                icon-bg="bg-indigo-100"
+                icon-color="text-indigo-600"
+                badge="DATABASE"
+            >
+                @if($cacheReady)
+                    <div class="flex flex-col xl:flex-row xl:items-center gap-4 xl:gap-6">
+                        <div class="flex flex-wrap gap-2 shrink-0">
+                            <div class="maint-stat maint-stat--inline">
+                                <span class="maint-stat__label">ทั้งหมด</span>
+                                <span class="maint-stat__value">{{ number_format($cacheStats['cache_total'] ?? 0) }}</span>
+                            </div>
+                            <div class="maint-stat maint-stat--inline {{ $cacheExpired > 0 ? 'maint-stat--warn' : 'maint-stat--ok' }}">
+                                <span class="maint-stat__label">หมดอายุ</span>
+                                <span class="maint-stat__value">{{ number_format($cacheExpired) }}</span>
+                            </div>
+                            <div class="maint-stat maint-stat--inline">
+                                <span class="maint-stat__label">ใช้งาน</span>
+                                <span class="maint-stat__value">{{ number_format(max(0, ($cacheStats['cache_total'] ?? 0) - $cacheExpired)) }}</span>
+                            </div>
+                        </div>
+
+                        <form id="cacheDbRetentionForm"
+                              class="flex flex-wrap items-end gap-3 flex-1 min-w-0 p-3 rounded-lg bg-slate-50 border border-slate-100">
+                            <label class="flex items-center gap-2 text-sm text-gray-800 cursor-pointer shrink-0">
+                                <input type="checkbox" name="auto_prune_enabled" value="1"
+                                       class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                       @checked($cacheAutoPruneEnabled ?? true)>
+                                <span class="font-medium whitespace-nowrap">ล้างอัตโนมัติ</span>
+                            </label>
+                            <div class="w-36">
+                                <label class="block text-xs font-medium text-gray-600 mb-1">ความถี่</label>
+                                <select name="auto_prune_interval_hours"
+                                        class="w-full text-sm border border-gray-300 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-primary-500">
+                                    @foreach($cacheAutoPruneIntervalOptions ?? [6, 12, 24] as $h)
+                                        <option value="{{ $h }}" @selected((int) ($cacheAutoPruneIntervalHours ?? 6) === (int) $h)>
+                                            ทุก {{ $h }} ชม.
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <button type="submit" class="maint-btn maint-btn--dark">
+                                <i class="fas fa-save"></i>
+                                บันทึก
+                            </button>
+                            <button type="button" onclick="pruneDatabaseCacheStale()"
+                                    class="maint-btn maint-btn--success {{ $cacheExpired === 0 ? 'opacity-60' : '' }}"
+                                    @if($cacheExpired === 0) title="ไม่มีแถวหมดอายุ" @endif>
+                                <i class="fas fa-filter-circle-xmark"></i>
+                                ล้างหมดอายุ
+                                @if($cacheExpired > 0)
+                                    <span class="text-xs">({{ number_format($cacheExpired) }})</span>
+                                @endif
+                            </button>
+                        </form>
+                    </div>
+                    <p class="text-[11px] text-gray-500 mt-3">
+                        <i class="fas fa-clock mr-1"></i>
+                        Scheduler: <code class="bg-gray-100 px-1 rounded">cache:prune-database</code> ทุก 6 ชม. (ต้องเปิด cron)
+                    </p>
+                @else
+                    <div class="p-3 rounded-lg bg-amber-50 border border-amber-100 text-sm text-amber-900">
+                        <i class="fas fa-exclamation-circle mr-1"></i>
+                        ยังไม่มีตาราง <code class="text-xs">cache</code> — รัน <code class="text-xs">php artisan migrate</code>
+                    </div>
+                @endif
+            </x-settings.maintenance-section>
+        @endif
+
+        {{-- Archive --}}
+        <x-settings.maintenance-section
+            title="Archive ธุรกรรม"
+            description="ย้ายรายการที่เสร็จสิ้นและเก่ากว่าช่วงที่เลือกไปตารางคลัง — รายงานยังรวมข้อมูลได้"
+            icon="fa-box-archive"
+            icon-bg="bg-indigo-100"
+            icon-color="text-indigo-600"
+        >
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                @foreach([
+                    '3_months' => ['label' => '3 เดือน', 'count' => $ac['3_months'] ?? 0, 'tone' => 'indigo'],
+                    '6_months' => ['label' => '6 เดือน', 'count' => $ac['6_months'] ?? 0, 'tone' => 'purple'],
+                    '1_year' => ['label' => '1 ปี', 'count' => $ac['1_year'] ?? 0, 'tone' => 'blue'],
+                    '2_years' => ['label' => '2 ปี', 'count' => $ac['2_years'] ?? 0, 'tone' => 'emerald'],
+                ] as $preset => $meta)
+                    <button type="button" onclick="archivePreset('{{ $preset }}')"
+                            class="maint-archive-card maint-archive-card--{{ $meta['tone'] }}">
+                        <span class="maint-archive-card__label">เก่ากว่า {{ $meta['label'] }}</span>
+                        <span class="maint-archive-card__count">{{ number_format($meta['count']) }} รายการ</span>
+                        <i class="fas fa-chevron-right maint-archive-card__icon"></i>
+                    </button>
+                @endforeach
             </div>
-        </div>
+        </x-settings.maintenance-section>
     </div>
 </div>
+@endsection
+
+@push('styles')
+<style>
+.maint-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.5rem 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    border-radius: 0.5rem;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    white-space: nowrap;
+}
+.maint-btn--primary { background-color: rgb(124 58 237); color: #fff; }
+.maint-btn--primary:hover { background-color: rgb(109 40 217); }
+.maint-btn--secondary { background: #fff; color: rgb(55 65 81); border: 1px solid rgb(209 213 219); }
+.maint-btn--secondary:hover { background: rgb(249 250 251); }
+.maint-btn--dark { background: rgb(51 65 85); color: #fff; }
+.maint-btn--dark:hover { background: rgb(30 41 59); }
+.maint-btn--success { background: #fff; color: rgb(5 150 105); border: 1px solid rgb(167 243 208); }
+.maint-btn--success:hover { background: rgb(236 253 245); }
+.maint-btn--danger { background: #fff; color: rgb(220 38 38); border: 1px solid rgb(254 202 202); }
+.maint-btn--danger:hover { background: rgb(254 242 242); }
+.maint-stat--inline {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.5rem;
+    background: #fff;
+    border: 1px solid rgb(243 244 246);
+}
+.maint-stat--warn { border-color: rgb(253 230 138); background: rgb(255 251 235); }
+.maint-stat--ok { border-color: rgb(167 243 208); background: rgb(236 253 245); }
+.maint-stat__label {
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: rgb(107 114 128);
+}
+.maint-stat__value {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: rgb(17 24 39);
+}
+.maint-archive-card {
+    position: relative;
+    text-align: left;
+    padding: 0.75rem 2rem 0.75rem 0.875rem;
+    border-radius: 0.625rem;
+    border: 1px solid transparent;
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+.maint-archive-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+}
+.maint-archive-card__label {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #fff;
+}
+.maint-archive-card__count {
+    display: block;
+    font-size: 0.6875rem;
+    color: rgb(255 255 255 / 0.85);
+    margin-top: 0.125rem;
+}
+.maint-archive-card__icon {
+    position: absolute;
+    right: 0.625rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.625rem;
+    color: rgb(255 255 255 / 0.55);
+}
+.maint-archive-card--indigo { background: linear-gradient(135deg, rgb(79 70 229), rgb(99 102 241)); }
+.maint-archive-card--purple { background: linear-gradient(135deg, rgb(126 34 206), rgb(147 51 234)); }
+.maint-archive-card--blue { background: linear-gradient(135deg, rgb(37 99 235), rgb(59 130 246)); }
+.maint-archive-card--emerald { background: linear-gradient(135deg, rgb(5 150 105), rgb(16 185 129)); }
+</style>
+@endpush
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -127,7 +268,6 @@ function csrfToken() {
     return document.querySelector('meta[name="csrf-token"]').getAttribute('content');
 }
 
-/** Laravel JSON errors / ข้อความที่ไม่ใช่ string — อย่าโยนเข้า Error() ตรงๆ (array จะกลายเป็น "1,2,3…") */
 function humanServerError(payload, resStatus) {
     if (!payload || typeof payload !== 'object') {
         return 'เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง (HTTP ' + resStatus + ')';
@@ -149,6 +289,7 @@ function postAction(url, title, text, body) {
         showCancelButton: true,
         confirmButtonText: 'ดำเนินการ',
         cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#7c3aed',
         showLoaderOnConfirm: true,
         allowOutsideClick: () => !Swal.isLoading(),
         preConfirm: async () => {
@@ -167,7 +308,7 @@ function postAction(url, title, text, body) {
             try {
                 payload = rawText ? JSON.parse(rawText) : null;
             } catch (e) {
-                throw new Error('เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON — อาจหมดเวลา (timeout) หรือ session หลุด ลองรีเฟรชแล้วทำใหม่');
+                throw new Error('เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON — ลองรีเฟรชแล้วทำใหม่');
             }
             if (!res.ok || (payload && payload.success === false)) {
                 throw new Error(humanServerError(payload, res.status));
@@ -178,9 +319,7 @@ function postAction(url, title, text, body) {
             return payload;
         }
     }).then((result) => {
-        if (!result.isConfirmed || result.value == null) {
-            return;
-        }
+        if (!result.isConfirmed || result.value == null) return;
         Swal.fire({
             icon: 'success',
             title: 'สำเร็จ',
@@ -188,18 +327,35 @@ function postAction(url, title, text, body) {
             confirmButtonText: 'ตกลง',
             timer: 8000,
             timerProgressBar: true
+        }).then(() => {
+            if (title.includes('cache') || title.includes('Cache') || title.includes('บันทึก')) {
+                window.location.reload();
+            }
         });
     });
 }
 
-function pruneTelescope() {
-    const hours = parseInt(document.getElementById('telescopeHours').value || '48', 10);
+function pruneDatabaseCacheStale() {
     postAction(
-        '{{ route('settings.maintenance.telescope.prune') }}',
-        'Prune Telescope',
-        `ลบข้อมูลที่เก่ากว่า ${hours} ชั่วโมง`,
-        { hours }
+        '{{ route('settings.maintenance.cache-database.prune') }}',
+        'ล้าง cache หมดอายุ',
+        'ลบเฉพาะแถวในตาราง cache ที่หมดอายุแล้ว'
     );
+}
+
+const cacheDbForm = document.getElementById('cacheDbRetentionForm');
+if (cacheDbForm) {
+    cacheDbForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const enabled = cacheDbForm.querySelector('[name="auto_prune_enabled"]').checked;
+        const hours = parseInt(cacheDbForm.querySelector('[name="auto_prune_interval_hours"]').value, 10);
+        postAction(
+            '{{ route('settings.maintenance.cache-database.retention') }}',
+            'บันทึกการตั้งค่า',
+            enabled ? 'เปิดล้างอัตโนมัติทุก ' + hours + ' ชม.' : 'ปิดล้างอัตโนมัติ',
+            { auto_prune_enabled: enabled, auto_prune_interval_hours: hours }
+        );
+    });
 }
 
 function archiveProgressHtml(processed, total, percent, etaSeconds) {
@@ -218,19 +374,11 @@ function archiveProgressHtml(processed, total, percent, etaSeconds) {
 }
 
 function formatEtaSeconds(sec) {
-    if (sec === null || sec === undefined || sec === '') {
-        return 'กำลังคำนวณ…';
-    }
+    if (sec === null || sec === undefined || sec === '') return 'กำลังคำนวณ…';
     const s = Number(sec);
-    if (!isFinite(s) || s < 0) {
-        return '—';
-    }
-    if (s <= 0) {
-        return 'เกือบเสร็จ';
-    }
-    if (s < 60) {
-        return 'ประมาณ ' + Math.ceil(s) + ' วินาที';
-    }
+    if (!isFinite(s) || s < 0) return '—';
+    if (s <= 0) return 'เกือบเสร็จ';
+    if (s < 60) return 'ประมาณ ' + Math.ceil(s) + ' วินาที';
     const m = Math.floor(s / 60);
     const rs = Math.ceil(s % 60);
     return 'ประมาณ ' + m + ' นาที ' + rs + ' วินาที';
@@ -239,15 +387,14 @@ function formatEtaSeconds(sec) {
 async function archivePreset(preset) {
     const confirm = await Swal.fire({
         title: 'Archive ธุรกรรม',
-        text: 'ยืนยันการย้ายรายการที่เข้าเกณฑ์ไปตาราง archive? (ใช้เวลาสักครู่ถ้ามีจำนวนมาก)',
+        text: 'ยืนยันการย้ายรายการที่เข้าเกณฑ์ไปตาราง archive?',
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: 'ดำเนินการ',
-        cancelButtonText: 'ยกเลิก'
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#4f46e5'
     });
-    if (!confirm.isConfirmed) {
-        return;
-    }
+    if (!confirm.isConfirmed) return;
 
     let startPayload;
     try {
@@ -273,7 +420,7 @@ async function archivePreset(preset) {
             return;
         }
     } catch (e) {
-        Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: 'ไม่สามารถเริ่มงานได้ — ลองรีเฟรชหน้าแล้วใหม่' });
+        Swal.fire({ icon: 'error', title: 'ผิดพลาด', text: 'ไม่สามารถเริ่มงานได้' });
         return;
     }
 
@@ -286,7 +433,7 @@ async function archivePreset(preset) {
         Swal.fire({
             icon: 'info',
             title: 'ไม่มีรายการ',
-            text: startPayload.message || 'ไม่มีรายการที่เข้าเกณฑ์ในช่วงที่เลือก'
+            text: startPayload.message || 'ไม่มีรายการที่เข้าเกณฑ์'
         });
         return;
     }
@@ -329,9 +476,7 @@ async function archivePreset(preset) {
                         Swal.update({
                             html: archiveProgressHtml(step.processed, step.total, pct, step.eta_seconds)
                         });
-                        if (step.done) {
-                            break;
-                        }
+                        if (step.done) break;
                     }
                     Swal.close();
                     Swal.fire({
@@ -341,7 +486,7 @@ async function archivePreset(preset) {
                         confirmButtonText: 'ตกลง',
                         timer: 12000,
                         timerProgressBar: true
-                    });
+                    }).then(() => window.location.reload());
                 } catch (err) {
                     Swal.close();
                     Swal.fire({
@@ -356,5 +501,3 @@ async function archivePreset(preset) {
 }
 </script>
 @endpush
-@endsection
-
