@@ -166,8 +166,8 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="flex items-center gap-2">
-                                <button type="button" onclick="viewQRCode('{{ $qrCode['qr_code'] }}')" class="text-primary-600 hover:text-primary-900">ดู</button>
-                                <button onclick="printQRCode('{{ $qrCode['qr_code'] }}')" class="text-green-600 hover:text-green-900">พิมพ์</button>
+                                <button type="button" onclick="viewQRCode(@js($qrCode))" class="text-primary-600 hover:text-primary-900">ดู</button>
+                                <button type="button" onclick="printQRCode(@js($qrCode))" class="text-green-600 hover:text-green-900">พิมพ์</button>
                                 <button type="button" onclick="deleteQRCode('{{ $qrCode['qr_code'] }}')" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
@@ -220,112 +220,134 @@
 @include('partials.qr-bulk-scripts', ['bulkUrl' => route('qr-codes.bulk-action'), 'prefix' => 'qr'])
 <script>
 
-    function viewQRCode(code) {
-        // Determine equipment type based on QR code prefix
-        let equipmentType = '';
-        let equipmentIcon = '';
-        let equipmentColor = '';
-        
-        if (code.startsWith('QR-V')) {
-            equipmentType = 'รถเก็บขน';
-            equipmentIcon = 'fas fa-truck';
-            equipmentColor = 'green';
-        } else if (code.startsWith('QR-T')) {
-            equipmentType = 'ถังขยะ';
-            equipmentIcon = 'fas fa-drum';
-            equipmentColor = 'blue';
-        } else if (code.startsWith('QR-P')) {
-            equipmentType = 'ปริ๊นเตอร์';
-            equipmentIcon = 'fas fa-print';
-            equipmentColor = 'purple';
-        } else if (code.startsWith('QR-S')) {
-            equipmentType = 'เครื่องชั่งน้ำหนัก';
-            equipmentIcon = 'fas fa-weight';
-            equipmentColor = 'orange';
-        } else if (code.startsWith('QR-I')) {
-            equipmentType = 'เครื่องแปลงไฟ';
-            equipmentIcon = 'fas fa-bolt';
-            equipmentColor = 'yellow';
+    function normalizeQrRow(item) {
+        if (typeof item === 'string') {
+            return { qr_code: item, equipment_name: '', equipment_info: '', icon: 'fas fa-qrcode', color: 'gray', status: 'active' };
         }
+        return item || {};
+    }
+
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function statusLabel(status) {
+        return status === 'active' ? 'ใช้งาน' : 'หยุดใช้งาน';
+    }
+
+    function statusClass(status) {
+        return status === 'active' ? 'text-green-600' : 'text-red-600';
+    }
+
+    function renderQrImage(container, code, size) {
+        if (!container || !code) {
+            return;
+        }
+        const px = size || 200;
+        container.innerHTML = '';
+        const img = document.createElement('img');
+        img.alt = 'QR Code';
+        img.width = px;
+        img.height = px;
+        img.className = 'rounded-md mx-auto border border-gray-200 bg-white';
+        img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=' + px + 'x' + px + '&data=' + encodeURIComponent(code);
+        img.onerror = function () {
+            img.src = 'https://chart.googleapis.com/chart?chs=' + px + 'x' + px + '&cht=qr&chl=' + encodeURIComponent(code);
+        };
+        container.appendChild(img);
+    }
+
+    function viewQRCode(item) {
+        const row = normalizeQrRow(item);
+        const code = row.qr_code || '';
+        const equipmentName = row.equipment_name || '-';
+        const equipmentInfo = row.equipment_info || '-';
+        const equipmentIcon = row.icon || 'fas fa-qrcode';
+        const equipmentColor = row.color || 'gray';
+        const status = row.status || 'active';
+        const mountId = 'qr-view-mount-' + Date.now();
 
         Swal.fire({
             title: 'ข้อมูล QR Code',
+            width: 520,
             html: `
-                <div class="text-center">
-                    <div class="mb-4">
-                        <div class="w-16 h-16 bg-${equipmentColor}-100 rounded-lg flex items-center justify-center mx-auto mb-2">
-                            <i class="${equipmentIcon} text-${equipmentColor}-600 text-2xl"></i>
+                <div class="text-left">
+                    <div class="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
+                        <div id="${mountId}" class="shrink-0 w-[200px] h-[200px] flex items-center justify-center bg-gray-50 rounded-lg border border-gray-200">
+                            <span class="text-sm text-gray-400">กำลังโหลด...</span>
                         </div>
-                        <h3 class="text-lg font-semibold text-gray-900">${equipmentType}</h3>
-                        <p class="text-sm text-gray-500">รหัส: ${code}</p>
-                    </div>
-                    <div class="text-left space-y-2">
-                        <div class="flex justify-between">
-                            <span class="text-sm text-gray-600">ประเภทอุปกรณ์:</span>
-                            <span class="text-sm font-medium">${equipmentType}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-sm text-gray-600">รหัส QR Code:</span>
-                            <span class="text-sm font-medium">${code}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-sm text-gray-600">สถานะ:</span>
-                            <span class="text-sm font-medium text-green-600">ใช้งาน</span>
+                        <div class="flex-1 min-w-0 space-y-3 w-full">
+                            <div class="flex items-center gap-2">
+                                <div class="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center shrink-0">
+                                    <i class="${equipmentIcon} text-slate-600"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold text-gray-900">${escapeHtml(equipmentName)}</p>
+                                    <p class="text-xs text-gray-500 break-all">${escapeHtml(code)}</p>
+                                </div>
+                            </div>
+                            <div class="space-y-2 text-sm">
+                                <div class="flex justify-between gap-2">
+                                    <span class="text-gray-600">ประเภทอุปกรณ์:</span>
+                                    <span class="font-medium text-right">${escapeHtml(equipmentName)}</span>
+                                </div>
+                                <div class="flex justify-between gap-2">
+                                    <span class="text-gray-600">ข้อมูลอุปกรณ์:</span>
+                                    <span class="font-medium text-right break-words">${escapeHtml(equipmentInfo)}</span>
+                                </div>
+                                <div class="flex justify-between gap-2">
+                                    <span class="text-gray-600">รหัส QR Code:</span>
+                                    <span class="font-mono font-medium text-right break-all">${escapeHtml(code)}</span>
+                                </div>
+                                <div class="flex justify-between gap-2">
+                                    <span class="text-gray-600">สถานะ:</span>
+                                    <span class="font-medium ${statusClass(status)}">${escapeHtml(statusLabel(status))}</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             `,
-            icon: 'info',
-            confirmButtonText: 'ตกลง'
+            confirmButtonText: 'ตกลง',
+            didOpen: function () {
+                renderQrImage(document.getElementById(mountId), code, 200);
+            },
         });
     }
 
-    function printQRCode(code) {
-        // Determine equipment type for print
-        let equipmentType = '';
-        if (code.startsWith('QR-V')) {
-            equipmentType = 'รถเก็บขน';
-        } else if (code.startsWith('QR-T')) {
-            equipmentType = 'ถังขยะ';
-        } else if (code.startsWith('QR-P')) {
-            equipmentType = 'ปริ๊นเตอร์';
-        } else if (code.startsWith('QR-S')) {
-            equipmentType = 'เครื่องชั่งน้ำหนัก';
-        } else if (code.startsWith('QR-I')) {
-            equipmentType = 'เครื่องแปลงไฟ';
+    function printQRCode(item) {
+        const row = normalizeQrRow(item);
+        const code = row.qr_code || '';
+        const equipmentName = row.equipment_name || '-';
+        const equipmentInfo = row.equipment_info || '-';
+        const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=' + encodeURIComponent(code);
+        const printWindow = window.open('', '_blank', 'width=480,height=640');
+        if (!printWindow) {
+            Swal.fire({ icon: 'warning', title: 'ไม่สามารถเปิดหน้าต่างพิมพ์ได้', text: 'กรุณาอนุญาต popup' });
+            return;
         }
-
-        Swal.fire({
-            title: 'พิมพ์ QR Code',
-            html: `
-                <div class="text-center">
-                    <p class="mb-2">กำลังพิมพ์ QR Code สำหรับ:</p>
-                    <p class="font-semibold text-lg">${equipmentType}</p>
-                    <p class="text-sm text-gray-500">รหัส: ${code}</p>
-                </div>
-            `,
-            icon: 'success',
-            showCancelButton: true,
-            confirmButtonText: 'พิมพ์',
-            cancelButtonText: 'ยกเลิก'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                // Simulate printing process
-                Swal.fire({
-                    title: 'กำลังพิมพ์...',
-                    text: 'กรุณารอสักครู่',
-                    icon: 'info',
-                    timer: 2000,
-                    showConfirmButton: false
-                }).then(() => {
-                    Swal.fire({
-                        title: 'พิมพ์สำเร็จ!',
-                        text: 'QR Code ถูกพิมพ์เรียบร้อยแล้ว',
-                        icon: 'success'
-                    });
-                });
-            }
-        });
+        printWindow.document.write(`
+            <!DOCTYPE html>
+            <html lang="th"><head><meta charset="UTF-8"><title>พิมพ์ QR ${escapeHtml(code)}</title>
+            <style>
+                body { font-family: sans-serif; text-align: center; padding: 24px; }
+                img { width: 280px; height: 280px; }
+                h1 { font-size: 18px; margin: 16px 0 8px; }
+                p { margin: 4px 0; font-size: 14px; color: #444; }
+                .code { font-family: monospace; font-size: 13px; word-break: break-all; }
+            </style></head><body>
+            <img src="${qrUrl}" alt="QR Code" onerror="this.src='https://chart.googleapis.com/chart?chs=280x280&cht=qr&chl=${encodeURIComponent(code)}'">
+            <h1>${escapeHtml(equipmentName)}</h1>
+            <p>${escapeHtml(equipmentInfo)}</p>
+            <p class="code">${escapeHtml(code)}</p>
+            <script>window.onload = function () { window.print(); };<\/script>
+            </body></html>
+        `);
+        printWindow.document.close();
     }
 
     function deleteQRCode(code) {
