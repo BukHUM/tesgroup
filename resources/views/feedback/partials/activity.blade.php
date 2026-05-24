@@ -104,19 +104,32 @@
         </div>
     </div>
 @elseif($activity->type === 'created' && ($ticket->isAutoFromLog() || !empty($activity->meta['auto_from_log'])))
-    <div class="feedback-timeline-item feedback-timeline-item--system">
+    {{-- เคสจาก log — แสดงฝั่งผู้แจ้ง (ซ้าย) เหมือนข้อความผู้แจ้งทั่วไป --}}
+    <div class="feedback-timeline-item feedback-timeline-item--reporter">
         <div class="feedback-timeline-line" aria-hidden="true"></div>
-        <div class="feedback-timeline-dot feedback-timeline-dot--gray"></div>
-        <div class="feedback-timeline-card feedback-timeline-card--status">
-            <p class="text-xs text-gray-500 mb-2">{{ $activity->created_at->format('d/m/Y H:i') }} น.</p>
-            <p class="text-sm text-gray-800">
-                <i class="fas fa-robot text-slate-600 mr-1"></i>
-                <strong>{{ $ticket->reporterLabel() }}</strong>
-                เปิดคำขออัตโนมัติจาก log แอปพลิเคชัน
+        <div class="feedback-timeline-dot feedback-timeline-dot--teal"></div>
+        <div class="feedback-timeline-card feedback-timeline-card--reporter">
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-2 pb-2 border-b border-gray-100">
+                <div class="flex items-start gap-3 min-w-0">
+                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 border border-slate-200 text-slate-600"
+                         title="{{ $ticket->reporterLabel() }}">
+                        <i class="fas fa-robot text-sm" aria-hidden="true"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold text-gray-900">{{ $ticket->reporterLabel() }}</p>
+                        <span class="inline-flex mt-1 px-2 py-0.5 text-xs font-medium rounded-md bg-teal-50 text-teal-800">ผู้แจ้ง</span>
+                    </div>
+                </div>
+                <p class="text-xs text-gray-500 whitespace-nowrap">{{ $activity->created_at->format('d/m/Y H:i') }} น.</p>
+            </div>
+            <p class="text-xs font-medium text-gray-500 mb-2">
+                <i class="fas fa-flag mr-1"></i>เปิดคำขออัตโนมัติจาก log แอปพลิเคชัน
+                · {{ \App\Models\FeedbackTicket::typeLabel($activity->meta['type'] ?? $ticket->type) }}
             </p>
             @if(trim((string) $activity->body) !== '')
-                <div class="feedback-activity-body text-sm text-gray-700 whitespace-pre-wrap leading-relaxed mt-3 pt-3 border-t border-gray-100 max-h-48 overflow-y-auto">{{ \Illuminate\Support\Str::limit($activity->body, 800) }}</div>
+                <div class="feedback-activity-body text-sm text-gray-800 whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto">{{ \Illuminate\Support\Str::limit($activity->body, 800) }}</div>
             @endif
+            @include('feedback.partials.attachment-thumbnails', ['attachments' => $cardAttachments])
         </div>
     </div>
 @elseif($activity->type === 'attachment_added' && $cardAttachments->isEmpty())
