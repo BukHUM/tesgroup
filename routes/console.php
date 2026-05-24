@@ -26,3 +26,7 @@ Schedule::command('feedback:auto-close-resolved')
 Schedule::command('notification:prune-delivery-logs')
     ->dailyAt('03:00')
     ->withoutOverlapping();
+
+Schedule::command('logs:auto-feedback-tickets')
+    ->everyTenMinutes()
+    ->withoutOverlapping();

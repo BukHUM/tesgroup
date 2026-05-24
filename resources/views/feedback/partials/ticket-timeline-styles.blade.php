@@ -18,10 +18,16 @@
     z-index: 0;
 }
 
+#feedback-thread {
+    min-width: 0;
+    overflow-x: hidden;
+}
+
 .feedback-timeline-item {
     position: relative;
     padding-bottom: 1.75rem;
     z-index: 1;
+    min-width: 0;
 }
 .feedback-timeline-item:last-child {
     padding-bottom: 0;
@@ -52,6 +58,10 @@
     border-radius: 0.75rem;
     padding: 1rem 1.25rem;
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
 /* ผู้แจ้ง — ชิดซ้าย */

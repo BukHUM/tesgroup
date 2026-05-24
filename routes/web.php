@@ -263,6 +263,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/settings/backup/{filename}/file', [SettingsController::class, 'backupFilePreview'])->name('settings.backup.file')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
         Route::delete('/settings/backup/{filename}', [SettingsController::class, 'deleteBackup'])->name('settings.backup.delete')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
         Route::get('/settings/audit-log', [SettingsController::class, 'auditLog'])->name('settings.audit-log');
+        Route::get('/settings/audit-log/log-entry', [SettingsController::class, 'applicationLogEntry'])->name('settings.audit-log.log-entry');
+        Route::get('/settings/audit-log/log-tail', [SettingsController::class, 'applicationLogTail'])->name('settings.audit-log.log-tail');
+        Route::post('/settings/audit-log/log-auto-feedback', [SettingsController::class, 'updateLogAutoFeedback'])->name('settings.audit-log.log-auto-feedback');
+        Route::post('/settings/audit-log/log-auto-feedback/run', [SettingsController::class, 'runLogAutoFeedback'])->name('settings.audit-log.log-auto-feedback-run');
         Route::post('/settings/audit-log/clear', [SettingsController::class, 'clearAuditLogs'])->name('settings.audit-log.clear');
         Route::post('/settings/audit-log/clear-app-log', [SettingsController::class, 'clearApplicationLogFile'])->name('settings.audit-log.clear-app-log');
         Route::post('/settings/audit-log/retention', [SettingsController::class, 'updateAuditLogRetention'])->name('settings.audit-log.retention');

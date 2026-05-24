@@ -11,7 +11,10 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
+use App\Services\AppSettingService;
+use App\Services\ApplicationLogAlertReader;
 use App\Services\AuditLogRetentionService;
+use App\Services\LogAutoFeedbackTicketService;
 use App\Services\BackupService;
 use App\Services\NotificationDispatcherService;
 use App\Services\TransactionArchiveService;
@@ -526,42 +529,61 @@ class SettingsController extends Controller
     /**
      * Display audit log page.
      */
-    public function auditLog(Request $request, AuditLogRetentionService $retention)
-    {
+    public function auditLog(
+        Request $request,
+        AuditLogRetentionService $retention,
+        ApplicationLogAlertReader $logAlerts,
+        LogAutoFeedbackTicketService $logAutoFeedback,
+    ) {
         $retention->pruneIfDue();
+
+        $tab = in_array($request->query('tab'), ['usage', 'app'], true)
+            ? $request->query('tab')
+            : ($request->filled('log_file') ? 'app' : 'usage');
+
+        $recentLogAlerts = $logAlerts->recentAlerts(5);
 
         $auditRetentionDays = $retention->currentDays();
         $auditRetentionOptions = $retention->allowedDays();
         $auditRetentionCutoff = $retention->cutoffDate();
 
-        $auditLogs = $this->buildAuditLogQuery($request)
-            ->orderBy('created_at', 'desc')
-            ->paginate(20);
-        $auditLogTotal = $this->auditLogSystemTotalCount($request, $auditLogs);
-        $users = DB::table('tb_user')->select('id', 'uname', 'full_name')->get();
-
-        $applicationLogFiles = $this->listStorageLogFiles();
+        $applicationLogFiles = [];
         $applicationLogContent = null;
         $applicationLogError = null;
         $applicationLogTruncated = false;
-        $applicationLogSelected = $request->string('log_file')->trim()->value();
+        $applicationLogSelected = '';
 
-        if ($applicationLogSelected !== '') {
-            $resolvedPath = $this->resolveStorageLogFilePath($applicationLogSelected);
-            if ($resolvedPath === null) {
-                $applicationLogError = 'ไม่พบไฟล์หรือไม่อนุญาตให้อ่านไฟล์นี้';
-            } else {
-                [$applicationLogContent, $applicationLogTruncated] = $this->readLogFileTail(
-                    $resolvedPath,
-                    (int) $request->input('log_tail_kb', 512)
-                );
-            }
+        if ($tab === 'app') {
+            $auditLogs = new \Illuminate\Pagination\LengthAwarePaginator(
+                [],
+                0,
+                20,
+                max(1, (int) $request->input('page', 1)),
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
+            $auditLogTotal = 0;
+            $users = collect();
+
+            $applicationLogFiles = $this->listStorageLogFiles();
+        } else {
+            $auditLogs = $this->buildAuditLogQuery($request)
+                ->orderBy('created_at', 'desc')
+                ->paginate(20);
+            $auditLogs->appends(array_merge(['tab' => 'usage'], $request->only(['user_id', 'action', 'date_from', 'date_to'])));
+            $auditLogTotal = $this->auditLogSystemTotalCount($request, $auditLogs);
+            $users = DB::table('tb_user')->select('id', 'uname', 'full_name')->get();
         }
 
+        $logAutoFeedbackEnabled = $logAutoFeedback->isEnabled();
+        $logAutoFeedbackDedupeHours = $logAutoFeedback->dedupeHours();
+        $logAutoFeedbackMinLevel = $logAutoFeedback->minLevel();
+
         return view('settings.audit-log', compact(
+            'tab',
             'auditLogs',
             'auditLogTotal',
             'users',
+            'recentLogAlerts',
             'applicationLogFiles',
             'applicationLogContent',
             'applicationLogError',
@@ -570,7 +592,124 @@ class SettingsController extends Controller
             'auditRetentionDays',
             'auditRetentionOptions',
             'auditRetentionCutoff',
+            'logAutoFeedbackEnabled',
+            'logAutoFeedbackDedupeHours',
+            'logAutoFeedbackMinLevel',
         ));
+    }
+
+    public function updateLogAutoFeedback(Request $request, AppSettingService $appSettings): \Illuminate\Http\JsonResponse
+    {
+        $validated = $request->validate([
+            'enabled' => ['nullable', 'boolean'],
+            'dedupe_hours' => ['nullable', 'integer', 'min:1', 'max:168'],
+        ]);
+
+        if ($request->has('enabled')) {
+            $appSettings->set('log_auto_feedback_enabled', $request->boolean('enabled') ? '1' : '0');
+        }
+
+        if (array_key_exists('dedupe_hours', $validated) && $validated['dedupe_hours'] !== null) {
+            $appSettings->set('log_auto_feedback_dedupe_hours', (string) $validated['dedupe_hours']);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'บันทึกการตั้งค่าเปิดเคสจาก log แล้ว',
+            'enabled' => in_array((string) $appSettings->get('log_auto_feedback_enabled', '0'), ['1', 'true'], true),
+            'dedupe_hours' => (int) $appSettings->get('log_auto_feedback_dedupe_hours', '24'),
+        ]);
+    }
+
+    public function runLogAutoFeedback(LogAutoFeedbackTicketService $service): \Illuminate\Http\JsonResponse
+    {
+        if (! $service->isEnabled()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ยังไม่ได้เปิดใช้งาน — ติ๊กเปิดใช้งานแล้วบันทึกก่อน',
+            ], 422);
+        }
+
+        $result = $service->process();
+
+        $message = sprintf(
+            'สร้างเคส %d รายการ · ข้าม (dedupe) %d รายการ',
+            $result['created'],
+            $result['skipped'],
+        );
+
+        if (! empty($result['errors'])) {
+            $message .= ' · มีข้อผิดพลาด '.count($result['errors']).' รายการ';
+        }
+
+        return response()->json([
+            'success' => empty($result['errors']),
+            'message' => $message,
+            'result' => $result,
+        ], empty($result['errors']) ? 200 : 422);
+    }
+
+    /**
+     * รายละเอียด log แอปหนึ่งรายการ (สำหรับ modal)
+     */
+    public function applicationLogEntry(Request $request, ApplicationLogAlertReader $logAlerts): \Illuminate\Http\JsonResponse
+    {
+        $validated = $request->validate([
+            'log_file' => ['required', 'string', 'max:255'],
+            'at' => ['required', 'string', 'max:32'],
+            'level' => ['required', 'string', 'max:20'],
+            'summary' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $entry = $logAlerts->findEntry(
+            $validated['log_file'],
+            $validated['at'],
+            $validated['level'],
+            $validated['summary'] ?? null,
+        );
+
+        if ($entry === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ไม่พบรายการ log ในไฟล์ — อาจอยู่นอกส่วนที่อ่านได้ ลองเปิดไฟล์ log เต็มด้านล่าง',
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'entry' => $entry,
+        ]);
+    }
+
+    /**
+     * ท้ายไฟล์ log แอป (สำหรับ modal)
+     */
+    public function applicationLogTail(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $validated = $request->validate([
+            'log_file' => ['required', 'string', 'max:255'],
+            'log_tail_kb' => ['nullable', 'integer', 'min:64', 'max:2048'],
+        ]);
+
+        $resolvedPath = $this->resolveStorageLogFilePath($validated['log_file']);
+        if ($resolvedPath === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ไม่พบไฟล์หรือไม่อนุญาตให้อ่านไฟล์นี้',
+            ], 404);
+        }
+
+        [$content, $truncated] = $this->readLogFileTail(
+            $resolvedPath,
+            (int) ($validated['log_tail_kb'] ?? 512)
+        );
+
+        return response()->json([
+            'success' => true,
+            'file' => basename($validated['log_file']),
+            'content' => $content,
+            'truncated' => $truncated,
+        ]);
     }
 
     /**

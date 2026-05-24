@@ -19,6 +19,18 @@ return [
         'resolved_hours' => max(1, (int) env('FEEDBACK_AUTO_CLOSE_RESOLVED_HOURS', 24)),
     ],
 
+    /*
+    | เปิดเคส Feedback อัตโนมัติจาก log แอป (error ขึ้นไป) — รันด้วย logs:auto-feedback-tickets
+    */
+    'log_auto_ticket' => [
+        'enabled' => filter_var(env('FEEDBACK_LOG_AUTO_TICKET_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'min_level' => env('FEEDBACK_LOG_AUTO_MIN_LEVEL', 'error'),
+        'dedupe_hours' => max(1, (int) env('FEEDBACK_LOG_AUTO_DEDUPE_HOURS', 24)),
+        'max_per_run' => max(1, (int) env('FEEDBACK_LOG_AUTO_MAX_PER_RUN', 5)),
+        'scan_limit' => max(10, (int) env('FEEDBACK_LOG_AUTO_SCAN_LIMIT', 100)),
+        'system_user_id' => (int) env('FEEDBACK_LOG_AUTO_USER_ID', 0) ?: null,
+    ],
+
     'attachments' => [
         'max_per_ticket' => 5,
         'max_image_bytes' => 5 * 1024 * 1024,

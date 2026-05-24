@@ -1,5 +1,13 @@
 @push('styles')
 <style>
+/* ข้อความยาว (path, log) ไม่ล้นการ์ด timeline */
+.feedback-activity-body,
+.feedback-rich-body {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
 .feedback-rich-body p { margin: 0.35em 0; }
 .feedback-rich-body p:first-child { margin-top: 0; }
 .feedback-rich-body p:last-child { margin-bottom: 0; }
@@ -28,6 +36,10 @@
     padding: 0.75rem;
     border-radius: 0.5rem;
     overflow-x: auto;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: pre-wrap;
+    max-width: 100%;
     font-size: 0.85em;
 }
 #feedback-body-editor .ql-toolbar {

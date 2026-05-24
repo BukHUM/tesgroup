@@ -9,7 +9,7 @@
         <div class="flex items-center justify-between">
             <div>
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">Audit Log</h2>
-                <p class="text-gray-600">ประวัติการใช้งานและกิจกรรมในระบบ</p>
+                <p class="text-gray-600">ประวัติการใช้งาน (ฐานข้อมูล) และ log แอปพลิเคชัน (ไฟล์ .log)</p>
             </div>
             <a href="{{ route('settings.index') }}" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors shrink-0">
                 <i class="fas fa-arrow-left mr-2"></i>
@@ -19,6 +19,40 @@
     </div>
 
     @include('settings.partials.subnav')
+
+    @php
+        $auditTab = $tab ?? 'usage';
+        $auditTabs = [
+            'usage' => ['label' => 'ประวัติการใช้งาน', 'icon' => 'fa-clipboard-list', 'icon_color' => 'text-amber-600'],
+            'app' => ['label' => 'Log แอปพลิเคชัน', 'icon' => 'fa-file-code', 'icon_color' => 'text-slate-600'],
+        ];
+        $appAlertCount = count($recentLogAlerts ?? []);
+    @endphp
+
+    <nav class="mb-6 flex flex-wrap gap-2 border-b border-gray-200 pb-2" aria-label="แท็บ Audit Log">
+        @foreach($auditTabs as $key => $meta)
+            @php
+                $auditTabHref = array_filter(array_merge(
+                    ['tab' => $key],
+                    $key === 'usage'
+                        ? request()->only(['user_id', 'action', 'date_from', 'date_to', 'page'])
+                        : request()->only(['log_file', 'log_tail_kb'])
+                ));
+            @endphp
+            <a href="{{ route('settings.audit-log', $auditTabHref) }}"
+               class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors {{ $auditTab === $key ? 'bg-primary-600 text-white' : 'text-gray-700 hover:bg-gray-100' }}">
+                <i class="fas {{ $meta['icon'] }} {{ $auditTab === $key ? 'text-white' : $meta['icon_color'] }}"></i>
+                {{ $meta['label'] }}
+                @if($key === 'app' && $appAlertCount > 0)
+                    <span class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full text-[10px] font-bold {{ $auditTab === 'app' ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800' }}">
+                        {{ $appAlertCount }}
+                    </span>
+                @endif
+            </a>
+        @endforeach
+    </nav>
+
+    @if($auditTab === 'usage')
 
     <!-- Audit log retention -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
@@ -53,94 +87,10 @@
         </div>
     </div>
 
-    <!-- Application / Laravel logs (storage/logs) -->
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
-        <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">Log แอปพลิเคชัน</h3>
-            <p class="text-sm text-gray-600 mt-1">อ่านไฟล์ <code class="text-xs bg-gray-100 px-1 rounded">storage/logs/*.log</code> (เช่น laravel.log) โดยไม่ต้อง SSH เข้าเซิร์ฟเวอร์ — ระวังข้อมูลอ่อนไหวใน log บน production</p>
-        </div>
-        <div class="p-6">
-            @if(empty($applicationLogFiles))
-                <p class="text-sm text-gray-500">ไม่พบไฟล์ .log ในโฟลเดอร์ storage/logs</p>
-            @else
-                <form method="GET" action="{{ route('settings.audit-log') }}" class="flex flex-col lg:flex-row lg:flex-wrap lg:items-end gap-4">
-                    @if(request()->filled('user_id'))
-                        <input type="hidden" name="user_id" value="{{ request('user_id') }}">
-                    @endif
-                    @if(request()->filled('action'))
-                        <input type="hidden" name="action" value="{{ request('action') }}">
-                    @endif
-                    @if(request()->filled('date_from'))
-                        <input type="hidden" name="date_from" value="{{ request('date_from') }}">
-                    @endif
-                    @if(request()->filled('date_to'))
-                        <input type="hidden" name="date_to" value="{{ request('date_to') }}">
-                    @endif
-                    <div class="flex-1 min-w-[200px]">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">ไฟล์ log</label>
-                        <select name="log_file" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">— เลือกไฟล์ —</option>
-                            @foreach($applicationLogFiles as $lf)
-                                <option value="{{ $lf['name'] }}" {{ ($applicationLogSelected ?? '') === $lf['name'] ? 'selected' : '' }}>
-                                    {{ $lf['name'] }} ({{ number_format($lf['size'] / 1024, 1) }} KB{{ ($lf['modified'] ?? 0) > 0 ? ', ' . \Carbon\Carbon::createFromTimestamp($lf['modified'])->format('d/m/Y H:i') : '' }})
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="w-full sm:w-40">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">โหลดท้ายไฟล์ (KB)</label>
-                        <select name="log_tail_kb" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-                            @foreach([256, 512, 1024, 2048] as $kb)
-                                <option value="{{ $kb }}" {{ (int) request('log_tail_kb', 512) === $kb ? 'selected' : '' }}>{{ $kb }} KB</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="flex gap-2">
-                        <button type="submit" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors text-sm">
-                            <i class="fas fa-file-alt mr-2"></i>แสดง log
-                        </button>
-                        <a href="{{ route('settings.audit-log', array_filter([
-                            'user_id' => request('user_id'),
-                            'action' => request('action'),
-                            'date_from' => request('date_from'),
-                            'date_to' => request('date_to'),
-                        ])) }}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors text-sm inline-flex items-center">
-                            ล้างการดู log
-                        </a>
-                    </div>
-                </form>
-            @endif
-
-            @if(!empty($applicationLogError))
-                <div class="mt-4 p-4 rounded-lg bg-red-50 text-red-800 text-sm border border-red-100">
-                    {{ $applicationLogError }}
-                </div>
-            @elseif(isset($applicationLogContent) && $applicationLogSelected)
-                <div class="mt-4 flex items-center justify-between gap-2 flex-wrap">
-                    <p class="text-sm text-gray-600">
-                        กำลังแสดง: <span class="font-mono font-medium text-gray-900">{{ $applicationLogSelected }}</span>
-                        @if(!empty($applicationLogTruncated))
-                            <span class="text-amber-700">(ตัดเฉพาะส่วนท้ายของไฟล์)</span>
-                        @endif
-                    </p>
-                    <button type="button"
-                            onclick="clearApplicationLogFile(@json($applicationLogSelected))"
-                            class="px-3 py-1.5 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors">
-                        <i class="fas fa-eraser mr-1"></i>ล้างไฟล์นี้
-                    </button>
-                </div>
-                <pre class="mt-2 max-h-[32rem] overflow-auto text-xs font-mono whitespace-pre-wrap break-words bg-gray-900 text-gray-100 p-4 rounded-lg border border-gray-700">{{ $applicationLogContent }}</pre>
-            @endif
-        </div>
-    </div>
-
     <!-- Filter Section -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
         <form method="GET" action="{{ route('settings.audit-log') }}" class="p-4">
-            @if(request()->filled('log_file'))
-                <input type="hidden" name="log_file" value="{{ request('log_file') }}">
-                <input type="hidden" name="log_tail_kb" value="{{ request('log_tail_kb', 512) }}">
-            @endif
+            <input type="hidden" name="tab" value="usage">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <!-- User Filter -->
                 <div>
@@ -229,7 +179,7 @@
                     <i class="fas fa-search mr-2"></i>
                     ค้นหา
                 </button>
-                <a href="{{ route('settings.audit-log') }}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
+                <a href="{{ route('settings.audit-log', ['tab' => 'usage']) }}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
                     <i class="fas fa-times mr-2"></i>
                     ล้างตัวกรอง
                 </a>
@@ -423,6 +373,74 @@
         </div>
         @endif
     </div>
+
+    @else
+
+    @include('settings.partials.audit-log-auto-feedback')
+
+    @include('settings.partials.application-log-alerts', ['recentLogAlerts' => $recentLogAlerts ?? []])
+
+    <!-- Application / Laravel logs (storage/logs) -->
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
+        <div class="p-6 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gray-900">Log แอปพลิเคชัน</h3>
+            <p class="text-sm text-gray-600 mt-1">อ่านไฟล์ <code class="text-xs bg-gray-100 px-1 rounded">storage/logs/*.log</code> (เช่น laravel.log) — ระวังข้อมูลอ่อนไหวใน log บน production</p>
+        </div>
+        <div class="p-6">
+            @if(empty($applicationLogFiles))
+                <p class="text-sm text-gray-500">ไม่พบไฟล์ .log ในโฟลเดอร์ storage/logs</p>
+            @else
+                <form id="appLogFileViewForm" class="flex flex-col lg:flex-row lg:flex-wrap lg:items-end gap-4">
+                    <div class="flex-1 min-w-[200px]">
+                        <label for="appLogFileSelect" class="block text-sm font-medium text-gray-700 mb-1">ไฟล์ log</label>
+                        <select id="appLogFileSelect" name="log_file" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            <option value="">— เลือกไฟล์ —</option>
+                            @foreach($applicationLogFiles as $lf)
+                                <option value="{{ $lf['name'] }}" {{ request('log_file') === $lf['name'] ? 'selected' : '' }}>
+                                    {{ $lf['name'] }} ({{ number_format($lf['size'] / 1024, 1) }} KB{{ ($lf['modified'] ?? 0) > 0 ? ', ' . \Carbon\Carbon::createFromTimestamp($lf['modified'])->format('d/m/Y H:i') : '' }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="w-full sm:w-40">
+                        <label for="appLogTailKb" class="block text-sm font-medium text-gray-700 mb-1">โหลดท้ายไฟล์ (KB)</label>
+                        <select id="appLogTailKb" name="log_tail_kb" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                            @foreach([256, 512, 1024, 2048] as $kb)
+                                <option value="{{ $kb }}" {{ (int) request('log_tail_kb', 512) === $kb ? 'selected' : '' }}>{{ $kb }} KB</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="submit" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors text-sm">
+                            <i class="fas fa-file-alt mr-2"></i>แสดง log
+                        </button>
+                        <button type="button" id="appLogFileViewReset"
+                                class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors text-sm inline-flex items-center">
+                            ล้างการเลือก
+                        </button>
+                    </div>
+                </form>
+                <p class="mt-3 text-xs text-gray-500">เนื้อหา log จะแสดงใน modal — ไม่รีเฟรชหน้า</p>
+            @endif
+        </div>
+    </div>
+
+    @endif
+
+    @if(($auditTab ?? '') === 'app' && request()->filled('log_file'))
+        @push('scripts')
+        <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (window.AppLogModal && typeof window.AppLogModal.openLogFileTail === 'function') {
+                window.AppLogModal.openLogFileTail(
+                    @json(request('log_file')),
+                    @json((string) request('log_tail_kb', 512))
+                );
+            }
+        });
+        </script>
+        @endpush
+    @endif
 </div>
 
 @push('styles')

@@ -28,7 +28,7 @@
                 <i class="fas fa-arrow-left mr-2"></i>{{ $backLabel }}
             </a>
             <h2 class="text-2xl font-bold text-gray-900 mb-2">คำขอ #{{ $ticket->id }}</h2>
-            <p class="text-lg text-gray-800 mt-1 font-medium">{{ $ticket->subject }}</p>
+            <p class="text-lg text-gray-800 mt-1 font-medium break-words [overflow-wrap:anywhere]">{{ $ticket->subject }}</p>
         </div>
     </div>
 
@@ -133,8 +133,8 @@
             </div>
         </div>
 
-        <div class="xl:col-span-9">
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+        <div class="xl:col-span-9 min-w-0">
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200 min-w-0">
                 <div class="px-5 py-3 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
                     <h3 class="text-sm font-semibold text-gray-900 flex items-center gap-2">
                         <span class="flex h-7 w-7 items-center justify-center rounded-full bg-amber-100 text-amber-600">

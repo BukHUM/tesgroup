@@ -149,9 +149,9 @@
 
             @if(trim((string) $activity->body) !== '')
                 @if($activity->type === 'created' || preg_match('/<[a-z][\s\S]*>/i', $activity->body))
-                    <div class="feedback-rich-body text-sm text-gray-800 leading-relaxed">{!! \App\Support\FeedbackHtml::display($activity->body) !!}</div>
+                    <div class="feedback-activity-body feedback-rich-body text-sm text-gray-800 leading-relaxed">{!! \App\Support\FeedbackHtml::display($activity->body) !!}</div>
                 @else
-                    <div class="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{{ $activity->body }}</div>
+                    <div class="feedback-activity-body text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">{{ $activity->body }}</div>
                 @endif
             @endif
 
