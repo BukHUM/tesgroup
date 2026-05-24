@@ -40,6 +40,9 @@ class FeedbackTicket extends Model
     /** ค่าใน admin_note สำหรับเคสที่ cron สร้างจาก log แอป */
     public const ADMIN_NOTE_AUTO_LOG = 'auto:log_feedback';
 
+    /** ข้อความเปิด body ของเคสที่ LogAutoFeedbackTicketService สร้าง */
+    public const BODY_MARKER_AUTO_LOG = 'ระบบสร้างเคสอัตโนมัติจาก log แอปพลิเคชัน';
+
     /**
      * @return array<string, string>
      */
@@ -159,7 +162,22 @@ class FeedbackTicket extends Model
 
     public function isAutoFromLog(): bool
     {
-        return str_starts_with(trim((string) $this->admin_note), self::ADMIN_NOTE_AUTO_LOG);
+        $note = trim((string) $this->admin_note);
+        if ($note !== '' && str_starts_with($note, self::ADMIN_NOTE_AUTO_LOG)) {
+            return true;
+        }
+
+        // เคสเก่าที่สร้างก่อนมี admin_note หรือค่าถูกล้าง — ตรวจจากรูปแบบหัวข้อ/body
+        if (self::subjectLooksLikeAutoLog((string) $this->subject)) {
+            return true;
+        }
+
+        return str_contains((string) $this->body, self::BODY_MARKER_AUTO_LOG);
+    }
+
+    public static function subjectLooksLikeAutoLog(string $subject): bool
+    {
+        return (bool) preg_match('/^\[Log\s+[A-Z]+\]\s+/i', trim($subject));
     }
 
     public function reporterLabel(): string

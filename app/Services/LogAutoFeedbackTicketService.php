@@ -164,7 +164,7 @@ class LogAutoFeedbackTicketService
         $auditUrl = route('settings.audit-log', ['tab' => 'app']);
 
         $body = implode("\n", [
-            'ระบบสร้างเคสอัตโนมัติจาก log แอปพลิเคชัน',
+            FeedbackTicket::BODY_MARKER_AUTO_LOG,
             '',
             'ระดับ: '.$levelLabel,
             'เวลา: '.$alert['at'],

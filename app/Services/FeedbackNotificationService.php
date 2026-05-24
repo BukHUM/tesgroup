@@ -22,14 +22,18 @@ class FeedbackNotificationService
     public function ticketCreated(FeedbackTicket $ticket, User $actor): void
     {
         $ticket->loadMissing('user');
-        $reporterName = $ticket->user?->display_name ?? $ticket->user?->uname ?? 'ผู้ใช้';
-        $typeLabel = FeedbackTicket::typeLabel($ticket->type);
+        $reporterName = $ticket->reporterLabel();
+        $message = $ticket->isAutoFromLog()
+            ? "{$reporterName}: {$ticket->subject}"
+            : "{$reporterName} ".FeedbackTicket::typeLabel($ticket->type).": {$ticket->subject}";
+
+        $exceptUserId = $ticket->isAutoFromLog() ? (int) $actor->id : (int) $ticket->user_id;
 
         $this->notifyUsers(
-            $this->feedbackManagerIds((int) $ticket->user_id),
+            $this->feedbackManagerIds($exceptUserId),
             'feedback_ticket_created',
             'คำขอใหม่ #'.$ticket->id,
-            "{$reporterName} แจ้ง{$typeLabel}: {$ticket->subject}",
+            $message,
             $this->ticketData($ticket)
         );
     }
