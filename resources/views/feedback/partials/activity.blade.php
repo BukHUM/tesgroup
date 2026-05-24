@@ -104,6 +104,18 @@
         </div>
     </div>
 @elseif($activity->type === 'created' && ($ticket->isAutoFromLog() || !empty($activity->meta['auto_from_log'])))
+    @php
+        $logCopyLines = [
+            'เปิดคำขออัตโนมัติจาก log แอปพลิเคชัน · '.\App\Models\FeedbackTicket::typeLabel($activity->meta['type'] ?? $ticket->type),
+            'เคส #'.$ticket->id.' · '.$activity->created_at->format('d/m/Y H:i').' น.',
+        ];
+        if (trim((string) $activity->body) !== '') {
+            $logCopyLines[] = '';
+            $logCopyLines[] = trim((string) $activity->body);
+        }
+        $logCopyText = implode("\n", $logCopyLines);
+        $logCopyTargetId = 'feedback-copy-activity-'.$activity->id;
+    @endphp
     {{-- เคสจาก log — แสดงฝั่งผู้แจ้ง (ซ้าย) เหมือนข้อความผู้แจ้งทั่วไป --}}
     <div class="feedback-timeline-item feedback-timeline-item--reporter">
         <div class="feedback-timeline-line" aria-hidden="true"></div>
@@ -120,7 +132,13 @@
                         <span class="inline-flex mt-1 px-2 py-0.5 text-xs font-medium rounded-md bg-teal-50 text-teal-800">ผู้แจ้ง</span>
                     </div>
                 </div>
-                <p class="text-xs text-gray-500 whitespace-nowrap">{{ $activity->created_at->format('d/m/Y H:i') }} น.</p>
+                <div class="flex flex-col items-end gap-1.5 shrink-0">
+                    <p class="text-xs text-gray-500 whitespace-nowrap">{{ $activity->created_at->format('d/m/Y H:i') }} น.</p>
+                    @include('feedback.partials.copy-text-button', [
+                        'text' => $logCopyText,
+                        'targetId' => $logCopyTargetId,
+                    ])
+                </div>
             </div>
             <p class="text-xs font-medium text-gray-500 mb-2">
                 <i class="fas fa-flag mr-1"></i>เปิดคำขออัตโนมัติจาก log แอปพลิเคชัน

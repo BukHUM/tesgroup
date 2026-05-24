@@ -3,6 +3,76 @@
 window.FeedbackTicketUI = (function () {
     const pendingFiles = [];
 
+    function showCopyDone(btn) {
+        const label = btn.querySelector('.feedback-copy-text-btn-label');
+        const prevLabel = label ? label.textContent : '';
+        btn.classList.add('text-emerald-700', 'border-emerald-200', 'bg-emerald-50');
+        btn.disabled = true;
+        if (label) {
+            label.textContent = 'คัดลอกแล้ว';
+        }
+        if (typeof window.showAppToast === 'function') {
+            window.showAppToast({ icon: 'success', title: 'คัดลอกเนื้อหาแล้ว', timer: 2000 });
+        }
+        setTimeout(function () {
+            btn.classList.remove('text-emerald-700', 'border-emerald-200', 'bg-emerald-50');
+            btn.disabled = false;
+            if (label) {
+                label.textContent = prevLabel || 'คัดลอก';
+            }
+        }, 2000);
+    }
+
+    function initCopyButtons(root) {
+        (root || document).querySelectorAll('.feedback-copy-text-btn[data-copy-target]').forEach(function (btn) {
+            if (btn.dataset.copyBound) {
+                return;
+            }
+            btn.dataset.copyBound = '1';
+            btn.addEventListener('click', function () {
+                const target = document.getElementById(btn.dataset.copyTarget);
+                if (!target) {
+                    return;
+                }
+                const text = target.value || target.textContent || '';
+                if (!text) {
+                    return;
+                }
+
+                function onCopied() {
+                    showCopyDone(btn);
+                }
+
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(onCopied).catch(function () {
+                        target.classList.remove('sr-only');
+                        target.focus();
+                        target.select();
+                        try {
+                            document.execCommand('copy');
+                            onCopied();
+                        } catch (e) {
+                            /* ignore */
+                        }
+                        target.classList.add('sr-only');
+                    });
+                    return;
+                }
+
+                target.classList.remove('sr-only');
+                target.focus();
+                target.select();
+                try {
+                    document.execCommand('copy');
+                    onCopied();
+                } catch (e) {
+                    /* ignore */
+                }
+                target.classList.add('sr-only');
+            });
+        });
+    }
+
     function initLightbox(root) {
         (root || document).querySelectorAll('.feedback-lightbox-trigger').forEach(function (btn) {
             if (btn.dataset.lbBound) return;
@@ -277,6 +347,7 @@ window.FeedbackTicketUI = (function () {
     return {
         init: function () {
             initLightbox(document);
+            initCopyButtons(document);
             initDropzone();
             initReplyForm();
         },
