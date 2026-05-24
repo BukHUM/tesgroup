@@ -103,6 +103,26 @@
             </div>
         </div>
     </div>
+@elseif($activity->type === 'log_recurrence')
+    <div class="feedback-timeline-item feedback-timeline-item--system">
+        <div class="feedback-timeline-line" aria-hidden="true"></div>
+        <div class="feedback-timeline-dot feedback-timeline-dot--amber"></div>
+        <div class="feedback-timeline-card feedback-timeline-card--status">
+            <p class="text-xs text-gray-500 mb-2">{{ $activity->created_at->format('d/m/Y H:i') }} น.</p>
+            <div class="text-sm text-gray-800 space-y-1">
+                <p class="text-xs font-medium text-orange-800 bg-orange-50 rounded-md px-2 py-1.5 border border-orange-100">
+                    <i class="fas fa-redo mr-1"></i>
+                    เกิดซ้ำจาก log อัตโนมัติ
+                    @if(!empty($activity->meta['occurrence_count']))
+                        (ครั้งที่ {{ (int) $activity->meta['occurrence_count'] }})
+                    @endif
+                </p>
+                @if(trim((string) $activity->body) !== '')
+                    <div class="feedback-activity-body text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">{{ $activity->body }}</div>
+                @endif
+            </div>
+        </div>
+    </div>
 @elseif($activity->type === 'created' && ($ticket->isAutoFromLog() || !empty($activity->meta['auto_from_log'])))
     @php
         $logCopyLines = [

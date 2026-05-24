@@ -204,7 +204,7 @@
                     <tr class="hover:bg-gray-50">
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">
-                                {{ $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}
+                                {{ $transaction->display_ref_no }}
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">

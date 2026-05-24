@@ -3,21 +3,21 @@
 namespace Tests\Unit;
 
 use App\Services\ChannelSettingsService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
+use Tests\Concerns\SafeRefreshDatabase;
 use Tests\TestCase;
 
 class ChannelSettingsServiceTest extends TestCase
 {
-    use RefreshDatabase;
+    use SafeRefreshDatabase;
 
     protected function setUp(): void
     {
-        if (! in_array(env('DB_CONNECTION'), ['mysql', 'mariadb'], true)) {
+        parent::setUp();
+
+        if (! in_array(config('database.default'), ['mysql', 'mariadb'], true)) {
             $this->markTestSkipped('Channel settings DB tests require MySQL (sqlite migrations incompatible).');
         }
-
-        parent::setUp();
     }
 
     public function test_encrypts_and_reads_secret_line_token(): void

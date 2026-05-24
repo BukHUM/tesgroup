@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\FeedbackTicket;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -26,6 +27,7 @@ class LogAutoFeedbackTicketService
         private readonly FeedbackTicketActivityService $activityService,
         private readonly FeedbackNotificationService $notificationService,
         private readonly AppSettingService $appSettings,
+        private readonly LogAlertFingerprintNormalizer $fingerprintNormalizer,
     ) {}
 
     public function isEnabled(): bool
@@ -47,6 +49,15 @@ class LogAutoFeedbackTicketService
             : (int) config('feedback.log_auto_ticket.dedupe_hours', 24);
     }
 
+    public function minOccurrences(): int
+    {
+        $fromDb = $this->appSettings->getInt('log_auto_feedback_min_occurrences', 0);
+
+        return $fromDb > 0
+            ? $fromDb
+            : max(1, (int) config('feedback.log_auto_ticket.min_occurrences', 1));
+    }
+
     public function maxPerRun(): int
     {
         return max(1, (int) config('feedback.log_auto_ticket.max_per_run', 5));
@@ -58,12 +69,20 @@ class LogAutoFeedbackTicketService
     }
 
     /**
-     * @return array{created: int, skipped: int, disabled?: bool, errors: list<string>}
+     * @param  array{at?: string, level?: string, file?: string, summary?: string, content?: string|null}  $alert
+     */
+    public function fingerprint(array $alert): string
+    {
+        return $this->fingerprintNormalizer->fingerprint($this->enrichAlert($alert));
+    }
+
+    /**
+     * @return array{created: int, skipped: int, recurrence: int, disabled?: bool, errors: list<string>}
      */
     public function process(): array
     {
         if (! $this->isEnabled()) {
-            return ['created' => 0, 'skipped' => 0, 'disabled' => true, 'errors' => []];
+            return ['created' => 0, 'skipped' => 0, 'recurrence' => 0, 'disabled' => true, 'errors' => []];
         }
 
         $systemUser = $this->resolveSystemUser();
@@ -71,6 +90,7 @@ class LogAutoFeedbackTicketService
             return [
                 'created' => 0,
                 'skipped' => 0,
+                'recurrence' => 0,
                 'errors' => ['ไม่พบผู้ใช้ระบบสำหรับสร้างเคส — ตั้ง FEEDBACK_LOG_AUTO_USER_ID หรือให้มีผู้ดูแล feedback'],
             ];
         }
@@ -80,41 +100,78 @@ class LogAutoFeedbackTicketService
 
         $created = 0;
         $skipped = 0;
+        $recurrence = 0;
         $errors = [];
         $dedupeHours = $this->dedupeHours();
+        $minOccurrences = $this->minOccurrences();
+        $handledFingerprints = [];
 
         foreach ($alerts as $alert) {
             if ($created >= $this->maxPerRun()) {
                 break;
             }
 
-            $fingerprint = $this->fingerprint($alert);
+            $enrichedAlert = $this->enrichAlert($alert);
+            $fingerprint = $this->fingerprintNormalizer->fingerprint($enrichedAlert);
+            $signature = $this->fingerprintNormalizer->signature($enrichedAlert);
 
-            if ($this->isWithinDedupeWindow($fingerprint, $dedupeHours)) {
+            if (isset($handledFingerprints[$fingerprint])) {
+                $skipped++;
+
+                continue;
+            }
+
+            $dedupeRow = DB::table('tb_log_feedback_ticket_dedupe')
+                ->where('fingerprint', $fingerprint)
+                ->first();
+            $nextCount = (int) ($dedupeRow->occurrence_count ?? 0) + 1;
+
+            $openTicket = $this->findOpenAutoLogTicket($fingerprint);
+            if ($openTicket !== null) {
+                $this->recordRecurrence($openTicket, $enrichedAlert, $fingerprint, $signature, $nextCount);
+                $handledFingerprints[$fingerprint] = true;
+                $recurrence++;
+                $skipped++;
+
+                continue;
+            }
+
+            $hasLinkedTicket = $dedupeRow !== null && $dedupeRow->feedback_ticket_id !== null;
+
+            if ($hasLinkedTicket && $this->isWithinDedupeWindow($dedupeRow, $dedupeHours)) {
+                $this->updateDedupeOccurrence($fingerprint, $signature, $enrichedAlert, $nextCount, $dedupeRow->feedback_ticket_id);
+                $handledFingerprints[$fingerprint] = true;
+                $skipped++;
+
+                continue;
+            }
+
+            if ($nextCount < $minOccurrences) {
+                $this->updateDedupeOccurrence($fingerprint, $signature, $enrichedAlert, $nextCount, null);
+                $handledFingerprints[$fingerprint] = true;
                 $skipped++;
 
                 continue;
             }
 
             try {
-                $ticket = $this->createTicket($alert, $systemUser);
-                $this->upsertDedupe($fingerprint, $ticket->id, $alert);
+                $ticket = $this->createTicket($enrichedAlert, $systemUser);
+                $this->upsertDedupe($fingerprint, $signature, $ticket->id, $enrichedAlert, $nextCount);
                 $this->notificationService->ticketCreated($ticket, $systemUser);
+                $handledFingerprints[$fingerprint] = true;
                 $created++;
             } catch (\Throwable $e) {
                 report($e);
-                $errors[] = ($alert['summary'] ?? 'log').': '.$e->getMessage();
+                $errors[] = ($enrichedAlert['summary'] ?? 'log').': '.$e->getMessage();
             }
         }
 
-        return ['created' => $created, 'skipped' => $skipped, 'errors' => $errors];
-    }
-
-    public function fingerprint(array $alert): string
-    {
-        $key = strtolower(($alert['level'] ?? '').'|'.($alert['file'] ?? '').'|'.($alert['summary'] ?? ''));
-
-        return hash('sha256', $key);
+        return [
+            'created' => $created,
+            'skipped' => $skipped,
+            'recurrence' => $recurrence,
+            'errors' => $errors,
+        ];
     }
 
     /**
@@ -134,24 +191,16 @@ class LogAutoFeedbackTicketService
         return $levels;
     }
 
-    private function isWithinDedupeWindow(string $fingerprint, int $hours): bool
-    {
-        $row = DB::table('tb_log_feedback_ticket_dedupe')
-            ->where('fingerprint', $fingerprint)
-            ->first();
-
-        if ($row === null) {
-            return false;
-        }
-
-        return now()->diffInHours($row->last_triggered_at) < $hours;
-    }
-
     /**
      * @param  array{at: string, level: string, file: string, summary: string}  $alert
+     * @return array{at: string, level: string, file: string, summary: string, content?: string|null}
      */
-    private function createTicket(array $alert, User $systemUser): FeedbackTicket
+    private function enrichAlert(array $alert): array
     {
+        if (! isset($alert['at'], $alert['file'], $alert['level'])) {
+            return $alert;
+        }
+
         $full = $this->logReader->findEntry(
             $alert['file'],
             $alert['at'],
@@ -159,7 +208,104 @@ class LogAutoFeedbackTicketService
             $alert['summary'],
         );
 
-        $logBody = $full['content'] ?? $alert['summary'];
+        if ($full !== null) {
+            return array_merge($alert, ['content' => $full['content'] ?? null]);
+        }
+
+        return $alert;
+    }
+
+    private function findOpenAutoLogTicket(string $fingerprint): ?FeedbackTicket
+    {
+        $row = DB::table('tb_log_feedback_ticket_dedupe')
+            ->where('fingerprint', $fingerprint)
+            ->whereNotNull('feedback_ticket_id')
+            ->first();
+
+        if ($row === null) {
+            return null;
+        }
+
+        $ticket = FeedbackTicket::query()->find($row->feedback_ticket_id);
+        if ($ticket === null || ! $ticket->isAutoFromLog()) {
+            return null;
+        }
+
+        return in_array($ticket->status, [
+            FeedbackTicket::STATUS_PENDING,
+            FeedbackTicket::STATUS_IN_PROGRESS,
+        ], true) ? $ticket : null;
+    }
+
+  private function isWithinDedupeWindow(object $row, int $hours): bool
+    {
+        if ($hours <= 0) {
+            return false;
+        }
+
+        return Carbon::parse($row->last_triggered_at)->addHours($hours)->isFuture();
+    }
+
+    /**
+     * @param  array{at: string, level: string, file: string, summary: string, content?: string|null}  $alert
+     */
+    private function recordRecurrence(
+        FeedbackTicket $ticket,
+        array $alert,
+        string $fingerprint,
+        string $signature,
+        int $occurrenceCount,
+    ): void {
+        $this->updateDedupeOccurrence($fingerprint, $signature, $alert, $occurrenceCount, $ticket->id);
+        $this->activityService->logLogRecurrence($ticket, $alert, $occurrenceCount);
+    }
+
+    /**
+     * @param  array{at: string, level: string, file: string, summary: string}  $alert
+     */
+    private function updateDedupeOccurrence(
+        string $fingerprint,
+        string $signature,
+        array $alert,
+        int $occurrenceCount,
+        ?int $ticketId,
+    ): void {
+        $now = now();
+        $exists = DB::table('tb_log_feedback_ticket_dedupe')->where('fingerprint', $fingerprint)->exists();
+
+        $row = [
+            'log_level' => $alert['level'],
+            'log_file' => $alert['file'],
+            'log_summary' => $alert['summary'],
+            'normalized_signature' => Str::limit($signature, 512, ''),
+            'occurrence_count' => $occurrenceCount,
+            'last_triggered_at' => $now,
+            'updated_at' => $now,
+        ];
+
+        if ($ticketId !== null) {
+            $row['feedback_ticket_id'] = $ticketId;
+        }
+
+        if ($exists) {
+            DB::table('tb_log_feedback_ticket_dedupe')
+                ->where('fingerprint', $fingerprint)
+                ->update($row);
+        } else {
+            DB::table('tb_log_feedback_ticket_dedupe')->insert(array_merge($row, [
+                'fingerprint' => $fingerprint,
+                'feedback_ticket_id' => $ticketId,
+                'created_at' => $now,
+            ]));
+        }
+    }
+
+    /**
+     * @param  array{at: string, level: string, file: string, summary: string, content?: string|null}  $alert
+     */
+    private function createTicket(array $alert, User $systemUser): FeedbackTicket
+    {
+        $logBody = $alert['content'] ?? $alert['summary'];
         $levelLabel = strtoupper($alert['level']);
         $auditUrl = route('settings.audit-log', ['tab' => 'app']);
 
@@ -177,16 +323,14 @@ class LogAutoFeedbackTicketService
             $logBody,
         ]);
 
-        $priority = 'high';
-
-        return DB::transaction(function () use ($systemUser, $alert, $body, $priority, $levelLabel) {
+        return DB::transaction(function () use ($systemUser, $alert, $body, $levelLabel) {
             $ticket = FeedbackTicket::create([
                 'user_id' => $systemUser->id,
                 'type' => FeedbackTicket::TYPE_BUG,
                 'subject' => '[Log '.$levelLabel.'] '.Str::limit($alert['summary'], 180),
                 'body' => $body,
                 'status' => FeedbackTicket::STATUS_PENDING,
-                'priority' => $priority,
+                'priority' => 'high',
                 'page_url' => route('settings.audit-log', ['tab' => 'app']),
                 'admin_note' => FeedbackTicket::ADMIN_NOTE_AUTO_LOG,
             ]);
@@ -200,8 +344,13 @@ class LogAutoFeedbackTicketService
     /**
      * @param  array{at: string, level: string, file: string, summary: string}  $alert
      */
-    private function upsertDedupe(string $fingerprint, int $ticketId, array $alert): void
-    {
+    private function upsertDedupe(
+        string $fingerprint,
+        string $signature,
+        int $ticketId,
+        array $alert,
+        int $occurrenceCount,
+    ): void {
         $now = now();
         $exists = DB::table('tb_log_feedback_ticket_dedupe')->where('fingerprint', $fingerprint)->exists();
 
@@ -210,6 +359,8 @@ class LogAutoFeedbackTicketService
             'log_level' => $alert['level'],
             'log_file' => $alert['file'],
             'log_summary' => $alert['summary'],
+            'normalized_signature' => Str::limit($signature, 512, ''),
+            'occurrence_count' => $occurrenceCount,
             'last_triggered_at' => $now,
             'updated_at' => $now,
         ];

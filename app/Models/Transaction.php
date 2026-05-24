@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TransactionRefNo;
 use Illuminate\Database\Eloquent\Model;
 
 class Transaction extends Model
@@ -98,6 +99,11 @@ class Transaction extends Model
         'tn_contract_id' => 'integer',
         'update_by' => 'integer',
     ];
+
+    public function getDisplayRefNoAttribute(): string
+    {
+        return TransactionRefNo::display($this->ref_no, $this->id);
+    }
 
     // Relationships
     public function hospital()

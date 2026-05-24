@@ -99,6 +99,36 @@ class FeedbackTicketActivityService
         ]);
     }
 
+    /**
+     * @param  array{at?: string, level?: string, summary?: string}  $alert
+     */
+    public function logLogRecurrence(FeedbackTicket $ticket, array $alert, int $occurrenceCount): FeedbackTicketActivity
+    {
+        $summary = trim((string) ($alert['summary'] ?? ''));
+        $at = trim((string) ($alert['at'] ?? ''));
+        $level = strtoupper((string) ($alert['level'] ?? 'error'));
+
+        $body = trim(implode("\n", array_filter([
+            'ระบบตรวจพบ log error ชนิดเดียวกันเกิดซ้ำ (ครั้งที่ '.$occurrenceCount.')',
+            $at !== '' ? 'เวลา: '.$at : null,
+            $level !== '' ? 'ระดับ: '.$level : null,
+            $summary !== '' ? 'สรุป: '.$summary : null,
+        ])));
+
+        return $ticket->activities()->create([
+            'user_id' => null,
+            'type' => FeedbackTicketActivity::TYPE_LOG_RECURRENCE,
+            'body' => $body,
+            'meta' => [
+                'auto_from_log' => true,
+                'occurrence_count' => $occurrenceCount,
+                'at' => $at,
+                'level' => strtolower((string) ($alert['level'] ?? '')),
+                'summary' => $summary,
+            ],
+        ]);
+    }
+
     public function logAttachmentAdded(
         FeedbackTicket $ticket,
         User $user,

@@ -15,13 +15,10 @@
         @enderror
     </x-transaction-form-field>
 
-    <x-transaction-form-field label="รหัสอ้างอิง" icon="fa-hashtag" for="ref_no">
-        <input type="text" id="ref_no" name="ref_no" value="{{ $txv('ref_no') }}"
-               class="{{ $fc }} @error('ref_no') border-red-500 @enderror"
-               placeholder="ว่างไว้ให้ระบบสร้างอัตโนมัติ">
-        @error('ref_no')
-            <p class="{{ $fe }}">{{ $message }}</p>
-        @enderror
+    <x-transaction-form-field label="รหัสอ้างอิง" icon="fa-hashtag">
+        <p class="{{ $fc }} bg-gray-50 text-gray-700">
+            ระบบสร้างอัตโนมัติเมื่อบันทึก — รูปแบบ <span class="font-mono">TN-yymmddxxxxx</span>
+        </p>
     </x-transaction-form-field>
 
     <x-transaction-form-field label="ประเภทขยะ" icon="fa-trash-alt" :required="true" for="waste_type_id">

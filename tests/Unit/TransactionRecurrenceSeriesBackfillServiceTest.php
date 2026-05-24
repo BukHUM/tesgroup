@@ -6,21 +6,21 @@ use App\Models\Hospital;
 use App\Models\Transaction;
 use App\Models\TransactionRecurrenceSeries;
 use App\Services\TransactionRecurrenceSeriesBackfillService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Concerns\SafeRefreshDatabase;
 use Tests\TestCase;
 
 class TransactionRecurrenceSeriesBackfillServiceTest extends TestCase
 {
-    use RefreshDatabase;
+    use SafeRefreshDatabase;
 
     protected function setUp(): void
     {
-        if (! in_array(env('DB_CONNECTION'), ['mysql', 'mariadb'], true)) {
+        parent::setUp();
+
+        if (! in_array(config('database.default'), ['mysql', 'mariadb'], true)) {
             $this->markTestSkipped('Backfill DB tests require MySQL (sqlite migrations incompatible).');
         }
-
-        parent::setUp();
     }
 
     public function test_infers_weekly_frequency_from_seven_day_gaps(): void

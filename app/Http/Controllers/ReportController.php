@@ -522,7 +522,7 @@ class ReportController extends Controller
                     ]);
                     foreach ($data as $transaction) {
                         fputcsv($file, [
-                            $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT),
+                            $transaction->display_ref_no,
                             $transaction->doc_date->format('d/m/Y'),
                             $transaction->hospital->hospital_name ?? 'ไม่ระบุ',
                             $transaction->factory->full_name ?? 'ไม่ระบุ',

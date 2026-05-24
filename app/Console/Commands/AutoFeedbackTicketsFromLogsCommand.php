@@ -30,9 +30,10 @@ class AutoFeedbackTicketsFromLogsCommand extends Command
         }
 
         $this->info(sprintf(
-            'เสร็จสิ้น — สร้างเคส %d รายการ, ข้าม (dedupe) %d รายการ',
+            'เสร็จสิ้น — สร้างเคส %d รายการ, ข้าม %d รายการ, บันทึกการเกิดซ้ำ %d รายการ',
             $result['created'],
             $result['skipped'],
+            $result['recurrence'] ?? 0,
         ));
 
         return empty($result['errors']) ? self::SUCCESS : self::FAILURE;

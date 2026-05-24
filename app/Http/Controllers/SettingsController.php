@@ -611,6 +611,7 @@ class SettingsController extends Controller
                 (string) config('app_log.setting_key', 'app_log_retention_days') => (string) $appLogRetention->defaultDays(),
                 'log_auto_feedback_enabled' => config('feedback.log_auto_ticket.enabled', false) ? '1' : '0',
                 'log_auto_feedback_dedupe_hours' => (string) config('feedback.log_auto_ticket.dedupe_hours', 24),
+                'log_auto_feedback_min_occurrences' => (string) config('feedback.log_auto_ticket.min_occurrences', 1),
             ]);
 
             $appLogRetention->pruneIfDue();
@@ -635,6 +636,7 @@ class SettingsController extends Controller
 
             $logAutoFeedbackEnabled = $logAutoFeedback->isEnabled();
             $logAutoFeedbackDedupeHours = $logAutoFeedback->dedupeHours();
+            $logAutoFeedbackMinOccurrences = $logAutoFeedback->minOccurrences();
             $logAutoFeedbackMinLevel = $logAutoFeedback->minLevel();
         } else {
             $appSettings = app(AppSettingService::class);
@@ -660,6 +662,7 @@ class SettingsController extends Controller
 
             $logAutoFeedbackEnabled = false;
             $logAutoFeedbackDedupeHours = (int) config('feedback.log_auto_ticket.dedupe_hours', 24);
+            $logAutoFeedbackMinOccurrences = (int) config('feedback.log_auto_ticket.min_occurrences', 1);
             $logAutoFeedbackMinLevel = $logAutoFeedback->minLevel();
         }
 
@@ -682,6 +685,7 @@ class SettingsController extends Controller
             'appLogRetentionCutoff',
             'logAutoFeedbackEnabled',
             'logAutoFeedbackDedupeHours',
+            'logAutoFeedbackMinOccurrences',
             'logAutoFeedbackMinLevel',
         ));
     }
@@ -691,6 +695,7 @@ class SettingsController extends Controller
         $validated = $request->validate([
             'enabled' => ['nullable', 'boolean'],
             'dedupe_hours' => ['nullable', 'integer', 'min:1', 'max:168'],
+            'min_occurrences' => ['nullable', 'integer', 'min:1', 'max:20'],
         ]);
 
         if ($request->has('enabled')) {
@@ -701,11 +706,16 @@ class SettingsController extends Controller
             $appSettings->set('log_auto_feedback_dedupe_hours', (string) $validated['dedupe_hours']);
         }
 
+        if (array_key_exists('min_occurrences', $validated) && $validated['min_occurrences'] !== null) {
+            $appSettings->set('log_auto_feedback_min_occurrences', (string) $validated['min_occurrences']);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'บันทึกการตั้งค่าเปิดเคสจาก log แล้ว',
             'enabled' => in_array((string) $appSettings->get('log_auto_feedback_enabled', '0'), ['1', 'true'], true),
             'dedupe_hours' => (int) $appSettings->get('log_auto_feedback_dedupe_hours', '24'),
+            'min_occurrences' => (int) $appSettings->get('log_auto_feedback_min_occurrences', '1'),
         ]);
     }
 

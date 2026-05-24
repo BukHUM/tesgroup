@@ -13,6 +13,8 @@ use App\Policies\FeedbackTicketPolicy;
 use App\Models\FeedbackTicketAttachment;
 use App\Policies\FeedbackTicketAttachmentPolicy;
 use App\Observers\AuditableModelObserver;
+use App\Observers\TransactionObserver;
+use App\Models\Transaction;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -154,7 +156,11 @@ class AppServiceProvider extends ServiceProvider
                 continue;
             }
 
-            $class::observe(AuditableModelObserver::class);
+            if ($class === Transaction::class) {
+                $class::observe([AuditableModelObserver::class, TransactionObserver::class]);
+            } else {
+                $class::observe(AuditableModelObserver::class);
+            }
         }
     }
 }

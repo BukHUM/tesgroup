@@ -28,6 +28,7 @@ yarn-error.log*
 # Large backup files
 *.sql
 !tesgroup_db_structure.sql
+docs/staging_wtms_tha.sql
 backup_*.sql
 *.dump
 

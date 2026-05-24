@@ -399,7 +399,7 @@
                     @forelse($transactions ?? [] as $transaction)
                     <x-list-row :href="route('transactions.show', $transaction->id)" class="transaction-row">
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm font-medium text-gray-900">{{ $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</div>
+                            <div class="text-sm font-medium text-gray-900">{{ $transaction->display_ref_no }}</div>
                             <div class="text-sm text-gray-500">ID: {{ $transaction->id }}
                                 @if(!empty($transaction->is_archived))
                                     <span class="ml-1 text-xs text-slate-500">(Archive)</span>

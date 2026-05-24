@@ -22,6 +22,7 @@ use App\Services\TransactionSeriesUpdateService;
 use App\Services\TransactionUnifiedQueryService;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\TransactionEditEligibility;
+use App\Support\TransactionRefNo;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -94,6 +95,7 @@ class TransactionController extends Controller
             $row->factory = (object) ['full_name' => $row->factory_name ?? null];
             $row->wasteType = $wasteTypesById[$row->waste_type_id] ?? null;
             $row->driver = $row->driver_id ? ($usersById[$row->driver_id] ?? null) : null;
+            $row->display_ref_no = TransactionRefNo::display($row->ref_no ?? null, $row->id);
             $row->collection_workers = collect([
                 $row->worker_id1,
                 $row->worker_id2,
@@ -356,7 +358,7 @@ class TransactionController extends Controller
     private function transactionPayloadFromRequest(Request $request): array
     {
         return [
-            'ref_no' => $request->ref_no,
+            'ref_no' => null,
             'hospital_id' => $request->hospital_id,
             'route_parent_zone_id' => $request->route_parent_zone_id,
             'factory_id' => $request->factory_id,
@@ -1064,14 +1066,12 @@ class TransactionController extends Controller
                 ->get();
             
             // Transform data for frontend
-            $data = $transactions->map(function($transaction) {
-                $displayRefNo = $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 8, '0', STR_PAD_LEFT);
-                
+            $data = $transactions->map(function ($transaction) {
                 return [
                     'id' => $transaction->id,
                     'ref_no' => $transaction->ref_no,
-                    'display_ref_no' => $displayRefNo,
-                    'type' => 'transaction'
+                    'display_ref_no' => TransactionRefNo::display($transaction->ref_no, $transaction->id),
+                    'type' => 'transaction',
                 ];
             });
             

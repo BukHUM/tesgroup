@@ -22,6 +22,8 @@ class FeedbackTicketActivity extends Model
 
     public const TYPE_MERGED = 'merged';
 
+    public const TYPE_LOG_RECURRENCE = 'log_recurrence';
+
     protected $fillable = [
         'feedback_ticket_id',
         'user_id',
@@ -61,6 +63,7 @@ class FeedbackTicketActivity extends Model
             self::TYPE_ATTACHMENT_ADDED,
             self::TYPE_ASSIGNED,
             self::TYPE_MERGED,
+            self::TYPE_LOG_RECURRENCE,
         ], true);
     }
 
@@ -87,6 +90,7 @@ class FeedbackTicketActivity extends Model
             self::TYPE_ATTACHMENT_ADDED => 'แนบไฟล์',
             self::TYPE_ASSIGNED => 'มอบหมายงาน',
             self::TYPE_MERGED => 'รวมเคส',
+            self::TYPE_LOG_RECURRENCE => 'เกิดซ้ำจาก log',
             default => $type,
         };
     }

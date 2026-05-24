@@ -1,4 +1,4 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'จัดการชุดล่วงหน้า - TES Group')
 
@@ -104,7 +104,7 @@
                     @foreach($siblings as $row)
                         @php
                             $status = \App\Support\TransactionListStatus::resolve($row);
-                            $refNo = $row->ref_no ?? 'TN-'.str_pad((string) $row->id, 6, '0', STR_PAD_LEFT);
+                            $refNo = $row->display_ref_no ?? \App\Support\TransactionRefNo::display($row->ref_no ?? null, $row->id);
                             $canEditRow = \App\Support\TransactionEditEligibility::canEdit($row);
                         @endphp
                         <tr class="{{ (int) $row->id === (int) $anchor->id ? 'bg-violet-50/50' : '' }}">

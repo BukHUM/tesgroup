@@ -11,7 +11,7 @@
             <x-transaction-show-section title="ข้อมูลพื้นฐาน" icon="fa-clipboard-list" tone="blue">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <x-transaction-show-field label="รหัสรายการ" icon="fa-hashtag">
-                        <p class="font-semibold">{{ $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</p>
+                        <p class="font-semibold">{{ $transaction->display_ref_no }}</p>
                     </x-transaction-show-field>
                     <x-transaction-show-field label="วันที่เอกสาร" icon="fa-calendar-day">
                         <p>{{ $transaction->doc_date->format('d/m/Y') }}</p>

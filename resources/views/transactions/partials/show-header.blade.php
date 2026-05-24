@@ -1,5 +1,5 @@
 @php
-    $refNo = $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT);
+    $refNo = $transaction->display_ref_no;
     $canEdit = \App\Support\TransactionEditEligibility::canEdit($transaction, ! empty($isArchived));
     $canDelete = \App\Support\TransactionEditEligibility::canDelete($transaction, ! empty($isArchived));
     $canRequestEdit = \App\Support\TransactionEditEligibility::canRequestEditApproval($transaction, ! empty($isArchived));

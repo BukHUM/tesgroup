@@ -43,7 +43,7 @@
         $iconText = 'text-amber-600';
         $statusIcon = 'fa-clock';
     }
-    $refNo = $transaction->ref_no ?? 'TN-' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT);
+    $refNo = $transaction->display_ref_no;
     $totalWeight = $transaction->details->where('inactive', 0)->sum('tank_waste_weight');
 @endphp
 

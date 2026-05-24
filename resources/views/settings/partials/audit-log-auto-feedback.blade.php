@@ -7,7 +7,9 @@
         <p class="text-sm text-gray-600 mt-1">
             เมื่อพบ log ระดับ <strong>Error, Critical, Alert, Emergency</strong>
             (ไม่รวม Warning) ระบบจะสร้างคำขอ Feedback (เคส) และแจ้งทีม —
-            ข้อความเดิมไม่สร้างซ้ำภายใน <strong>{{ (int) ($logAutoFeedbackDedupeHours ?? 24) }}</strong> ชั่วโมง
+            error ชนิดเดียวกันจะถูกจัดกลุ่มด้วย fingerprint ที่ normalize แล้ว
+            · ไม่สร้างซ้ำภายใน <strong>{{ (int) ($logAutoFeedbackDedupeHours ?? 24) }}</strong> ชั่วโมง
+            · ถ้าเคสยังเปิดอยู่จะบันทึก「เกิดซ้ำ」ใน timeline แทนการเปิดเคสใหม่
             · ตรวจทุก <strong>10 นาที</strong> (cron)
         </p>
     </div>
@@ -22,6 +24,14 @@
             <input type="number" id="logAutoFeedbackDedupeHours" min="1" max="168"
                    value="{{ (int) ($logAutoFeedbackDedupeHours ?? 24) }}"
                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            <p class="text-xs text-gray-500 mt-1">ไม่เปิดเคสใหม่ถ้า error เดิมเพิ่งแจ้งไป</p>
+        </div>
+        <div class="w-full sm:w-40">
+            <label for="logAutoFeedbackMinOccurrences" class="block text-sm font-medium text-gray-700 mb-1">ขั้นต่ำ (ครั้ง)</label>
+            <input type="number" id="logAutoFeedbackMinOccurrences" min="1" max="20"
+                   value="{{ (int) ($logAutoFeedbackMinOccurrences ?? 1) }}"
+                   class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            <p class="text-xs text-gray-500 mt-1">เกิดกี่ครั้งก่อนเปิดเคสครั้งแรก</p>
         </div>
         <button type="button" id="logAutoFeedbackSaveBtn"
                 class="px-4 py-2 text-sm rounded-lg bg-primary-600 text-white hover:bg-primary-700">
@@ -37,6 +47,7 @@
     const saveBtn = document.getElementById('logAutoFeedbackSaveBtn');
     const enabledEl = document.getElementById('logAutoFeedbackEnabled');
     const dedupeEl = document.getElementById('logAutoFeedbackDedupeHours');
+    const minOccurrencesEl = document.getElementById('logAutoFeedbackMinOccurrences');
     const resultEl = document.getElementById('logAutoFeedbackResult');
     if (!saveBtn || !enabledEl) return;
 
@@ -57,6 +68,7 @@
             body.append('_token', csrf);
             body.append('enabled', enabledEl.checked ? '1' : '0');
             body.append('dedupe_hours', dedupeEl ? dedupeEl.value : '24');
+            body.append('min_occurrences', minOccurrencesEl ? minOccurrencesEl.value : '1');
             const res = await fetch(saveUrl, {
                 method: 'POST',
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },

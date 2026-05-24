@@ -6,7 +6,7 @@
 @php
     extract(\App\Support\FormFieldTokens::vars(), EXTR_SKIP);
     $txv = \App\Support\TransactionFormValues::resolver($transaction);
-    $refNo = $transaction->ref_no ?? 'TN-' . str_pad((string) $transaction->id, 6, '0', STR_PAD_LEFT);
+    $refNo = $transaction->display_ref_no;
     $formVars = compact(
         'fc', 'fl', 'flSm', 'fh', 'fe', 'fg', 'flSlot', 'flInSlot',
         'parentZoneRoutes', 'wasteTypes', 'txv', 'transaction', 'formRouteId'

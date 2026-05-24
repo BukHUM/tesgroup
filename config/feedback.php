@@ -26,6 +26,7 @@ return [
         'enabled' => filter_var(env('FEEDBACK_LOG_AUTO_TICKET_ENABLED', false), FILTER_VALIDATE_BOOL),
         'min_level' => env('FEEDBACK_LOG_AUTO_MIN_LEVEL', 'error'),
         'dedupe_hours' => max(1, (int) env('FEEDBACK_LOG_AUTO_DEDUPE_HOURS', 24)),
+        'min_occurrences' => max(1, (int) env('FEEDBACK_LOG_AUTO_MIN_OCCURRENCES', 1)),
         'max_per_run' => max(1, (int) env('FEEDBACK_LOG_AUTO_MAX_PER_RUN', 5)),
         'scan_limit' => max(10, (int) env('FEEDBACK_LOG_AUTO_SCAN_LIMIT', 100)),
         'system_user_id' => (int) env('FEEDBACK_LOG_AUTO_USER_ID', 0) ?: null,

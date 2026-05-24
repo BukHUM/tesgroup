@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Transaction;
+use App\Services\TransactionRefNoService;
+use App\Support\TransactionRefNo;
 use App\Models\TransactionDtl;
 use App\Support\TransactionTables;
 
@@ -166,6 +168,11 @@ class TransactionController extends Controller
                     'tn_contract_id' => $tn_contract_id,
                     'update_by' => $created_by,
                 ]);
+                $created = Transaction::query()->find($id);
+                if ($created) {
+                    app(TransactionRefNoService::class)->assignIfEmpty($created);
+                    $id = $created->id;
+                }
             } else {
                 $transaction = Transaction::find($id);
                 $transaction->inactive = $inactive;
@@ -198,6 +205,9 @@ class TransactionController extends Controller
                 $transaction->tn_contract_id = $tn_contract_id;
                 $transaction->update_by = $created_by;
                 $transaction->save();
+                if (trim((string) ($transaction->ref_no ?? '')) === '') {
+                    app(TransactionRefNoService::class)->assignIfEmpty($transaction);
+                }
             }
             DB::commit();
             $msg = 'update completed.';
@@ -378,33 +388,30 @@ class TransactionController extends Controller
             }
             
             $tx = TransactionTables::allTransactions();
-            // Search transactions by ref_no or id (live + archive)
-            $transactions = DB::select("
-                SELECT 
-                    id,
-                    ref_no,
-                    CASE 
-                        WHEN ref_no IS NOT NULL AND ref_no != '' THEN ref_no
-                        ELSE CONCAT('TN-', LPAD(id, 6, '0'))
-                    END as display_ref_no
-                FROM {$tx} 
-                WHERE inactive = 0 
-                AND (
-                    ref_no LIKE ? 
-                    OR id LIKE ?
-                    OR CONCAT('TN-', LPAD(id, 6, '0')) LIKE ?
-                )
-                ORDER BY id DESC
-                LIMIT ?
-            ", ["%{$query}%", "%{$query}%", "%{$query}%", $limit]);
+            $transactions = DB::table($tx)
+                ->select('id', 'ref_no')
+                ->where('inactive', 0)
+                ->where(function ($q) use ($query) {
+                    $q->where('ref_no', 'like', "%{$query}%")
+                        ->orWhere('id', 'like', "%{$query}%");
+                })
+                ->orderByDesc('id')
+                ->limit((int) $limit)
+                ->get()
+                ->map(fn ($row) => [
+                    'id' => $row->id,
+                    'ref_no' => $row->ref_no,
+                    'display_ref_no' => TransactionRefNo::display($row->ref_no, $row->id),
+                ])
+                ->all();
             
             // Transform data for frontend
-            $data = array_map(function($transaction) {
+            $data = array_map(function (array $transaction) {
                 return [
-                    'id' => $transaction->id,
-                    'ref_no' => $transaction->ref_no,
-                    'display_ref_no' => $transaction->display_ref_no,
-                    'type' => 'transaction'
+                    'id' => $transaction['id'],
+                    'ref_no' => $transaction['ref_no'],
+                    'display_ref_no' => $transaction['display_ref_no'],
+                    'type' => 'transaction',
                 ];
             }, $transactions);
             

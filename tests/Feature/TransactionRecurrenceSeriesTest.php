@@ -10,21 +10,21 @@ use App\Services\TransactionRecurrenceSeriesBackfillService;
 use App\Services\TransactionRecurrenceSeriesService;
 use App\Services\TransactionRecurrenceService;
 use App\Services\TransactionSeriesUpdateService;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Concerns\SafeRefreshDatabase;
 use Tests\TestCase;
 
 class TransactionRecurrenceSeriesTest extends TestCase
 {
-    use RefreshDatabase;
+    use SafeRefreshDatabase;
 
     protected function setUp(): void
     {
-        if (! in_array(env('DB_CONNECTION'), ['mysql', 'mariadb'], true)) {
+        parent::setUp();
+
+        if (! in_array(config('database.default'), ['mysql', 'mariadb'], true)) {
             $this->markTestSkipped('Transaction recurrence DB tests require MySQL (sqlite migrations incompatible).');
         }
-
-        parent::setUp();
     }
 
     public function test_single_scope_update_changes_only_anchor(): void
