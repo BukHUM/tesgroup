@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Notification;
+use App\Services\InAppNotificationRetentionService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class NotificationController extends Controller
@@ -27,7 +28,19 @@ class NotificationController extends Controller
         $notifications = $query->paginate(20)->withQueryString();
         $unreadCount = Notification::ownedByUser($user->id)->withinRetention()->unread()->count();
 
-        return view('notifications.index', compact('notifications', 'unreadCount', 'filter'));
+        $retention = app(InAppNotificationRetentionService::class);
+        $retentionDays = $retention->currentDays();
+        $retentionCutoff = $retention->cutoffDate();
+        $totalCount = Notification::ownedByUser($user->id)->withinRetention()->count();
+
+        return view('notifications.index', compact(
+            'notifications',
+            'unreadCount',
+            'filter',
+            'retentionDays',
+            'retentionCutoff',
+            'totalCount',
+        ));
     }
 
     /**
@@ -129,6 +142,27 @@ class NotificationController extends Controller
         return redirect()
             ->route('notifications.index')
             ->with('success', 'อ่านการแจ้งเตือนทั้งหมดแล้ว');
+    }
+
+    /**
+     * ลบการแจ้งเตือนทั้งหมดของผู้ใช้ที่ล็อกอิน
+     */
+    public function destroyAll(Request $request)
+    {
+        $user = $request->user();
+
+        $deleted = Notification::ownedByUser($user->id)->delete();
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'deleted' => $deleted,
+            ]);
+        }
+
+        return redirect()
+            ->route('notifications.index')
+            ->with('success', 'ลบการแจ้งเตือนทั้งหมดแล้ว ('.number_format($deleted).' รายการ)');
     }
 
     /**

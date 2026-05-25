@@ -304,6 +304,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/notifications', [NotificationController::class, 'showIndex'])->name('notifications.index');
     Route::get('/notifications/{id}/open', [NotificationController::class, 'open'])->name('notifications.open')->whereNumber('id');
     Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllAsRead'])->name('notifications.mark-all-read');
+    Route::post('/notifications/clear-all', [NotificationController::class, 'destroyAll'])->name('notifications.clear-all');
 
     Route::get('/my/notification-preferences', [\App\Http\Controllers\MyNotificationPreferencesController::class, 'edit'])->name('my.notification-preferences');
     Route::post('/my/notification-preferences', [\App\Http\Controllers\MyNotificationPreferencesController::class, 'update'])->name('my.notification-preferences.update');

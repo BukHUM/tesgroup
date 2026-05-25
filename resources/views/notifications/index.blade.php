@@ -13,15 +13,35 @@
                     <span class="inline-flex ml-1 items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800">{{ $unreadCount }} ยังไม่อ่าน</span>
                 @endif
             </p>
+            <p class="text-sm text-gray-500 mt-2 flex flex-wrap items-center gap-x-1 gap-y-1">
+                <i class="fas fa-clock text-gray-400"></i>
+                <span>ระบบเก็บการแจ้งเตือนไว้ <strong class="text-gray-700">{{ $retentionDays }} วัน</strong>
+                    (แสดงตั้งแต่ {{ $retentionCutoff->format('d/m/Y') }}) — รายการที่เก่ากว่าจะถูกลบอัตโนมัติ</span>
+                @if(auth()->user()->hasWebPermission('settings'))
+                    <a href="{{ route('settings.notifications.index', ['tab' => 'overview']) }}"
+                       class="text-primary-600 hover:text-primary-800 hover:underline">ปรับระยะเก็บ</a>
+                @endif
+            </p>
         </div>
-        @if($unreadCount > 0)
-            <form method="POST" action="{{ route('notifications.mark-all-read') }}">
-                @csrf
-                <button type="submit" class="inline-flex items-center px-4 py-2 text-sm font-medium text-primary-700 bg-primary-50 border border-primary-200 rounded-lg hover:bg-primary-100 transition-colors">
-                    <i class="fas fa-check-double mr-2"></i>อ่านทั้งหมด
-                </button>
-            </form>
-        @endif
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            @if($unreadCount > 0)
+                <form method="POST" action="{{ route('notifications.mark-all-read') }}">
+                    @csrf
+                    <button type="submit" class="inline-flex items-center px-4 py-2 text-sm font-medium text-primary-700 bg-primary-50 border border-primary-200 rounded-lg hover:bg-primary-100 transition-colors">
+                        <i class="fas fa-check-double mr-2"></i>อ่านทั้งหมด
+                    </button>
+                </form>
+            @endif
+            @if($totalCount > 0)
+                <form method="POST" action="{{ route('notifications.clear-all') }}"
+                      onsubmit="return confirm('ลบการแจ้งเตือนทั้งหมด {{ number_format($totalCount) }} รายการ? การดำเนินการนี้ไม่สามารถยกเลิกได้');">
+                    @csrf
+                    <button type="submit" class="inline-flex items-center px-4 py-2 text-sm font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors">
+                        <i class="fas fa-trash-alt mr-2"></i>ล้างทั้งหมด
+                    </button>
+                </form>
+            @endif
+        </div>
     </div>
 
     @if(session('success'))
@@ -38,15 +58,20 @@
     @endif
 
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex flex-wrap items-center gap-2">
-            <a href="{{ route('notifications.index', ['filter' => 'all']) }}"
-               class="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors {{ $filter !== 'unread' ? 'bg-primary-600 text-white' : 'text-gray-600 hover:bg-gray-100' }}">
-                ทั้งหมด
-            </a>
-            <a href="{{ route('notifications.index', ['filter' => 'unread']) }}"
-               class="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors {{ $filter === 'unread' ? 'bg-primary-600 text-white' : 'text-gray-600 hover:bg-gray-100' }}">
-                ยังไม่อ่าน
-            </a>
+        <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('notifications.index', ['filter' => 'all']) }}"
+                   class="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors {{ $filter !== 'unread' ? 'bg-primary-600 text-white' : 'text-gray-600 hover:bg-gray-100' }}">
+                    ทั้งหมด
+                </a>
+                <a href="{{ route('notifications.index', ['filter' => 'unread']) }}"
+                   class="px-3 py-1.5 text-sm font-medium rounded-lg transition-colors {{ $filter === 'unread' ? 'bg-primary-600 text-white' : 'text-gray-600 hover:bg-gray-100' }}">
+                    ยังไม่อ่าน
+                </a>
+            </div>
+            @if($totalCount > 0)
+                <span class="text-xs text-gray-500">{{ number_format($totalCount) }} รายการ</span>
+            @endif
         </div>
 
         @if($notifications->isEmpty())
