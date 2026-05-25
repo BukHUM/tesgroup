@@ -24,6 +24,10 @@ Schedule::command('notification:prune-delivery-logs')
     ->dailyAt('03:00')
     ->withoutOverlapping();
 
+Schedule::command('notification:prune-in-app')
+    ->dailyAt('03:15')
+    ->withoutOverlapping();
+
 Schedule::command('cache:prune-database')
     ->everySixHours()
     ->withoutOverlapping();

@@ -148,4 +148,15 @@ return [
 
   'cache_ttl_seconds' => 300,
 
+  /*
+  |--------------------------------------------------------------------------
+  | In-app bell notifications (tb_notifications)
+  |--------------------------------------------------------------------------
+  */
+  'in_app' => [
+    'retention_days_default' => (int) env('IN_APP_NOTIFICATION_RETENTION_DAYS', 30),
+    'retention_days_options' => [7, 14, 30, 60, 90, 180, 365],
+    'setting_key' => 'in_app_notification_retention_days',
+  ],
+
 ];

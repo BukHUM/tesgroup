@@ -11,6 +11,7 @@ use App\Services\AppSettingService;
 use App\Services\ChannelSettingsService;
 use App\Services\EmailNotificationChannel;
 use App\Services\LineCollectionNotificationService;
+use App\Services\InAppNotificationRetentionService;
 use App\Services\NotificationRuleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -105,6 +106,11 @@ class SettingsNotificationController extends Controller
             true
         );
 
+        $inAppRetention = app(InAppNotificationRetentionService::class);
+        $inAppRetentionDays = $inAppRetention->currentDays();
+        $inAppRetentionOptions = $inAppRetention->allowedDays();
+        $inAppRetentionCutoff = $inAppRetention->cutoffDate();
+
         return view('settings.notifications', [
             'tab' => $tab,
             'lineSummary' => $lineSummary,
@@ -128,7 +134,44 @@ class SettingsNotificationController extends Controller
             'logHospitals' => $logHospitals,
             'deliveryLogRetentionDays' => $deliveryLogRetentionDays,
             'dispatcherEnabled' => $dispatcherEnabled,
+            'inAppRetentionDays' => $inAppRetentionDays,
+            'inAppRetentionOptions' => $inAppRetentionOptions,
+            'inAppRetentionCutoff' => $inAppRetentionCutoff,
         ]);
+    }
+
+    public function updateInAppRetention(Request $request, InAppNotificationRetentionService $retention)
+    {
+        $validated = $request->validate([
+            'retention_days' => ['required', 'integer', Rule::in($retention->allowedDays())],
+        ], [
+            'retention_days.required' => 'กรุณาเลือกจำนวนวัน',
+            'retention_days.in' => 'จำนวนวันไม่ถูกต้อง',
+        ]);
+
+        $oldDays = $retention->currentDays();
+        $newDays = (int) $validated['retention_days'];
+        $retention->setDays($newDays);
+        $deleted = $retention->pruneExpired($newDays);
+
+        $message = 'บันทึกระยะเก็บการแจ้งเตือนในกระดิ่ง '.$newDays.' วันแล้ว';
+        if ($deleted > 0) {
+            $message .= ' (ลบรายการเก่า '.number_format($deleted).' รายการ)';
+        }
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'retention_days' => $newDays,
+                'old_retention_days' => $oldDays,
+                'pruned' => $deleted,
+            ]);
+        }
+
+        return redirect()
+            ->route('settings.notifications.index', ['tab' => 'overview'])
+            ->with('success', $message);
     }
 
     public function applyRulesPreset(Request $request)

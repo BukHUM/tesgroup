@@ -17,6 +17,7 @@ class NotificationController extends Controller
         $filter = $request->get('filter', 'all');
 
         $query = Notification::ownedByUser($user->id)
+            ->withinRetention()
             ->orderByDesc('created_at');
 
         if ($filter === 'unread') {
@@ -24,7 +25,7 @@ class NotificationController extends Controller
         }
 
         $notifications = $query->paginate(20)->withQueryString();
-        $unreadCount = Notification::ownedByUser($user->id)->unread()->count();
+        $unreadCount = Notification::ownedByUser($user->id)->withinRetention()->unread()->count();
 
         return view('notifications.index', compact('notifications', 'unreadCount', 'filter'));
     }
@@ -61,13 +62,14 @@ class NotificationController extends Controller
         $limit = $request->get('limit', 10);
         
         $notifications = Notification::ownedByUser($user->id)
+            ->withinRetention()
             ->orderBy('created_at', 'desc')
             ->limit($limit)
             ->get();
 
         return response()->json([
             'notifications' => $notifications,
-            'unread_count' => Notification::ownedByUser($user->id)->unread()->count(),
+            'unread_count' => Notification::ownedByUser($user->id)->withinRetention()->unread()->count(),
         ]);
     }
 
@@ -81,7 +83,7 @@ class NotificationController extends Controller
         }
         
         $user = Auth::user();
-        $count = Notification::ownedByUser($user->id)->unread()->count();
+        $count = Notification::ownedByUser($user->id)->withinRetention()->unread()->count();
 
         return response()->json(['count' => $count]);
     }
@@ -113,6 +115,7 @@ class NotificationController extends Controller
         $user = Auth::user();
 
         Notification::ownedByUser($user->id)
+            ->withinRetention()
             ->unread()
             ->update([
                 'is_read' => true,

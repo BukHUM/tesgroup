@@ -138,6 +138,43 @@
         </div>
 
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-bell text-amber-600"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-900">การแจ้งเตือนในกระดิ่ง (เว็บ)</h3>
+                    <p class="text-sm text-gray-600 mt-1">
+                        เก็บรายการใน <code class="text-xs bg-gray-100 px-1 rounded">tb_notifications</code>
+                        — ลบอัตโนมัติทุกวัน 03:15 และเมื่อบันทึกการตั้งค่า (ค่าเริ่มต้น {{ (int) config('notification.in_app.retention_days_default', 30) }} วัน)
+                    </p>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-4">
+                <div class="w-full sm:w-56">
+                    <label for="inAppRetentionDays" class="block text-sm font-medium text-gray-700 mb-1">เก็บประวัติ</label>
+                    <select id="inAppRetentionDays"
+                            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
+                        @foreach($inAppRetentionOptions as $days)
+                            <option value="{{ $days }}" {{ (int) $inAppRetentionDays === (int) $days ? 'selected' : '' }}>
+                                {{ $days }} วัน
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <button type="button"
+                        id="inAppRetentionSaveBtn"
+                        class="px-4 py-2 text-sm rounded-lg bg-primary-600 text-white hover:bg-primary-700 transition-colors">
+                    <i class="fas fa-save mr-1"></i>บันทึกการตั้งค่า
+                </button>
+                <p class="text-sm text-gray-500 sm:ml-auto">
+                    แสดงตั้งแต่ <strong>{{ $inAppRetentionCutoff->format('d/m/Y H:i') }}</strong> เป็นต้นไป
+                    (ปัจจุบัน {{ $inAppRetentionDays }} วัน)
+                </p>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-2">ตัวกลางแจ้งเตือน (Dispatcher)</h3>
             <p class="text-sm text-gray-600 mb-4">
                 เมื่อเปิดใช้ ระบบจะส่งตามกฎในแท็บ
@@ -190,4 +227,51 @@
         @include('settings.partials.notifications-logs')
     @endif
 </div>
+
+@if($tab === 'overview')
+@push('scripts')
+<script>
+(function () {
+    const saveBtn = document.getElementById('inAppRetentionSaveBtn');
+    const daysEl = document.getElementById('inAppRetentionDays');
+    if (!saveBtn || !daysEl) return;
+
+    const saveUrl = @json(route('settings.notifications.in-app-retention'));
+    const csrf = @json(csrf_token());
+
+    saveBtn.addEventListener('click', async function () {
+        const days = parseInt(daysEl.value, 10);
+        if (!days) {
+            alert('กรุณาเลือกจำนวนวัน');
+            return;
+        }
+        saveBtn.disabled = true;
+        try {
+            const body = new URLSearchParams();
+            body.append('_token', csrf);
+            body.append('retention_days', String(days));
+            const res = await fetch(saveUrl, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(data.message || 'บันทึกไม่สำเร็จ');
+            }
+            alert(data.message || 'บันทึกแล้ว');
+            window.location.reload();
+        } catch (e) {
+            alert(e.message || 'เกิดข้อผิดพลาด');
+        } finally {
+            saveBtn.disabled = false;
+        }
+    });
+})();
+</script>
+@endpush
+@endif
 @endsection

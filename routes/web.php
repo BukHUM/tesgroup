@@ -244,6 +244,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/settings/notifications/rules', [\App\Http\Controllers\SettingsNotificationController::class, 'updateRules'])->name('settings.notifications.rules');
         Route::post('/settings/notifications/rules/preset', [\App\Http\Controllers\SettingsNotificationController::class, 'applyRulesPreset'])->name('settings.notifications.rules-preset');
         Route::post('/settings/notifications/delivery-log-retention', [\App\Http\Controllers\SettingsNotificationController::class, 'updateDeliveryLogRetention'])->name('settings.notifications.delivery-log-retention');
+        Route::post('/settings/notifications/in-app-retention', [\App\Http\Controllers\SettingsNotificationController::class, 'updateInAppRetention'])->name('settings.notifications.in-app-retention');
         Route::post('/settings/notifications/dispatcher-toggle', [\App\Http\Controllers\SettingsNotificationController::class, 'updateDispatcherToggle'])->name('settings.notifications.dispatcher-toggle');
         Route::post('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications.legacy');
         Route::post('/settings/display', [SettingsController::class, 'updateDisplay'])->name('settings.display');

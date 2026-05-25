@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -88,6 +89,16 @@ class Notification extends Model
     public function scopeOwnedByUser($query, int $userId)
     {
         return $query->where('user_id', $userId);
+    }
+
+    /**
+     * เฉพาะรายการที่ยังอยู่ในช่วงเก็บตามการตั้งค่าระบบ
+     */
+    public function scopeWithinRetention($query, ?Carbon $cutoff = null)
+    {
+        $cutoff ??= app(\App\Services\InAppNotificationRetentionService::class)->cutoffDate();
+
+        return $query->where('created_at', '>=', $cutoff);
     }
 
     /**

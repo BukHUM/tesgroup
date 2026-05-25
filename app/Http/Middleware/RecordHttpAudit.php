@@ -80,6 +80,7 @@ class RecordHttpAudit
         'settings.notifications.dispatcher-toggle' => 'settings_update',
         'settings.notifications.rules-preset' => 'settings_update',
         'settings.notifications.delivery-log-retention' => 'settings_update',
+        'settings.notifications.in-app-retention' => 'settings_update',
         'my.notification-preferences.update' => 'settings_update',
         'settings.display' => 'settings_update',
         'settings.security' => 'settings_update',
