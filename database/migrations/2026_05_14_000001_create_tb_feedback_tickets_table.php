@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('tb_feedback_tickets', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id')->comment('ผู้แจ้ง (tb_user.id)');
-            $table->string('type', 20)->comment('bug|feature');
+            $table->string('type', 64)->comment('bug|feature|customer_satisfaction');
             $table->string('subject', 255);
             $table->text('body');
             $table->string('status', 30)->default('pending')->comment('pending|in_progress|closed');

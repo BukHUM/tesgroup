@@ -6,6 +6,7 @@ use App\Models\CollectionSatisfaction;
 use App\Models\Transaction;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class CollectionSurveyService
@@ -133,7 +134,15 @@ class CollectionSurveyService
             return ['ok' => false, 'message' => $e->getMessage()];
         }
 
-        $this->customerSatisfactionFeedback->maybeCreateTicketForLowScore($satisfaction);
+        try {
+            $this->customerSatisfactionFeedback->maybeCreateTicketForLowScore($satisfaction);
+        } catch (\Throwable $e) {
+            Log::warning('customer_satisfaction feedback ticket failed', [
+                'transaction_id' => $transaction->id,
+                'satisfaction_id' => $satisfaction->id,
+                'message' => $e->getMessage(),
+            ]);
+        }
 
         return [
             'ok' => true,
