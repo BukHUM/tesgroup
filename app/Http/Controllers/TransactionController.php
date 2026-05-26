@@ -193,6 +193,8 @@ class TransactionController extends Controller
         if ($request->filled('car_id') && (int) $request->car_id > 0) {
             $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
         }
+        $this->assertDistinctWorkerSlots($request);
+
         foreach ([1, 2, 3, 4, 5] as $workerSlot) {
             $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
             if ($workerId > 0) {
@@ -1211,7 +1213,7 @@ class TransactionController extends Controller
     {
         return User::active()
             ->select('id', 'full_name', 'user_level', 'uname', 'user_code')
-            ->with(['workRoutes:id'])
+            ->with(['workRoutes:id', 'departments:dep_id'])
             ->orderBy('full_name', 'asc')
             ->get()
             ->map(fn (User $user) => [
@@ -1220,6 +1222,7 @@ class TransactionController extends Controller
                 'user_level' => $user->user_level,
                 'uname' => $user->uname,
                 'user_code' => $user->user_code,
+                'department_ids' => $user->departmentIds(),
                 'work_route_ids' => $user->workRoutes->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
             ]);
     }
@@ -1239,6 +1242,23 @@ class TransactionController extends Controller
                 'car_no' => $car->car_no,
                 'work_route_ids' => $car->workRouteIds(),
             ]);
+    }
+
+    private function assertDistinctWorkerSlots(Request $request): void
+    {
+        $seen = [];
+        foreach ([1, 2, 3, 4, 5] as $workerSlot) {
+            $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
+            if ($workerId < 1) {
+                continue;
+            }
+            if (isset($seen[$workerId])) {
+                throw ValidationException::withMessages([
+                    'worker_id'.$workerSlot => 'พนักงานเก็บขนแต่ละช่องต้องไม่ซ้ำกัน',
+                ]);
+            }
+            $seen[$workerId] = $workerSlot;
+        }
     }
 
     private function assertPersonnelMatchesRoute(int $routeParentZoneId, int $userId, string $field = 'driver_id'): void

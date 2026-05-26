@@ -143,6 +143,27 @@ class User extends Authenticatable
     }
 
     /**
+     * รหัสแผนกทั้งหมด (tb_user_department + user_level หลัก)
+     *
+     * @return list<string>
+     */
+    public function departmentIds(): array
+    {
+        $this->loadMissing('departments');
+        $ids = $this->departments->pluck('dep_id')
+            ->map(fn ($id) => trim((string) $id))
+            ->filter(fn ($id) => $id !== '')
+            ->values()
+            ->all();
+
+        if ($ids === [] && $this->user_level !== null && trim((string) $this->user_level) !== '') {
+            $ids = [trim((string) $this->user_level)];
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
      * ตำแหน่งปัจจุบันบังคับให้เลือกสายงานหรือไม่
      */
     public function requiresWorkRoutes(): bool

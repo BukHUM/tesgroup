@@ -1058,7 +1058,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const wh = document.getElementById('worker_id' + i);
             const ws = document.getElementById('worker_search' + i);
             if (!wh || !wh.value) continue;
-            const w = allWorkers.find(x => String(x.id) === String(wh.value));
+            const w = allUsers.find(x => String(x.id) === String(wh.value));
             if (!w || !personnelMatchesRoute(w)) {
                 wh.value = '';
                 if (ws) ws.value = '';
@@ -1076,15 +1076,80 @@ document.addEventListener('DOMContentLoaded', function() {
 
     syncRouteUi();
 
-    // กรองข้อมูลคนขับรถและพนักงาน
-    const allDrivers = allUsers.filter(user => {
-        const level = String(user.user_level);
-        return level === '501' || level === '501.0';
-    });
-    const allWorkers = allUsers.filter(user => {
-        const level = String(user.user_level);
-        return level === '101' || level === '101.0';
-    });
+    // กรองข้อมูลคนขับรถและพนักงาน (รองรับหลายแผนก + คนขับที่ทำหน้าที่เก็บขนด้วย)
+    const DEPT_COLLECTION_WORKER = '101';
+    const DEPT_DRIVER = '501';
+
+    function normalizeDeptId(id) {
+        const s = String(id ?? '').trim();
+        if (s === '') return '';
+        return s.endsWith('.0') ? s.slice(0, -2) : s;
+    }
+
+    function userDepartmentIdSet(user) {
+        const ids = new Set();
+        if (user.user_level != null && String(user.user_level).trim() !== '') {
+            ids.add(normalizeDeptId(user.user_level));
+        }
+        (user.department_ids || []).forEach(depId => {
+            const n = normalizeDeptId(depId);
+            if (n) ids.add(n);
+        });
+        return ids;
+    }
+
+    function userHasDepartment(user, depId) {
+        return userDepartmentIdSet(user).has(normalizeDeptId(depId));
+    }
+
+    const allDrivers = allUsers.filter(user => userHasDepartment(user, DEPT_DRIVER));
+    const baseCollectionWorkers = allUsers.filter(user => userHasDepartment(user, DEPT_COLLECTION_WORKER));
+
+    function getWorkerPoolForSlot(slot) {
+        const poolById = new Map();
+        baseCollectionWorkers.forEach(user => poolById.set(user.id, user));
+
+        const driverId = driverHidden && driverHidden.value ? String(driverHidden.value) : '';
+        if (driverId) {
+            const driverUser = allUsers.find(u => String(u.id) === driverId);
+            if (driverUser) poolById.set(driverUser.id, driverUser);
+        }
+
+        const excludeIds = new Set();
+        for (let j = 1; j <= 2; j++) {
+            if (j === slot) continue;
+            const otherId = document.getElementById('worker_id' + j);
+            if (otherId && otherId.value) excludeIds.add(String(otherId.value));
+        }
+
+        return [...poolById.values()].filter(user => !excludeIds.has(String(user.id)));
+    }
+
+    function syncWorkerSlotExclusivity(changedSlot) {
+        const changedHidden = document.getElementById('worker_id' + changedSlot);
+        if (!changedHidden || !changedHidden.value) return;
+        const pickedId = String(changedHidden.value);
+        for (let j = 1; j <= 2; j++) {
+            if (j === changedSlot) continue;
+            const otherHidden = document.getElementById('worker_id' + j);
+            const otherSearch = document.getElementById('worker_search' + j);
+            if (otherHidden && String(otherHidden.value) === pickedId) {
+                otherHidden.value = '';
+                if (otherSearch) otherSearch.value = '';
+            }
+        }
+    }
+
+    function refreshWorkerDropdowns(exceptSlot) {
+        for (let i = 1; i <= 2; i++) {
+            if (exceptSlot && i === exceptSlot) continue;
+            const ws = document.getElementById('worker_search' + i);
+            const dd = document.getElementById('worker_dropdown' + i);
+            if (ws && dd && !dd.classList.contains('hidden')) {
+                ws.dispatchEvent(new Event('input'));
+            }
+        }
+    }
 
     function hospitalMatchesRoute(item) {
         const { routeId, regionId } = getSelectedRouteContext();
@@ -1251,12 +1316,16 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Searchable dropdown functionality
-    function initSearchableDropdown(searchInputId, dropdownId, hiddenInputId, suggestionsId, dataArray, type) {
+    function initSearchableDropdown(searchInputId, dropdownId, hiddenInputId, suggestionsId, dataSource, type) {
         const searchInput = document.getElementById(searchInputId);
         const dropdown = document.getElementById(dropdownId);
         const hiddenInput = document.getElementById(hiddenInputId);
         const suggestions = document.getElementById(suggestionsId);
         if (!searchInput || !dropdown || !hiddenInput || !suggestions) return;
+
+        function resolveDataArray() {
+            return typeof dataSource === 'function' ? dataSource() : dataSource;
+        }
 
         // Show dropdown on focus — แสดงรายการทั้งหมดที่กรองแล้วเมื่อยังไม่พิมพ์ (dropdown + search)
         searchInput.addEventListener('focus', function() {
@@ -1280,7 +1349,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 return;
             }
 
-            const filteredData = dataArray.filter(item => {
+            const filteredData = resolveDataArray().filter(item => {
                 if (type === 'hospital') {
                     if (!hospitalMatchesRoute(item)) return false;
                     if (searchTerm.length === 0) return true;
@@ -1424,13 +1493,13 @@ document.addEventListener('DOMContentLoaded', function() {
                         hideSearchableDropdown(dropdown, suggestions);
 
                         if (type === 'hospital') {
-                            const picked = dataArray.find(x => String(x.id) === String(id));
+                            const picked = resolveDataArray().find(x => String(x.id) === String(id));
                             window.__lastPickedHospital = picked || null;
                             updateHospitalContractPanel(picked || null);
                         }
                         if (type === 'route') {
                             if (id) {
-                                const picked = dataArray.find(x => String(x.id) === String(id));
+                                const picked = resolveDataArray().find(x => String(x.id) === String(id));
                                 if (picked) {
                                     hiddenInput.setAttribute('data-region', picked.region_name || '');
                                     hiddenInput.setAttribute('data-parent', picked.parent_id != null ? String(picked.parent_id) : '');
@@ -1440,6 +1509,17 @@ document.addEventListener('DOMContentLoaded', function() {
                                 hiddenInput.removeAttribute('data-parent');
                             }
                             applyRouteChangeSideEffects();
+                        }
+                        if (type === 'driver') {
+                            refreshWorkerDropdowns();
+                        }
+                        if (type === 'worker') {
+                            const slotMatch = searchInputId.match(/worker_search(\d+)/);
+                            if (slotMatch) {
+                                const slot = parseInt(slotMatch[1], 10);
+                                syncWorkerSlotExclusivity(slot);
+                                refreshWorkerDropdowns(slot);
+                            }
                         }
                     });
                     
@@ -1492,9 +1572,17 @@ document.addEventListener('DOMContentLoaded', function() {
     initSearchableDropdown('driver_search', 'driver_dropdown', 'driver_id', 'driver_suggestions', allDrivers, 'driver');
     initSearchableDropdown('car_search', 'car_dropdown', 'car_id', 'car_suggestions', allCars, 'car');
     
-    // Initialize worker dropdowns
+    // Initialize worker dropdowns (แต่ละช่องกรองคนที่ช่องอื่นเลือกแล้ว + รวมคนขับที่เลือก)
     for (let i = 1; i <= 2; i++) {
-        initSearchableDropdown(`worker_search${i}`, `worker_dropdown${i}`, `worker_id${i}`, `worker_suggestions${i}`, allWorkers, 'worker');
+        const slot = i;
+        initSearchableDropdown(
+            `worker_search${i}`,
+            `worker_dropdown${i}`,
+            `worker_id${i}`,
+            `worker_suggestions${i}`,
+            () => getWorkerPoolForSlot(slot),
+            'worker'
+        );
     }
 
     const routeClearBtn = document.getElementById('route_clear_choice');
@@ -1556,6 +1644,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('driver_dropdown'),
                 document.getElementById('driver_suggestions')
             );
+            refreshWorkerDropdowns();
         });
     }
 
@@ -1587,6 +1676,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('worker_dropdown' + i),
                 document.getElementById('worker_suggestions' + i)
             );
+            refreshWorkerDropdowns(i);
         });
     }
 
@@ -1638,7 +1728,7 @@ document.addEventListener('DOMContentLoaded', function() {
         for (let i = 1; i <= 2; i++) {
             const workerId = document.getElementById(`worker_id${i}`).value;
             if (workerId) {
-                const w = allWorkers.find(x => String(x.id) === String(workerId));
+                const w = allUsers.find(x => String(x.id) === String(workerId));
                 if (w) document.getElementById(`worker_search${i}`).value = w.full_name;
             }
         }
