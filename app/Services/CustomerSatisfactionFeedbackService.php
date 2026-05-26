@@ -11,9 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 class CustomerSatisfactionFeedbackService
 {
-    public const ADMIN_NOTE_MARKER = 'auto:customer_satisfaction';
-
-    public const BODY_MARKER = 'ระบบสร้างเคสอัตโนมัติจากแบบประเมินลูกค้า (ความพึงพอใจการเก็บขน)';
+    /** @deprecated use FeedbackTicket::ADMIN_NOTE_AUTO_CSAT */
+    public const ADMIN_NOTE_MARKER = FeedbackTicket::ADMIN_NOTE_AUTO_CSAT;
 
     public function __construct(
         private readonly FeedbackTicketActivityService $activityService,
@@ -53,7 +52,7 @@ class CustomerSatisfactionFeedbackService
                 ?: '—';
 
             $bodyLines = [
-                self::BODY_MARKER,
+                FeedbackTicket::BODY_MARKER_AUTO_CSAT,
                 '',
                 'รหัสงาน: '.$ref,
                 'โรงพยาบาล: '.$hospitalName,

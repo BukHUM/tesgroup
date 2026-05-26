@@ -123,10 +123,17 @@
             </div>
         </div>
     </div>
-@elseif($activity->type === 'created' && ($ticket->isAutoFromLog() || !empty($activity->meta['auto_from_log'])))
+@elseif($activity->type === 'created' && (
+    $ticket->isAutoFromLog() || !empty($activity->meta['auto_from_log'])
+    || $ticket->isAutoFromCustomerSatisfaction() || !empty($activity->meta['auto_from_customer_satisfaction'])
+))
     @php
+        $isAutoLogCreated = $ticket->isAutoFromLog() || !empty($activity->meta['auto_from_log']);
+        $autoCreatedTitle = $isAutoLogCreated
+            ? 'เปิดคำขออัตโนมัติจาก log แอปพลิเคชัน'
+            : 'เปิดคำขออัตโนมัติจากแบบประเมินลูกค้า';
         $logCopyLines = [
-            'เปิดคำขออัตโนมัติจาก log แอปพลิเคชัน · '.\App\Models\FeedbackTicket::typeLabel($activity->meta['type'] ?? $ticket->type),
+            $autoCreatedTitle.' · '.\App\Models\FeedbackTicket::typeLabel($activity->meta['type'] ?? $ticket->type),
             'เคส #'.$ticket->id.' · '.$activity->created_at->format('d/m/Y H:i').' น.',
         ];
         if (trim((string) $activity->body) !== '') {
@@ -136,7 +143,7 @@
         $logCopyText = implode("\n", $logCopyLines);
         $logCopyTargetId = 'feedback-copy-activity-'.$activity->id;
     @endphp
-    {{-- เคสจาก log — แสดงฝั่งผู้แจ้ง (ซ้าย) เหมือนข้อความผู้แจ้งทั่วไป --}}
+    {{-- เคสจากระบบ — แสดงฝั่งผู้แจ้ง (robot) เหมือนเคส log อัตโนมัติ --}}
     <div class="feedback-timeline-item feedback-timeline-item--reporter">
         <div class="feedback-timeline-line" aria-hidden="true"></div>
         <div class="feedback-timeline-dot feedback-timeline-dot--teal"></div>
@@ -161,7 +168,7 @@
                 </div>
             </div>
             <p class="text-xs font-medium text-gray-500 mb-2">
-                <i class="fas fa-flag mr-1"></i>เปิดคำขออัตโนมัติจาก log แอปพลิเคชัน
+                <i class="fas fa-flag mr-1"></i>{{ $autoCreatedTitle }}
                 · {{ \App\Models\FeedbackTicket::typeLabel($activity->meta['type'] ?? $ticket->type) }}
             </p>
             @if(trim((string) $activity->body) !== '')
@@ -183,13 +190,23 @@
         </div>
     </div>
 @else
+    @php
+        $showSystemReporterOnCreated = $activity->type === 'created'
+            && $ticket->isSystemAutoReporter()
+            && ! $isStaff;
+    @endphp
     <div class="feedback-timeline-item {{ $isStaff ? 'feedback-timeline-item--staff' : 'feedback-timeline-item--reporter' }}">
         <div class="feedback-timeline-line" aria-hidden="true"></div>
         <div class="feedback-timeline-dot {{ $isStaff ? 'feedback-timeline-dot--blue' : 'feedback-timeline-dot--teal' }}"></div>
         <div class="feedback-timeline-card {{ $isStaff ? 'feedback-timeline-card--staff' : 'feedback-timeline-card--reporter' }}">
             <div class="flex flex-wrap items-start justify-between gap-2 mb-2 pb-2 border-b border-gray-100">
                 <div class="flex items-start gap-3 min-w-0">
-                    @if($activity->user)
+                    @if($showSystemReporterOnCreated)
+                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 border border-slate-200 text-slate-600"
+                             title="{{ $ticket->reporterLabel() }}">
+                            <i class="fas fa-robot text-sm" aria-hidden="true"></i>
+                        </div>
+                    @elseif($activity->user)
                         <x-user-avatar :user="$activity->user" :size="40" shape="rounded-lg" />
                     @else
                         <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-100 border border-gray-200">
@@ -197,7 +214,13 @@
                         </div>
                     @endif
                     <div class="min-w-0">
-                        <p class="text-sm font-semibold text-gray-900">{{ $activity->user?->name ?? $activity->user?->uname ?? '-' }}</p>
+                        <p class="text-sm font-semibold text-gray-900">
+                            @if($showSystemReporterOnCreated)
+                                {{ $ticket->reporterLabel() }}
+                            @else
+                                {{ $activity->user?->name ?? $activity->user?->uname ?? '-' }}
+                            @endif
+                        </p>
                         @if($isStaff)
                             <span class="inline-flex mt-1 px-2 py-0.5 text-xs font-medium rounded-md bg-primary-100 text-primary-800">ทีมงาน</span>
                         @else
@@ -210,7 +233,17 @@
 
             @if($activity->type === 'created')
                 <p class="text-xs font-medium text-gray-500 mb-2">
-                    <i class="fas fa-flag mr-1"></i>เปิดคำขอ · {{ \App\Models\FeedbackTicket::typeLabel($activity->meta['type'] ?? $ticket->type) }}
+                    <i class="fas fa-flag mr-1"></i>
+                    @if($showSystemReporterOnCreated)
+                        @if($ticket->isAutoFromLog())
+                            เปิดคำขออัตโนมัติจาก log แอปพลิเคชัน
+                        @else
+                            เปิดคำขออัตโนมัติจากแบบประเมินลูกค้า
+                        @endif
+                    @else
+                        เปิดคำขอ
+                    @endif
+                    · {{ \App\Models\FeedbackTicket::typeLabel($activity->meta['type'] ?? $ticket->type) }}
                 </p>
             @endif
 

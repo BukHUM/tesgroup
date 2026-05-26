@@ -20,9 +20,12 @@ class FeedbackTicketActivityService
         if ($ticket->isAutoFromLog()) {
             $meta['auto_from_log'] = true;
         }
+        if ($ticket->isAutoFromCustomerSatisfaction()) {
+            $meta['auto_from_customer_satisfaction'] = true;
+        }
 
         return $ticket->activities()->create([
-            'user_id' => $ticket->isAutoFromLog() ? null : $ticket->user_id,
+            'user_id' => $ticket->isSystemAutoReporter() ? null : $ticket->user_id,
             'type' => FeedbackTicketActivity::TYPE_CREATED,
             'body' => $ticket->body,
             'meta' => $meta,

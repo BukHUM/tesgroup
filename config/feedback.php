@@ -34,6 +34,13 @@ return [
     ],
 
     /*
+    | เปิดเคส Feedback อัตโนมัติเมื่อลูกค้าประเมินคะแนน ≤2
+    */
+    'customer_satisfaction_auto_ticket' => [
+        'reporter_label' => env('FEEDBACK_CSAT_AUTO_REPORTER_LABEL', 'ระบบ (อัตโนมัติจากแบบประเมิน)'),
+    ],
+
+    /*
     | ป้องกันเคสซ้ำเมื่อผู้ใช้กดส่งซ้ำ / double-submit
     */
     'submission' => [

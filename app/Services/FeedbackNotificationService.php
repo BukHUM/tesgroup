@@ -23,11 +23,11 @@ class FeedbackNotificationService
     {
         $ticket->loadMissing('user');
         $reporterName = $ticket->reporterLabel();
-        $message = $ticket->isAutoFromLog()
+        $message = $ticket->isSystemAutoReporter()
             ? "{$reporterName}: {$ticket->subject}"
             : "{$reporterName} ".FeedbackTicket::typeLabel($ticket->type).": {$ticket->subject}";
 
-        $exceptUserId = $ticket->isAutoFromLog() ? (int) $actor->id : (int) $ticket->user_id;
+        $exceptUserId = $ticket->isSystemAutoReporter() ? (int) $actor->id : (int) $ticket->user_id;
 
         $this->notifyUsers(
             $this->feedbackManagerIds($exceptUserId),

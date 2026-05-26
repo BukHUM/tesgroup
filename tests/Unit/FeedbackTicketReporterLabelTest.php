@@ -52,6 +52,29 @@ class FeedbackTicketReporterLabelTest extends TestCase
         $this->assertStringNotContainsString('สงกรานต์', $ticket->reporterLabel());
     }
 
+    public function test_auto_customer_satisfaction_ticket_uses_system_reporter_label(): void
+    {
+        $user = new User([
+            'id' => 28,
+            'uname' => 'songkran',
+            'full_name' => 'นายสงกรานต์ เวรวรรณ์',
+        ]);
+        $ticket = new FeedbackTicket([
+            'user_id' => $user->id,
+            'admin_note' => FeedbackTicket::ADMIN_NOTE_AUTO_CSAT.':tx=75887451',
+            'type' => FeedbackTicket::TYPE_CUSTOMER_SATISFACTION,
+            'subject' => '[ประเมินลูกค้า 2/5] ตัวอย่าง',
+            'body' => FeedbackTicket::BODY_MARKER_AUTO_CSAT."\n\nรหัสงาน: TN-1",
+        ]);
+        $ticket->setRelation('user', $user);
+
+        $this->assertTrue($ticket->isAutoFromCustomerSatisfaction());
+        $this->assertTrue($ticket->isSystemAutoReporter());
+        $this->assertStringContainsString('ระบบ', $ticket->reporterLabel());
+        $this->assertStringContainsString('แบบประเมิน', $ticket->reporterLabel());
+        $this->assertStringNotContainsString('สงกรานต์', $ticket->reporterLabel());
+    }
+
     public function test_manual_ticket_uses_reporter_user_name(): void
     {
         $user = new User([

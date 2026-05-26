@@ -43,8 +43,14 @@ class FeedbackTicket extends Model
     /** ค่าใน admin_note สำหรับเคสที่ cron สร้างจาก log แอป */
     public const ADMIN_NOTE_AUTO_LOG = 'auto:log_feedback';
 
+    /** ค่าใน admin_note สำหรับเคสที่สร้างจากแบบประเมินลูกค้า (คะแนน ≤2) */
+    public const ADMIN_NOTE_AUTO_CSAT = 'auto:customer_satisfaction';
+
     /** ข้อความเปิด body ของเคสที่ LogAutoFeedbackTicketService สร้าง */
     public const BODY_MARKER_AUTO_LOG = 'ระบบสร้างเคสอัตโนมัติจาก log แอปพลิเคชัน';
+
+    /** ข้อความเปิด body ของเคสที่ CustomerSatisfactionFeedbackService สร้าง */
+    public const BODY_MARKER_AUTO_CSAT = 'ระบบสร้างเคสอัตโนมัติจากแบบประเมินลูกค้า (ความพึงพอใจการเก็บขน)';
 
     /**
      * @return array<string, string>
@@ -213,10 +219,33 @@ class FeedbackTicket extends Model
         return (bool) preg_match('/^\[Log\s+[A-Z]+\]\s+/i', trim($subject));
     }
 
+    public function isAutoFromCustomerSatisfaction(): bool
+    {
+        $note = trim((string) $this->admin_note);
+        if ($note !== '' && str_starts_with($note, self::ADMIN_NOTE_AUTO_CSAT)) {
+            return true;
+        }
+
+        return str_contains((string) $this->body, self::BODY_MARKER_AUTO_CSAT);
+    }
+
+    /** เคสที่แสดงผู้แจ้งเป็นระบบ (robot) ไม่ใช่ชื่อ user ที่ผูก user_id */
+    public function isSystemAutoReporter(): bool
+    {
+        return $this->isAutoFromLog() || $this->isAutoFromCustomerSatisfaction();
+    }
+
     public function reporterLabel(): string
     {
         if ($this->isAutoFromLog()) {
             return (string) config('feedback.log_auto_ticket.reporter_label', 'ระบบ (อัตโนมัติจาก log)');
+        }
+
+        if ($this->isAutoFromCustomerSatisfaction()) {
+            return (string) config(
+                'feedback.customer_satisfaction_auto_ticket.reporter_label',
+                'ระบบ (อัตโนมัติจากแบบประเมิน)'
+            );
         }
 
         return $this->user?->name ?? $this->user?->uname ?? '-';

@@ -53,15 +53,7 @@
                     @include('feedback.partials.status-badge')
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    @if($ticket->type === 'bug')
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-red-100 text-red-800">
-                            <i class="fas fa-bug text-[10px]"></i> Bug
-                        </span>
-                    @else
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-violet-100 text-violet-800">
-                            <i class="fas fa-lightbulb text-[10px]"></i> ฟีเจอร์
-                        </span>
-                    @endif
+                    @include('feedback.partials.type-badge', ['type' => $ticket->type])
                     @if($ticket->priority === 'high')
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-md bg-orange-100 text-orange-800">สูง</span>
                     @elseif($ticket->priority === 'low')
