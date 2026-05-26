@@ -2,7 +2,7 @@
     $navUser = Auth::user();
     $canStaffAdminMenu = $navUser->hasWebPermission('users') || $navUser->canManageRoles();
     $isUserAdminSection = request()->routeIs('users.*') || request()->routeIs('roles.*');
-    $isTransactionsSection = request()->routeIs('transactions.*');
+    $isTransactionsSection = request()->routeIs('transactions.*', 'collection-satisfaction.*');
     $isHospitalsSection = request()->routeIs('hospitals.*', 'hospital-types.*');
     $isParentZonesSection = request()->routeIs('parent-zones.regions.*')
         || request()->routeIs('parent-zones.routes.*')
@@ -89,6 +89,12 @@
                    data-tooltip="เพิ่มรายการ">
                     <i class="fas fa-plus-circle {{ request()->routeIs('transactions.create') ? '' : 'text-emerald-500' }}"></i>
                     <span class="sidebar-text">เพิ่มรายการ</span>
+                </a>
+                <a href="{{ route('collection-satisfaction.index') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('collection-satisfaction.*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="ความพึงพอใจการเก็บขน">
+                    <i class="fas fa-star {{ request()->routeIs('collection-satisfaction.*') ? '' : 'text-amber-500' }}"></i>
+                    <span class="sidebar-text">ความพึงพอใจ</span>
                 </a>
             </div>
         </div>

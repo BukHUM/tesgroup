@@ -459,12 +459,14 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:120,1');
     Route::post('/mobile/transaction/check-in', [MobileLineController::class, 'checkIn']);
     Route::post('/mobile/transaction/check-out', [MobileLineController::class, 'checkOut']);
+    Route::post('/mobile/transaction/finish-factory', [MobileLineController::class, 'finishAtFactory']);
     Route::post('/mobiletransaction/start-departure', [MobileLineController::class, 'startDeparture']);
     Route::post('/mobiletransaction/report-location', [MobileLineController::class, 'reportLocation'])
         ->middleware('throttle:120,1');
     Route::post('/mobiletransaction/check-in', [MobileLineController::class, 'checkIn']);
     Route::post('/mobiletransaction/check-out', [MobileLineController::class, 'checkOut']);
-    
+    Route::post('/mobiletransaction/finish-factory', [MobileLineController::class, 'finishAtFactory']);
+
     // Prepare data routes
     Route::get('/prepare', [MobileTransactionController::class, 'getPrepareData']);
     Route::get('/predata/parentzone/get', [MobileTransactionController::class, 'getParentZone']);

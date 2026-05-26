@@ -963,12 +963,20 @@ document.addEventListener('DOMContentLoaded', function() {
             syncTimeInRequired();
             const result = validateTxFormBeforeSubmit();
             if (!result.ok) {
+                delete txForm.dataset.txSeriesConfirmed;
                 showTxFormValidationSwal(result.issues);
                 txFocusValidationField(result.focusFieldId);
                 return;
             }
 
             syncTimeInRequired();
+
+            // แก้ไขรายการในชุดสร้างล่วงหน้า — ให้ edit-series-script เปิด modal เลือก scope ก่อน (bubble phase)
+            const seriesEditModal = document.getElementById('tx-series-edit-modal');
+            if (seriesEditModal && txForm.dataset.txSeriesConfirmed !== '1') {
+                return;
+            }
+
             txForm.dataset.txSubmitting = '1';
             HTMLFormElement.prototype.submit.call(txForm);
         }, true);

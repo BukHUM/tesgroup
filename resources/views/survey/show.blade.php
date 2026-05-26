@@ -95,9 +95,23 @@
             @elseif(($state ?? '') === 'expired')
                 <p class="msg muted">ลิงก์ประเมินหมดอายุแล้ว</p>
             @elseif(($state ?? '') === 'submitted')
-                <p class="msg ok">ขอบคุณที่ประเมินบริการแล้ว</p>
+                <p class="msg ok" style="font-weight:600">ดำเนินการประเมินแล้ว</p>
+                <p class="muted" style="text-align:center;margin:8px 0 0">ไม่สามารถส่งแบบประเมินซ้ำได้</p>
                 @if(!empty($hospitalName))
-                    <p class="muted" style="text-align:center">{{ $hospitalName }}</p>
+                    <p class="muted" style="text-align:center;margin-top:12px">{{ $hospitalName }}</p>
+                @endif
+                @if(!empty($refNo))
+                    <p class="muted" style="text-align:center;font-size:12px">รหัสงาน {{ $refNo }}</p>
+                @endif
+                @if(!empty($submittedScore))
+                    <p class="muted" style="text-align:center;margin-top:12px">
+                        คะแนนที่ให้: <strong>{{ $submittedScore }}</strong>/{{ (int) config('line.survey.score_max', 5) }}
+                    </p>
+                @endif
+                @if(!empty($submittedAt))
+                    <p class="muted" style="text-align:center;font-size:12px">
+                        เมื่อ {{ $submittedAt->timezone(config('app.timezone'))->format('d/m/Y H:i') }} น.
+                    </p>
                 @endif
             @elseif(($state ?? '') === 'form')
                 <p class="muted" style="text-align:center;margin:0 0 8px">
@@ -150,6 +164,12 @@
                                 });
                                 const data = await res.json();
                                 if (!res.ok || !data.ok) {
+                                    if (res.status === 409) {
+                                        document.querySelector('.body').innerHTML =
+                                            '<p class="msg ok" style="font-weight:600">ดำเนินการประเมินแล้ว</p>' +
+                                            '<p class="muted" style="text-align:center">ไม่สามารถส่งแบบประเมินซ้ำได้</p>';
+                                        return;
+                                    }
                                     errEl.textContent = data.message || 'ส่งไม่สำเร็จ';
                                     errEl.hidden = false;
                                     btn.disabled = false;

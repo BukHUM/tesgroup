@@ -121,7 +121,7 @@ class MobileLineController extends Controller
     }
 
     /**
-     * เสร็จสิ้น (เช็คเอาท์) — LINE ประเมิน ไม่มีลิงก์ติดตาม
+     * เช็คเอาท์จากโรงพยาบาล — สถานะถัดไป: กำลังส่งไปยังศูนย์กำจัด
      */
     public function checkOut(Request $request)
     {
@@ -135,7 +135,32 @@ class MobileLineController extends Controller
             return $this->transactionNotFound();
         }
 
-        $result = $this->collectionStatus->checkOut(
+        $result = $this->collectionStatus->checkOutHospital(
+            $transaction,
+            $request->user()?->id,
+        );
+
+        return response()->json(array_merge($result, [
+            'appver' => $this->getAppVersion(),
+        ]), 200);
+    }
+
+    /**
+     * รับมอบที่ศูนย์กำจัด — เสร็จสิ้น + LINE ประเมิน
+     */
+    public function finishAtFactory(Request $request)
+    {
+        $request->validate([
+            'transaction_id' => 'required_without:transection_id|integer',
+            'transection_id' => 'required_without:transaction_id|integer',
+        ]);
+
+        $transaction = $this->findTransaction($request);
+        if (! $transaction) {
+            return $this->transactionNotFound();
+        }
+
+        $result = $this->collectionStatus->completeAtFactory(
             $transaction,
             $request->user()?->id,
         );

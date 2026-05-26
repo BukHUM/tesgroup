@@ -178,14 +178,17 @@ class TransactionPerformanceService
             'worker3:id,full_name',
             'worker4:id,full_name',
             'worker5:id,full_name',
-            'details' => function($query) {
-                $query->select('id', 'transaction_id', 'seq', 'waste_type_id', 'qr_id', 
-                             'tank_weight', 'waste_weight', 'tank_waste_weight', 
-                             'qrcode', 'is_scan', 'inactive')
-                      ->where('inactive', 0)
-                      ->whereNull('delete_at')
-                      ->with('wasteType:id,waste_name')
-                      ->orderBy('seq');
+            'details' => function ($query) {
+                $query->select('id', 'transaction_id', 'seq', 'waste_type_id', 'qr_id',
+                    'tank_weight', 'waste_weight', 'tank_waste_weight',
+                    'is_scan', 'inactive')
+                    ->where('inactive', 0)
+                    ->whereNull('delete_at')
+                    ->with([
+                        'wasteType:id,waste_name',
+                        'tank:id,qrcode,tank_code',
+                    ])
+                    ->orderBy('seq');
             },
             'signatures' => function($query) {
                 $query->select('id', 'transaction_id', 'seq', 'sign_image', 'sign_name',

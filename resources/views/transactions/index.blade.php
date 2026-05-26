@@ -111,10 +111,9 @@
         <form method="GET" action="{{ route('transactions.index') }}" id="filterForm">
             <!-- Main Filter Bar -->
             <div class="p-4 border-b border-gray-100">
-                <!-- First Row: Search and Date Filters -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end mb-3">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(9rem,10.5rem)_minmax(9rem,10.5rem)_minmax(9rem,11rem)_auto] lg:items-end">
                      <!-- Search Filter -->
-                     <div class="sm:col-span-2 lg:col-span-2">
+                     <div class="min-w-0 sm:col-span-2 lg:col-span-1">
                          <label class="block text-sm font-medium text-gray-700 mb-1">คำค้นหา</label>
                          <div class="relative">
                              <input type="text" 
@@ -141,7 +140,7 @@
                      </div>
                      
                      <!-- Date From Filter -->
-                     <div class="lg:col-span-1">
+                     <div class="min-w-0">
                          <label class="block text-sm font-medium text-gray-700 mb-1">วันที่เริ่มต้น</label>
                          <div class="relative">
                              <input type="text" 
@@ -159,7 +158,7 @@
                      </div>
                      
                      <!-- Date To Filter -->
-                     <div class="lg:col-span-1">
+                     <div class="min-w-0">
                          <label class="block text-sm font-medium text-gray-700 mb-1">วันที่สิ้นสุด</label>
                          <div class="relative">
                              <input type="text" 
@@ -177,7 +176,7 @@
                      </div>
                     
                     <!-- Status Filter -->
-                    <div class="lg:col-span-1">
+                    <div class="min-w-0">
                         <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
                         <select name="status" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                             <option value="">ทุกสถานะ</option>
@@ -189,27 +188,21 @@
                             <option value="cancelled" {{ request('status') == 'cancelled' ? 'selected' : '' }}>ยกเลิก</option>
                         </select>
                     </div>
-                    </div>
-                    
-                <!-- Second Row: Action Buttons -->
-                <div class="flex justify-end gap-2">
-                        <button type="button" onclick="toggleAdvancedFilters()" class="px-3 py-2 bg-gray-100 text-gray-700 text-sm rounded-lg hover:bg-gray-200 transition-colors">
-                            <i class="fas fa-filter mr-1"></i>
-                            <span class="hidden sm:inline">ตัวกรอง</span>
+
+                    <div class="flex shrink-0 gap-2 sm:col-span-2 lg:col-span-1 lg:col-start-5 lg:row-start-1">
+                        <button type="submit" class="inline-flex min-w-[5.5rem] flex-1 items-center justify-center whitespace-nowrap rounded-lg bg-primary-600 px-4 py-2 text-sm text-white transition-colors hover:bg-primary-700 lg:flex-none">
+                            <i class="fas fa-search mr-1.5"></i>ค้นหา
                         </button>
-                    <button type="submit" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
-                        <i class="fas fa-search mr-2"></i>
-                        ค้นหา
-                    </button>
-                    <a href="{{ route('transactions.index') }}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
-                        <i class="fas fa-times mr-2"></i>
-                        ล้างตัวกรอง
-                    </a>
+                        <a href="{{ route('transactions.index') }}"
+                           class="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-50">
+                            <i class="fas fa-times mr-1.5 text-gray-500"></i>ล้าง
+                        </a>
+                    </div>
                 </div>
             </div>
             
             <!-- Advanced Filters (Collapsible) -->
-            <div id="advancedFilters" class="hidden p-4 bg-gray-50 border-t border-primary-200">
+            <div id="advancedFilters" class="{{ request()->filled('hospital_id') || request()->filled('factory_id') || request()->filled('waste_type') ? '' : 'hidden' }} p-4 bg-gray-50 border-t border-primary-200">
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <!-- Hospital Filter -->
                     <div>
@@ -249,6 +242,7 @@
                             @endforeach
                         </select>
                     </div>
+
                 </div>
             </div>
             
@@ -303,6 +297,7 @@
                             ['value' => 'in_progress', 'label' => 'กำลังทำ', 'icon' => 'fas fa-truck', 'color' => 'blue'],
                             ['value' => 'completed', 'label' => 'เสร็จสิ้น', 'icon' => 'fas fa-check-circle', 'color' => 'green'],
                         ];
+
                     @endphp
                     
                     @foreach($quickFilters as $filter)
@@ -326,7 +321,7 @@
                             {{ $filter['label'] }}
                      </button>
                     @endforeach
-                    
+
                      @if(request()->hasAny(['search', 'status', 'waste_type', 'hospital_id', 'factory_id']) || request('start_date') != now()->format('Y-m-d') || request('end_date') != now()->format('Y-m-d'))
                          <button onclick="clearAllFilters()" class="px-3 py-1 text-xs bg-red-100 border border-red-300 text-red-700 rounded-full hover:bg-red-200 transition-colors">
                              <i class="fas fa-times mr-1 text-red-600"></i>
@@ -388,10 +383,10 @@
                     <tr>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">รหัสรายการ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงพยาบาล</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ประเภทขยะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">เจ้าหน้าที่เก็บขน</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">วันที่</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ประเมิน</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
                     </tr>
                 </thead>
@@ -410,20 +405,6 @@
                             <div class="text-sm text-gray-900">{{ $transaction->hospital->hospital_name ?? 'ไม่ระบุโรงพยาบาล' }}</div>
                             <div class="text-sm text-gray-500">{{ $transaction->factory->full_name ?? 'ไม่ระบุโรงงาน' }}</div>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex items-center">
-                                @if($transaction->wasteType)
-                                    <div class="w-8 h-8 {{ $transaction->wasteType->getIconClass() }} rounded-lg flex items-center justify-center mr-2">
-                                        <i class="{{ $transaction->wasteType->getIcon() }} text-sm"></i>
-                                    </div>
-                                @else
-                                    <div class="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center mr-2">
-                                        <i class="fas fa-question text-gray-600 text-sm"></i>
-                                    </div>
-                                @endif
-                                <div class="text-sm text-gray-900">{{ $transaction->wasteType->waste_name ?? 'ไม่ระบุประเภทขยะ' }}</div>
-                            </div>
-                        </td>
                         <td class="px-6 py-4">
                             @php
                                 $driverName = $transaction->driver
@@ -435,7 +416,7 @@
                                     ->values();
                             @endphp
                             <div class="text-sm text-gray-900">
-                                <span class="text-gray-500">พนักงานขับรถ:</span>
+                                <span class="text-gray-500">ขับรถ:</span>
                                 {{ $driverName ?? 'ไม่ระบุ' }}
                             </div>
                             <div class="text-sm text-gray-500">
@@ -473,6 +454,17 @@
                                 </div>
                             @endif
                         </td>
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            @php
+                                $surveyStatus = \App\Support\TransactionSurveyStatus::resolve(
+                                    $transaction,
+                                    $transaction->collectionSatisfaction ?? null
+                                );
+                            @endphp
+                            <span class="{{ $surveyStatus['badge_class'] }}" title="ความพึงพอใจจากลูกค้า">
+                                {{ $surveyStatus['label'] }}
+                            </span>
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="tes-list-row-actions flex flex-wrap gap-x-2 gap-y-1 items-center">
                                 @php
@@ -484,12 +476,20 @@
                                     @if($canEditRow)
                                         <a href="{{ route('transactions.edit', $transaction->id) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                     @endif
-                                    @if(\App\Support\TransactionListStatus::canMarkComplete($transaction))
-                                        <form method="POST" action="{{ route('transactions.mark-complete', ['transaction' => $transaction->id], false) }}" class="inline"
-                                              onsubmit="return confirm('บันทึกเสร็จสิ้นรายการนี้? (ทดสอบแทนเซ็นรับที่โรงกำจัด)')">
+                                    @if(\App\Support\TransactionListStatus::canCheckOutHospital($transaction))
+                                        <form method="POST" action="{{ route('transactions.hospital-check-out', ['transaction' => $transaction->id], false) }}" class="inline"
+                                              onsubmit="return confirm('เช็คเอาท์จากโรงพยาบาล?')">
                                             @csrf
                                             @include('partials.form-return-to')
-                                            <button type="submit" class="text-green-700 hover:text-green-900 font-medium">เสร็จสิ้น</button>
+                                            <button type="submit" class="font-medium text-amber-700 hover:text-amber-900">เช็คเอาท์ รพ.</button>
+                                        </form>
+                                    @endif
+                                    @if(\App\Support\TransactionListStatus::canFinishAtFactory($transaction))
+                                        <form method="POST" action="{{ route('transactions.factory-complete', ['transaction' => $transaction->id], false) }}" class="inline"
+                                              onsubmit="return confirm('รับมอบที่ศูนย์กำจัด?')">
+                                            @csrf
+                                            @include('partials.form-return-to')
+                                            <button type="submit" class="text-green-700 hover:text-green-900 font-medium">รับที่ศูนย์</button>
                                         </form>
                                     @endif
                                     @if($canDeleteRow)
@@ -962,7 +962,10 @@ function initializeFilters() {
                               document.querySelector('select[name="waste_type"]').value;
     
     if (hasAdvancedFilters) {
-        toggleAdvancedFilters();
+        const advancedFilters = document.getElementById('advancedFilters');
+        if (advancedFilters) {
+            advancedFilters.classList.remove('hidden');
+        }
     }
 
     // Auto-submit on filter change
@@ -975,27 +978,6 @@ function initializeFilters() {
         });
     });
 }
-
-    // Toggle Advanced Filters
-    function toggleAdvancedFilters() {
-        const advancedFilters = document.getElementById('advancedFilters');
-        const toggleButton = document.querySelector('[onclick="toggleAdvancedFilters()"]');
-        const icon = toggleButton.querySelector('i');
-        
-        if (advancedFilters.classList.contains('hidden')) {
-            advancedFilters.classList.remove('hidden');
-            icon.classList.remove('fa-filter');
-            icon.classList.add('fa-filter-circle-xmark');
-            toggleButton.classList.remove('bg-gray-100');
-            toggleButton.classList.add('bg-primary-100', 'text-primary-700');
-        } else {
-            advancedFilters.classList.add('hidden');
-            icon.classList.remove('fa-filter-circle-xmark');
-            icon.classList.add('fa-filter');
-            toggleButton.classList.remove('bg-primary-100', 'text-primary-700');
-            toggleButton.classList.add('bg-gray-100');
-        }
-    }
 
     // Set Date Range Filter
     function setDateRangeFilter(startDate, endDate) {

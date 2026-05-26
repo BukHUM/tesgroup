@@ -138,6 +138,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/transactions/recurrence-series/{seriesId}', [TransactionController::class, 'recurrenceSeries'])->name('transactions.recurrence-series');
         Route::post('/transactions/recurrence-series/{seriesId}/extend', [TransactionController::class, 'extendRecurrenceSeries'])->name('transactions.recurrence-series.extend');
         Route::post('/transactions/{transaction}/check-in', [TransactionController::class, 'checkIn'])->name('transactions.check-in');
+        Route::post('/transactions/{transaction}/hospital-check-out', [TransactionController::class, 'hospitalCheckOut'])->name('transactions.hospital-check-out');
+        Route::post('/transactions/{transaction}/factory-complete', [TransactionController::class, 'factoryComplete'])->name('transactions.factory-complete');
         Route::post('/transactions/{transaction}/mark-complete', [TransactionController::class, 'markComplete'])->name('transactions.mark-complete');
         Route::resource('transactions', TransactionController::class);
         Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
@@ -147,6 +149,10 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/transactions/{transaction}/details/{detail}', [TransactionController::class, 'updateDetail'])->name('transactions.update-detail');
         Route::delete('/transactions/{transaction}/details/{detail}', [TransactionController::class, 'deleteDetail'])->name('transactions.delete-detail');
         Route::post('/transactions/{transaction}/signatures', [TransactionController::class, 'addSignature'])->name('transactions.add-signature');
+        Route::get('/collection-satisfaction', [\App\Http\Controllers\CollectionSatisfactionController::class, 'index'])
+            ->name('collection-satisfaction.index');
+        Route::get('/collection-satisfaction/export', [\App\Http\Controllers\CollectionSatisfactionController::class, 'export'])
+            ->name('collection-satisfaction.export');
     });
 
     Route::middleware(['web.permission:cars,car'])->group(function () {

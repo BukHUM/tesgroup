@@ -69,7 +69,23 @@
                                     </span>
                                     {{ \Carbon\Carbon::parse($transaction->checked_in_at)->format('d/m/Y H:i') }}
                                 </p>
-                            @elseif(! $transaction->time_in && ! $transaction->time_out)
+                            @endif
+                            @if($transaction->hospital_checked_out_at)
+                                <p class="flex items-center gap-2">
+                                    <span class="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                                        <i class="fas fa-sign-out-alt text-[10px]"></i>เช็คเอาท์ รพ.
+                                    </span>
+                                    {{ $transaction->hospital_checked_out_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}
+                                </p>
+                            @endif
+                            @if($transaction->completed_at)
+                                <p class="flex items-center gap-2">
+                                    <span class="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-900">
+                                        <i class="fas fa-industry text-[10px]"></i>รับที่ศูนย์กำจัด
+                                    </span>
+                                    {{ $transaction->completed_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}
+                                </p>
+                            @elseif(! $transaction->time_in && ! $transaction->time_out && ! \App\Support\TransactionListStatus::hasCheckedIn($transaction))
                                 <p class="text-gray-500">ยังไม่กำหนดเวลาเข้า–ออกตามแผน</p>
                             @endif
                         </div>
@@ -242,7 +258,7 @@
                     @foreach($transaction->details as $detail)
                     <tr class="hover:bg-cyan-50/60">
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ $detail->seq }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $detail->qrcode }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $detail->displayQrcode() ?? '—' }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ number_format($detail->tank_weight, 2) }} กก.</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ number_format($detail->waste_weight, 2) }} กก.</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ number_format($detail->tank_waste_weight, 2) }} กก.</td>

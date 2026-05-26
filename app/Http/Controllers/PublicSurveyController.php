@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CollectionSatisfaction;
 use App\Services\CollectionSurveyService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -21,9 +22,16 @@ class PublicSurveyController extends Controller
         }
 
         if ($this->survey->hasSubmitted($transaction)) {
+            $existing = CollectionSatisfaction::query()
+                ->where('transaction_id', $transaction->id)
+                ->first();
+
             return view('survey.show', [
                 'state' => 'submitted',
                 'hospitalName' => $transaction->hospital?->hospital_name,
+                'refNo' => $transaction->display_ref_no,
+                'submittedScore' => $existing?->score,
+                'submittedAt' => $existing?->submitted_at,
             ]);
         }
 
@@ -61,7 +69,9 @@ class PublicSurveyController extends Controller
         );
 
         if (! $result['ok']) {
-            return response()->json($result, 422);
+            $status = str_contains($result['message'] ?? '', 'ส่งแบบประเมินแล้ว') ? 409 : 422;
+
+            return response()->json($result, $status);
         }
 
         return response()->json($result);

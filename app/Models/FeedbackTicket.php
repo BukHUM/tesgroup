@@ -30,6 +30,8 @@ class FeedbackTicket extends Model
 
     public const TYPE_FEATURE = 'feature';
 
+    public const TYPE_CUSTOMER_SATISFACTION = 'customer_satisfaction';
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_IN_PROGRESS = 'in_progress';
@@ -235,6 +237,7 @@ class FeedbackTicket extends Model
         return match ($type) {
             self::TYPE_BUG => 'แจ้ง Bug',
             self::TYPE_FEATURE => 'ขอฟีเจอร์',
+            self::TYPE_CUSTOMER_SATISFACTION => 'ความไม่พอใจจากลูกค้า',
             default => $type,
         };
     }

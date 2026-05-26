@@ -161,6 +161,48 @@ class TransactionUnifiedQueryService
         if ($request->filled('driver_id')) {
             $query->where($alias.'.driver_id', $request->driver_id);
         }
+
+        $this->applySurveyFilter($query, $request->input('survey'), $alias);
+    }
+
+    /**
+     * กรองตามสถานะแบบประเมินลูกค้า (tb_collection_satisfaction).
+     */
+    public function applySurveyFilter(Builder $query, ?string $survey, string $alias = 't'): void
+    {
+        if (! $survey) {
+            return;
+        }
+
+        if ($survey === 'rated') {
+            $query->whereExists(function ($sub) use ($alias) {
+                $sub->selectRaw('1')
+                    ->from('tb_collection_satisfaction as cs')
+                    ->whereColumn('cs.transaction_id', $alias.'.id');
+            });
+
+            return;
+        }
+
+        if ($survey === 'survey_pending') {
+            $query->whereNotNull($alias.'.completed_at')
+                ->whereNotExists(function ($sub) use ($alias) {
+                    $sub->selectRaw('1')
+                        ->from('tb_collection_satisfaction as cs')
+                        ->whereColumn('cs.transaction_id', $alias.'.id');
+                });
+
+            return;
+        }
+
+        if ($survey === 'survey_low') {
+            $query->whereExists(function ($sub) use ($alias) {
+                $sub->selectRaw('1')
+                    ->from('tb_collection_satisfaction as cs')
+                    ->whereColumn('cs.transaction_id', $alias.'.id')
+                    ->where('cs.score', '<=', 2);
+            });
+        }
     }
 
     /**

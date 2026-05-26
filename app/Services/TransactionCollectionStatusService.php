@@ -72,11 +72,11 @@ class TransactionCollectionStatusService
     }
 
     /**
-     * เสร็จสิ้น (เช็คเอาท์) — บันทึกเวลาออกจริง + ปิด track + LINE ประเมิน (ไม่มีลิงก์ติดตาม)
+     * เช็คเอาท์จากโรงพยาบาล — จบขาเก็บที่ รพ. ปิด track ส่งพิกัด (ยังไม่ส่ง LINE ประเมิน)
      *
      * @return array{fnsuccess: string, message: string, line_sent: bool, data?: array}
      */
-    public function checkOut(Transaction $transaction, ?int $updateBy = null): array
+    public function checkOutHospital(Transaction $transaction, ?int $updateBy = null): array
     {
         $transaction->loadMissing(['hospital', 'factory', 'driver']);
         if ($transaction->inactive) {
@@ -86,12 +86,24 @@ class TransactionCollectionStatusService
         if ($transaction->completed_at) {
             return [
                 'fnsuccess' => 'true',
-                'message' => 'เช็คเอาท์แล้วก่อนหน้า',
+                'message' => 'รายการเสร็จสิ้นแล้ว',
                 'line_sent' => false,
                 'data' => [
                     'transaction_id' => $transaction->id,
-                    'completed_at' => $transaction->completed_at->toIso8601String(),
                     'status' => 'completed',
+                ],
+            ];
+        }
+
+        if ($transaction->hospital_checked_out_at) {
+            return [
+                'fnsuccess' => 'true',
+                'message' => 'เช็คเอาท์จากโรงพยาบาลแล้วก่อนหน้า',
+                'line_sent' => false,
+                'data' => [
+                    'transaction_id' => $transaction->id,
+                    'hospital_checked_out_at' => $transaction->hospital_checked_out_at->toIso8601String(),
+                    'status' => 'en_route_factory',
                 ],
             ];
         }
@@ -102,12 +114,63 @@ class TransactionCollectionStatusService
 
         $now = now();
         $transaction->time_out = $now->format('H:i');
-        $transaction->completed_at = $now;
+        $transaction->hospital_checked_out_at = $now;
         if ($updateBy) {
             $transaction->update_by = $updateBy;
         }
         if (! $transaction->track_expires_at || $transaction->track_expires_at->isFuture()) {
             $transaction->track_expires_at = $now;
+        }
+        $transaction->save();
+
+        $this->notifyHospitalCheckOut($transaction);
+
+        return [
+            'fnsuccess' => 'true',
+            'message' => 'บันทึกเช็คเอาท์จากโรงพยาบาลแล้ว — สถานะถัดไป: กำลังส่งไปยังศูนย์กำจัด',
+            'line_sent' => false,
+            'data' => [
+                'transaction_id' => $transaction->id,
+                'time_out' => $transaction->time_out,
+                'hospital_checked_out_at' => $now->toIso8601String(),
+                'status' => 'en_route_factory',
+            ],
+        ];
+    }
+
+    /**
+     * รับมอบที่ศูนย์กำจัด — เสร็จสิ้น + LINE ประเมิน
+     *
+     * @return array{fnsuccess: string, message: string, line_sent: bool, data?: array}
+     */
+    public function completeAtFactory(Transaction $transaction, ?int $updateBy = null): array
+    {
+        $transaction->loadMissing(['hospital', 'factory', 'driver']);
+        if ($transaction->inactive) {
+            return $this->fail('รายการไม่พร้อมใช้งาน', lineSent: false);
+        }
+
+        if ($transaction->completed_at) {
+            return [
+                'fnsuccess' => 'true',
+                'message' => 'รับมอบที่ศูนย์กำจัดแล้วก่อนหน้า',
+                'line_sent' => false,
+                'data' => [
+                    'transaction_id' => $transaction->id,
+                    'completed_at' => $transaction->completed_at->toIso8601String(),
+                    'status' => 'completed',
+                ],
+            ];
+        }
+
+        if (! $transaction->hospital_checked_out_at) {
+            return $this->fail('กรุณาเช็คเอาท์จากโรงพยาบาลก่อนรับมอบที่ศูนย์กำจัด', lineSent: false);
+        }
+
+        $now = now();
+        $transaction->completed_at = $now;
+        if ($updateBy) {
+            $transaction->update_by = $updateBy;
         }
         $this->collectionSurvey->prepareSurveyToken($transaction);
         $transaction->save();
@@ -122,11 +185,18 @@ class TransactionCollectionStatusService
             'line_sent' => $lineResult['line_sent'],
             'data' => [
                 'transaction_id' => $transaction->id,
-                'time_out' => $transaction->time_out,
                 'completed_at' => $now->toIso8601String(),
                 'status' => 'completed',
             ],
         ];
+    }
+
+    /**
+     * @deprecated ใช้ checkOutHospital — คงไว้ให้ mobile รุ่นเก่าเรียกชื่อเดิม
+     */
+    public function checkOut(Transaction $transaction, ?int $updateBy = null): array
+    {
+        return $this->checkOutHospital($transaction, $updateBy);
     }
 
     private function notifyWebCheckIn(
@@ -169,19 +239,42 @@ class TransactionCollectionStatusService
         }
     }
 
+    private function notifyHospitalCheckOut(Transaction $transaction): void
+    {
+        try {
+            app(NotificationDispatcherService::class)->dispatch(
+                'transaction_hospital_checkout',
+                'ออกจากโรงพยาบาลแล้ว',
+                'รายการ #'.$transaction->ref_no.' เช็คเอาท์จาก '.($transaction->hospital->hospital_name ?? '—').' — กำลังส่งไปยังศูนย์กำจัด',
+                [
+                    'transaction_id' => $transaction->id,
+                    'ref_no' => $transaction->ref_no,
+                    'hospital_name' => $transaction->hospital->hospital_name ?? '',
+                    'factory_name' => $transaction->factory->full_name ?? '',
+                    'hospital_checked_out_at' => $transaction->hospital_checked_out_at?->format('Y-m-d H:i:s'),
+                ],
+            );
+        } catch (\Throwable $e) {
+            Log::warning('notifyHospitalCheckOut failed', [
+                'transaction_id' => $transaction->id,
+                'message' => $e->getMessage(),
+            ]);
+        }
+    }
+
     private function notifyWebCompleted(Transaction $transaction): void
     {
         app(NotificationDispatcherService::class)->dispatch(
             'transaction_completed',
             'รายการเสร็จสิ้น',
-            'รายการ #'.$transaction->ref_no.' เช็คเอาท์แล้ว โดย '.($transaction->driver->full_name ?? $transaction->driver->uname ?? '—'),
+            'รายการ #'.$transaction->ref_no.' รับมอบที่ศูนย์กำจัดแล้ว โดย '.($transaction->driver->full_name ?? $transaction->driver->uname ?? '—'),
             [
                 'transaction_id' => $transaction->id,
                 'ref_no' => $transaction->ref_no,
                 'hospital_name' => $transaction->hospital->hospital_name ?? '',
                 'factory_name' => $transaction->factory->full_name ?? '',
                 'completed_at' => $transaction->completed_at?->format('Y-m-d H:i:s'),
-                'completed_source' => 'mobile_checkout',
+                'completed_source' => 'factory_complete',
             ],
         );
     }

@@ -17,7 +17,7 @@ class CollectionSurveyServiceTest extends TestCase
             'survey_token' => null,
         ]);
 
-        $service = new CollectionSurveyService;
+        $service = $this->app->make(CollectionSurveyService::class);
         $token = $service->prepareSurveyToken($transaction);
 
         $this->assertNotSame('', $token);

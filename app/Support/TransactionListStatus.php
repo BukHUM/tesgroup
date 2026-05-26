@@ -9,8 +9,9 @@ use Carbon\Carbon;
  *
  * time_in / time_out = เวลาเข้า–ออกตามแผน (บันทึกจากเว็บตอนสร้างรายการ)
  * checked_in_at = เวลาเช็คอินจริง (ถึงหน้างาน) — มือถือหรือทดสอบเว็บ
+ * hospital_checked_out_at = เช็คเอาท์จาก รพ. — กำลังส่งไปยังศูนย์กำจัด
  * departure_started_at = กำลังเดินทาง (มือถือ)
- * completed_at = เสร็จสิ้นจริง (เช็คเอาท์) — ดู docs/MOBILE_COLLECTION_STATUS.md
+ * completed_at = เสร็จสิ้นที่ศูนย์กำจัด — ดู docs/MOBILE_COLLECTION_STATUS.md
  */
 final class TransactionListStatus
 {
@@ -18,6 +19,7 @@ final class TransactionListStatus
     {
         return ! empty($row->departure_started_at)
             && ! self::hasCheckedIn($row)
+            && ! self::hasHospitalCheckedOut($row)
             && ! self::hasCompleted($row);
     }
 
@@ -26,8 +28,19 @@ final class TransactionListStatus
         return ! empty($row->line_near_arrival_sent_at);
     }
 
+    public static function hasHospitalCheckedOut(object $row): bool
+    {
+        return ! empty($row->hospital_checked_out_at) || self::hasCompleted($row);
+    }
+
+    public static function isEnRouteToFactory(object $row): bool
+    {
+        return ! empty($row->hospital_checked_out_at)
+            && ! self::hasCompleted($row);
+    }
+
     /**
-     * สถานะปฏิบัติการสำหรับมือถือ (4 ขั้น) — ดู docs/MOBILE_COLLECTION_STATUS.md
+     * สถานะปฏิบัติการ (4 ขั้นหลัก) — ดู docs/MOBILE_COLLECTION_STATUS.md
      *
      * @return array{key: string, label: string, detail: ?string}
      */
@@ -38,7 +51,11 @@ final class TransactionListStatus
         }
 
         if (self::hasCompleted($row)) {
-            return ['key' => 'checked_out', 'label' => 'เสร็จสิ้น (เช็คเอาท์)', 'detail' => null];
+            return ['key' => 'factory_completed', 'label' => 'เสร็จสิ้น (ศูนย์กำจัด)', 'detail' => null];
+        }
+
+        if (self::isEnRouteToFactory($row)) {
+            return ['key' => 'en_route_factory', 'label' => 'กำลังส่งไปยังศูนย์กำจัด', 'detail' => null];
         }
 
         if (self::hasCheckedIn($row)) {
@@ -59,11 +76,13 @@ final class TransactionListStatus
     }
 
     /**
-     * เริ่มดำเนินการแล้ว (เดินทาง / ใกล้ถึง / เช็คอิน) แต่ยังไม่เสร็จสิ้น
+     * เริ่มดำเนินการแล้ว (เดินทาง / ใกล้ถึง / เช็คอิน / ส่งไปศูนย์) แต่ยังไม่เสร็จที่ศูนย์กำจัด
      */
     public static function hasOperationalActivity(object $row): bool
     {
-        return self::hasCheckedIn($row) || ! empty($row->departure_started_at);
+        return self::hasCheckedIn($row)
+            || ! empty($row->departure_started_at)
+            || self::isEnRouteToFactory($row);
     }
 
     public static function hasCheckedIn(object $row): bool
@@ -100,7 +119,7 @@ final class TransactionListStatus
         if ($isArchived || (int) ($row->inactive ?? 0) === 1) {
             return false;
         }
-        if (self::hasCheckedIn($row) || self::hasCompleted($row)) {
+        if (self::hasCheckedIn($row) || self::hasCompleted($row) || self::hasHospitalCheckedOut($row)) {
             return false;
         }
         if (empty($row->departure_started_at)) {
@@ -112,24 +131,14 @@ final class TransactionListStatus
     }
 
     /**
-     * ขั้นที่ 3 — เช็คเอาท์ / เสร็จสิ้น
+     * ขั้นที่ 3 — เช็คเอาท์จากโรงพยาบาล
      */
-    public static function canCheckOut(object $row, bool $isArchived = false): bool
-    {
-        return self::canMarkComplete($row, $isArchived);
-    }
-
-    /**
-     * ทดสอบจากเว็บ: บันทึกเสร็จสิ้น (แทนเซ็นรับที่โรงกำจัดจากแอป)
-     *
-     * @deprecated ใช้ canCheckOut
-     */
-    public static function canMarkComplete(object $row, bool $isArchived = false): bool
+    public static function canCheckOutHospital(object $row, bool $isArchived = false): bool
     {
         if ($isArchived || (int) ($row->inactive ?? 0) === 1) {
             return false;
         }
-        if (self::hasCompleted($row) || ! self::hasCheckedIn($row)) {
+        if (self::hasCompleted($row) || self::hasHospitalCheckedOut($row) || ! self::hasCheckedIn($row)) {
             return false;
         }
 
@@ -137,7 +146,34 @@ final class TransactionListStatus
     }
 
     /**
-     * @param  object{inactive?: int, doc_date?: mixed, time_in?: mixed, time_out?: mixed, checked_in_at?: mixed, completed_at?: mixed, recurrence_series_id?: ?string}  $row
+     * ขั้นที่ 4 — รับมอบที่ศูนย์กำจัด (เสร็จสิ้น + LINE ประเมิน)
+     */
+    public static function canFinishAtFactory(object $row, bool $isArchived = false): bool
+    {
+        if ($isArchived || (int) ($row->inactive ?? 0) === 1) {
+            return false;
+        }
+        if (self::hasCompleted($row) || ! self::hasHospitalCheckedOut($row)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /** @deprecated ใช้ canCheckOutHospital */
+    public static function canCheckOut(object $row, bool $isArchived = false): bool
+    {
+        return self::canCheckOutHospital($row, $isArchived);
+    }
+
+    /** @deprecated ใช้ canFinishAtFactory */
+    public static function canMarkComplete(object $row, bool $isArchived = false): bool
+    {
+        return self::canFinishAtFactory($row, $isArchived);
+    }
+
+    /**
+     * @param  object{inactive?: int, doc_date?: mixed, time_in?: mixed, time_out?: mixed, checked_in_at?: mixed, hospital_checked_out_at?: mixed, completed_at?: mixed, recurrence_series_id?: ?string}  $row
      * @return array{key: string, label: string, badge_class: string}
      */
     public static function resolve(object $row): array
@@ -169,11 +205,11 @@ final class TransactionListStatus
             ];
         }
 
-        if ($docDate && $docDate->lt($today)) {
+        if (self::isEnRouteToFactory($row)) {
             return [
-                'key' => 'overdue',
-                'label' => 'เกินกำหนด',
-                'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800',
+                'key' => 'en_route_factory',
+                'label' => 'กำลังส่งไปยังศูนย์กำจัด',
+                'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800',
             ];
         }
 
@@ -194,6 +230,14 @@ final class TransactionListStatus
                 'badge_class' => $phase['key'] === 'near_arrival'
                     ? 'px-2 py-1 text-xs font-semibold rounded-full bg-violet-100 text-violet-800'
                     : 'px-2 py-1 text-xs font-semibold rounded-full bg-sky-100 text-sky-800',
+            ];
+        }
+
+        if ($docDate && $docDate->lt($today)) {
+            return [
+                'key' => 'overdue',
+                'label' => 'เกินกำหนด',
+                'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800',
             ];
         }
 

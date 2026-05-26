@@ -528,37 +528,18 @@ class MobileTransactionController extends Controller
                 ]));
             }
 
-            if ($signType === 'fac') {
-                DB::table('tb_transaction')
-                    ->where('id', $transactionId)
-                    ->update([
-                        'time_out' => $now->format('H:i'),
-                        'update_by' => 1,
-                        'updated_at' => $now,
-                    ]);
-            }
-
             DB::commit();
 
             if ($signType === 'fac') {
                 $transaction = Transaction::find($transactionId);
                 if ($transaction) {
-                    $hospital = Hospital::find($transaction->hospital_id);
-                    $factory = Factory::find($transaction->factory_id);
-                    $driver = User::find($transaction->driver_id);
-                    app(\App\Services\NotificationDispatcherService::class)->dispatch(
-                        'transaction_completed',
-                        'รายการเสร็จสิ้น',
-                        'รายการ #'.$transaction->ref_no.' จาก '.($hospital->hospital_name ?? '—').' เสร็จสิ้นแล้ว โดย '.($driver?->full_name ?? $driver?->uname ?? '—'),
-                        [
-                            'transaction_id' => $transactionId,
-                            'ref_no' => $transaction->ref_no,
-                            'hospital_name' => $hospital->hospital_name ?? '',
-                            'factory_name' => $factory->full_name ?? '',
-                            'driver_name' => $driver->full_name ?? '',
-                            'completed_at' => $now->format('Y-m-d H:i:s'),
-                        ],
-                    );
+                    $statusService = app(\App\Services\TransactionCollectionStatusService::class);
+                    $tx = $transaction->fresh();
+                    if ($tx->checked_in_at && ! $tx->hospital_checked_out_at && ! $tx->completed_at) {
+                        $statusService->checkOutHospital($tx, $request->user()?->id ?? 1);
+                        $tx = $tx->fresh();
+                    }
+                    $statusService->completeAtFactory($tx, $request->user()?->id ?? 1);
                 }
             }
 

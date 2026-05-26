@@ -13,6 +13,10 @@
     $required = $required ?? false;
     $hintId = $hintId ?? null;
     $label = $label ?? 'โรงพยาบาล / สถานที่ตั้งถัง';
+    $standalone = $standalone ?? false;
+    $placeholder = $placeholder ?? ($standalone
+        ? 'พิมพ์ค้นหาหรือคลิกเลือกโรงพยาบาล...'
+        : 'พิมพ์ค้นหาหรือคลิกเลือกโรงพยาบาล...');
     $initialRow = $selectedId !== null && $selectedId !== ''
         ? collect($hospitals)->first(fn ($h) => (string) ($h['id'] ?? '') === (string) $selectedId)
         : null;
@@ -25,9 +29,9 @@
     <div class="relative">
         <input type="text" id="{{ $searchId }}" autocomplete="off"
                value="{{ $initialRow['hospital_name'] ?? '' }}"
-               placeholder="พิมพ์ค้นหาหรือคลิกเลือกโรงพยาบาล..."
+               placeholder="{{ $placeholder }}"
                class="{{ $inputClass }} pr-9 @error($hiddenName) border-red-500 @enderror"
-               disabled
+               @unless($standalone) disabled @endunless
                @if($required) aria-required="true" @endif>
         <input type="hidden" id="{{ $hiddenId }}" name="{{ $hiddenName }}"
                value="{{ $selectedId }}"

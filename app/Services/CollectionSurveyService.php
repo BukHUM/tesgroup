@@ -8,6 +8,9 @@ use Illuminate\Support\Str;
 
 class CollectionSurveyService
 {
+    public function __construct(
+        private readonly CustomerSatisfactionFeedbackService $customerSatisfactionFeedback,
+    ) {}
     /**
      * ตั้งค่า survey token บน model (ยังไม่ save) — ใช้ร่วมกับ checkOut save ครั้งเดียว
      */
@@ -96,13 +99,15 @@ class CollectionSurveyService
             return ['ok' => false, 'message' => "กรุณาเลือกคะแนน {$min}-{$max}"];
         }
 
-        CollectionSatisfaction::create([
+        $satisfaction = CollectionSatisfaction::create([
             'transaction_id' => $transaction->id,
             'score' => $score,
             'comment' => $comment ? trim($comment) : null,
             'line_user_id' => $lineUserId,
             'submitted_at' => now(),
         ]);
+
+        $this->customerSatisfactionFeedback->maybeCreateTicketForLowScore($satisfaction);
 
         return ['ok' => true, 'message' => 'ขอบคุณสำหรับการประเมิน'];
     }

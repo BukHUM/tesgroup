@@ -12,8 +12,6 @@
 
     if (!form || !scopeInput || !modal) return;
 
-    let pendingSubmit = false;
-
     function selectedScope() {
         const checked = document.querySelector('input[name="tx_series_scope_choice"]:checked');
         return checked ? checked.value : 'single';
@@ -28,7 +26,6 @@
     function closeModal() {
         modal.classList.add('hidden');
         document.body.classList.remove('overflow-hidden');
-        pendingSubmit = false;
     }
 
     async function refreshPreview() {
@@ -65,7 +62,9 @@
     }
 
     form.addEventListener('submit', function (e) {
-        if (pendingSubmit) return;
+        if (form.dataset.txSeriesConfirmed === '1') {
+            return;
+        }
         e.preventDefault();
         openModal();
     });
@@ -76,9 +75,13 @@
 
     confirmBtn?.addEventListener('click', function () {
         scopeInput.value = selectedScope();
-        pendingSubmit = true;
+        form.dataset.txSeriesConfirmed = '1';
         closeModal();
-        form.submit();
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
     });
 
     modal.querySelectorAll('[data-tx-series-modal-dismiss]').forEach(function (el) {

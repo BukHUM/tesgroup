@@ -20,6 +20,27 @@
 
     <!-- Report Types -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <!-- Collection Satisfaction -->
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+            <div class="p-6">
+                <div class="flex items-center mb-4">
+                    <div class="w-12 h-12 bg-amber-100 rounded-lg flex items-center justify-center mr-3">
+                        <i class="fas fa-star text-amber-600 text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900">ความพึงพอใจการเก็บขน</h3>
+                        <p class="text-sm text-gray-500">แบบประเมินหลังเช็คเอาท์จากลูกค้า รพ.</p>
+                    </div>
+                </div>
+                <p class="text-sm text-gray-600 mb-4">สรุปคะแนน อัตราตอบกลับ และรายการคะแนนต่ำ — Export CSV</p>
+                <a href="{{ route('collection-satisfaction.index') }}" class="w-full bg-amber-600 text-white py-2 px-4 rounded-lg hover:bg-amber-700 transition-colors text-center block">
+                    <i class="fas fa-chart-pie mr-2"></i>
+                    เปิดรายงาน
+                </a>
+                <p class="text-xs text-gray-400 mt-2 text-center">หรือเมนู รายการเก็บขน → ความพึงพอใจ</p>
+            </div>
+        </div>
+
         <!-- Daily Report -->
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
             <div class="p-6">

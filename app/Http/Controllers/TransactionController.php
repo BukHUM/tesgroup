@@ -88,6 +88,11 @@ class TransactionController extends Controller
             ->get()
             ->groupBy('transaction_id');
 
+        $satisfactionsByTx = \App\Models\CollectionSatisfaction::query()
+            ->whereIn('transaction_id', $transactions->pluck('id'))
+            ->get()
+            ->keyBy('transaction_id');
+
         $userIds = $transactions->pluck('driver_id')
             ->merge($workersByTx->flatten()->pluck('user_id'))
             ->unique()
@@ -108,6 +113,7 @@ class TransactionController extends Controller
                 ->filter()
                 ->values();
             $row->is_archived = ! $liveIdSet->has($row->id);
+            $row->collectionSatisfaction = $satisfactionsByTx->get($row->id);
         }
 
         $stats = $this->performanceService->getStats();
@@ -430,10 +436,13 @@ class TransactionController extends Controller
             'details' => function ($query) {
                 $query->select('id', 'transaction_id', 'seq', 'waste_type_id', 'qr_id',
                     'tank_weight', 'waste_weight', 'tank_waste_weight',
-                    'qrcode', 'is_scan', 'inactive')
+                    'is_scan', 'inactive')
                     ->where('inactive', 0)
                     ->whereNull('delete_at')
-                    ->with('wasteType:id,waste_name')
+                    ->with([
+                        'wasteType:id,waste_name',
+                        'tank:id,qrcode,tank_code',
+                    ])
                     ->orderBy('seq');
             },
             'collectionSatisfaction',
@@ -788,29 +797,25 @@ class TransactionController extends Controller
     }
 
     /**
-     * บันทึกเสร็จสิ้นจากเว็บ (ทดสอบ/แทน mobile เซ็นรับที่โรงกำจัด)
+     * ขั้นที่ 3 — เช็คเอาท์จากโรงพยาบาล (ทดสอบจากเว็บ)
      */
-    public function markComplete(Request $request, Transaction $transaction): RedirectResponse
+    public function hospitalCheckOut(Request $request, Transaction $transaction): RedirectResponse
     {
         if ((int) $transaction->inactive === 1) {
             return $this->redirectAfterTransactionCollectionAction($transaction, 'ไม่สามารถบันทึกรายการที่ถูกยกเลิกได้', 'error');
         }
 
-        if ($transaction->completed_at) {
-            return $this->redirectAfterTransactionCollectionAction($transaction, 'รายการนี้เสร็จสิ้นแล้ว', 'error');
-        }
-
         if (! $transaction->checked_in_at) {
-            return $this->redirectAfterTransactionCollectionAction($transaction, 'กรุณาเช็คอินก่อน จึงจะเช็คเอาท์ได้', 'error');
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'กรุณาเช็คอินก่อนเช็คเอาท์', 'error');
         }
 
-        $result = app(\App\Services\TransactionCollectionStatusService::class)->checkOut(
+        $result = app(\App\Services\TransactionCollectionStatusService::class)->checkOutHospital(
             $transaction,
             auth()->id(),
         );
 
         $message = $result['fnsuccess'] === 'true'
-            ? 'บันทึกเสร็จสิ้นเรียบร้อย'.(($result['line_sent'] ?? false) ? ' (ส่ง LINE ประเมินแล้ว)' : '')
+            ? ($result['message'] ?? 'บันทึกเช็คเอาท์จากโรงพยาบาลแล้ว')
             : ($result['message'] ?? 'บันทึกไม่สำเร็จ');
 
         return $this->redirectAfterTransactionCollectionAction(
@@ -818,6 +823,37 @@ class TransactionController extends Controller
             $message,
             $result['fnsuccess'] === 'true' ? 'success' : 'error'
         );
+    }
+
+    /**
+     * ขั้นที่ 4 — รับมอบที่ศูนย์กำจัด (ทดสอบจากเว็บ / แทนลายเซ็น fac)
+     */
+    public function factoryComplete(Request $request, Transaction $transaction): RedirectResponse
+    {
+        if ((int) $transaction->inactive === 1) {
+            return $this->redirectAfterTransactionCollectionAction($transaction, 'ไม่สามารถบันทึกรายการที่ถูกยกเลิกได้', 'error');
+        }
+
+        $result = app(\App\Services\TransactionCollectionStatusService::class)->completeAtFactory(
+            $transaction,
+            auth()->id(),
+        );
+
+        $message = $result['fnsuccess'] === 'true'
+            ? 'บันทึกรับมอบที่ศูนย์กำจัดเรียบร้อย'.(($result['line_sent'] ?? false) ? ' (ส่ง LINE ประเมินแล้ว)' : '')
+            : ($result['message'] ?? 'บันทึกไม่สำเร็จ');
+
+        return $this->redirectAfterTransactionCollectionAction(
+            $transaction,
+            $message,
+            $result['fnsuccess'] === 'true' ? 'success' : 'error'
+        );
+    }
+
+    /** @deprecated ใช้ hospitalCheckOut */
+    public function markComplete(Request $request, Transaction $transaction): RedirectResponse
+    {
+        return $this->hospitalCheckOut($request, $transaction);
     }
 
     /**

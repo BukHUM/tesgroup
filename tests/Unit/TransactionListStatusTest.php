@@ -71,4 +71,39 @@ class TransactionListStatusTest extends TestCase
         $this->assertSame('departing', $status['key']);
         $this->assertTrue(TransactionListStatus::hasOperationalActivity($row));
     }
+
+    public function test_en_route_factory_after_hospital_checkout(): void
+    {
+        $row = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->format('Y-m-d'),
+            'departure_started_at' => now()->subHours(3)->toDateTimeString(),
+            'checked_in_at' => now()->subHours(2)->toDateTimeString(),
+            'hospital_checked_out_at' => now()->subHour()->toDateTimeString(),
+            'completed_at' => null,
+        ];
+
+        $status = TransactionListStatus::resolve($row);
+        $phase = TransactionListStatus::resolveOperationalPhase($row);
+
+        $this->assertSame('en_route_factory', $status['key']);
+        $this->assertSame('กำลังส่งไปยังศูนย์กำจัด', $status['label']);
+        $this->assertSame('en_route_factory', $phase['key']);
+        $this->assertTrue(TransactionListStatus::canFinishAtFactory($row));
+        $this->assertFalse(TransactionListStatus::canCheckOutHospital($row));
+    }
+
+    public function test_can_check_out_hospital_after_check_in(): void
+    {
+        $row = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->format('Y-m-d'),
+            'checked_in_at' => now()->toDateTimeString(),
+            'hospital_checked_out_at' => null,
+            'completed_at' => null,
+        ];
+
+        $this->assertTrue(TransactionListStatus::canCheckOutHospital($row));
+        $this->assertFalse(TransactionListStatus::canFinishAtFactory($row));
+    }
 }
