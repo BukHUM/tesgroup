@@ -12,6 +12,7 @@ use App\Services\FeedbackTicketActivityService;
 use App\Services\FeedbackTicketMergeService;
 use App\Services\FeedbackTicketStaffService;
 use App\Services\FeedbackTicketSubmissionGuard;
+use App\Support\FeedbackAttachmentFilename;
 use App\Support\FeedbackHtml;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class FeedbackController extends Controller
@@ -696,6 +696,8 @@ class FeedbackController extends Controller
         $user,
         ?FeedbackTicketActivity $activity = null
     ): void {
+        $sequence = $ticket->attachments()->count();
+
         foreach ($files as $file) {
             if (! $file instanceof UploadedFile || ! $file->isValid()) {
                 continue;
@@ -709,8 +711,13 @@ class FeedbackController extends Controller
                 ]);
             }
 
-            $filename = Str::uuid()->toString().'.'.$processed['extension'];
-            $path = 'feedback/'.$ticket->id.'/'.$filename;
+            $sequence++;
+            $storedName = FeedbackAttachmentFilename::make(
+                (int) $ticket->id,
+                $sequence,
+                $processed['extension']
+            );
+            $path = 'feedback/'.$ticket->id.'/'.$storedName;
             Storage::disk('public')->put($path, $processed['contents']);
 
             $attachment = FeedbackTicketAttachment::create([
@@ -718,7 +725,7 @@ class FeedbackController extends Controller
                 'feedback_ticket_activity_id' => $activity?->id,
                 'disk' => 'public',
                 'path' => $path,
-                'original_name' => $processed['original_name'],
+                'original_name' => $storedName,
                 'mime_type' => $processed['mime_type'],
                 'size_bytes' => strlen($processed['contents']),
             ]);
