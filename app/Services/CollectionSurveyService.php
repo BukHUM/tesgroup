@@ -4,12 +4,15 @@ namespace App\Services;
 
 use App\Models\CollectionSatisfaction;
 use App\Models\Transaction;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class CollectionSurveyService
 {
     public function __construct(
         private readonly CustomerSatisfactionFeedbackService $customerSatisfactionFeedback,
+        private readonly SurveyMediaStorageService $surveyMediaStorage,
     ) {}
     /**
      * ตั้งค่า survey token บน model (ยังไม่ save) — ใช้ร่วมกับ checkOut save ครั้งเดียว
@@ -77,10 +80,16 @@ class CollectionSurveyService
     }
 
     /**
-     * @return array{ok: bool, message: string}
+     * @param  array<int, UploadedFile>  $mediaFiles
+     * @return array{ok: bool, message: string, media_count?: int}
      */
-    public function submit(Transaction $transaction, int $score, ?string $comment = null, ?string $lineUserId = null): array
-    {
+    public function submit(
+        Transaction $transaction,
+        int $score,
+        ?string $comment = null,
+        ?string $lineUserId = null,
+        array $mediaFiles = [],
+    ): array {
         if (! $transaction->hospital_checked_out_at) {
             return ['ok' => false, 'message' => 'ยังไม่เช็คเอาท์จากโรงพยาบาล'];
         }
@@ -99,16 +108,37 @@ class CollectionSurveyService
             return ['ok' => false, 'message' => "กรุณาเลือกคะแนน {$min}-{$max}"];
         }
 
-        $satisfaction = CollectionSatisfaction::create([
-            'transaction_id' => $transaction->id,
-            'score' => $score,
-            'comment' => $comment ? trim($comment) : null,
-            'line_user_id' => $lineUserId,
-            'submitted_at' => now(),
-        ]);
+        $maxItems = (int) config('survey.media.max_items', 6);
+        if (count($mediaFiles) > $maxItems) {
+            return ['ok' => false, 'message' => 'แนบได้ไม่เกิน '.$maxItems.' ไฟล์'];
+        }
+
+        try {
+            $satisfaction = DB::transaction(function () use ($transaction, $score, $comment, $lineUserId, $mediaFiles) {
+                $satisfaction = CollectionSatisfaction::create([
+                    'transaction_id' => $transaction->id,
+                    'score' => $score,
+                    'comment' => $comment ? trim($comment) : null,
+                    'line_user_id' => $lineUserId,
+                    'submitted_at' => now(),
+                ]);
+
+                if ($mediaFiles !== []) {
+                    $this->surveyMediaStorage->storeMany($satisfaction, $mediaFiles);
+                }
+
+                return $satisfaction->fresh('media');
+            });
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
 
         $this->customerSatisfactionFeedback->maybeCreateTicketForLowScore($satisfaction);
 
-        return ['ok' => true, 'message' => 'ขอบคุณสำหรับการประเมิน'];
+        return [
+            'ok' => true,
+            'message' => 'ขอบคุณสำหรับการประเมิน',
+            'media_count' => $satisfaction->media->count(),
+        ];
     }
 }

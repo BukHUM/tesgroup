@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CollectionSatisfaction extends Model
 {
@@ -26,5 +27,11 @@ class CollectionSatisfaction extends Model
     public function transaction(): BelongsTo
     {
         return $this->belongsTo(Transaction::class, 'transaction_id');
+    }
+
+    /** @return HasMany<CollectionSatisfactionMedia, $this> */
+    public function media(): HasMany
+    {
+        return $this->hasMany(CollectionSatisfactionMedia::class, 'collection_satisfaction_id')->orderBy('sort_order');
     }
 }

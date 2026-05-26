@@ -24,6 +24,7 @@ class PublicSurveyController extends Controller
         if ($this->survey->hasSubmitted($transaction)) {
             $existing = CollectionSatisfaction::query()
                 ->where('transaction_id', $transaction->id)
+                ->withCount('media')
                 ->first();
 
             return view('survey.show', [
@@ -32,6 +33,7 @@ class PublicSurveyController extends Controller
                 'refNo' => $transaction->display_ref_no,
                 'submittedScore' => $existing?->score,
                 'submittedAt' => $existing?->submitted_at,
+                'mediaCount' => $existing?->media_count ?? 0,
             ]);
         }
 
@@ -43,9 +45,10 @@ class PublicSurveyController extends Controller
             'state' => 'form',
             'token' => $token,
             'hospitalName' => $transaction->hospital?->hospital_name,
-            'refNo' => $transaction->ref_no,
+            'refNo' => $transaction->display_ref_no,
             'scoreMin' => (int) config('line.survey.score_min', 1),
             'scoreMax' => (int) config('line.survey.score_max', 5),
+            'maxMedia' => (int) config('survey.media.max_items', 6),
         ]);
     }
 
@@ -57,15 +60,26 @@ class PublicSurveyController extends Controller
             return response()->json(['ok' => false, 'message' => 'ไม่พบลิงก์ประเมิน'], 404);
         }
 
+        $maxMedia = (int) config('survey.media.max_items', 6);
+
         $request->validate([
             'score' => 'required|integer|min:1|max:5',
             'comment' => 'nullable|string|max:2000',
+            'media' => 'nullable|array|max:'.$maxMedia,
+            'media.*' => 'file|max:51200',
         ]);
+
+        $mediaFiles = $request->file('media', []);
+        if (! is_array($mediaFiles)) {
+            $mediaFiles = $mediaFiles ? [$mediaFiles] : [];
+        }
 
         $result = $this->survey->submit(
             $transaction,
             (int) $request->input('score'),
             $request->input('comment'),
+            null,
+            $mediaFiles,
         );
 
         if (! $result['ok']) {
