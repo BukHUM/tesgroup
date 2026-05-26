@@ -31,7 +31,7 @@ final class TransactionSurveyStatus
             ];
         }
 
-        if (! TransactionListStatus::hasCompleted($row)) {
+        if (! TransactionListStatus::hasHospitalCheckedOut($row)) {
             return [
                 'key' => 'na',
                 'label' => '—',

@@ -53,14 +53,14 @@
             <form method="POST"
                   action="{{ route('transactions.hospital-check-out', ['transaction' => $transaction->id], false) }}"
                   class="{{ $isHeader ? 'inline' : '' }}"
-                  onsubmit="return confirm('ยืนยันเช็คเอาท์จากโรงพยาบาล?\n\nจบขาเก็บที่ รพ. — สถานะถัดไปคือกำลังส่งไปยังศูนย์กำจัด')">
+                  onsubmit="return confirm('ยืนยันเช็คเอาท์จากโรงพยาบาล?\n\nจบขาเก็บที่ รพ. + ส่ง LINE แจ้งลูกค้าและลิงก์ประเมิน')">
                 @csrf
                 <button type="submit" class="{{ $btnClass }} bg-amber-600 hover:bg-amber-700">
                     <i class="fas fa-sign-out-alt{{ $isHeader ? ' mr-2' : '' }}"></i>เช็คเอาท์ รพ.
                 </button>
             </form>
             @unless($isHeader)
-                <p class="{{ $stepHintClass }}">ขั้นที่ 3 — ออกจากหน้างานแล้ว ปิดลิงก์ติดตาม (ยังไม่ส่ง LINE ประเมิน)</p>
+                <p class="{{ $stepHintClass }}">ขั้นที่ 3 — ออกจากหน้างาน + ส่ง LINE แจ้งลูกค้าและลิงก์ประเมิน</p>
             @endunless
         @endif
 
@@ -68,14 +68,14 @@
             <form method="POST"
                   action="{{ route('transactions.factory-complete', ['transaction' => $transaction->id], false) }}"
                   class="{{ $isHeader ? 'inline' : '' }}"
-                  onsubmit="return confirm('ยืนยันรับมอบที่ศูนย์กำจัด?\n\nบันทึกเสร็จสิ้น + ส่ง LINE ประเมินให้ลูกค้า')">
+                  onsubmit="return confirm('ยืนยันรับมอบที่ศูนย์กำจัด?\n\nบันทึกเสร็จสิ้นรายการ (ไม่ส่ง LINE ลูกค้า)')">
                 @csrf
                 <button type="submit" class="{{ $btnClass }} bg-emerald-600 hover:bg-emerald-700">
                     <i class="fas fa-industry{{ $isHeader ? ' mr-2' : '' }}"></i>รับที่ศูนย์กำจัด
                 </button>
             </form>
             @unless($isHeader)
-                <p class="{{ $stepHintClass }}">ขั้นที่ 4 — เจ้าหน้าที่ศูนย์รับมอบ ลงนาม/น้ำหนัก/ถัง + พิกัด</p>
+                <p class="{{ $stepHintClass }}">ขั้นที่ 4 — เจ้าหน้าที่ศูนย์รับมอบ ลงนาม/น้ำหนัก/ถัง + พิกัด (ไม่แจ้ง LINE ลูกค้า)</p>
             @endunless
         @endif
 

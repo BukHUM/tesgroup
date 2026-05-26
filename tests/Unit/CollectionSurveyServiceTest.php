@@ -13,7 +13,7 @@ class CollectionSurveyServiceTest extends TestCase
         $transaction = new Transaction;
         $transaction->forceFill([
             'inactive' => 0,
-            'completed_at' => now(),
+            'hospital_checked_out_at' => now(),
             'survey_token' => null,
         ]);
 

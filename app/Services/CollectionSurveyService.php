@@ -73,7 +73,7 @@ class CollectionSurveyService
             return false;
         }
 
-        return (bool) $transaction->completed_at;
+        return (bool) $transaction->hospital_checked_out_at;
     }
 
     /**
@@ -81,8 +81,8 @@ class CollectionSurveyService
      */
     public function submit(Transaction $transaction, int $score, ?string $comment = null, ?string $lineUserId = null): array
     {
-        if (! $transaction->completed_at) {
-            return ['ok' => false, 'message' => 'รายการยังไม่เสร็จสิ้น'];
+        if (! $transaction->hospital_checked_out_at) {
+            return ['ok' => false, 'message' => 'ยังไม่เช็คเอาท์จากโรงพยาบาล'];
         }
 
         if ($this->hasSubmitted($transaction)) {

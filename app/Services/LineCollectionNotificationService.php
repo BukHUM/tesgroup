@@ -166,17 +166,17 @@ class LineCollectionNotificationService
     }
 
     /**
-     * หลังเช็คเอาท์ (สถานะที่ 4) — LINE ประเมิน ไม่มีลิงก์ติดตาม
+     * ขั้นที่ 3 — เช็คเอาท์จาก รพ. — แจ้งลูกค้า + ลิงก์ประเมิน (ไม่มีลิงก์ติดตาม)
      *
      * @return array{fnsuccess: string, message: string, line_sent: bool}
      */
-    public function sendCompletedAfterCheckOut(Transaction $transaction): array
+    public function sendAfterHospitalCheckOut(Transaction $transaction): array
     {
         $transaction->loadMissing(['hospital']);
-        if ($transaction->line_completed_sent_at) {
+        if ($transaction->line_hospital_checkout_sent_at) {
             return [
                 'fnsuccess' => 'true',
-                'message' => 'ส่ง LINE สำเร็จไปแล้ว',
+                'message' => 'ส่ง LINE เช็คเอาท์ รพ. ไปแล้ว',
                 'line_sent' => false,
             ];
         }
@@ -189,12 +189,12 @@ class LineCollectionNotificationService
         $result = $this->broadcastToHospital(
             $hospital,
             $transaction,
-            'completed_survey',
-            $this->buildCompletedMessage($transaction, $hospital),
+            'hospital_checkout',
+            $this->buildHospitalCheckOutMessage($transaction, $hospital),
         );
 
         if ($result['any_sent']) {
-            $transaction->line_completed_sent_at = now();
+            $transaction->line_hospital_checkout_sent_at = now();
             $transaction->save();
         }
 
@@ -202,6 +202,18 @@ class LineCollectionNotificationService
             'fnsuccess' => 'true',
             'message' => $result['message'],
             'line_sent' => $result['any_sent'],
+        ];
+    }
+
+    /**
+     * @deprecated ขั้นที่ 4 (ศูนย์กำจัด) ไม่ส่ง LINE ลูกค้า — ใช้ sendAfterHospitalCheckOut แทน
+     */
+    public function sendCompletedAfterCheckOut(Transaction $transaction): array
+    {
+        return [
+            'fnsuccess' => 'true',
+            'message' => 'ไม่ส่ง LINE ที่ศูนย์กำจัด (แจ้งลูกค้าเมื่อเช็คเอาท์ รพ. แล้ว)',
+            'line_sent' => false,
         ];
     }
 
@@ -338,14 +350,14 @@ class LineCollectionNotificationService
         return "ใกล้ถึง {$hospital->hospital_name} แล้ว (ประมาณ {$km} กม.) รหัสงาน {$ref}{$suffix}";
     }
 
-    private function buildCompletedMessage(Transaction $transaction, Hospital $hospital): string
+    private function buildHospitalCheckOutMessage(Transaction $transaction, Hospital $hospital): string
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
         $surveyUrl = $transaction->survey_token
             ? url('/survey/'.$transaction->survey_token)
             : $this->collectionSurvey->surveyUrl($transaction);
 
-        return "เก็บขนที่ {$hospital->hospital_name} เสร็จสิ้นแล้ว รหัสงาน {$ref}\nกรุณาประเมินบริการ: {$surveyUrl}";
+        return "เก็บขนที่ {$hospital->hospital_name} เสร็จสิ้นแล้ว (ออกจากหน้างาน) รหัสงาน {$ref}\nกรุณาประเมินบริการ: {$surveyUrl}";
     }
 
     /** @return array{fnsuccess: string, message: string, line_sent: bool} */

@@ -185,7 +185,7 @@ class TransactionUnifiedQueryService
         }
 
         if ($survey === 'survey_pending') {
-            $query->whereNotNull($alias.'.completed_at')
+            $query->whereNotNull($alias.'.hospital_checked_out_at')
                 ->whereNotExists(function ($sub) use ($alias) {
                     $sub->selectRaw('1')
                         ->from('tb_collection_satisfaction as cs')

@@ -840,7 +840,7 @@ class TransactionController extends Controller
         );
 
         $message = $result['fnsuccess'] === 'true'
-            ? 'บันทึกรับมอบที่ศูนย์กำจัดเรียบร้อย'.(($result['line_sent'] ?? false) ? ' (ส่ง LINE ประเมินแล้ว)' : '')
+            ? 'บันทึกรับมอบที่ศูนย์กำจัดเรียบร้อย'
             : ($result['message'] ?? 'บันทึกไม่สำเร็จ');
 
         return $this->redirectAfterTransactionCollectionAction(

@@ -58,25 +58,25 @@ class CollectionSatisfactionReportService
         [$start, $end] = $this->dateRange($request);
         $hospitalId = $request->filled('hospital_id') ? $request->integer('hospital_id') : null;
 
-        $completed = DB::table('tb_transaction as t')
+        $eligible = DB::table('tb_transaction as t')
             ->where('t.inactive', 0)
-            ->whereNotNull('t.completed_at')
+            ->whereNotNull('t.hospital_checked_out_at')
             ->whereBetween('t.doc_date', [$start, $end])
             ->when($hospitalId, fn ($q) => $q->where('t.hospital_id', $hospitalId));
 
-        $pending = (clone $completed)->whereNotExists(function ($sub) {
+        $pending = (clone $eligible)->whereNotExists(function ($sub) {
             $sub->selectRaw('1')
                 ->from('tb_collection_satisfaction as cs')
                 ->whereColumn('cs.transaction_id', 't.id');
         })->count();
 
-        $rated = (clone $completed)->whereExists(function ($sub) {
+        $rated = (clone $eligible)->whereExists(function ($sub) {
             $sub->selectRaw('1')
                 ->from('tb_collection_satisfaction as cs')
                 ->whereColumn('cs.transaction_id', 't.id');
         })->count();
 
-        $low = (clone $completed)->whereExists(function ($sub) {
+        $low = (clone $eligible)->whereExists(function ($sub) {
             $sub->selectRaw('1')
                 ->from('tb_collection_satisfaction as cs')
                 ->whereColumn('cs.transaction_id', 't.id')
@@ -118,7 +118,7 @@ class CollectionSatisfactionReportService
             ->leftJoin('tb_hospital as h', 'h.id', '=', 't.hospital_id')
             ->leftJoin('tb_user as u', 'u.id', '=', 't.driver_id')
             ->where('t.inactive', 0)
-            ->whereNotNull('t.completed_at')
+            ->whereNotNull('t.hospital_checked_out_at')
             ->whereBetween('t.doc_date', [$start, $end])
             ->whereNotExists(function ($sub) {
                 $sub->selectRaw('1')
@@ -129,11 +129,12 @@ class CollectionSatisfactionReportService
                 't.id as transaction_id',
                 't.ref_no',
                 't.doc_date',
+                't.hospital_checked_out_at',
                 't.completed_at',
                 'h.hospital_name',
                 DB::raw('COALESCE(u.full_name, u.uname) as driver_name'),
             ])
-            ->orderByDesc('t.completed_at');
+            ->orderByDesc('t.hospital_checked_out_at');
 
         if ($request->filled('hospital_id')) {
             $query->where('t.hospital_id', $request->integer('hospital_id'));

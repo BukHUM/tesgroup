@@ -121,14 +121,17 @@ class TransactionCollectionStatusService
         if (! $transaction->track_expires_at || $transaction->track_expires_at->isFuture()) {
             $transaction->track_expires_at = $now;
         }
+        $this->collectionSurvey->prepareSurveyToken($transaction);
         $transaction->save();
+
+        $lineResult = $this->lineNotifications->sendAfterHospitalCheckOut($transaction->fresh());
 
         $this->notifyHospitalCheckOut($transaction);
 
         return [
             'fnsuccess' => 'true',
             'message' => 'บันทึกเช็คเอาท์จากโรงพยาบาลแล้ว — สถานะถัดไป: กำลังส่งไปยังศูนย์กำจัด',
-            'line_sent' => false,
+            'line_sent' => $lineResult['line_sent'] ?? false,
             'data' => [
                 'transaction_id' => $transaction->id,
                 'time_out' => $transaction->time_out,
@@ -172,17 +175,14 @@ class TransactionCollectionStatusService
         if ($updateBy) {
             $transaction->update_by = $updateBy;
         }
-        $this->collectionSurvey->prepareSurveyToken($transaction);
         $transaction->save();
-
-        $lineResult = $this->lineNotifications->sendCompletedAfterCheckOut($transaction);
 
         $this->notifyWebCompleted($transaction);
 
         return [
             'fnsuccess' => 'true',
-            'message' => $lineResult['message'],
-            'line_sent' => $lineResult['line_sent'],
+            'message' => 'บันทึกรับมอบที่ศูนย์กำจัดแล้ว',
+            'line_sent' => false,
             'data' => [
                 'transaction_id' => $transaction->id,
                 'completed_at' => $now->toIso8601String(),

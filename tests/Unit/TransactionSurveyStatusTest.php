@@ -10,7 +10,7 @@ class TransactionSurveyStatusTest extends TestCase
 {
     public function test_resolve_pending_when_completed_without_rating(): void
     {
-        $row = (object) ['inactive' => 0, 'completed_at' => now()];
+        $row = (object) ['inactive' => 0, 'hospital_checked_out_at' => now()->toDateTimeString()];
 
         $status = TransactionSurveyStatus::resolve($row, null);
 
@@ -30,9 +30,9 @@ class TransactionSurveyStatusTest extends TestCase
         $this->assertStringContainsString('emerald', $status['badge_class']);
     }
 
-    public function test_resolve_na_when_not_completed(): void
+    public function test_resolve_na_when_not_checked_out_from_hospital(): void
     {
-        $row = (object) ['inactive' => 0, 'completed_at' => null];
+        $row = (object) ['inactive' => 0, 'hospital_checked_out_at' => null, 'completed_at' => null];
 
         $status = TransactionSurveyStatus::resolve($row, null);
 
