@@ -11,6 +11,7 @@ use App\Services\FeedbackNotificationService;
 use App\Services\FeedbackTicketActivityService;
 use App\Services\FeedbackTicketMergeService;
 use App\Services\FeedbackTicketStaffService;
+use App\Services\FeedbackTicketSubmissionGuard;
 use App\Support\FeedbackHtml;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +34,7 @@ class FeedbackController extends Controller
         protected FeedbackNotificationService $notificationService,
         protected FeedbackTicketStaffService $staffService,
         protected FeedbackTicketMergeService $mergeService,
+        protected FeedbackTicketSubmissionGuard $submissionGuard,
     ) {}
 
     public function create()
@@ -68,28 +70,57 @@ class FeedbackController extends Controller
             ]);
         }
 
-        $ticket = null;
         $actor = $request->user();
+        $lock = $this->submissionGuard->acquireStoreLock(
+            (int) $actor->id,
+            $validated['type'],
+            $validated['subject'],
+            $body
+        );
 
-        DB::transaction(function () use ($request, $validated, $body, $actor, &$ticket) {
-            $ticket = FeedbackTicket::create([
-                'user_id' => $actor->id,
-                'type' => $validated['type'],
-                'subject' => $validated['subject'],
-                'body' => $body,
-                'status' => FeedbackTicket::STATUS_PENDING,
-                'priority' => $validated['priority'] ?? 'normal',
-            ]);
+        $lock->block($this->submissionGuard->lockSeconds());
 
-            $createdActivity = $this->activityService->logCreated($ticket);
-            $this->persistUploadedFiles($ticket, $request->file('attachments', []), $actor, $createdActivity);
-        });
+        try {
+            $existing = $this->submissionGuard->findRecentDuplicate(
+                (int) $actor->id,
+                $validated['type'],
+                $validated['subject'],
+                $body
+            );
 
-        $this->notificationService->ticketCreated($ticket, $actor);
+            if ($existing) {
+                return redirect()
+                    ->route('feedback.show', $existing)
+                    ->with(
+                        'info',
+                        'พบคำขอเดียวกันที่เพิ่งส่งไปแล้ว (#'.$existing->id.') — ไม่ได้สร้างเคสซ้ำ'
+                    );
+            }
 
-        return redirect()
-            ->route('feedback.show', $ticket)
-            ->with('success', 'ส่งคำขอเรียบร้อยแล้ว คุณสามารถติดตามสถานะได้จากเมนู “คำขอของฉัน”');
+            $ticket = null;
+
+            DB::transaction(function () use ($request, $validated, $body, $actor, &$ticket) {
+                $ticket = FeedbackTicket::create([
+                    'user_id' => $actor->id,
+                    'type' => $validated['type'],
+                    'subject' => $validated['subject'],
+                    'body' => $body,
+                    'status' => FeedbackTicket::STATUS_PENDING,
+                    'priority' => $validated['priority'] ?? 'normal',
+                ]);
+
+                $createdActivity = $this->activityService->logCreated($ticket);
+                $this->persistUploadedFiles($ticket, $request->file('attachments', []), $actor, $createdActivity);
+            });
+
+            $this->notificationService->ticketCreated($ticket, $actor);
+
+            return redirect()
+                ->route('feedback.show', $ticket)
+                ->with('success', 'ส่งคำขอเรียบร้อยแล้ว คุณสามารถติดตามสถานะได้จากเมนู “คำขอของฉัน”');
+        } finally {
+            $lock->release();
+        }
     }
 
     public function mine(Request $request)

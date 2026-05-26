@@ -33,6 +33,14 @@ return [
         'reporter_label' => env('FEEDBACK_LOG_AUTO_REPORTER_LABEL', 'ระบบ (อัตโนมัติจาก log)'),
     ],
 
+    /*
+    | ป้องกันเคสซ้ำเมื่อผู้ใช้กดส่งซ้ำ / double-submit
+    */
+    'submission' => [
+        'dedupe_seconds' => max(30, (int) env('FEEDBACK_SUBMISSION_DEDUPE_SECONDS', 120)),
+        'lock_seconds' => max(5, (int) env('FEEDBACK_SUBMISSION_LOCK_SECONDS', 15)),
+    ],
+
     'attachments' => [
         'max_per_ticket' => 5,
         'max_image_bytes' => 5 * 1024 * 1024,

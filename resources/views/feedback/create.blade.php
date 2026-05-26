@@ -144,8 +144,8 @@
                    class="inline-flex justify-center px-5 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
                     ยกเลิก
                 </a>
-                <button type="submit"
-                        class="inline-flex justify-center items-center px-6 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700">
+                <button type="submit" id="feedback-create-submit"
+                        class="inline-flex justify-center items-center px-6 py-2.5 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 disabled:opacity-60 disabled:cursor-not-allowed">
                     <i class="fas fa-paper-plane mr-2"></i>ส่งคำขอ
                 </button>
             </div>
@@ -167,7 +167,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const textarea = document.getElementById('body');
     const editorEl = document.getElementById('body-editor');
     const form = document.getElementById('feedback-create-form');
+    const submitBtn = document.getElementById('feedback-create-submit');
     const wrapper = document.getElementById('feedback-body-editor');
+    let isSubmitting = false;
 
     const quill = new Quill(editorEl, {
         theme: 'snow',
@@ -317,13 +319,35 @@ document.addEventListener('DOMContentLoaded', function () {
     quill.root.addEventListener('paste', handleEditorPaste, true);
     editorEl.addEventListener('paste', handleEditorPaste, true);
 
-    form.addEventListener('submit', function () {
+    form.addEventListener('submit', function (e) {
         extractImagesFromEditor();
         syncInput();
         textarea.value = quill.root.innerHTML;
         if (!quill.getText().trim()) {
             wrapper.classList.add('ql-error');
+            return;
         }
+        if (isSubmitting) {
+            e.preventDefault();
+            return;
+        }
+        isSubmitting = true;
+        if (submitBtn) {
+            submitBtn.dataset.originalHtml = submitBtn.dataset.originalHtml || submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.setAttribute('aria-busy', 'true');
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>กำลังส่ง...';
+        }
+    });
+
+    window.addEventListener('pageshow', function () {
+        isSubmitting = false;
+        if (!submitBtn) return;
+        if (submitBtn.dataset.originalHtml) {
+            submitBtn.innerHTML = submitBtn.dataset.originalHtml;
+        }
+        submitBtn.disabled = false;
+        submitBtn.removeAttribute('aria-busy');
     });
 
     quill.on('text-change', function () {
