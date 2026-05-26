@@ -204,7 +204,7 @@
                                 <div>
                                     <div class="text-sm font-medium text-gray-900">{{ $tank->tank_code }}</div>
                                     <div class="text-sm text-gray-500">{{ $tank->tank_name }}</div>
-                                    <div class="text-xs text-gray-400">{{ $tank->material }} · {{ $tank->color }}</div>
+                                    <div class="text-xs text-gray-400">{{ $tank->resolvedMaterial() }} · {{ $tank->resolvedColor() }}</div>
                                 </div>
                             </div>
                         </td>

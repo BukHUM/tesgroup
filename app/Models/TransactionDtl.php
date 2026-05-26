@@ -21,7 +21,6 @@ class TransactionDtl extends Model
         'tank_weight',
         'waste_weight',
         'tank_waste_weight',
-        'qrcode',
         'is_scan',
         'update_by',
         'delete_at',
@@ -50,5 +49,26 @@ class TransactionDtl extends Model
     public function tank()
     {
         return $this->belongsTo(TankQrcode::class, 'qr_id');
+    }
+
+    /** รหัสถังสำหรับแสดงผล — จาก join ถัง */
+    public function displayQrcode(): ?string
+    {
+        if ($this->relationLoaded('tank') && $this->tank) {
+            $code = trim((string) ($this->tank->qrcode ?: $this->tank->tank_code));
+
+            return $code !== '' ? $code : null;
+        }
+
+        if ((int) ($this->qr_id ?? 0) > 0) {
+            $tank = $this->tank()->first(['id', 'qrcode', 'tank_code']);
+            if ($tank) {
+                $code = trim((string) ($tank->qrcode ?: $tank->tank_code));
+
+                return $code !== '' ? $code : null;
+            }
+        }
+
+        return null;
     }
 }

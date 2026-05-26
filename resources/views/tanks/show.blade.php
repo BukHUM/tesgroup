@@ -17,7 +17,7 @@
         default => ['ใช้งาน', 'bg-green-100 text-green-800'],
     };
 
-    $colorSwatch = match ($tank->color) {
+    $colorSwatch = match ($tank->resolvedColor()) {
         'แดง', 'สีแดง' => 'bg-red-500',
         'เหลือง', 'สีเหลือง' => 'bg-yellow-400',
         'เขียว', 'สีเขียว' => 'bg-green-500',
@@ -103,11 +103,11 @@
                             @endcomponent
                             @component('partials.show-detail-field', ['label' => 'สีถัง'])
                                 <span class="inline-flex items-center gap-2">
-                                    <span class="inline-block h-4 w-4 rounded-full {{ $colorSwatch }} ring-1 ring-black/10" title="{{ $tank->color }}"></span>
-                                    {{ $tank->color ?: '—' }}
+                                    <span class="inline-block h-4 w-4 rounded-full {{ $colorSwatch }} ring-1 ring-black/10" title="{{ $tank->resolvedColor() }}"></span>
+                                    {{ $tank->resolvedColor() ?: '—' }}
                                 </span>
                             @endcomponent
-                            @component('partials.show-detail-field', ['label' => 'วัสดุ', 'value' => $tank->material])
+                            @component('partials.show-detail-field', ['label' => 'วัสดุ', 'value' => $tank->resolvedMaterial()])
                             @endcomponent
                         </dl>
                         <div class="mt-4 rounded-lg border border-dashed border-gray-200 bg-slate-50/70 p-3.5 sm:p-4">

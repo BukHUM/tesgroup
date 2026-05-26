@@ -19,6 +19,10 @@ use App\Services\TransactionPerformanceService;
 use App\Services\TransactionRecurrenceService;
 use App\Services\TransactionRecurrenceSeriesService;
 use App\Services\TransactionSeriesUpdateService;
+use App\Services\TransactionPersonnelService;
+use App\Support\TransactionPersonnelPayload;
+use App\Models\TransactionWorker;
+use App\Services\TransactionTankService;
 use App\Services\TransactionUnifiedQueryService;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\TransactionEditEligibility;
@@ -65,7 +69,7 @@ class TransactionController extends Controller
 
         $indexStats = $unified->indexStats($request, $startDate, $endDate);
 
-        $query = $unified->baseTableAlias('t')
+        $query = $unified->indexTableAlias($request, $startDate, $endDate, 't')
             ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
             ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
             ->selectRaw('t.*, h.hospital_name, f.full_name as factory_name');
@@ -78,16 +82,16 @@ class TransactionController extends Controller
         $wasteTypesById = WasteType::whereIn('id', $wasteTypeIds)->get()->keyBy('id');
         $liveIdSet = Transaction::whereIn('id', $transactions->pluck('id'))->pluck('id')->flip();
 
-        $userIds = $transactions->flatMap(function ($row) {
-            return array_filter([
-                $row->driver_id,
-                $row->worker_id1,
-                $row->worker_id2,
-                $row->worker_id3,
-                $row->worker_id4,
-                $row->worker_id5,
-            ]);
-        })->unique()->values();
+        $workersByTx = TransactionWorker::query()
+            ->whereIn('transaction_id', $transactions->pluck('id'))
+            ->where('inactive', 0)
+            ->get()
+            ->groupBy('transaction_id');
+
+        $userIds = $transactions->pluck('driver_id')
+            ->merge($workersByTx->flatten()->pluck('user_id'))
+            ->unique()
+            ->filter();
         $usersById = User::whereIn('id', $userIds)->get(['id', 'full_name', 'uname'])->keyBy('id');
 
         foreach ($transactions as $row) {
@@ -96,13 +100,13 @@ class TransactionController extends Controller
             $row->wasteType = $wasteTypesById[$row->waste_type_id] ?? null;
             $row->driver = $row->driver_id ? ($usersById[$row->driver_id] ?? null) : null;
             $row->display_ref_no = TransactionRefNo::display($row->ref_no ?? null, $row->id);
-            $row->collection_workers = collect([
-                $row->worker_id1,
-                $row->worker_id2,
-                $row->worker_id3,
-                $row->worker_id4,
-                $row->worker_id5,
-            ])->filter()->map(fn ($id) => $usersById[$id] ?? null)->filter()->values();
+            $txWorkers = $workersByTx->get($row->id) ?? collect();
+            $row->collection_workers = $txWorkers
+                ->where('role', TransactionWorker::ROLE_WORKER)
+                ->sortBy('seq')
+                ->map(fn (TransactionWorker $w) => $usersById[$w->user_id] ?? null)
+                ->filter()
+                ->values();
             $row->is_archived = ! $liveIdSet->has($row->id);
         }
 
@@ -295,7 +299,6 @@ class TransactionController extends Controller
                                 'tank_weight' => $detail['tank_weight'] ?? 0,
                                 'waste_weight' => $detail['waste_weight'] ?? 0,
                                 'tank_waste_weight' => ($detail['tank_weight'] ?? 0) + ($detail['waste_weight'] ?? 0),
-                                'qrcode' => $detail['qrcode'] ?? null,
                                 'is_scan' => $detail['is_scan'] ?? 'N',
                                 'update_by' => auth()->id(),
                             ]);
@@ -320,6 +323,15 @@ class TransactionController extends Controller
                 );
             }
         });
+
+        $tankService = app(TransactionTankService::class);
+        $personnelService = app(TransactionPersonnelService::class);
+        $personnelPayload = TransactionPersonnelPayload::fromRequest($request);
+        $wasteTypeId = (int) $request->waste_type_id;
+        foreach ($created as $tx) {
+            $tankService->afterSave($tx, null, $wasteTypeId);
+            $personnelService->afterSave($tx->fresh(), $personnelPayload);
+        }
 
         $transaction = $created[0];
         $factory = Factory::find($transaction->factory_id);
@@ -363,14 +375,8 @@ class TransactionController extends Controller
             'route_parent_zone_id' => $request->route_parent_zone_id,
             'factory_id' => $request->factory_id,
             'driver_id' => $request->driver_id,
-            'worker_id1' => $request->worker_id1,
-            'worker_id2' => $request->worker_id2,
-            'worker_id3' => $request->worker_id3,
-            'worker_id4' => $request->worker_id4,
-            'worker_id5' => $request->worker_id5,
             'car_id' => $request->car_id ?? 0,
             'waste_type_id' => $request->waste_type_id,
-            'tank_ids' => $request->tank_ids,
             'note' => $request->note,
             'created_by' => auth()->id(),
             'time_in' => $request->time_in,
@@ -389,22 +395,9 @@ class TransactionController extends Controller
      */
     private function transactionUpdatePayloadFromRequest(Request $request): array
     {
-        return [
+        return array_merge($this->transactionPayloadFromRequest($request), [
             'doc_date' => $request->doc_date,
             'ref_no' => $request->ref_no,
-            'hospital_id' => $request->hospital_id,
-            'route_parent_zone_id' => $request->route_parent_zone_id,
-            'factory_id' => $request->factory_id,
-            'driver_id' => $request->driver_id,
-            'worker_id1' => $request->worker_id1,
-            'worker_id2' => $request->worker_id2,
-            'worker_id3' => $request->worker_id3,
-            'worker_id4' => $request->worker_id4,
-            'worker_id5' => $request->worker_id5,
-            'car_id' => $request->car_id ?? 0,
-            'waste_type_id' => $request->waste_type_id,
-            'tank_ids' => $request->tank_ids,
-            'note' => $request->note,
             'time_in' => $request->time_in,
             'time_out' => $request->time_out,
             'tankcar' => $request->tankcar,
@@ -413,7 +406,7 @@ class TransactionController extends Controller
             'plan_group' => $request->plan_group,
             'contract_id' => $request->contract_id,
             'tn_contract_id' => $request->tn_contract_id,
-        ];
+        ]);
     }
 
     /**
@@ -602,7 +595,18 @@ class TransactionController extends Controller
 
         $scope = (string) $request->input('edit_scope', 'single');
         $payload = $this->transactionUpdatePayloadFromRequest($request);
-        $result = $seriesUpdate->apply($transaction, $scope, $payload, (int) auth()->id());
+        $result = $seriesUpdate->apply(
+            $transaction,
+            $scope,
+            array_merge($payload, TransactionPersonnelPayload::fromRequest($request)),
+            (int) auth()->id(),
+        );
+
+        app(TransactionTankService::class)->afterSave(
+            $transaction->fresh(),
+            null,
+            (int) $request->waste_type_id,
+        );
 
         if ($result['updated_count'] === 0) {
             throw ValidationException::withMessages([
@@ -886,33 +890,21 @@ class TransactionController extends Controller
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
         $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
 
-        $transaction->update([
-            'doc_date' => $request->doc_date,
-            'ref_no' => $request->ref_no,
-            'hospital_id' => $request->hospital_id,
-            'route_parent_zone_id' => $request->route_parent_zone_id,
-            'factory_id' => $request->factory_id,
-            'driver_id' => $request->driver_id,
-            'worker_id1' => $request->worker_id1,
-            'worker_id2' => $request->worker_id2,
-            'worker_id3' => $request->worker_id3,
-            'worker_id4' => $request->worker_id4,
-            'worker_id5' => $request->worker_id5,
-            'car_id' => $request->car_id ?? 0,
-            'waste_type_id' => $request->waste_type_id,
-            'tank_ids' => $request->tank_ids,
-            'note' => $request->note,
-            'time_in' => $request->time_in,
-            'time_out' => $request->time_out,
-            'tankcar' => $request->tankcar,
-            'qty' => $request->qty ?? 0,
-            'plan_id' => $request->plan_id,
-            'plan_group' => $request->plan_group,
-            'contract_id' => $request->contract_id,
-            'tn_contract_id' => $request->tn_contract_id,
-            'edit_by' => auth()->id(),
-            'update_by' => auth()->id(),
-        ]);
+        $transaction->update(array_merge(
+            $this->transactionUpdatePayloadFromRequest($request),
+            [
+                'edit_by' => auth()->id(),
+                'update_by' => auth()->id(),
+            ],
+        ));
+
+        $fresh = $transaction->fresh();
+        app(TransactionTankService::class)->afterSave(
+            $fresh,
+            null,
+            (int) $request->waste_type_id,
+        );
+        app(TransactionPersonnelService::class)->afterSave($fresh, TransactionPersonnelPayload::fromRequest($request));
 
         return $this->redirectAfterFormSave(
             $request,
@@ -932,7 +924,6 @@ class TransactionController extends Controller
             'qr_id' => 'required|integer',
             'tank_weight' => 'required|numeric|min:0',
             'waste_weight' => 'required|numeric|min:0',
-            'qrcode' => 'nullable|string|max:50',
         ]);
 
         $detail = TransactionDtl::create([
@@ -943,7 +934,6 @@ class TransactionController extends Controller
             'tank_weight' => $request->tank_weight,
             'waste_weight' => $request->waste_weight,
             'tank_waste_weight' => $request->tank_weight + $request->waste_weight,
-            'qrcode' => $request->qrcode,
             'is_scan' => 'N',
             'update_by' => auth()->id(),
         ]);
@@ -965,7 +955,6 @@ class TransactionController extends Controller
             'qr_id' => 'required|integer',
             'tank_weight' => 'required|numeric|min:0',
             'waste_weight' => 'required|numeric|min:0',
-            'qrcode' => 'nullable|string|max:50',
             'is_scan' => 'nullable|in:Y,N',
         ]);
 
@@ -975,7 +964,6 @@ class TransactionController extends Controller
             'tank_weight' => $request->tank_weight,
             'waste_weight' => $request->waste_weight,
             'tank_waste_weight' => $request->tank_weight + $request->waste_weight,
-            'qrcode' => $request->qrcode,
             'is_scan' => $request->is_scan ?? 'N',
             'update_by' => auth()->id(),
         ]);

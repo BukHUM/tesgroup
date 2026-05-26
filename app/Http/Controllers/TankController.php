@@ -9,6 +9,7 @@ use App\Models\ParentZone;
 use App\Models\TankOption;
 use App\Models\TankQrcode;
 use App\Services\TankCodeGenerator;
+use App\Services\TankOptionSyncService;
 use App\Services\TankQrPdfExporter;
 use App\Support\SearchHighlight;
 use App\Support\TankQr;
@@ -276,7 +277,7 @@ class TankController extends Controller
         $subtitleParts = array_filter([
             $routeLabel,
             $hospital?->hospital_name,
-            $tank->material && $tank->color ? $tank->material.' · '.$tank->color : ($tank->material ?: $tank->color),
+            ($m = $tank->resolvedMaterial()) && ($c = $tank->resolvedColor()) ? $m.' · '.$c : ($m ?: $c),
             $tank->location_note,
         ]);
 
@@ -375,14 +376,17 @@ class TankController extends Controller
 
         $photoPath = $this->storeNewEquipmentPhoto($request, 'tank-photos');
 
-        TankQrcode::create([
+        $optionIds = app(TankOptionSyncService::class)->optionIdsFromNames(
+            $validated['material'] ?? null,
+            $validated['color'] ?? null,
+        );
+
+        $tank = TankQrcode::create(array_merge([
             'tank_code' => $tankCode,
             'tank_name' => filled($validated['tank_name'] ?? null) ? $validated['tank_name'] : '',
             'qrcode' => TankQr::fromTankCode($tankCode),
             'capacity' => $validated['capacity'],
             'tank_weight' => $validated['tank_weight'],
-            'material' => filled($validated['material'] ?? null) ? $validated['material'] : null,
-            'color' => $validated['color'],
             'note' => $validated['note'] ?? null,
             'location_note' => $validated['location_note'] ?? null,
             'latitude' => null,
@@ -391,7 +395,7 @@ class TankController extends Controller
             'hospital_id' => $validated['hospital_id'] ?? null,
             'inactive' => $request->input('inactive', 0),
             'update_by' => auth()->id() ?? 1,
-        ]);
+        ], $optionIds));
 
         return redirect()
             ->to($this->relativeRoute('tanks.index'))
@@ -439,20 +443,23 @@ class TankController extends Controller
 
         $photoPath = $this->resolveEquipmentPhotoPath($request, $tank->photo_path, 'tank-photos');
 
-        $tank->update([
+        $optionIds = app(TankOptionSyncService::class)->optionIdsFromNames(
+            $validated['material'] ?? null,
+            $validated['color'] ?? null,
+        );
+
+        $tank->update(array_merge([
             'tank_name' => filled($validated['tank_name'] ?? null) ? $validated['tank_name'] : '',
             'qrcode' => TankQr::fromTankCode($tank->tank_code),
             'capacity' => $validated['capacity'],
             'tank_weight' => $validated['tank_weight'],
-            'material' => filled($validated['material'] ?? null) ? $validated['material'] : null,
-            'color' => $validated['color'],
             'note' => $validated['note'] ?? null,
             'location_note' => $validated['location_note'] ?? null,
             'photo_path' => $photoPath,
             'hospital_id' => $validated['hospital_id'] ?? null,
             'inactive' => $request->input('inactive', 0),
             'update_by' => auth()->id() ?? 1,
-        ]);
+        ], $optionIds));
 
         return redirect()
             ->to($this->relativeRoute('tanks.edit', $tank))

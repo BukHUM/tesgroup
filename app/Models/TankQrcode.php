@@ -15,8 +15,8 @@ class TankQrcode extends Model
         'qrcode',
         'capacity',
         'tank_weight',
-        'material',
-        'color',
+        'material_option_id',
+        'color_option_id',
         'note',
         'location_note',
         'latitude',
@@ -45,7 +45,19 @@ class TankQrcode extends Model
         'seq' => 'integer',
         'hospital_id' => 'integer',
         'status' => 'integer',
+        'material_option_id' => 'integer',
+        'color_option_id' => 'integer',
     ];
+
+    public function materialOption(): BelongsTo
+    {
+        return $this->belongsTo(TankOption::class, 'material_option_id');
+    }
+
+    public function colorOption(): BelongsTo
+    {
+        return $this->belongsTo(TankOption::class, 'color_option_id');
+    }
 
     public function hospital(): BelongsTo
     {
@@ -55,5 +67,15 @@ class TankQrcode extends Model
     public function updater(): BelongsTo
     {
         return $this->belongsTo(User::class, 'update_by');
+    }
+
+    public function resolvedMaterial(): ?string
+    {
+        return app(\App\Services\TankOptionSyncService::class)->resolveMaterial($this);
+    }
+
+    public function resolvedColor(): ?string
+    {
+        return app(\App\Services\TankOptionSyncService::class)->resolveColor($this);
     }
 }

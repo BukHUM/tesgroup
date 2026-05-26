@@ -159,7 +159,7 @@
         </div>
         
     <!-- Plan and Contract Information -->
-    @if($transaction->plan_id || $transaction->contract_id || $transaction->tn_contract_id || $transaction->plan_group || $transaction->tank_ids)
+    @if($transaction->plan_id || $transaction->contract_id || $transaction->tn_contract_id || $transaction->plan_group || $transaction->hasTankInfo())
         <x-transaction-show-section title="ข้อมูลเพิ่มเติม" icon="fa-folder-open" tone="indigo">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 @if($transaction->plan_id || $transaction->plan_group)
@@ -204,10 +204,13 @@
                         </dl>
                     </div>
                 @endif
-                @if($transaction->tank_ids)
+                @if($transaction->hasTankInfo())
                     <div class="md:col-span-2">
                         <x-transaction-show-field label="รหัสถัง" icon="fa-qrcode">
-                            <p class="rounded-lg border border-violet-100 bg-violet-50/50 px-4 py-3 text-sm font-mono break-all">{{ $transaction->tank_ids }}</p>
+                            <p class="rounded-lg border border-violet-100 bg-violet-50/50 px-4 py-3 text-sm font-mono break-all">{{ $transaction->display_tank_ids }}</p>
+                            @if($transaction->details->where('inactive', 0)->whereNull('delete_at')->isNotEmpty())
+                                <p class="mt-1 text-xs text-gray-500">จากรายละเอียดการขนส่ง {{ $transaction->details->where('inactive', 0)->whereNull('delete_at')->count() }} ถัง</p>
+                            @endif
                         </x-transaction-show-field>
                     </div>
                 @endif

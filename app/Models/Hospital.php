@@ -19,15 +19,9 @@ class Hospital extends Model
         'time_out',
         'latitude',
         'longitude',
-        'email011',
-        'email012',
-        'email02',
-        'email03',
-        'email04',
-        'email05',
         'zone_id',
         'hospital_code',
-        'hospital_type',
+        'hospital_type_id',
         'payment_type1',
         'payment_type2',
         'payment_type3',
@@ -60,9 +54,25 @@ class Hospital extends Model
         'contract_id' => 'integer',
         'created_by' => 'integer',
         'updated_by' => 'integer',
+        'hospital_type_id' => 'integer',
     ];
 
     // Relationships
+    public function hospitalType()
+    {
+        return $this->belongsTo(HospitalType::class, 'hospital_type_id');
+    }
+
+    public function emails()
+    {
+        return $this->hasMany(HospitalEmail::class, 'hospital_id');
+    }
+
+    public function activeEmails()
+    {
+        return $this->emails()->where('inactive', 0);
+    }
+
     public function parentZone()
     {
         return $this->belongsTo(ParentZone::class, 'parent_zone_id');
@@ -70,7 +80,13 @@ class Hospital extends Model
 
     public function contracts()
     {
-        return $this->hasMany(HospitalContract::class, 'hos_id');
+        return $this->hasMany(HospitalContract::class, 'hospital_id');
+    }
+
+    /** วันสิ้นสุดสัญญาที่ใช้ใน UI / recurrence (inline บน รพ. เป็นหลัก) */
+    public function effectiveContractEndDate(): ?\Carbon\CarbonInterface
+    {
+        return $this->contract_end_date;
     }
 
     public function transactions()
@@ -258,5 +274,32 @@ class Hospital extends Model
     public function getNameAttribute()
     {
         return $this->hospital_name;
+    }
+
+    /** ประเภท รพ. — FK ก่อน แล้ว fallback คอลัมน์ string */
+    public function resolvedHospitalType(): ?string
+    {
+        return app(\App\Services\HospitalTypeSyncService::class)->resolveTypeName($this);
+    }
+
+    /** อีเมลหลัก — จาก tb_hospital_email */
+    public function resolvedPrimaryEmail(): ?string
+    {
+        return app(\App\Services\HospitalEmailSyncService::class)->resolvePrimaryEmail($this);
+    }
+
+    /** ค่าเดิมของฟอร์ม/API (email011 … email05) จาก junction */
+    public function legacyEmail(string $legacyColumn): ?string
+    {
+        return app(\App\Services\HospitalEmailSyncService::class)->resolveLegacyColumn($this, $legacyColumn);
+    }
+
+    public function getAttribute($key)
+    {
+        if (in_array($key, \App\Support\HospitalEmailPayload::LEGACY_COLUMNS, true)) {
+            return $this->legacyEmail($key);
+        }
+
+        return parent::getAttribute($key);
     }
 }

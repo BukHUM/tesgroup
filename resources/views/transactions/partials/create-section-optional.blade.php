@@ -32,12 +32,6 @@
         @error('tn_contract_id')<p class="{{ $fe }}">{{ $message }}</p>@enderror
     </x-transaction-form-field>
 
-    <x-transaction-form-field label="รหัสถัง" icon="fa-box" for="tank_ids">
-        <input type="text" id="tank_ids" name="tank_ids" value="{{ $txv('tank_ids') }}"
-               class="{{ $fc }} @error('tank_ids') border-red-500 @enderror">
-        @error('tank_ids')<p class="{{ $fe }}">{{ $message }}</p>@enderror
-    </x-transaction-form-field>
-
     <x-transaction-form-field label="หมายเหตุ" icon="fa-sticky-note" for="note" :colSpan="true">
         <textarea id="note" name="note" rows="3"
                   class="{{ $fc }} @error('note') border-red-500 @enderror"

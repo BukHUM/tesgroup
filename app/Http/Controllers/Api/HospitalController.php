@@ -3,11 +3,20 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use App\Models\Hospital;
 use App\Models\HospitalContract;
-use App\Models\TransactionContract;
+use App\Models\HospitalType;
+use App\Services\HospitalContractPersonnelService;
+use App\Services\HospitalContractTankService;
+use App\Services\HospitalEmailSyncService;
+use App\Services\HospitalTypeSyncService;
+use App\Support\HospitalContractSql;
+use App\Support\HospitalEmailPayload;
+use App\Support\HospitalEmailSql;
+use App\Support\TransactionPersonnelPayload;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class HospitalController extends Controller
 {
@@ -19,10 +28,18 @@ class HospitalController extends Controller
         $data = [];
         $msg = '';
         $success = 'true';
-        
+
         try {
+            $email011 = HospitalEmailSql::legacyEmailSelect('a', 'email011');
+            $email012 = HospitalEmailSql::legacyEmailSelect('a', 'email012');
+            $email02 = HospitalEmailSql::legacyEmailSelect('a', 'email02');
+            $email03 = HospitalEmailSql::legacyEmailSelect('a', 'email03');
+            $email04 = HospitalEmailSql::legacyEmailSelect('a', 'email04');
+            $email05 = HospitalEmailSql::legacyEmailSelect('a', 'email05');
+            $hospitalType = HospitalEmailSql::hospitalTypeSelect('a');
+
             $data = DB::select("
-                select		
+                select
                 a.id
                ,a.inactive
                ,a.hospital_name
@@ -31,15 +48,15 @@ class HospitalController extends Controller
                ,a.time_out
                ,a.latitude
                ,a.longitude
-               ,a.email011
-               ,a.email012
-               ,a.email02
-               ,a.email03
-               ,a.email04
-               ,a.email05
+               ,{$email011} as email011
+               ,{$email012} as email012
+               ,{$email02} as email02
+               ,{$email03} as email03
+               ,{$email04} as email04
+               ,{$email05} as email05
                ,a.zone_id
                ,a.hospital_code
-               ,a.hospital_type
+               ,{$hospitalType} as hospital_type
                ,a.payment_type1
                ,a.payment_type2
                ,a.payment_type3
@@ -49,7 +66,7 @@ class HospitalController extends Controller
                ,update_by
                 from		tb_hospital a
                 left join	tb_parent_zone b on a.parent_zone_id = b.id and b.inactive = 0
-                where		a.inactive = 0            
+                where		a.inactive = 0
             ");
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
@@ -73,17 +90,12 @@ class HospitalController extends Controller
         $success = 'true';
 
         try {
-            if (\Illuminate\Support\Facades\Schema::hasTable('tb_hospital_type')) {
-                $data = \App\Models\HospitalType::active()
+            if (Schema::hasTable('tb_hospital_type')) {
+                $data = HospitalType::active()
                     ->orderBy('type_name')
                     ->get(['type_name as hospital_type']);
             } else {
-                $data = Hospital::select('hospital_type')
-                    ->where('inactive', '=', 0)
-                    ->where('hospital_type', '<>', '')
-                    ->orderBy('hospital_type', 'asc')
-                    ->groupBy('hospital_type')
-                    ->get();
+                $data = collect();
             }
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
@@ -102,54 +114,181 @@ class HospitalController extends Controller
      */
     public function getHospitalContract(Request $request)
     {
-        $user = $request->user();
-        $created_by = $user->id;
-
-        $hos_id = $request->hos_id;
+        $hosId = (int) ($request->input('hos_id') ?: $request->input('hospital_id'));
         $data = [];
         $msg = '';
         $success = 'true';
 
         try {
+            $c = 'c';
+            $driver = HospitalContractSql::driverIdSelect($c);
+            $w1 = HospitalContractSql::workerIdSelect($c, 1);
+            $w2 = HospitalContractSql::workerIdSelect($c, 2);
+            $w3 = HospitalContractSql::workerIdSelect($c, 3);
+            $w4 = HospitalContractSql::workerIdSelect($c, 4);
+            $w5 = HospitalContractSql::workerIdSelect($c, 5);
+            $tanks = HospitalContractSql::tankIdsSelect($c);
+
             $data = DB::select("
                 select
-                        id,
-                        contract_no,
-                        hos_id,
-                        weight,
-                        start_weight,
-                        note,
-                        format(start_date,'yyyy-MM-dd') as start_date,
-                        format(end_date,'yyyy-MM-dd') as end_date,
-                        limit_month_kg,
-                        alert_weight,
-                        alert_day,
-                        format(alert_at,'yyyy-MM-dd') as alert_at,
-                        inactive,
-                        gen_from_date,
-                        gen_to_date,
-                        driver_id,
-                        worker_id1,
-                        worker_id2,
-                        worker_id3,
-                        worker_id4,
-                        worker_id5,
-                        car_id,
-                        waste_type_id,
-                        factory_id,
-                        time_in,
-                        time_out,
-                        arr_chk,
-                        completed,
-                        warning,
-                        tank_ids,
-                        qty,
-                        tankcar
-                from    tb_hospital_contract 
-                where   inactive = 0 and hos_id = ? 
-                order by id desc
-            ", [$hos_id]);
+                        {$c}.id,
+                        {$c}.contract_no,
+                        {$c}.hospital_id as hos_id,
+                        {$c}.weight,
+                        {$c}.start_weight,
+                        {$c}.note,
+                        format({$c}.start_date,'yyyy-MM-dd') as start_date,
+                        format({$c}.end_date,'yyyy-MM-dd') as end_date,
+                        {$c}.limit_month_kg,
+                        {$c}.alert_weight,
+                        {$c}.alert_day,
+                        format({$c}.alert_at,'yyyy-MM-dd') as alert_at,
+                        {$c}.inactive,
+                        {$c}.gen_from_date,
+                        {$c}.gen_to_date,
+                        {$driver} as driver_id,
+                        {$w1} as worker_id1,
+                        {$w2} as worker_id2,
+                        {$w3} as worker_id3,
+                        {$w4} as worker_id4,
+                        {$w5} as worker_id5,
+                        {$c}.car_id,
+                        {$c}.waste_type_id,
+                        {$c}.factory_id,
+                        {$c}.time_in,
+                        {$c}.time_out,
+                        {$c}.arr_chk,
+                        {$c}.completed,
+                        {$c}.warning,
+                        {$tanks} as tank_ids,
+                        {$c}.qty,
+                        {$c}.tankcar
+                from    tb_hospital_contract {$c}
+                where   {$c}.inactive = 0 and {$c}.hospital_id = ?
+                order by {$c}.id desc
+            ", [$hosId]);
+        } catch (\Throwable $e) {
+            $msg = $e->getMessage();
+            $success = 'false';
+        }
 
+        return response()->json([
+            'fnsuccess' => $success,
+            'data' => $data,
+            'message' => $msg,
+        ], 200);
+    }
+
+    /**
+     * Save hospital contract (Mobile).
+     */
+    public function saveDataContract(Request $request)
+    {
+        $user = $request->user();
+        $createdBy = $user->id;
+
+        $id = $request->id;
+        $hosId = (int) ($request->input('hos_id') ?: $request->input('hospital_id'));
+        $personnel = TransactionPersonnelPayload::fromRequest($request);
+        $tankIds = $request->input('tank_ids');
+
+        $success = '';
+        $msg = '';
+
+        DB::beginTransaction();
+        try {
+            $attrs = [
+                'inactive' => (int) ($request->inactive ?? 0),
+                'hospital_id' => $hosId,
+                'contract_no' => $request->contract_no,
+                'contract_name' => $request->contract_name ?? $request->contract_no,
+                'start_date' => $request->start_date,
+                'end_date' => $request->end_date,
+                'weight' => $request->weight,
+                'start_weight' => $request->start_weight,
+                'note' => $request->note,
+                'limit_month_kg' => $request->limit_month_kg,
+                'alert_weight' => $request->alert_weight,
+                'alert_day' => $request->alert_day,
+                'alert_at' => $request->alert_at,
+                'gen_from_date' => $request->gen_from_date,
+                'gen_to_date' => $request->gen_to_date,
+                'driver_id' => $personnel['driver_id'],
+                'car_id' => $request->car_id,
+                'waste_type_id' => $request->waste_type_id,
+                'factory_id' => $request->factory_id,
+                'time_in' => $request->time_in,
+                'time_out' => $request->time_out,
+                'arr_chk' => $request->arr_chk,
+                'completed' => $request->completed,
+                'warning' => $request->warning,
+                'qty' => $request->qty,
+                'tankcar' => $request->tankcar,
+            ];
+
+            if ($id === '' || $id === null) {
+                $attrs['created_by'] = $createdBy;
+                $contract = HospitalContract::create($attrs);
+                $id = $contract->id;
+            } else {
+                $contract = HospitalContract::findOrFail($id);
+                $attrs['updated_by'] = $createdBy;
+                $contract->update($attrs);
+            }
+
+            $fresh = HospitalContract::find($id);
+            if ($fresh) {
+                app(HospitalContractPersonnelService::class)->afterSave($fresh, $personnel);
+                app(HospitalContractTankService::class)->afterSave(
+                    $fresh,
+                    is_string($tankIds) ? $tankIds : null,
+                );
+            }
+
+            DB::commit();
+            $msg = 'update completed.';
+            $success = 'true';
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            $msg = 'error!!! '.$e;
+            $success = 'false';
+        }
+
+        return response()->json([
+            'fnsuccess' => $success,
+            'msg' => $msg,
+            'id' => $id,
+            'appver' => $this->getAppVersion(),
+        ], 200);
+    }
+
+    /**
+     * Transactions linked to a hospital contract.
+     */
+    public function getTransactionContract(Request $request)
+    {
+        $contractId = (int) $request->input('contract_id');
+        $hosId = (int) ($request->input('hos_id') ?: $request->input('hospital_id'));
+        $data = [];
+        $msg = '';
+        $success = 'true';
+
+        try {
+            $query = DB::table('tb_transaction')
+                ->where('inactive', 0);
+
+            if ($contractId > 0) {
+                $query->where('contract_id', $contractId);
+            }
+            if ($hosId > 0) {
+                $query->where('hospital_id', $hosId);
+            }
+
+            $data = $query
+                ->orderByDesc('doc_date')
+                ->orderByDesc('id')
+                ->limit(500)
+                ->get();
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
             $success = 'false';
@@ -172,14 +311,13 @@ class HospitalController extends Controller
         $success = 'true';
 
         try {
-            $sql = "
-                select			distinct zone_id
-                from			tb_hospital
-                where			inactive = 0
-                                and zone_id not in ('') and zone_id is not null
-                order by		zone_id            
-            ";
-            $data = DB::select($sql);
+            $data = DB::select("
+                select distinct zone_id
+                from tb_hospital
+                where inactive = 0
+                  and zone_id not in ('') and zone_id is not null
+                order by zone_id
+            ");
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
             $success = 'false';
@@ -213,7 +351,7 @@ class HospitalController extends Controller
                 ->where('payment_type3', '<>', '')
                 ->orderBy('payment_type3', 'asc')
                 ->groupBy('payment_type3');
-            
+
             $data = Hospital::select('payment_type1 as payment_type')
                 ->where('inactive', '=', 0)
                 ->where('payment_type1', '<>', '')
@@ -222,7 +360,6 @@ class HospitalController extends Controller
                 ->union($payment2)
                 ->union($payment3)
                 ->get();
-
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
             $success = 'false';
@@ -249,12 +386,6 @@ class HospitalController extends Controller
         $tel = $request->tel;
         $latitude = $request->latitude;
         $longitude = $request->longitude;
-        $email011 = $request->email011;
-        $email012 = $request->email012;
-        $email02 = $request->email02;
-        $email03 = $request->email03;
-        $email04 = $request->email04;
-        $email05 = $request->email05;
         $zone_id = $request->zone_id;
         $hospital_code = $request->hospital_code;
         $hospital_type = $request->hospital_type;
@@ -276,15 +407,8 @@ class HospitalController extends Controller
                     'tel' => $tel,
                     'latitude' => $latitude,
                     'longitude' => $longitude,
-                    'email011' => $email011,
-                    'email012' => $email012,
-                    'email02' => $email02,
-                    'email03' => $email03,
-                    'email04' => $email04,
-                    'email05' => $email05,
                     'zone_id' => $zone_id,
                     'hospital_code' => $hospital_code,
-                    'hospital_type' => $hospital_type,
                     'payment_type1' => $payment_type1,
                     'payment_type2' => $payment_type2,
                     'payment_type3' => $payment_type3,
@@ -299,15 +423,8 @@ class HospitalController extends Controller
                 $hospital->tel = $tel;
                 $hospital->latitude = $latitude;
                 $hospital->longitude = $longitude;
-                $hospital->email011 = $email011;
-                $hospital->email012 = $email012;
-                $hospital->email02 = $email02;
-                $hospital->email03 = $email03;
-                $hospital->email04 = $email04;
-                $hospital->email05 = $email05;
                 $hospital->zone_id = $zone_id;
                 $hospital->hospital_code = $hospital_code;
-                $hospital->hospital_type = $hospital_type;
                 $hospital->payment_type1 = $payment_type1;
                 $hospital->payment_type2 = $payment_type2;
                 $hospital->payment_type3 = $payment_type3;
@@ -317,12 +434,22 @@ class HospitalController extends Controller
                 $hospital->updated_at = $this->getUpdateAT();
                 $hospital->save();
             }
+
+            $hospitalModel = Hospital::find($id);
+            if ($hospitalModel) {
+                app(HospitalTypeSyncService::class)->afterSave($hospitalModel, $hospital_type);
+                app(HospitalEmailSyncService::class)->afterSave(
+                    $hospitalModel,
+                    HospitalEmailPayload::fromRequest($request),
+                );
+            }
+
             DB::commit();
             $msg = 'update completed.';
             $success = 'true';
         } catch (\Throwable $e) {
             DB::rollback();
-            $msg = 'error!!! ' . $e;
+            $msg = 'error!!! '.$e;
             $success = 'false';
         }
 
@@ -334,27 +461,23 @@ class HospitalController extends Controller
         ], 200);
     }
 
-    /**
-     * Get app version
-     */
     public function getAppVersion()
     {
-        $data = DB::select("select * from tb_appversion");
+        $data = DB::select('select * from tb_appversion');
         $appver = $data[0]->version_id;
+
         return $appver;
     }
 
-    /**
-     * Get update timestamp
-     */
     public function getUpdateAT()
     {
         $updated_at = '';
-        $tmp = DB::select("select getdate() as updated_at");
+        $tmp = DB::select('select getdate() as updated_at');
         foreach ($tmp as $d) {
             $updated_at = $d->updated_at;
             break;
         }
+
         return $updated_at;
     }
 }

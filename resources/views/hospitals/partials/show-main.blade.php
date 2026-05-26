@@ -32,11 +32,23 @@
         @endcomponent
         @component('hospitals.partials.show-detail-field', ['label' => 'เบอร์โทรศัพท์', 'value' => $hospital->tel])
         @endcomponent
-        @component('hospitals.partials.show-detail-field', ['label' => 'อีเมลหลัก', 'value' => $hospital->email011])
+        @component('hospitals.partials.show-detail-field', ['label' => 'อีเมลหลัก', 'value' => $hospital->resolvedPrimaryEmail()])
         @endcomponent
+        @php
+            $extraEmails = $hospital->relationLoaded('emails')
+                ? $hospital->emails->where('inactive', 0)->where('label', '!=', 'primary')
+                : $hospital->activeEmails()->where('label', '!=', 'primary')->get();
+        @endphp
+        @foreach($extraEmails as $row)
+            @component('hospitals.partials.show-detail-field', [
+                'label' => 'อีเมลเพิ่มเติม ('.$row->label.')',
+                'value' => $row->email,
+            ])
+            @endcomponent
+        @endforeach
         @component('hospitals.partials.show-detail-field', ['label' => 'รหัสโรงพยาบาล', 'value' => $hospital->hospital_code, 'mono' => true])
         @endcomponent
-        @component('hospitals.partials.show-detail-field', ['label' => 'ประเภทโรงพยาบาล', 'value' => $hospital->hospital_type, 'colSpan' => 'sm:col-span-2'])
+        @component('hospitals.partials.show-detail-field', ['label' => 'ประเภทโรงพยาบาล', 'value' => $hospital->resolvedHospitalType(), 'colSpan' => 'sm:col-span-2'])
         @endcomponent
     </dl>
 @endcomponent

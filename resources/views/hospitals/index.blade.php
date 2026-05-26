@@ -196,8 +196,8 @@
                             <div class="text-sm text-gray-500">{{ $hospital->hospital_code ?? 'ไม่ระบุรหัส' }}</div>
                         </td>
                         <td class="px-6 py-4">
-                            <div class="text-sm text-gray-900">{{ $hospital->hospital_type ?? 'ไม่ระบุ' }}</div>
-                            <div class="text-sm text-gray-500">{{ $hospital->email011 ?? 'ไม่ระบุ' }}</div>
+                            <div class="text-sm text-gray-900">{{ $hospital->resolvedHospitalType() ?? 'ไม่ระบุ' }}</div>
+                            <div class="text-sm text-gray-500">{{ $hospital->resolvedPrimaryEmail() ?? 'ไม่ระบุ' }}</div>
                             @include('hospitals.partials.index-row-badges', ['hospital' => $hospital])
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">

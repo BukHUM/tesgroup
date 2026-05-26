@@ -210,17 +210,25 @@ class TransactionRecurrenceSeriesService
 
         $template = $lastTx->only([
             'hospital_id', 'route_parent_zone_id', 'factory_id', 'driver_id',
-            'worker_id1', 'worker_id2', 'worker_id3', 'worker_id4', 'worker_id5',
-            'car_id', 'waste_type_id', 'tank_ids', 'note', 'tankcar', 'qty',
+            'car_id', 'waste_type_id', 'note', 'tankcar', 'qty',
             'plan_id', 'plan_group', 'contract_id', 'tn_contract_id',
         ]);
+
+        $personnel = app(TransactionPersonnelService::class);
+        $personnelPayload = [
+            'driver_id' => $personnel->resolveDriverId($lastTx),
+            'workers' => collect(range(1, 5))
+                ->mapWithKeys(fn (int $seq) => [$seq => $personnel->resolveWorkerId($lastTx, $seq)])
+                ->filter()
+                ->all(),
+        ];
 
         $nextIndex = (int) $lastTx->recurrence_index + 1;
         $createdIds = [];
         $userId = (int) auth()->id();
 
         DB::transaction(function () use (
-            $occurrences, $seriesId, $template, $anchorId, &$nextIndex, $userId, &$createdIds, $series, $siblings
+            $occurrences, $seriesId, $template, $anchorId, &$nextIndex, $userId, &$createdIds, $series, $siblings, $personnel, $personnelPayload
         ) {
             foreach ($occurrences as $occurrence) {
                 $transaction = Transaction::create(array_merge($template, [
@@ -233,6 +241,11 @@ class TransactionRecurrenceSeriesService
                     'ref_transaction_id' => $anchorId,
                     'created_by' => $userId,
                 ]));
+                $personnel->persistPersonnel(
+                    (int) $transaction->id,
+                    $personnelPayload['driver_id'],
+                    $personnelPayload['workers'],
+                );
                 $createdIds[] = (int) $transaction->id;
                 $nextIndex++;
             }

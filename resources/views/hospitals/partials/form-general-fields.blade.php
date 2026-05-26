@@ -11,7 +11,7 @@
             ชื่อโรงพยาบาล <span class="text-red-500">*</span>
         </label>
         <input type="text" id="hospital_name" name="hospital_name"
-               value="{{ old('hospital_name', $hospital->hospital_name ?? '') }}"
+               value="{{ old('hospital_name', $hospital?->hospital_name ?? '') }}"
                class="{{ $fc }} @error('hospital_name') border-red-500 @enderror"
                placeholder="กรอกชื่อโรงพยาบาล" required>
         @error('hospital_name')
@@ -23,7 +23,7 @@
         <label for="tel" class="{{ $fl }}">
             เบอร์โทรศัพท์ <span class="text-red-500">*</span>
         </label>
-        <input type="tel" id="tel" name="tel" value="{{ old('tel', $hospital->tel ?? '') }}"
+        <input type="tel" id="tel" name="tel" value="{{ old('tel', $hospital?->tel ?? '') }}"
                data-phone-format
                inputmode="numeric" autocomplete="tel" maxlength="12"
                class="{{ $fc }} @error('tel') border-red-500 @enderror" placeholder="02-123-4567" required>
@@ -36,7 +36,7 @@
         <label for="email011" class="{{ $fl }}">
             อีเมลหลัก <span class="text-red-500">*</span>
         </label>
-        <input type="email" id="email011" name="email011" value="{{ old('email011', $hospital->email011 ?? '') }}"
+        <input type="email" id="email011" name="email011" value="{{ old('email011', $hospital?->resolvedPrimaryEmail() ?? '') }}"
                class="{{ $fc }} @error('email011') border-red-500 @enderror" placeholder="info@hospital.com" required>
         @error('email011')
             <p class="{{ $fe }}">{{ $message }}</p>
@@ -45,7 +45,7 @@
 
     <div>
         <label for="hospital_code" class="{{ $fl }}">รหัสโรงพยาบาล</label>
-        <input type="text" id="hospital_code" name="hospital_code" value="{{ old('hospital_code', $hospital->hospital_code ?? '') }}"
+        <input type="text" id="hospital_code" name="hospital_code" value="{{ old('hospital_code', $hospital?->hospital_code ?? '') }}"
                class="{{ $fc }} @error('hospital_code') border-red-500 @enderror" placeholder="เช่น HOS001">
         @error('hospital_code')
             <p class="{{ $fe }}">{{ $message }}</p>
@@ -55,7 +55,7 @@
     <div class="sm:col-span-2">
         @include('hospitals.partials.hospital-type-field', [
             'hospitalTypes' => $hospitalTypes,
-            'selType' => old('hospital_type', $hospital->hospital_type ?? null),
+            'selType' => old('hospital_type', $hospital?->resolvedHospitalType() ?? null),
             'fc' => $fc,
             'fl' => $fl,
             'fe' => $fe,

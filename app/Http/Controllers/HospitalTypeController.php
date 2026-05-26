@@ -149,9 +149,7 @@ class HospitalTypeController extends Controller
                 'update_by' => auth()->id() ?? 0,
             ]);
 
-            if ($oldName !== $newName) {
-                Hospital::where('hospital_type', $oldName)->update(['hospital_type' => $newName]);
-            }
+            // hospital_type_id อ้าง tb_hospital_type.id — ไม่ต้องอัปเดต string บน รพ.
         });
 
         return $this->redirectAfterFormSave(

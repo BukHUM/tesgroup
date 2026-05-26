@@ -38,6 +38,20 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Unified query (live vs vw_transaction_all)
+    |--------------------------------------------------------------------------
+    |
+    | รายการธุรกรรมช่วงวันล่าสุด query จาก tb_transaction ตรงๆ ได้ (เร็วกว่า UNION archive)
+    | สถานะ overdue / ค้นหาข้ามปี ยังใช้ vw_transaction_all
+    |
+    */
+    'unified_query' => [
+        'prefer_live_table' => env('TRANSACTION_PREFER_LIVE_TABLE', true),
+        'live_only_within_days' => (int) env('TRANSACTION_LIVE_ONLY_WITHIN_DAYS', 120),
+    ],
+
     'performance' => [
         // Default pagination size
         'pagination_size' => env('TRANSACTION_PAGINATION_SIZE', 15),

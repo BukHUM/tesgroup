@@ -17,14 +17,8 @@ class Transaction extends Model
         'route_parent_zone_id',
         'factory_id',
         'driver_id',
-        'worker_id1',
-        'worker_id2',
-        'worker_id3',
-        'worker_id4',
-        'worker_id5',
         'car_id',
         'waste_type_id',
-        'tank_ids',
         'note',
         'ref_transaction_id',
         'recurrence_series_id',
@@ -67,11 +61,6 @@ class Transaction extends Model
         'route_parent_zone_id' => 'integer',
         'factory_id' => 'integer',
         'driver_id' => 'integer',
-        'worker_id1' => 'integer',
-        'worker_id2' => 'integer',
-        'worker_id3' => 'integer',
-        'worker_id4' => 'integer',
-        'worker_id5' => 'integer',
         'car_id' => 'integer',
         'waste_type_id' => 'integer',
         'ref_transaction_id' => 'integer',
@@ -103,6 +92,17 @@ class Transaction extends Model
     public function getDisplayRefNoAttribute(): string
     {
         return TransactionRefNo::display($this->ref_no, $this->id);
+    }
+
+    /** รหัสถังสำหรับแสดงผล — จากรายละเอียด (dtl) ก่อน tank_ids */
+    public function getDisplayTankIdsAttribute(): string
+    {
+        return app(\App\Services\TransactionTankService::class)->displayCsv($this);
+    }
+
+    public function hasTankInfo(): bool
+    {
+        return app(\App\Services\TransactionTankService::class)->hasTankInfo($this);
     }
 
     // Relationships
@@ -180,6 +180,21 @@ class Transaction extends Model
     public function details()
     {
         return $this->hasMany(TransactionDtl::class, 'transaction_id');
+    }
+
+    public function transactionWorkers()
+    {
+        return $this->hasMany(TransactionWorker::class, 'transaction_id');
+    }
+
+    public function resolvedDriverId(): ?int
+    {
+        return app(\App\Services\TransactionPersonnelService::class)->resolveDriverId($this);
+    }
+
+    public function resolvedWorkerId(int $seq): ?int
+    {
+        return app(\App\Services\TransactionPersonnelService::class)->resolveWorkerId($this, $seq);
     }
 
     public function signatures()

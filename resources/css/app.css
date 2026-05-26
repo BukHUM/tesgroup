@@ -74,7 +74,7 @@
     --brand-gray: #757575;
     --brand-gray-divider: #bdbdbd;
     --tes-header-h: 4rem;
-    --tes-footer-h: 3.75rem;
+    --tes-footer-h: 2.25rem;
     --tes-sidebar-w: 16rem;
     --tes-font-scale: 1;
     --tes-shadow-brand: 0 6px 20px rgb(66 165 245 / 0.14);
@@ -1524,11 +1524,12 @@ html.dark #sidebar .border-t {
 }
 
 html.dark .tes-app-footer {
-    background-color: var(--dm-surface, #1e1e1e) !important;
-    border-top-color: var(--brand-blue, #42a5f5) !important;
+    background: var(--dm-surface, #1e1e1e) !important;
+    border-top-color: var(--dm-border, #333) !important;
+    color: var(--dm-text-muted) !important;
 }
 
-html.dark .tes-app-footer__title {
+html.dark .tes-app-footer__mark {
     color: var(--dm-text) !important;
 }
 
@@ -1536,22 +1537,12 @@ html.dark .tes-app-footer__sub {
     color: var(--dm-text-muted) !important;
 }
 
-html.dark .tes-app-footer__line {
-    color: var(--dm-text-muted) !important;
-}
-
-html.dark .tes-app-footer__muted,
-html.dark .tes-app-footer__sep {
+html.dark .tes-app-footer__meta {
     color: var(--dm-text-subtle) !important;
 }
 
-html.dark .tes-app-footer__meta {
-    border-top-color: var(--dm-border) !important;
-}
-
-html.dark .tes-app-footer__icon {
-    background: rgb(66 165 245 / 0.15) !important;
-    color: #64b5f6 !important;
+html.dark .tes-app-footer__sep {
+    color: var(--dm-border, #444) !important;
 }
 
 

@@ -101,11 +101,18 @@
 - **Header:** `Authorization: Bearer {original_token}`
 - **Response:** `fnsuccess`, `user`, `allpos`, `qr`, `appver`
 
-### 4.3 Endpoint อื่น
+### 4.3 บันทึกธุรกรรม — พนักงาน (`POST .../transaction/save` หรือเทียบเท่า)
+
+- **รองรับสองรูปแบบ (backward compatible):**
+  - แบบเดิม: `worker_id1` … `worker_id5` + `driver_id`
+  - แบบใหม่: `workers` เป็น JSON string หรือ array เช่น `{"1":101,"2":102}` คู่กับ `driver_id`
+- เก็บใน `tb_transaction_worker` (ไม่มีคอลัมน์ `worker_id1–5` บนหัวรายการแล้ว)
+
+### 4.4 Endpoint อื่น
 
 เติมพารามิเตอร์ body และตัวอย่าง JSON ทีละแถวใน §2 เมื่อทีม backend ล็อกกับ `MobileTransactionController` / controller ที่เกี่ยวข้อง
 
-### 4.4 ลายเซ็น (`POST .../signature/save` และ `.../signature/get`)
+### 4.5 ลายเซ็น (`POST .../signature/save` และ `.../signature/get`)
 
 - **save — ขาเข้า (Flutter):** รองรับ **`transection_id`** หรือ `transaction_id`, **`base64`** หรือ `sign_image`, **`sign_type`** (`tes` | `hos` | `fac`), `sign_name`, `latitude`, `longitude`, `chk_address`  
 - **save — พฤติกรรม:** อัปเดตแถวเดิมต่อคู่ `transaction_id` + `sign_type` (เมื่อมี `sign_type`); บันทึก **`time_out`** ของ `tb_transaction` เฉพาะเมื่อ `sign_type = fac` (ลายเซ็นโรงงาน); แจ้งเตือนรายการเสร็จสิ้นเฉพาะกรณี `fac`  

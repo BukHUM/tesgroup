@@ -32,6 +32,7 @@ cd /path/to/tesgroup
 mysqldump -u USER -p DATABASE > backup_$(date +%Y%m%d_%H%M).sql
 
 # 2) ดูว่ามี migration อะไรรอรัน + ตรวจว่าเสี่ยงลบข้อมูลหรือไม่
+php artisan db:schema-audit --fail-on-error
 php artisan migrate:check-pending
 
 # 3) รันเฉพาะ migration ใหม่ (ไม่ถามยืนยัน)
@@ -50,7 +51,9 @@ php artisan view:cache
 
 ```bash
 php artisan migrate:status          # รายการ Ran / Pending
+php artisan db:schema-audit --fail-on-error
 php artisan migrate:check-pending   # แจ้ง migration ใหม่ + เตือนถ้ามีคำสั่งทำลาย
+php artisan db:schema-audit --fail-on-error
 php artisan migrate:check-pending --fail-on-destructive   # exit 1 ถ้าเสี่ยง (ใช้ใน CI/script)
 ```
 

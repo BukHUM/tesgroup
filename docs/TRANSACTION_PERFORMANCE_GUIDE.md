@@ -103,6 +103,34 @@ WHERE table_schema = DATABASE()
 AND table_name IN ('tb_transaction', 'tb_transaction_dtl', 'tb_transaction_sign');
 ```
 
+## Phase 6 — Live vs unified view (พ.ค. 2026)
+
+### เมื่อใช้ `tb_transaction` ตรงๆ (เร็วกว่า)
+
+- หน้ารายการธุรกรรมช่วง `doc_date` ภายใน `TRANSACTION_LIVE_ONLY_WITHIN_DAYS` (ค่าเริ่มต้น 120 วัน)
+- ไม่มี `search` และไม่ filter `status=overdue`
+
+ตั้งค่าใน `.env`:
+
+```env
+TRANSACTION_PREFER_LIVE_TABLE=true
+TRANSACTION_LIVE_ONLY_WITHIN_DAYS=120
+```
+
+### เมื่อต้องใช้ `vw_transaction_all`
+
+- สถานะ **เกินกำหนด** (overdue) — รายการค้างอาจอยู่ใน archive
+- ค้นหา `ref_no` / รพ. / โรงงาน ข้ามช่วงวัน
+- รายงานย้อนหลังเกิน cutoff → ระบุ `doc_date` range แล้ว query view
+
+Implementation: `TransactionUnifiedQueryService::resolveIndexTable()`
+
+### Index ที่ลบแล้ว (Phase 6 migration)
+
+- `idx_transaction_date_inactive` — ซ้อนกับ `idx_transaction_docdate_inactive_created_at` (live + archive)
+
+ยัง**ไม่**ลบ: `idx_transaction_time_out`, `idx_transaction_factory_date`, `idx_transaction_dtl_qrcode_inactive` (ต้องวัดด้วย `EXPLAIN` ก่อน)
+
 ## Best Practices
 
 ### 1. Query Optimization
@@ -110,6 +138,7 @@ AND table_name IN ('tb_transaction', 'tb_transaction_dtl', 'tb_transaction_sign'
 - Leverage computed columns for filtering
 - Use appropriate indexes
 - Cache expensive operations
+- Prefer live table for recent index listings (see Phase 6 above)
 
 ### 2. Caching Strategy
 - Cache reference data

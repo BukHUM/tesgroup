@@ -8,8 +8,8 @@
     $fg = $fg ?? 'gap-3';
     $tankMaterials = $tankMaterials ?? collect();
     $tankColors = $tankColors ?? collect();
-    $selMaterial = old('material', $tank->material ?? '');
-    $selColor = old('color', $tank->color ?? '');
+    $selMaterial = old('material', isset($tank) ? ($tank->resolvedMaterial() ?? '') : '');
+    $selColor = old('color', isset($tank) ? ($tank->resolvedColor() ?? '') : '');
 @endphp
 
 <div class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">

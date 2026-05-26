@@ -6,16 +6,68 @@ use App\Support\TransactionTables;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Query helpers over vw_transaction_all (live ∪ archive) for listings and stats.
+ *
+ * Performance (Phase 6): ใช้ {@see resolveIndexTable()} — ช่วงวันล่าสุด query live เท่านั้น;
+ * overdue / search ใช้ unified view
  */
 class TransactionUnifiedQueryService
 {
     public function baseTableAlias(string $alias = 't'): Builder
     {
-        $table = TransactionTables::allTransactions();
+        return $this->tableAlias(TransactionTables::allTransactions(), $alias);
+    }
 
+    public function liveTableAlias(string $alias = 't'): Builder
+    {
+        return $this->tableAlias(TransactionTables::liveTransactions(), $alias);
+    }
+
+    public function indexTableAlias(
+        Request $request,
+        string $startDate,
+        string $endDate,
+        string $alias = 't',
+    ): Builder {
+        return $this->tableAlias($this->resolveIndexTable($request, $startDate, $endDate), $alias);
+    }
+
+    /**
+     * เลือกตารางสำหรับหน้ารายการธุรกรรม — live หรือ unified view.
+     */
+    public function resolveIndexTable(Request $request, string $startDate, string $endDate): string
+    {
+        if (! config('transaction.unified_query.prefer_live_table', true)) {
+            return TransactionTables::allTransactions();
+        }
+
+        if ($request->filled('search')) {
+            return TransactionTables::allTransactions();
+        }
+
+        if ($request->input('status') === 'overdue') {
+            return TransactionTables::allTransactions();
+        }
+
+        if (! Schema::hasTable('tb_transaction_archive')) {
+            return TransactionTables::liveTransactions();
+        }
+
+        $days = max(1, (int) config('transaction.unified_query.live_only_within_days', 120));
+        $cutoff = now()->subDays($days)->format('Y-m-d');
+
+        if ($startDate >= $cutoff && $endDate >= $cutoff) {
+            return TransactionTables::liveTransactions();
+        }
+
+        return TransactionTables::allTransactions();
+    }
+
+    private function tableAlias(string $table, string $alias): Builder
+    {
         return DB::table($table.' as '.$alias);
     }
 
@@ -116,8 +168,11 @@ class TransactionUnifiedQueryService
      */
     public function indexStats(Request $request, string $startDate, string $endDate): array
     {
-        $mk = function (bool $applyDateRange = true) use ($request, $startDate, $endDate) {
-            $q = $this->baseTableAlias('t');
+        $mk = function (bool $applyDateRange = true, bool $forceUnified = false) use ($request, $startDate, $endDate) {
+            $table = $forceUnified
+                ? TransactionTables::allTransactions()
+                : $this->resolveIndexTable($request, $startDate, $endDate);
+            $q = $this->tableAlias($table, 't');
             $this->applyIndexFilters($q, $request, $startDate, $endDate, 't', $applyDateRange, true);
 
             return $q;
@@ -163,7 +218,7 @@ class TransactionUnifiedQueryService
             ],
             [
                 'title' => 'เกินกำหนด',
-                'value' => $mk(applyDateRange: false)->where('t.inactive', 0)->whereNull('t.completed_at')->where('t.doc_date', '<', $today)->count(),
+                'value' => $mk(applyDateRange: false, forceUnified: true)->where('t.inactive', 0)->whereNull('t.completed_at')->where('t.doc_date', '<', $today)->count(),
                 'icon' => 'fas fa-exclamation-triangle',
                 'color' => 'orange',
                 'subtitle' => 'รายการ',

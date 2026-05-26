@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\Transaction;
+use App\Services\TransactionPersonnelService;
+use App\Services\TransactionTankService;
 
 /**
  * Resolve form field values for create (null model) vs edit.
@@ -27,8 +29,16 @@ final class TransactionFormValues
             return $default;
         }
 
+        $personnel = app(TransactionPersonnelService::class);
+
         return match ($field) {
             'doc_date' => $transaction->doc_date?->format('Y-m-d') ?? $default,
+            'driver_id' => $personnel->resolveDriverId($transaction) ?? $default,
+            'worker_id1' => $personnel->resolveWorkerId($transaction, 1) ?? $default,
+            'worker_id2' => $personnel->resolveWorkerId($transaction, 2) ?? $default,
+            'worker_id3' => $personnel->resolveWorkerId($transaction, 3) ?? $default,
+            'worker_id4' => $personnel->resolveWorkerId($transaction, 4) ?? $default,
+            'worker_id5' => $personnel->resolveWorkerId($transaction, 5) ?? $default,
             default => $transaction->{$field} ?? $default,
         };
     }

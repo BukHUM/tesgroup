@@ -76,17 +76,6 @@ class TransactionArchiveService
                 $idList
             );
 
-            if (Schema::hasTable('tb_transaction_emp_archive')) {
-                DB::statement(
-                    "INSERT INTO tb_transaction_emp_archive SELECT * FROM tb_transaction_emp WHERE tn_id IN ({$placeholders})",
-                    $idList
-                );
-                DB::delete(
-                    'DELETE FROM tb_transaction_emp WHERE tn_id IN ('.$placeholders.')',
-                    $idList
-                );
-            }
-
             DB::delete('DELETE FROM tb_transaction_sign WHERE transaction_id IN ('.$placeholders.')', $idList);
             DB::delete('DELETE FROM tb_transaction_dtl WHERE transaction_id IN ('.$placeholders.')', $idList);
             DB::delete('DELETE FROM tb_transaction WHERE id IN ('.$placeholders.')', $idList);

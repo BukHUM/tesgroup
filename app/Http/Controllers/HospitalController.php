@@ -15,6 +15,9 @@ use App\Models\HospitalLineRecipient;
 use App\Models\HospitalType;
 use App\Models\LinePendingLink;
 use App\Services\GooglePlacesSearchService;
+use App\Services\HospitalEmailSyncService;
+use App\Services\HospitalTypeSyncService;
+use App\Support\HospitalEmailPayload;
 use App\Services\LineCollectionNotificationService;
 use App\Services\LineMessagingService;
 use Illuminate\Database\Eloquent\Builder;
@@ -102,10 +105,10 @@ class HospitalController extends Controller
                 $h->id,
                 $h->hospital_code ?? '',
                 $h->hospital_name,
-                $h->hospital_type ?? '',
+                $h->resolvedHospitalType() ?? '',
                 $h->parentZone?->parentZone?->parent_zone_name ?? $h->parentZone?->parent_zone_name ?? '',
                 $h->tel ?? '',
-                $h->email011 ?? '',
+                $h->resolvedPrimaryEmail() ?? '',
                 (int) $h->inactive === 0 ? 'ใช้งาน' : 'ระงับ',
                 $h->collection_schedule_strict ? 'ใช่' : 'ไม่',
                 $scheduleText ?: '—',
@@ -195,8 +198,13 @@ class HospitalController extends Controller
                 $q->where('hospital_name', 'like', "%{$search}%")
                     ->orWhere('hospital_code', 'like', "%{$search}%")
                     ->orWhere('tel', 'like', "%{$search}%")
-                    ->orWhere('email011', 'like', "%{$search}%")
-                    ->orWhere('hospital_type', 'like', "%{$search}%");
+                    ->orWhereHas('emails', fn ($q) => $q->where('inactive', 0)->where('email', 'like', "%{$search}%"))
+                    ->orWhereHas('emails', function ($eq) use ($search) {
+                        $eq->where('inactive', 0)->where('email', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('hospitalType', function ($t) use ($search) {
+                        $t->where('type_name', 'like', "%{$search}%");
+                    });
             });
         }
 
@@ -224,7 +232,9 @@ class HospitalController extends Controller
         }
 
         if ($request->filled('type')) {
-            $query->where('hospital_type', $request->type);
+            $query->whereHas('hospitalType', function ($t) use ($request) {
+                $t->where('type_name', $request->type);
+            });
         }
 
         $this->applyHospitalOperationalFilters($query, $request);
@@ -405,8 +415,13 @@ class HospitalController extends Controller
                     $q->where('hospital_name', 'like', "%{$query}%")
                         ->orWhere('hospital_code', 'like', "%{$query}%")
                         ->orWhere('tel', 'like', "%{$query}%")
-                        ->orWhere('email011', 'like', "%{$query}%")
-                        ->orWhere('hospital_type', 'like', "%{$query}%");
+                        ->orWhereHas('emails', fn ($q) => $q->where('inactive', 0)->where('email', 'like', "%{$query}%"))
+                        ->orWhereHas('emails', function ($eq) use ($query) {
+                            $eq->where('inactive', 0)->where('email', 'like', "%{$query}%");
+                        })
+                        ->orWhereHas('hospitalType', function ($t) use ($query) {
+                            $t->where('type_name', 'like', "%{$query}%");
+                        });
                 })
                 ->limit(10)
                 ->get()
@@ -426,8 +441,8 @@ class HospitalController extends Controller
                         'name' => $hospital->hospital_name,
                         'code' => $hospital->hospital_code,
                         'tel' => $hospital->tel,
-                        'email' => $hospital->email011,
-                        'type' => $hospital->hospital_type,
+                        'email' => $hospital->resolvedPrimaryEmail(),
+                        'type' => $hospital->resolvedHospitalType(),
                         'zone' => $zone,
                         'url' => route('hospitals.show', $hospital->id),
                     ];
@@ -583,14 +598,7 @@ class HospitalController extends Controller
             $hospital = Hospital::create([
                 'hospital_name' => $request->hospital_name,
                 'tel' => $request->tel,
-                'email011' => $request->email011,
-                'email012' => null,
-                'email02' => $request->email02,
-                'email03' => $request->email03,
-                'email04' => $request->email04,
-                'email05' => $request->email05,
                 'hospital_code' => $request->hospital_code,
-                'hospital_type' => $request->hospital_type,
                 'payment_type1' => $request->payment_type1,
                 'payment_type2' => $request->payment_type2,
                 'payment_type3' => $request->payment_type3,
@@ -616,6 +624,9 @@ class HospitalController extends Controller
 
             $this->storeContractDocumentIfUploaded($request, $hospital);
             $this->persistLineRecipientsFromStash($hospital, $request->input('line_recipients_json'));
+            $fresh = $hospital->fresh();
+            app(HospitalTypeSyncService::class)->afterSave($fresh, $request->input('hospital_type'));
+            app(HospitalEmailSyncService::class)->afterSave($fresh, HospitalEmailPayload::fromRequest($request));
 
             DB::commit();
 
@@ -645,6 +656,7 @@ class HospitalController extends Controller
     {
         $hospital->load([
             'parentZone.parentZone',
+            'emails' => fn ($q) => $q->where('inactive', 0)->orderByDesc('is_primary')->orderBy('label'),
             'lineRecipients' => fn ($q) => $q->orderByDesc('is_active')->orderBy('id'),
         ]);
 
@@ -673,7 +685,7 @@ class HospitalController extends Controller
             }
         }
 
-        $hospitalTypes = $this->activeHospitalTypesForForm($hospital->hospital_type);
+        $hospitalTypes = $this->activeHospitalTypesForForm($hospital->resolvedHospitalType());
         $hospital->load(['lineRecipients' => fn ($q) => $q->orderByDesc('is_active')->orderBy('id')]);
         $lineMessaging = app(LineMessagingService::class);
         foreach ($hospital->lineRecipients as $recipient) {
@@ -742,14 +754,7 @@ class HospitalController extends Controller
             $hospital->update([
                 'hospital_name' => $request->hospital_name,
                 'tel' => $request->tel,
-                'email011' => $request->email011,
-                'email012' => null,
-                'email02' => $request->email02,
-                'email03' => $request->email03,
-                'email04' => $request->email04,
-                'email05' => $request->email05,
                 'hospital_code' => $request->hospital_code,
-                'hospital_type' => $request->hospital_type,
                 'payment_type1' => $request->payment_type1,
                 'payment_type2' => $request->payment_type2,
                 'payment_type3' => $request->payment_type3,
@@ -780,6 +785,10 @@ class HospitalController extends Controller
                     'contract_document_original_name' => null,
                 ]);
             }
+
+            $fresh = $hospital->fresh();
+            app(HospitalTypeSyncService::class)->afterSave($fresh, $request->input('hospital_type'));
+            app(HospitalEmailSyncService::class)->afterSave($fresh, HospitalEmailPayload::fromRequest($request));
 
             DB::commit();
 
@@ -904,23 +913,10 @@ class HospitalController extends Controller
     protected function hospitalTypesForFilter(): Collection
     {
         if (! Schema::hasTable('tb_hospital_type')) {
-            return Hospital::select('hospital_type')
-                ->whereNotNull('hospital_type')
-                ->where('hospital_type', '!=', '')
-                ->distinct()
-                ->orderBy('hospital_type', 'asc')
-                ->pluck('hospital_type');
+            return collect();
         }
 
-        $master = HospitalType::active()->orderBy('type_name')->pluck('type_name');
-
-        $inUse = Hospital::select('hospital_type')
-            ->whereNotNull('hospital_type')
-            ->where('hospital_type', '!=', '')
-            ->distinct()
-            ->pluck('hospital_type');
-
-        return $master->merge($inUse)->unique()->sort()->values();
+        return HospitalType::active()->orderBy('type_name')->pluck('type_name');
     }
 
     /**

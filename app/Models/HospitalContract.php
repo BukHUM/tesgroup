@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 class HospitalContract extends Model
 {
     protected $table = 'tb_hospital_contract';
-    
+
     protected $fillable = [
         'contract_no',
-        'hos_id',
+        'contract_name',
+        'hospital_id',
         'weight',
         'start_weight',
         'note',
@@ -26,11 +27,6 @@ class HospitalContract extends Model
         'gen_from_date',
         'gen_to_date',
         'driver_id',
-        'worker_id1',
-        'worker_id2',
-        'worker_id3',
-        'worker_id4',
-        'worker_id5',
         'car_id',
         'waste_type_id',
         'factory_id',
@@ -39,7 +35,6 @@ class HospitalContract extends Model
         'arr_chk',
         'completed',
         'warning',
-        'tank_ids',
         'qty',
         'tankcar',
     ];
@@ -59,11 +54,6 @@ class HospitalContract extends Model
         'gen_from_date' => 'date',
         'gen_to_date' => 'date',
         'driver_id' => 'integer',
-        'worker_id1' => 'integer',
-        'worker_id2' => 'integer',
-        'worker_id3' => 'integer',
-        'worker_id4' => 'integer',
-        'worker_id5' => 'integer',
         'car_id' => 'integer',
         'waste_type_id' => 'integer',
         'factory_id' => 'integer',
@@ -72,9 +62,30 @@ class HospitalContract extends Model
         'qty' => 'integer',
     ];
 
-    // Relationships
+    public function getHosIdAttribute(): ?int
+    {
+        $id = $this->attributes['hospital_id'] ?? null;
+
+        return $id !== null ? (int) $id : null;
+    }
+
+    public function setHosIdAttribute(int|string|null $value): void
+    {
+        $this->attributes['hospital_id'] = $value;
+    }
+
     public function hospital()
     {
-        return $this->belongsTo(Hospital::class, 'hos_id');
+        return $this->belongsTo(Hospital::class, 'hospital_id');
+    }
+
+    public function contractWorkers()
+    {
+        return $this->hasMany(HospitalContractWorker::class, 'contract_id');
+    }
+
+    public function contractTanks()
+    {
+        return $this->hasMany(HospitalContractTank::class, 'contract_id');
     }
 }

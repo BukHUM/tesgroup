@@ -41,8 +41,8 @@
                 @if(filled($hospital->hospital_code))
                     <span class="font-mono text-sm text-gray-600">{{ $hospital->hospital_code }}</span>
                 @endif
-                @if(filled($hospital->hospital_type))
-                    <span class="text-sm text-gray-600">{{ $hospital->hospital_type }}</span>
+                @if(filled($hospital->resolvedHospitalType()))
+                    <span class="text-sm text-gray-600">{{ $hospital->resolvedHospitalType() }}</span>
                 @endif
             </div>
         </div>

@@ -30,7 +30,7 @@ class HospitalType extends Model
 
     public function hospitals(): HasMany
     {
-        return $this->hasMany(Hospital::class, 'hospital_type', 'type_name');
+        return $this->hasMany(Hospital::class, 'hospital_type_id');
     }
 
     public function scopeActive($query)

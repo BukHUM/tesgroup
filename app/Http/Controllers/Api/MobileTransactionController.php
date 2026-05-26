@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Support\TransactionTankSql;
 use Illuminate\Support\Facades\DB;
 use App\Models\Transaction;
 use App\Models\Hospital;
@@ -33,6 +34,7 @@ class MobileTransactionController extends Controller
             // ใช้ query แทน stored procedure (เนื่องจาก stored procedure ไม่มีอยู่)
             // กรองเฉพาะรายการที่ยังไม่เสร็จสิ้น โดยใช้ข้อมูลจาก tb_transaction_sign
             // แสดงเฉพาะรายการที่ยังไม่เสร็จสิ้น (ใช้ time_out เป็นหลัก เหมือน Web App)
+            $tankIdsExpr = TransactionTankSql::coalescedTankIdsColumn('a');
             $data = DB::select("
                 SELECT 
                     a.id,
@@ -48,7 +50,7 @@ class MobileTransactionController extends Controller
                     c.longitude as fac_long,
                     a.waste_type_id,
                     d.waste_name,
-                    a.tank_ids,
+                    {$tankIdsExpr} as tank_ids,
                     a.note,
                     CONCAT('000000000000000', a.id) as orderno,
                     'hos' as dt_group,
@@ -116,6 +118,7 @@ class MobileTransactionController extends Controller
         $success = 'true';
 
         try {
+            $tankIdsExpr = TransactionTankSql::coalescedTankIdsColumn('a');
             $data = DB::select("
                 SELECT 
                     a.id,
@@ -131,7 +134,7 @@ class MobileTransactionController extends Controller
                     c.longitude as fac_long,
                     a.waste_type_id,
                     d.waste_name,
-                    a.tank_ids,
+                    {$tankIdsExpr} as tank_ids,
                     a.note,
                     CONCAT('000000000000000', a.id) as orderno,
                     'fac' as dt_group,

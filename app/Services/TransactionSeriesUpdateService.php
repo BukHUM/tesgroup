@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\Transaction;
+use App\Services\TransactionPersonnelService;
 use App\Support\AuditLogRecorder;
 use App\Support\TransactionEditEligibility;
+use App\Support\TransactionPersonnelPayload;
 use Illuminate\Support\Facades\DB;
 
 class TransactionSeriesUpdateService
@@ -14,11 +16,6 @@ class TransactionSeriesUpdateService
     /** Fields synced to siblings when scope = this_and_following */
     public const BULK_SYNC_FIELDS = [
         'driver_id',
-        'worker_id1',
-        'worker_id2',
-        'worker_id3',
-        'worker_id4',
-        'worker_id5',
         'car_id',
         'time_in',
         'time_out',
@@ -77,6 +74,16 @@ class TransactionSeriesUpdateService
                 $updatedIds[] = (int) $transaction->id;
             }
         });
+
+        $personnel = app(TransactionPersonnelService::class);
+        $personnelPayload = TransactionPersonnelPayload::fromArray($fullPayload);
+        foreach ($updatedIds as $txId) {
+            $personnel->persistPersonnel(
+                $txId,
+                $personnelPayload['driver_id'],
+                $personnelPayload['workers'],
+            );
+        }
 
         if (count($updatedIds) > 1) {
             AuditLogRecorder::recordBulk(

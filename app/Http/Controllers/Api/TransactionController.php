@@ -7,6 +7,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Transaction;
 use App\Services\TransactionRefNoService;
+use App\Services\TransactionPersonnelService;
+use App\Support\TransactionPersonnelPayload;
+use App\Services\TransactionTankService;
 use App\Support\TransactionRefNo;
 use App\Models\TransactionDtl;
 use App\Support\TransactionTables;
@@ -104,11 +107,6 @@ class TransactionController extends Controller
         $hospital_id = $request->hospital_id;
         $factory_id = $request->factory_id;
         $driver_id = $request->driver_id;
-        $worker_id1 = $request->worker_id1;
-        $worker_id2 = $request->worker_id2;
-        $worker_id3 = $request->worker_id3;
-        $worker_id4 = $request->worker_id4;
-        $worker_id5 = $request->worker_id5;
         $car_id = $request->car_id;
         $waste_type_id = $request->waste_type_id;
         $tank_ids = $request->tank_ids;
@@ -143,14 +141,8 @@ class TransactionController extends Controller
                     'hospital_id' => $hospital_id,
                     'factory_id' => $factory_id,
                     'driver_id' => $driver_id,
-                    'worker_id1' => $worker_id1,
-                    'worker_id2' => $worker_id2,
-                    'worker_id3' => $worker_id3,
-                    'worker_id4' => $worker_id4,
-                    'worker_id5' => $worker_id5,
                     'car_id' => $car_id,
                     'waste_type_id' => $waste_type_id,
-                    'tank_ids' => $tank_ids,
                     'note' => $note,
                     'ref_transaction_id' => $ref_transaction_id,
                     'created_by' => $created_by,
@@ -181,14 +173,8 @@ class TransactionController extends Controller
                 $transaction->hospital_id = $hospital_id;
                 $transaction->factory_id = $factory_id;
                 $transaction->driver_id = $driver_id;
-                $transaction->worker_id1 = $worker_id1;
-                $transaction->worker_id2 = $worker_id2;
-                $transaction->worker_id3 = $worker_id3;
-                $transaction->worker_id4 = $worker_id4;
-                $transaction->worker_id5 = $worker_id5;
                 $transaction->car_id = $car_id;
                 $transaction->waste_type_id = $waste_type_id;
-                $transaction->tank_ids = $tank_ids;
                 $transaction->note = $note;
                 $transaction->ref_transaction_id = $ref_transaction_id;
                 $transaction->request_edit_by = $request_edit_by;
@@ -209,6 +195,20 @@ class TransactionController extends Controller
                     app(TransactionRefNoService::class)->assignIfEmpty($transaction);
                 }
             }
+
+            $saved = Transaction::query()->find($id);
+            if ($saved) {
+                app(TransactionTankService::class)->afterSave(
+                    $saved,
+                    is_string($tank_ids) ? $tank_ids : null,
+                    (int) ($waste_type_id ?? 0),
+                );
+                app(TransactionPersonnelService::class)->afterSave(
+                    $saved->fresh(),
+                    TransactionPersonnelPayload::fromRequest($request),
+                );
+            }
+
             DB::commit();
             $msg = 'update completed.';
             $success = 'true';
