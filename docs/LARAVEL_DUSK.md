@@ -298,7 +298,6 @@ Checklist สำหรับเขียน Dusk test ครอบคลุม�
 
 | โมดูล | URL |
 |-------|-----|
-| QR Code | `/qr-codes` |
 | รถเก็บขน | `/vehicles` |
 | ถังขยะ | `/tanks` |
 | ปริ๊นเตอร์ | `/printers` |

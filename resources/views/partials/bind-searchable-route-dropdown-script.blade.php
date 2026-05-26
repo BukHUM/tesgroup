@@ -124,19 +124,38 @@
             }
 
             function highlightKeyword(text, keyword) {
-                const safe = escapeHtml(text);
-                if (!keyword || /[^\x00-\x7F]/.test(keyword)) return safe;
-                const regex = new RegExp('(' + keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
-                return safe.replace(regex, '<mark class="bg-yellow-200 text-yellow-800 px-1 rounded font-semibold">$1</mark>');
+                const raw = String(text ?? '');
+                const kw = String(keyword ?? '').trim();
+                if (!kw) return escapeHtml(raw);
+
+                const lowerRaw = raw.toLocaleLowerCase('th');
+                const lowerKw = kw.toLocaleLowerCase('th');
+                const markOpen = '<mark class="bg-yellow-200 text-yellow-800 px-1 rounded font-semibold">';
+                const markClose = '</mark>';
+                let html = '';
+                let last = 0;
+                let pos = lowerRaw.indexOf(lowerKw, last);
+
+                if (pos === -1) return escapeHtml(raw);
+
+                while (pos !== -1) {
+                    if (pos > last) html += escapeHtml(raw.slice(last, pos));
+                    html += markOpen + escapeHtml(raw.slice(pos, pos + kw.length)) + markClose;
+                    last = pos + kw.length;
+                    pos = lowerRaw.indexOf(lowerKw, last);
+                }
+                if (last < raw.length) html += escapeHtml(raw.slice(last));
+                return html;
             }
 
             function renderSuggestions() {
-                const searchTerm = searchInput.value.toLowerCase().trim();
+                const searchTermRaw = searchInput.value.trim();
+                const searchTerm = searchTermRaw.toLocaleLowerCase('th');
                 suggestions.innerHTML = '';
                 const filtered = cfg.routes.filter(function (item) {
                     if (searchTerm.length === 0) return true;
-                    const lab = (item.label || '').toLowerCase();
-                    const reg = (item.region_name || '').toLowerCase();
+                    const lab = (item.label || '').toLocaleLowerCase('th');
+                    const reg = (item.region_name || '').toLocaleLowerCase('th');
                     return lab.includes(searchTerm) || reg.includes(searchTerm) || String(item.id).includes(searchTerm);
                 });
 
@@ -151,9 +170,9 @@
                 filtered.forEach(function (item) {
                     const row = document.createElement('div');
                     row.className = 'cursor-pointer border-b border-gray-50 p-3 last:border-b-0 hover:bg-primary-50';
-                    const highlightedName = highlightKeyword(item.label, searchTerm);
-                    const highlightedRegion = highlightKeyword(String(item.region_name || '—'), searchTerm);
-                    const highlightedId = highlightKeyword(String(item.id), searchTerm);
+                    const highlightedName = highlightKeyword(item.label, searchTermRaw);
+                    const highlightedRegion = highlightKeyword(String(item.region_name || '—'), searchTermRaw);
+                    const highlightedId = highlightKeyword(String(item.id), searchTermRaw);
                     row.innerHTML = '<div class="flex min-w-0 items-start gap-3">' +
                         '<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50">' +
                         '<i class="fas fa-road text-sm text-primary-600"></i></div>' +

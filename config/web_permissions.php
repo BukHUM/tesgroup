@@ -29,7 +29,7 @@ return [
         ],
         'devices' => [
             'label' => 'อุปกรณ์ & QR',
-            'permissions' => ['qr_codes', 'cars', 'tanks', 'printers', 'scales', 'inverters'],
+            'permissions' => ['cars', 'tanks', 'printers', 'scales', 'inverters'],
         ],
         'reports' => [
             'label' => 'รายงาน',
@@ -77,7 +77,6 @@ return [
         'factories' => ['label' => 'โรงกำจัดมูลฝอย'],
         'waste_types' => ['label' => 'ประเภทมูลฝอย'],
         'parent_zones' => ['label' => 'ภูมิภาคและสายงาน', 'hint' => 'ภูมิภาค / สาย'],
-        'qr_codes' => ['label' => 'รายการ QR Code', 'hint' => 'เมนู QR Code'],
         'cars' => ['label' => 'ข้อมูลรถเก็บขน', 'hint' => 'เมนู QR Code'],
         'tanks' => ['label' => 'ข้อมูลถังขยะ', 'hint' => 'เมนู QR Code'],
         'printers' => ['label' => 'ข้อมูลปริ๊นเตอร์', 'hint' => 'เมนู QR Code'],

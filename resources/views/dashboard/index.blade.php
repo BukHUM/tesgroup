@@ -153,13 +153,13 @@
                             </div>
                         </a>
                         
-                        <a href="{{ route('qr-codes.create') }}" class="dashboard-quick-action flex items-center p-4 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors">
+                        <a href="{{ route('tanks.create') }}" class="dashboard-quick-action flex items-center p-4 bg-purple-50 rounded-lg hover:bg-purple-100 transition-colors">
                             <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center mr-3">
-                                <i class="fas fa-qrcode text-purple-600"></i>
+                                <i class="fas fa-drum text-purple-600"></i>
                             </div>
                             <div>
-                                <p class="font-medium text-gray-900">สร้าง QR Code</p>
-                                <p class="text-sm text-gray-600">สำหรับถังขยะติดเชื้อ</p>
+                                <p class="font-medium text-gray-900">เพิ่มถังขยะ</p>
+                                <p class="text-sm text-gray-600">สร้างถังและ QR Code (BIN)</p>
                             </div>
                         </a>
                         

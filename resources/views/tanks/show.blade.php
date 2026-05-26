@@ -4,14 +4,17 @@
 
 @section('content')
 @php
+    use App\Support\ThaiDateFormatter;
+
     $hospital = $tank->hospital;
+    $routeLabel = $hospital?->workRouteDisplayLabel();
     $sizeLabel = $tank->capacity <= 60 ? 'ขนาดเล็ก' : ($tank->capacity <= 150 ? 'ขนาดกลาง' : 'ขนาดใหญ่');
 
-    [$statusLabel, $statusBadgeClass, $statusIconBg, $statusIconText] = match ((int) $tank->inactive) {
-        1 => ['หยุดใช้งาน', 'bg-gray-100 text-gray-800', 'bg-gray-100', 'text-gray-600'],
-        2 => ['ซ่อมบำรุง', 'bg-yellow-100 text-yellow-800', 'bg-yellow-100', 'text-yellow-600'],
-        3 => ['เสียหาย', 'bg-red-100 text-red-800', 'bg-red-100', 'text-red-600'],
-        default => ['ใช้งาน', 'bg-green-100 text-green-800', 'bg-green-100', 'text-green-600'],
+    [$statusLabel, $statusBadgeClass] = match ((int) $tank->inactive) {
+        1 => ['หยุดใช้งาน', 'bg-gray-100 text-gray-800'],
+        2 => ['ซ่อมบำรุง', 'bg-yellow-100 text-yellow-800'],
+        3 => ['เสียหาย', 'bg-red-100 text-red-800'],
+        default => ['ใช้งาน', 'bg-green-100 text-green-800'],
     };
 
     $colorSwatch = match ($tank->color) {
@@ -25,280 +28,151 @@
         default => 'bg-gray-300',
     };
 
-    $hasCoordinates = $tank->latitude !== null && $tank->latitude !== ''
-        && $tank->longitude !== null && $tank->longitude !== '';
+    $updaterName = ThaiDateFormatter::userDisplayName($tank->updater);
+    $createdAtThai = ThaiDateFormatter::dateTime($tank->created_at);
+    $updatedAtThai = ThaiDateFormatter::dateTime($tank->updated_at);
+    $fg = 'gap-3';
 @endphp
 
 <div class="p-6">
-    <!-- Page Header (สไตล์เดียวกับ hospitals/show) -->
-    <div class="tes-page-header mb-8">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">รายละเอียดถังขยะ</h2>
-                <p class="text-gray-600">
-                    รหัสถัง: <span class="font-medium text-gray-900">{{ $tank->tank_code }}</span>
-                    @if($hospital)
-                        <span class="text-gray-400 mx-1">·</span>
-                        <a href="{{ route('hospitals.show', $hospital) }}" class="text-blue-600 hover:text-blue-800 hover:underline">
-                            {{ $hospital->hospital_name }}
-                        </a>
+    <x-page-header title="รายละเอียดถังขยะ" :subtitle="$tank->tank_name">
+        <x-slot:actions>
+            <a href="{{ route('tanks.edit', $tank) }}"
+               class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700">
+                <i class="fas fa-edit mr-2"></i>แก้ไขข้อมูล
+            </a>
+            <a href="{{ route('tanks.index') }}"
+               class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50">
+                <i class="fas fa-arrow-left mr-2"></i>กลับ
+            </a>
+        </x-slot:actions>
+    </x-page-header>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="grid grid-cols-1 items-start xl:grid-cols-12">
+            {{-- Sidebar: รูป + QR --}}
+            <aside class="order-1 bg-slate-50/40 xl:order-2 xl:col-span-4 xl:border-l xl:border-gray-200/80">
+                <div class="flex flex-col gap-4 pt-4 pb-4 sm:pt-5 sm:pb-5 xl:sticky xl:top-5 xl:self-start">
+                    @include('partials.equipment-photo-show-card', [
+                        'variant' => 'embedded',
+                        'photoPath' => $tank->photo_path,
+                        'title' => 'รูปถัง',
+                        'alt' => 'รูปถัง ' . $tank->tank_code,
+                        'showUploadButton' => false,
+                        'headerIcon' => 'fa-camera',
+                        'accent' => 'sky',
+                        'placeholderIcon' => 'fa-trash-alt',
+                        'emptyHint' => 'ยังไม่มีรูปถัง — แก้ไขข้อมูลเพื่อเพิ่มรูป',
+                    ])
+
+                    @if($tank->qrcode)
+                    @component('partials.show-section', [
+                        'title' => 'QR Code',
+                        'icon' => 'fas fa-qrcode',
+                        'accent' => 'indigo',
+                        'bodyClass' => 'flex flex-col items-center',
+                    ])
+                        <div id="tankQrDisplay" class="flex items-center justify-center rounded-xl border border-gray-100 bg-slate-50/80 p-4"></div>
+                        <p class="mt-3 w-full break-all text-center font-mono text-sm font-medium text-gray-900">{{ $tank->qrcode }}</p>
+                        <p class="mt-1 text-xs text-gray-500">สแกนด้วยแอปมือถือเพื่อบันทึกถัง</p>
+                    @endcomponent
                     @endif
-                </p>
-            </div>
-            <div class="flex flex-wrap gap-3">
-                <a href="{{ route('tanks.edit', $tank) }}" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
-                    <i class="fas fa-edit mr-2"></i>
-                    แก้ไขข้อมูล
-                </a>
-                <a href="{{ route('tanks.index') }}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
-                    <i class="fas fa-arrow-left mr-2"></i>
-                    กลับ
-                </a>
-            </div>
-        </div>
-    </div>
+                </div>
+            </aside>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Main column -->
-        <div class="lg:col-span-2">
-            <!-- ข้อมูลพื้นฐาน -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
-                <div class="p-6 border-b border-gray-200">
-                    <h3 class="text-lg font-semibold text-gray-900">ข้อมูลพื้นฐาน</h3>
-                </div>
-                <div class="p-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="md:col-span-2">
-                            <label class="block text-sm font-medium text-gray-500 mb-1">ชื่อถัง</label>
-                            <p class="text-lg font-semibold text-gray-900">{{ $tank->tank_name }}</p>
+            {{-- เนื้อหาหลัก --}}
+            <div class="order-2 xl:order-1 xl:col-span-8">
+                <div class="flex flex-col gap-4 pt-4 pb-4 sm:pt-5 sm:pb-5">
+                    @component('partials.show-section', [
+                        'id' => 'tank-show-general',
+                        'title' => 'ข้อมูลพื้นฐาน',
+                        'icon' => 'fas fa-trash-alt',
+                        'accent' => 'primary',
+                    ])
+                        <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
+                            @component('partials.show-detail-field', ['label' => 'รหัสถัง', 'value' => $tank->tank_code, 'mono' => true])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'สถานะ'])
+                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $statusBadgeClass }}">
+                                    {{ $statusLabel }}
+                                </span>
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'ขนาด / ความจุ', 'value' => $sizeLabel.' · '.number_format($tank->capacity, 0).' ลิตร'])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'น้ำหนักถัง (เปล่า)', 'value' => $tank->tank_weight !== null && $tank->tank_weight !== '' ? number_format((float) $tank->tank_weight, 2).' กก.' : null])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'สีถัง'])
+                                <span class="inline-flex items-center gap-2">
+                                    <span class="inline-block h-4 w-4 rounded-full {{ $colorSwatch }} ring-1 ring-black/10" title="{{ $tank->color }}"></span>
+                                    {{ $tank->color ?: '—' }}
+                                </span>
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'วัสดุ', 'value' => $tank->material])
+                            @endcomponent
+                        </dl>
+                        <div class="mt-4 rounded-lg border border-dashed border-gray-200 bg-slate-50/70 p-3.5 sm:p-4">
+                            <p class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500">ข้อมูลระบบ</p>
+                            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                @component('partials.show-detail-field', ['label' => 'วันที่สร้าง', 'value' => $createdAtThai])
+                                @endcomponent
+                                @component('partials.show-detail-field', ['label' => 'อัปเดตล่าสุด', 'value' => $updatedAtThai])
+                                @endcomponent
+                                @component('partials.show-detail-field', ['label' => 'อัปเดตโดย', 'value' => $updaterName])
+                                @endcomponent
+                            </dl>
                         </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-500 mb-1">รหัสถัง</label>
-                            <p class="text-gray-900 font-mono">{{ $tank->tank_code }}</p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-500 mb-1">สถานะ</label>
-                            <span class="inline-flex px-3 py-1 text-sm font-semibold rounded-full {{ $statusBadgeClass }}">
-                                {{ $statusLabel }}
-                            </span>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-500 mb-1">QR Code</label>
-                            <p class="text-gray-900 font-mono">{{ $tank->qrcode ?: 'ไม่ระบุ' }}</p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-500 mb-1">ขนาดถัง</label>
-                            <p class="text-gray-900">{{ $sizeLabel }} ({{ number_format($tank->capacity, 0) }} ลิตร)</p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-500 mb-1">ความจุ</label>
-                            <p class="text-gray-900">{{ number_format($tank->capacity, 0) }} ลิตร</p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-500 mb-1">น้ำหนักถัง (เปล่า)</label>
-                            <p class="text-gray-900">
-                                {{ $tank->tank_weight !== null && $tank->tank_weight !== '' ? number_format((float) $tank->tank_weight, 2).' กก.' : 'ไม่ระบุ' }}
-                            </p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-500 mb-1">วัสดุ</label>
-                            <p class="text-gray-900">{{ $tank->material ?: 'ไม่ระบุ' }}</p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-500 mb-1">สีถัง</label>
-                            <div class="flex items-center gap-2">
-                                <span class="inline-block h-5 w-5 rounded-full {{ $colorSwatch }} shadow-sm" title="{{ $tank->color }}"></span>
-                                <p class="text-gray-900">{{ $tank->color ?: 'ไม่ระบุ' }}</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                    @endcomponent
 
-            <!-- สถานที่ตั้งและโรงพยาบาล -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
-                <div class="p-6 border-b border-gray-200">
-                    <h3 class="text-lg font-semibold text-gray-900">สถานที่ตั้งและโรงพยาบาล</h3>
-                </div>
-                <div class="p-6">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="md:col-span-2">
-                            <label class="block text-sm font-medium text-gray-500 mb-1">โรงพยาบาล / สถานที่ตั้งถัง</label>
-                            @if($hospital)
-                                <p>
-                                    <a href="{{ route('hospitals.show', $hospital) }}" class="text-lg font-semibold text-blue-600 hover:text-blue-800 hover:underline">
+                    @component('partials.show-section', [
+                        'id' => 'tank-show-location',
+                        'title' => 'สถานที่ตั้งและโรงพยาบาล',
+                        'icon' => 'fas fa-map-marker-alt',
+                        'accent' => 'emerald',
+                    ])
+                        <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
+                            @if($routeLabel)
+                                @component('partials.show-detail-field', ['label' => 'สายงาน', 'value' => $routeLabel, 'colSpan' => 'sm:col-span-2'])
+                                @endcomponent
+                            @endif
+                            @component('partials.show-detail-field', ['label' => 'โรงพยาบาล', 'colSpan' => 'sm:col-span-2'])
+                                @if($hospital)
+                                    <a href="{{ route('hospitals.show', $hospital) }}" class="font-medium text-primary-600 hover:underline">
                                         {{ $hospital->hospital_name }}
                                     </a>
-                                </p>
-                                @if($hospital->hospital_code)
-                                    <p class="text-sm text-gray-500 mt-1">รหัส: {{ $hospital->hospital_code }}</p>
+                                    @if($hospital->hospital_code)
+                                        <span class="mt-0.5 block font-mono text-xs text-gray-500">รหัส {{ $hospital->hospital_code }}</span>
+                                    @endif
+                                @else
+                                    —
                                 @endif
-                            @else
-                                <p class="text-gray-500">ไม่ระบุโรงพยาบาล</p>
-                            @endif
-                        </div>
-                        <div class="md:col-span-2">
-                            <label class="block text-sm font-medium text-gray-500 mb-1">ตำแหน่งตั้งถัง</label>
-                            <p class="text-gray-900 whitespace-pre-wrap">{{ $tank->location_note ?: 'ไม่ระบุ' }}</p>
-                        </div>
-                        <div class="md:col-span-2">
-                            <label class="block text-sm font-medium text-gray-500 mb-1">พิกัด GPS</label>
-                            @if($hasCoordinates)
-                                <p class="text-gray-900 mb-2">{{ $tank->latitude }}, {{ $tank->longitude }}</p>
-                                <a href="https://www.google.com/maps?q={{ $tank->latitude }},{{ $tank->longitude }}"
-                                   target="_blank" rel="noopener"
-                                   class="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-800">
-                                    <i class="fas fa-map-marked-alt mr-2"></i>
-                                    เปิดใน Google Maps
-                                </a>
-                            @else
-                                <p class="text-gray-500">ไม่ระบุ</p>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            </div>
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'ตำแหน่งตั้งถัง', 'value' => $tank->location_note, 'colSpan' => 'sm:col-span-2'])
+                            @endcomponent
+                        </dl>
+                    @endcomponent
 
-            @if($tank->note)
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
-                <div class="p-6 border-b border-gray-200">
-                    <h3 class="text-lg font-semibold text-gray-900">หมายเหตุ</h3>
-                </div>
-                <div class="p-6">
-                    <p class="text-gray-900 whitespace-pre-wrap">{{ $tank->note }}</p>
-                </div>
-            </div>
-            @endif
-
-            <!-- ประวัติการใช้งาน -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-                <div class="p-6 border-b border-gray-200 flex items-center justify-between">
-                    <h3 class="text-lg font-semibold text-gray-900">ประวัติการใช้งาน</h3>
-                </div>
-                <div class="p-8 text-center text-gray-500">
-                    <i class="fas fa-history text-3xl text-gray-300 mb-3"></i>
-                    <p class="text-sm">ยังไม่มีข้อมูลการใช้งานถังนี้</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Sidebar -->
-        <div class="space-y-6">
-            <!-- สรุปสถานะ -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-                <div class="p-6 border-b border-gray-200">
-                    <h3 class="text-lg font-semibold text-gray-900">สรุปสถานะถัง</h3>
-                </div>
-                <div class="p-6 text-center">
-                    <div class="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center {{ $statusIconBg }}">
-                        <i class="fas fa-trash-alt text-2xl {{ $statusIconText }}"></i>
-                    </div>
-                    <p class="text-lg font-semibold text-gray-900 mb-2">{{ $tank->tank_name }}</p>
-                    <span class="inline-flex px-3 py-1 text-sm font-semibold rounded-full {{ $statusBadgeClass }}">
-                        {{ $statusLabel }}
-                    </span>
-                    <dl class="mt-6 space-y-3 text-left text-sm">
-                        <div class="flex justify-between gap-2">
-                            <dt class="text-gray-600">ความจุ</dt>
-                            <dd class="font-medium text-gray-900">{{ number_format($tank->capacity, 0) }} ล.</dd>
-                        </div>
-                        <div class="flex justify-between gap-2">
-                            <dt class="text-gray-600">น้ำหนักถัง</dt>
-                            <dd class="font-medium text-gray-900">
-                                {{ $tank->tank_weight !== null && $tank->tank_weight !== '' ? number_format((float) $tank->tank_weight, 2).' กก.' : '—' }}
-                            </dd>
-                        </div>
-                    </dl>
-                </div>
-            </div>
-
-            @include('partials.equipment-photo-show-card', [
-                'variant' => 'hospital',
-                'photoPath' => $tank->photo_path,
-                'title' => 'รูปถัง',
-                'alt' => 'รูปถัง ' . $tank->tank_code,
-                'editRoute' => route('tanks.edit', $tank),
-                'placeholderIcon' => 'fa-trash-alt',
-                'emptyHint' => 'ยังไม่มีรูปถัง — กดอัปโหลดรูปเพื่อบันทึก',
-            ])
-
-            @if($tank->qrcode)
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-                <div class="p-6 border-b border-gray-200">
-                    <h3 class="text-lg font-semibold text-gray-900">QR Code</h3>
-                </div>
-                <div class="p-6 text-center">
-                    <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 mb-3 inline-block">
-                        <div id="tankQrDisplay"></div>
-                    </div>
-                    <p class="text-xs text-gray-500 mb-1">รหัส</p>
-                    <p class="text-sm font-mono text-gray-900 break-all">{{ $tank->qrcode }}</p>
-                </div>
-            </div>
-            @endif
-
-            <!-- ข้อมูลระบบ -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-                <div class="p-6 border-b border-gray-200">
-                    <h3 class="text-lg font-semibold text-gray-900">ข้อมูลระบบ</h3>
-                </div>
-                <div class="p-6 space-y-4">
-                    <div class="flex items-center justify-between text-sm">
-                        <span class="text-gray-600">วันที่สร้าง</span>
-                        <span class="font-medium text-gray-900">{{ $tank->created_at->format('d/m/Y H:i') }}</span>
-                    </div>
-                    <div class="flex items-center justify-between text-sm">
-                        <span class="text-gray-600">อัปเดตล่าสุด</span>
-                        <span class="font-medium text-gray-900">{{ $tank->updated_at->format('d/m/Y H:i') }}</span>
-                    </div>
-                    <div class="flex items-center justify-between text-sm">
-                        <span class="text-gray-600">อัปเดตโดย</span>
-                        <span class="font-medium text-gray-900">ผู้ใช้ ID: {{ $tank->update_by }}</span>
-                    </div>
-                    <div class="flex items-center justify-between text-sm">
-                        <span class="text-gray-600">ID ถัง (ระบบ)</span>
-                        <span class="font-medium text-gray-900">{{ $tank->id }}</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- การดำเนินการด่วน -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-                <div class="p-6 border-b border-gray-200">
-                    <h3 class="text-lg font-semibold text-gray-900">การดำเนินการด่วน</h3>
-                </div>
-                <div class="p-6 space-y-3">
-                    <a href="{{ route('tanks.edit', $tank) }}" class="flex items-center p-3 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors">
-                        <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center mr-3 shrink-0">
-                            <i class="fas fa-edit text-blue-600"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <p class="font-medium text-gray-900">แก้ไขข้อมูลถัง</p>
-                            <p class="text-sm text-gray-600">อัปเดตรายละเอียดและรูปถัง</p>
-                        </div>
-                    </a>
-
-                    @if($hospital)
-                    <a href="{{ route('hospitals.show', $hospital) }}" class="flex items-center p-3 bg-emerald-50 rounded-lg hover:bg-emerald-100 transition-colors">
-                        <div class="w-8 h-8 bg-emerald-100 rounded-lg flex items-center justify-center mr-3 shrink-0">
-                            <i class="fas fa-hospital text-emerald-600"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <p class="font-medium text-gray-900">ดูโรงพยาบาล</p>
-                            <p class="text-sm text-gray-600 truncate">{{ $hospital->hospital_name }}</p>
-                        </div>
-                    </a>
+                    @if($tank->note)
+                    @component('partials.show-section', [
+                        'id' => 'tank-show-note',
+                        'title' => 'หมายเหตุ',
+                        'icon' => 'fas fa-sticky-note',
+                        'accent' => 'amber',
+                    ])
+                        <p class="whitespace-pre-wrap rounded-lg border border-gray-100 bg-slate-50/60 px-3.5 py-3 text-sm leading-relaxed text-gray-900">{{ $tank->note }}</p>
+                    @endcomponent
                     @endif
 
-                    <a href="{{ route('tanks.index') }}" class="flex items-center p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
-                        <div class="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center mr-3 shrink-0">
-                            <i class="fas fa-list text-gray-600"></i>
+                    @component('partials.show-section', [
+                        'id' => 'tank-show-history',
+                        'title' => 'ประวัติการใช้งาน',
+                        'icon' => 'fas fa-history',
+                        'accent' => 'violet',
+                    ])
+                        <div class="rounded-lg border border-dashed border-gray-200 bg-slate-50/80 px-4 py-8 text-center">
+                            <i class="fas fa-inbox mb-2 text-2xl text-gray-300"></i>
+                            <p class="text-sm text-gray-500">ยังไม่มีข้อมูลการใช้งานถังนี้</p>
                         </div>
-                        <div>
-                            <p class="font-medium text-gray-900">รายการถังทั้งหมด</p>
-                            <p class="text-sm text-gray-600">กลับไปหน้ารายการ</p>
-                        </div>
-                    </a>
+                    @endcomponent
                 </div>
             </div>
         </div>
@@ -314,15 +188,16 @@
         if (!display) return;
 
         var qrcode = @json($tank->qrcode);
-        var url = 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(qrcode);
+        var size = Math.min(200, Math.floor(window.innerWidth * 0.45));
+        var url = 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size + '&data=' + encodeURIComponent(qrcode);
         var img = document.createElement('img');
         img.src = url;
         img.alt = 'QR Code';
-        img.width = 150;
-        img.height = 150;
+        img.width = size;
+        img.height = size;
         img.className = 'rounded-lg';
         img.onerror = function () {
-            img.src = 'https://chart.googleapis.com/chart?chs=150x150&cht=qr&chl=' + encodeURIComponent(qrcode);
+            img.src = 'https://chart.googleapis.com/chart?chs=' + size + 'x' + size + '&cht=qr&chl=' + encodeURIComponent(qrcode);
         };
         display.appendChild(img);
     });

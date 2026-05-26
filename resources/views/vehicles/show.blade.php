@@ -1,212 +1,213 @@
 @extends('layouts.app')
 
-@section('title', 'ดูข้อมูลรถ - TES Group')
+@section('title', 'รายละเอียดรถเก็บขน - TES Group')
 
 @section('content')
-<div class="p-6">
-    <!-- Page Header -->
-    <div class="tes-page-header mb-8">
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">ข้อมูลรถเก็บขน</h2>
-                <p class="text-gray-600">ป้ายทะเบียน: {{ $car->car_no }}</p>
-            </div>
-            <div class="flex space-x-3">
-                <a href="{{ route('vehicles.edit', $car) }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
-                    <i class="fas fa-edit mr-2"></i>
-                    แก้ไข
-                </a>
-                <a href="{{ route('vehicles.index') }}" class="bg-white text-gray-700 px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors">
-                    <i class="fas fa-arrow-left mr-2"></i>
-                    กลับ
-                </a>
-            </div>
-        </div>
-    </div>
+@php
+    use App\Support\ThaiDateFormatter;
 
-    <!-- Vehicle Details -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        <!-- Basic Information -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-                <i class="fas fa-info-circle mr-2 text-blue-600"></i>
-                ข้อมูลพื้นฐาน
-            </h3>
-            <div class="space-y-4">
-                <div class="flex justify-between">
-                    <span class="text-gray-600">ป้ายทะเบียน:</span>
-                    <span class="font-medium">{{ $car->car_no }}</span>
+    $car->makeVisible(['buy_id', 'seq', 'car_approve_id']);
+
+    [$statusLabel, $statusBadgeClass] = match ((int) $car->inactive) {
+        1 => ['หยุดใช้งาน', 'bg-gray-100 text-gray-800'],
+        default => ['ใช้งาน', 'bg-green-100 text-green-800'],
+    };
+
+    $checkout = $car->lastCheckoutTransaction;
+    $factory = $checkout?->factory;
+    $checkoutAtThai = $checkout?->time_out
+        ? ThaiDateFormatter::dateTime(\Carbon\Carbon::parse($checkout->time_out))
+        : null;
+
+    $createdAtThai = ThaiDateFormatter::dateTime($car->created_at);
+    $updatedAtThai = ThaiDateFormatter::dateTime($car->updated_at);
+    $fg = 'gap-3';
+@endphp
+
+<div class="p-6">
+    <x-page-header title="รายละเอียดรถเก็บขน" :subtitle="$car->car_no">
+        <x-slot:actions>
+            <a href="{{ route('vehicles.edit', $car) }}"
+               class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700">
+                <i class="fas fa-edit mr-2"></i>แก้ไขข้อมูล
+            </a>
+            <a href="{{ route('vehicles.index') }}"
+               class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50">
+                <i class="fas fa-arrow-left mr-2"></i>กลับ
+            </a>
+        </x-slot:actions>
+    </x-page-header>
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="grid grid-cols-1 items-start xl:grid-cols-12">
+            @if($car->qrcode)
+            <aside class="order-1 bg-slate-50/40 xl:order-2 xl:col-span-4 xl:border-l xl:border-gray-200/80">
+                <div class="flex flex-col gap-4 pt-4 pb-4 sm:pt-5 sm:pb-5 xl:sticky xl:top-5 xl:self-start">
+                    @component('partials.show-section', [
+                        'title' => 'QR Code',
+                        'icon' => 'fas fa-qrcode',
+                        'accent' => 'indigo',
+                        'bodyClass' => 'flex flex-col items-center',
+                    ])
+                        <div id="vehicleQrDisplay" class="flex items-center justify-center rounded-xl border border-gray-100 bg-slate-50/80 p-4"></div>
+                        <p class="mt-3 w-full break-all text-center font-mono text-sm font-medium text-gray-900">{{ $car->qrcode }}</p>
+                        <p class="mt-1 text-xs text-gray-500">สแกนด้วยแอปมือถือเพื่อบันทึกรถ</p>
+                    @endcomponent
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-gray-600">ยี่ห้อรถ:</span>
-                    <span class="font-medium">{{ $car->brand ?? 'ไม่ระบุ' }}</span>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-gray-600">รุ่นรถ:</span>
-                    <span class="font-medium">{{ $car->model ?? 'ไม่ระบุ' }}</span>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-gray-600">รุ่น/ล็อต:</span>
-                    <span class="font-medium">{{ $car->gen_lot ?? 'ไม่ระบุ' }}</span>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-gray-600">QR Code:</span>
-                    <div class="text-right">
-                        <span class="font-medium">{{ $car->qrcode ?? 'ไม่มี' }}</span>
-                        @if($car->qrcode)
-                            <div class="mt-2">
-                                <div id="qr-code-display" class="inline-block"></div>
+            </aside>
+            @endif
+
+            <div class="order-2 xl:order-1 {{ $car->qrcode ? 'xl:col-span-8' : 'xl:col-span-12' }}">
+                <div class="flex flex-col gap-4 pt-4 pb-4 sm:pt-5 sm:pb-5">
+                    @component('partials.show-section', [
+                        'id' => 'vehicle-show-general',
+                        'title' => 'ข้อมูลพื้นฐาน',
+                        'icon' => 'fas fa-truck',
+                        'accent' => 'primary',
+                    ])
+                        <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
+                            @component('partials.show-detail-field', ['label' => 'ป้ายทะเบียน', 'value' => $car->car_no, 'mono' => true])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'ยี่ห้อ', 'value' => $car->brand])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'รุ่น', 'value' => $car->model])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'รุ่น/ล็อต', 'value' => $car->gen_lot])
+                            @endcomponent
+                        </dl>
+                        <div class="mt-4 rounded-lg border border-dashed border-gray-200 bg-slate-50/70 p-3.5 sm:p-4">
+                            <p class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500">ข้อมูลระบบ</p>
+                            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                @component('partials.show-detail-field', ['label' => 'วันที่สร้าง', 'value' => $createdAtThai])
+                                @endcomponent
+                                @component('partials.show-detail-field', ['label' => 'อัปเดตล่าสุด', 'value' => $updatedAtThai])
+                                @endcomponent
+                            </dl>
+                        </div>
+                    @endcomponent
+
+                    @component('partials.show-section', [
+                        'id' => 'vehicle-show-technical',
+                        'title' => 'ข้อมูลเทคนิค',
+                        'icon' => 'fas fa-cogs',
+                        'accent' => 'sky',
+                    ])
+                        <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
+                            @component('partials.show-detail-field', [
+                                'label' => 'ไมล์',
+                                'value' => $car->mile_number !== null && $car->mile_number !== '' ? number_format((int) $car->mile_number).' ไมล์' : null,
+                            ])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'รหัสซื้อ', 'value' => $car->buy_id])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'สถานะ'])
+                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $statusBadgeClass }}">
+                                    {{ $statusLabel }}
+                                </span>
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'ลำดับ', 'value' => $car->seq])
+                            @endcomponent
+                            @if($car->car_approve_id)
+                                @component('partials.show-detail-field', ['label' => 'รหัสอนุมัติ', 'value' => $car->car_approve_id])
+                                @endcomponent
+                            @endif
+                        </dl>
+                    @endcomponent
+
+                    @component('partials.show-section', [
+                        'id' => 'vehicle-show-routes',
+                        'title' => 'สายงานที่รับผิดชอบ',
+                        'icon' => 'fas fa-route',
+                        'accent' => 'emerald',
+                    ])
+                        @if($car->parentZones->isEmpty())
+                            <p class="text-sm text-gray-500">ยังไม่ได้ผูกสายงาน — แก้ไขรถแล้วเลือกสายได้</p>
+                        @else
+                            <ul class="divide-y divide-gray-100 rounded-lg border border-gray-100">
+                                @foreach($car->parentZones as $zone)
+                                    <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-sm">
+                                        <x-parent-zone-route-label :route="$zone" />
+                                        <a href="{{ route('parent-zones.show', $zone) }}"
+                                           class="shrink-0 font-medium text-primary-600 hover:text-primary-800">ดูสาย</a>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    @endcomponent
+
+                    @component('partials.show-section', [
+                        'id' => 'vehicle-show-parking',
+                        'title' => 'สถานที่จอดล่าสุด',
+                        'icon' => 'fas fa-industry',
+                        'accent' => 'amber',
+                    ])
+                        @if($factory)
+                            <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
+                                @component('partials.show-detail-field', ['label' => 'โรงกำจัดมูลฝอย', 'value' => $factory->shot_name, 'colSpan' => 'sm:col-span-2'])
+                                @endcomponent
+                                @component('partials.show-detail-field', ['label' => 'เวลา Checkout', 'value' => $checkoutAtThai])
+                                @endcomponent
+                                @component('partials.show-detail-field', ['label' => 'ที่อยู่', 'value' => $factory->address, 'colSpan' => 'sm:col-span-2'])
+                                @endcomponent
+                            </dl>
+                        @else
+                            <div class="rounded-lg border border-dashed border-gray-200 bg-slate-50/80 px-4 py-8 text-center">
+                                <i class="fas fa-question-circle mb-2 text-2xl text-gray-300"></i>
+                                <p class="text-sm text-gray-500">ยังไม่มีการ checkout หรือไม่มีข้อมูล</p>
                             </div>
                         @endif
-                    </div>
+                    @endcomponent
+
+                    @if($car->note)
+                    @component('partials.show-section', [
+                        'id' => 'vehicle-show-note',
+                        'title' => 'หมายเหตุ',
+                        'icon' => 'fas fa-sticky-note',
+                        'accent' => 'amber',
+                    ])
+                        <p class="whitespace-pre-wrap rounded-lg border border-gray-100 bg-slate-50/60 px-3.5 py-3 text-sm leading-relaxed text-gray-900">{{ $car->note }}</p>
+                    @endcomponent
+                    @endif
+
+                    @component('partials.show-section', [
+                        'id' => 'vehicle-show-maintenance',
+                        'title' => 'ประวัติการซ่อมบำรุง',
+                        'icon' => 'fas fa-tools',
+                        'accent' => 'violet',
+                    ])
+                        <div class="rounded-lg border border-dashed border-gray-200 bg-slate-50/80 px-4 py-8 text-center">
+                            <i class="fas fa-inbox mb-2 text-2xl text-gray-300"></i>
+                            <p class="text-sm text-gray-500">ยังไม่มีข้อมูลการซ่อมบำรุง</p>
+                        </div>
+                    @endcomponent
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-gray-600">รหัสซื้อ:</span>
-                    <span class="font-medium">{{ $car->buy_id ?? 'ไม่ระบุ' }}</span>
-                </div>
-                @if($car->note)
-                <div class="flex justify-between">
-                    <span class="text-gray-600">หมายเหตุ:</span>
-                    <span class="font-medium">{{ $car->note }}</span>
-                </div>
-                @endif
             </div>
-        </div>
-
-        <!-- Specifications -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-                <i class="fas fa-cogs mr-2 text-green-600"></i>
-                ข้อมูลเทคนิค
-            </h3>
-            <div class="space-y-4">
-                <div class="flex justify-between">
-                    <span class="text-gray-600">ไมล์:</span>
-                    <span class="font-medium">{{ $car->mile_number ? number_format($car->mile_number) . ' ไมล์' : 'ไม่ระบุ' }}</span>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-gray-600">ลำดับ:</span>
-                    <span class="font-medium">{{ $car->seq ?? 'ไม่ระบุ' }}</span>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-gray-600">สถานะ:</span>
-                    <span class="px-2 py-1 text-xs font-semibold rounded-full {{ $car->inactive ? 'bg-error-100 text-error-800' : 'bg-success-100 text-success-800' }}">
-                        {{ $car->inactive ? 'หยุดใช้งาน' : 'ใช้งาน' }}
-                    </span>
-                </div>
-                @if($car->car_approve_id)
-                <div class="flex justify-between">
-                    <span class="text-gray-600">รหัสอนุมัติ:</span>
-                    <span class="font-medium">{{ $car->car_approve_id }}</span>
-                </div>
-                @endif
-            </div>
-        </div>
-
-        <!-- Last Checkout Information -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h3 class="text-lg font-semibold text-gray-900 mb-4">
-                <i class="fas fa-industry mr-2 text-orange-600"></i>
-                สถานที่จอดล่าสุด
-            </h3>
-            <div class="space-y-4">
-                @if($car->lastCheckoutTransaction && $car->lastCheckoutTransaction->factory)
-                    <div class="flex justify-between">
-                        <span class="text-gray-600">โรงกำจัดมูลฝอย:</span>
-                        <span class="font-medium">{{ $car->lastCheckoutTransaction->factory->shot_name }}</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-gray-600">เวลา Checkout:</span>
-                        <span class="font-medium">
-                            {{ $car->lastCheckoutTransaction->time_out ? \Carbon\Carbon::parse($car->lastCheckoutTransaction->time_out)->format('d/m/Y H:i') : 'ไม่ระบุเวลา' }}
-                        </span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-gray-600">ที่อยู่:</span>
-                        <span class="font-medium text-sm">{{ $car->lastCheckoutTransaction->factory->address ?? 'ไม่ระบุ' }}</span>
-                    </div>
-                @else
-                    <div class="text-center text-gray-500 py-4">
-                        <i class="fas fa-question-circle text-2xl mb-2"></i>
-                        <p>ยังไม่มีการ checkout</p>
-                        <p class="text-sm">หรือไม่มีข้อมูล</p>
-                    </div>
-                @endif
-            </div>
-        </div>
-    </div>
-
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-            <i class="fas fa-route mr-2 text-indigo-600"></i>
-            สายงานที่รถรับผิดชอบ
-        </h3>
-        @if($car->parentZones->isEmpty())
-            <p class="text-sm text-gray-500">ยังไม่ได้ผูกสายงาน — แก้ไขรถแล้วเลือกสายได้</p>
-        @else
-            <ul class="divide-y divide-gray-200">
-                @foreach($car->parentZones as $z)
-                <li class="py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <x-parent-zone-route-label :route="$z" />
-                    <a href="{{ route('parent-zones.show', $z) }}" class="text-primary-600 hover:text-primary-900 shrink-0">ดูสาย</a>
-                </li>
-                @endforeach
-            </ul>
-        @endif
-    </div>
-
-    <!-- Maintenance History -->
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <h3 class="text-lg font-semibold text-gray-900 mb-4">
-            <i class="fas fa-tools mr-2 text-orange-600"></i>
-            ประวัติการซ่อมบำรุง
-        </h3>
-        <div class="text-center text-gray-500 py-8">
-            <i class="fas fa-tools text-4xl mb-4"></i>
-            <p>ยังไม่มีข้อมูลการซ่อมบำรุง</p>
         </div>
     </div>
 </div>
 @endsection
 
+@if($car->qrcode)
 @push('scripts')
 <script>
-    // Load QR code on page load
-    document.addEventListener('DOMContentLoaded', function() {
-        const qrcodeValue = '{{ $car->qrcode }}';
-        if (qrcodeValue) {
-            const qrDisplay = document.getElementById('qr-code-display');
-            
-            try {
-                // Generate QR Code using QR Server API
-                const qrCodeURL = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrcodeValue)}`;
-                
-                // Create image element
-                const img = document.createElement('img');
-                img.src = qrCodeURL;
-                img.alt = 'QR Code';
-                img.style.width = '150px';
-                img.style.height = '150px';
-                img.style.border = '1px solid #ddd';
-                img.style.borderRadius = '8px';
-                
-                // Handle image load error
-                img.onerror = function() {
-                    // Fallback to alternative QR service
-                    img.src = `https://chart.googleapis.com/chart?chs=150x150&cht=qr&chl=${encodeURIComponent(qrcodeValue)}`;
-                };
-                
-                qrDisplay.appendChild(img);
-            } catch (error) {
-                console.error('QR Code display error:', error);
-                Swal.fire({
-                    title: 'เกิดข้อผิดพลาด',
-                    text: 'เกิดข้อผิดพลาดในการแสดง QR Code',
-                    icon: 'error'
-                });
-            }
-        }
+    document.addEventListener('DOMContentLoaded', function () {
+        var display = document.getElementById('vehicleQrDisplay');
+        if (!display) return;
+
+        var qrcode = @json($car->qrcode);
+        var size = Math.min(200, Math.floor(window.innerWidth * 0.45));
+        var url = 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size + '&data=' + encodeURIComponent(qrcode);
+        var img = document.createElement('img');
+        img.src = url;
+        img.alt = 'QR Code';
+        img.width = size;
+        img.height = size;
+        img.className = 'rounded-lg';
+        img.onerror = function () {
+            img.src = 'https://chart.googleapis.com/chart?chs=' + size + 'x' + size + '&cht=qr&chl=' + encodeURIComponent(qrcode);
+        };
+        display.appendChild(img);
     });
 </script>
 @endpush
-
+@endif

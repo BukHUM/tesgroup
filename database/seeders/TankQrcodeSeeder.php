@@ -117,7 +117,7 @@ class TankQrcodeSeeder extends Seeder
             $hospitalIndex = array_search($hospitalId, $hospitalIds, true);
 
             $tankCode = sprintf('TES-T%05d', $i);
-            $qrcode = 'QR-'.$tankCode;
+            $qrcode = $tankCode;
 
             $inactive = match (true) {
                 $i > self::TANK_COUNT - 2 => 3, // เสียหาย 2 รายการ

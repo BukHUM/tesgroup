@@ -51,4 +51,9 @@ class TankQrcode extends Model
     {
         return $this->belongsTo(Hospital::class, 'hospital_id');
     }
+
+    public function updater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'update_by');
+    }
 }

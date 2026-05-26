@@ -189,6 +189,19 @@ class Hospital extends Model
         return filled($this->latitude) && filled($this->longitude);
     }
 
+    /** ชื่อสายงาน (ระดับสายภายใต้ภูมิภาค) สำหรับแสดงในรายการถัง ฯลฯ */
+    public function workRouteDisplayLabel(): ?string
+    {
+        $zone = $this->parentZone;
+        if (! $zone || $zone->parent_id === null) {
+            return null;
+        }
+
+        $zone->loadMissing('parentZone');
+
+        return $zone->display_label;
+    }
+
     /**
      * @return array{
      *     total: int, active: int, new: int, suspended: int,

@@ -1,74 +1,44 @@
 <script>
 (function () {
-    function generateQRCode() {
-        var tankCodeEl = document.getElementById('tank_code');
-        var qrcodeEl = document.getElementById('qrcode');
-        if (!tankCodeEl || !qrcodeEl) return;
+    function renderQrPreview(tankCode) {
+        var qrDisplay = document.getElementById('qr-code-display');
+        var qrPreview = document.getElementById('qr-preview');
+        var qrEmpty = document.getElementById('qr-preview-empty');
+        var qrLabel = document.getElementById('qr-code-label');
+        if (!qrDisplay) return;
 
-        var tankCode = tankCodeEl.value.trim();
+        tankCode = (tankCode || '').trim();
         if (!tankCode) {
-            if (typeof Swal !== 'undefined') {
-                Swal.fire({ title: 'กรุณาระบุรหัสถัง', icon: 'warning' });
-            } else {
-                alert('กรุณาใส่รหัสถังก่อน');
-            }
+            qrDisplay.innerHTML = '';
+            if (qrPreview) qrPreview.classList.add('hidden');
+            if (qrEmpty) qrEmpty.classList.remove('hidden');
+            if (qrLabel) qrLabel.textContent = '';
             return;
         }
 
-        var qrData = 'QR-' + tankCode;
-        qrcodeEl.value = qrData;
-
-        var qrDisplay = document.getElementById('qr-code-display');
-        var qrPreview = document.getElementById('qr-preview');
-        if (!qrDisplay) return;
+        if (qrEmpty) qrEmpty.classList.add('hidden');
+        if (qrPreview) qrPreview.classList.remove('hidden');
+        if (qrLabel) qrLabel.textContent = tankCode;
 
         qrDisplay.innerHTML = '';
-        var url = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(qrData);
+        var size = 160;
+        var url = 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size + '&data=' + encodeURIComponent(tankCode);
         var img = document.createElement('img');
         img.src = url;
         img.alt = 'QR Code';
-        img.width = 160;
-        img.height = 160;
+        img.width = size;
+        img.height = size;
         img.className = 'rounded-md';
         img.onerror = function () {
-            img.src = 'https://chart.googleapis.com/chart?chs=160x160&cht=qr&chl=' + encodeURIComponent(qrData);
+            img.src = 'https://chart.googleapis.com/chart?chs=' + size + 'x' + size + '&cht=qr&chl=' + encodeURIComponent(tankCode);
         };
         qrDisplay.appendChild(img);
-        if (qrPreview) qrPreview.classList.remove('hidden');
-    }
-
-    var btn = document.getElementById('btn_generate_tank_qr');
-    if (btn) btn.addEventListener('click', generateQRCode);
-
-    var tankCodeInput = document.getElementById('tank_code');
-    if (tankCodeInput) {
-        tankCodeInput.addEventListener('input', function () {
-            var qrcodeEl = document.getElementById('qrcode');
-            if (this.value.trim() && qrcodeEl && !qrcodeEl.value) {
-                generateQRCode();
-            }
-        });
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        var qrcodeEl = document.getElementById('qrcode');
-        if (qrcodeEl && qrcodeEl.value) {
-            var qrDisplay = document.getElementById('qr-code-display');
-            var qrPreview = document.getElementById('qr-preview');
-            if (!qrDisplay) return;
-            qrDisplay.innerHTML = '';
-            var url = 'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=' + encodeURIComponent(qrcodeEl.value);
-            var img = document.createElement('img');
-            img.src = url;
-            img.alt = 'QR Code';
-            img.width = 160;
-            img.height = 160;
-            img.className = 'rounded-md';
-            img.onerror = function () {
-                img.src = 'https://chart.googleapis.com/chart?chs=160x160&cht=qr&chl=' + encodeURIComponent(qrcodeEl.value);
-            };
-            qrDisplay.appendChild(img);
-            if (qrPreview) qrPreview.classList.remove('hidden');
+        var tankCodeEl = document.getElementById('tank_code');
+        if (tankCodeEl && tankCodeEl.value.trim()) {
+            renderQrPreview(tankCodeEl.value);
         }
     });
 })();

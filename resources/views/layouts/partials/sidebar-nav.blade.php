@@ -8,7 +8,7 @@
         || request()->routeIs('parent-zones.routes.*')
         || request()->routeIs('parent-zones.show')
         || request()->routeIs('parent-zones.edit');
-    $isQrSection = request()->routeIs('qr-codes.*', 'vehicles.*', 'tanks.*', 'printers.*', 'scales.*', 'inverters.*');
+    $isQrSection = request()->routeIs('vehicles.*', 'tanks.*', 'printers.*', 'scales.*', 'inverters.*');
     // ตั้งค่าระบบ = นโยบายและช่องทาง | เครื่องมือระบบ = ติดตาม บันทึก และดูแลรายวัน
     $isSettingsSection = request()->routeIs(
         'settings.notifications*',
@@ -41,9 +41,9 @@
         || $navUser->hasWebPermission('factories')
         || $navUser->hasWebPermission('waste_types')
         || $navUser->hasWebPermission('parent_zones');
-    $canQrMenu = $navUser->hasWebPermission('qr_codes') || $navUser->hasWebPermission('cars')
-        || $navUser->hasWebPermission('tanks') || $navUser->hasWebPermission('printers')
-        || $navUser->hasWebPermission('scales') || $navUser->hasWebPermission('inverters');
+    $canQrMenu = $navUser->hasWebPermission('cars') || $navUser->hasWebPermission('tanks')
+        || $navUser->hasWebPermission('printers') || $navUser->hasWebPermission('scales')
+        || $navUser->hasWebPermission('inverters');
     $showReportsSection = $navUser->hasWebPermission('reports');
     $showSystemSection = $navUser->hasWebPermission('settings')
         || $navUser->hasWebPermission('system_health')
@@ -226,14 +226,6 @@
                    class="fas {{ $isQrSection ? 'fa-chevron-up' : 'fa-chevron-down' }} tes-nav-chevron"></i>
             </button>
             <div id="qrCodeSubmenu" class="tes-nav-submenu {{ $isQrSection ? '' : 'hidden' }}">
-                @if($navUser->hasWebPermission('qr_codes'))
-                <a href="{{ route('qr-codes.index') }}"
-                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('qr-codes.*') ? 'tes-nav-link--active' : '' }}"
-                   data-tooltip="รายการ QR Code">
-                    <i class="fas fa-list {{ request()->routeIs('qr-codes.*') ? '' : 'text-indigo-500' }}"></i>
-                    <span class="sidebar-text">รายการ QR Code</span>
-                </a>
-                @endif
                 @if($navUser->hasWebPermission('cars'))
                 <a href="{{ route('vehicles.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('vehicles.*') ? 'tes-nav-link--active' : '' }}"

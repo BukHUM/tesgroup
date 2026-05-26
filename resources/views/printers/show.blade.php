@@ -3,199 +3,137 @@
 @section('title', 'รายละเอียดปริ๊นเตอร์ - TES Group')
 
 @section('content')
+@php
+    use App\Support\ThaiDateFormatter;
+
+    [$statusLabel, $statusBadgeClass] = match ($printer->status) {
+        'maintenance' => ['ซ่อมบำรุง', 'bg-yellow-100 text-yellow-800'],
+        'inactive' => ['หยุดใช้งาน', 'bg-red-100 text-red-800'],
+        default => ['ใช้งาน', 'bg-green-100 text-green-800'],
+    };
+
+    $connectivityLabel = match ($printer->connectivity) {
+        'usb' => 'USB',
+        'wifi' => 'WiFi',
+        'ethernet' => 'Ethernet',
+        'bluetooth' => 'Bluetooth',
+        'multiple' => 'หลายแบบ',
+        default => $printer->connectivity ? ucfirst($printer->connectivity) : null,
+    };
+
+    $createdAtThai = ThaiDateFormatter::dateTime($printer->created_at);
+    $updatedAtThai = ThaiDateFormatter::dateTime($printer->updated_at);
+    $fg = 'gap-3';
+    $subtitle = $printer->brand_text . ' · ' . $printer->model;
+@endphp
+
 <div class="p-6">
-    <!-- Page Header -->
-    <div class="tes-page-header mb-8">
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">รายละเอียดปริ๊นเตอร์</h2>
-                <p class="text-gray-600">ข้อมูลปริ๊นเตอร์: {{ $printer->model }}</p>
-            </div>
-            <div class="flex space-x-3">
-                <a href="{{ route('printers.edit', $printer) }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
-                    <i class="fas fa-edit mr-2"></i>
-                    แก้ไข
-                </a>
-                <a href="{{ route('printers.index') }}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
-                    <i class="fas fa-arrow-left mr-2"></i>
-                    กลับ
-                </a>
-            </div>
-        </div>
-    </div>
+    <x-page-header title="รายละเอียดปริ๊นเตอร์" :subtitle="$subtitle">
+        <x-slot:actions>
+            <a href="{{ route('printers.edit', $printer) }}"
+               class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700">
+                <i class="fas fa-edit mr-2"></i>แก้ไขข้อมูล
+            </a>
+            <a href="{{ route('printers.index') }}"
+               class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50">
+                <i class="fas fa-arrow-left mr-2"></i>กลับ
+            </a>
+        </x-slot:actions>
+    </x-page-header>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Main Information -->
-        <div class="lg:col-span-2 space-y-6">
-            <!-- Basic Information -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <i class="fas fa-info-circle text-primary-600 mr-2"></i>
-                    ข้อมูลพื้นฐาน
-                </h3>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">ยี่ห้อ</label>
-                        <p class="text-sm text-gray-900">{{ $printer->brand_text }}</p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">รุ่น</label>
-                        <p class="text-sm text-gray-900">{{ $printer->model }}</p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">หมายเลขซีเรียล</label>
-                        <p class="text-sm text-gray-900">{{ $printer->serial_number }}</p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">ประเภทปริ๊นเตอร์</label>
-                        <p class="text-sm text-gray-900">{{ $printer->printer_type_text }}</p>
-                    </div>
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="grid grid-cols-1 items-start xl:grid-cols-12">
+            <aside class="order-1 bg-slate-50/40 xl:order-2 xl:col-span-4 xl:border-l xl:border-gray-200/80">
+                <div class="flex flex-col gap-4 pt-4 pb-4 sm:pt-5 sm:pb-5 xl:sticky xl:top-5 xl:self-start">
+                    @include('partials.equipment-photo-show-card', [
+                        'variant' => 'embedded',
+                        'photoPath' => $printer->photo_path,
+                        'title' => 'รูปปริ๊นเตอร์',
+                        'alt' => 'รูปปริ๊นเตอร์ ' . $printer->model,
+                        'showUploadButton' => false,
+                        'headerIcon' => 'fa-camera',
+                        'accent' => 'sky',
+                        'placeholderIcon' => 'fa-print',
+                        'emptyHint' => 'ยังไม่มีรูปปริ๊นเตอร์ — แก้ไขข้อมูลเพื่อเพิ่มรูป',
+                    ])
+
+                    @if($printer->qr_code)
+                    @component('partials.show-section', [
+                        'title' => 'QR Code',
+                        'icon' => 'fas fa-qrcode',
+                        'accent' => 'indigo',
+                        'bodyClass' => 'flex flex-col items-center',
+                    ])
+                        <div id="printerQrDisplay" class="flex items-center justify-center rounded-xl border border-gray-100 bg-slate-50/80 p-4"></div>
+                        <p class="mt-3 w-full break-all text-center font-mono text-sm font-medium text-gray-900">{{ $printer->qr_code }}</p>
+                        <p class="mt-1 text-xs text-gray-500">สแกนด้วยแอปมือถือเพื่อระบุปริ๊นเตอร์</p>
+                    @endcomponent
+                    @endif
                 </div>
-            </div>
+            </aside>
 
-            <!-- Technical Specifications -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <i class="fas fa-cogs text-primary-600 mr-2"></i>
-                    ข้อมูลเทคนิค
-                </h3>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">ความเร็วในการพิมพ์</label>
-                        <p class="text-sm text-gray-900">{{ $printer->print_speed ?? 'ไม่ระบุ' }}</p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">ความละเอียด</label>
-                        <p class="text-sm text-gray-900">{{ $printer->resolution ?? 'ไม่ระบุ' }}</p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">ขนาดกระดาษรองรับ</label>
-                        <p class="text-sm text-gray-900">{{ $printer->paper_size ?? 'ไม่ระบุ' }}</p>
-                    </div>
-                    
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">การเชื่อมต่อ</label>
-                        <p class="text-sm text-gray-900">{{ ucfirst($printer->connectivity ?? 'ไม่ระบุ') }}</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Notes -->
-            @if($printer->notes)
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <i class="fas fa-sticky-note text-primary-600 mr-2"></i>
-                    หมายเหตุ
-                </h3>
-                <p class="text-sm text-gray-900 whitespace-pre-line">{{ $printer->notes }}</p>
-            </div>
-            @endif
-        </div>
-
-        <!-- Sidebar -->
-        <div class="space-y-6">
-            @include('partials.equipment-photo-show-card', [
-                'photoPath' => $printer->photo_path,
-                'title' => 'รูปปริ๊นเตอร์',
-                'alt' => 'รูปปริ๊นเตอร์ ' . $printer->model,
-                'editRoute' => route('printers.edit', $printer),
-                'placeholderIcon' => 'fa-print',
-            ])
-
-            <!-- Status Card -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4">สถานะ</h3>
-                
-                <div class="text-center">
-                    <div class="w-16 h-16 mx-auto mb-4 rounded-full flex items-center justify-center
-                        {{ $printer->status === 'active' ? 'bg-green-100' : ($printer->status === 'maintenance' ? 'bg-yellow-100' : 'bg-red-100') }}">
-                        <i class="fas fa-print text-2xl {{ $printer->status === 'active' ? 'text-green-600' : ($printer->status === 'maintenance' ? 'text-yellow-600' : 'text-red-600') }}"></i>
-                    </div>
-                    
-                    <h4 class="text-lg font-semibold text-gray-900 mb-2">{{ $printer->status_text }}</h4>
-                    
-                    <span class="inline-flex px-3 py-1 text-sm font-semibold rounded-full
-                        {{ $printer->status === 'active' ? 'bg-green-100 text-green-800' : ($printer->status === 'maintenance' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800') }}">
-                        {{ $printer->status_text }}
-                    </span>
-                </div>
-            </div>
-
-            <!-- QR Code Card -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4">QR Code</h3>
-                
-                @if($printer->qr_code)
-                    <div class="text-center">
-                        <div class="bg-gray-50 p-4 rounded-lg mb-4">
-                            <div id="qrCodeDisplay" class="inline-block"></div>
+            <div class="order-2 xl:order-1 xl:col-span-8">
+                <div class="flex flex-col gap-4 pt-4 pb-4 sm:pt-5 sm:pb-5">
+                    @component('partials.show-section', [
+                        'id' => 'printer-show-general',
+                        'title' => 'ข้อมูลพื้นฐาน',
+                        'icon' => 'fas fa-print',
+                        'accent' => 'primary',
+                    ])
+                        <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
+                            @component('partials.show-detail-field', ['label' => 'ยี่ห้อ', 'value' => $printer->brand_text])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'รุ่น', 'value' => $printer->model])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'หมายเลขซีเรียล', 'value' => $printer->serial_number, 'mono' => true])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'ประเภทปริ๊นเตอร์', 'value' => $printer->printer_type_text])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'สถานะ'])
+                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $statusBadgeClass }}">
+                                    {{ $statusLabel }}
+                                </span>
+                            @endcomponent
+                        </dl>
+                        <div class="mt-4 rounded-lg border border-dashed border-gray-200 bg-slate-50/70 p-3.5 sm:p-4">
+                            <p class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500">ข้อมูลระบบ</p>
+                            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                @component('partials.show-detail-field', ['label' => 'วันที่สร้าง', 'value' => $createdAtThai])
+                                @endcomponent
+                                @component('partials.show-detail-field', ['label' => 'อัปเดตล่าสุด', 'value' => $updatedAtThai])
+                                @endcomponent
+                            </dl>
                         </div>
-                        
-                        <p class="text-sm text-gray-600 mb-2">รหัส: {{ $printer->qr_code }}</p>
-                        
-                        <button onclick="printQRCode('{{ $printer->qr_code }}', '{{ $printer->model }}')" 
-                                class="w-full bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
-                            <i class="fas fa-print mr-2"></i>
-                            พิมพ์ QR Code
-                        </button>
-                    </div>
-                @else
-                    <div class="text-center">
-                        <div class="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-lg flex items-center justify-center">
-                            <i class="fas fa-qrcode text-gray-400 text-xl"></i>
-                        </div>
-                        
-                        <p class="text-sm text-gray-600 mb-4">ยังไม่มี QR Code</p>
-                        
-                        <button onclick="generateQRCode()" 
-                                class="w-full bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
-                            <i class="fas fa-plus mr-2"></i>
-                            สร้าง QR Code
-                        </button>
-                    </div>
-                @endif
-            </div>
+                    @endcomponent
 
-            <!-- Quick Actions -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4">การดำเนินการ</h3>
-                
-                <div class="space-y-3">
-                    <a href="{{ route('printers.edit', $printer) }}" 
-                       class="w-full flex items-center justify-center px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors">
-                        <i class="fas fa-edit mr-2"></i>
-                        แก้ไขข้อมูล
-                    </a>
-                    
-                    <button onclick="deletePrinter({{ $printer->id }})" 
-                            class="w-full flex items-center justify-center px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
-                        <i class="fas fa-trash mr-2"></i>
-                        ลบปริ๊นเตอร์
-                    </button>
-                </div>
-            </div>
+                    @component('partials.show-section', [
+                        'id' => 'printer-show-spec',
+                        'title' => 'ข้อมูลเทคนิค',
+                        'icon' => 'fas fa-cogs',
+                        'accent' => 'emerald',
+                    ])
+                        <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
+                            @component('partials.show-detail-field', ['label' => 'ความเร็วในการพิมพ์', 'value' => $printer->print_speed])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'ความละเอียด', 'value' => $printer->resolution])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'ขนาดกระดาษรองรับ', 'value' => $printer->paper_size])
+                            @endcomponent
+                            @component('partials.show-detail-field', ['label' => 'การเชื่อมต่อ', 'value' => $connectivityLabel])
+                            @endcomponent
+                        </dl>
+                    @endcomponent
 
-            <!-- Information -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4">ข้อมูลเพิ่มเติม</h3>
-                
-                <div class="space-y-3 text-sm">
-                    <div class="flex justify-between">
-                        <span class="text-gray-600">สร้างเมื่อ:</span>
-                        <span class="text-gray-900">{{ $printer->created_at->format('d/m/Y H:i') }}</span>
-                    </div>
-                    
-                    <div class="flex justify-between">
-                        <span class="text-gray-600">อัปเดตล่าสุด:</span>
-                        <span class="text-gray-900">{{ $printer->updated_at->format('d/m/Y H:i') }}</span>
-                    </div>
+                    @if($printer->notes)
+                    @component('partials.show-section', [
+                        'id' => 'printer-show-note',
+                        'title' => 'หมายเหตุ',
+                        'icon' => 'fas fa-sticky-note',
+                        'accent' => 'amber',
+                    ])
+                        <p class="whitespace-pre-wrap rounded-lg border border-gray-100 bg-slate-50/60 px-3.5 py-3 text-sm leading-relaxed text-gray-900">{{ $printer->notes }}</p>
+                    @endcomponent
+                    @endif
                 </div>
             </div>
         </div>
@@ -203,134 +141,27 @@
 </div>
 @endsection
 
+@if($printer->qr_code)
 @push('scripts')
 <script>
-    // Generate QR Code display
-    document.addEventListener('DOMContentLoaded', function() {
-        @if($printer->qr_code)
-            generateQRDisplay('{{ $printer->qr_code }}');
-        @endif
+    document.addEventListener('DOMContentLoaded', function () {
+        var display = document.getElementById('printerQrDisplay');
+        if (!display) return;
+
+        var qrcode = @json($printer->qr_code);
+        var size = Math.min(200, Math.floor(window.innerWidth * 0.45));
+        var url = 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size + '&data=' + encodeURIComponent(qrcode);
+        var img = document.createElement('img');
+        img.src = url;
+        img.alt = 'QR Code';
+        img.width = size;
+        img.height = size;
+        img.className = 'rounded-lg';
+        img.onerror = function () {
+            img.src = 'https://chart.googleapis.com/chart?chs=' + size + 'x' + size + '&cht=qr&chl=' + encodeURIComponent(qrcode);
+        };
+        display.appendChild(img);
     });
-
-    function generateQRDisplay(qrcode) {
-        const display = document.getElementById('qrCodeDisplay');
-        if (display) {
-            display.innerHTML = '';
-            
-            try {
-                const qrCodeURL = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrcode)}`;
-                
-                const img = document.createElement('img');
-                img.src = qrCodeURL;
-                img.alt = 'QR Code';
-                img.style.width = '150px';
-                img.style.height = '150px';
-                img.style.border = '1px solid #ddd';
-                img.style.borderRadius = '8px';
-                
-                img.onerror = function() {
-                    img.src = `https://chart.googleapis.com/chart?chs=150x150&cht=qr&chl=${encodeURIComponent(qrcode)}`;
-                };
-                
-                display.appendChild(img);
-            } catch (error) {
-                console.error('QR Code generation error:', error);
-            }
-        }
-    }
-
-    function generateQRCode() {
-        Swal.fire({
-            title: 'สร้าง QR Code',
-            text: 'คุณต้องการสร้าง QR Code สำหรับปริ๊นเตอร์นี้หรือไม่?',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: 'สร้าง',
-            cancelButtonText: 'ยกเลิก'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                // Simulate QR generation
-                Swal.fire({
-                    title: 'กำลังสร้าง...',
-                    text: 'กรุณารอสักครู่',
-                    icon: 'info',
-                    timer: 2000,
-                    showConfirmButton: false
-                }).then(() => {
-                    Swal.fire({
-                        title: 'สร้างสำเร็จ!',
-                        text: 'QR Code ถูกสร้างเรียบร้อยแล้ว',
-                        icon: 'success'
-                    }).then(() => {
-                        location.reload();
-                    });
-                });
-            }
-        });
-    }
-
-    function printQRCode(qrcode, model) {
-        Swal.fire({
-            title: 'พิมพ์ QR Code',
-            html: `
-                <div class="text-center">
-                    <p class="mb-2">กำลังพิมพ์ QR Code สำหรับ:</p>
-                    <p class="font-semibold text-lg">${model}</p>
-                    <p class="text-sm text-gray-500">รหัส: ${qrcode}</p>
-                </div>
-            `,
-            icon: 'success',
-            showCancelButton: true,
-            confirmButtonText: 'พิมพ์',
-            cancelButtonText: 'ยกเลิก'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                Swal.fire({
-                    title: 'กำลังพิมพ์...',
-                    text: 'กรุณารอสักครู่',
-                    icon: 'info',
-                    timer: 2000,
-                    showConfirmButton: false
-                }).then(() => {
-                    Swal.fire({
-                        title: 'พิมพ์สำเร็จ!',
-                        text: 'QR Code ถูกพิมพ์เรียบร้อยแล้ว',
-                        icon: 'success'
-                    });
-                });
-            }
-        });
-    }
-
-    function deletePrinter(id) {
-        Swal.fire({
-            title: 'ยืนยันการลบ',
-            text: 'คุณต้องการลบปริ๊นเตอร์นี้หรือไม่?',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'ลบ',
-            cancelButtonText: 'ยกเลิก',
-            confirmButtonColor: '#ef4444'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                // Simulate deletion
-                Swal.fire({
-                    title: 'กำลังลบ...',
-                    text: 'กรุณารอสักครู่',
-                    icon: 'info',
-                    timer: 2000,
-                    showConfirmButton: false
-                }).then(() => {
-                    Swal.fire({
-                        title: 'ลบสำเร็จ!',
-                        text: 'ปริ๊นเตอร์ถูกลบเรียบร้อยแล้ว',
-                        icon: 'success'
-                    }).then(() => {
-                        window.location.href = '{{ route("printers.index") }}';
-                    });
-                });
-            }
-        });
-    }
 </script>
 @endpush
+@endif

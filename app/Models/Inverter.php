@@ -125,10 +125,12 @@ class Inverter extends Model
     // Methods
     public function generateQRCode()
     {
-        if (!$this->qr_code) {
-            $this->qr_code = 'QR-I' . str_pad($this->id, 3, '0', STR_PAD_LEFT);
+        if (! $this->qr_code) {
+            $generator = app(\App\Services\InverterQrCodeGenerator::class);
+            $this->qr_code = $generator->generateNext();
             $this->save();
         }
+
         return $this->qr_code;
     }
 

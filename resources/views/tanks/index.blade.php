@@ -79,67 +79,80 @@
 
     <!-- Search and Filter -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-        <form method="GET" action="{{ route('tanks.index') }}">
-            <div class="flex flex-col xl:flex-row gap-4 items-end">
-                <!-- Search Input -->
-                <div class="flex-1 w-full">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">ค้นหา</label>
-                    <div class="relative">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                            <i class="fas fa-search text-gray-400"></i>
+        <form id="tank-index-filter-form" method="GET" action="{{ route('tanks.index') }}">
+            @php
+                $filterInputClass = 'w-full h-10 px-3 text-sm border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500';
+            @endphp
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9.5rem_auto] gap-4 items-end">
+                <div class="min-w-0 sm:col-span-2 xl:col-span-1">
+                    <label for="tank-index-search" class="block text-sm font-medium text-gray-700 mb-1">ค้นหา</label>
+                    <div class="relative" id="tank-index-search-wrap">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none z-10">
+                            <i class="fas fa-search text-gray-400 text-sm"></i>
                         </div>
-                        <input type="text" 
-                               name="search" 
+                        <input type="text"
+                               id="tank-index-search"
+                               name="search"
                                value="{{ request('search') }}"
-                               placeholder="ค้นหารหัสถัง, QR Code, สถานที่..." 
-                               class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                               autocomplete="off">
+                               placeholder="รหัสถัง, QR, สถานที่..."
+                               title="พิมพ์อย่างน้อย 2 ตัวอักษรเพื่อดูคำแนะนำ"
+                               class="{{ $filterInputClass }} pl-9 pr-3"
+                               autocomplete="off"
+                               aria-autocomplete="list"
+                               aria-controls="tank-index-search-results"
+                               aria-expanded="false">
+                        <div id="tank-index-search-results"
+                             class="hidden absolute top-full left-0 right-0 mt-1 bg-white rounded-lg shadow-lg border border-gray-200 z-50 max-h-96 overflow-y-auto">
+                            <div id="tank-index-search-loading" class="hidden p-4 text-center text-gray-500 text-sm">
+                                <i class="fas fa-spinner fa-spin mr-2"></i>กำลังค้นหา...
+                            </div>
+                            <div id="tank-index-search-content" class="py-2"></div>
+                            <div id="tank-index-search-footer" class="hidden p-3 bg-gray-50 border-t border-gray-200 text-center">
+                                <button type="submit" class="text-sm text-primary-600 hover:text-primary-800 font-medium">
+                                    <i class="fas fa-list mr-1"></i>ดูผลลัพธ์ทั้งหมดในรายการ
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                
-                <!-- Filter Options -->
-                <div class="flex flex-col sm:flex-row gap-2 w-full xl:w-auto">
-                    <!-- Status Filter -->
-                    <div class="w-full sm:w-auto">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
-                        <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">ทุกสถานะ</option>
-                            <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>ใช้งาน</option>
-                            <option value="maintenance" {{ request('status') == 'maintenance' ? 'selected' : '' }}>ซ่อมบำรุง</option>
-                            <option value="damaged" {{ request('status') == 'damaged' ? 'selected' : '' }}>เสียหาย</option>
-                            <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>หยุดใช้งาน</option>
-                        </select>
-                    </div>
-                    
-                    <!-- Size Filter -->
-                    <div class="w-full sm:w-auto">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">ขนาดถัง</label>
-                        <select name="size" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">ทุกขนาด</option>
-                            <option value="small" {{ request('size') == 'small' ? 'selected' : '' }}>เล็ก (50L)</option>
-                            <option value="medium" {{ request('size') == 'medium' ? 'selected' : '' }}>กลาง (120L)</option>
-                            <option value="large" {{ request('size') == 'large' ? 'selected' : '' }}>ใหญ่ (240L)</option>
-                        </select>
-                    </div>
+
+                <div class="min-w-0 sm:col-span-2 xl:col-span-1">
+                    @include('partials.searchable-route-dropdown', [
+                        'prefix' => 'tank_filter_route',
+                        'hiddenName' => 'route_id',
+                        'hiddenId' => 'route_id',
+                        'routes' => $parentZoneRoutes,
+                        'selectedId' => request('route_id'),
+                        'showRegion' => false,
+                        'required' => false,
+                        'labelClass' => 'block text-sm font-medium text-gray-700 mb-1',
+                        'inputClass' => $filterInputClass . ' pr-9',
+                    ])
                 </div>
-                
-                <!-- Action Buttons -->
-                <div class="flex flex-col sm:flex-row gap-2 w-full xl:w-auto">
-                    <div class="flex gap-2 w-full sm:w-auto">
-                        <button type="submit" class="flex-1 sm:flex-none px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors">
-                            <i class="fas fa-search mr-2"></i>
-                            ค้นหา
-                        </button>
-                        <a href="{{ route('tanks.index') }}" class="flex-1 sm:flex-none px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-center">
-                            <i class="fas fa-times mr-2"></i>
-                            ล้าง
-                        </a>
-                    </div>
+
+                <div class="min-w-0">
+                    <label for="tank-index-status" class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
+                    <select id="tank-index-status" name="status" class="{{ $filterInputClass }}">
+                        <option value="">ทุกสถานะ</option>
+                        <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>ใช้งาน</option>
+                        <option value="maintenance" {{ request('status') == 'maintenance' ? 'selected' : '' }}>ซ่อมบำรุง</option>
+                        <option value="damaged" {{ request('status') == 'damaged' ? 'selected' : '' }}>เสียหาย</option>
+                        <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>หยุดใช้งาน</option>
+                    </select>
+                </div>
+
+                <div class="flex gap-2 shrink-0 sm:col-span-2 xl:col-span-1 justify-end">
+                    <button type="submit" class="inline-flex h-10 items-center justify-center px-4 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 whitespace-nowrap">
+                        <i class="fas fa-search mr-2"></i>ค้นหา
+                    </button>
+                    <a href="{{ route('tanks.index') }}" class="inline-flex h-10 items-center justify-center px-4 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 whitespace-nowrap">
+                        <i class="fas fa-times mr-2"></i>ล้าง
+                    </a>
                 </div>
             </div>
             
             <!-- Filter Status Indicator -->
-            @if(request()->hasAny(['search', 'status', 'size']))
+            @if(request()->hasAny(['search', 'status', 'route_id']))
                 <div class="mt-4 flex items-center text-sm text-primary-600">
                     <i class="fas fa-filter mr-1"></i>
                     <span>กรองข้อมูลแล้ว</span>
@@ -153,16 +166,12 @@
         <div class="p-6 border-b border-gray-200">
             <div class="flex justify-between items-center">
                 <h3 class="text-lg font-semibold text-gray-900">รายการถังขยะ</h3>
-                <div class="flex space-x-2">
-                    <button class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">
-                        <i class="fas fa-download mr-1"></i>
-                        ส่งออก
-                    </button>
-                    <button class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">
-                        <i class="fas fa-filter mr-1"></i>
-                        กรอง
-                    </button>
-                </div>
+                <button type="button"
+                        id="tank-print-qr-open-btn"
+                        class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700">
+                    <i class="fas fa-qrcode mr-2"></i>
+                    พิมพ์ QR Code
+                </button>
             </div>
         </div>
         <div class="overflow-x-auto">
@@ -229,9 +238,26 @@
                             </div>
                         </td>
                         <td class="px-6 py-4">
-                            <div class="text-sm text-gray-900">{{ optional($tank->hospital)->hospital_name ?? '—' }}</div>
-                            @php $locLine = $tank->location_note ?: $tank->note; @endphp
-                            <div class="text-sm text-gray-500 max-w-xs truncate" title="{{ $locLine }}">{{ $locLine ? \Illuminate\Support\Str::limit($locLine, 48) : '—' }}</div>
+                            @php
+                                $hospital = $tank->hospital;
+                                $routeLabel = $hospital?->workRouteDisplayLabel();
+                                $locLine = $tank->location_note ?: $tank->note;
+                            @endphp
+                            <div class="text-sm text-primary-700 font-medium max-w-xs truncate" title="{{ $routeLabel }}">
+                                @if($routeLabel)
+                                    <i class="fas fa-road mr-1 text-primary-500 text-xs" aria-hidden="true"></i>{{ $routeLabel }}
+                                @else
+                                    <span class="text-gray-400 font-normal">สายงาน: —</span>
+                                @endif
+                            </div>
+                            <div class="text-sm text-gray-900 max-w-xs truncate" title="{{ $hospital?->hospital_name }}">
+                                {{ $hospital?->hospital_name ?? '—' }}
+                            </div>
+                            @if($locLine)
+                                <div class="text-xs text-gray-500 max-w-xs truncate mt-0.5" title="{{ $locLine }}">
+                                    {{ \Illuminate\Support\Str::limit($locLine, 48) }}
+                                </div>
+                            @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             @if($tank->inactive == 0)
@@ -372,6 +398,8 @@
         </div>
     </div>
 </div>
+
+@include('tanks.partials.print-qr-modal')
 @endsection
 
 @push('styles')
@@ -423,7 +451,16 @@
 </style>
 @endpush
 
+@include('tanks.partials.index-search-script')
+@include('partials.bind-searchable-route-dropdown-script', [
+    'prefix' => 'tank_filter_route',
+    'hiddenId' => 'route_id',
+    'routesWindowKey' => 'tankFilterRoutes',
+    'routes' => $parentZoneRoutes,
+])
+
 @push('scripts')
+@include('tanks.partials.print-qr-script')
 <script>
     let currentQRCode = '';
     let currentTankCode = '';

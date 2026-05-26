@@ -100,10 +100,14 @@ class Printer extends Model
     // Methods
     public function generateQRCode()
     {
-        if (!$this->qr_code) {
-            $this->qr_code = 'QR-P' . str_pad($this->id, 3, '0', STR_PAD_LEFT);
-            $this->save();
+        if ($this->qr_code) {
+            return $this->qr_code;
         }
+
+        $generator = app(\App\Services\PrinterQrCodeGenerator::class);
+        $this->qr_code = $generator->generateNext();
+        $this->save();
+
         return $this->qr_code;
     }
 

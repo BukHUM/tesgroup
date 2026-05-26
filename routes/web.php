@@ -16,7 +16,6 @@ use App\Http\Controllers\PublicSurveyController;
 use App\Http\Controllers\PublicTrackController;
 use App\Http\Controllers\LineMessageLogController;
 use App\Http\Controllers\PrinterController;
-use App\Http\Controllers\QrCodeController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ScaleController;
@@ -157,24 +156,38 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission:tanks'])->group(function () {
+        Route::get('/tanks/search', [TankController::class, 'searchSuggestions'])->name('tanks.search');
+        Route::get('/tanks/print-qr-pdf', [TankController::class, 'printQrPdf'])->name('tanks.print-qr-pdf');
+        Route::get('/tanks/generate-code', [TankController::class, 'generateTankCode'])->name('tanks.generate-code');
+        Route::post('/tanks/materials/ajax', [TankController::class, 'ajaxStoreMaterial'])->name('tanks.materials.ajax-store');
+        Route::post('/tanks/colors/ajax', [TankController::class, 'ajaxStoreColor'])->name('tanks.colors.ajax-store');
         Route::resource('tanks', TankController::class);
         Route::post('/tanks/{tank}/generate-qr', [TankController::class, 'generateQR'])->name('tanks.generate-qr');
         Route::post('/tanks/{tank}/print-qr', [TankController::class, 'printQR'])->name('tanks.print-qr');
     });
 
     Route::middleware(['web.permission:printers'])->group(function () {
+        Route::get('/printers/search', [PrinterController::class, 'searchSuggestions'])->name('printers.search');
+        Route::get('/printers/print-qr-pdf', [PrinterController::class, 'printQrPdf'])->name('printers.print-qr-pdf');
+        Route::get('/printers/generate-qr-code', [PrinterController::class, 'generateQrCode'])->name('printers.generate-qr-code');
         Route::resource('printers', PrinterController::class);
         Route::post('/printers/{printer}/generate-qr', [PrinterController::class, 'generateQR'])->name('printers.generate-qr');
         Route::post('/printers/{printer}/print-qr', [PrinterController::class, 'printQR'])->name('printers.print-qr');
     });
 
     Route::middleware(['web.permission:scales'])->group(function () {
+        Route::get('/scales/search', [ScaleController::class, 'searchSuggestions'])->name('scales.search');
+        Route::get('/scales/print-qr-pdf', [ScaleController::class, 'printQrPdf'])->name('scales.print-qr-pdf');
+        Route::get('/scales/generate-qr-code', [ScaleController::class, 'generateQrCode'])->name('scales.generate-qr-code');
         Route::resource('scales', ScaleController::class);
         Route::post('/scales/{scale}/generate-qr', [ScaleController::class, 'generateQR'])->name('scales.generate-qr');
         Route::post('/scales/{scale}/print-qr', [ScaleController::class, 'printQR'])->name('scales.print-qr');
     });
 
     Route::middleware(['web.permission:inverters'])->group(function () {
+        Route::get('/inverters/search', [InverterController::class, 'searchSuggestions'])->name('inverters.search');
+        Route::get('/inverters/print-qr-pdf', [InverterController::class, 'printQrPdf'])->name('inverters.print-qr-pdf');
+        Route::get('/inverters/generate-qr-code', [InverterController::class, 'generateQrCode'])->name('inverters.generate-qr-code');
         Route::resource('inverters', InverterController::class);
         Route::post('/inverters/{inverter}/generate-qr', [InverterController::class, 'generateQR'])->name('inverters.generate-qr');
         Route::post('/inverters/{inverter}/print-qr', [InverterController::class, 'printQR'])->name('inverters.print-qr');
@@ -193,12 +206,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('parent-zones/routes/create', [ParentZoneController::class, 'routesCreate'])->name('parent-zones.routes.create');
         Route::post('parent-zones/routes', [ParentZoneController::class, 'routesStore'])->name('parent-zones.routes.store');
         Route::resource('parent-zones', ParentZoneController::class)->only(['show', 'edit', 'update', 'destroy']);
-    });
-
-    Route::middleware(['web.permission:qr_codes'])->group(function () {
-        Route::get('qr-codes/export', [QrCodeController::class, 'export'])->name('qr-codes.export');
-        Route::post('qr-codes/bulk-action', [QrCodeController::class, 'bulkAction'])->name('qr-codes.bulk-action');
-        Route::resource('qr-codes', QrCodeController::class);
     });
 
     Route::middleware(['web.permission:reports'])->group(function () {

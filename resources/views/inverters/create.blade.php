@@ -1,290 +1,41 @@
 @extends('layouts.app')
 
-@section('title', 'เพิ่มเครื่องแปลงไฟใหม่ - TES Group')
+@section('title', 'เพิ่มเครื่องแปลงไฟ - TES Group')
 
 @section('content')
 <div class="p-6">
-    <!-- Page Header -->
-    <div class="tes-page-header mb-8">
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">เพิ่มเครื่องแปลงไฟใหม่</h2>
-                <p class="text-gray-600">เพิ่มข้อมูลเครื่องแปลงไฟและสร้าง QR Code</p>
-            </div>
-            <a href="{{ route('inverters.index') }}" class="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition-colors">
-                <i class="fas fa-arrow-left mr-2"></i>
-                กลับ
-            </a>
-        </div>
-    </div>
+    @include('partials.form-page-header', [
+        'title' => 'เพิ่มเครื่องแปลงไฟ',
+        'subtitle' => 'เพิ่มข้อมูลเครื่องแปลงไฟและสร้าง QR Code (INV) เข้าระบบ',
+    ])
 
-    <!-- Form -->
-    <div class="max-w-4xl mx-auto">
-        <form action="{{ route('inverters.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
+    @include('partials.form-flash-alerts')
+
+    <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+        <div class="border-b border-gray-200 bg-slate-50/80 px-4 py-2.5 text-sm text-gray-600 sm:px-6">
+            ช่องที่มี <span class="font-medium text-red-500">*</span> ต้องกรอก
+        </div>
+
+        <form id="inverter-main-form" action="{{ route('inverters.store') }}" method="POST" enctype="multipart/form-data">
             @csrf
             @include('partials.form-return-to', ['fallback' => route('inverters.index', [], false)])
 
-            <!-- Basic Information -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <i class="fas fa-info-circle text-primary-600 mr-2"></i>
-                    ข้อมูลพื้นฐาน
-                </h3>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Brand -->
-                    <div>
-                        <label for="brand" class="block text-sm font-medium text-gray-700 mb-2">
-                            ยี่ห้อ <span class="text-red-500">*</span>
-                        </label>
-                        <select name="brand" id="brand" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">เลือกยี่ห้อ</option>
-                            <option value="schneider" {{ old('brand') == 'schneider' ? 'selected' : '' }}>Schneider Electric</option>
-                            <option value="abb" {{ old('brand') == 'abb' ? 'selected' : '' }}>ABB</option>
-                            <option value="siemens" {{ old('brand') == 'siemens' ? 'selected' : '' }}>Siemens</option>
-                            <option value="mitsubishi" {{ old('brand') == 'mitsubishi' ? 'selected' : '' }}>Mitsubishi Electric</option>
-                            <option value="omron" {{ old('brand') == 'omron' ? 'selected' : '' }}>Omron</option>
-                            <option value="delta" {{ old('brand') == 'delta' ? 'selected' : '' }}>Delta Electronics</option>
-                            <option value="yaskawa" {{ old('brand') == 'yaskawa' ? 'selected' : '' }}>Yaskawa</option>
-                            <option value="fuji" {{ old('brand') == 'fuji' ? 'selected' : '' }}>Fuji Electric</option>
-                        </select>
-                        @error('brand')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Model -->
-                    <div>
-                        <label for="model" class="block text-sm font-medium text-gray-700 mb-2">
-                            รุ่น <span class="text-red-500">*</span>
-                        </label>
-                        <input type="text" 
-                               name="model" 
-                               id="model" 
-                               value="{{ old('model') }}"
-                               placeholder="เช่น ATV320U15N4C, ACS550-01-03A3-4"
-                               required
-                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                        @error('model')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Serial Number -->
-                    <div>
-                        <label for="serial_number" class="block text-sm font-medium text-gray-700 mb-2">
-                            หมายเลขซีเรียล <span class="text-red-500">*</span>
-                        </label>
-                        <input type="text" 
-                               name="serial_number" 
-                               id="serial_number" 
-                               value="{{ old('serial_number') }}"
-                               placeholder="เช่น SCH320001"
-                               required
-                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                        @error('serial_number')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Inverter Type -->
-                    <div>
-                        <label for="inverter_type" class="block text-sm font-medium text-gray-700 mb-2">
-                            ประเภทเครื่องแปลงไฟ <span class="text-red-500">*</span>
-                        </label>
-                        <select name="inverter_type" id="inverter_type" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">เลือกประเภท</option>
-                            <option value="ac_drive" {{ old('inverter_type') == 'ac_drive' ? 'selected' : '' }}>AC Drive (VFD)</option>
-                            <option value="dc_drive" {{ old('inverter_type') == 'dc_drive' ? 'selected' : '' }}>DC Drive</option>
-                            <option value="servo_drive" {{ old('inverter_type') == 'servo_drive' ? 'selected' : '' }}>Servo Drive</option>
-                            <option value="frequency_converter" {{ old('inverter_type') == 'frequency_converter' ? 'selected' : '' }}>Frequency Converter</option>
-                            <option value="power_inverter" {{ old('inverter_type') == 'power_inverter' ? 'selected' : '' }}>Power Inverter</option>
-                            <option value="ups_inverter" {{ old('inverter_type') == 'ups_inverter' ? 'selected' : '' }}>UPS Inverter</option>
-                        </select>
-                        @error('inverter_type')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    @include('inverters.partials.form-qr-fields')
-                </div>
-            </div>
-
-            <!-- Technical Specifications -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <i class="fas fa-cogs text-primary-600 mr-2"></i>
-                    ข้อมูลเทคนิค
-                </h3>
-                
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Power Rating -->
-                    <div>
-                        <label for="power_rating" class="block text-sm font-medium text-gray-700 mb-2">
-                            กำลังไฟ (kW) <span class="text-red-500">*</span>
-                        </label>
-                        <input type="number" 
-                               name="power_rating" 
-                               id="power_rating" 
-                               value="{{ old('power_rating') }}"
-                               placeholder="เช่น 1.5"
-                               min="0.1"
-                               step="0.1"
-                               required
-                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                        @error('power_rating')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Input Voltage -->
-                    <div>
-                        <label for="input_voltage" class="block text-sm font-medium text-gray-700 mb-2">
-                            แรงดันเข้า (V) <span class="text-red-500">*</span>
-                        </label>
-                        <input type="number" 
-                               name="input_voltage" 
-                               id="input_voltage" 
-                               value="{{ old('input_voltage') }}"
-                               placeholder="เช่น 380"
-                               min="0"
-                               step="0.1"
-                               required
-                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                        @error('input_voltage')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Output Voltage -->
-                    <div>
-                        <label for="output_voltage" class="block text-sm font-medium text-gray-700 mb-2">
-                            แรงดันออก (V) <span class="text-red-500">*</span>
-                        </label>
-                        <input type="number" 
-                               name="output_voltage" 
-                               id="output_voltage" 
-                               value="{{ old('output_voltage') }}"
-                               placeholder="เช่น 380"
-                               min="0"
-                               step="0.1"
-                               required
-                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                        @error('output_voltage')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Frequency -->
-                    <div>
-                        <label for="frequency" class="block text-sm font-medium text-gray-700 mb-2">
-                            ความถี่ (Hz)
-                        </label>
-                        <input type="number" 
-                               name="frequency" 
-                               id="frequency" 
-                               value="{{ old('frequency') }}"
-                               placeholder="เช่น 50"
-                               min="0"
-                               step="0.1"
-                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                        @error('frequency')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Efficiency -->
-                    <div>
-                        <label for="efficiency" class="block text-sm font-medium text-gray-700 mb-2">
-                            ประสิทธิภาพ (%)
-                        </label>
-                        <input type="number" 
-                               name="efficiency" 
-                               id="efficiency" 
-                               value="{{ old('efficiency') }}"
-                               placeholder="เช่น 95.5"
-                               min="0"
-                               max="100"
-                               step="0.01"
-                               class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                        @error('efficiency')
-                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
-            </div>
-
-            @include('inverters.partials.work-route-field', [
+            @include('inverters.partials.form-content', [
+                'inverter' => null,
+                'hospitals' => $hospitals,
                 'parentZoneRoutes' => $parentZoneRoutes,
-                'selectedParentZoneId' => old('parent_zone_id'),
+                'suggestedQrCode' => $suggestedQrCode,
+                'cancelUrl' => route('inverters.index'),
             ])
-
-            <!-- Status -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <i class="fas fa-toggle-on text-primary-600 mr-2"></i>
-                    สถานะ
-                </h3>
-                <div class="max-w-md">
-                    <label for="status" class="block text-sm font-medium text-gray-700 mb-2">
-                        สถานะ <span class="text-red-500">*</span>
-                    </label>
-                    <select name="status" id="status" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
-                        <option value="">เลือกสถานะ</option>
-                        <option value="active" {{ old('status') == 'active' ? 'selected' : '' }}>ใช้งาน</option>
-                        <option value="maintenance" {{ old('status') == 'maintenance' ? 'selected' : '' }}>ซ่อมบำรุง</option>
-                        <option value="inactive" {{ old('status') == 'inactive' ? 'selected' : '' }}>หยุดใช้งาน</option>
-                    </select>
-                    @error('status')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                    @enderror
-                </div>
-            </div>
-
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                @include('partials.equipment-photo-upload', [
-                    'heading' => 'รูปเครื่องแปลงไฟ',
-                    'uid' => 'inverter-create',
-                ])
-            </div>
-
-            <!-- Notes -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center">
-                    <i class="fas fa-sticky-note text-primary-600 mr-2"></i>
-                    หมายเหตุ
-                </h3>
-                
-                <div>
-                    <label for="notes" class="block text-sm font-medium text-gray-700 mb-2">
-                        หมายเหตุเพิ่มเติม
-                    </label>
-                    <textarea name="notes" 
-                              id="notes" 
-                              rows="4"
-                              placeholder="เช่น ข้อมูลการติดตั้ง, การซ่อมบำรุง, การใช้งานพิเศษ, หรือหมายเหตุอื่นๆ"
-                              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">{{ old('notes') }}</textarea>
-                    @error('notes')
-                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                    @enderror
-                </div>
-            </div>
-
-            <!-- Action Buttons -->
-            <div class="flex justify-end space-x-4">
-                <a href="{{ route('inverters.index') }}" class="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors">
-                    ยกเลิก
-                </a>
-                <button type="submit" class="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors">
-                    <i class="fas fa-save mr-2"></i>
-                    บันทึกข้อมูล
-                </button>
-            </div>
         </form>
     </div>
 </div>
 @endsection
 
 @push('scripts')
+@include('inverters.partials.form-placement-script', [
+    'parentZoneRoutes' => $parentZoneRoutes,
+    'hospitals' => $hospitals,
+])
 @include('inverters.partials.form-qr-script')
 @endpush

@@ -670,8 +670,7 @@
 
         // Check if any QR Code related page is active on page load
         document.addEventListener('DOMContentLoaded', function() {
-            const isQRCodePage = window.location.pathname.includes('/qr-codes') || 
-                                window.location.pathname.includes('/vehicles') || 
+            const isQRCodePage = window.location.pathname.includes('/vehicles') || 
                                 window.location.pathname.includes('/tanks') ||
                                 window.location.pathname.includes('/printers') ||
                                 window.location.pathname.includes('/scales') ||

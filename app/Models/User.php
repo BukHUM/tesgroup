@@ -421,7 +421,6 @@ class User extends Authenticatable
             'factories' => fn () => route('factories.index'),
             'waste_types' => fn () => route('waste-types.index'),
             'parent_zones' => fn () => route('parent-zones.regions.index'),
-            'qr_codes' => fn () => route('qr-codes.index'),
             'cars' => fn () => route('vehicles.index'),
             'tanks' => fn () => route('tanks.index'),
             'printers' => fn () => route('printers.index'),

@@ -28,7 +28,6 @@ class AdminUserSeeder extends Seeder
                 'transactions' => true,
                 'reports' => true,
                 'settings' => true,
-                'qr_codes' => true,
                 'tanks' => true,
                 'cars' => true,
                 'suppliers' => true,
