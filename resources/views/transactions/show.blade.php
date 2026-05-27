@@ -38,7 +38,7 @@
                         <p class="font-medium">{{ $transaction->factory->full_name ?? 'ไม่ระบุ' }}</p>
                     </x-transaction-show-field>
                     <x-transaction-show-field label="ทะเบียนรถ" icon="fa-truck">
-                        <p>{{ $transaction->car->car_no ?? 'ไม่ระบุ' }}</p>
+                        <p>{{ ($transaction->car && ! $transaction->car->isSentinel()) ? $transaction->car->car_no : 'ไม่ระบุ' }}</p>
                     </x-transaction-show-field>
                     <x-transaction-show-field label="เวลาตามแผน / เช็คอิน" icon="fa-clock">
                         <div class="space-y-2 text-sm">

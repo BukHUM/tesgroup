@@ -383,7 +383,7 @@ class TransactionController extends Controller
             'route_parent_zone_id' => $request->route_parent_zone_id,
             'factory_id' => $request->factory_id,
             'driver_id' => $request->driver_id,
-            'car_id' => $request->car_id ?? 0,
+            'car_id' => Car::resolveTransactionCarId($request->input('car_id')),
             'waste_type_id' => $request->waste_type_id,
             'note' => $request->note,
             'created_by' => auth()->id(),
