@@ -106,6 +106,26 @@ class FeedbackNotificationTest extends TestCase
         ]);
     }
 
+    public function test_high_hierarchy_role_is_feedback_manager(): void
+    {
+        $manager = $this->createUser('hierarchy_mgr');
+        $role = Role::query()->firstOrCreate(
+            ['name' => 'CustomHighLevel'],
+            [
+                'description' => 'Test high hierarchy',
+                'hierarchy_level' => 100000,
+                'inactive' => 0,
+                'web_permissions' => [],
+            ]
+        );
+        $manager->roles()->syncWithoutDetaching([$role->id]);
+
+        $this->assertContains(
+            (int) $manager->fresh()->id,
+            \App\Support\FeedbackManagerUserIds::resolve()
+        );
+    }
+
     /**
      * @return array{0: User, 1: User}
      */

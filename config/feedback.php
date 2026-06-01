@@ -12,6 +12,20 @@ return [
     ))),
 
     /*
+    | บังคับแจ้งเตือน user เหล่านี้เสมอ (กรณี legacy admin ไม่มีบทบาทใน tb_user_roles)
+    | FEEDBACK_ALWAYS_NOTIFY_USER_IDS=670409
+    | FEEDBACK_ALWAYS_NOTIFY_EMAILS=pairor@gmail.com
+    */
+    'always_notify_user_ids' => array_values(array_filter(array_map(
+        'intval',
+        explode(',', (string) env('FEEDBACK_ALWAYS_NOTIFY_USER_IDS', ''))
+    ), fn (int $id) => $id > 0)),
+    'always_notify_emails' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('FEEDBACK_ALWAYS_NOTIFY_EMAILS', ''))
+    ))),
+
+    /*
     | ปิดเคสอัตโนมัติ: สถานะ "แก้ไขแล้ว" หากผู้แจ้งไม่ตอบกลับภายใน X ชั่วโมง
     */
     'auto_close' => [
