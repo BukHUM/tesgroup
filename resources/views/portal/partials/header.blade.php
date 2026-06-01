@@ -1,38 +1,50 @@
 @php
     $currentRoute = $currentRoute ?? '';
+    $nav = [
+        'dashboard' => ['route' => 'portal.dashboard', 'label' => 'ภาพรวม', 'icon' => 'fa-chart-pie', 'match' => 'dashboard'],
+        'transactions' => ['route' => 'portal.transactions.index', 'label' => 'รายการเก็บขน', 'icon' => 'fa-truck', 'match' => 'transactions'],
+        'stats' => ['route' => 'portal.stats', 'label' => 'สถิติ', 'icon' => 'fa-chart-column', 'match' => 'stats'],
+    ];
 @endphp
-<header class="border-b border-gray-200 bg-white">
-    <div class="mx-auto max-w-lg px-4 py-3">
-        <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0">
-                <p class="truncate text-sm font-semibold text-gray-900">{{ $hospital->hospital_name ?? '' }}</p>
-                @if(!empty($displayName))
-                    <p class="truncate text-xs text-gray-500">{{ $displayName }}</p>
-                @endif
+<header class="tes-portal-header">
+    <div class="tes-portal-header__inner">
+        <div class="tes-portal-header__top">
+            <div class="flex min-w-0 items-center gap-3">
+                <img src="{{ asset('logo-removebg-preview.png') }}" alt="TES Group" class="tes-portal-header__logo" width="80" height="28" decoding="async">
+                <div class="min-w-0">
+                    <p class="tes-portal-header__hospital truncate">{{ $hospital->hospital_name ?? '' }}</p>
+                    @if(!empty($displayName))
+                        <p class="tes-portal-header__user truncate">{{ $displayName }}</p>
+                    @endif
+                </div>
             </div>
-            <div class="flex shrink-0 items-center gap-2">
+            <div class="tes-portal-header__actions">
                 @if(($allowedHospitalCount ?? 1) > 1)
-                    <a href="{{ route('portal.hospitals.select') }}" class="text-xs text-blue-700 hover:underline">สลับ รพ.</a>
+                    <a href="{{ route('portal.hospitals.select') }}" class="tes-portal-header__link">
+                        <i class="fas fa-hospital mr-1"></i>สลับ รพ.
+                    </a>
                 @endif
                 <form method="POST" action="{{ route('portal.logout') }}">
                     @csrf
-                    <button type="submit" class="text-xs text-gray-500 hover:text-gray-800">ออก</button>
+                    <button type="submit" class="tes-portal-header__link" title="ออกจากระบบ">
+                        <i class="fas fa-right-from-bracket"></i>
+                    </button>
                 </form>
             </div>
         </div>
-        <nav class="mt-3 flex gap-1 border-t border-gray-100 pt-3 text-xs">
-            <a href="{{ route('portal.dashboard') }}"
-               class="rounded-md px-2.5 py-1.5 {{ $currentRoute === 'dashboard' ? 'bg-blue-100 font-medium text-blue-800' : 'text-gray-600 hover:bg-gray-100' }}">
-                ภาพรวม
-            </a>
-            <a href="{{ route('portal.transactions.index') }}"
-               class="rounded-md px-2.5 py-1.5 {{ str_starts_with($currentRoute, 'transactions') ? 'bg-blue-100 font-medium text-blue-800' : 'text-gray-600 hover:bg-gray-100' }}">
-                รายการเก็บขน
-            </a>
-            <a href="{{ route('portal.stats') }}"
-               class="rounded-md px-2.5 py-1.5 {{ $currentRoute === 'stats' ? 'bg-blue-100 font-medium text-blue-800' : 'text-gray-600 hover:bg-gray-100' }}">
-                สถิติ
-            </a>
+        <nav class="tes-portal-nav" aria-label="เมนูพอร์ทัล">
+            @foreach($nav as $key => $item)
+                @php
+                    $active = $key === 'transactions'
+                        ? str_starts_with($currentRoute, 'transactions')
+                        : $currentRoute === $item['match'];
+                @endphp
+                <a href="{{ route($item['route']) }}"
+                   class="tes-portal-nav__item {{ $active ? 'tes-portal-nav__item--active' : '' }}">
+                    <i class="fas {{ $item['icon'] }} text-xs"></i>
+                    {{ $item['label'] }}
+                </a>
+            @endforeach
         </nav>
     </div>
 </header>

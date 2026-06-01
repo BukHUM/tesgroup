@@ -3,82 +3,69 @@
 @section('title', 'สถิติ')
 
 @section('header')
-    @include('portal.partials.header', [
-        'hospital' => $hospital,
-        'displayName' => $displayName,
-        'allowedHospitalCount' => $allowedHospitalCount,
-        'currentRoute' => 'stats',
-    ])
+    @include('portal.partials.header', compact('hospital', 'displayName', 'allowedHospitalCount') + ['currentRoute' => 'stats'])
 @endsection
 
 @section('content')
-@php
-    $r = $report;
-@endphp
+@php $r = $report; @endphp
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
     <p class="text-xs text-gray-500">{{ $r['range_label'] }}</p>
     <div class="flex flex-wrap items-center gap-2">
-    @if($csvExportEnabled ?? false)
-        <a href="{{ route('portal.stats.export', ['months' => $months]) }}"
-           class="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
-            <i class="fas fa-download"></i> CSV
-        </a>
-    @endif
-    <div class="flex gap-1 rounded-lg border border-gray-200 bg-white p-0.5 text-xs">
-        @foreach([3 => '3 เดือน', 6 => '6 เดือน', 12 => '12 เดือน'] as $m => $label)
-            <a href="{{ route('portal.stats', ['months' => $m]) }}"
-               class="rounded-md px-2.5 py-1 {{ $months === $m ? 'bg-blue-700 font-medium text-white' : 'text-gray-600 hover:bg-gray-50' }}">
-                {{ $label }}
+        @if($csvExportEnabled ?? false)
+            <a href="{{ route('portal.stats.export', ['months' => $months]) }}" class="portal-btn portal-btn--secondary !py-1.5 !px-2.5 text-xs">
+                <i class="fas fa-download"></i> CSV
             </a>
-        @endforeach
-    </div>
+        @endif
+        <div class="portal-segment">
+            @foreach([3 => '3 เดือน', 6 => '6 เดือน', 12 => '12 เดือน'] as $m => $label)
+                <a href="{{ route('portal.stats', ['months' => $m]) }}"
+                   class="portal-segment__item {{ $months === $m ? 'portal-segment__item--active' : '' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
     </div>
 </div>
 
-<div class="mb-4 grid grid-cols-2 gap-2">
-    <div class="rounded-xl border border-gray-200 bg-white p-3">
-        <p class="text-xs text-gray-500">งานทั้งหมด</p>
-        <p class="mt-1 text-xl font-semibold tabular-nums">{{ number_format($r['total_jobs']) }}</p>
+<div class="portal-stat-grid">
+    <div class="hospital-stat-card">
+        <p>{{ number_format($r['total_jobs']) }}</p>
+        <p>งานทั้งหมด</p>
     </div>
-    <div class="rounded-xl border border-gray-200 bg-white p-3">
-        <p class="text-xs text-gray-500">เก็บเสร็จแล้ว</p>
-        <p class="mt-1 text-xl font-semibold tabular-nums text-green-700">{{ number_format($r['completed']) }}</p>
-        @if($r['completion_rate'] !== null)
-            <p class="text-xs text-gray-500">{{ $r['completion_rate'] }}%</p>
-        @endif
+    <div class="hospital-stat-card hospital-stat-card--green">
+        <p class="text-green-600">{{ number_format($r['completed']) }}</p>
+        <p>เก็บเสร็จแล้ว @if($r['completion_rate'] !== null)<span class="block text-[10px] opacity-80">{{ $r['completion_rate'] }}%</span>@endif</p>
     </div>
-    <div class="rounded-xl border border-gray-200 bg-white p-3">
-        <p class="text-xs text-gray-500">ค้างเกินกำหนด</p>
-        <p class="mt-1 text-xl font-semibold tabular-nums {{ $r['overdue_open'] > 0 ? 'text-red-600' : 'text-gray-900' }}">
-            {{ number_format($r['overdue_open']) }}
-        </p>
+    <div class="hospital-stat-card hospital-stat-card--red">
+        <p class="{{ $r['overdue_open'] > 0 ? 'text-red-600' : '' }}">{{ number_format($r['overdue_open']) }}</p>
+        <p>ค้างเกินกำหนด</p>
     </div>
-    <div class="rounded-xl border border-gray-200 bg-white p-3">
-        <p class="text-xs text-gray-500">ความพึงพอใจเฉลี่ย</p>
+    <div class="hospital-stat-card hospital-stat-card--amber">
         @if($r['avg_score'] !== null)
-            <p class="mt-1 text-xl font-semibold tabular-nums">{{ number_format($r['avg_score'], 1) }}<span class="text-sm font-normal text-gray-500">/5</span></p>
-            <p class="text-xs text-gray-500">จาก {{ number_format($r['rated_count']) }} ครั้ง</p>
+            <p class="text-amber-600">{{ number_format($r['avg_score'], 1) }}<span class="text-sm font-normal text-gray-500">/5</span></p>
+            <p>ความพึงพอใจ · {{ number_format($r['rated_count']) }} ครั้ง</p>
         @else
-            <p class="mt-1 text-sm text-gray-400">ยังไม่มีข้อมูล</p>
+            <p class="text-gray-400 text-base">—</p>
+            <p>ความพึงพอใจ</p>
         @endif
     </div>
 </div>
 
-<div class="rounded-xl border border-gray-200 bg-white p-4">
-    <h2 class="mb-3 text-sm font-semibold text-gray-900">จำนวนงานรายเดือน</h2>
-    <div class="h-48">
+<div class="tes-card tes-card-static portal-card">
+    <h2 class="portal-card__title"><i class="fas fa-chart-column"></i> จำนวนงานรายเดือน</h2>
+    <div class="h-48 mt-2">
         <canvas id="portalJobsChart" aria-label="กราฟจำนวนงานรายเดือน"></canvas>
     </div>
 </div>
 
 @if(collect($r['chart_scores'])->filter()->isNotEmpty())
-    <div class="mt-4 rounded-xl border border-gray-200 bg-white p-4">
-        <h2 class="mb-3 text-sm font-semibold text-gray-900">ความพึงพอใจเฉลี่ยรายเดือน</h2>
-        <div class="h-40">
-            <canvas id="portalScoreChart" aria-label="กราฟความพึงพอใจรายเดือน"></canvas>
-        </div>
+<div class="tes-card tes-card-static portal-card mt-4">
+    <h2 class="portal-card__title"><i class="fas fa-star"></i> ความพึงพอใจเฉลี่ยรายเดือน</h2>
+    <div class="h-40 mt-2">
+        <canvas id="portalScoreChart" aria-label="กราฟความพึงพอใจรายเดือน"></canvas>
     </div>
+</div>
 @endif
 @endsection
 
@@ -86,6 +73,9 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 (function () {
+    const brandBlue = 'rgba(30, 136, 229, 0.35)';
+    const brandGreen = 'rgba(46, 125, 50, 0.8)';
+    const brandOrange = 'rgb(234, 88, 12)';
     const labels = @json($r['chart_labels']);
     const completed = @json($r['chart_completed']);
     const total = @json($r['chart_total']);
@@ -98,8 +88,8 @@
             data: {
                 labels,
                 datasets: [
-                    { label: 'ทั้งหมด', data: total, backgroundColor: 'rgba(59, 130, 246, 0.35)' },
-                    { label: 'เสร็จแล้ว', data: completed, backgroundColor: 'rgba(22, 163, 74, 0.75)' },
+                    { label: 'ทั้งหมด', data: total, backgroundColor: brandBlue },
+                    { label: 'เสร็จแล้ว', data: completed, backgroundColor: brandGreen },
                 ],
             },
             options: {
@@ -123,7 +113,7 @@
                 datasets: [{
                     label: 'คะแนนเฉลี่ย',
                     data: scores,
-                    borderColor: 'rgb(234, 88, 12)',
+                    borderColor: brandOrange,
                     backgroundColor: 'rgba(234, 88, 12, 0.1)',
                     spanGaps: true,
                     tension: 0.25,

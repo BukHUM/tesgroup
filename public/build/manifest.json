@@ -16,11 +16,19 @@
     "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-v4compatibility.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-Ds5kvc0Q.css",
+    "file": "assets/app-CwAqUw_h.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "names": [
       "app.css"
+    ]
+  },
+  "resources/css/portal.css": {
+    "file": "assets/portal-DxHEms87.css",
+    "src": "resources/css/portal.css",
+    "isEntry": true,
+    "names": [
+      "portal.css"
     ]
   },
   "resources/js/app.js": {
