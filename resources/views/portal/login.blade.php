@@ -31,7 +31,8 @@
             </div>
         @else
             <p class="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">
-                ยังไม่ตั้งค่า LINE Login — ใช้บัญชีอีเมลที่ Admin อนุมัติ หรือตั้งค่า <code class="text-xs">LINE_LOGIN_CHANNEL_*</code>
+                ยังไม่ตั้งค่า LINE Login — ใช้บัญชีอีเมลที่ Admin อนุมัติ หรือตั้งที่
+                <strong>ตั้งค่าระบบ → การแจ้งเตือน → LINE OA</strong> (ส่วนพอร์ทัลลูกค้า)
             </p>
         @endif
 

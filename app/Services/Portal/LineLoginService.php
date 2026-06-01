@@ -2,25 +2,32 @@
 
 namespace App\Services\Portal;
 
+use App\Services\ChannelSettingsService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class LineLoginService
 {
+    public function __construct(
+        private readonly ChannelSettingsService $channelSettings,
+    ) {}
+
     public function isConfigured(): bool
     {
-        $id = config('portal.line_login.channel_id');
-        $secret = config('portal.line_login.channel_secret');
+        return $this->channelSettings->isPortalLineLoginConfigured();
+    }
 
-        return is_string($id) && $id !== '' && is_string($secret) && $secret !== '';
+    public function liffId(): ?string
+    {
+        return $this->channelSettings->getPortalLiffId();
     }
 
     public function authorizeUrl(string $state): string
     {
         $params = http_build_query([
             'response_type' => 'code',
-            'client_id' => config('portal.line_login.channel_id'),
+            'client_id' => $this->loginChannelId(),
             'redirect_uri' => $this->callbackUrl(),
             'state' => $state,
             'scope' => 'profile openid',
@@ -51,8 +58,8 @@ class LineLoginService
                     'grant_type' => 'authorization_code',
                     'code' => $code,
                     'redirect_uri' => $this->callbackUrl(),
-                    'client_id' => config('portal.line_login.channel_id'),
-                    'client_secret' => config('portal.line_login.channel_secret'),
+                    'client_id' => $this->loginChannelId(),
+                    'client_secret' => $this->loginChannelSecret(),
                 ]);
 
             if (! $response->successful()) {
@@ -93,7 +100,7 @@ class LineLoginService
                 ->timeout(15)
                 ->post(config('portal.line_login.verify_url'), [
                     'id_token' => $idToken,
-                    'client_id' => config('portal.line_login.channel_id'),
+                    'client_id' => $this->loginChannelId(),
                 ]);
 
             if (! $response->successful()) {
@@ -137,7 +144,7 @@ class LineLoginService
                 'display_name' => $payload['displayName'] ?? null,
                 'picture_url' => $payload['pictureUrl'] ?? null,
             ];
-        } catch (\Throwable $e) {
+        } catch (\Throwable) {
             return null;
         }
     }
@@ -145,5 +152,15 @@ class LineLoginService
     public function generateState(): string
     {
         return Str::random(40);
+    }
+
+    private function loginChannelId(): string
+    {
+        return (string) ($this->channelSettings->getString('portal', 'login_channel_id') ?? '');
+    }
+
+    private function loginChannelSecret(): string
+    {
+        return (string) ($this->channelSettings->getString('portal', 'login_channel_secret') ?? '');
     }
 }

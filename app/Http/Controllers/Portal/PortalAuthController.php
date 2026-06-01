@@ -23,7 +23,7 @@ class PortalAuthController extends Controller
 
         return view('portal.login', [
             'lineConfigured' => $this->auth->lineLogin()->isConfigured(),
-            'liffId' => config('portal.liff.id'),
+            'liffId' => $this->auth->lineLogin()->liffId(),
             'devLogin' => config('portal.dev_login') && config('app.debug'),
         ]);
     }
@@ -32,7 +32,7 @@ class PortalAuthController extends Controller
     {
         if (! $this->auth->lineLogin()->isConfigured()) {
             return redirect()->route('portal.login')
-                ->with('error', 'ยังไม่ได้ตั้งค่า LINE Login (LINE_LOGIN_CHANNEL_ID / SECRET)');
+                ->with('error', 'ยังไม่ได้ตั้งค่า LINE Login — ไปที่ ตั้งค่าระบบ → การแจ้งเตือน → แท็บ LINE OA (ส่วนพอร์ทัลลูกค้า)');
         }
 
         $state = $this->auth->lineLogin()->generateState();

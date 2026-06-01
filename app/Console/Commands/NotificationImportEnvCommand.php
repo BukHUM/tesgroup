@@ -22,13 +22,13 @@ class NotificationImportEnvCommand extends Command
         $total = 0;
 
         $channels = match ($channel) {
-            'line', 'email' => [$channel],
-            null, '' => ['line', 'email'],
+            'line', 'email', 'portal' => [$channel],
+            null, '' => ['line', 'email', 'portal'],
             default => null,
         };
 
         if ($channels === null) {
-            $this->error('channel ต้องเป็น line หรือ email');
+            $this->error('channel ต้องเป็น line, email หรือ portal');
 
             return self::FAILURE;
         }

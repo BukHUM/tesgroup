@@ -1,4 +1,5 @@
 @php
+    $portalLineSettings = $portalLineSettings ?? [];
     $lineEnabled = (bool) ($lineSettings['enabled'] ?? true);
     $webhookEnabled = (bool) ($lineSettings['webhook_enabled'] ?? true);
     $skipVerify = (bool) ($lineSettings['webhook_skip_signature_verify'] ?? false);
@@ -142,6 +143,42 @@
                             <span class="text-sm text-amber-800">ข้ามตรวจ signature (เฉพาะ APP_DEBUG)</span>
                         </label>
                     @endif
+                </div>
+
+                <div class="border-t border-gray-100 pt-4 space-y-4">
+                    <div>
+                        <p class="text-sm font-medium text-gray-800 mb-1">พอร์ทัลลูกค้า — LINE Login + LIFF</p>
+                        <p class="text-xs text-gray-500 mb-3">
+                            Channel ประเภท <strong>LINE Login</strong> (ไม่ใช่ Messaging API ด้านบน) · ดู <code class="text-[11px]">docs/PLAN_CUSTOMER_PORTAL_LINE.md</code>
+                        </p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label for="login_channel_id" class="block text-sm font-medium text-gray-700 mb-1">Login Channel ID</label>
+                                <input type="text" id="login_channel_id" name="login_channel_id" autocomplete="off"
+                                       value="{{ old('login_channel_id', $portalLineSettings['login_channel_id'] ?? '') }}"
+                                       class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg font-mono">
+                            </div>
+                            <div>
+                                <label for="liff_id" class="block text-sm font-medium text-gray-700 mb-1">LIFF ID</label>
+                                <input type="text" id="liff_id" name="liff_id" autocomplete="off"
+                                       value="{{ old('liff_id', $portalLineSettings['liff_id'] ?? '') }}"
+                                       placeholder="เช่น 1234567890-AbCdEfGh"
+                                       class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg font-mono">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label for="login_channel_secret" class="block text-sm font-medium text-gray-700 mb-1">Login Channel secret</label>
+                                @if(!empty($portalLineSettings['login_channel_secret_has_value']))
+                                    <p class="text-xs text-emerald-700 mb-1.5">มีค่าบันทึกแล้ว — เว้นว่างเมื่อบันทึก = ไม่เปลี่ยน</p>
+                                @endif
+                                <input type="password" id="login_channel_secret" name="login_channel_secret" autocomplete="new-password"
+                                       placeholder="{{ !empty($portalLineSettings['login_channel_secret_has_value']) ? 'กรอกเฉพาะเมื่อเปลี่ยน' : 'จาก LINE Login channel' }}"
+                                       class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+                            </div>
+                        </div>
+                        <p class="mt-2 text-xs text-gray-500">
+                            Callback URL สำหรับ OAuth: <code class="bg-gray-100 px-1 rounded">{{ url('/portal/auth/line/callback') }}</code>
+                        </p>
+                    </div>
                 </div>
 
                 <div class="border-t border-gray-100 pt-4">

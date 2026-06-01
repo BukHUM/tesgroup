@@ -120,6 +120,12 @@ return [
       'web_test_driver_lat' => ['secret' => false, 'env' => 'LINE_WEB_TEST_DRIVER_LAT', 'default' => null, 'type' => 'string'],
       'web_test_driver_lng' => ['secret' => false, 'env' => 'LINE_WEB_TEST_DRIVER_LNG', 'default' => null, 'type' => 'string'],
     ],
+    /** พอร์ทัลลูกค้า /portal — LINE Login + LIFF (แยกจาก Messaging API) */
+    'portal' => [
+      'login_channel_id' => ['secret' => false, 'env' => 'LINE_LOGIN_CHANNEL_ID', 'default' => null, 'type' => 'string'],
+      'login_channel_secret' => ['secret' => true, 'env' => 'LINE_LOGIN_CHANNEL_SECRET', 'default' => null, 'type' => 'string'],
+      'liff_id' => ['secret' => false, 'env' => 'LINE_LIFF_ID', 'default' => null, 'type' => 'string'],
+    ],
     'email' => [
       'enabled' => ['secret' => false, 'env' => null, 'default' => false, 'type' => 'bool'],
       'mailer' => ['secret' => false, 'env' => 'MAIL_MAILER', 'default' => 'smtp', 'type' => 'string'],

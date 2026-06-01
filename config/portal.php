@@ -25,9 +25,13 @@ return [
         'stats_csv_export' => (bool) env('PORTAL_STATS_CSV_EXPORT', true),
     ],
 
+    /*
+    | LINE Login / LIFF — ค่าหลักตั้งที่ ตั้งค่าระบบ → การแจ้งเตือน → แท็บ LINE OA (ส่วนพอร์ทัลลูกค้า)
+    | ค่าด้านล่างเป็น fallback จาก .env เท่านั้น (ใช้ตอน deploy ครั้งแรก / notification:import-env)
+    */
     'line_login' => [
-        'channel_id' => env('LINE_LOGIN_CHANNEL_ID', env('LINE_CHANNEL_ID')),
-        'channel_secret' => env('LINE_LOGIN_CHANNEL_SECRET', env('LINE_CHANNEL_SECRET')),
+        'channel_id' => env('LINE_LOGIN_CHANNEL_ID'),
+        'channel_secret' => env('LINE_LOGIN_CHANNEL_SECRET'),
         'authorize_url' => 'https://access.line.me/oauth2/v2.1/authorize',
         'token_url' => 'https://api.line.me/oauth2/v2.1/token',
         'verify_url' => 'https://api.line.me/oauth2/v2.1/verify',

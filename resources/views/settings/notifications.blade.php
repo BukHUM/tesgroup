@@ -198,8 +198,8 @@
         <div class="bg-white rounded-lg shadow-sm border border-amber-200 p-6">
             <h3 class="text-lg font-semibold text-gray-900 mb-2">นำเข้าจาก .env</h3>
             <p class="text-sm text-gray-600 mb-4">
-                คัดลอกค่า <code class="text-xs bg-gray-100 px-1 rounded">LINE_*</code> และ <code class="text-xs bg-gray-100 px-1 rounded">MAIL_*</code>
-                จากไฟล์ .env เข้าฐานข้อมูล (เข้ารหัสค่าลับ) — ใช้ครั้งแรกหลัง deploy
+                นำค่า <code class="text-xs bg-gray-100 px-1 rounded">LINE_*</code> (OA + Login/LIFF),
+                <code class="text-xs bg-gray-100 px-1 rounded">MAIL_*</code> จาก .env เข้าฐานข้อมูล (เข้ารหัสค่าลับ) — ใช้ครั้งแรกหลัง deploy แล้วแก้ต่อในแท็บด้านบน
             </p>
             <form method="POST" action="{{ route('settings.notifications.import-env') }}" class="flex flex-wrap items-center gap-3"
                   onsubmit="return confirm('นำเข้าค่าจาก .env เข้าฐานข้อมูล?');">

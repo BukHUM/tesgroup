@@ -139,6 +139,24 @@ class ChannelSettingsService
         return $this->get('line', $key, $this->lineConfigFallback($key));
     }
 
+    public function getPortalValue(string $key): mixed
+    {
+        return $this->get('portal', $key, $this->portalConfigFallback($key));
+    }
+
+    public function isPortalLineLoginConfigured(): bool
+    {
+        $id = $this->getString('portal', 'login_channel_id');
+        $secret = $this->getString('portal', 'login_channel_secret');
+
+        return filled($id) && filled($secret);
+    }
+
+    public function getPortalLiffId(): ?string
+    {
+        return $this->getString('portal', 'liff_id');
+    }
+
     public function getEmailValue(string $key): mixed
     {
         return $this->get('email', $key, $this->emailConfigFallback($key));
@@ -341,6 +359,9 @@ class ChannelSettingsService
         if ($channel === 'line') {
             return $this->lineConfigFallback($key) ?? $default;
         }
+        if ($channel === 'portal') {
+            return $this->portalConfigFallback($key) ?? $default;
+        }
         if ($channel === 'email') {
             return $this->emailConfigFallback($key) ?? $default;
         }
@@ -361,6 +382,16 @@ class ChannelSettingsService
             'webhook_skip_signature_verify' => (bool) config('line.webhook_skip_signature_verify', false),
             'web_test_driver_lat' => config('line.web_test.driver_lat'),
             'web_test_driver_lng' => config('line.web_test.driver_lng'),
+            default => null,
+        };
+    }
+
+    private function portalConfigFallback(string $key): mixed
+    {
+        return match ($key) {
+            'login_channel_id' => config('portal.line_login.channel_id'),
+            'login_channel_secret' => config('portal.line_login.channel_secret'),
+            'liff_id' => config('portal.liff.id'),
             default => null,
         };
     }

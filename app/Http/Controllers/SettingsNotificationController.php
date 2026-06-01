@@ -35,6 +35,7 @@ class SettingsNotificationController extends Controller
         $lineSummary = $this->channelSettings->getChannelSummary('line');
         $emailSummary = $this->channelSettings->getChannelSummary('email');
         $lineSettings = $this->channelSettings->allForChannel('line');
+        $portalLineSettings = $this->channelSettings->allForChannel('portal');
         $emailSettings = $this->channelSettings->allForChannel('email');
 
         $rulesCount = $this->notificationRules->all()->count();
@@ -116,6 +117,7 @@ class SettingsNotificationController extends Controller
             'lineSummary' => $lineSummary,
             'emailSummary' => $emailSummary,
             'lineSettings' => $lineSettings,
+            'portalLineSettings' => $portalLineSettings,
             'emailSettings' => $emailSettings,
             'lineWebhookUrl' => URL::to('/api/line/webhook'),
             'events' => $events,
@@ -255,6 +257,9 @@ class SettingsNotificationController extends Controller
             'webhook_enabled' => ['nullable', 'boolean'],
             'web_test_driver_lat' => ['nullable', 'numeric', 'between:-90,90'],
             'web_test_driver_lng' => ['nullable', 'numeric', 'between:-180,180'],
+            'login_channel_id' => ['nullable', 'string', 'max:64'],
+            'login_channel_secret' => ['nullable', 'string', 'max:500'],
+            'liff_id' => ['nullable', 'string', 'max:64'],
         ];
 
         if (config('app.debug')) {
@@ -293,6 +298,20 @@ class SettingsNotificationController extends Controller
         }
 
         $this->channelSettings->setMany('line', $payload, $userId);
+
+        $portalPayload = [];
+        if ($request->filled('login_channel_id')) {
+            $portalPayload['login_channel_id'] = $validated['login_channel_id'];
+        }
+        if ($request->filled('login_channel_secret')) {
+            $portalPayload['login_channel_secret'] = $validated['login_channel_secret'];
+        }
+        if ($request->has('liff_id')) {
+            $portalPayload['liff_id'] = $validated['liff_id'] ?? '';
+        }
+        if ($portalPayload !== []) {
+            $this->channelSettings->setMany('portal', $portalPayload, $userId);
+        }
 
         return redirect()
             ->route('settings.notifications.index', ['tab' => 'line'])
