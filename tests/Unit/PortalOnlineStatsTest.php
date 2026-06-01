@@ -10,13 +10,14 @@ class PortalOnlineStatsTest extends TestCase
 {
     public function test_reads_serialized_portal_session_payload(): void
     {
-        $payload = serialize([
+        $inner = serialize([
             PortalSession::KEY_AUTHENTICATED => true,
             PortalSession::KEY_AUTH_TYPE => 'line',
             PortalSession::KEY_LINE_USER_ID => 'U123abc',
             PortalSession::KEY_DISPLAY_NAME => 'ทดสอบ',
             PortalSession::KEY_HOSPITAL_ID => 5,
         ]);
+        $payload = base64_encode($inner);
 
         $method = new \ReflectionMethod(PortalOnlineStats::class, 'readSessionPayload');
         $method->setAccessible(true);

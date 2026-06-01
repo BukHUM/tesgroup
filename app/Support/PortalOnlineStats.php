@@ -97,10 +97,9 @@ class PortalOnlineStats
         $cutoff = now()->subMinutes(OnlineUserStats::idleMinutes());
         $ts = $cutoff->getTimestamp();
 
+        // payload ใน DB เป็น base64(serialize) — ห้ามใช้ LIKE กับชื่อ key ตรง ๆ
         $rawSessions = DB::table('sessions')
-            ->whereNull('user_id')
             ->where('last_activity', '>=', $ts)
-            ->where('payload', 'like', '%'.PortalSession::KEY_AUTHENTICATED.'%')
             ->orderByDesc('last_activity')
             ->get(['id', 'ip_address', 'user_agent', 'last_activity', 'payload']);
 
@@ -153,11 +152,12 @@ class PortalOnlineStats
             return [];
         }
 
-        $candidates = [$raw];
+        $candidates = [];
         $decoded = base64_decode($raw, true);
-        if ($decoded !== false && $decoded !== $raw) {
+        if ($decoded !== false && $decoded !== '') {
             $candidates[] = $decoded;
         }
+        $candidates[] = $raw;
 
         foreach ($candidates as $blob) {
             $data = @unserialize($blob);
