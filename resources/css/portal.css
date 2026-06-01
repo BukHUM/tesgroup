@@ -206,27 +206,35 @@
     margin: 0.25rem 0 0;
 }
 
-/* Tabs */
-.portal-tabs {
+/* Tabs (รายการเก็บขน — แสดงเท่าที่พอดี + เมนู ⋮) */
+.portal-tabs-bar {
     display: flex;
+    align-items: flex-start;
     gap: 0.375rem;
     margin-bottom: 1rem;
-    overflow-x: auto;
-    padding-bottom: 0.25rem;
-    -webkit-overflow-scrolling: touch;
+}
+
+.portal-tabs__track {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .portal-tab {
     flex-shrink: 0;
-    padding: 0.5rem 0.875rem;
+    padding: 0.5rem 0.75rem;
     font-size: 0.8125rem;
     font-weight: 500;
     border-radius: 9999px;
     border: 1px solid #e0e0e0;
     background: #fff;
     color: #424242;
-    transition: all 0.15s ease;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     white-space: nowrap;
+    text-decoration: none;
 }
 
 .portal-tab:hover {
@@ -239,6 +247,74 @@
     border-color: var(--brand-blue, #1e88e5);
     color: #fff;
     box-shadow: 0 2px 8px rgb(30 136 229 / 0.28);
+}
+
+.portal-tabs-more {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.portal-tabs-more__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 1px solid #e0e0e0;
+    border-radius: 9999px;
+    background: #fff;
+    color: #616161;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.portal-tabs-more__btn:hover {
+    border-color: #90caf9;
+    color: var(--brand-blue, #1e88e5);
+}
+
+.portal-tabs-more__btn--has-active {
+    border-color: var(--brand-blue, #1e88e5);
+    background: var(--brand-blue, #1e88e5);
+    color: #fff;
+}
+
+.portal-tabs-more__menu {
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    right: 0;
+    z-index: 40;
+    min-width: 11.5rem;
+    max-width: min(18rem, calc(100vw - 2rem));
+    padding: 0.375rem;
+    border: 1px solid #e0e0e0;
+    border-radius: 0.625rem;
+    background: #fff;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+.portal-tabs-more__menu .portal-tab {
+    display: block;
+    width: 100%;
+    margin: 0;
+    border-radius: 0.5rem;
+    text-align: left;
+}
+
+.portal-tabs-more__menu .portal-tab + .portal-tab {
+    margin-top: 0.25rem;
+}
+
+@media (min-width: 768px) {
+    .portal-tabs__track {
+        flex-wrap: wrap;
+        overflow: visible;
+    }
+
+    .portal-tabs-more {
+        display: none;
+    }
 }
 
 /* Segment control (เช่น เลือกช่วงเดือนในสถิติ) */

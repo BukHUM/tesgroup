@@ -53,15 +53,7 @@
     </form>
 </details>
 
-<div class="portal-tabs">
-    @foreach($tabs as $key => $label)
-        <a href="{{ route('portal.transactions.index', array_merge(['tab' => $key], $filterParams)) }}"
-           class="portal-tab {{ $tab === $key ? 'portal-tab--active' : '' }}">
-            {{ $label }}
-            <span class="tabular-nums opacity-90">({{ number_format($tabCounts[$key] ?? 0) }})</span>
-        </a>
-    @endforeach
-</div>
+@include('portal.partials.transaction-tabs', compact('tabs', 'tabCounts', 'tab', 'filterParams'))
 
 @if($transactions->isEmpty())
     <div class="tes-card tes-card-static portal-empty">
