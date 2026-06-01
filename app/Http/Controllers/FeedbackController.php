@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\FeedbackTicket;
 use App\Models\FeedbackTicketActivity;
 use App\Models\FeedbackTicketAttachment;
+use App\Models\User;
 use App\Services\FeedbackAttachmentProcessor;
 use App\Services\FeedbackNotificationService;
 use App\Services\FeedbackTicketActivityService;
@@ -313,22 +314,21 @@ class FeedbackController extends Controller
 
         $ticket->refresh();
 
-        if ($assignmentChanged) {
-            $this->notificationService->ticketAssigned($ticket, $user, $assignFrom, $newAssignee);
-        }
-
-        if ($statusChanged && $newStatus) {
-            $this->notificationService->statusChanged($ticket, $user, $statusFrom, $newStatus);
-        }
-
         $hadReply = $message !== '' || $hasFiles;
-        if ($hadReply) {
-            if ($isAdmin) {
-                $this->notificationService->staffReplied($ticket, $user, $message, $hasFiles);
-            } else {
-                $this->notificationService->reporterReplied($ticket, $user, $message, $hasFiles);
-            }
-        }
+        $this->deferReplyNotifications(
+            $ticket,
+            $user,
+            $assignmentChanged,
+            $assignFrom,
+            $newAssignee,
+            $statusChanged,
+            $newStatus,
+            $statusFrom,
+            $hadReply,
+            $isAdmin,
+            $message,
+            $hasFiles,
+        );
 
         if ($wantsJson) {
             return $this->jsonReplyResponse($request, $ticket, $activityIdsBefore);
@@ -340,6 +340,69 @@ class FeedbackController extends Controller
             $this->relativeRoute('feedback.show', $ticket).'#reply',
             'บันทึกการอัปเดตเรียบร้อยแล้ว'
         );
+    }
+
+    protected function deferReplyNotifications(
+        FeedbackTicket $ticket,
+        User $user,
+        bool $assignmentChanged,
+        ?int $assignFrom,
+        ?int $newAssignee,
+        bool $statusChanged,
+        ?string $newStatus,
+        string $statusFrom,
+        bool $hadReply,
+        bool $isAdmin,
+        string $message,
+        bool $hasFiles,
+    ): void {
+        if (! $assignmentChanged && ! ($statusChanged && $newStatus) && ! $hadReply) {
+            return;
+        }
+
+        $ticketId = $ticket->id;
+
+        defer(function () use (
+            $ticketId,
+            $user,
+            $assignmentChanged,
+            $assignFrom,
+            $newAssignee,
+            $statusChanged,
+            $newStatus,
+            $statusFrom,
+            $hadReply,
+            $isAdmin,
+            $message,
+            $hasFiles,
+        ) {
+            app()->instance('notifications.after_response', true);
+
+            try {
+                $ticket = FeedbackTicket::query()->find($ticketId);
+                if (! $ticket) {
+                    return;
+                }
+
+                if ($assignmentChanged) {
+                    $this->notificationService->ticketAssigned($ticket, $user, $assignFrom, $newAssignee);
+                }
+
+                if ($statusChanged && $newStatus) {
+                    $this->notificationService->statusChanged($ticket, $user, $statusFrom, $newStatus);
+                }
+
+                if ($hadReply) {
+                    if ($isAdmin) {
+                        $this->notificationService->staffReplied($ticket, $user, $message, $hasFiles);
+                    } else {
+                        $this->notificationService->reporterReplied($ticket, $user, $message, $hasFiles);
+                    }
+                }
+            } finally {
+                app()->forgetInstance('notifications.after_response');
+            }
+        });
     }
 
     protected function jsonReplyResponse(Request $request, FeedbackTicket $ticket, $activityIdsBefore): JsonResponse

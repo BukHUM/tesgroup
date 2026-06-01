@@ -126,9 +126,27 @@ class NotificationDispatcherService
             return;
         }
 
-        defer(function () use ($ruleKey, $eventKey, $subject, $message, $data, $context) {
+        $send = function () use ($ruleKey, $eventKey, $subject, $message, $data, $context) {
             $this->sendEmailNotifications($ruleKey, $eventKey, $subject, $message, $data, $context);
-        });
+        };
+
+        if ($this->shouldSendEmailSynchronously()) {
+            $send();
+
+            return;
+        }
+
+        defer($send);
+    }
+
+    /**
+     * เมื่ออยู่ใน defer callback ของ request แล้ว ต้องส่งอีเมลทันที
+     * (defer ซ้อน defer จะไม่ถูก invoke ใน terminate เดียวกัน)
+     */
+    private function shouldSendEmailSynchronously(): bool
+    {
+        return app()->bound('notifications.after_response')
+            && app('notifications.after_response') === true;
     }
 
     /**
