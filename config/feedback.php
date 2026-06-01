@@ -58,6 +58,13 @@ return [
         'notification_connection' => env('FEEDBACK_REPLY_NOTIFICATION_QUEUE', 'sync'),
     ],
 
+    /*
+    | ส่งคำขอ feedback — แจ้งเตือนหลังตอบ HTTP (ลด 502 / false error บน staging)
+    */
+    'store' => [
+        'notification_connection' => env('FEEDBACK_STORE_NOTIFICATION_QUEUE', 'sync'),
+    ],
+
     'attachments' => [
         'max_per_ticket' => 5,
         'max_image_bytes' => 5 * 1024 * 1024,

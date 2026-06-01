@@ -227,26 +227,28 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware(['web.permission:feedback_tickets'])->group(function () {
             Route::get('/admin', [FeedbackController::class, 'adminIndex'])->name('admin.index');
             Route::post('/admin/merge', [FeedbackController::class, 'merge'])->name('admin.merge');
-            Route::get('/admin/{ticket}/edit', [FeedbackController::class, 'adminEdit'])->name('admin.edit');
-            Route::put('/admin/{ticket}', [FeedbackController::class, 'adminUpdate'])->name('admin.update');
-            Route::post('/admin/{ticket}/close', [FeedbackController::class, 'close'])->name('admin.close');
+            Route::get('/admin/{ticket}/edit', [FeedbackController::class, 'adminEdit'])->name('admin.edit')->whereNumber('ticket');
+            Route::put('/admin/{ticket}', [FeedbackController::class, 'adminUpdate'])->name('admin.update')->whereNumber('ticket');
+            Route::post('/admin/{ticket}/close', [FeedbackController::class, 'close'])->name('admin.close')->whereNumber('ticket');
             Route::post('/admin/bulk-destroy', [FeedbackController::class, 'destroyBulk'])->name('admin.destroy-bulk');
-            Route::delete('/admin/{ticket}', [FeedbackController::class, 'destroy'])->name('admin.destroy');
+            Route::delete('/admin/{ticket}', [FeedbackController::class, 'destroy'])->name('admin.destroy')->whereNumber('ticket');
         });
         Route::middleware(['web.permission:feedback'])->group(function () {
             Route::get('/mine', [FeedbackController::class, 'mine'])->name('mine');
             Route::get('/create', [FeedbackController::class, 'create'])->name('create');
+            Route::get('/store-check', [FeedbackController::class, 'storeCheck'])->name('store-check');
             Route::get('/', fn () => redirect()->route('feedback.mine'))->name('index');
             Route::post('/store', [FeedbackController::class, 'store'])->name('store');
+            Route::post('/', [FeedbackController::class, 'store']);
         });
         // ดู/ตอบกลับ — ตรวจสิทธิ์ด้วย Policy (ผู้แจ้งหรือแอดมิน)
         Route::get('/attachments/{attachment}/download', [FeedbackController::class, 'downloadAttachment'])->name('attachments.download');
         Route::delete('/attachments/{attachment}', [FeedbackController::class, 'destroyAttachment'])->name('attachments.destroy');
-        Route::get('/{ticket}/reply-check', [FeedbackController::class, 'replyCheck'])->name('reply-check');
+        Route::get('/{ticket}/reply-check', [FeedbackController::class, 'replyCheck'])->name('reply-check')->whereNumber('ticket');
         // POST ไป path เดียวกับหน้า show — ลดปัญหา proxy/CDN redirect POST /reply → GET
-        Route::post('/{ticket}', [FeedbackController::class, 'reply'])->name('reply');
-        Route::post('/{ticket}/reply', [FeedbackController::class, 'reply']);
-        Route::get('/{ticket}', [FeedbackController::class, 'show'])->name('show');
+        Route::post('/{ticket}', [FeedbackController::class, 'reply'])->name('reply')->whereNumber('ticket');
+        Route::post('/{ticket}/reply', [FeedbackController::class, 'reply'])->whereNumber('ticket');
+        Route::get('/{ticket}', [FeedbackController::class, 'show'])->name('show')->whereNumber('ticket');
     });
 
     Route::middleware(['web.permission.any:settings'])->group(function () {

@@ -63,17 +63,51 @@ class FeedbackStoreTest extends TestCase
         ]);
     }
 
-    public function test_post_to_feedback_root_is_not_allowed(): void
+    public function test_post_to_feedback_root_still_stores_ticket(): void
     {
         $user = $this->feedbackUser();
+        $subject = 'legacy path '.uniqid();
+
+        $response = $this->actingAs($user)
+            ->postJson('/feedback', [
+                'type' => 'bug',
+                'subject' => $subject,
+                'body' => '<p>test</p>',
+            ], [
+                'X-Requested-With' => 'XMLHttpRequest',
+            ]);
+
+        $response->assertOk();
+        $response->assertJson(['success' => true]);
+
+        $this->assertDatabaseHas('tb_feedback_tickets', [
+            'user_id' => $user->id,
+            'subject' => $subject,
+        ]);
+    }
+
+    public function test_store_check_finds_recent_ticket(): void
+    {
+        $user = $this->feedbackUser();
+        $subject = 'store check '.uniqid();
+
+        $ticket = FeedbackTicket::create([
+            'user_id' => $user->id,
+            'type' => FeedbackTicket::TYPE_BUG,
+            'subject' => $subject,
+            'body' => '<p>test</p>',
+            'status' => FeedbackTicket::STATUS_PENDING,
+            'priority' => 'normal',
+        ]);
 
         $this->actingAs($user)
-            ->post('/feedback', [
-                'type' => 'bug',
-                'subject' => 'legacy path',
-                'body' => 'test',
-            ])
-            ->assertStatus(405);
+            ->getJson('/feedback/store-check?'.http_build_query(['subject' => $subject]))
+            ->assertOk()
+            ->assertJson([
+                'saved' => true,
+                'ticket_id' => $ticket->id,
+                'redirect' => '/feedback/'.$ticket->id,
+            ]);
     }
 
     private function feedbackUser(): User

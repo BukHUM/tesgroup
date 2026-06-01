@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Jobs\SendFeedbackReplyNotificationsJob;
+use App\Jobs\SendFeedbackStoreNotificationsJob;
 use App\Models\FeedbackTicket;
 use App\Models\FeedbackTicketActivity;
 use App\Models\FeedbackTicketAttachment;
@@ -125,7 +126,7 @@ class FeedbackController extends Controller
                 $this->persistUploadedFiles($ticket, $request->file('attachments', []), $actor, $createdActivity);
             });
 
-            $this->notificationService->ticketCreated($ticket, $actor);
+            $this->queueStoreNotifications($ticket, $actor);
 
             if ($wantsJson) {
                 return response()->json([
@@ -166,6 +167,31 @@ class FeedbackController extends Controller
             ->pluck('total', 'status');
 
         return view('feedback.mine', compact('tickets', 'statusCounts'));
+    }
+
+    public function storeCheck(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'subject' => 'required|string|max:255',
+        ]);
+
+        $ticket = FeedbackTicket::query()
+            ->where('user_id', $request->user()->id)
+            ->where('subject', $validated['subject'])
+            ->whereNull('merged_into_id')
+            ->where('created_at', '>=', now()->subMinutes(10))
+            ->orderByDesc('id')
+            ->first();
+
+        if (! $ticket) {
+            return response()->json(['saved' => false]);
+        }
+
+        return response()->json([
+            'saved' => true,
+            'redirect' => route('feedback.show', $ticket, false),
+            'ticket_id' => $ticket->id,
+        ]);
     }
 
     public function show(Request $request, FeedbackTicket $ticket)
@@ -380,6 +406,18 @@ class FeedbackController extends Controller
             'saved' => $currentCount > $activityCountBefore,
             'activity_count' => $currentCount,
         ]);
+    }
+
+    protected function queueStoreNotifications(FeedbackTicket $ticket, User $actor): void
+    {
+        $connection = (string) config('feedback.store.notification_connection', 'sync');
+        if ($connection === 'auto') {
+            $connection = 'sync';
+        }
+
+        dispatch(new SendFeedbackStoreNotificationsJob($ticket->id, $actor->id))
+            ->onConnection($connection)
+            ->afterResponse();
     }
 
     protected function queueReplyNotifications(

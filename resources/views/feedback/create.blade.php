@@ -37,8 +37,9 @@
         </div>
 
         <form id="feedback-create-form"
-              action="{{ route('feedback.store', [], false) }}"
-              data-store-url="{{ route('feedback.store', [], false) }}"
+              action="{{ url('/feedback/store') }}"
+              data-store-url="{{ url('/feedback/store') }}"
+              data-store-check-url="{{ url('/feedback/store-check') }}"
               method="POST"
               enctype="multipart/form-data"
               class="p-6 space-y-6">
@@ -366,6 +367,22 @@ document.addEventListener('DOMContentLoaded', function () {
             submitBtn.removeAttribute('aria-busy');
         }
 
+        async function verifyStoreSaved(subject) {
+            const checkUrl = (form.dataset.storeCheckUrl || '/feedback/store-check').trim();
+            const params = new URLSearchParams({ subject: subject || '' });
+            const checkResponse = await fetch(checkUrl + '?' + params.toString(), {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            });
+            const checkData = await checkResponse.json().catch(function () {
+                return {};
+            });
+            return checkData.saved ? checkData : null;
+        }
+
         try {
             const response = await fetch(postUrl, {
                 method: 'POST',
@@ -395,10 +412,23 @@ document.addEventListener('DOMContentLoaded', function () {
             });
 
             if (!response.ok || !data.success) {
+                const gatewayError = response.status === 502 || response.status === 503 || response.status === 504;
+                const maybeSaved = gatewayError || response.status === 404 || response.status === 0;
+                if (maybeSaved) {
+                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>กำลังตรวจสอบ...';
+                    const verified = await verifyStoreSaved(formData.get('subject'));
+                    if (verified && verified.redirect) {
+                        window.location.href = verified.redirect;
+                        return;
+                    }
+                }
+
                 const errMsg = data.message
                     || (data.errors && Object.values(data.errors).flat()[0])
+                    || (response.status === 404 ? 'ไม่พบ endpoint ส่งคำขอ (404) — กำลังตรวจสอบว่าบันทึกแล้วหรือยัง' : null)
                     || (response.status === 405 ? 'คำขอถูกส่งผิดวิธี (405) — กรุณารีเฟรชหน้า (Ctrl+F5) แล้วลองใหม่' : null)
                     || (response.status === 419 ? 'เซสชันหมดอายุ — กรุณารีเฟรชหน้าแล้วลองใหม่' : null)
+                    || (gatewayError ? 'เซิร์ฟเวอร์ตอบช้าเกินไป — ลองรีเฟรชหน้าเพื่อดูว่าบันทึกแล้วหรือยัง' : null)
                     || 'ไม่สามารถส่งคำขอได้';
                 showError(errMsg);
                 resetSubmitButton();
@@ -413,6 +443,12 @@ document.addEventListener('DOMContentLoaded', function () {
             showError('ส่งสำเร็จแต่ไม่พบหน้าปลายทาง — ไปที่เมนู “คำขอของฉัน”');
             resetSubmitButton();
         } catch (err) {
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>กำลังตรวจสอบ...';
+            const verified = await verifyStoreSaved(formData.get('subject'));
+            if (verified && verified.redirect) {
+                window.location.href = verified.redirect;
+                return;
+            }
             showError('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ — กรุณาลองใหม่');
             resetSubmitButton();
         }
