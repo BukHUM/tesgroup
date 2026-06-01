@@ -20,64 +20,7 @@
         </div>
     </div>
 
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <!-- ผู้ใช้ทั้งหมด -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">ผู้ใช้ทั้งหมด</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['total'] }}</p>
-                    <p class="text-xs text-gray-500 mt-1">คน</p>
-                </div>
-                <div class="w-12 h-12 bg-primary-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-users text-primary-600 text-xl"></i>
-                </div>
-            </div>
-        </div>
-
-        <!-- ผู้ใช้ที่ใช้งาน -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">ผู้ใช้ที่ใช้งาน</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['active'] }}</p>
-                    <p class="text-xs text-gray-500 mt-1">คน</p>
-                </div>
-                <div class="w-12 h-12 bg-success-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-check-circle text-success-600 text-xl"></i>
-                </div>
-            </div>
-        </div>
-
-        <!-- ผู้ใช้ใหม่ -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">ผู้ใช้ใหม่</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['new'] }}</p>
-                    <p class="text-xs text-gray-500 mt-1">คน</p>
-                </div>
-                <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-user-plus text-purple-600 text-xl"></i>
-                </div>
-            </div>
-        </div>
-
-        <!-- ผู้ใช้ที่ถูกระงับ -->
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">ผู้ใช้ที่ถูกระงับ</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['inactive'] }}</p>
-                    <p class="text-xs text-gray-500 mt-1">คน</p>
-                </div>
-                <div class="w-12 h-12 bg-error-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-user-slash text-error-600 text-xl"></i>
-                </div>
-            </div>
-        </div>
-    </div>
+    @include('users.partials.index-stats-cards', compact('stats'))
 
     <!-- Search and Filter -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
@@ -116,6 +59,7 @@
                         <select name="status" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                             <option value="">ทุกสถานะ</option>
                             <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>ใช้งาน</option>
+                            <option value="new" {{ request('status') == 'new' ? 'selected' : '' }}>ผู้ใช้ใหม่ (1 เดือนล่าสุด)</option>
                             <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>ระงับ</option>
                         </select>
                     </div>

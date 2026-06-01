@@ -580,7 +580,7 @@ class TransactionController extends Controller
         }
 
         $request->validate([
-            'doc_date' => 'required|date',
+            'doc_date' => 'required|date|after_or_equal:today',
             'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',
             'hospital_id' => 'required|exists:tb_hospital,id',
             'factory_id' => 'required|exists:tb_factory,id',
@@ -908,7 +908,7 @@ class TransactionController extends Controller
     public function completeEdit(Request $request, Transaction $transaction)
     {
         $request->validate([
-            'doc_date' => 'required|date',
+            'doc_date' => 'required|date|after_or_equal:today',
             'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',
             'hospital_id' => 'required|exists:tb_hospital,id',
             'factory_id' => 'required|exists:tb_factory,id',

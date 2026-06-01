@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -14,6 +15,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UsersExcelExport
 {
+    /** ผู้ใช้ใหม่ = สร้างภายในช่วงเวลานี้ (สอดคล้องกับการ์ดสถิติ) */
+    public static function newUsersCutoff(): Carbon
+    {
+        return now()->subMonth();
+    }
+
     /**
      * @param  Collection<int, User>  $users
      */
@@ -116,6 +123,8 @@ class UsersExcelExport
                 $query->where('inactive', 0);
             } elseif ($request->status === 'inactive') {
                 $query->where('inactive', 1);
+            } elseif ($request->status === 'new') {
+                $query->where('created_at', '>=', static::newUsersCutoff());
             }
         }
 

@@ -44,18 +44,53 @@ class AuditLog extends Model
     public static function createLog($action, $model = null, $oldValues = null, $newValues = null, $description = null, $userId = null)
     {
         $request = request();
+        [$modelId, $modelKey] = self::resolveModelReference($model);
+
+        if ($modelKey !== null) {
+            $newValues = array_merge(
+                is_array($newValues) ? $newValues : [],
+                ['model_key' => $modelKey],
+            );
+        }
 
         return self::create([
             'user_id' => $userId ?? auth()->id(),
             'action' => $action,
             'model_type' => $model ? class_basename($model) : null,
-            'model_id' => $model ? $model->getKey() : null,
+            'model_id' => $modelId,
             'old_values' => $oldValues,
             'new_values' => $newValues,
             'ip_address' => $request?->ip(),
             'user_agent' => $request?->userAgent(),
             'description' => $description,
         ]);
+    }
+
+    /**
+     * tb_audit_logs.model_id เป็น bigint — โมเดลที่ใช้ UUID/string PK เก็บ key ใน new_values.model_key แทน
+     *
+     * @return array{0: ?int, 1: ?string}
+     */
+    public static function resolveModelReference(?Model $model): array
+    {
+        if ($model === null) {
+            return [null, null];
+        }
+
+        $key = $model->getKey();
+        if ($key === null || $key === '') {
+            return [null, null];
+        }
+
+        if (is_int($key)) {
+            return [$key, null];
+        }
+
+        if (is_string($key) && ctype_digit($key)) {
+            return [(int) $key, null];
+        }
+
+        return [null, (string) $key];
     }
 
     /**

@@ -11,13 +11,21 @@ document.addEventListener('DOMContentLoaded', function() {
     const docDateInput = document.getElementById('doc_date_display');
     const docDateHidden = document.getElementById('doc_date');
     
+    function txLocalTodayIso() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+    }
+
     if (docDateInput) {
-        const isCreateForm = !!document.getElementById('tx-create-form');
         const docDatePickerOptions = {
             dateFormat: "d/m/Y",
             altInput: false,
             allowInput: true,
             clickOpens: true,
+            minDate: 'today',
             onChange: function(selectedDates, dateStr, instance) {
                 if (selectedDates.length > 0) {
                     const isoDate = instance.formatDate(selectedDates[0], 'Y-m-d');
@@ -34,9 +42,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
         };
-        if (isCreateForm) {
-            docDatePickerOptions.minDate = 'today';
-        }
         flatpickr(docDateInput, docDatePickerOptions);
     }
 
@@ -852,8 +857,11 @@ document.addEventListener('DOMContentLoaded', function() {
         ensureTimeInForSubmit();
 
         const docDateEl = document.getElementById('doc_date');
-        if (!docDateEl || !String(docDateEl.value || '').trim()) {
+        const docDateVal = docDateEl ? String(docDateEl.value || '').trim() : '';
+        if (!docDateVal) {
             addIssue('วันที่เข้าเก็บขน', 'กรุณาเลือกวันที่เข้าเก็บขน', 'doc_date_display');
+        } else if (docDateVal < txLocalTodayIso()) {
+            addIssue('วันที่เข้าเก็บขน', 'ไม่สามารถเลือกวันที่ก่อนวันนี้ได้ — สั่งงานได้ตั้งแต่วันนี้เป็นต้นไป', 'doc_date_display');
         }
 
         const wasteTypeEl = document.getElementById('waste_type_id');

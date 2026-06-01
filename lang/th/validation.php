@@ -11,8 +11,11 @@ return [
     'integer' => ':attribute ต้องเป็นตัวเลขจำนวนเต็ม',
     'in' => 'ค่า :attribute ที่เลือกไม่ถูกต้อง',
     'regex' => 'รูปแบบ :attribute ไม่ถูกต้อง',
+    'date' => ':attribute ต้องเป็นวันที่ที่ถูกต้อง',
+    'after_or_equal' => ':attribute ต้องไม่ก่อน :date',
 
     'attributes' => [
+        'doc_date' => 'วันที่เข้าเก็บขน',
         'line_user_id' => 'LINE userId',
         'type_name' => 'ชื่อประเภทโรงพยาบาล',
         'parent_zone_code' => 'รหัสสาย',

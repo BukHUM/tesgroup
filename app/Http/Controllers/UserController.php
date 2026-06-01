@@ -48,7 +48,7 @@ class UserController extends Controller
 
         $sameUnameCounts = $this->sameUnameCountsForUsers(collect($users->items()));
 
-        $cutoff = now()->subMonth();
+        $cutoff = UsersExcelExport::newUsersCutoff();
         $statsRow = User::query()->toBase()
             ->selectRaw('COUNT(*) as total')
             ->selectRaw('SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active')
@@ -1031,6 +1031,8 @@ class UserController extends Controller
                 $query->where('inactive', 0);
             } elseif ($params['status'] === 'inactive') {
                 $query->where('inactive', 1);
+            } elseif ($params['status'] === 'new') {
+                $query->where('created_at', '>=', UsersExcelExport::newUsersCutoff());
             }
         }
         if (! empty($params['department'])) {
