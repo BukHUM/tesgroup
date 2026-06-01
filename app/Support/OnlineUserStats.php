@@ -110,7 +110,7 @@ class OnlineUserStats
             ])
             ->get()
             ->map(function ($row) {
-                $last = Carbon::createFromTimestamp((int) $row->last_activity);
+                $last = self::unixToAppTime((int) $row->last_activity);
 
                 return [
                     'session_key' => $row->session_key,
@@ -152,9 +152,9 @@ class OnlineUserStats
         $geoByUser = self::latestEmpCheckinLocationsForUserIds($userIds);
 
         return $tokens->map(function ($row) use ($geoByUser) {
-            $lastUsed = $row->last_used_at ? Carbon::parse($row->last_used_at) : null;
-            $updated = $row->updated_at ? Carbon::parse($row->updated_at) : null;
-            $created = $row->created_at ? Carbon::parse($row->created_at) : null;
+            $lastUsed = $row->last_used_at ? self::parseDbTime($row->last_used_at) : null;
+            $updated = $row->updated_at ? self::parseDbTime($row->updated_at) : null;
+            $created = $row->created_at ? self::parseDbTime($row->created_at) : null;
             $candidates = array_values(array_filter([$lastUsed, $updated, $created], fn ($d) => $d !== null));
             $lastActive = ! empty($candidates)
                 ? collect($candidates)->sortByDesc(fn (Carbon $d) => $d->timestamp)->first()
@@ -242,7 +242,7 @@ class OnlineUserStats
                 continue;
             }
             $uid = (int) $r->user_id;
-            $recorded = Carbon::parse($r->recorded_at);
+            $recorded = self::parseDbTime($r->recorded_at);
             $label = isset($r->geo_label) && $r->geo_label !== '' ? (string) $r->geo_label : null;
             $out[$uid] = [
                 'lat' => $lat,
@@ -335,6 +335,21 @@ class OnlineUserStats
         }
 
         return "''";
+    }
+
+    protected static function appTimezone(): string
+    {
+        return (string) config('app.timezone', 'Asia/Bangkok');
+    }
+
+    protected static function unixToAppTime(int $timestamp): Carbon
+    {
+        return Carbon::createFromTimestamp($timestamp, self::appTimezone());
+    }
+
+    protected static function parseDbTime(mixed $value): Carbon
+    {
+        return Carbon::parse($value, self::appTimezone());
     }
 
     protected static function shortUserAgent(?string $ua): string

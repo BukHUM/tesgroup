@@ -98,7 +98,7 @@ class PortalOnlineStats
             ->get()
             ->map(function ($row) use ($hospitalNames) {
                 $hospitalId = $row->hospital_id ? (int) $row->hospital_id : null;
-                $last = Carbon::parse($row->last_seen_at);
+                $last = Carbon::parse($row->last_seen_at, config('app.timezone', 'Asia/Bangkok'));
 
                 return [
                     'session_key' => $row->session_id,
