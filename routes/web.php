@@ -236,7 +236,8 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware(['web.permission:feedback'])->group(function () {
             Route::get('/mine', [FeedbackController::class, 'mine'])->name('mine');
             Route::get('/create', [FeedbackController::class, 'create'])->name('create');
-            Route::post('/', [FeedbackController::class, 'store'])->name('store');
+            Route::get('/', fn () => redirect()->route('feedback.mine'))->name('index');
+            Route::post('/store', [FeedbackController::class, 'store'])->name('store');
         });
         // ดู/ตอบกลับ — ตรวจสิทธิ์ด้วย Policy (ผู้แจ้งหรือแอดมิน)
         Route::get('/attachments/{attachment}/download', [FeedbackController::class, 'downloadAttachment'])->name('attachments.download');

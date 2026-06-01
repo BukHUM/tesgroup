@@ -36,7 +36,12 @@
             <h3 class="text-sm font-semibold text-gray-900">ฟอร์มส่งคำขอ</h3>
         </div>
 
-        <form id="feedback-create-form" action="{{ route('feedback.store') }}" method="POST" enctype="multipart/form-data" class="p-6 space-y-6">
+        <form id="feedback-create-form"
+              action="{{ route('feedback.store', [], false) }}"
+              data-store-url="{{ route('feedback.store', [], false) }}"
+              method="POST"
+              enctype="multipart/form-data"
+              class="p-6 space-y-6">
             @csrf
 
             <div>
@@ -319,7 +324,8 @@ document.addEventListener('DOMContentLoaded', function () {
     quill.root.addEventListener('paste', handleEditorPaste, true);
     editorEl.addEventListener('paste', handleEditorPaste, true);
 
-    form.addEventListener('submit', function (e) {
+    form.addEventListener('submit', async function (e) {
+        e.preventDefault();
         extractImagesFromEditor();
         syncInput();
         textarea.value = quill.root.innerHTML;
@@ -328,7 +334,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         if (isSubmitting) {
-            e.preventDefault();
             return;
         }
         isSubmitting = true;
@@ -337,6 +342,79 @@ document.addEventListener('DOMContentLoaded', function () {
             submitBtn.disabled = true;
             submitBtn.setAttribute('aria-busy', 'true');
             submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>กำลังส่ง...';
+        }
+
+        const formData = new FormData(form);
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+        const postUrl = (form.dataset.storeUrl || form.getAttribute('action') || '/feedback/store').trim();
+
+        function showError(message) {
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'error', title: 'ส่งไม่สำเร็จ', text: message });
+            } else {
+                alert(message);
+            }
+        }
+
+        function resetSubmitButton() {
+            isSubmitting = false;
+            if (!submitBtn) return;
+            if (submitBtn.dataset.originalHtml) {
+                submitBtn.innerHTML = submitBtn.dataset.originalHtml;
+            }
+            submitBtn.disabled = false;
+            submitBtn.removeAttribute('aria-busy');
+        }
+
+        try {
+            const response = await fetch(postUrl, {
+                method: 'POST',
+                body: formData,
+                redirect: 'manual',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                credentials: 'same-origin',
+            });
+
+            if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+                const location = response.headers.get('Location');
+                if (location) {
+                    window.location.href = location;
+                    return;
+                }
+                showError('เซิร์ฟเวอร์เปลี่ยนเส้นทางคำขอ — กรุณารีเฟรชหน้า (Ctrl+F5) แล้วลองใหม่');
+                resetSubmitButton();
+                return;
+            }
+
+            const data = await response.json().catch(function () {
+                return {};
+            });
+
+            if (!response.ok || !data.success) {
+                const errMsg = data.message
+                    || (data.errors && Object.values(data.errors).flat()[0])
+                    || (response.status === 405 ? 'คำขอถูกส่งผิดวิธี (405) — กรุณารีเฟรชหน้า (Ctrl+F5) แล้วลองใหม่' : null)
+                    || (response.status === 419 ? 'เซสชันหมดอายุ — กรุณารีเฟรชหน้าแล้วลองใหม่' : null)
+                    || 'ไม่สามารถส่งคำขอได้';
+                showError(errMsg);
+                resetSubmitButton();
+                return;
+            }
+
+            if (data.redirect) {
+                window.location.href = data.redirect;
+                return;
+            }
+
+            showError('ส่งสำเร็จแต่ไม่พบหน้าปลายทาง — ไปที่เมนู “คำขอของฉัน”');
+            resetSubmitButton();
+        } catch (err) {
+            showError('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ — กรุณาลองใหม่');
+            resetSubmitButton();
         }
     });
 

@@ -44,8 +44,10 @@ class FeedbackController extends Controller
         return view('feedback.create');
     }
 
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
+        $wantsJson = $request->expectsJson() || $request->ajax();
+
         $request->merge([
             'body' => FeedbackHtml::stripEmbeddedImages((string) $request->input('body', '')),
         ]);
@@ -91,6 +93,14 @@ class FeedbackController extends Controller
             );
 
             if ($existing) {
+                if ($wantsJson) {
+                    return response()->json([
+                        'success' => true,
+                        'redirect' => route('feedback.show', $existing, false),
+                        'message' => 'พบคำขอเดียวกันที่เพิ่งส่งไปแล้ว (#'.$existing->id.') — ไม่ได้สร้างเคสซ้ำ',
+                    ]);
+                }
+
                 return redirect()
                     ->route('feedback.show', $existing)
                     ->with(
@@ -116,6 +126,14 @@ class FeedbackController extends Controller
             });
 
             $this->notificationService->ticketCreated($ticket, $actor);
+
+            if ($wantsJson) {
+                return response()->json([
+                    'success' => true,
+                    'redirect' => route('feedback.show', $ticket, false),
+                    'message' => 'ส่งคำขอเรียบร้อยแล้ว คุณสามารถติดตามสถานะได้จากเมนู “คำขอของฉัน”',
+                ]);
+            }
 
             return redirect()
                 ->route('feedback.show', $ticket)
