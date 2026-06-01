@@ -16,10 +16,17 @@
         @yield('header')
     @endif
 
-    <div class="@hasSection('header') tes-portal-shell @else tes-portal-auth-wrap @endif">
+    @php
+        $portalShell = match (true) {
+            $__env->hasSection('header') => 'tes-portal-shell',
+            $__env->hasSection('portal_shell') => trim($__env->yieldContent('portal_shell')) ?: 'tes-portal-shell',
+            default => 'tes-portal-auth-wrap',
+        };
+    @endphp
+    <div class="{{ $portalShell }}">
         @include('portal.partials.flash')
         @yield('content')
-        @hasSection('header')
+        @if($portalShell === 'tes-portal-shell')
             <p class="portal-footer-note">TES Group · พอร์ทัลลูกค้า</p>
         @endif
     </div>

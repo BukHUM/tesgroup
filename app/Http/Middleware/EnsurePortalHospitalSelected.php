@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\PortalRedirects;
 use App\Support\PortalSession;
 use Closure;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ class EnsurePortalHospitalSelected
         $allowed = PortalSession::allowedHospitalIds();
 
         if ($allowed === []) {
-            return redirect()->route('portal.denied');
+            return PortalRedirects::loginNoHospitalAccess();
         }
 
         if (count($allowed) > 1 && ! PortalSession::hospitalId()) {

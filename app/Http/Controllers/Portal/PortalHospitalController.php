@@ -7,6 +7,7 @@ use App\Models\Hospital;
 use App\Services\Portal\CustomerPortalQueryService;
 use App\Services\Portal\PortalAuthService;
 use App\Services\Portal\PortalHospitalRememberService;
+use App\Support\PortalRedirects;
 use App\Support\PortalSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -24,7 +25,7 @@ class PortalHospitalController extends Controller
         $ids = PortalSession::allowedHospitalIds();
 
         if ($ids === []) {
-            return redirect()->route('portal.denied');
+            return PortalRedirects::loginNoHospitalAccess();
         }
 
         if (count($ids) === 1) {

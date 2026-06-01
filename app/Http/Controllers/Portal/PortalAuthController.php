@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
 use App\Services\Portal\PortalAuthService;
+use App\Support\PortalMessages;
+use App\Support\PortalRedirects;
 use App\Support\PortalSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -47,7 +49,7 @@ class PortalAuthController extends Controller
         session()->forget('portal.oauth_state');
 
         if (! $expectedState || $request->input('state') !== $expectedState) {
-            return redirect()->route('portal.login')->with('error', 'การยืนยัน LINE ไม่ถูกต้อง กรุณาลองใหม่');
+            return redirect()->route('portal.login')->with('error', PortalMessages::oauthSessionInterrupted());
         }
 
         if ($request->filled('error')) {
@@ -65,7 +67,7 @@ class PortalAuthController extends Controller
         }
 
         if (! $this->auth->loginLine($profile)) {
-            return redirect()->route('portal.denied');
+            return PortalRedirects::loginNoHospitalAccess();
         }
 
         return $this->afterLogin();
@@ -83,7 +85,7 @@ class PortalAuthController extends Controller
         }
 
         if (! $this->auth->loginLine($profile)) {
-            return redirect()->route('portal.denied');
+            return PortalRedirects::loginNoHospitalAccess();
         }
 
         return $this->afterLogin();
@@ -119,15 +121,15 @@ class PortalAuthController extends Controller
             'line_user_id' => $request->input('line_user_id'),
             'display_name' => 'Dev',
         ])) {
-            return redirect()->route('portal.denied');
+            return PortalRedirects::loginNoHospitalAccess();
         }
 
         return $this->afterLogin();
     }
 
-    public function denied(): View
+    public function denied(): RedirectResponse
     {
-        return view('portal.denied');
+        return PortalRedirects::loginNoHospitalAccess();
     }
 
     public function logout(Request $request): RedirectResponse
