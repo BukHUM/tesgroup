@@ -218,7 +218,8 @@ window.FeedbackTicketUI = (function () {
 
     function initReplyForm() {
         const form = document.getElementById('feedback-reply-form');
-        if (!form) return;
+        if (!form || form.dataset.replyBound === '1') return;
+        form.dataset.replyBound = '1';
 
         const thread = document.getElementById('feedback-thread');
         const submitBtn = document.getElementById('feedback-reply-submit');
@@ -230,25 +231,43 @@ window.FeedbackTicketUI = (function () {
             syncInputFiles();
 
             const formData = new FormData(form);
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
+            const postUrl = new URL(form.getAttribute('action') || form.action, window.location.href).href;
+
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>กำลังส่ง...';
 
             try {
-                const response = await fetch(form.action, {
+                const response = await fetch(postUrl, {
                     method: 'POST',
                     body: formData,
+                    redirect: 'manual',
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest',
                         'Accept': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
                     },
                     credentials: 'same-origin',
                 });
 
-                const data = await response.json().catch(() => ({}));
+                if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'ส่งไม่สำเร็จ',
+                        text: 'เซิร์ฟเวอร์เปลี่ยนเส้นทางคำขอ — กรุณารีเฟรชหน้าแล้วลองใหม่',
+                    });
+                    return;
+                }
+
+                const data = await response.json().catch(function () {
+                    return {};
+                });
 
                 if (!response.ok || !data.success) {
                     const errMsg = data.message
                         || (data.errors && Object.values(data.errors).flat()[0])
+                        || (response.status === 419 ? 'เซสชันหมดอายุ — กรุณารีเฟรชหน้าแล้วลองใหม่' : null)
+                        || (response.status === 502 ? 'เซิร์ฟเวอร์ไม่ตอบสนอง (502) — ลองใหม่หรือแจ้งผู้ดูแลระบบ' : null)
                         || 'ไม่สามารถบันทึกได้';
                     Swal.fire({ icon: 'error', title: 'ส่งไม่สำเร็จ', text: errMsg });
                     return;
@@ -354,8 +373,16 @@ window.FeedbackTicketUI = (function () {
     };
 })();
 
-document.addEventListener('DOMContentLoaded', function () {
-    window.FeedbackTicketUI.init();
-});
+(function () {
+    function bootFeedbackTicketUi() {
+        window.FeedbackTicketUI.init();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootFeedbackTicketUi);
+    } else {
+        bootFeedbackTicketUi();
+    }
+})();
 </script>
 @endpush

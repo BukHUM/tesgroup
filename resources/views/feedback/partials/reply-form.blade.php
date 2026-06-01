@@ -21,7 +21,7 @@
         $currentStatus = old('status', $ticket->status);
         $currentAssignee = old('assigned_to', $ticket->assigned_to);
     @endphp
-    <form id="feedback-reply-form" action="{{ route('feedback.reply', $ticket) }}" method="POST" enctype="multipart/form-data" class="space-y-4"
+    <form id="feedback-reply-form" action="{{ route('feedback.reply', $ticket, false) }}" method="POST" enctype="multipart/form-data" class="space-y-4"
           data-ticket-status="{{ $ticket->status }}"
           data-ticket-assignee="{{ $ticket->assigned_to ?? '' }}">
         @csrf
