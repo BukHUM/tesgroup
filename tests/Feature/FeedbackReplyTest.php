@@ -17,6 +17,8 @@ class FeedbackReplyTest extends TestCase
     {
         parent::setUp();
 
+        config(['feedback.reply.fast_json_reload' => false]);
+
         if (! in_array(config('database.default'), ['mysql', 'mariadb'], true)) {
             $this->markTestSkipped('Feedback reply tests require MySQL.');
         }
@@ -134,6 +136,54 @@ class FeedbackReplyTest extends TestCase
         $ticket->refresh();
         $this->assertSame(FeedbackTicket::STATUS_RESOLVED, $ticket->status);
         $this->assertSame($assignee->id, (int) $ticket->assigned_to);
+    }
+
+    public function test_fast_json_reload_mode_returns_reload_flag(): void
+    {
+        config(['feedback.reply.fast_json_reload' => true]);
+
+        [, $admin, $ticket] = $this->seedOpenTicket();
+        $countBefore = $ticket->activities()->count();
+
+        $response = $this->actingAs($admin)
+            ->postJson(route('feedback.reply', $ticket, false), [
+                'message' => 'fast mode test',
+            ], [
+                'X-Requested-With' => 'XMLHttpRequest',
+            ]);
+
+        $response->assertOk();
+        $response->assertJson([
+            'success' => true,
+            'reload' => true,
+        ]);
+        $response->assertJsonMissing(['activities_html']);
+
+        $this->assertGreaterThan($countBefore, $ticket->fresh()->activities()->count());
+    }
+
+    public function test_reply_check_detects_new_activity(): void
+    {
+        [, $admin, $ticket] = $this->seedOpenTicket();
+        $countBefore = $ticket->activities()->count();
+
+        $this->actingAs($admin)
+            ->postJson(route('feedback.reply', $ticket, false), [
+                'message' => 'check endpoint test',
+            ], [
+                'X-Requested-With' => 'XMLHttpRequest',
+            ]);
+
+        $response = $this->actingAs($admin)
+            ->getJson(route('feedback.reply-check', [
+                'ticket' => $ticket,
+                'activity_count' => $countBefore,
+            ], false));
+
+        $response->assertOk();
+        $response->assertJson([
+            'saved' => true,
+        ]);
     }
 
     /**

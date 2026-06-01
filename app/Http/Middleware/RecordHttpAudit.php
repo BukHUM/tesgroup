@@ -26,6 +26,8 @@ class RecordHttpAudit
         'hospitals.types.ajax-store',
         'settings.backup.create.step',
         'settings.maintenance.archive-transactions-step',
+        'feedback.reply',
+        'feedback.reply-check',
     ];
 
     /** @var list<string> */

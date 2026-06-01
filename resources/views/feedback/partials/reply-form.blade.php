@@ -23,6 +23,8 @@
     @endphp
     <form id="feedback-reply-form" action="{{ route('feedback.show', $ticket, false) }}" method="POST" enctype="multipart/form-data" class="space-y-4"
           data-reply-url="{{ route('feedback.show', $ticket, false) }}"
+          data-reply-check-url="{{ route('feedback.reply-check', $ticket, false) }}"
+          data-activity-count="{{ $ticket->activities->count() }}"
           data-ticket-status="{{ $ticket->status }}"
           data-ticket-assignee="{{ $ticket->assigned_to ?? '' }}">
         @csrf

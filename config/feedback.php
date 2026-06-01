@@ -48,6 +48,15 @@ return [
         'lock_seconds' => max(5, (int) env('FEEDBACK_SUBMISSION_LOCK_SECONDS', 15)),
     ],
 
+    /*
+    | ตอบกลับ feedback แบบเร็ว — ไม่ render HTML ใน JSON (ให้ client reload หน้า)
+    | ลดเวลา request บน server ที่ timeout เร็ว (502) — ตั้ง false ถ้าต้องการอัปเดต timeline แบบ AJAX
+    */
+    'reply' => [
+        'fast_json_reload' => filter_var(env('FEEDBACK_REPLY_FAST_JSON_RELOAD', true), FILTER_VALIDATE_BOOL),
+        'notification_connection' => env('FEEDBACK_REPLY_NOTIFICATION_QUEUE', 'auto'),
+    ],
+
     'attachments' => [
         'max_per_ticket' => 5,
         'max_image_bytes' => 5 * 1024 * 1024,

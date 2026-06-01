@@ -226,6 +226,156 @@ window.FeedbackTicketUI = (function () {
         const statusWrap = document.querySelector('[data-ticket-status-wrap]');
         const sidebarCard = document.getElementById('ticket-sidebar-card');
 
+        function parseActivityCount() {
+            const fromForm = parseInt(form.dataset.activityCount || '0', 10);
+            if (!Number.isNaN(fromForm) && fromForm >= 0) {
+                return fromForm;
+            }
+            const countEl = document.getElementById('feedback-activity-count');
+            if (!countEl) {
+                return 0;
+            }
+            const match = (countEl.textContent || '').match(/(\d+)/);
+            return match ? parseInt(match[1], 10) : 0;
+        }
+
+        async function verifyReplySaved(activityCountBefore) {
+            const checkUrl = (form.dataset.replyCheckUrl || '').trim();
+            if (!checkUrl) {
+                return null;
+            }
+
+            const query = '?activity_count=' + encodeURIComponent(String(activityCountBefore));
+            for (let attempt = 0; attempt < 6; attempt++) {
+                if (attempt > 0) {
+                    await new Promise(function (resolve) {
+                        setTimeout(resolve, 1500);
+                    });
+                }
+                try {
+                    const checkResponse = await fetch(checkUrl + query, {
+                        method: 'GET',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json',
+                        },
+                        credentials: 'same-origin',
+                    });
+                    const checkData = await checkResponse.json().catch(function () {
+                        return {};
+                    });
+                    if (checkResponse.ok && checkData.saved) {
+                        return checkData;
+                    }
+                } catch (verifyErr) {
+                    /* retry */
+                }
+            }
+
+            return null;
+        }
+
+        function showReplySuccess(message, reload) {
+            if (reload) {
+                if (typeof window.showAppToast === 'function') {
+                    window.showAppToast({
+                        icon: 'success',
+                        title: message || 'บันทึกเรียบร้อย — กำลังโหลดหน้าใหม่',
+                        timer: 2500,
+                    });
+                }
+                setTimeout(function () {
+                    window.location.reload();
+                }, 400);
+                return;
+            }
+
+            if (typeof window.showAppToast === 'function') {
+                window.showAppToast({
+                    icon: 'success',
+                    title: message || 'บันทึกเรียบร้อย',
+                    timer: 4000,
+                });
+            } else {
+                Swal.fire({
+                    icon: 'success',
+                    title: message || 'บันทึกเรียบร้อย',
+                    toast: true,
+                    position: 'bottom-end',
+                    showConfirmButton: false,
+                    showCloseButton: true,
+                    timer: 4000,
+                    timerProgressBar: true,
+                });
+            }
+        }
+
+        function applyReplyPayload(data) {
+            document.getElementById('feedback-thread-empty')?.remove();
+
+            if (data.activities_html && thread) {
+                const timeline = thread.querySelector('.feedback-timeline') || thread;
+                timeline.insertAdjacentHTML('beforeend', data.activities_html);
+                const lastItem = timeline.lastElementChild;
+                if (lastItem) {
+                    lastItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+                initLightbox(thread);
+            }
+
+            if (data.status_html && statusWrap) {
+                statusWrap.innerHTML = '<p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">สถานะปัจจุบัน</p>' + data.status_html;
+            }
+            if (data.sidebar_border && sidebarCard) {
+                sidebarCard.classList.remove('border-l-amber-400', 'border-l-blue-500', 'border-l-emerald-500', 'border-l-gray-400', 'border-l-transparent');
+                sidebarCard.classList.add(data.sidebar_border);
+            }
+            const assigneeWrap = document.getElementById('ticket-assignee-wrap');
+            if (data.assignee_html && assigneeWrap) {
+                assigneeWrap.outerHTML = data.assignee_html;
+            }
+            const countEl = document.getElementById('feedback-activity-count');
+            if (countEl && data.activity_count !== undefined) {
+                countEl.textContent = data.activity_count + ' รายการ';
+                form.dataset.activityCount = String(data.activity_count);
+            }
+            const lastWrap = document.getElementById('ticket-last-activity-wrap');
+            const lastAt = document.getElementById('ticket-last-activity-at');
+            if (lastWrap && lastAt && data.last_activity_at) {
+                lastWrap.classList.remove('hidden');
+                lastAt.textContent = data.last_activity_at + ' น.';
+            }
+
+            form.querySelector('#message').value = '';
+            const statusEl = form.querySelector('#status');
+            const assigneeEl = form.querySelector('#assigned_to');
+            if (statusEl) {
+                statusEl.value = data.ticket_status || form.dataset.ticketStatus || statusEl.value;
+                if (form.dataset.ticketStatus !== undefined) {
+                    form.dataset.ticketStatus = statusEl.value;
+                }
+            }
+            if (assigneeEl) {
+                const assignee = data.ticket_assignee ?? form.dataset.ticketAssignee ?? '';
+                assigneeEl.value = assignee !== '' && assignee !== null ? String(assignee) : '';
+                if (data.ticket_assignee !== undefined) {
+                    form.dataset.ticketAssignee = data.ticket_assignee ?? '';
+                }
+            }
+            pendingFiles.length = 0;
+            syncInputFiles();
+            renderPendingPreviews();
+
+            if (data.can_reply === false) {
+                document.getElementById('reply-panel').innerHTML =
+                    '<div class="border-t border-gray-200 bg-gray-50 px-5 py-4 text-sm text-gray-600 text-center"><i class="fas fa-lock mr-1 text-gray-400"></i> คำขอนี้ปิดเคสแล้ว</div>';
+            }
+
+            if (typeof window.loadNotifications === 'function') {
+                window.loadNotifications();
+            }
+        }
+
         form.addEventListener('submit', async function (e) {
             e.preventDefault();
             syncInputFiles();
@@ -233,6 +383,7 @@ window.FeedbackTicketUI = (function () {
             const formData = new FormData(form);
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
             const postUrl = (form.dataset.replyUrl || form.getAttribute('action') || '').trim();
+            const activityCountBefore = parseActivityCount();
 
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>กำลังส่ง...';
@@ -264,102 +415,46 @@ window.FeedbackTicketUI = (function () {
                 });
 
                 if (!response.ok || !data.success) {
+                    const gatewayError = response.status === 502 || response.status === 503 || response.status === 504;
+                    if (gatewayError || response.status === 0) {
+                        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>กำลังตรวจสอบ...';
+                        const verified = await verifyReplySaved(activityCountBefore);
+                        if (verified) {
+                            showReplySuccess('บันทึกแล้ว — กำลังโหลดหน้าใหม่', true);
+                            return;
+                        }
+                    }
+
                     const errMsg = data.message
                         || (data.errors && Object.values(data.errors).flat()[0])
                         || (response.status === 405 ? 'คำขอถูกส่งผิดวิธี (405) — กรุณารีเฟรชหน้า (Ctrl+F5) แล้วลองใหม่' : null)
                         || (response.status === 419 ? 'เซสชันหมดอายุ — กรุณารีเฟรชหน้าแล้วลองใหม่' : null)
-                        || (response.status === 502 ? 'เซิร์ฟเวอร์ไม่ตอบสนอง (502) — ลองใหม่หรือแจ้งผู้ดูแลระบบ' : null)
+                        || (gatewayError ? 'เซิร์ฟเวอร์ตอบช้าเกินไป — ลองรีเฟรชหน้าเพื่อดูว่าบันทึกแล้วหรือยัง' : null)
                         || 'ไม่สามารถบันทึกได้';
                     Swal.fire({ icon: 'error', title: 'ส่งไม่สำเร็จ', text: errMsg });
                     return;
                 }
 
-                document.getElementById('feedback-thread-empty')?.remove();
-
-                if (data.activities_html && thread) {
-                    const timeline = thread.querySelector('.feedback-timeline') || thread;
-                    timeline.insertAdjacentHTML('beforeend', data.activities_html);
-                    const lastItem = timeline.lastElementChild;
-                    if (lastItem) {
-                        lastItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                    }
-                    initLightbox(thread);
+                if (data.reload) {
+                    showReplySuccess(data.message, true);
+                    return;
                 }
 
-                if (data.status_html && statusWrap) {
-                    statusWrap.innerHTML = '<p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">สถานะปัจจุบัน</p>' + data.status_html;
-                }
-                if (data.sidebar_border && sidebarCard) {
-                    sidebarCard.classList.remove('border-l-amber-400', 'border-l-blue-500', 'border-l-emerald-500', 'border-l-gray-400', 'border-l-transparent');
-                    sidebarCard.classList.add(data.sidebar_border);
-                }
-                const assigneeWrap = document.getElementById('ticket-assignee-wrap');
-                if (data.assignee_html && assigneeWrap) {
-                    assigneeWrap.outerHTML = data.assignee_html;
-                }
-                const countEl = document.getElementById('feedback-activity-count');
-            if (countEl && data.activity_count !== undefined) {
-                countEl.textContent = data.activity_count + ' รายการ';
-            }
-                const lastWrap = document.getElementById('ticket-last-activity-wrap');
-                const lastAt = document.getElementById('ticket-last-activity-at');
-                if (lastWrap && lastAt && data.last_activity_at) {
-                    lastWrap.classList.remove('hidden');
-                    lastAt.textContent = data.last_activity_at + ' น.';
-                }
-
-                form.querySelector('#message').value = '';
-                const statusEl = form.querySelector('#status');
-                const assigneeEl = form.querySelector('#assigned_to');
-                if (statusEl) {
-                    statusEl.value = data.ticket_status || form.dataset.ticketStatus || statusEl.value;
-                    if (form.dataset.ticketStatus !== undefined) {
-                        form.dataset.ticketStatus = statusEl.value;
-                    }
-                }
-                if (assigneeEl) {
-                    const assignee = data.ticket_assignee ?? form.dataset.ticketAssignee ?? '';
-                    assigneeEl.value = assignee !== '' && assignee !== null ? String(assignee) : '';
-                    if (data.ticket_assignee !== undefined) {
-                        form.dataset.ticketAssignee = data.ticket_assignee ?? '';
-                    }
-                }
-                pendingFiles.length = 0;
-                syncInputFiles();
-                renderPendingPreviews();
-
-                if (data.can_reply === false) {
-                    document.getElementById('reply-panel').innerHTML =
-                        '<div class="border-t border-gray-200 bg-gray-50 px-5 py-4 text-sm text-gray-600 text-center"><i class="fas fa-lock mr-1 text-gray-400"></i> คำขอนี้ปิดเคสแล้ว</div>';
-                }
-
-                if (typeof window.loadNotifications === 'function') {
-                    window.loadNotifications();
-                }
-
-                if (typeof window.showAppToast === 'function') {
-                    window.showAppToast({
-                        icon: 'success',
-                        title: data.message || 'บันทึกเรียบร้อย',
-                        timer: 4000,
-                    });
-                } else {
-                    Swal.fire({
-                        icon: 'success',
-                        title: data.message || 'บันทึกเรียบร้อย',
-                        toast: true,
-                        position: 'bottom-end',
-                        showConfirmButton: false,
-                        showCloseButton: true,
-                        timer: 4000,
-                        timerProgressBar: true,
-                    });
-                }
+                applyReplyPayload(data);
+                showReplySuccess(data.message, false);
             } catch (err) {
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>กำลังตรวจสอบ...';
+                const verified = await verifyReplySaved(parseActivityCount());
+                if (verified) {
+                    showReplySuccess('บันทึกแล้ว — กำลังโหลดหน้าใหม่', true);
+                    return;
+                }
                 Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้' });
             } finally {
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>ส่ง';
+                if (submitBtn.innerHTML.indexOf('ตรวจสอบ') === -1) {
+                    submitBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>ส่ง';
+                }
             }
         });
     }

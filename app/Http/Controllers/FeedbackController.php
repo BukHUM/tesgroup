@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use App\Jobs\SendFeedbackReplyNotificationsJob;
 use App\Models\FeedbackTicket;
 use App\Models\FeedbackTicketActivity;
 use App\Models\FeedbackTicketAttachment;
@@ -315,7 +316,7 @@ class FeedbackController extends Controller
         $ticket->refresh();
 
         $hadReply = $message !== '' || $hasFiles;
-        $this->deferReplyNotifications(
+        $this->queueReplyNotifications(
             $ticket,
             $user,
             $assignmentChanged,
@@ -331,6 +332,14 @@ class FeedbackController extends Controller
         );
 
         if ($wantsJson) {
+            if (config('feedback.reply.fast_json_reload', true)) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'บันทึกการอัปเดตเรียบร้อยแล้ว',
+                    'reload' => true,
+                ]);
+            }
+
             return $this->jsonReplyResponse($request, $ticket, $activityIdsBefore);
         }
 
@@ -342,7 +351,20 @@ class FeedbackController extends Controller
         );
     }
 
-    protected function deferReplyNotifications(
+    public function replyCheck(Request $request, FeedbackTicket $ticket): JsonResponse
+    {
+        $this->authorize('view', $ticket);
+
+        $activityCountBefore = max(0, (int) $request->query('activity_count', 0));
+        $currentCount = $ticket->activities()->count();
+
+        return response()->json([
+            'saved' => $currentCount > $activityCountBefore,
+            'activity_count' => $currentCount,
+        ]);
+    }
+
+    protected function queueReplyNotifications(
         FeedbackTicket $ticket,
         User $user,
         bool $assignmentChanged,
@@ -360,11 +382,9 @@ class FeedbackController extends Controller
             return;
         }
 
-        $ticketId = $ticket->id;
-
-        defer(function () use (
-            $ticketId,
-            $user,
+        $job = new SendFeedbackReplyNotificationsJob(
+            $ticket->id,
+            $user->id,
             $assignmentChanged,
             $assignFrom,
             $newAssignee,
@@ -375,38 +395,16 @@ class FeedbackController extends Controller
             $isAdmin,
             $message,
             $hasFiles,
-        ) {
-            if (function_exists('fastcgi_finish_request')) {
-                fastcgi_finish_request();
-            }
+        );
 
-            app()->instance('notifications.after_response', true);
+        $connection = (string) config('feedback.reply.notification_connection', 'auto');
+        if ($connection === 'auto') {
+            $connection = SendFeedbackReplyNotificationsJob::preferredConnection();
+        }
 
-            try {
-                $ticket = FeedbackTicket::query()->find($ticketId);
-                if (! $ticket) {
-                    return;
-                }
-
-                if ($assignmentChanged) {
-                    $this->notificationService->ticketAssigned($ticket, $user, $assignFrom, $newAssignee);
-                }
-
-                if ($statusChanged && $newStatus) {
-                    $this->notificationService->statusChanged($ticket, $user, $statusFrom, $newStatus);
-                }
-
-                if ($hadReply) {
-                    if ($isAdmin) {
-                        $this->notificationService->staffReplied($ticket, $user, $message, $hasFiles);
-                    } else {
-                        $this->notificationService->reporterReplied($ticket, $user, $message, $hasFiles);
-                    }
-                }
-            } finally {
-                app()->forgetInstance('notifications.after_response');
-            }
-        });
+        dispatch($job)
+            ->onConnection($connection)
+            ->afterResponse();
     }
 
     protected function jsonReplyResponse(Request $request, FeedbackTicket $ticket, $activityIdsBefore): JsonResponse
