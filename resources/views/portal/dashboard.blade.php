@@ -7,6 +7,25 @@
 @endsection
 
 @section('content')
+<div class="portal-stat-grid">
+    <a href="{{ route('portal.transactions.index', ['tab' => 'pending']) }}" class="hospital-stat-card hospital-stat-card--amber">
+        <p class="text-amber-600">{{ $counts['pending_today'] }}</p>
+        <p>รอวันนี้</p>
+    </a>
+    <a href="{{ route('portal.transactions.index', ['tab' => 'in_progress']) }}" class="hospital-stat-card hospital-stat-card--blue">
+        <p class="text-blue-600">{{ $counts['in_progress'] }}</p>
+        <p>กำลังดำเนินการ</p>
+    </a>
+    <a href="{{ route('portal.transactions.index', ['tab' => 'completed']) }}" class="hospital-stat-card hospital-stat-card--green">
+        <p class="text-green-600">{{ $counts['completed_month'] }}</p>
+        <p>เสร็จเดือนนี้</p>
+    </a>
+    <a href="{{ route('portal.transactions.index', ['tab' => 'overdue']) }}" class="hospital-stat-card hospital-stat-card--red">
+        <p class="text-red-600">{{ $counts['overdue'] }}</p>
+        <p>ค้างเกินกำหนด</p>
+    </a>
+</div>
+
 <div class="tes-card tes-card-static portal-card">
     <h2 class="portal-card__title"><i class="fas fa-file-contract"></i> สัญญา</h2>
     <dl class="grid grid-cols-2 gap-3 text-sm">
@@ -97,25 +116,6 @@
     @if(($upcoming['upcoming_more'] ?? 0) > 0)
         <p class="mt-2 text-xs text-violet-800">มีเพิ่มอีก {{ number_format($upcoming['upcoming_more']) }} รายการ</p>
     @endif
-</div>
-
-<div class="portal-stat-grid">
-    <a href="{{ route('portal.transactions.index', ['tab' => 'pending']) }}" class="hospital-stat-card hospital-stat-card--amber">
-        <p class="text-amber-600">{{ $counts['pending_today'] }}</p>
-        <p>รอวันนี้</p>
-    </a>
-    <a href="{{ route('portal.transactions.index', ['tab' => 'in_progress']) }}" class="hospital-stat-card hospital-stat-card--blue">
-        <p class="text-blue-600">{{ $counts['in_progress'] }}</p>
-        <p>กำลังดำเนินการ</p>
-    </a>
-    <a href="{{ route('portal.transactions.index', ['tab' => 'completed']) }}" class="hospital-stat-card hospital-stat-card--green">
-        <p class="text-green-600">{{ $counts['completed_month'] }}</p>
-        <p>เสร็จเดือนนี้</p>
-    </a>
-    <a href="{{ route('portal.transactions.index', ['tab' => 'overdue']) }}" class="hospital-stat-card hospital-stat-card--red">
-        <p class="text-red-600">{{ $counts['overdue'] }}</p>
-        <p>ค้างเกินกำหนด</p>
-    </a>
 </div>
 
 <div class="space-y-2">
