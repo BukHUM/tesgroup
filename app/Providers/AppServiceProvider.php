@@ -41,6 +41,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (! $this->app->runningInConsole() && class_exists(\Fruitcake\LaravelDebugbar\Facades\Debugbar::class)) {
+            $request = request();
+            if ($request && ($request->expectsJson() || $request->ajax())) {
+                \Fruitcake\LaravelDebugbar\Facades\Debugbar::disable();
+            }
+        }
+
         Gate::policy(FeedbackTicket::class, FeedbackTicketPolicy::class);
         Gate::policy(FeedbackTicketAttachment::class, FeedbackTicketAttachmentPolicy::class);
 

@@ -376,6 +376,10 @@ class FeedbackController extends Controller
             $message,
             $hasFiles,
         ) {
+            if (function_exists('fastcgi_finish_request')) {
+                fastcgi_finish_request();
+            }
+
             app()->instance('notifications.after_response', true);
 
             try {
@@ -407,10 +411,16 @@ class FeedbackController extends Controller
 
     protected function jsonReplyResponse(Request $request, FeedbackTicket $ticket, $activityIdsBefore): JsonResponse
     {
-        $this->prepareTicketForDisplay($ticket);
+        $ticket->load([
+            'attachments',
+            'assignedToUser',
+            'activities' => fn ($query) => $query->with(['user', 'attachments'])->orderBy('created_at'),
+        ]);
+
+        $idsBefore = collect($activityIdsBefore)->map(fn ($id) => (int) $id);
 
         $newActivities = $ticket->activities
-            ->whereNotIn('id', $activityIdsBefore)
+            ->whereNotIn('id', $idsBefore)
             ->sortBy('created_at')
             ->values();
 
