@@ -37,9 +37,14 @@
     const HOSPITAL_SVG = '<svg viewBox="0 0 24 24"><path fill="#dc2626" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-1 11h-4v4h-4v-4H6v-4h4V6h4v4h4v4z"/></svg>';
     const vehicleIcon = L.divIcon({
         className: 'portal-track-vehicle-icon',
-        html: '<div style="text-align:center"><div style="background:#fff;border:3px solid #16a34a;border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.2)"><img src="'+truckIconUrl+'" width="28" height="28" alt=""></div><div style="font-size:10px;font-weight:600;margin-top:2px">รถเก็บขน</div></div>',
-        iconSize: [64, 58],
-        iconAnchor: [32, 29],
+        html: '<div class="portal-track-vehicle-marker">'
+            + '<div class="portal-track-vehicle-body">'
+            + '<img src="'+truckIconUrl+'" alt="" class="portal-track-vehicle-img">'
+            + '</div>'
+            + '<div class="portal-track-vehicle-label">รถเก็บขน</div>'
+            + '</div>',
+        iconSize: [48, 44],
+        iconAnchor: [24, 22],
     });
 
     let destMarker = null, vehicleMarker = null, routeLayer = null, pollTimer = null, lastRouteKey = '';
@@ -47,10 +52,13 @@
     function hospitalIcon(label) {
         const safe = String(label || 'โรงพยาบาล').replace(/</g, '&lt;');
         return L.divIcon({
-            className: '',
-            html: '<div style="text-align:center"><div style="background:#fff;border:3px solid #dc2626;border-radius:10px;width:40px;height:40px;display:flex;align-items:center;justify-content:center">'+HOSPITAL_SVG+'</div><div style="font-size:10px;font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis">'+safe+'</div></div>',
-            iconSize: [72, 56],
-            iconAnchor: [36, 28],
+            className: 'portal-track-hospital-icon',
+            html: '<div class="portal-track-hospital-marker">'
+                + '<div class="portal-track-hospital-body">'+HOSPITAL_SVG+'</div>'
+                + '<div class="portal-track-hospital-label">'+safe+'</div>'
+                + '</div>',
+            iconSize: [56, 48],
+            iconAnchor: [28, 24],
         });
     }
 
