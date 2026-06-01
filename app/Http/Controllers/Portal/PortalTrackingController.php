@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
-use App\Models\Hospital;
 use App\Services\Portal\CustomerPortalQueryService;
 use App\Services\Portal\PortalPersonnelPresenter;
 use App\Services\Portal\PortalVehicleTrackService;
@@ -97,25 +96,34 @@ class PortalTrackingController extends Controller
             ]);
         }
 
-        $destId = $this->tracking->destinationHospitalId($row);
-        $destHospital = Hospital::find($destId) ?? $hospital;
-        $destLat = GeoDistance::parseCoordinate($destHospital->latitude) ?? $hosLat;
-        $destLng = GeoDistance::parseCoordinate($destHospital->longitude) ?? $hosLng;
+        $showRoute = $this->tracking->isEnRouteToHospital($hospitalId, $row);
+        $destLat = $hosLat;
+        $destLng = $hosLng;
+        $destName = $hospital->hospital_name;
         $driverLat = $position['lat'];
         $driverLng = $position['lng'];
 
-        $estimate = $this->routeEstimate->estimate($driverLat, $driverLng, $destLat, $destLng);
+        $estimate = [
+            'distance_km' => null,
+            'eta_minutes' => null,
+            'eta_label' => null,
+            'route' => null,
+        ];
+        if ($showRoute && $destLat !== null && $destLng !== null) {
+            $estimate = $this->routeEstimate->estimate($driverLat, $driverLng, $destLat, $destLng);
+        }
 
         return $this->jsonContext($context, [
             'status' => 'active',
             'ref_no' => $row->display_ref_no,
-            'hospital_name' => $destHospital->hospital_name,
+            'hospital_name' => $destName,
             'hospital_lat' => $destLat,
             'hospital_lng' => $destLng,
             'driver_lat' => $driverLat,
             'driver_lng' => $driverLng,
             'has_driver_position' => true,
             'has_destination' => $destLat !== null && $destLng !== null,
+            'show_route' => $showRoute,
             'driver_updated_at' => $position['updated_at'],
             'position_source' => $position['source'],
             'position_is_test' => $position['source'] === PortalVehicleTrackService::POSITION_TEST,

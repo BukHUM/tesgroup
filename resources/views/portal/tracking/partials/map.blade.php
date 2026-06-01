@@ -132,13 +132,17 @@
             clearVehicle();
         }
 
-        if (data.route && data.route.coordinates && data.route.coordinates.length >= 2) {
+        if (data.show_route && data.route && data.route.coordinates && data.route.coordinates.length >= 2) {
             const key = JSON.stringify(data.route.coordinates);
             if (key !== lastRouteKey) {
                 if (routeLayer) map.removeLayer(routeLayer);
                 routeLayer = L.polyline(data.route.coordinates, { color: '#1e88e5', weight: 4, opacity: 0.45 }).addTo(map);
                 lastRouteKey = key;
             }
+        } else if (routeLayer) {
+            map.removeLayer(routeLayer);
+            routeLayer = null;
+            lastRouteKey = '';
         }
 
         fitPoints(points);
@@ -146,7 +150,7 @@
         if (data.has_driver_position) {
             statusEl.textContent = 'ตำแหน่งรถบนแผนที่';
             statusEl.classList.remove('portal-track-status--muted', 'portal-track-status--error');
-            if (data.eta_label) {
+            if (data.show_route && data.eta_label) {
                 etaEl.style.display = 'block';
                 etaEl.textContent = 'ถึงโดยประมาณ ' + data.eta_label + (data.distance_km != null ? ' · ' + data.distance_km + ' กม.' : '');
             } else {

@@ -98,19 +98,32 @@ final class PortalVehicleTrackMessages
      */
     public static function queued(string $otherHospitalName, bool $hasJobToday): array
     {
-        $detail = 'ขณะนี้ทีมอยู่ระหว่างเดินทางหรือปฏิบัติงานที่ '.$otherHospitalName;
+        return self::servingOtherCustomer($hasJobToday, $otherHospitalName);
+    }
+
+    /**
+     * ทีมปฏิบัติงานที่ลูกค้ารายอื่น — ลูกค้ารอคิว
+     *
+     * @return array{situation: string, headline: string, detail: string, subline: string, badge_class: string, show_vehicle: bool}
+     */
+    public static function servingOtherCustomer(bool $hasJobToday = true, ?string $otherHospitalName = null): array
+    {
+        $detail = 'ท่านจะได้รับการแจ้งเตือนเมื่อพนักงานเดินทางไปหาท่าน';
+        if ($otherHospitalName) {
+            $detail .= ' (ขณะนี้ทีมอยู่ที่ '.$otherHospitalName.')';
+        }
 
         $subline = $hasJobToday
-            ? 'เมื่อถึงคิวโรงพยาบาลของท่าน ระบบจะแจ้งเตือนทาง LINE ทันที และแสดงตำแหน่งรถบนแผนที่นี้'
-            : 'หากวันนี้มีรายการเก็บขนตามแผน ท่านจะได้รับแจ้งเตือนทาง LINE เมื่อรถมุ่งหามาที่นี่';
+            ? 'ระบบจะแจ้งเตือนทาง LINE ทันทีเมื่อพนักงานกดเริ่มเดินทางมาที่โรงพยาบาลของท่าน'
+            : 'หากวันนี้มีรายการเก็บขนตามแผน ท่านจะได้รับแจ้งเตือนทาง LINE เมื่อพนักงานออกเดินทางมา';
 
         return [
             'situation' => self::SITUATION_QUEUED,
-            'headline' => 'ทีมกำลังดำเนินการเก็บขนที่ลูกค้ารายอื่น',
+            'headline' => 'พนักงานกำลังปฏิบัติงาน',
             'detail' => $detail,
             'subline' => $subline,
             'badge_class' => 'portal-track-info--queued',
-            'show_vehicle' => false,
+            'show_vehicle' => true,
         ];
     }
 

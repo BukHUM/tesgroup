@@ -67,6 +67,24 @@ class PortalVehicleTrackService
      *
      * @return array{lat: ?float, lng: ?float, source: string, updated_at: ?string}
      */
+    /**
+     * แสดงเส้นทาง/ETA เมื่อกด «กำลังเดินทาง» มายัง รพ. นี้แล้ว (ยังไม่เช็คอิน)
+     */
+    public function isEnRouteToHospital(int $hospitalId, ?object $transaction): bool
+    {
+        if (! $transaction || empty($transaction->departure_started_at)) {
+            return false;
+        }
+
+        if (TransactionListStatus::hasCheckedIn($transaction)
+            || TransactionListStatus::hasCompleted($transaction)
+            || TransactionListStatus::hasHospitalCheckedOut($transaction)) {
+            return false;
+        }
+
+        return $this->destinationHospitalId($transaction) === $hospitalId;
+    }
+
     public function resolveMapPosition(?object $transaction): array
     {
         if (! $transaction || (int) $transaction->inactive === 1) {
@@ -108,13 +126,14 @@ class PortalVehicleTrackService
         $position = $focus ? $this->resolveMapPosition($focus) : $this->emptyPosition();
 
         $elsewhere = $this->findActiveDepartureElsewhere($hospitalId);
-        if ($elsewhere && $pendingRow && $position['source'] === self::POSITION_TEST) {
-            $otherName = $this->destinationHospitalName($elsewhere) ?? 'ลูกค้ารายอื่น';
-            $context = PortalVehicleTrackMessages::queued($otherName, true);
-            $context['ref_no'] = (string) $pendingRow['transaction']->display_ref_no;
+        if ($elsewhere && $this->hasWaitingJobForHospital($candidates)) {
+            $otherName = $this->destinationHospitalName($elsewhere);
+            $context = PortalVehicleTrackMessages::servingOtherCustomer(true, $otherName);
+            $context['ref_no'] = $pendingRow
+                ? (string) $pendingRow['transaction']->display_ref_no
+                : ($arrivedRow ? (string) $arrivedRow['transaction']->display_ref_no : null);
             $context['tracking_label'] = 'กำลังให้บริการลูกค้ารายอื่น';
-            $context['detail'] .= ' · แผนที่แสดงตำแหน่งตัวอย่างจากการตั้งค่าทดสอบ';
-            $context['show_vehicle'] = true;
+            $context['show_vehicle'] = $position['source'] !== self::POSITION_NONE;
 
             return $context;
         }
@@ -473,6 +492,18 @@ class PortalVehicleTrackService
             'can_poll' => true,
             'badge_class' => $badge,
         ];
+    }
+
+    /**
+     * @param  Collection<int, array{transaction: Transaction, tracking: array<string, mixed>}>  $candidates
+     */
+    private function hasWaitingJobForHospital(Collection $candidates): bool
+    {
+        return $candidates->contains(fn (array $row) => in_array(
+            $row['tracking']['state'] ?? '',
+            [self::STATE_PENDING, self::STATE_LIVE, self::STATE_ARRIVED],
+            true,
+        ));
     }
 
     /**

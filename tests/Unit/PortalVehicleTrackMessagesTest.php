@@ -7,13 +7,13 @@ use PHPUnit\Framework\TestCase;
 
 class PortalVehicleTrackMessagesTest extends TestCase
 {
-    public function test_queued_mentions_line_when_has_job(): void
+    public function test_serving_other_customer_message(): void
     {
-        $m = PortalVehicleTrackMessages::queued('โรงพยาบาล A', true);
+        $m = PortalVehicleTrackMessages::servingOtherCustomer(true, 'โรงพยาบาล A');
 
-        $this->assertStringContainsString('ลูกค้ารายอื่น', $m['headline']);
+        $this->assertSame('พนักงานกำลังปฏิบัติงาน', $m['headline']);
+        $this->assertStringContainsString('ท่านจะได้รับการแจ้งเตือนเมื่อพนักงานเดินทางไปหาท่าน', $m['detail']);
         $this->assertStringContainsString('โรงพยาบาล A', $m['detail']);
-        $this->assertStringContainsString('ถึงคิว', $m['subline']);
         $this->assertStringContainsString('LINE', $m['subline']);
     }
 

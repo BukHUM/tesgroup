@@ -109,6 +109,28 @@ class PortalVehicleTrackServiceTest extends TestCase
         $this->assertTrue($r['can_poll']);
     }
 
+    public function test_is_en_route_false_before_departure(): void
+    {
+        $this->assertFalse($this->service->isEnRouteToHospital(1, $this->row(['hospital_id' => 1])));
+    }
+
+    public function test_is_en_route_true_when_departed_to_hospital(): void
+    {
+        $this->assertTrue($this->service->isEnRouteToHospital(5, $this->row([
+            'hospital_id' => 5,
+            'departure_started_at' => now()->subMinutes(10),
+        ])));
+    }
+
+    public function test_is_en_route_false_when_departed_elsewhere(): void
+    {
+        $this->assertFalse($this->service->isEnRouteToHospital(5, $this->row([
+            'hospital_id' => 3,
+            'next_hospital_id' => 9,
+            'departure_started_at' => now()->subMinutes(10),
+        ])));
+    }
+
     public function test_live_when_departing_with_fresh_gps(): void
     {
         $r = $this->service->resolve($this->row([
