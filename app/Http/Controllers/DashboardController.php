@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\OnlineUserStats;
+use App\Support\PortalOnlineStats;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,7 @@ class DashboardController extends Controller
         $cacheKey = 'dashboard_stats_'.now()->format('Y-m-d');
         $stats = cache()->remember($cacheKey, 300, fn () => $this->calculateDashboardStats());
 
-        $live_stats = OnlineUserStats::snapshot();
+        $live_stats = self::mergeLiveUserSnapshots();
 
         // Get recent activities (cache for 2 minutes)
         $recent_activities = cache()->remember('dashboard_activities', 120, fn () => $this->getRecentActivities());
@@ -39,7 +40,7 @@ class DashboardController extends Controller
      */
     public function onlineUsers(): JsonResponse
     {
-        return response()->json(OnlineUserStats::snapshot());
+        return response()->json(self::mergeLiveUserSnapshots());
     }
 
     /**
@@ -48,8 +49,9 @@ class DashboardController extends Controller
     public function onlineUsersDetail(Request $request)
     {
         $detail = OnlineUserStats::detail();
-        $snapshot = OnlineUserStats::snapshot();
-        $focus = in_array($request->query('focus'), ['web', 'mobile'], true)
+        $portalDetail = PortalOnlineStats::detail();
+        $snapshot = self::mergeLiveUserSnapshots();
+        $focus = in_array($request->query('focus'), ['web', 'mobile', 'portal'], true)
             ? $request->query('focus')
             : null;
 
@@ -63,7 +65,18 @@ class DashboardController extends Controller
             ? User::whereIn('id', $userIds)->get()->keyBy('id')
             : collect();
 
-        return view('dashboard.online-users-detail', compact('detail', 'snapshot', 'focus', 'usersById'));
+        return view('dashboard.online-users-detail', compact('detail', 'portalDetail', 'snapshot', 'focus', 'usersById'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function mergeLiveUserSnapshots(): array
+    {
+        $staff = OnlineUserStats::snapshot();
+        $portal = PortalOnlineStats::snapshot();
+
+        return array_merge($staff, $portal);
     }
 
     /**

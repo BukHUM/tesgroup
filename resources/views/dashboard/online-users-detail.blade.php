@@ -8,7 +8,7 @@
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-2">ผู้ใช้งานออนไลน์</h2>
             <p class="text-gray-600">
-                แสดงเซสชันเว็บและโทเคนแอปที่มีกิจกรรมภายใน <strong>{{ $detail['idle_minutes'] }}</strong> นาทีล่าสุด
+                พนักงาน (เว็บ/แอป) และลูกค้าพอร์ทัล — กิจกรรมภายใน <strong>{{ $detail['idle_minutes'] }}</strong> นาทีล่าสุด
                 <span class="text-gray-400">· อัปเดต {{ $detail['generated_at']->format('d/m/Y H:i:s') }}</span>
             </p>
         </div>
@@ -38,6 +38,7 @@
         </div>
     @endif
 
+    <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">ระบบพนักงาน (WTMS)</p>
     <!-- Stats Cards -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <a href="#section-web"
@@ -79,6 +80,49 @@
             </div>
         </div>
     </div>
+
+    @if($portalDetail['available'] ?? false)
+        <p class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3 mt-2">พอร์ทัลลูกค้า</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <a href="#section-portal"
+               class="bg-white p-6 rounded-lg shadow-sm border border-violet-200 hover:shadow-md transition-shadow block {{ $focus === 'portal' ? 'ring-2 ring-violet-400' : '' }}">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-600">ลูกค้าออนไลน์</p>
+                        <p class="text-2xl font-bold text-violet-700">{{ $snapshot['portal_customers'] ?? 0 }}</p>
+                        <p class="text-xs text-gray-500 mt-1">คน (LINE / อีเมล)</p>
+                    </div>
+                    <div class="w-12 h-12 bg-violet-100 rounded-lg flex items-center justify-center">
+                        <i class="fab fa-line text-violet-600 text-xl"></i>
+                    </div>
+                </div>
+            </a>
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-violet-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-600">รพ. ที่มีผู้ใช้</p>
+                        <p class="text-2xl font-bold text-violet-700">{{ $snapshot['portal_hospitals'] ?? 0 }}</p>
+                        <p class="text-xs text-gray-500 mt-1">แห่ง</p>
+                    </div>
+                    <div class="w-12 h-12 bg-violet-50 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-hospital text-violet-500 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-lg shadow-sm border border-violet-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-600">เซสชันพอร์ทัล</p>
+                        <p class="text-2xl font-bold text-violet-700">{{ $snapshot['portal_sessions'] ?? 0 }}</p>
+                        <p class="text-xs text-gray-500 mt-1">แท็บ/เบราว์เซอร์</p>
+                    </div>
+                    <div class="w-12 h-12 bg-violet-50 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-globe text-violet-500 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <!-- Web sessions table -->
     <div id="section-web" class="bg-white rounded-lg shadow-sm border border-gray-200 mb-8 scroll-mt-24 overflow-hidden">
@@ -280,5 +324,63 @@
             </table>
         </div>
     </div>
+
+    @if($portalDetail['available'] ?? false)
+        <div id="section-portal" class="bg-white rounded-lg shadow-sm border border-violet-200 mb-8 scroll-mt-24 overflow-hidden">
+            <div class="px-6 py-4 border-b border-violet-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-900">พอร์ทัลลูกค้า — เซสชันออนไลน์</h3>
+                    <p class="text-sm text-gray-500 mt-0.5">ลูกค้าโรงพยาบาลที่ล็อกอินพอร์ทัล (ไม่ใช่บัญชีพนักงาน WTMS)</p>
+                </div>
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-100 text-violet-800">
+                    {{ $portalDetail['portal_sessions']->count() }} เซสชัน
+                </span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[800px]">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ชื่อที่แสดง</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ช่องทาง</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงพยาบาล</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IP</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">อุปกรณ์</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ใช้งานล่าสุด</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        @forelse($portalDetail['portal_sessions'] as $row)
+                            <tr class="hover:bg-violet-50/40">
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="text-sm font-medium text-gray-900">{{ $row['display_name'] }}</div>
+                                    @if($row['line_user_id'])
+                                        <div class="text-xs text-gray-500 font-mono">{{ \Illuminate\Support\Str::limit($row['line_user_id'], 24) }}</div>
+                                    @elseif($row['email'])
+                                        <div class="text-xs text-gray-500">{{ $row['email'] }}</div>
+                                    @endif
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-violet-100 text-violet-800">{{ $row['auth_type_label'] }}</span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $row['hospital_name'] }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-700">{{ $row['ip_address'] ?: '—' }}</td>
+                                <td class="px-6 py-4 text-sm text-gray-600 max-w-xs" title="{{ $row['user_agent'] }}">{{ $row['user_agent_short'] }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="text-sm text-gray-900">{{ $row['last_activity_at']->format('d/m/Y H:i:s') }}</div>
+                                    <div class="text-sm text-gray-500">{{ $row['last_activity_at']->diffForHumans() }}</div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" class="px-6 py-12 text-center text-sm text-gray-500">
+                                    ไม่มีลูกค้าพอร์ทัลออนไลน์ในช่วงเวลานี้
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
 </div>
 @endsection
