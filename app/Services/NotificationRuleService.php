@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\DB;
 
 class NotificationRuleService
 {
+    /** @var array<string, object|null> */
+    private array $ruleCache = [];
+
     public function isEnabled(string $eventKey, string $channel): bool
     {
         $rule = $this->findRule($eventKey, $channel);
@@ -19,10 +22,19 @@ class NotificationRuleService
 
     public function findRule(string $eventKey, string $channel): ?object
     {
-        return DB::table('tb_notification_rules')
+        $cacheKey = $eventKey.'|'.$channel;
+        if (array_key_exists($cacheKey, $this->ruleCache)) {
+            return $this->ruleCache[$cacheKey];
+        }
+
+        $rule = DB::table('tb_notification_rules')
             ->where('event_key', $eventKey)
             ->where('channel', $channel)
             ->first();
+
+        $this->ruleCache[$cacheKey] = $rule;
+
+        return $rule;
     }
 
     /**

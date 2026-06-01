@@ -14,9 +14,9 @@
                 <a href="{{ route('parent-zones.regions.index') }}" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 text-sm transition-colors">
                     <i class="fas fa-globe mr-2 text-gray-500"></i>ภูมิภาค
                 </a>
-                <a href="{{ route('parent-zones.routes.create') }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
+                <button type="button" id="btnOpenCreateRouteModal" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
                     <i class="fas fa-plus mr-2"></i>เพิ่มสายงาน
-                </a>
+                </button>
             </div>
         </div>
     </div>
@@ -254,5 +254,114 @@ function deleteParentZone(id) {
         confirmText: 'ต้องการลบรายการนี้หรือไม่?',
     });
 }
+</script>
+
+{{-- Create Route Modal --}}
+<div id="createRouteModal" class="fixed inset-0 z-50 hidden" aria-hidden="true">
+    <div class="absolute inset-0 bg-black/50"></div>
+    <div class="relative mx-auto mt-16 w-full max-w-xl px-4">
+        <div class="rounded-xl bg-white shadow-xl border border-gray-200 overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200 bg-slate-50">
+                <div>
+                    <h3 class="text-base font-semibold text-gray-900">เพิ่มสายงาน</h3>
+                    <p class="text-xs text-gray-500 mt-0.5">ลำดับการกรอก: รหัสสาย → ภูมิภาค → รายละเอียดสายงาน</p>
+                </div>
+                <button type="button" id="btnCloseCreateRouteModal" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <form id="createRouteForm" action="{{ route('parent-zones.routes.store') }}" method="POST" class="p-5">
+                @csrf
+
+                <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    <p class="font-medium mb-1"><i class="fas fa-info-circle mr-1"></i> รหัสสายงาน (เช่น 001, 002, 003)</p>
+                    <p class="text-xs text-amber-900/90">รหัสสายต้องไม่ซ้ำทั้งระบบ — แต่ละสายเป็นย่อยของภูมิภาคที่เลือก</p>
+                </div>
+
+                {{-- 1) Code --}}
+                <div class="mb-4">
+                    <label for="modal_parent_zone_code" class="block text-sm font-medium text-gray-700 mb-2">รหัสสาย <span class="text-red-500">*</span></label>
+                    <input type="text" id="modal_parent_zone_code" name="parent_zone_code" required
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                           maxlength="50" placeholder="เช่น 001, LINE-A">
+                    <p class="mt-1 text-xs text-gray-500">แนะนำ: ใช้เลขต่อเนื่องตามข้อมูลเดิม</p>
+                </div>
+
+                {{-- 2) Region --}}
+                <div class="mb-4">
+                    <label for="modal_parent_id" class="block text-sm font-medium text-gray-700 mb-2">ภูมิภาค <span class="text-red-500">*</span></label>
+                    <select name="parent_id" id="modal_parent_id" required
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="">— เลือกภูมิภาค —</option>
+                        @foreach($regionOptions as $r)
+                            <option value="{{ $r->id }}">{{ $r->parent_zone_name }}@if($r->parent_zone_code) ({{ $r->parent_zone_code }})@endif</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                {{-- 3) Name --}}
+                <div class="mb-4">
+                    <label for="modal_parent_zone_name" class="block text-sm font-medium text-gray-700 mb-2">รายละเอียดสายงาน <span class="text-red-500">*</span></label>
+                    <input type="text" id="modal_parent_zone_name" name="parent_zone_name" required
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                           maxlength="255" placeholder="เช่น สายเก็บกลางเมือง">
+                </div>
+
+                <div class="mb-5">
+                    <span class="block text-sm font-medium text-gray-700 mb-2">สถานะ</span>
+                    <div class="flex items-center space-x-4">
+                        <label class="flex items-center">
+                            <input type="radio" name="inactive" value="0" checked class="h-4 w-4 text-primary-600 border-gray-300">
+                            <span class="ml-2 text-sm text-gray-700">ใช้งาน</span>
+                        </label>
+                        <label class="flex items-center">
+                            <input type="radio" name="inactive" value="1" class="h-4 w-4 text-primary-600 border-gray-300">
+                            <span class="ml-2 text-sm text-gray-700">หยุดใช้งาน</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2">
+                    <button type="button" id="btnCancelCreateRouteModal" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">ยกเลิก</button>
+                    <button type="submit" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">
+                        <i class="fas fa-save mr-2"></i>บันทึก
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const openBtn = document.getElementById('btnOpenCreateRouteModal');
+    const modal = document.getElementById('createRouteModal');
+    const closeBtn = document.getElementById('btnCloseCreateRouteModal');
+    const cancelBtn = document.getElementById('btnCancelCreateRouteModal');
+    const firstInput = document.getElementById('modal_parent_zone_code');
+
+    function openModal() {
+        modal.classList.remove('hidden');
+        modal.setAttribute('aria-hidden', 'false');
+        setTimeout(() => firstInput?.focus(), 50);
+        document.body.classList.add('overflow-hidden');
+    }
+    function closeModal() {
+        modal.classList.add('hidden');
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('overflow-hidden');
+    }
+
+    openBtn?.addEventListener('click', openModal);
+    closeBtn?.addEventListener('click', closeModal);
+    cancelBtn?.addEventListener('click', closeModal);
+    modal?.addEventListener('click', (e) => {
+        if (e.target === modal || e.target === modal.querySelector('.absolute')) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (!modal.classList.contains('hidden') && e.key === 'Escape') closeModal();
+    });
+})();
 </script>
 @endpush

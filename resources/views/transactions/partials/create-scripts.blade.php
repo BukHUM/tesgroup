@@ -1461,7 +1461,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     let metaLines;
                     if (type === 'route') {
                         const highlightedRegion = highlightKeyword(String(item.region_name || '—'), searchTerm);
-                        metaLines = `<div class="break-words text-sm text-gray-500">ภูมิภาค: ${highlightedRegion}</div><div class="text-sm text-gray-500">ID: ${highlightedId}</div>`;
+                        metaLines = `<div class="break-words text-sm text-gray-500">ภูมิภาค: ${highlightedRegion}</div>`;
                     } else {
                         metaLines = `<div class="text-sm text-gray-500">${iconText} (ID: ${highlightedId})</div>${additionalInfo}`;
                     }
@@ -1534,7 +1534,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (type === 'driver' || type === 'worker') {
                     tipText = 'เคล็ดลับ: ลองค้นหาด้วย ID, ชื่อ, ชื่อผู้ใช้ หรือรหัสผู้ใช้';
                 } else if (type === 'route') {
-                    tipText = 'เคล็ดลับ: ลองค้นหาด้วยชื่อสายงาน ภูมิภาค หรือ ID';
+                    tipText = 'เคล็ดลับ: ลองค้นหาด้วยชื่อสายงาน หรือภูมิภาค';
                 } else if (type === 'hospital') {
                     tipText = 'ไม่มีโรงพยาบาลในสายนี้ หรือลองค้นหาด้วยชื่อบางส่วน';
                 } else if (type === 'factory') {

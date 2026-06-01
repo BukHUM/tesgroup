@@ -1,7 +1,7 @@
 @php
     $tank = $tank ?? null;
     $isCreate = $tank === null;
-    $suggestedTankCode = $suggestedTankCode ?? old('tank_code', $tank->tank_code ?? '');
+    $tankCodeValue = old('tank_code', $tank->tank_code ?? '');
     $fl = $fl ?? 'mb-2 block text-sm font-medium text-gray-700';
     $fe = $fe ?? 'mt-1.5 text-sm text-red-600';
     $fh = $fh ?? 'mt-2 text-[11px] leading-relaxed text-gray-500';
@@ -18,15 +18,15 @@
             รหัสถัง <span class="text-red-500">*</span>
         </label>
         <input type="text" id="tank_code" name="tank_code"
-               value="{{ $suggestedTankCode }}"
-               class="{{ $fc }} font-mono bg-gray-50 @error('tank_code') border-red-500 @enderror"
-               placeholder="BIN-YYMMDDXXXX"
-               readonly
-               tabindex="-1"
-               aria-readonly="true">
+               value="{{ $tankCodeValue }}"
+               class="{{ $fc }} font-mono @if(!$isCreate) bg-gray-50 @endif @error('tank_code') border-red-500 @enderror"
+               placeholder="กรอกรหัสถัง (อย่างน้อย 5 ตัวอักษร)"
+               minlength="5"
+               maxlength="50"
+               @if($isCreate) required autocomplete="off" @else readonly tabindex="-1" aria-readonly="true" @endif>
         <p class="{{ $fh }}">
             @if($isCreate)
-                รหัสถังและ QR Code สร้างอัตโนมัติ — รูปแบบ BIN-YYMMDDXXXX
+                กรอกรหัสประจำถังเอง — อย่างน้อย 5 ตัวอักษร ระบบจะสร้าง QR Code ให้เมื่อรหัสถูกต้อง
             @else
                 รหัสถังไม่สามารถแก้ไขได้หลังสร้างแล้ว
             @endif
@@ -49,7 +49,7 @@
 
     <div class="sm:col-span-2 rounded-lg border border-dashed border-gray-200 bg-slate-50/70 p-3.5 sm:p-4">
         <p class="{{ $fl }}">QR Code</p>
-        <p class="{{ $fh }} !mt-0 mb-3">ใช้รหัสถังเป็นข้อมูลใน QR อัตโนมัติ — สแกนแล้วได้รหัสถังทันที</p>
+        <p class="{{ $fh }} !mt-0 mb-3">QR Code สร้างจากรหัสถังที่กรอก — สแกนแล้วได้รหัสถังทันที</p>
         <div id="qr-preview" class="hidden">
             <div class="inline-flex flex-col items-center rounded-lg border border-gray-200 bg-white p-3">
                 <div id="qr-code-display"></div>
@@ -57,7 +57,7 @@
                 <p class="mt-1 text-center text-xs text-gray-500">ตัวอย่าง QR Code</p>
             </div>
         </div>
-        <p id="qr-preview-empty" class="text-sm text-gray-500">สร้างรหัสถังก่อนเพื่อดูตัวอย่าง QR</p>
+        <p id="qr-preview-empty" class="text-sm text-gray-500">กรอกรหัสถังอย่างน้อย 5 ตัวอักษรเพื่อดูตัวอย่าง QR Code</p>
     </div>
 
     <div>

@@ -1,5 +1,7 @@
 <script>
 (function () {
+    var MIN_TANK_CODE_LENGTH = 5;
+
     function renderQrPreview(tankCode) {
         var qrDisplay = document.getElementById('qr-code-display');
         var qrPreview = document.getElementById('qr-preview');
@@ -8,7 +10,7 @@
         if (!qrDisplay) return;
 
         tankCode = (tankCode || '').trim();
-        if (!tankCode) {
+        if (tankCode.length < MIN_TANK_CODE_LENGTH) {
             qrDisplay.innerHTML = '';
             if (qrPreview) qrPreview.classList.add('hidden');
             if (qrEmpty) qrEmpty.classList.remove('hidden');
@@ -37,9 +39,18 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         var tankCodeEl = document.getElementById('tank_code');
-        if (tankCodeEl && tankCodeEl.value.trim()) {
+        if (!tankCodeEl) return;
+
+        function syncPreview() {
             renderQrPreview(tankCodeEl.value);
         }
+
+        if (!tankCodeEl.readOnly) {
+            tankCodeEl.addEventListener('input', syncPreview);
+            tankCodeEl.addEventListener('change', syncPreview);
+        }
+
+        syncPreview();
     });
 })();
 </script>

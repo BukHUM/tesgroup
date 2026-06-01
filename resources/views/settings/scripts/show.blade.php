@@ -51,6 +51,8 @@
             <div class="bg-white rounded-lg border border-gray-200 shadow-sm p-6">
                 @if(($script['options_view'] ?? '') === 'delete-users-bulk')
                     @include('settings.scripts.partials.delete-users-bulk')
+                @elseif(($script['options_view'] ?? '') === 'clear-hospital-routes')
+                    @include('settings.scripts.partials.clear-hospital-routes')
                 @else
                     <p class="text-gray-500 text-sm">ยังไม่มีฟอร์มสำหรับสคริปต์นี้</p>
                 @endif

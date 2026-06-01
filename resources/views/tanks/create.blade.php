@@ -6,7 +6,7 @@
 <div class="p-6">
     @include('partials.form-page-header', [
         'title' => 'เพิ่มถังขยะ',
-        'subtitle' => 'เพิ่มทะเบียนถังและ QR Code เข้าระบบ',
+        'subtitle' => 'กรอกรหัสถังและข้อมูลทะเบียนเข้าระบบ',
     ])
 
     @include('partials.form-flash-alerts')
@@ -22,7 +22,6 @@
 
             @include('tanks.partials.form-content', [
                 'tank' => null,
-                'suggestedTankCode' => $suggestedTankCode,
                 'hospitals' => $hospitals,
                 'parentZoneRoutes' => $parentZoneRoutes,
                 'tankMaterials' => $tankMaterials,

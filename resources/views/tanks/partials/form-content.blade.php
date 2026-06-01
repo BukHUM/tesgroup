@@ -3,7 +3,6 @@
     $hospitals = $hospitals ?? collect();
     $parentZoneRoutes = $parentZoneRoutes ?? collect();
     $formRouteId = $formRouteId ?? old('route_parent_zone_id');
-    $suggestedTankCode = $suggestedTankCode ?? null;
     $tankMaterials = $tankMaterials ?? collect();
     $tankColors = $tankColors ?? collect();
 
@@ -27,7 +26,6 @@
             ])
                 @include('tanks.partials.form-general-fields', [
                     'tank' => $tank,
-                    'suggestedTankCode' => $suggestedTankCode,
                     'tankMaterials' => $tankMaterials,
                     'tankColors' => $tankColors,
                     'fc' => $fc,

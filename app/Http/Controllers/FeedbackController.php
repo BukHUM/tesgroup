@@ -344,7 +344,6 @@ class FeedbackController extends Controller
 
     protected function jsonReplyResponse(Request $request, FeedbackTicket $ticket, $activityIdsBefore): JsonResponse
     {
-        $ticket->refresh();
         $this->prepareTicketForDisplay($ticket);
 
         $newActivities = $ticket->activities

@@ -272,12 +272,14 @@ class ParentZoneController extends Controller
             ],
             'parent_zone_name' => 'required|string|max:255',
             'inactive' => 'boolean',
+        ], [
+            'parent_zone_code.unique' => 'รหัสสายซ้ำในระบบ',
         ]);
 
         ParentZone::create([
             'parent_id' => (int) $request->parent_id,
-            'parent_zone_code' => $request->parent_zone_code,
-            'parent_zone_name' => $request->parent_zone_name,
+            'parent_zone_code' => trim((string) $request->parent_zone_code),
+            'parent_zone_name' => trim((string) $request->parent_zone_name),
             'inactive' => $request->boolean('inactive') ? 1 : 0,
             'update_by' => auth()->id() ?? 0,
         ]);

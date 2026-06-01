@@ -29,6 +29,15 @@ return [
             'options_view' => 'delete-users-bulk',
             'cli_hint' => 'php scripts/delete-users.php --status=inactive --department=*',
         ],
+        'clear-hospital-routes' => [
+            'group' => 'maintenance',
+            'title' => 'ล้างสายงานโรงพยาบาลทั้งหมด',
+            'description' => 'ตั้งค่า “สายงาน/Route” ของโรงพยาบาลทั้งหมดให้ว่าง (parent_zone_id = NULL) — แนะนำให้ Dry run ตรวจสอบก่อนล้างจริง',
+            'command' => 'hospitals:clear-routes',
+            'danger_level' => 'high',
+            'options_view' => 'clear-hospital-routes',
+            'cli_hint' => 'php scripts/clear-hospital-routes.php',
+        ],
     ],
 
 ];

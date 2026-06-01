@@ -122,6 +122,28 @@ class SettingsScriptController extends Controller
             return $options;
         }
 
+        if ($view === 'clear-hospital-routes') {
+            $request->validate([
+                'limit' => 'nullable|integer|min:1|max:5000',
+                'include_inactive' => 'nullable|boolean',
+                'execute' => 'nullable|boolean',
+            ]);
+
+            $options = [];
+
+            if ($request->boolean('execute')) {
+                $options['--execute'] = true;
+            }
+            if ($request->filled('limit')) {
+                $options['--limit'] = (string) $request->integer('limit');
+            }
+            if ($request->boolean('include_inactive')) {
+                $options['--include-inactive'] = true;
+            }
+
+            return $options;
+        }
+
         throw new InvalidArgumentException('ยังไม่รองรับการรันสคริปต์นี้จากหน้าเว็บ');
     }
 

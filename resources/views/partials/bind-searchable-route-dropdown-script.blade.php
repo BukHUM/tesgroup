@@ -162,7 +162,7 @@
                 if (filtered.length === 0) {
                     const noResults = document.createElement('div');
                     noResults.className = 'p-8 text-center text-gray-500';
-                    noResults.innerHTML = '<div class="text-sm font-semibold mb-2 text-gray-600">ไม่พบสายงาน</div><div class="text-xs text-gray-400">ลองค้นหาด้วยชื่อสายงาน ภูมิภาค หรือ ID</div>';
+                    noResults.innerHTML = '<div class="text-sm font-semibold mb-2 text-gray-600">ไม่พบสายงาน</div><div class="text-xs text-gray-400">ลองค้นหาด้วยชื่อสายงาน หรือภูมิภาค</div>';
                     suggestions.appendChild(noResults);
                     return;
                 }
@@ -172,14 +172,13 @@
                     row.className = 'cursor-pointer border-b border-gray-50 p-3 last:border-b-0 hover:bg-primary-50';
                     const highlightedName = highlightKeyword(item.label, searchTermRaw);
                     const highlightedRegion = highlightKeyword(String(item.region_name || '—'), searchTermRaw);
-                    const highlightedId = highlightKeyword(String(item.id), searchTermRaw);
                     row.innerHTML = '<div class="flex min-w-0 items-start gap-3">' +
                         '<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-50">' +
                         '<i class="fas fa-road text-sm text-primary-600"></i></div>' +
                         '<div class="min-w-0 flex-1 break-words">' +
                         '<div class="text-base font-medium text-gray-900">' + highlightedName + '</div>' +
                         '<div class="break-words text-sm text-gray-500">ภูมิภาค: ' + highlightedRegion + '</div>' +
-                        '<div class="text-sm text-gray-500">ID: ' + highlightedId + '</div></div></div>';
+                        '</div></div>';
                     row.addEventListener('click', function () {
                         hiddenInput.value = item.id;
                         hiddenInput.setAttribute('data-region', item.region_name || '');

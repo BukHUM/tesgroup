@@ -126,6 +126,23 @@ class NotificationDispatcherService
             return;
         }
 
+        defer(function () use ($ruleKey, $eventKey, $subject, $message, $data, $context) {
+            $this->sendEmailNotifications($ruleKey, $eventKey, $subject, $message, $data, $context);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array{explicit_user_ids?: array<int, int>, exclude_user_ids?: array<int, int>, reporter_id?: int, email_subject?: string}  $context
+     */
+    private function sendEmailNotifications(
+        string $ruleKey,
+        string $eventKey,
+        string $subject,
+        string $message,
+        array $data,
+        array $context,
+    ): void {
         $emailContext = array_merge($context, ['preference_event_key' => $eventKey]);
         $emails = $this->resolver->resolveEmails($ruleKey, $emailContext);
         if ($emails === []) {

@@ -328,11 +328,8 @@ class TankController extends Controller
     public function create()
     {
         $lookups = $this->tankFormLookups(null);
-        $suggestedTankCode = $this->tankCodeGenerator->generateNext();
 
-        return view('tanks.create', array_merge($lookups, [
-            'suggestedTankCode' => $suggestedTankCode,
-        ]));
+        return view('tanks.create', $lookups);
     }
 
     public function generateTankCode(): JsonResponse
@@ -356,6 +353,13 @@ class TankController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate(array_merge([
+            'tank_code' => [
+                'required',
+                'string',
+                'min:5',
+                'max:50',
+                Rule::unique('tb_tank_qrcde', 'tank_code'),
+            ],
             'tank_name' => 'nullable|string|max:255',
             'capacity' => 'required|numeric|min:0',
             'tank_weight' => 'required|numeric|min:0|max:999999',
@@ -372,7 +376,7 @@ class TankController extends Controller
             $validated['hospital_id'] ?? null
         );
 
-        $tankCode = $this->tankCodeGenerator->generateNext();
+        $tankCode = trim($validated['tank_code']);
 
         $photoPath = $this->storeNewEquipmentPhoto($request, 'tank-photos');
 
@@ -552,6 +556,10 @@ class TankController extends Controller
     private function tankFieldMessages(): array
     {
         return [
+            'tank_code.required' => 'กรุณากรอกรหัสถัง',
+            'tank_code.min' => 'รหัสถังต้องมีอย่างน้อย 5 ตัวอักษร',
+            'tank_code.max' => 'รหัสถังยาวเกินไป (สูงสุด 50 ตัวอักษร)',
+            'tank_code.unique' => 'รหัสถังนี้มีในระบบแล้ว',
             'tank_weight.required' => 'กรุณากรอกน้ำหนักถังเปล่า',
             'color.required' => 'กรุณาเลือกสีถัง',
             'color.in' => 'กรุณาเลือกสีถังจากรายการ',

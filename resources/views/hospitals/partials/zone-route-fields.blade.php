@@ -30,7 +30,7 @@
 
         return [
             'id' => $routeRow['id'],
-            'label' => $routeRow['label'].($code ? ' ('.$code.')' : ''),
+            'label' => ($code ? 'สาย '.$code.' - ' : '').$routeRow['label'],
             'region_name' => $routeRow['region_name'] ?? '—',
             'parent_id' => $routeRow['region_id'] ?? null,
         ];

@@ -1162,9 +1162,13 @@ class TransactionController extends Controller
             ->orderBy('parent_zone_name', 'asc')
             ->get()
             ->map(function (ParentZone $z) {
+                $code = trim((string) $z->parent_zone_code);
+                $name = trim((string) $z->parent_zone_name);
+                $label = ($code !== '' ? 'สาย '.$code.' - ' : '').$name;
+
                 return [
                     'id' => $z->id,
-                    'label' => $z->display_label,
+                    'label' => $label,
                     'region_name' => $z->parentZone->parent_zone_name ?? '—',
                     'parent_id' => $z->parent_id,
                 ];
