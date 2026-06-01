@@ -10,22 +10,14 @@
     </div>
     <div class="p-5">
         @if($lineConfigured)
-            <div id="portal-line-login-pending" class="py-6 text-center">
-                <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#06C755]/10">
-                    <i class="fab fa-line text-3xl text-[#06C755]"></i>
-                </div>
-                <p class="text-sm font-medium text-gray-800">กำลังเข้าสู่ระบบด้วย LINE</p>
-                <p class="mt-1 text-xs text-gray-500">กรุณารอสักครู่…</p>
-                <div class="mx-auto mt-4 h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-[#06C755]"></div>
-            </div>
-            <a href="{{ route('portal.auth.line.redirect') }}"
-               id="portal-line-login-btn"
-               class="flex w-full items-center justify-center gap-2 rounded-lg bg-[#06C755] px-4 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#05b34c] hidden">
+            <button type="button" id="portal-line-login-btn"
+                    class="flex w-full items-center justify-center gap-2 rounded-lg bg-[#06C755] px-4 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#05b34c] disabled:opacity-60">
                 <i class="fab fa-line text-xl"></i>
-                เข้าสู่ระบบด้วย LINE
-            </a>
+                <span id="portal-line-login-label">เข้าสู่ระบบด้วย LINE</span>
+            </button>
+            <p class="mt-3 text-center text-xs text-gray-500">กดปุ่มแล้วระบบจะเปิด LINE ให้ยืนยันตัวตน</p>
         @else
-            <div class="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900">
+            <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                 <p class="font-medium">ยังไม่ตั้งค่า LINE Login</p>
                 <p class="mt-1 text-xs">ผู้ดูแลระบบ: ตั้งที่ <strong>ตั้งค่าระบบ → การแจ้งเตือน → LINE OA</strong> (ส่วนพอร์ทัลลูกค้า)</p>
             </div>
@@ -50,17 +42,24 @@
 
 @push('scripts')
 @if($lineConfigured)
+@if($liffId)
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+@endif
 <script>
 (function () {
+    const btn = document.getElementById('portal-line-login-btn');
+    const label = document.getElementById('portal-line-login-label');
     const oauthUrl = @json(route('portal.auth.line.redirect'));
     const liffPostUrl = @json(route('portal.auth.line.liff'));
     const liffId = @json($liffId);
-    const pending = document.getElementById('portal-line-login-pending');
-    const fallbackBtn = document.getElementById('portal-line-login-btn');
 
-    function showFallback() {
-        if (pending) pending.classList.add('hidden');
-        if (fallbackBtn) fallbackBtn.classList.remove('hidden');
+    if (!btn) return;
+
+    function setLoading(loading) {
+        btn.disabled = loading;
+        if (label) {
+            label.textContent = loading ? 'กำลังเปิด LINE…' : 'เข้าสู่ระบบด้วย LINE';
+        }
     }
 
     function submitLiffToken(idToken) {
@@ -84,49 +83,41 @@
         form.submit();
     }
 
-    function goOAuth() {
+    async function startLineLogin() {
+        setLoading(true);
+
+        if (liffId && typeof liff !== 'undefined') {
+            try {
+                await liff.init({ liffId });
+                if (!liff.isLoggedIn()) {
+                    liff.login({ redirectUri: window.location.href.split('?')[0] });
+                    return;
+                }
+                const idToken = liff.getIDToken();
+                if (idToken) {
+                    submitLiffToken(idToken);
+                    return;
+                }
+            } catch (e) {
+                console.warn('LIFF failed, fallback OAuth', e);
+            }
+        }
+
         window.location.href = oauthUrl;
     }
 
-    async function startLineLogin() {
-        if (!liffId) {
-            goOAuth();
-            return;
-        }
+    btn.addEventListener('click', startLineLogin);
 
-        try {
-            const s = document.createElement('script');
-            s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
-            s.onload = async function () {
-                try {
-                    await liff.init({ liffId });
-                    if (!liff.isLoggedIn()) {
-                        liff.login({ redirectUri: window.location.href.split('?')[0] });
-                        return;
-                    }
-                    const idToken = liff.getIDToken();
-                    if (idToken) {
-                        submitLiffToken(idToken);
-                        return;
-                    }
-                    goOAuth();
-                } catch (e) {
-                    console.warn('LIFF failed, fallback OAuth', e);
-                    goOAuth();
-                }
-            };
-            s.onerror = function () { goOAuth(); };
-            document.head.appendChild(s);
-        } catch (e) {
-            goOAuth();
-        }
-    }
-
-    if (new URLSearchParams(window.location.search).get('manual') === '1') {
-        showFallback();
-    } else {
-        startLineLogin();
-        setTimeout(showFallback, 8000);
+    // กลับจาก LINE หลังยืนยันแล้ว — ส่ง token ต่อ (ไม่เด้งอัตโนมัติตอนเปิดหน้าครั้งแรก)
+    if (liffId && typeof liff !== 'undefined') {
+        liff.init({ liffId }).then(function () {
+            if (!liff.isLoggedIn()) return;
+            const idToken = liff.getIDToken();
+            if (idToken) {
+                setLoading(true);
+                submitLiffToken(idToken);
+            }
+        }).catch(function () {});
     }
 })();
 </script>
