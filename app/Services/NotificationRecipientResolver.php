@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use App\Support\FeedbackManagerUserIds;
 use Illuminate\Support\Facades\DB;
 
 class NotificationRecipientResolver
@@ -81,17 +82,10 @@ class NotificationRecipientResolver
      */
     private function feedbackManagerIds(array $exclude = []): array
     {
-        return User::query()
-            ->where('inactive', 0)
-            ->with('roles')
-            ->get()
-            ->filter(fn (User $user) => $user->canManageFeedbackTickets())
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->filter(fn (int $id) => ! in_array($id, $exclude, true))
-            ->unique()
-            ->values()
-            ->all();
+        return array_values(array_filter(
+            FeedbackManagerUserIds::resolve(null),
+            fn (int $id) => ! in_array($id, $exclude, true)
+        ));
     }
 
     /**

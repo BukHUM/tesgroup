@@ -6,6 +6,7 @@ use App\Http\Controllers\NotificationController;
 use App\Models\FeedbackTicket;
 use App\Models\FeedbackTicketActivity;
 use App\Models\User;
+use App\Support\FeedbackManagerUserIds;
 use Illuminate\Support\Str;
 
 /**
@@ -165,17 +166,7 @@ class FeedbackNotificationService
      */
     protected function feedbackManagerIds(?int $exceptUserId = null): array
     {
-        return User::query()
-            ->where('inactive', 0)
-            ->with('roles')
-            ->get()
-            ->filter(fn (User $user) => $user->canManageFeedbackTickets())
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->filter(fn (int $id) => $exceptUserId === null || $id !== (int) $exceptUserId)
-            ->unique()
-            ->values()
-            ->all();
+        return FeedbackManagerUserIds::resolve($exceptUserId);
     }
 
     /**

@@ -410,14 +410,13 @@ class FeedbackController extends Controller
 
     protected function queueStoreNotifications(FeedbackTicket $ticket, User $actor): void
     {
-        $connection = (string) config('feedback.store.notification_connection', 'sync');
-        if ($connection === 'auto') {
-            $connection = 'sync';
-        }
+        $ticketId = $ticket->id;
+        $actorId = $actor->id;
 
-        dispatch(new SendFeedbackStoreNotificationsJob($ticket->id, $actor->id))
-            ->onConnection($connection)
-            ->afterResponse();
+        defer(function () use ($ticketId, $actorId) {
+            (new SendFeedbackStoreNotificationsJob($ticketId, $actorId))
+                ->handle(app(FeedbackNotificationService::class));
+        });
     }
 
     protected function queueReplyNotifications(
@@ -453,14 +452,9 @@ class FeedbackController extends Controller
             $hasFiles,
         );
 
-        $connection = (string) config('feedback.reply.notification_connection', 'sync');
-        if ($connection === 'auto') {
-            $connection = 'sync';
-        }
-
-        dispatch($job)
-            ->onConnection($connection)
-            ->afterResponse();
+        defer(function () use ($job) {
+            $job->handle(app(FeedbackNotificationService::class));
+        });
     }
 
     protected function jsonReplyResponse(Request $request, FeedbackTicket $ticket, $activityIdsBefore): JsonResponse
