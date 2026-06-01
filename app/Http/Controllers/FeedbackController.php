@@ -23,6 +23,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -126,7 +127,7 @@ class FeedbackController extends Controller
                 $this->persistUploadedFiles($ticket, $request->file('attachments', []), $actor, $createdActivity);
             });
 
-            $this->queueStoreNotifications($ticket, $actor);
+            $this->dispatchStoreNotifications($ticket, $actor);
 
             if ($wantsJson) {
                 return response()->json([
@@ -360,7 +361,7 @@ class FeedbackController extends Controller
         $ticket->refresh();
 
         $hadReply = $message !== '' || $hasFiles;
-        $this->queueReplyNotifications(
+        $this->dispatchReplyNotifications(
             $ticket,
             $user,
             $assignmentChanged,
@@ -408,18 +409,34 @@ class FeedbackController extends Controller
         ]);
     }
 
-    protected function queueStoreNotifications(FeedbackTicket $ticket, User $actor): void
+    /**
+     * แจ้งเตือนหลังสร้างเคส — รันใน request (ไม่ใช้ defer/afterResponse)
+     * บน staging fastcgi_finish_request มักทำให้ defer ไม่รัน → ไม่มีกระดิ่ง/อีเมล/log
+     */
+    protected function dispatchStoreNotifications(FeedbackTicket $ticket, User $actor): void
     {
-        $ticketId = $ticket->id;
-        $actorId = $actor->id;
+        try {
+            app()->instance('notifications.after_response', true);
 
-        defer(function () use ($ticketId, $actorId) {
-            (new SendFeedbackStoreNotificationsJob($ticketId, $actorId))
+            (new SendFeedbackStoreNotificationsJob($ticket->id, $actor->id))
                 ->handle(app(FeedbackNotificationService::class));
-        });
+
+            Log::info('Feedback store notifications dispatched', [
+                'ticket_id' => $ticket->id,
+                'actor_id' => $actor->id,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Feedback store notifications failed', [
+                'ticket_id' => $ticket->id,
+                'actor_id' => $actor->id,
+                'message' => $e->getMessage(),
+            ]);
+        } finally {
+            app()->forgetInstance('notifications.after_response');
+        }
     }
 
-    protected function queueReplyNotifications(
+    protected function dispatchReplyNotifications(
         FeedbackTicket $ticket,
         User $user,
         bool $assignmentChanged,
@@ -452,9 +469,22 @@ class FeedbackController extends Controller
             $hasFiles,
         );
 
-        defer(function () use ($job) {
+        try {
+            app()->instance('notifications.after_response', true);
             $job->handle(app(FeedbackNotificationService::class));
-        });
+            Log::info('Feedback reply notifications dispatched', [
+                'ticket_id' => $ticket->id,
+                'user_id' => $user->id,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Feedback reply notifications failed', [
+                'ticket_id' => $ticket->id,
+                'user_id' => $user->id,
+                'message' => $e->getMessage(),
+            ]);
+        } finally {
+            app()->forgetInstance('notifications.after_response');
+        }
     }
 
     protected function jsonReplyResponse(Request $request, FeedbackTicket $ticket, $activityIdsBefore): JsonResponse

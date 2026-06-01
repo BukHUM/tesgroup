@@ -30,8 +30,16 @@ class FeedbackNotificationService
 
         $exceptUserId = $ticket->isSystemAutoReporter() ? (int) $actor->id : (int) $ticket->user_id;
 
+        $recipientIds = $this->feedbackManagerIds($exceptUserId);
+
+        \Illuminate\Support\Facades\Log::info('Feedback ticket_created notify managers', [
+            'ticket_id' => $ticket->id,
+            'recipient_count' => count($recipientIds),
+            'recipient_ids' => $recipientIds,
+        ]);
+
         $this->notifyUsers(
-            $this->feedbackManagerIds($exceptUserId),
+            $recipientIds,
             'feedback_ticket_created',
             'คำขอใหม่ #'.$ticket->id,
             $message,

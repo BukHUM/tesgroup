@@ -7,8 +7,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * ปิดการเชื่อมต่อ FastCGI กับ nginx หลังส่ง response แล้ว
- * เพื่อไม่ให้ terminate (defer, audit, SMTP) ทำให้ upstream timeout → 502
+ * ปิดการเชื่อมต่อ FastCGI หลัง Laravel terminate (defer, audit ฯลฯ)
+ * อย่าเรียกใน terminate ของ middleware — จะข้ามงานหลัง response (เช่น defer แจ้งเตือน)
  */
 class FinishFastCgiRequest
 {
@@ -23,6 +23,7 @@ class FinishFastCgiRequest
             return;
         }
 
+        // เรียกหลัง controller ทำงานเสร็จ — อย่าใช้ defer สำหรับงานสำคัญ (แจ้งเตือน feedback รัน sync ใน controller แล้ว)
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
         }
