@@ -241,7 +241,9 @@ Route::middleware(['auth'])->group(function () {
         // ดู/ตอบกลับ — ตรวจสิทธิ์ด้วย Policy (ผู้แจ้งหรือแอดมิน)
         Route::get('/attachments/{attachment}/download', [FeedbackController::class, 'downloadAttachment'])->name('attachments.download');
         Route::delete('/attachments/{attachment}', [FeedbackController::class, 'destroyAttachment'])->name('attachments.destroy');
-        Route::post('/{ticket}/reply', [FeedbackController::class, 'reply'])->name('reply');
+        // POST ไป path เดียวกับหน้า show — ลดปัญหา proxy/CDN redirect POST /reply → GET
+        Route::post('/{ticket}', [FeedbackController::class, 'reply'])->name('reply');
+        Route::post('/{ticket}/reply', [FeedbackController::class, 'reply']);
         Route::get('/{ticket}', [FeedbackController::class, 'show'])->name('show');
     });
 

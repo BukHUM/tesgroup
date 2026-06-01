@@ -232,7 +232,7 @@ window.FeedbackTicketUI = (function () {
 
             const formData = new FormData(form);
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
-            const postUrl = new URL(form.getAttribute('action') || form.action, window.location.href).href;
+            const postUrl = (form.dataset.replyUrl || form.getAttribute('action') || '').trim();
 
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>กำลังส่ง...';
@@ -266,6 +266,7 @@ window.FeedbackTicketUI = (function () {
                 if (!response.ok || !data.success) {
                     const errMsg = data.message
                         || (data.errors && Object.values(data.errors).flat()[0])
+                        || (response.status === 405 ? 'คำขอถูกส่งผิดวิธี (405) — กรุณารีเฟรชหน้า (Ctrl+F5) แล้วลองใหม่' : null)
                         || (response.status === 419 ? 'เซสชันหมดอายุ — กรุณารีเฟรชหน้าแล้วลองใหม่' : null)
                         || (response.status === 502 ? 'เซิร์ฟเวอร์ไม่ตอบสนอง (502) — ลองใหม่หรือแจ้งผู้ดูแลระบบ' : null)
                         || 'ไม่สามารถบันทึกได้';

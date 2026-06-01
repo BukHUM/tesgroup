@@ -54,19 +54,7 @@ class FeedbackReplyTest extends TestCase
         $this->assertSame('กำลังดำเนินการทดสอบ', $ticket->admin_note);
     }
 
-    public function test_reply_route_rejects_get(): void
-    {
-        [, $admin, $ticket] = $this->seedOpenTicket();
-
-        $response = $this->actingAs($admin)
-            ->getJson(route('feedback.reply', $ticket, false), [
-                'X-Requested-With' => 'XMLHttpRequest',
-            ]);
-
-        $response->assertStatus(405);
-    }
-
-    public function test_show_page_form_uses_relative_post_action(): void
+    public function test_get_show_does_not_hit_reply_handler(): void
     {
         [, $admin, $ticket] = $this->seedOpenTicket();
 
@@ -74,12 +62,52 @@ class FeedbackReplyTest extends TestCase
             ->get(route('feedback.show', $ticket, false));
 
         $response->assertOk();
-        $expectedAction = route('feedback.reply', $ticket, false);
         $response->assertSee('id="feedback-reply-form"', false);
+    }
+
+    public function test_legacy_reply_path_still_accepts_post(): void
+    {
+        [, $admin, $ticket] = $this->seedOpenTicket();
+
+        $legacyPath = '/feedback/'.$ticket->id.'/reply';
+
+        $response = $this->actingAs($admin)
+            ->postJson($legacyPath, [
+                'message' => 'legacy path test',
+            ], [
+                'X-Requested-With' => 'XMLHttpRequest',
+            ]);
+
+        $response->assertOk();
+        $response->assertJson(['success' => true]);
+    }
+
+    public function test_legacy_reply_path_rejects_get(): void
+    {
+        [, $admin, $ticket] = $this->seedOpenTicket();
+
+        $response = $this->actingAs($admin)
+            ->getJson('/feedback/'.$ticket->id.'/reply', [
+                'X-Requested-With' => 'XMLHttpRequest',
+            ]);
+
+        $response->assertStatus(405);
+    }
+
+    public function test_show_page_form_posts_to_same_path_as_show(): void
+    {
+        [, $admin, $ticket] = $this->seedOpenTicket();
+
+        $response = $this->actingAs($admin)
+            ->get(route('feedback.show', $ticket, false));
+
+        $response->assertOk();
+        $expectedAction = route('feedback.show', $ticket, false);
+        $response->assertSee('data-reply-url="'.$expectedAction.'"', false);
         $response->assertSee('action="'.$expectedAction.'"', false);
         $response->assertSee('method="POST"', false);
-        $this->assertStringStartsWith('/', $expectedAction);
-        $this->assertStringNotContainsString('://', $expectedAction);
+        $this->assertSame($expectedAction, route('feedback.reply', $ticket, false));
+        $this->assertStringNotContainsString('/reply', $expectedAction);
     }
 
     public function test_admin_can_update_status_and_assignee_without_message(): void

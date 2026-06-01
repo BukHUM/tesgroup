@@ -36,7 +36,7 @@
             <i class="fas fa-hard-hat text-xs"></i>พนักงานเก็บขน
         </p>
         <div class="space-y-4">
-            @for($i = 1; $i <= 2; $i++)
+            @for($i = 1; $i <= (int) config('transaction.worker_form_slots', 3); $i++)
                 <x-transaction-form-field label="พนักงาน {{ $i }}" for="worker_search{{ $i }}">
                     <div class="relative">
                         <input type="text" id="worker_search{{ $i }}" name="worker_search{{ $i }}"

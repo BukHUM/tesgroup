@@ -5,6 +5,7 @@
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
+const TX_WORKER_SLOT_COUNT = {{ (int) config('transaction.worker_form_slots', 3) }};
 document.addEventListener('DOMContentLoaded', function() {
     // ตั้งค่า Flatpickr สำหรับ doc_date
     const docDateInput = document.getElementById('doc_date_display');
@@ -995,7 +996,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (personnelHint) personnelHint.classList.toggle('hidden', has);
         if (driverSearch) driverSearch.disabled = !has;
         if (carSearch) carSearch.disabled = !has;
-        for (let i = 1; i <= 2; i++) {
+        for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
             const ws = document.getElementById('worker_search' + i);
             if (ws) ws.disabled = !has;
         }
@@ -1012,7 +1013,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (driverHidden) driverHidden.value = '';
             if (carSearch) carSearch.value = '';
             if (carHidden) carHidden.value = '';
-            for (let i = 1; i <= 2; i++) {
+            for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
                 const wh = document.getElementById('worker_id' + i);
                 const ws = document.getElementById('worker_search' + i);
                 if (wh) wh.value = '';
@@ -1054,7 +1055,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (driverSearch) driverSearch.value = '';
             }
         }
-        for (let i = 1; i <= 2; i++) {
+        for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
             const wh = document.getElementById('worker_id' + i);
             const ws = document.getElementById('worker_search' + i);
             if (!wh || !wh.value) continue;
@@ -1116,7 +1117,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         const excludeIds = new Set();
-        for (let j = 1; j <= 2; j++) {
+        for (let j = 1; j <= TX_WORKER_SLOT_COUNT; j++) {
             if (j === slot) continue;
             const otherId = document.getElementById('worker_id' + j);
             if (otherId && otherId.value) excludeIds.add(String(otherId.value));
@@ -1129,7 +1130,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const changedHidden = document.getElementById('worker_id' + changedSlot);
         if (!changedHidden || !changedHidden.value) return;
         const pickedId = String(changedHidden.value);
-        for (let j = 1; j <= 2; j++) {
+        for (let j = 1; j <= TX_WORKER_SLOT_COUNT; j++) {
             if (j === changedSlot) continue;
             const otherHidden = document.getElementById('worker_id' + j);
             const otherSearch = document.getElementById('worker_search' + j);
@@ -1141,7 +1142,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function refreshWorkerDropdowns(exceptSlot) {
-        for (let i = 1; i <= 2; i++) {
+        for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
             if (exceptSlot && i === exceptSlot) continue;
             const ws = document.getElementById('worker_search' + i);
             const dd = document.getElementById('worker_dropdown' + i);
@@ -1573,7 +1574,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initSearchableDropdown('car_search', 'car_dropdown', 'car_id', 'car_suggestions', allCars, 'car');
     
     // Initialize worker dropdowns (แต่ละช่องกรองคนที่ช่องอื่นเลือกแล้ว + รวมคนขับที่เลือก)
-    for (let i = 1; i <= 2; i++) {
+    for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
         const slot = i;
         initSearchableDropdown(
             `worker_search${i}`,
@@ -1662,7 +1663,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    for (let i = 1; i <= 2; i++) {
+    for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
         const wClear = document.getElementById('worker_clear_choice' + i);
         const wHidden = document.getElementById('worker_id' + i);
         const wSearch = document.getElementById('worker_search' + i);
@@ -1725,7 +1726,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (c) document.getElementById('car_search').value = c.car_no;
         }
 
-        for (let i = 1; i <= 2; i++) {
+        for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
             const workerId = document.getElementById(`worker_id${i}`).value;
             if (workerId) {
                 const w = allUsers.find(x => String(x.id) === String(workerId));

@@ -52,6 +52,16 @@ return [
         'live_only_within_days' => (int) env('TRANSACTION_LIVE_ONLY_WITHIN_DAYS', 120),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Transaction form — พนักงานเก็บขน
+    |--------------------------------------------------------------------------
+    |
+    | จำนวนช่องเลือกพนักงานเก็บขนบนฟอร์มเพิ่ม/แก้ไขรายการ (backend รองรับสูงสุด 5)
+    |
+    */
+    'worker_form_slots' => (int) env('TRANSACTION_WORKER_FORM_SLOTS', 3),
+
     'performance' => [
         // Default pagination size
         'pagination_size' => env('TRANSACTION_PAGINATION_SIZE', 15),

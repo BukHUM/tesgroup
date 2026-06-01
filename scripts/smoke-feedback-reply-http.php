@@ -44,19 +44,28 @@ if (! $admin) {
 $ticket = FeedbackTicket::query()->findOrFail($ticketId);
 Auth::login($admin);
 
-$replyPath = route('feedback.reply', $ticket, false);
+$replyPath = route('feedback.show', $ticket, false);
+$legacyReplyPath = '/feedback/'.$ticket->id.'/reply';
 $exit = 0;
 
-// 1) GET ต้องไม่รองรับ
-$getRequest = Request::create($replyPath, 'GET');
-$getRequest->headers->set('Accept', 'application/json');
-$getRequest->headers->set('X-Requested-With', 'XMLHttpRequest');
-$getResponse = $app->handle($getRequest);
-if ($getResponse->getStatusCode() !== 405) {
-    echo "FAIL: GET {$replyPath} expected 405, got {$getResponse->getStatusCode()}\n";
+// 1) GET หน้า show ต้องโหลดได้ (ไม่ใช่ reply handler)
+$getShowRequest = Request::create($replyPath, 'GET');
+$getShowResponse = $app->handle($getShowRequest);
+if ($getShowResponse->getStatusCode() !== 200) {
+    echo "FAIL: GET show expected 200, got {$getShowResponse->getStatusCode()}\n";
     $exit = 1;
 } else {
-    echo "OK: GET reply returns 405\n";
+    echo "OK: GET show returns 200\n";
+}
+
+$getLegacyRequest = Request::create($legacyReplyPath, 'GET');
+$getLegacyRequest->headers->set('Accept', 'application/json');
+$getLegacyResponse = $app->handle($getLegacyRequest);
+if ($getLegacyResponse->getStatusCode() !== 405) {
+    echo "FAIL: GET legacy {$legacyReplyPath} expected 405, got {$getLegacyResponse->getStatusCode()}\n";
+    $exit = 1;
+} else {
+    echo "OK: GET legacy /reply returns 405\n";
 }
 
 // 2) POST ต้องสำเร็จ — เปิด session เพื่อ CSRF (เหมือน browser)
@@ -89,7 +98,7 @@ if ($postResponse->getStatusCode() !== 200 || empty($postBody['success'])) {
 $showRequest = Request::create(route('feedback.show', $ticket, false), 'GET');
 $showResponse = $app->handle($showRequest);
 $html = $showResponse->getContent();
-$needle = 'action="'.$replyPath.'"';
+$needle = 'data-reply-url="'.$replyPath.'"';
 if (! str_contains($html, $needle)) {
     echo "FAIL: show page missing {$needle}\n";
     $exit = 1;

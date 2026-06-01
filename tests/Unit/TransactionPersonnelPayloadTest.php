@@ -51,4 +51,19 @@ class TransactionPersonnelPayloadTest extends TestCase
         $this->assertSame(7, $payload['driver_id']);
         $this->assertSame([1 => 21, 3 => 23], $payload['workers']);
     }
+
+    #[Test]
+    public function from_request_accepts_three_worker_slots(): void
+    {
+        $request = Request::create('/', 'POST', [
+            'driver_id' => 7,
+            'worker_id1' => 11,
+            'worker_id2' => 12,
+            'worker_id3' => 13,
+        ]);
+
+        $payload = TransactionPersonnelPayload::fromRequest($request);
+
+        $this->assertSame([1 => 11, 2 => 12, 3 => 13], $payload['workers']);
+    }
 }
