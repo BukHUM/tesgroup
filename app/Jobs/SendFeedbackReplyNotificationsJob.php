@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Services\FeedbackNotificationService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\Schema;
 
 class SendFeedbackReplyNotificationsJob implements ShouldQueue
 {
@@ -37,32 +36,26 @@ class SendFeedbackReplyNotificationsJob implements ShouldQueue
             return;
         }
 
-        if ($this->assignmentChanged) {
-            $notificationService->ticketAssigned($ticket, $user, $this->assignFrom, $this->newAssignee);
-        }
+        app()->instance('notifications.after_response', true);
 
-        if ($this->statusChanged && $this->newStatus) {
-            $notificationService->statusChanged($ticket, $user, $this->statusFrom, $this->newStatus);
-        }
-
-        if ($this->hadReply) {
-            if ($this->isAdmin) {
-                $notificationService->staffReplied($ticket, $user, $this->message, $this->hasFiles);
-            } else {
-                $notificationService->reporterReplied($ticket, $user, $this->message, $this->hasFiles);
+        try {
+            if ($this->assignmentChanged) {
+                $notificationService->ticketAssigned($ticket, $user, $this->assignFrom, $this->newAssignee);
             }
-        }
-    }
 
-    /**
-     * ใช้ database queue ถ้ามีตาราง jobs — ไม่รัน SMTP ใน request ตอบกลับ
-     */
-    public static function preferredConnection(): string
-    {
-        if (Schema::hasTable('jobs')) {
-            return 'database';
-        }
+            if ($this->statusChanged && $this->newStatus) {
+                $notificationService->statusChanged($ticket, $user, $this->statusFrom, $this->newStatus);
+            }
 
-        return (string) config('queue.default', 'sync');
+            if ($this->hadReply) {
+                if ($this->isAdmin) {
+                    $notificationService->staffReplied($ticket, $user, $this->message, $this->hasFiles);
+                } else {
+                    $notificationService->reporterReplied($ticket, $user, $this->message, $this->hasFiles);
+                }
+            }
+        } finally {
+            app()->forgetInstance('notifications.after_response');
+        }
     }
 }

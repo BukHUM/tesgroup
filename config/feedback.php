@@ -54,7 +54,8 @@ return [
     */
     'reply' => [
         'fast_json_reload' => filter_var(env('FEEDBACK_REPLY_FAST_JSON_RELOAD', true), FILTER_VALIDATE_BOOL),
-        'notification_connection' => env('FEEDBACK_REPLY_NOTIFICATION_QUEUE', 'auto'),
+        // sync + afterResponse = ส่งอีเมลหลังตอบ HTTP (ไม่ช้า/502) โดยไม่ต้องมี queue worker
+        'notification_connection' => env('FEEDBACK_REPLY_NOTIFICATION_QUEUE', 'sync'),
     ],
 
     'attachments' => [

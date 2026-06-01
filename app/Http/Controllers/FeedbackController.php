@@ -397,9 +397,9 @@ class FeedbackController extends Controller
             $hasFiles,
         );
 
-        $connection = (string) config('feedback.reply.notification_connection', 'auto');
+        $connection = (string) config('feedback.reply.notification_connection', 'sync');
         if ($connection === 'auto') {
-            $connection = SendFeedbackReplyNotificationsJob::preferredConnection();
+            $connection = 'sync';
         }
 
         dispatch($job)
