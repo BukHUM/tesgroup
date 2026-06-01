@@ -21,6 +21,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'web.permission' => \App\Http\Middleware\EnsureWebPermission::class,
             'web.permission.any' => \App\Http\Middleware\EnsureAnyWebPermission::class,
             'system.health.access' => \App\Http\Middleware\EnsureSystemHealthAccess::class,
+            'portal.authenticated' => \App\Http\Middleware\EnsurePortalAuthenticated::class,
+            'portal.pdpa' => \App\Http\Middleware\EnsurePortalPdpaConsented::class,
+            'portal.hospital' => \App\Http\Middleware\EnsurePortalHospitalSelected::class,
+            'portal.access.log' => \App\Http\Middleware\LogPortalAccess::class,
         ]);
 
 

@@ -16,8 +16,12 @@ use App\Observers\AuditableModelObserver;
 use App\Observers\TransactionObserver;
 use App\Models\Transaction;
 use Illuminate\Database\Eloquent\Model;
+use App\Support\PortalSession;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
@@ -92,6 +96,23 @@ class AppServiceProvider extends ServiceProvider
 
         $this->registerAuditableModelObservers();
         $this->warnIfCacheEnvMismatch();
+        $this->configurePortalRateLimiting();
+    }
+
+    protected function configurePortalRateLimiting(): void
+    {
+        RateLimiter::for('portal-auth', function (Request $request) {
+            return Limit::perMinute(12)->by($request->ip() ?? 'unknown');
+        });
+
+        RateLimiter::for('portal', function (Request $request) {
+            $key = session(PortalSession::KEY_LINE_USER_ID)
+                ?? session(PortalSession::KEY_EMAIL)
+                ?? $request->ip()
+                ?? 'unknown';
+
+            return Limit::perMinute(120)->by((string) $key);
+        });
     }
 
     /**

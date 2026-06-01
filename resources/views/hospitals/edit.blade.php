@@ -106,6 +106,16 @@
                     @endcomponent
 
                     @component('hospitals.partials.form-section', [
+                        'id' => 'section-portal',
+                        'title' => 'สิทธิ์พอร์ทัลลูกค้า',
+                        'icon' => 'fas fa-globe',
+                        'iconClass' => 'text-blue-600',
+                        'tone' => 'portal',
+                    ])
+                        @include('hospitals.partials.portal-access-fields', ['hospital' => $hospital, 'fc' => $fc, 'flSm' => $flSm ?? null])
+                    @endcomponent
+
+                    @component('hospitals.partials.form-section', [
                         'id' => 'section-note',
                         'title' => 'หมายเหตุ',
                         'icon' => 'fas fa-sticky-note',
@@ -143,6 +153,7 @@
 ])
 @include('hospitals.partials.hospital-type-script')
 @include('hospitals.partials.line-notify-script', ['hospital' => $hospital, 'lineCreateMode' => false])
+@include('hospitals.partials.portal-access-script')
 @include('hospitals.partials.contract-documents-script')
 @include('hospitals.partials.collection-schedule-script')
 @include('hospitals.partials.form-location-script')

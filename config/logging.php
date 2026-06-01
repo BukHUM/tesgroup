@@ -135,6 +135,14 @@ return [
             'replace_placeholders' => true,
         ],
 
+        'portal' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/portal.log'),
+            'level' => env('LOG_LEVEL', 'info'),
+            'days' => env('LOG_DAILY_DAYS', 30),
+            'replace_placeholders' => true,
+        ],
+
         'database' => [
             'driver' => 'daily',
             'path' => storage_path('logs/database.log'),

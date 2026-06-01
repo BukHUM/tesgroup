@@ -47,6 +47,8 @@ Route::get('/survey/{token}', [PublicSurveyController::class, 'show'])
     ->where('token', '[A-Za-z0-9]+')
     ->name('survey.show');
 
+require __DIR__.'/portal.php';
+
 Route::get('/', function () {
     if (Auth::check()) {
         return redirect(Auth::user()->defaultWebHome());
@@ -111,6 +113,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('hospitals/{hospital}/line-pending-links', [HospitalController::class, 'refreshLinePendingLinks'])->name('hospitals.line-pending-links.hospital');
         Route::post('hospitals/{hospital}/line-recipients', [HospitalController::class, 'storeLineRecipient'])->name('hospitals.line-recipients.store');
         Route::delete('hospitals/{hospital}/line-recipients/{recipient}', [HospitalController::class, 'destroyLineRecipient'])->name('hospitals.line-recipients.destroy');
+        Route::get('hospitals/{hospital}/portal-access', [\App\Http\Controllers\Portal\HospitalPortalAccessController::class, 'index'])->name('hospitals.portal-access.index');
+        Route::post('hospitals/{hospital}/portal-access', [\App\Http\Controllers\Portal\HospitalPortalAccessController::class, 'store'])->name('hospitals.portal-access.store');
+        Route::delete('hospitals/{hospital}/portal-access/{portalAccess}', [\App\Http\Controllers\Portal\HospitalPortalAccessController::class, 'destroy'])->name('hospitals.portal-access.destroy');
+        Route::post('hospitals/{hospital}/portal-access/{portalAccess}/toggle', [\App\Http\Controllers\Portal\HospitalPortalAccessController::class, 'toggle'])->name('hospitals.portal-access.toggle');
         Route::post('hospitals/{hospital}/line-test-push', [HospitalController::class, 'testLinePush'])->name('hospitals.line-test-push');
         Route::get('hospitals/{hospital}/contract-document', [HospitalController::class, 'downloadContractDocument'])->name('hospitals.contract-document');
         Route::get('hospitals/geocode/search', [HospitalController::class, 'geocodeSearch'])->name('hospitals.geocode-search');

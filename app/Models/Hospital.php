@@ -104,6 +104,16 @@ class Hospital extends Model
         return $this->lineRecipients()->where('is_active', true);
     }
 
+    public function portalAccess()
+    {
+        return $this->hasMany(HospitalPortalAccess::class, 'hospital_id');
+    }
+
+    public function activePortalAccess()
+    {
+        return $this->portalAccess()->where('is_active', true);
+    }
+
     // Scopes
     public function scopeActive(Builder $query): Builder
     {
