@@ -551,3 +551,55 @@
     font-size: 0.75rem;
     color: var(--brand-blue, #1e88e5);
 }
+
+/* แผนที่ติดตามรถในพอร์ทัล */
+.portal-track-map-wrap {
+    border-radius: 0.75rem;
+    overflow: hidden;
+    border: 1px solid #eee;
+    background: #fff;
+    box-shadow: var(--tes-shadow-card);
+}
+
+.portal-track-map {
+    width: 100%;
+    height: min(52vh, 22rem);
+    min-height: 16rem;
+    z-index: 0;
+}
+
+.portal-track-panel {
+    padding: 0.75rem 1rem 1rem;
+    font-size: 0.8125rem;
+    border-top: 1px solid #eee;
+}
+
+.portal-track-status {
+    font-weight: 600;
+    color: #212121;
+}
+
+.portal-track-status--error {
+    color: #b91c1c;
+}
+
+.portal-track-eta {
+    margin-top: 0.375rem;
+    padding: 0.5rem 0.625rem;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 0.5rem;
+    color: #1e3a8a;
+    font-weight: 600;
+}
+
+.portal-track-detail {
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+    color: #757575;
+}
+
+.portal-track-vehicle-icon {
+    background: transparent !important;
+    border: none !important;
+}

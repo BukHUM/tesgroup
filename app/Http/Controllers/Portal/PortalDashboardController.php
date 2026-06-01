@@ -31,6 +31,7 @@ class PortalDashboardController extends Controller
             'tomorrow' => $this->portalQuery->tomorrowSummary($hospitalId),
             'counts' => $this->portalQuery->statusCounts($hospitalId),
             'contactRequestEnabled' => config('portal.features.contact_request', true),
+            'vehicleTrackingEnabled' => config('portal.features.vehicle_tracking', true),
             'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
             'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
         ]);

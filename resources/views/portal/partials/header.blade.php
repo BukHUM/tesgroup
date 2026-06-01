@@ -2,7 +2,8 @@
     $currentRoute = $currentRoute ?? '';
     $nav = [
         'dashboard' => ['route' => 'portal.dashboard', 'label' => 'ภาพรวม', 'icon' => 'fa-chart-pie', 'match' => 'dashboard'],
-        'transactions' => ['route' => 'portal.transactions.index', 'label' => 'รายการเก็บขน', 'icon' => 'fa-truck', 'match' => 'transactions'],
+        'tracking' => ['route' => 'portal.tracking.index', 'label' => 'ติดตามรถ', 'icon' => 'fa-location-dot', 'match' => 'tracking'],
+        'transactions' => ['route' => 'portal.transactions.index', 'label' => 'รายการ', 'icon' => 'fa-truck', 'match' => 'transactions'],
         'stats' => ['route' => 'portal.stats', 'label' => 'สถิติ', 'icon' => 'fa-chart-column', 'match' => 'stats'],
     ];
 @endphp
@@ -35,9 +36,11 @@
         <nav class="tes-portal-nav" aria-label="เมนูพอร์ทัล">
             @foreach($nav as $key => $item)
                 @php
-                    $active = $key === 'transactions'
-                        ? str_starts_with($currentRoute, 'transactions')
-                        : $currentRoute === $item['match'];
+                    $active = match ($key) {
+                        'transactions' => str_starts_with($currentRoute, 'transactions'),
+                        'tracking' => str_starts_with($currentRoute, 'tracking'),
+                        default => $currentRoute === $item['match'],
+                    };
                 @endphp
                 <a href="{{ route($item['route']) }}"
                    class="tes-portal-nav__item {{ $active ? 'tes-portal-nav__item--active' : '' }}">

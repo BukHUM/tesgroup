@@ -8,6 +8,7 @@ use App\Http\Controllers\Portal\PortalContactController;
 use App\Http\Controllers\Portal\PortalContractController;
 use App\Http\Controllers\Portal\PortalPdpaController;
 use App\Http\Controllers\Portal\PortalStatsController;
+use App\Http\Controllers\Portal\PortalTrackingController;
 use App\Http\Controllers\Portal\PortalTransactionController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +42,13 @@ Route::prefix('portal')->name('portal.')->middleware(['web'])->group(function ()
                 ->name('transactions.show');
             Route::get('/stats', [PortalStatsController::class, 'index'])->name('stats');
             Route::get('/stats/export', [PortalStatsController::class, 'export'])->name('stats.export');
+            Route::get('/tracking', [PortalTrackingController::class, 'index'])->name('tracking.index');
+            Route::get('/tracking/{transaction}', [PortalTrackingController::class, 'show'])
+                ->whereNumber('transaction')
+                ->name('tracking.show');
+            Route::get('/tracking/{transaction}/data', [PortalTrackingController::class, 'data'])
+                ->whereNumber('transaction')
+                ->name('tracking.data');
             Route::get('/contract/download', [PortalContractController::class, 'download'])->name('contract.download');
             Route::get('/contact', [PortalContactController::class, 'show'])->name('contact');
             Route::post('/contact', [PortalContactController::class, 'store'])->name('contact.store');

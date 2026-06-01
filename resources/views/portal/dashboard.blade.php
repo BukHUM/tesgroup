@@ -119,7 +119,12 @@
 </div>
 
 <div class="space-y-2">
-    <a href="{{ route('portal.transactions.index') }}" class="portal-btn portal-btn--primary portal-btn--block">
+    @if($vehicleTrackingEnabled ?? false)
+        <a href="{{ route('portal.tracking.index') }}" class="portal-btn portal-btn--primary portal-btn--block !bg-sky-600 hover:!bg-sky-700">
+            <i class="fas fa-location-dot"></i> ตรวจสอบสถานะรถเก็บขน
+        </a>
+    @endif
+    <a href="{{ route('portal.transactions.index') }}" class="portal-btn portal-btn--{{ ($vehicleTrackingEnabled ?? false) ? 'secondary' : 'primary' }} portal-btn--block">
         <i class="fas fa-list"></i> ดูรายการเก็บขนทั้งหมด
     </a>
     @if($contactRequestEnabled ?? false)

@@ -23,6 +23,12 @@ return [
         'contract_download' => (bool) env('PORTAL_CONTRACT_DOWNLOAD', true),
         'contact_request' => (bool) env('PORTAL_CONTACT_REQUEST', true),
         'stats_csv_export' => (bool) env('PORTAL_STATS_CSV_EXPORT', true),
+        'vehicle_tracking' => (bool) env('PORTAL_VEHICLE_TRACKING', true),
+    ],
+
+    /** ติดตามรถในพอร์ทัล — พิกัดเก่ากว่านี้ถือว่าไม่ส่งจากมือถือแล้ว */
+    'tracking' => [
+        'location_max_age_minutes' => (int) env('PORTAL_TRACK_LOCATION_MAX_AGE', 20),
     ],
 
     /*
