@@ -3,7 +3,7 @@
     $nav = [
         'dashboard' => ['route' => 'portal.dashboard', 'label' => 'ภาพรวม', 'icon' => 'fa-chart-pie', 'match' => 'dashboard'],
         'tracking' => ['route' => 'portal.tracking.index', 'label' => 'ติดตามรถ', 'icon' => 'fa-location-dot', 'match' => 'tracking'],
-        'transactions' => ['route' => 'portal.transactions.index', 'label' => 'รายการ', 'icon' => 'fa-truck', 'match' => 'transactions'],
+        'transactions' => ['route' => 'portal.transactions.index', 'label' => 'รายการเก็บขน', 'icon' => 'fa-truck', 'match' => 'transactions'],
         'stats' => ['route' => 'portal.stats', 'label' => 'สถิติ', 'icon' => 'fa-chart-column', 'match' => 'stats'],
     ];
 @endphp
