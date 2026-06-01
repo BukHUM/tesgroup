@@ -217,7 +217,7 @@
 .portal-tabs__track {
     display: flex;
     flex: 1;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 0.375rem;
     min-width: 0;
     overflow: hidden;
@@ -306,15 +306,8 @@
     margin-top: 0.25rem;
 }
 
-@media (min-width: 768px) {
-    .portal-tabs__track {
-        flex-wrap: wrap;
-        overflow: visible;
-    }
-
-    .portal-tabs-more {
-        display: none;
-    }
+.portal-tabs-more[hidden] {
+    display: none !important;
 }
 
 /* Segment control (เช่น เลือกช่วงเดือนในสถิติ) */

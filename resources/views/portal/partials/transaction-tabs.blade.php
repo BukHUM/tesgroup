@@ -33,78 +33,103 @@
 @push('scripts')
 <script>
 (function () {
-    const bar = document.querySelector('[data-portal-tab-bar]');
-    if (!bar) return;
+    function initPortalTabBar() {
+        var bar = document.querySelector('[data-portal-tab-bar]');
+        if (!bar || bar.dataset.portalTabReady === '1') return;
+        bar.dataset.portalTabReady = '1';
 
-    const track = bar.querySelector('[data-portal-tab-track]');
-    const moreWrap = bar.querySelector('[data-portal-tab-more]');
-    const menu = bar.querySelector('[data-portal-tab-menu]');
-    const btn = bar.querySelector('[data-portal-tab-more-btn]');
+        var track = bar.querySelector('[data-portal-tab-track]');
+        var moreWrap = bar.querySelector('[data-portal-tab-more]');
+        var menu = bar.querySelector('[data-portal-tab-menu]');
+        var btn = bar.querySelector('[data-portal-tab-more-btn]');
 
-    function allTabs() {
-        return Array.from(bar.querySelectorAll('.portal-tab'));
-    }
-
-    function restoreOrder() {
-        allTabs()
-            .sort(function (a, b) {
-                return Number(a.dataset.tabIndex) - Number(b.dataset.tabIndex);
-            })
-            .forEach(function (el) {
-                track.appendChild(el);
-            });
-    }
-
-    function closeMenu() {
-        menu.hidden = true;
-        btn.setAttribute('aria-expanded', 'false');
-    }
-
-    function isCompact() {
-        return window.matchMedia('(max-width: 767px)').matches;
-    }
-
-    function redistribute() {
-        restoreOrder();
-        moreWrap.hidden = true;
-        closeMenu();
-        btn.classList.remove('portal-tabs-more__btn--has-active');
-
-        if (!isCompact()) {
-            return;
+        function allTabs() {
+            return Array.prototype.slice.call(bar.querySelectorAll('.portal-tab'));
         }
 
-        var guard = 0;
-        while (track.scrollWidth > track.clientWidth + 1 && track.children.length > 1 && guard++ < 24) {
-            var movable = Array.from(track.children).filter(function (el) {
-                return !el.classList.contains('portal-tab--active');
-            });
-            if (!movable.length) break;
-            menu.appendChild(movable[movable.length - 1]);
-            moreWrap.hidden = false;
+        function restoreOrder() {
+            allTabs()
+                .sort(function (a, b) {
+                    return Number(a.dataset.tabIndex) - Number(b.dataset.tabIndex);
+                })
+                .forEach(function (el) {
+                    track.appendChild(el);
+                });
         }
 
-        if (menu.querySelector('.portal-tab--active')) {
-            btn.classList.add('portal-tabs-more__btn--has-active');
+        function closeMenu() {
+            menu.hidden = true;
+            btn.setAttribute('aria-expanded', 'false');
         }
+
+        function trackOverflows() {
+            return track.scrollWidth > track.clientWidth + 2;
+        }
+
+        function redistribute() {
+            restoreOrder();
+            moreWrap.hidden = true;
+            closeMenu();
+            btn.classList.remove('portal-tabs-more__btn--has-active');
+
+            var pass;
+            for (pass = 0; pass < 4; pass++) {
+                var guard = 0;
+                while (trackOverflows() && track.children.length > 0 && guard++ < 24) {
+                    var movable = Array.prototype.slice.call(track.children).filter(function (el) {
+                        return !el.classList.contains('portal-tab--active');
+                    });
+                    if (!movable.length) {
+                        break;
+                    }
+                    menu.appendChild(movable[movable.length - 1]);
+                    moreWrap.hidden = false;
+                }
+                if (!trackOverflows()) {
+                    break;
+                }
+            }
+
+            if (!menu.children.length) {
+                moreWrap.hidden = true;
+            }
+
+            if (menu.querySelector('.portal-tab--active')) {
+                btn.classList.add('portal-tabs-more__btn--has-active');
+            }
+        }
+
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var open = menu.hidden;
+            menu.hidden = !open;
+            btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!bar.contains(e.target)) {
+                closeMenu();
+            }
+        });
+
+        if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(function () {
+                redistribute();
+            }).observe(bar);
+        }
+        window.addEventListener('resize', redistribute);
+        window.addEventListener('orientationchange', function () {
+            setTimeout(redistribute, 100);
+        });
+        redistribute();
+        setTimeout(redistribute, 0);
     }
 
-    btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var open = menu.hidden;
-        menu.hidden = !open;
-        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
-
-    document.addEventListener('click', function (e) {
-        if (!bar.contains(e.target)) closeMenu();
-    });
-
-    if (typeof ResizeObserver !== 'undefined') {
-        new ResizeObserver(function () { redistribute(); }).observe(bar);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initPortalTabBar);
+    } else {
+        initPortalTabBar();
     }
-    window.addEventListener('resize', redistribute);
-    redistribute();
 })();
 </script>
 @endpush
