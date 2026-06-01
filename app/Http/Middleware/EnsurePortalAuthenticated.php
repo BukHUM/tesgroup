@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Portal\PortalPresenceService;
 use App\Support\PortalSession;
 use Closure;
 use Illuminate\Http\Request;
@@ -18,6 +19,8 @@ class EnsurePortalAuthenticated
         if (! PortalSession::isAuthenticated()) {
             return redirect()->route('portal.login');
         }
+
+        PortalPresenceService::touch($request);
 
         return $next($request);
     }

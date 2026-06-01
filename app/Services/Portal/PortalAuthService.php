@@ -92,6 +92,10 @@ class PortalAuthService
         if ($remembered !== null) {
             session([PortalSession::KEY_HOSPITAL_ID => $remembered]);
         }
+
+        if (request()) {
+            PortalPresenceService::registerLogin(request());
+        }
     }
 
     public function selectHospital(int $hospitalId): void
@@ -99,6 +103,10 @@ class PortalAuthService
         PortalSession::assertHospitalAllowed($hospitalId);
         session([PortalSession::KEY_HOSPITAL_ID => $hospitalId]);
         $this->remember->remember($hospitalId);
+
+        if (request()) {
+            PortalPresenceService::touch(request());
+        }
     }
 
     public function applyRememberedHospital(): bool
@@ -120,6 +128,7 @@ class PortalAuthService
 
     public function logout(): void
     {
+        PortalPresenceService::removeCurrentSession();
         PortalSession::flush();
         $this->remember->clearCookie();
     }

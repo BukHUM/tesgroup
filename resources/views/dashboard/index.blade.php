@@ -330,7 +330,7 @@
 
                             @if(!($live_stats['available'] ?? true))
                                 <p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                                    ต้องใช้ session แบบ database จึงจะนับพอร์ทัลลูกค้าได้
+                                    รัน <code class="bg-amber-100 px-1 rounded">php artisan migrate</code> เพื่อสร้างตารางติดตามพอร์ทัลลูกค้า
                                 </p>
                             @endif
 

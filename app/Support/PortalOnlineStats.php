@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Hospital;
+use App\Services\Portal\PortalPresenceService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * นับลูกค้าโรงพยาบาลที่ใช้พอร์ทัลออนไลน์ (session แยกจากบัญชีพนักงาน WTMS)
+ * สถิติลูกค้าพอร์ทัลออนไลน์ — จาก tb_portal_online_presence
  */
 class PortalOnlineStats
 {
@@ -27,6 +28,8 @@ class PortalOnlineStats
      */
     public static function snapshot(): array
     {
+        PortalPresenceService::pruneExpired();
+
         if (! self::available()) {
             return [
                 'portal_customers' => 0,
@@ -39,22 +42,13 @@ class PortalOnlineStats
             ];
         }
 
-        $rows = self::collectActiveSessions();
-        $subjects = [];
-        $hospitals = [];
-        foreach ($rows as $row) {
-            if ($row['subject_key'] !== '') {
-                $subjects[$row['subject_key']] = true;
-            }
-            if ($row['hospital_id'] > 0) {
-                $hospitals[$row['hospital_id']] = true;
-            }
-        }
+        $cutoff = now()->subMinutes(OnlineUserStats::idleMinutes());
+        $rows = self::activeQuery($cutoff)->get();
 
         return [
-            'portal_customers' => count($subjects),
+            'portal_customers' => $rows->pluck('subject_key')->unique()->count(),
             'portal_sessions' => $rows->count(),
-            'portal_hospitals' => count($hospitals),
+            'portal_hospitals' => $rows->pluck('hospital_id')->filter()->unique()->count(),
             'time_th' => now()->format('H:i:s'),
             'generated_at' => now()->toIso8601String(),
             'idle_minutes' => OnlineUserStats::idleMinutes(),
@@ -72,6 +66,8 @@ class PortalOnlineStats
      */
     public static function detail(): array
     {
+        PortalPresenceService::pruneExpired();
+
         return [
             'portal_sessions' => self::collectActiveSessions(),
             'idle_minutes' => OnlineUserStats::idleMinutes(),
@@ -82,7 +78,7 @@ class PortalOnlineStats
 
     public static function available(): bool
     {
-        return OnlineUserStats::webSessionsAvailable();
+        return PortalPresenceService::isAvailable();
     }
 
     /**
@@ -95,42 +91,31 @@ class PortalOnlineStats
         }
 
         $cutoff = now()->subMinutes(OnlineUserStats::idleMinutes());
-        $ts = $cutoff->getTimestamp();
-
-        // payload ใน DB เป็น base64(serialize) — ห้ามใช้ LIKE กับชื่อ key ตรง ๆ
-        $rawSessions = DB::table('sessions')
-            ->where('last_activity', '>=', $ts)
-            ->orderByDesc('last_activity')
-            ->get(['id', 'ip_address', 'user_agent', 'last_activity', 'payload']);
-
         $hospitalNames = self::hospitalNamesMap();
 
-        return $rawSessions
+        return self::activeQuery($cutoff)
+            ->orderByDesc('last_seen_at')
+            ->get()
             ->map(function ($row) use ($hospitalNames) {
-                $payload = self::readSessionPayload((string) $row->payload);
-                if (! ($payload[PortalSession::KEY_AUTHENTICATED] ?? false)) {
-                    return null;
-                }
-
-                $authType = (string) ($payload[PortalSession::KEY_AUTH_TYPE] ?? '');
-                $lineId = (string) ($payload[PortalSession::KEY_LINE_USER_ID] ?? '');
-                $email = (string) ($payload[PortalSession::KEY_EMAIL] ?? '');
-                $displayName = (string) ($payload[PortalSession::KEY_DISPLAY_NAME] ?? '');
-                $hospitalId = (int) ($payload[PortalSession::KEY_HOSPITAL_ID] ?? 0);
-
-                $subjectKey = self::subjectKey($authType, $lineId, $email);
-                $last = Carbon::createFromTimestamp((int) $row->last_activity);
+                $hospitalId = $row->hospital_id ? (int) $row->hospital_id : null;
+                $last = Carbon::parse($row->last_seen_at);
 
                 return [
-                    'session_key' => $row->id,
-                    'subject_key' => $subjectKey,
-                    'display_name' => $displayName !== '' ? $displayName : self::fallbackDisplayName($authType, $lineId, $email),
-                    'auth_type' => $authType,
-                    'auth_type_label' => self::authTypeLabel($authType),
-                    'line_user_id' => $lineId !== '' ? $lineId : null,
-                    'email' => $email !== '' ? $email : null,
-                    'hospital_id' => $hospitalId > 0 ? $hospitalId : null,
-                    'hospital_name' => $hospitalId > 0 ? ($hospitalNames[$hospitalId] ?? 'รพ. #'.$hospitalId) : '—',
+                    'session_key' => $row->session_id,
+                    'subject_key' => $row->subject_key,
+                    'display_name' => $row->display_name ?: self::fallbackDisplayName(
+                        (string) $row->auth_type,
+                        (string) ($row->line_user_id ?? ''),
+                        (string) ($row->email ?? ''),
+                    ),
+                    'auth_type' => $row->auth_type,
+                    'auth_type_label' => self::authTypeLabel((string) $row->auth_type),
+                    'line_user_id' => $row->line_user_id,
+                    'email' => $row->email,
+                    'hospital_id' => $hospitalId,
+                    'hospital_name' => $hospitalId
+                        ? ($hospitalNames[$hospitalId] ?? 'รพ. #'.$hospitalId)
+                        : '—',
                     'ip_address' => $row->ip_address,
                     'user_agent' => $row->user_agent,
                     'user_agent_short' => self::shortUserAgent($row->user_agent),
@@ -138,47 +123,13 @@ class PortalOnlineStats
                     'channel' => 'portal',
                     'channel_label' => 'พอร์ทัลลูกค้า',
                 ];
-            })
-            ->filter()
-            ->values();
+            });
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    protected static function readSessionPayload(string $raw): array
+    protected static function activeQuery(Carbon $cutoff)
     {
-        if ($raw === '') {
-            return [];
-        }
-
-        $candidates = [];
-        $decoded = base64_decode($raw, true);
-        if ($decoded !== false && $decoded !== '') {
-            $candidates[] = $decoded;
-        }
-        $candidates[] = $raw;
-
-        foreach ($candidates as $blob) {
-            $data = @unserialize($blob);
-            if (is_array($data)) {
-                return $data;
-            }
-        }
-
-        return [];
-    }
-
-    protected static function subjectKey(string $authType, string $lineId, string $email): string
-    {
-        if ($authType === 'line' && $lineId !== '') {
-            return 'line:'.$lineId;
-        }
-        if ($email !== '') {
-            return 'email:'.Str::lower($email);
-        }
-
-        return '';
+        return DB::table(PortalPresenceService::table())
+            ->where('last_seen_at', '>=', $cutoff);
     }
 
     protected static function fallbackDisplayName(string $authType, string $lineId, string $email): string
@@ -197,7 +148,7 @@ class PortalOnlineStats
     {
         return match ($authType) {
             'line' => 'LINE',
-            'email' => 'อีเมล',
+            'web', 'email' => 'อีเมล',
             default => $authType !== '' ? $authType : '—',
         };
     }

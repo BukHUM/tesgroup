@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Portal\PortalPresenceService;
 use App\Support\PortalSession;
 use Closure;
 use Illuminate\Http\Request;
@@ -15,6 +16,7 @@ class LogPortalAccess
         $response = $next($request);
 
         if (PortalSession::isAuthenticated()) {
+            PortalPresenceService::touch($request);
             Log::channel('portal')->info('portal.access', [
                 'method' => $request->method(),
                 'path' => $request->path(),
