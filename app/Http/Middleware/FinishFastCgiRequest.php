@@ -7,8 +7,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * ปิดการเชื่อมต่อ FastCGI หลัง Laravel terminate (defer, audit ฯลฯ)
- * อย่าเรียกใน terminate ของ middleware — จะข้ามงานหลัง response (เช่น defer แจ้งเตือน)
+ * ปิดการเชื่อมต่อ FastCGI หลังส่ง response (terminate รันก่อน middleware อื่นในลำดับย้อน)
+ * แจ้งเตือน feedback อยู่ใน DispatchFeedbackNotificationsAfterResponse ซึ่ง terminate หลัง middleware นี้
  */
 class FinishFastCgiRequest
 {

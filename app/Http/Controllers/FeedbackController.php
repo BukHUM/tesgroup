@@ -17,13 +17,13 @@ use App\Services\FeedbackTicketStaffService;
 use App\Services\FeedbackTicketSubmissionGuard;
 use App\Support\FeedbackAttachmentFilename;
 use App\Support\FeedbackHtml;
+use App\Support\FeedbackPendingNotifications;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -127,7 +127,7 @@ class FeedbackController extends Controller
                 $this->persistUploadedFiles($ticket, $request->file('attachments', []), $actor, $createdActivity);
             });
 
-            $this->dispatchStoreNotifications($ticket, $actor);
+            $this->scheduleStoreNotifications($ticket, $actor);
 
             if ($wantsJson) {
                 return response()->json([
@@ -361,7 +361,7 @@ class FeedbackController extends Controller
         $ticket->refresh();
 
         $hadReply = $message !== '' || $hasFiles;
-        $this->dispatchReplyNotifications(
+        $this->scheduleReplyNotifications(
             $ticket,
             $user,
             $assignmentChanged,
@@ -410,33 +410,14 @@ class FeedbackController extends Controller
     }
 
     /**
-     * แจ้งเตือนหลังสร้างเคส — รันใน request (ไม่ใช้ defer/afterResponse)
-     * บน staging fastcgi_finish_request มักทำให้ defer ไม่รัน → ไม่มีกระดิ่ง/อีเมล/log
+     * ลงคิวแจ้งเตือนหลังสร้างเคส — รันจริงใน middleware terminate (หลังส่ง response)
      */
-    protected function dispatchStoreNotifications(FeedbackTicket $ticket, User $actor): void
+    protected function scheduleStoreNotifications(FeedbackTicket $ticket, User $actor): void
     {
-        try {
-            app()->instance('notifications.after_response', true);
-
-            (new SendFeedbackStoreNotificationsJob($ticket->id, $actor->id))
-                ->handle(app(FeedbackNotificationService::class));
-
-            Log::info('Feedback store notifications dispatched', [
-                'ticket_id' => $ticket->id,
-                'actor_id' => $actor->id,
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('Feedback store notifications failed', [
-                'ticket_id' => $ticket->id,
-                'actor_id' => $actor->id,
-                'message' => $e->getMessage(),
-            ]);
-        } finally {
-            app()->forgetInstance('notifications.after_response');
-        }
+        FeedbackPendingNotifications::queueStore($ticket->id, $actor->id);
     }
 
-    protected function dispatchReplyNotifications(
+    protected function scheduleReplyNotifications(
         FeedbackTicket $ticket,
         User $user,
         bool $assignmentChanged,
@@ -454,7 +435,7 @@ class FeedbackController extends Controller
             return;
         }
 
-        $job = new SendFeedbackReplyNotificationsJob(
+        FeedbackPendingNotifications::queueReply(new SendFeedbackReplyNotificationsJob(
             $ticket->id,
             $user->id,
             $assignmentChanged,
@@ -467,24 +448,7 @@ class FeedbackController extends Controller
             $isAdmin,
             $message,
             $hasFiles,
-        );
-
-        try {
-            app()->instance('notifications.after_response', true);
-            $job->handle(app(FeedbackNotificationService::class));
-            Log::info('Feedback reply notifications dispatched', [
-                'ticket_id' => $ticket->id,
-                'user_id' => $user->id,
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('Feedback reply notifications failed', [
-                'ticket_id' => $ticket->id,
-                'user_id' => $user->id,
-                'message' => $e->getMessage(),
-            ]);
-        } finally {
-            app()->forgetInstance('notifications.after_response');
-        }
+        ));
     }
 
     protected function jsonReplyResponse(Request $request, FeedbackTicket $ticket, $activityIdsBefore): JsonResponse

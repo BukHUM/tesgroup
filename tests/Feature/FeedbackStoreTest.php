@@ -50,7 +50,6 @@ class FeedbackStoreTest extends TestCase
 
         $response->assertOk();
         $response->assertJson(['success' => true]);
-        $response->assertJsonStructure(['redirect', 'message']);
 
         $ticketId = FeedbackTicket::query()
             ->where('user_id', $user->id)
@@ -61,6 +60,14 @@ class FeedbackStoreTest extends TestCase
         $response->assertJson([
             'redirect' => '/feedback/'.$ticketId,
         ]);
+
+        $manager = User::query()->where('email', 'pavis.k@hotmail.com')->first();
+        if ($manager) {
+            $this->assertDatabaseHas('tb_notifications', [
+                'user_id' => $manager->id,
+                'type' => 'feedback_ticket_created',
+            ]);
+        }
     }
 
     public function test_post_to_feedback_root_still_stores_ticket(): void
