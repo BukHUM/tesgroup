@@ -24,12 +24,71 @@ final class PortalVehicleTrackMessages
      */
     public static function live(string $phaseLabel): array
     {
+        return self::liveMobile($phaseLabel);
+    }
+
+    /**
+     * @return array{situation: string, headline: string, detail: string, subline: string, badge_class: string, show_vehicle: bool}
+     */
+    public static function liveMobile(string $phaseLabel): array
+    {
         return [
             'situation' => self::SITUATION_LIVE,
             'headline' => 'รถกำลังเดินทางมาโรงพยาบาลของท่าน',
-            'detail' => 'สถานะปัจจุบัน: '.$phaseLabel.' · ตำแหน่งบนแผนที่อัปเดตจากมือถือพนักงาน',
+            'detail' => 'สถานะปัจจุบัน: '.$phaseLabel.' · ตำแหน่งบนแผนที่จากมือถือพนักงาน',
             'subline' => 'ท่านจะได้รับแจ้งเตือนทาง LINE เมื่อใกล้ถึงและเมื่อถึงหน้างาน',
             'badge_class' => 'portal-track-info--live',
+            'show_vehicle' => true,
+        ];
+    }
+
+    /**
+     * @return array{situation: string, headline: string, detail: string, subline: string, badge_class: string, show_vehicle: bool}
+     */
+    public static function pendingWithTestMap(?string $plannedTime): array
+    {
+        $detail = 'วันนี้มีรายการเก็บขนตามแผน';
+        if ($plannedTime) {
+            $detail .= ' (เวลาเข้าตามแผน '.$plannedTime.')';
+        }
+        $detail .= ' · แผนที่แสดงตำแหน่งตัวอย่างจากการตั้งค่าทดสอบ (รอ GPS จริงจากแอป)';
+
+        return [
+            'situation' => self::SITUATION_PENDING,
+            'headline' => 'ตำแหน่งตัวอย่างบนแผนที่',
+            'detail' => $detail,
+            'subline' => 'เมื่อทีมออกเดินทางจริง ท่านจะได้รับแจ้งเตือนทาง LINE · หลังเช็คอินจะใช้พิกัดจากมือถือ',
+            'badge_class' => 'portal-track-info--pending',
+            'show_vehicle' => true,
+        ];
+    }
+
+    /**
+     * @return array{situation: string, headline: string, detail: string, subline: string, badge_class: string, show_vehicle: bool}
+     */
+    public static function liveWithTestMap(string $phaseLabel): array
+    {
+        return [
+            'situation' => self::SITUATION_LIVE,
+            'headline' => 'รถกำลังเดินทางมาโรงพยาบาลของท่าน',
+            'detail' => 'สถานะปัจจุบัน: '.$phaseLabel.' · แผนที่แสดงตำแหน่งตัวอย่างจากการตั้งค่าทดสอบ (รอ GPS จริงจากแอป)',
+            'subline' => 'ท่านจะได้รับแจ้งเตือนทาง LINE เมื่อใกล้ถึง · หลังเช็คอินจะใช้พิกัดจากมือถือ',
+            'badge_class' => 'portal-track-info--live',
+            'show_vehicle' => true,
+        ];
+    }
+
+    /**
+     * @return array{situation: string, headline: string, detail: string, subline: string, badge_class: string, show_vehicle: bool}
+     */
+    public static function arrivedWithMobile(): array
+    {
+        return [
+            'situation' => self::SITUATION_ARRIVED,
+            'headline' => 'รถถึงโรงพยาบาลแล้ว',
+            'detail' => 'แสดงตำแหน่งล่าสุดจากมือถือพนักงาน (หลังเช็คอิน)',
+            'subline' => 'เมื่อจบงานที่โรงพยาบาล ท่านจะได้รับแจ้งเตือนทาง LINE ตามขั้นตอนของบริการ',
+            'badge_class' => 'portal-track-info--arrived',
             'show_vehicle' => true,
         ];
     }

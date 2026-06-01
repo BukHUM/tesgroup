@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Hospital;
-use App\Models\Transaction;
 use App\Services\Portal\CustomerPortalQueryService;
 use App\Services\Portal\PortalPersonnelPresenter;
 use App\Services\Portal\PortalVehicleTrackService;
@@ -34,12 +33,12 @@ class PortalTrackingController extends Controller
         abort_if(! $hospital, 404);
 
         $context = $this->tracking->buildDisplayContext($hospitalId, $hospital->hospital_name);
-        $live = $this->tracking->liveTransactionForHospital($hospitalId);
+        $focus = $this->tracking->focusTransactionForHospital($hospitalId);
         $transaction = null;
-        if ($live) {
-            $transaction = $this->portalQuery->findForPortal($hospitalId, (int) $live->id);
-            if (! $transaction && (int) $live->hospital_id === $hospitalId) {
-                $transaction = $live;
+        if ($focus) {
+            $transaction = $this->portalQuery->findForPortal($hospitalId, (int) $focus->id);
+            if (! $transaction && (int) $focus->hospital_id === $hospitalId) {
+                $transaction = $focus;
             }
         }
 
@@ -47,7 +46,6 @@ class PortalTrackingController extends Controller
             'hospital' => $hospital,
             'transaction' => $transaction,
             'context' => $context,
-            'driverName' => $transaction ? $this->personnel->driverName($transaction->driver) : null,
             'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
             'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
             'pollSeconds' => (int) config('line.track.poll_seconds', 20),
@@ -70,8 +68,8 @@ class PortalTrackingController extends Controller
         $hosLng = GeoDistance::parseCoordinate($hospital->longitude);
         $context = $this->tracking->buildDisplayContext($hospitalId, $hospital->hospital_name);
 
-        $live = $this->tracking->liveTransactionForHospital($hospitalId);
-        if (! $live) {
+        $focus = $this->tracking->focusTransactionForHospital($hospitalId);
+        if (! $focus) {
             return $this->jsonContext($context, [
                 'status' => 'idle',
                 'hospital_name' => $hospital->hospital_name,
@@ -79,24 +77,23 @@ class PortalTrackingController extends Controller
                 'hospital_lng' => $hosLng,
                 'has_destination' => $hosLat !== null && $hosLng !== null,
                 'has_driver_position' => false,
+                'position_source' => PortalVehicleTrackService::POSITION_NONE,
             ]);
         }
 
-        $row = $this->portalQuery->findForPortal($hospitalId, (int) $live->id) ?? $live;
-        $tracking = $this->tracking->resolve($row);
+        $row = $this->portalQuery->findForPortal($hospitalId, (int) $focus->id) ?? $focus;
+        $position = $this->tracking->resolveMapPosition($row);
 
-        if (! $tracking['can_poll']) {
-            $endedContext = $this->tracking->buildDisplayContext($hospitalId, $hospital->hospital_name);
-
-            return $this->jsonContext($endedContext, [
-                'status' => 'ended',
-                'tracking_state' => $tracking['state'],
+        if ($position['source'] === PortalVehicleTrackService::POSITION_NONE) {
+            return $this->jsonContext($context, [
+                'status' => 'idle',
                 'ref_no' => $row->display_ref_no,
                 'hospital_name' => $hospital->hospital_name,
                 'hospital_lat' => $hosLat,
                 'hospital_lng' => $hosLng,
                 'has_destination' => $hosLat !== null && $hosLng !== null,
                 'has_driver_position' => false,
+                'position_source' => PortalVehicleTrackService::POSITION_NONE,
             ]);
         }
 
@@ -104,13 +101,12 @@ class PortalTrackingController extends Controller
         $destHospital = Hospital::find($destId) ?? $hospital;
         $destLat = GeoDistance::parseCoordinate($destHospital->latitude) ?? $hosLat;
         $destLng = GeoDistance::parseCoordinate($destHospital->longitude) ?? $hosLng;
-        $driverLat = $row->driver_last_lat !== null ? (float) $row->driver_last_lat : null;
-        $driverLng = $row->driver_last_lng !== null ? (float) $row->driver_last_lng : null;
+        $driverLat = $position['lat'];
+        $driverLng = $position['lng'];
 
         $estimate = $this->routeEstimate->estimate($driverLat, $driverLng, $destLat, $destLng);
-        $activeContext = $this->tracking->buildDisplayContext($hospitalId, $hospital->hospital_name);
 
-        return $this->jsonContext($activeContext, [
+        return $this->jsonContext($context, [
             'status' => 'active',
             'ref_no' => $row->display_ref_no,
             'hospital_name' => $destHospital->hospital_name,
@@ -118,10 +114,11 @@ class PortalTrackingController extends Controller
             'hospital_lng' => $destLng,
             'driver_lat' => $driverLat,
             'driver_lng' => $driverLng,
-            'has_driver_position' => $driverLat !== null && $driverLng !== null,
+            'has_driver_position' => true,
             'has_destination' => $destLat !== null && $destLng !== null,
-            'driver_updated_at' => $row->driver_location_at?->toIso8601String(),
-            'departure_started_at' => $row->departure_started_at?->toIso8601String(),
+            'driver_updated_at' => $position['updated_at'],
+            'position_source' => $position['source'],
+            'position_is_test' => $position['source'] === PortalVehicleTrackService::POSITION_TEST,
             'distance_km' => $estimate['distance_km'],
             'eta_minutes' => $estimate['eta_minutes'],
             'eta_label' => $estimate['eta_label'],

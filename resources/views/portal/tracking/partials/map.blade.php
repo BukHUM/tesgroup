@@ -144,7 +144,11 @@
             } else {
                 etaEl.style.display = 'none';
             }
-            gpsEl.textContent = 'อัปเดตตำแหน่งล่าสุด: ' + formatThaiTime(data.driver_updated_at);
+            if (data.position_is_test) {
+                gpsEl.textContent = 'ตำแหน่งตัวอย่างจากการตั้งค่าทดสอบบนเว็บ (ไม่ใช่ GPS จริงจากมือถือ)';
+            } else {
+                gpsEl.textContent = 'อัปเดตตำแหน่งล่าสุด: ' + formatThaiTime(data.driver_updated_at);
+            }
         } else {
             statusEl.textContent = 'รอพิกัดรถจากแอปพนักงาน';
             statusEl.classList.add('portal-track-status--muted');
