@@ -2,7 +2,9 @@
 
 namespace App\Services\Portal;
 
+use App\Models\Hospital;
 use App\Models\Transaction;
+use App\Support\PortalVehicleTrackMessages;
 use App\Support\TransactionListStatus;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,11 +32,142 @@ class PortalVehicleTrackService
     }
 
     /**
+     * งานที่ควรแสดงบนแผนที่ (ติดตามได้อยู่ — ลำดับออกเดินทางล่าสุด)
+     */
+    public function liveTransactionForHospital(int $hospitalId): ?Transaction
+    {
+        $incoming = $this->findActiveDepartureToHospital($hospitalId);
+        if ($incoming) {
+            return $incoming;
+        }
+
+        foreach ($this->candidatesForHospital($hospitalId) as $row) {
+            if ($row['tracking']['can_poll']) {
+                return $row['transaction'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * ข้อความสถานะสำหรับลูกค้า (หัวข้อ + รายละเอียด + บรรทัดแจ้ง LINE)
+     *
+     * @return array{
+     *   situation: string,
+     *   headline: string,
+     *   detail: string,
+     *   subline: string,
+     *   badge_class: string,
+     *   show_vehicle: bool,
+     *   ref_no: ?string,
+     *   tracking_label: string
+     * }
+     */
+    public function buildDisplayContext(int $hospitalId, string $customerHospitalName = ''): array
+    {
+        $live = $this->liveTransactionForHospital($hospitalId);
+        if ($live) {
+            $tracking = $this->resolve($live);
+            $context = PortalVehicleTrackMessages::live($tracking['label']);
+            $context['ref_no'] = $live->ref_no ? (string) $live->display_ref_no : null;
+            $context['tracking_label'] = $tracking['label'];
+
+            return $context;
+        }
+
+        $candidates = $this->candidatesForHospital($hospitalId);
+        $pendingRow = $candidates->first(fn (array $row) => $row['tracking']['state'] === self::STATE_PENDING);
+        $arrivedRow = $candidates->first(fn (array $row) => $row['tracking']['state'] === self::STATE_ARRIVED);
+
+        $elsewhere = $this->findActiveDepartureElsewhere($hospitalId);
+        if ($elsewhere) {
+            $otherName = $this->destinationHospitalName($elsewhere) ?? 'ลูกค้ารายอื่น';
+            $context = PortalVehicleTrackMessages::queued($otherName, $pendingRow !== null);
+            $context['ref_no'] = $pendingRow ? (string) $pendingRow['transaction']->display_ref_no : null;
+            $context['tracking_label'] = 'กำลังให้บริการลูกค้ารายอื่น';
+
+            return $context;
+        }
+
+        if ($arrivedRow) {
+            $context = PortalVehicleTrackMessages::arrived();
+            $context['ref_no'] = (string) $arrivedRow['transaction']->display_ref_no;
+            $context['tracking_label'] = $arrivedRow['tracking']['label'];
+
+            return $context;
+        }
+
+        if ($pendingRow) {
+            $tx = $pendingRow['transaction'];
+            $timeIn = $tx->time_in ? substr((string) $tx->time_in, 0, 5) : null;
+            $context = PortalVehicleTrackMessages::pending($timeIn);
+            $context['ref_no'] = (string) $tx->display_ref_no;
+            $context['tracking_label'] = $pendingRow['tracking']['label'];
+
+            return $context;
+        }
+
+        if ($candidates->isEmpty()) {
+            $context = PortalVehicleTrackMessages::noJob();
+            $context['ref_no'] = null;
+            $context['tracking_label'] = 'ไม่มีงานวันนี้';
+
+            return $context;
+        }
+
+        $fallback = $candidates->first();
+        $context = PortalVehicleTrackMessages::finished($fallback['tracking']['message']);
+        $context['ref_no'] = (string) $fallback['transaction']->display_ref_no;
+        $context['tracking_label'] = $fallback['tracking']['label'];
+
+        return $context;
+    }
+
+    /**
+     * @return array{transaction: ?Transaction, tracking: array<string, mixed>}
+     */
+    public function snapshotForHospital(int $hospitalId): array
+    {
+        $live = $this->liveTransactionForHospital($hospitalId);
+        if ($live) {
+            return [
+                'transaction' => $live,
+                'tracking' => $this->resolve($live),
+            ];
+        }
+
+        $candidates = $this->candidatesForHospital($hospitalId);
+
+        foreach ($candidates as $row) {
+            if ($row['tracking']['state'] === self::STATE_PENDING) {
+                return $row;
+            }
+        }
+
+        foreach ($candidates as $row) {
+            if (in_array($row['tracking']['state'], [self::STATE_ARRIVED, self::STATE_STALE, self::STATE_FINISHED], true)) {
+                return $row;
+            }
+        }
+
+        return [
+            'transaction' => null,
+            'tracking' => $this->state(
+                self::STATE_PENDING,
+                'ไม่มีรถที่ติดตามได้',
+                'เมื่อทีม TES เริ่มเดินทางมา จะแสดงตำแหน่งรถบนแผนที่นี้',
+                canOpenMap: false,
+            ),
+        ];
+    }
+
+    /**
      * รายการงานวันนี้และที่กำลังดำเนินการ — เรียงให้ติดตามได้อยู่บนสุด
      *
      * @return Collection<int, array{transaction: Transaction, tracking: array<string, mixed>}>
      */
-    public function listForHospital(int $hospitalId): Collection
+    public function candidatesForHospital(int $hospitalId): Collection
     {
         $today = now()->startOfDay()->toDateString();
 
@@ -78,6 +211,12 @@ class PortalVehicleTrackService
             'transaction' => $t,
             'tracking' => $this->resolve($t),
         ])->sortBy(fn (array $row) => $this->sortKey($row['tracking']))->values();
+    }
+
+    /** @deprecated ใช้ candidatesForHospital */
+    public function listForHospital(int $hospitalId): Collection
+    {
+        return $this->candidatesForHospital($hospitalId);
     }
 
     /**
@@ -164,6 +303,75 @@ class PortalVehicleTrackService
     public function canPollLive(object $transaction): bool
     {
         return $this->resolve($transaction)['can_poll'];
+    }
+
+    public function destinationHospitalId(object $transaction): int
+    {
+        $next = (int) ($transaction->next_hospital_id ?? 0);
+        if ($next > 0) {
+            return $next;
+        }
+
+        return (int) ($transaction->hospital_id ?? 0);
+    }
+
+    private function findActiveDepartureToHospital(int $hospitalId): ?Transaction
+    {
+        return $this->findActiveDepartures()
+            ->first(fn (Transaction $t) => $this->destinationHospitalId($t) === $hospitalId
+                && $this->resolve($t)['can_poll']);
+    }
+
+    private function findActiveDepartureElsewhere(int $hospitalId): ?Transaction
+    {
+        return $this->findActiveDepartures()
+            ->first(fn (Transaction $t) => $this->destinationHospitalId($t) !== $hospitalId
+                && $this->resolve($t)['can_poll']);
+    }
+
+    /**
+     * @return Collection<int, Transaction>
+     */
+    private function findActiveDepartures(): Collection
+    {
+        $today = now()->startOfDay()->toDateString();
+
+        return Transaction::query()
+            ->where('inactive', 0)
+            ->whereNotNull('departure_started_at')
+            ->whereNull('checked_in_at')
+            ->whereNull('completed_at')
+            ->whereDate('doc_date', '<=', $today)
+            ->orderByDesc('driver_location_at')
+            ->get([
+                'id',
+                'ref_no',
+                'hospital_id',
+                'next_hospital_id',
+                'doc_date',
+                'time_in',
+                'departure_started_at',
+                'checked_in_at',
+                'hospital_checked_out_at',
+                'completed_at',
+                'inactive',
+                'line_near_arrival_sent_at',
+                'driver_last_lat',
+                'driver_last_lng',
+                'driver_location_at',
+                'track_token',
+                'track_expires_at',
+            ]);
+    }
+
+    private function destinationHospitalName(Transaction $transaction): ?string
+    {
+        $id = $this->destinationHospitalId($transaction);
+        if ($id <= 0) {
+            return null;
+        }
+
+        return Hospital::query()->whereKey($id)->value('hospital_name');
     }
 
     private function hasActiveTrackToken(object $transaction): bool

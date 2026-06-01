@@ -33,33 +33,21 @@ class PortalTrackingController extends Controller
         $hospital = $this->portalQuery->hospital($hospitalId);
         abort_if(! $hospital, 404);
 
-        $items = $this->tracking->listForHospital($hospitalId);
+        $context = $this->tracking->buildDisplayContext($hospitalId, $hospital->hospital_name);
+        $live = $this->tracking->liveTransactionForHospital($hospitalId);
+        $transaction = null;
+        if ($live) {
+            $transaction = $this->portalQuery->findForPortal($hospitalId, (int) $live->id);
+            if (! $transaction && (int) $live->hospital_id === $hospitalId) {
+                $transaction = $live;
+            }
+        }
 
         return view('portal.tracking.index', [
             'hospital' => $hospital,
-            'items' => $items,
-            'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
-            'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
-        ]);
-    }
-
-    public function show(int $transaction): View
-    {
-        abort_unless($this->tracking->isEnabled(), 404);
-
-        $hospitalId = (int) PortalSession::hospitalId();
-        PortalSession::assertHospitalAllowed($hospitalId);
-
-        $row = $this->portalQuery->findForPortal($hospitalId, $transaction);
-        abort_if(! $row, 404);
-
-        $tracking = $this->tracking->resolve($row);
-
-        return view('portal.tracking.show', [
-            'hospital' => $this->portalQuery->hospital($hospitalId),
-            'transaction' => $row,
-            'tracking' => $tracking,
-            'driverName' => $this->personnel->driverName($row->driver),
+            'transaction' => $transaction,
+            'context' => $context,
+            'driverName' => $transaction ? $this->personnel->driverName($transaction->driver) : null,
             'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
             'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
             'pollSeconds' => (int) config('line.track.poll_seconds', 20),
@@ -68,55 +56,93 @@ class PortalTrackingController extends Controller
         ]);
     }
 
-    public function data(int $transaction): JsonResponse
+    public function data(): JsonResponse
     {
         abort_unless($this->tracking->isEnabled(), 404);
 
         $hospitalId = (int) PortalSession::hospitalId();
         PortalSession::assertHospitalAllowed($hospitalId);
 
-        $row = $this->portalQuery->findForPortal($hospitalId, $transaction);
-        if (! $row) {
-            return response()->json(['status' => 'not_found'], 404);
-        }
+        $hospital = $this->portalQuery->hospital($hospitalId);
+        abort_if(! $hospital, 404);
 
-        $tracking = $this->tracking->resolve($row);
-        if (! $tracking['can_poll']) {
-            return response()->json([
-                'status' => 'ended',
-                'message' => $tracking['message'],
-                'tracking_state' => $tracking['state'],
+        $hosLat = GeoDistance::parseCoordinate($hospital->latitude);
+        $hosLng = GeoDistance::parseCoordinate($hospital->longitude);
+        $context = $this->tracking->buildDisplayContext($hospitalId, $hospital->hospital_name);
+
+        $live = $this->tracking->liveTransactionForHospital($hospitalId);
+        if (! $live) {
+            return $this->jsonContext($context, [
+                'status' => 'idle',
+                'hospital_name' => $hospital->hospital_name,
+                'hospital_lat' => $hosLat,
+                'hospital_lng' => $hosLng,
+                'has_destination' => $hosLat !== null && $hosLng !== null,
+                'has_driver_position' => false,
             ]);
         }
 
-        $hospitalIdDest = $row->next_hospital_id ?? $row->hospital_id;
-        $hospital = Hospital::find($hospitalIdDest);
+        $row = $this->portalQuery->findForPortal($hospitalId, (int) $live->id) ?? $live;
+        $tracking = $this->tracking->resolve($row);
 
-        $hosLat = $hospital ? GeoDistance::parseCoordinate($hospital->latitude) : null;
-        $hosLng = $hospital ? GeoDistance::parseCoordinate($hospital->longitude) : null;
+        if (! $tracking['can_poll']) {
+            $endedContext = $this->tracking->buildDisplayContext($hospitalId, $hospital->hospital_name);
+
+            return $this->jsonContext($endedContext, [
+                'status' => 'ended',
+                'tracking_state' => $tracking['state'],
+                'ref_no' => $row->display_ref_no,
+                'hospital_name' => $hospital->hospital_name,
+                'hospital_lat' => $hosLat,
+                'hospital_lng' => $hosLng,
+                'has_destination' => $hosLat !== null && $hosLng !== null,
+                'has_driver_position' => false,
+            ]);
+        }
+
+        $destId = $this->tracking->destinationHospitalId($row);
+        $destHospital = Hospital::find($destId) ?? $hospital;
+        $destLat = GeoDistance::parseCoordinate($destHospital->latitude) ?? $hosLat;
+        $destLng = GeoDistance::parseCoordinate($destHospital->longitude) ?? $hosLng;
         $driverLat = $row->driver_last_lat !== null ? (float) $row->driver_last_lat : null;
         $driverLng = $row->driver_last_lng !== null ? (float) $row->driver_last_lng : null;
 
-        $estimate = $this->routeEstimate->estimate($driverLat, $driverLng, $hosLat, $hosLng);
+        $estimate = $this->routeEstimate->estimate($driverLat, $driverLng, $destLat, $destLng);
+        $activeContext = $this->tracking->buildDisplayContext($hospitalId, $hospital->hospital_name);
 
-        return response()->json([
+        return $this->jsonContext($activeContext, [
             'status' => 'active',
             'ref_no' => $row->display_ref_no,
-            'hospital_name' => $hospital?->hospital_name,
-            'hospital_lat' => $hosLat,
-            'hospital_lng' => $hosLng,
+            'hospital_name' => $destHospital->hospital_name,
+            'hospital_lat' => $destLat,
+            'hospital_lng' => $destLng,
             'driver_lat' => $driverLat,
             'driver_lng' => $driverLng,
             'has_driver_position' => $driverLat !== null && $driverLng !== null,
-            'has_destination' => $hosLat !== null && $hosLng !== null,
+            'has_destination' => $destLat !== null && $destLng !== null,
             'driver_updated_at' => $row->driver_location_at?->toIso8601String(),
             'departure_started_at' => $row->departure_started_at?->toIso8601String(),
             'distance_km' => $estimate['distance_km'],
             'eta_minutes' => $estimate['eta_minutes'],
             'eta_label' => $estimate['eta_label'],
             'route' => $estimate['route'],
-            'tracking_label' => $tracking['label'],
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     * @param  array<string, mixed>  $payload
+     */
+    private function jsonContext(array $context, array $payload): JsonResponse
+    {
+        return response()->json(array_merge($payload, [
+            'headline' => $context['headline'],
+            'detail' => $context['detail'],
+            'subline' => $context['subline'],
+            'situation' => $context['situation'],
+            'tracking_label' => $context['tracking_label'],
+            'context_ref_no' => $context['ref_no'],
+        ]));
     }
 
     private function tileLayerUrl(): string
