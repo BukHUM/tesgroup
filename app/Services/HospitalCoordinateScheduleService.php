@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\HospitalCollectionSchedule;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -179,11 +180,8 @@ class HospitalCoordinateScheduleService
             if (! is_string($time) && ! is_numeric($time)) {
                 continue;
             }
-            $time = trim((string) $time);
-            if ($time === '') {
-                continue;
-            }
-            if (preg_match('/^(\d{1,2}):(\d{2})$/', $time, $m) !== 1) {
+            $formatted = HospitalCollectionSchedule::normalizeTime(trim((string) $time));
+            if ($formatted === '' || preg_match('/^(\d{1,2}):(\d{2})$/', $formatted, $m) !== 1) {
                 continue;
             }
             $hour = (int) $m[1];

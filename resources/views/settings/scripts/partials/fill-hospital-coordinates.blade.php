@@ -166,11 +166,17 @@
     </section>
 
     @php
+        use App\Support\HospitalCollectionSchedule;
+
         $sched = $coordinateSchedule ?? [];
         $schedTimes = $sched['times'] ?? ['03:00', '11:00', '19:00'];
         if ($schedTimes === []) {
             $schedTimes = ['09:00'];
         }
+        $schedTimes = array_map(
+            fn (string $t) => HospitalCollectionSchedule::normalizeTime($t),
+            array_values($schedTimes)
+        );
     @endphp
 
     <section class="rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-5 space-y-5" id="coordScheduleSection">
@@ -200,15 +206,23 @@
                 <div id="scheduleTimesList" class="flex flex-wrap gap-2">
                     @foreach($schedTimes as $time)
                     <div class="schedule-time-row inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1">
-                        <input type="time" value="{{ $time }}"
-                               class="schedule-time-input border-0 text-sm p-1 focus:ring-0 bg-transparent">
+                        <input type="text"
+                               value="{{ $time }}"
+                               maxlength="5"
+                               inputmode="numeric"
+                               autocomplete="off"
+                               placeholder="09:00"
+                               class="schedule-time-input w-[4.5rem] border-0 bg-transparent p-1 font-mono text-sm focus:ring-0">
                         <button type="button" class="schedule-time-remove text-gray-400 hover:text-red-600 px-1" title="ลบ">
                             <i class="fas fa-times"></i>
                         </button>
                     </div>
                     @endforeach
                 </div>
-                <p class="text-xs text-gray-500 mt-2">เขตเวลา: {{ config('app.timezone') }} — ต้องมี cron เรียก <code class="text-xs">php artisan schedule:run</code> ทุกนาที</p>
+                <p class="text-xs text-gray-500 mt-2">
+                    รูปแบบ 24 ชม. เช่น <span class="font-mono">09:00</span> — สอดคล้องกับเวลาเปิด/ปิดโรงพยาบาลและรายการเก็บขน
+                </p>
+                <p class="text-xs text-gray-500 mt-1">เขตเวลา: {{ config('app.timezone') }} — ต้องมี cron เรียก <code class="text-xs">php artisan schedule:run</code> ทุกนาที</p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -584,10 +598,72 @@
     const scheduleFields = document.getElementById('scheduleFields');
     const scheduleTimesList = document.getElementById('scheduleTimesList');
 
+    function normalizeScheduleTimeInput(val) {
+        if (typeof window.tesNormalizeTimeInput === 'function') {
+            return window.tesNormalizeTimeInput(val);
+        }
+        const s = (val || '').trim();
+        if (s === '') return '';
+        let m = s.match(/^(\d{1,2})\s*:\s*(\d{2})$/);
+        if (m) {
+            const h = parseInt(m[1], 10);
+            const min = parseInt(m[2], 10);
+            if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+                return String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
+            }
+            return null;
+        }
+        m = s.match(/^(\d{2})(\d{2})$/);
+        if (m) {
+            const h = parseInt(m[1], 10);
+            const min = parseInt(m[2], 10);
+            if (h >= 0 && h <= 23 && min >= 0 && min <= 59) {
+                return String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
+            }
+            return null;
+        }
+        return null;
+    }
+
+    function bindScheduleTimeInput(input) {
+        if (!input || input.dataset.scheduleTimeBound) return;
+        input.dataset.scheduleTimeBound = '1';
+        input.addEventListener('blur', () => {
+            const raw = input.value.trim();
+            if (raw === '') {
+                input.classList.remove('border-red-500');
+                return;
+            }
+            const normalized = normalizeScheduleTimeInput(raw);
+            if (normalized === null) {
+                input.classList.add('border-red-500');
+            } else {
+                input.value = normalized;
+                input.classList.remove('border-red-500');
+            }
+        });
+    }
+
     function collectScheduleTimes() {
-        return Array.from(document.querySelectorAll('.schedule-time-input'))
-            .map((el) => el.value)
-            .filter((v) => v);
+        const times = [];
+        let hasInvalid = false;
+        document.querySelectorAll('.schedule-time-input').forEach((el) => {
+            const raw = el.value.trim();
+            if (raw === '') return;
+            const normalized = normalizeScheduleTimeInput(raw);
+            if (normalized === null) {
+                el.classList.add('border-red-500');
+                hasInvalid = true;
+            } else {
+                el.value = normalized;
+                el.classList.remove('border-red-500');
+                times.push(normalized);
+            }
+        });
+        if (hasInvalid) {
+            throw new Error('รูปแบบเวลาไม่ถูกต้อง — ใช้ 24 ชม. เช่น 09:00 หรือ 17:30');
+        }
+        return times;
     }
 
     function bindScheduleTimeRemove(btn) {
@@ -602,14 +678,27 @@
         if (!scheduleTimesList) return;
         const row = document.createElement('div');
         row.className = 'schedule-time-row inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1';
-        row.innerHTML = `
-            <input type="time" value="${value}" class="schedule-time-input border-0 text-sm p-1 focus:ring-0 bg-transparent">
-            <button type="button" class="schedule-time-remove text-gray-400 hover:text-red-600 px-1" title="ลบ"><i class="fas fa-times"></i></button>
-        `;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 5;
+        input.inputMode = 'numeric';
+        input.autocomplete = 'off';
+        input.placeholder = '09:00';
+        input.value = value;
+        input.className = 'schedule-time-input w-[4.5rem] border-0 bg-transparent p-1 font-mono text-sm focus:ring-0';
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'schedule-time-remove text-gray-400 hover:text-red-600 px-1';
+        removeBtn.title = 'ลบ';
+        removeBtn.innerHTML = '<i class="fas fa-times"></i>';
+        row.appendChild(input);
+        row.appendChild(removeBtn);
         scheduleTimesList.appendChild(row);
-        bindScheduleTimeRemove(row.querySelector('.schedule-time-remove'));
+        bindScheduleTimeInput(input);
+        bindScheduleTimeRemove(removeBtn);
     }
 
+    document.querySelectorAll('.schedule-time-input').forEach(bindScheduleTimeInput);
     document.querySelectorAll('.schedule-time-remove').forEach(bindScheduleTimeRemove);
     document.getElementById('btnAddScheduleTime')?.addEventListener('click', () => addScheduleTimeRow());
 
@@ -620,9 +709,10 @@
     });
 
     async function saveSchedule() {
+        const times = collectScheduleTimes();
         const payload = {
             enabled: scheduleEnabled?.checked ? 1 : 0,
-            times: collectScheduleTimes(),
+            times,
             provider: document.getElementById('provider')?.value || 'auto',
             limit_per_run: parseInt(document.getElementById('scheduleLimit')?.value || '30', 10),
             max_calls: parseInt(document.getElementById('scheduleMaxCalls')?.value || '30', 10),

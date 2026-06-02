@@ -50,6 +50,10 @@ class HospitalCoordinateScheduleServiceTest extends TestCase
         $times = $service->normalizeTimes(['19:00', '3:00', '19:00', 'invalid', '11:30']);
 
         $this->assertSame(['03:00', '11:30', '19:00'], $times);
+
+        $compact = $service->normalizeTimes(['0900', '17:30', '9:15']);
+
+        $this->assertSame(['09:00', '09:15', '17:30'], $compact);
     }
 
     public function test_should_run_now_only_at_configured_slot(): void

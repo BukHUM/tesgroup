@@ -118,22 +118,24 @@ class SettingsScriptController extends Controller
         $validated = $request->validate([
             'enabled' => 'required|boolean',
             'times' => 'nullable|array|max:24',
-            'times.*' => ['required', 'string', 'regex:/^([01]?\d|2[0-3]):[0-5]\d$/'],
+            'times.*' => 'required|string|max:8',
             'provider' => 'nullable|in:auto,google,osm',
             'limit_per_run' => 'nullable|integer|min:1|max:500',
             'max_calls' => 'nullable|integer|min:1|max:500',
             'sleep_ms' => 'nullable|integer|min:0|max:10000',
             'overwrite' => 'nullable|boolean',
             'include_inactive' => 'nullable|boolean',
-        ], [
-            'times.*.regex' => 'รูปแบบเวลาไม่ถูกต้อง (ใช้ HH:MM เช่น 09:30)',
         ]);
 
         $times = $scheduleService->normalizeTimes($validated['times'] ?? []);
         if ($request->boolean('enabled') && $times === []) {
+            $rawCount = count($validated['times'] ?? []);
+
             return response()->json([
                 'success' => false,
-                'message' => 'เปิดอัปเดตอัตโนมัติแล้ว ต้องระบุเวลาอย่างน้อย 1 รอบ',
+                'message' => $rawCount > 0
+                    ? 'รูปแบบเวลาไม่ถูกต้อง — ใช้ 24 ชม. เช่น 09:00 หรือ 17:30 (สอดคล้องกับเวลาโรงพยาบาลและรายการเก็บขน)'
+                    : 'เปิดอัปเดตอัตโนมัติแล้ว ต้องระบุเวลาอย่างน้อย 1 รอบ',
             ], 422);
         }
 
