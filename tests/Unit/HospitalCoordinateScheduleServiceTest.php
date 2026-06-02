@@ -1,0 +1,98 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\AppSettingService;
+use App\Services\HospitalCoordinateScheduleService;
+use Carbon\Carbon;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class HospitalCoordinateScheduleServiceTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Cache::flush();
+
+        Schema::dropIfExists('tb_app_settings');
+        Schema::create('tb_app_settings', function (Blueprint $table) {
+            $table->string('key')->primary();
+            $table->text('value')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    protected function tearDown(): void
+    {
+        Schema::dropIfExists('tb_app_settings');
+        parent::tearDown();
+    }
+
+    public function test_defaults_only_missing_coordinates(): void
+    {
+        $service = new HospitalCoordinateScheduleService(new AppSettingService);
+        $settings = $service->get();
+
+        $this->assertFalse($settings['enabled']);
+        $this->assertFalse($settings['overwrite']);
+        $this->assertFalse($settings['include_inactive']);
+        $this->assertSame(['03:00', '11:00', '19:00'], $settings['times']);
+    }
+
+    public function test_normalize_times_deduplicates_and_sorts(): void
+    {
+        $service = new HospitalCoordinateScheduleService(new AppSettingService);
+
+        $times = $service->normalizeTimes(['19:00', '3:00', '19:00', 'invalid', '11:30']);
+
+        $this->assertSame(['03:00', '11:30', '19:00'], $times);
+    }
+
+    public function test_should_run_now_only_at_configured_slot(): void
+    {
+        $appSettings = new AppSettingService;
+        $service = new HospitalCoordinateScheduleService($appSettings);
+
+        $service->save([
+            'enabled' => true,
+            'times' => ['09:15', '14:00'],
+            'overwrite' => false,
+        ]);
+
+        Carbon::setTestNow(Carbon::parse('2026-06-02 09:14:00', config('app.timezone')));
+        $this->assertFalse($service->shouldRunNow());
+
+        Carbon::setTestNow(Carbon::parse('2026-06-02 09:15:00', config('app.timezone')));
+        $this->assertTrue($service->shouldRunNow());
+
+        Carbon::setTestNow(Carbon::parse('2026-06-02 09:15:30', config('app.timezone')));
+        $this->assertFalse($service->shouldRunNow());
+
+        Carbon::setTestNow();
+    }
+
+    public function test_artisan_options_default_without_overwrite(): void
+    {
+        $service = new HospitalCoordinateScheduleService(new AppSettingService);
+        $service->save([
+            'enabled' => true,
+            'times' => ['08:00'],
+            'limit_per_run' => 25,
+            'max_calls' => 20,
+            'sleep_ms' => 400,
+            'overwrite' => false,
+            'include_inactive' => false,
+        ]);
+
+        $options = $service->artisanOptions();
+
+        $this->assertTrue($options['--execute']);
+        $this->assertSame(25, $options['--limit']);
+        $this->assertArrayNotHasKey('--overwrite', $options);
+        $this->assertArrayNotHasKey('--include-inactive', $options);
+    }
+}

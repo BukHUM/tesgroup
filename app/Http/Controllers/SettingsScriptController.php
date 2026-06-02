@@ -8,6 +8,7 @@ use App\Models\Hospital;
 use App\Services\GooglePlacesSearchService;
 use App\Services\HospitalCoordinateFillJobService;
 use App\Services\HospitalCoordinateFillService;
+use App\Services\HospitalCoordinateScheduleService;
 use App\Support\ConsoleScriptRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -44,6 +45,7 @@ class SettingsScriptController extends Controller
             $viewData['hospitalCoordinateStats'] = $this->hospitalCoordinateStats();
             $viewData['dryRunPreview'] = app(HospitalCoordinateFillJobService::class)
                 ->previewSummaryForUser((int) auth()->id());
+            $viewData['coordinateSchedule'] = app(HospitalCoordinateScheduleService::class)->get();
         }
 
         return view('settings.scripts.show', $viewData);
@@ -106,6 +108,52 @@ class SettingsScriptController extends Controller
         return response()->json([
             'success' => true,
             'stats' => $this->hospitalCoordinateStats(),
+        ]);
+    }
+
+    public function fillHospitalCoordinatesSchedule(
+        Request $request,
+        HospitalCoordinateScheduleService $scheduleService,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'enabled' => 'required|boolean',
+            'times' => 'nullable|array|max:24',
+            'times.*' => ['required', 'string', 'regex:/^([01]?\d|2[0-3]):[0-5]\d$/'],
+            'provider' => 'nullable|in:auto,google,osm',
+            'limit_per_run' => 'nullable|integer|min:1|max:500',
+            'max_calls' => 'nullable|integer|min:1|max:500',
+            'sleep_ms' => 'nullable|integer|min:0|max:10000',
+            'overwrite' => 'nullable|boolean',
+            'include_inactive' => 'nullable|boolean',
+        ], [
+            'times.*.regex' => 'รูปแบบเวลาไม่ถูกต้อง (ใช้ HH:MM เช่น 09:30)',
+        ]);
+
+        $times = $scheduleService->normalizeTimes($validated['times'] ?? []);
+        if ($request->boolean('enabled') && $times === []) {
+            return response()->json([
+                'success' => false,
+                'message' => 'เปิดอัปเดตอัตโนมัติแล้ว ต้องระบุเวลาอย่างน้อย 1 รอบ',
+            ], 422);
+        }
+
+        $saved = $scheduleService->save([
+            'enabled' => $request->boolean('enabled'),
+            'times' => $times,
+            'provider' => $validated['provider'] ?? 'auto',
+            'limit_per_run' => $validated['limit_per_run'] ?? 30,
+            'max_calls' => $validated['max_calls'] ?? 30,
+            'sleep_ms' => $validated['sleep_ms'] ?? 500,
+            'overwrite' => $request->boolean('overwrite'),
+            'include_inactive' => $request->boolean('include_inactive'),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $saved['enabled']
+                ? 'บันทึกตารางอัปเดตอัตโนมัติแล้ว ('.count($saved['times']).' รอบ/วัน)'
+                : 'ปิดอัปเดตอัตโนมัติแล้ว',
+            'schedule' => $saved,
         ]);
     }
 

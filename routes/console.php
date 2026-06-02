@@ -35,3 +35,7 @@ Schedule::command('cache:prune-database')
 Schedule::command('logs:auto-feedback-tickets')
     ->everyTenMinutes()
     ->withoutOverlapping();
+
+Schedule::command('hospitals:fill-coordinates-scheduled')
+    ->everyMinute()
+    ->withoutOverlapping(30);

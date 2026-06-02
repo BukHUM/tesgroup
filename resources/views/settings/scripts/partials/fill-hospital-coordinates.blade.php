@@ -165,6 +165,111 @@
         </div>
     </section>
 
+    @php
+        $sched = $coordinateSchedule ?? [];
+        $schedTimes = $sched['times'] ?? ['03:00', '11:00', '19:00'];
+        if ($schedTimes === []) {
+            $schedTimes = ['09:00'];
+        }
+    @endphp
+
+    <section class="rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-5 space-y-5" id="coordScheduleSection">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+                <h3 class="text-sm font-semibold text-gray-900">อัปเดตพิกัดอัตโนมัติ (Cron)</h3>
+                <p class="text-xs text-gray-600 mt-0.5 leading-relaxed">
+                    ระบบจะเติมพิกัดทีละชุดตามเวลาที่กำหนด เพื่อไม่โดน rate limit — ค่าเริ่มต้นเฉพาะโรงที่ยังไม่มีพิกัด
+                </p>
+            </div>
+            <label class="inline-flex items-center gap-2 shrink-0 cursor-pointer">
+                <input type="checkbox" id="scheduleEnabled" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                       @checked(!empty($sched['enabled']))>
+                <span class="text-sm font-medium text-gray-800">เปิดใช้งาน</span>
+            </label>
+        </div>
+
+        <div id="scheduleFields" class="space-y-5 @if(empty($sched['enabled'])) opacity-60 @endif">
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <label class="block text-sm font-medium text-gray-700">เวลารันต่อวัน (หลายรอบได้)</label>
+                    <button type="button" id="btnAddScheduleTime"
+                            class="text-xs font-medium text-primary-600 hover:text-primary-800">
+                        <i class="fas fa-plus mr-1"></i>เพิ่มรอบ
+                    </button>
+                </div>
+                <div id="scheduleTimesList" class="flex flex-wrap gap-2">
+                    @foreach($schedTimes as $time)
+                    <div class="schedule-time-row inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1">
+                        <input type="time" value="{{ $time }}"
+                               class="schedule-time-input border-0 text-sm p-1 focus:ring-0 bg-transparent">
+                        <button type="button" class="schedule-time-remove text-gray-400 hover:text-red-600 px-1" title="ลบ">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    @endforeach
+                </div>
+                <p class="text-xs text-gray-500 mt-2">เขตเวลา: {{ config('app.timezone') }} — ต้องมี cron เรียก <code class="text-xs">php artisan schedule:run</code> ทุกนาที</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label for="scheduleLimit" class="block text-sm font-medium text-gray-700 mb-1.5">จำนวน/รอบ</label>
+                    <input type="number" id="scheduleLimit" min="1" max="500"
+                           value="{{ (int) ($sched['limit_per_run'] ?? 30) }}"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+                </div>
+                <div>
+                    <label for="scheduleMaxCalls" class="block text-sm font-medium text-gray-700 mb-1.5">API สูงสุด/รอบ</label>
+                    <input type="number" id="scheduleMaxCalls" min="1" max="500"
+                           value="{{ (int) ($sched['max_calls'] ?? 30) }}"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+                </div>
+                <div>
+                    <label for="scheduleSleep" class="block text-sm font-medium text-gray-700 mb-1.5">หน่วง API (ms)</label>
+                    <input type="number" id="scheduleSleep" min="0" max="10000"
+                           value="{{ (int) ($sched['sleep_ms'] ?? 500) }}"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white">
+                </div>
+            </div>
+
+            <div class="rounded-lg border border-gray-200 divide-y divide-gray-100 bg-white">
+                <label class="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50/80">
+                    <input type="checkbox" id="scheduleOverwrite" class="mt-0.5 rounded border-gray-300 text-primary-600"
+                           @checked(!empty($sched['overwrite']))>
+                    <span>
+                        <span class="block text-sm font-medium text-gray-800">ทับพิกัดเดิม (อัตโนมัติ)</span>
+                        <span class="block text-xs text-gray-500 mt-0.5">ปิด = เฉพาะโรงที่ยังไม่มีพิกัด (แนะนำ)</span>
+                    </span>
+                </label>
+                <label class="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50/80">
+                    <input type="checkbox" id="scheduleIncludeInactive" class="mt-0.5 rounded border-gray-300 text-primary-600"
+                           @checked(!empty($sched['include_inactive']))>
+                    <span>
+                        <span class="block text-sm font-medium text-gray-800">รวมโรงที่ถูกระงับ</span>
+                        <span class="block text-xs text-gray-500 mt-0.5">inactive = 1</span>
+                    </span>
+                </label>
+            </div>
+
+            @if(!empty($sched['last_run_at']))
+            <p class="text-xs text-gray-600">
+                <i class="fas fa-clock mr-1 text-gray-400"></i>
+                รันล่าสุด: {{ \Carbon\Carbon::parse($sched['last_run_at'])->timezone(config('app.timezone'))->format('d/m/Y H:i') }}
+                @if(!empty($sched['last_run_message']))
+                    — {{ $sched['last_run_message'] }}
+                @endif
+            </p>
+            @endif
+
+            <div class="flex justify-end">
+                <button type="button" id="btnSaveSchedule"
+                        class="inline-flex items-center px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 shadow-sm">
+                    <i class="fas fa-calendar-check mr-2"></i>บันทึกตารางอัตโนมัติ
+                </button>
+            </div>
+        </div>
+    </section>
+
     <div id="dryRunCacheBanner" class="@if(empty($dryRunPreview['available'])) hidden @endif rounded-lg border border-emerald-200/80 bg-emerald-50/80 px-4 py-3 text-sm text-emerald-900">
         <div class="flex gap-3">
             <i class="fas fa-check-double mt-0.5 shrink-0 text-emerald-600"></i>
@@ -217,6 +322,7 @@
     const initUrl = @json(route('settings.scripts.fill-hospital-coordinates.init'));
     const stepUrl = @json(route('settings.scripts.fill-hospital-coordinates.step'));
     const statsUrl = @json(route('settings.scripts.fill-hospital-coordinates.stats'));
+    const scheduleUrl = @json(route('settings.scripts.fill-hospital-coordinates.schedule'));
     const dryRunCacheBanner = document.getElementById('dryRunCacheBanner');
     const dryRunCacheBannerText = document.getElementById('dryRunCacheBannerText');
     const dryRunSessionKey = 'hospital_coord_dry_run_ready';
@@ -473,6 +579,87 @@
             },
         });
     }
+
+    const scheduleEnabled = document.getElementById('scheduleEnabled');
+    const scheduleFields = document.getElementById('scheduleFields');
+    const scheduleTimesList = document.getElementById('scheduleTimesList');
+
+    function collectScheduleTimes() {
+        return Array.from(document.querySelectorAll('.schedule-time-input'))
+            .map((el) => el.value)
+            .filter((v) => v);
+    }
+
+    function bindScheduleTimeRemove(btn) {
+        btn.addEventListener('click', () => {
+            const rows = scheduleTimesList?.querySelectorAll('.schedule-time-row') ?? [];
+            if (rows.length <= 1) return;
+            btn.closest('.schedule-time-row')?.remove();
+        });
+    }
+
+    function addScheduleTimeRow(value = '09:00') {
+        if (!scheduleTimesList) return;
+        const row = document.createElement('div');
+        row.className = 'schedule-time-row inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1';
+        row.innerHTML = `
+            <input type="time" value="${value}" class="schedule-time-input border-0 text-sm p-1 focus:ring-0 bg-transparent">
+            <button type="button" class="schedule-time-remove text-gray-400 hover:text-red-600 px-1" title="ลบ"><i class="fas fa-times"></i></button>
+        `;
+        scheduleTimesList.appendChild(row);
+        bindScheduleTimeRemove(row.querySelector('.schedule-time-remove'));
+    }
+
+    document.querySelectorAll('.schedule-time-remove').forEach(bindScheduleTimeRemove);
+    document.getElementById('btnAddScheduleTime')?.addEventListener('click', () => addScheduleTimeRow());
+
+    scheduleEnabled?.addEventListener('change', () => {
+        if (scheduleFields) {
+            scheduleFields.classList.toggle('opacity-60', !scheduleEnabled.checked);
+        }
+    });
+
+    async function saveSchedule() {
+        const payload = {
+            enabled: scheduleEnabled?.checked ? 1 : 0,
+            times: collectScheduleTimes(),
+            provider: document.getElementById('provider')?.value || 'auto',
+            limit_per_run: parseInt(document.getElementById('scheduleLimit')?.value || '30', 10),
+            max_calls: parseInt(document.getElementById('scheduleMaxCalls')?.value || '30', 10),
+            sleep_ms: parseInt(document.getElementById('scheduleSleep')?.value || '500', 10),
+            overwrite: document.getElementById('scheduleOverwrite')?.checked ? 1 : 0,
+            include_inactive: document.getElementById('scheduleIncludeInactive')?.checked ? 1 : 0,
+        };
+
+        const res = await fetch(scheduleUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+            throw new Error(data.message || 'บันทึกตารางไม่สำเร็จ');
+        }
+        return data;
+    }
+
+    document.getElementById('btnSaveSchedule')?.addEventListener('click', async () => {
+        const btn = document.getElementById('btnSaveSchedule');
+        btn.disabled = true;
+        try {
+            const data = await saveSchedule();
+            await Swal.fire({ icon: 'success', title: data.message || 'บันทึกแล้ว', timer: 2500, showConfirmButton: false });
+        } catch (e) {
+            await Swal.fire({ icon: 'error', title: 'ไม่สำเร็จ', text: e.message || 'เกิดข้อผิดพลาด' });
+        } finally {
+            btn.disabled = false;
+        }
+    });
 
     document.getElementById('btnDryRun')?.addEventListener('click', () => runScript(false));
     document.getElementById('btnExecute')?.addEventListener('click', () => runScript(true));
