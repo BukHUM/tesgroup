@@ -182,6 +182,15 @@ class Hospital extends Model
         });
     }
 
+    /** ยังไม่มี latitude/longitude ครบ */
+    public function scopeWithoutCoordinates(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->whereNull('latitude')->orWhere('latitude', '=', '')
+                ->orWhereNull('longitude')->orWhere('longitude', '=', '');
+        });
+    }
+
     public function hasCollectionScheduleContent(): bool
     {
         return HospitalCollectionSchedule::hasContent(

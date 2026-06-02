@@ -4,6 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Department;
+use App\Models\Hospital;
+use App\Services\GooglePlacesSearchService;
+use App\Services\HospitalCoordinateFillJobService;
+use App\Services\HospitalCoordinateFillService;
 use App\Support\ConsoleScriptRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,7 +40,104 @@ class SettingsScriptController extends Controller
                 ->get(['dep_id', 'dep_name']);
         }
 
+        if (($script['options_view'] ?? '') === 'fill-hospital-coordinates') {
+            $viewData['hospitalCoordinateStats'] = $this->hospitalCoordinateStats();
+            $viewData['dryRunPreview'] = app(HospitalCoordinateFillJobService::class)
+                ->previewSummaryForUser((int) auth()->id());
+        }
+
         return view('settings.scripts.show', $viewData);
+    }
+
+    public function fillHospitalCoordinatesInit(
+        Request $request,
+        HospitalCoordinateFillJobService $jobService,
+        GooglePlacesSearchService $placesSearch,
+    ): JsonResponse {
+        $request->validate([
+            'provider' => 'nullable|in:auto,google,osm',
+            'limit' => 'nullable|integer|min:1|max:50000',
+            'preview' => 'nullable|integer|min:1|max:200',
+            'max_calls' => 'nullable|integer|min:1|max:5000',
+            'sleep' => 'nullable|integer|min:0|max:10000',
+            'overwrite' => 'nullable|boolean',
+            'include_inactive' => 'nullable|boolean',
+            'execute' => 'nullable|boolean',
+            'force_refresh' => 'nullable|boolean',
+            'use_dry_run_cache' => 'nullable|boolean',
+        ]);
+
+        $result = $jobService->startJob([
+            'execute' => $request->boolean('execute'),
+            'force_refresh' => $request->boolean('force_refresh'),
+            'use_dry_run_cache' => $request->boolean('use_dry_run_cache'),
+            'provider' => $request->input('provider', 'auto'),
+            'limit' => $request->filled('limit') ? $request->integer('limit') : null,
+            'preview' => $request->integer('preview', 30),
+            'max_calls' => $request->integer('max_calls', 200),
+            'sleep' => $request->integer('sleep', 250),
+            'overwrite' => $request->boolean('overwrite'),
+            'include_inactive' => $request->boolean('include_inactive'),
+        ], (int) auth()->id(), $placesSearch);
+
+        return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
+    }
+
+    public function fillHospitalCoordinatesStep(
+        Request $request,
+        HospitalCoordinateFillJobService $jobService,
+        HospitalCoordinateFillService $fillService,
+    ): JsonResponse {
+        $request->validate([
+            'job_id' => 'required|string|uuid',
+        ]);
+
+        $result = $jobService->runStep(
+            (string) $request->input('job_id'),
+            (int) auth()->id(),
+            $fillService,
+        );
+
+        return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
+    }
+
+    public function fillHospitalCoordinatesStats(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'stats' => $this->hospitalCoordinateStats(),
+        ]);
+    }
+
+    /**
+     * @return array{
+     *     missing_active: int,
+     *     missing_all: int,
+     *     with_coordinates_active: int,
+     *     total_active: int,
+     *     filled_pct: int,
+     * }
+     */
+    private function hospitalCoordinateStats(): array
+    {
+        $missingActive = (int) Hospital::query()->where('inactive', 0)->withoutCoordinates()->count();
+        $withActive = (int) Hospital::query()
+            ->where('inactive', 0)
+            ->whereNotNull('latitude')
+            ->where('latitude', '!=', '')
+            ->whereNotNull('longitude')
+            ->where('longitude', '!=', '')
+            ->count();
+        $missingAll = (int) Hospital::query()->withoutCoordinates()->count();
+        $totalActive = max(1, $missingActive + $withActive);
+
+        return [
+            'missing_active' => $missingActive,
+            'missing_all' => $missingAll,
+            'with_coordinates_active' => $withActive,
+            'total_active' => $totalActive,
+            'filled_pct' => (int) round(($withActive / $totalActive) * 100),
+        ];
     }
 
     public function run(Request $request, string $slug): JsonResponse
@@ -80,7 +181,13 @@ class SettingsScriptController extends Controller
             'exit_code' => $exitCode,
             'output' => $log !== '' ? $log : ($exitCode === 0 ? 'เสร็จสิ้น' : 'คำสั่งจบด้วยรหัสข้อผิดพลาด'),
             'message' => $exitCode === 0
-                ? ($executed ? 'รันสคริปต์และลบข้อมูลเรียบร้อย' : 'Dry run เสร็จสิ้น — ยังไม่มีการลบข้อมูล')
+                ? ($executed
+                    ? match ($slug) {
+                        'assign-hospital-regions' => 'บันทึกภูมิภาคเรียบร้อย',
+                        'fill-hospital-coordinates' => 'บันทึกพิกัดเรียบร้อย',
+                        default => 'รันสคริปต์เรียบร้อย',
+                    }
+                    : 'Dry run เสร็จสิ้น — ยังไม่มีการแก้ไขข้อมูล')
                 : 'สคริปต์จบด้วยข้อผิดพลาด (exit '.$exitCode.')',
         ], $exitCode === 0 ? 200 : 422);
     }
@@ -136,6 +243,82 @@ class SettingsScriptController extends Controller
             }
             if ($request->filled('limit')) {
                 $options['--limit'] = (string) $request->integer('limit');
+            }
+            if ($request->boolean('include_inactive')) {
+                $options['--include-inactive'] = true;
+            }
+
+            return $options;
+        }
+
+        if ($view === 'assign-hospital-regions') {
+            $request->validate([
+                'source' => 'nullable|in:both,text,coords',
+                'limit' => 'nullable|integer|min:1|max:50000',
+                'preview' => 'nullable|integer|min:1|max:200',
+                'max_geocode' => 'nullable|integer|min:0|max:5000',
+                'no_geocode' => 'nullable|boolean',
+                'no_only_missing' => 'nullable|boolean',
+                'overwrite_region' => 'nullable|boolean',
+                'include_inactive' => 'nullable|boolean',
+                'execute' => 'nullable|boolean',
+            ]);
+
+            $options = [
+                '--source' => $request->input('source', 'both'),
+                '--preview' => (string) $request->integer('preview', 30),
+                '--max-geocode' => (string) $request->integer('max_geocode', 500),
+            ];
+
+            if ($request->boolean('execute')) {
+                $options['--execute'] = true;
+            }
+            if ($request->filled('limit')) {
+                $options['--limit'] = (string) $request->integer('limit');
+            }
+            if ($request->boolean('no_geocode')) {
+                $options['--no-geocode'] = true;
+            }
+            if ($request->boolean('no_only_missing')) {
+                $options['--no-only-missing'] = true;
+            }
+            if ($request->boolean('overwrite_region')) {
+                $options['--overwrite-region'] = true;
+            }
+            if ($request->boolean('include_inactive')) {
+                $options['--include-inactive'] = true;
+            }
+
+            return $options;
+        }
+
+        if ($view === 'fill-hospital-coordinates') {
+            $request->validate([
+                'provider' => 'nullable|in:auto,google,osm',
+                'limit' => 'nullable|integer|min:1|max:50000',
+                'preview' => 'nullable|integer|min:1|max:200',
+                'max_calls' => 'nullable|integer|min:1|max:5000',
+                'sleep' => 'nullable|integer|min:0|max:10000',
+                'overwrite' => 'nullable|boolean',
+                'include_inactive' => 'nullable|boolean',
+                'execute' => 'nullable|boolean',
+            ]);
+
+            $options = [
+                '--provider' => $request->input('provider', 'auto'),
+                '--preview' => (string) $request->integer('preview', 30),
+                '--max-calls' => (string) $request->integer('max_calls', 200),
+                '--sleep' => (string) $request->integer('sleep', 250),
+            ];
+
+            if ($request->boolean('execute')) {
+                $options['--execute'] = true;
+            }
+            if ($request->filled('limit')) {
+                $options['--limit'] = (string) $request->integer('limit');
+            }
+            if ($request->boolean('overwrite')) {
+                $options['--overwrite'] = true;
             }
             if ($request->boolean('include_inactive')) {
                 $options['--include-inactive'] = true;

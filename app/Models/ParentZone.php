@@ -53,6 +53,11 @@ class ParentZone extends Model
         return $this->hasMany(Hospital::class, 'parent_zone_id');
     }
 
+    public function factories(): HasMany
+    {
+        return $this->hasMany(Factory::class, 'parent_zone_id');
+    }
+
     /** รถที่ผูกกับสายงานนี้ */
     public function cars(): BelongsToMany
     {
@@ -160,5 +165,24 @@ class ParentZone extends Model
         $direct = $this->relationLoaded('hospitals') ? $this->hospitals : collect();
 
         return $direct->concat($fromRoutes)->unique('id')->sortBy('hospital_name')->values();
+    }
+
+    /**
+     * โรงกำจัดมูลฝอยทั้งหมดภายใต้ภูมิภาค: ผูกที่ภูมิภาคโดยตรง + ผูกที่สายย่อย
+     * (ต้อง eager load childZones.factories และ factories)
+     */
+    public function allFactoriesInRegionTree()
+    {
+        if (! $this->isRegion()) {
+            return collect();
+        }
+
+        $fromRoutes = $this->relationLoaded('childZones')
+            ? $this->childZones->flatMap(fn (self $z) => $z->relationLoaded('factories') ? $z->factories : collect())
+            : collect();
+
+        $direct = $this->relationLoaded('factories') ? $this->factories : collect();
+
+        return $direct->concat($fromRoutes)->unique('id')->sortBy('shot_name')->values();
     }
 }

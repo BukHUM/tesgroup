@@ -316,6 +316,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/settings/scripts', [SettingsScriptController::class, 'index'])->name('settings.scripts.index');
         Route::get('/settings/scripts/{slug}', [SettingsScriptController::class, 'show'])->name('settings.scripts.show');
         Route::post('/settings/scripts/{slug}/run', [SettingsScriptController::class, 'run'])->name('settings.scripts.run');
+        Route::post('/settings/scripts/fill-hospital-coordinates/init', [SettingsScriptController::class, 'fillHospitalCoordinatesInit'])->name('settings.scripts.fill-hospital-coordinates.init');
+        Route::post('/settings/scripts/fill-hospital-coordinates/step', [SettingsScriptController::class, 'fillHospitalCoordinatesStep'])->name('settings.scripts.fill-hospital-coordinates.step');
+        Route::get('/settings/scripts/fill-hospital-coordinates/stats', [SettingsScriptController::class, 'fillHospitalCoordinatesStats'])->name('settings.scripts.fill-hospital-coordinates.stats');
     });
 
     Route::middleware(['system.health.access'])->group(function () {

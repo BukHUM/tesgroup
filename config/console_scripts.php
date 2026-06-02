@@ -38,6 +38,24 @@ return [
             'options_view' => 'clear-hospital-routes',
             'cli_hint' => 'php scripts/clear-hospital-routes.php',
         ],
+        'assign-hospital-regions' => [
+            'group' => 'maintenance',
+            'title' => 'ระบุภูมิภาคโรงพยาบาลอัตโนมัติ',
+            'description' => 'อ่านจังหวัดจากชื่อ/หมายเหตุหรือพิกัด แล้วตั้ง parent_zone_id เป็นภูมิภาค (7 ภาค) — รัน Dry run ก่อนบันทึก',
+            'command' => 'hospitals:assign-regions',
+            'danger_level' => 'medium',
+            'options_view' => 'assign-hospital-regions',
+            'cli_hint' => 'php scripts/assign-hospital-regions.php --no-geocode',
+        ],
+        'fill-hospital-coordinates' => [
+            'group' => 'maintenance',
+            'title' => 'เติมพิกัดโรงพยาบาลอัตโนมัติ',
+            'description' => 'ค้นหาจาก Google Places (หรือ OSM) จากชื่อ/หมายเหตุ แล้วบันทึก latitude/longitude — แนะนำรันก่อนระบุภูมิภาค',
+            'command' => 'hospitals:fill-coordinates',
+            'danger_level' => 'medium',
+            'options_view' => 'fill-hospital-coordinates',
+            'cli_hint' => 'php scripts/fill-hospital-coordinates.php --limit=100',
+        ],
     ],
 
 ];

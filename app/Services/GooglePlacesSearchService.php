@@ -25,7 +25,10 @@ class GooglePlacesSearchService
      *     provider: 'google'|'osm'|'none'
      * }
      */
-    public function search(string $query, int $limit = 8): array
+    /**
+     * @param  'auto'|'google'|'osm'  $providerMode
+     */
+    public function search(string $query, int $limit = 8, string $providerMode = 'auto'): array
     {
         $query = trim($query);
         if (mb_strlen($query) < 2) {
@@ -33,12 +36,24 @@ class GooglePlacesSearchService
         }
 
         $limit = min(max($limit, 1), 20);
+        $providerMode = strtolower($providerMode);
+
+        if ($providerMode === 'osm') {
+            return [
+                'results' => $this->searchNominatim($query, $limit),
+                'provider' => 'osm',
+            ];
+        }
 
         if ($this->isConfigured()) {
             $results = $this->searchGoogle($query, $limit);
             if ($results !== []) {
                 return ['results' => $results, 'provider' => 'google'];
             }
+        }
+
+        if ($providerMode === 'google') {
+            return ['results' => [], 'provider' => 'none'];
         }
 
         return [

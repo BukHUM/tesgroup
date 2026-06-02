@@ -71,6 +71,10 @@
                             <dt class="text-sm font-medium text-gray-500">โรงพยาบาลที่อ้างอิงโดยตรง</dt>
                             <dd class="mt-1 text-sm text-gray-900">{{ $parentZone->hospitals->count() }} แห่ง</dd>
                         </div>
+                        <div>
+                            <dt class="text-sm font-medium text-gray-500">โรงกำจัดมูลฝอยที่อ้างอิงโดยตรง</dt>
+                            <dd class="mt-1 text-sm text-gray-900">{{ $parentZone->factories->count() }} โรง</dd>
+                        </div>
                         @if($parentZone->isRoute())
                         <div>
                             <dt class="text-sm font-medium text-gray-500">รถที่ผูกกับสายนี้</dt>
@@ -85,7 +89,7 @@
             <div class="bg-white rounded-lg shadow-sm border border-gray-200">
                 <div class="p-6 border-b border-gray-200">
                     <h3 class="text-lg font-semibold text-gray-900">สายงานภายใต้ภูมิภาคนี้</h3>
-                    <p class="text-sm text-gray-600 mt-1">จำนวน รพ. / รถ ต่อสาย (ตาม mapping ปัจจุบัน)</p>
+                    <p class="text-sm text-gray-600 mt-1">จำนวน รพ. / โรงกำจัด / รถ ต่อสาย (ตาม mapping ปัจจุบัน)</p>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
@@ -94,6 +98,7 @@
                                 <th class="px-6 py-3">รหัสสาย</th>
                                 <th class="px-6 py-3">รายละเอียดสายงาน</th>
                                 <th class="px-6 py-3 text-right">โรงพยาบาล</th>
+                                <th class="px-6 py-3 text-right">โรงกำจัดมูลฝอย</th>
                                 <th class="px-6 py-3 text-right">รถ</th>
                                 <th class="px-6 py-3"></th>
                             </tr>
@@ -104,6 +109,7 @@
                                 <td class="px-6 py-3 text-gray-600">{{ $c->parent_zone_code ?: '—' }}</td>
                                 <td class="px-6 py-3 text-gray-900">{{ $c->parent_zone_name }}</td>
                                 <td class="px-6 py-3 text-right font-medium">{{ $c->hospitals_count ?? 0 }}</td>
+                                <td class="px-6 py-3 text-right font-medium">{{ $c->factories_count ?? 0 }}</td>
                                 <td class="px-6 py-3 text-right font-medium">{{ $c->cars_count ?? 0 }}</td>
                                 <td class="px-6 py-3 text-right">
                                     <a href="{{ route('parent-zones.show', $c) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
@@ -115,6 +121,132 @@
                 </div>
             </div>
             @endif
+
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div class="p-6 border-b border-gray-200 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900">รายการโรงพยาบาล</h3>
+                        <p class="text-sm text-gray-600 mt-1">
+                            {{ $parentZone->isRegion() ? 'ทั้งหมดในภูมิภาค (รวมสายงาน)' : 'ในสายงานนี้' }}
+                            — {{ $hospitalsList->count() }} แห่ง
+                        </p>
+                    </div>
+                    @if($parentZone->isRegion())
+                    <a href="{{ route('hospitals.index', ['zone' => $parentZone->id]) }}" class="text-sm text-primary-600 hover:text-primary-900 whitespace-nowrap">
+                        ดูในระบบโรงพยาบาล <i class="fas fa-external-link-alt ml-1 text-xs"></i>
+                    </a>
+                    @endif
+                </div>
+                @if($hospitalsList->isNotEmpty())
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase">
+                            <tr>
+                                <th class="px-6 py-3">ชื่อโรงพยาบาล</th>
+                                <th class="px-6 py-3">รหัส</th>
+                                @if($parentZone->isRegion())
+                                <th class="px-6 py-3">อ้างอิง</th>
+                                @endif
+                                <th class="px-6 py-3">สถานะ</th>
+                                <th class="px-6 py-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            @foreach($hospitalsList as $hospital)
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-6 py-3 text-gray-900 font-medium">{{ $hospital->hospital_name }}</td>
+                                <td class="px-6 py-3 text-gray-600">{{ $hospital->hospital_code ?: '—' }}</td>
+                                @if($parentZone->isRegion())
+                                <td class="px-6 py-3 text-gray-600">
+                                    @php
+                                        $zoneRef = $hospital->parentZone;
+                                        $refLabel = (!$zoneRef || $zoneRef->parent_id === null)
+                                            ? 'ภูมิภาคโดยตรง'
+                                            : trim(($zoneRef->parent_zone_code ? $zoneRef->parent_zone_code.' — ' : '').$zoneRef->parent_zone_name);
+                                    @endphp
+                                    {{ $refLabel }}
+                                </td>
+                                @endif
+                                <td class="px-6 py-3">
+                                    <span class="px-2 py-0.5 text-xs font-semibold rounded-full {{ $hospital->inactive == 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
+                                        {{ $hospital->inactive == 0 ? 'ใช้งาน' : 'หยุดใช้งาน' }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-3 text-right">
+                                    <a href="{{ route('hospitals.show', $hospital) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @else
+                <p class="px-6 py-8 text-center text-sm text-gray-500">ไม่มีโรงพยาบาลใน{{ $parentZone->isRegion() ? 'ภูมิภาค' : 'สายงาน' }}นี้</p>
+                @endif
+            </div>
+
+            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
+                <div class="p-6 border-b border-gray-200 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900">รายการโรงกำจัดมูลฝอย</h3>
+                        <p class="text-sm text-gray-600 mt-1">
+                            {{ $parentZone->isRegion() ? 'ทั้งหมดในภูมิภาค (รวมสายงาน)' : 'ในสายงานนี้' }}
+                            — {{ $factoriesList->count() }} โรง
+                        </p>
+                    </div>
+                    @if($parentZone->isRegion())
+                    <a href="{{ route('factories.index', ['zone' => $parentZone->id]) }}" class="text-sm text-primary-600 hover:text-primary-900 whitespace-nowrap">
+                        ดูในระบบโรงกำจัด <i class="fas fa-external-link-alt ml-1 text-xs"></i>
+                    </a>
+                    @endif
+                </div>
+                @if($factoriesList->isNotEmpty())
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase">
+                            <tr>
+                                <th class="px-6 py-3">ชื่อโรง</th>
+                                <th class="px-6 py-3">รหัส</th>
+                                @if($parentZone->isRegion())
+                                <th class="px-6 py-3">อ้างอิง</th>
+                                @endif
+                                <th class="px-6 py-3">สถานะ</th>
+                                <th class="px-6 py-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                            @foreach($factoriesList as $factory)
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-6 py-3 text-gray-900 font-medium">{{ $factory->shot_name }}</td>
+                                <td class="px-6 py-3 text-gray-600">{{ $factory->factory_code ?: '—' }}</td>
+                                @if($parentZone->isRegion())
+                                <td class="px-6 py-3 text-gray-600">
+                                    @php
+                                        $zoneRef = $factory->parentZone;
+                                        $refLabel = (!$zoneRef || $zoneRef->parent_id === null)
+                                            ? 'ภูมิภาคโดยตรง'
+                                            : trim(($zoneRef->parent_zone_code ? $zoneRef->parent_zone_code.' — ' : '').$zoneRef->parent_zone_name);
+                                    @endphp
+                                    {{ $refLabel }}
+                                </td>
+                                @endif
+                                <td class="px-6 py-3">
+                                    <span class="px-2 py-0.5 text-xs font-semibold rounded-full {{ $factory->inactive == 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
+                                        {{ $factory->inactive == 0 ? 'ใช้งาน' : 'หยุดใช้งาน' }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-3 text-right">
+                                    <a href="{{ route('factories.show', $factory) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @else
+                <p class="px-6 py-8 text-center text-sm text-gray-500">ไม่มีโรงกำจัดมูลฝอยใน{{ $parentZone->isRegion() ? 'ภูมิภาค' : 'สายงาน' }}นี้</p>
+                @endif
+            </div>
 
             @if($parentZone->isRoute() && $parentZone->cars->isNotEmpty())
             <div class="bg-white rounded-lg shadow-sm border border-gray-200">

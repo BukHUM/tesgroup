@@ -290,21 +290,36 @@ class ParentZoneController extends Controller
 
     public function show(ParentZone $parentZone)
     {
+        $zoneEntityOrder = fn ($q) => $q->with('parentZone:id,parent_id,parent_zone_code,parent_zone_name');
+
         $parentZone->load([
             'parentZone',
-            'childZones' => function ($q) {
-                $q->withCount(['hospitals', 'cars'])
+            'childZones' => function ($q) use ($zoneEntityOrder) {
+                $q->withCount(['hospitals', 'factories', 'cars'])
+                    ->with([
+                        'hospitals' => fn ($h) => $zoneEntityOrder($h)->orderBy('hospital_name'),
+                        'factories' => fn ($f) => $zoneEntityOrder($f)->orderBy('shot_name'),
+                    ])
                     ->orderBy('parent_zone_code')
                     ->orderBy('parent_zone_name');
             },
-            'hospitals',
+            'hospitals' => fn ($h) => $zoneEntityOrder($h)->orderBy('hospital_name'),
+            'factories' => fn ($f) => $zoneEntityOrder($f)->orderBy('shot_name'),
             'cars' => function ($q) {
                 $q->select('tb_car.id', 'tb_car.car_no', 'tb_car.brand', 'tb_car.model', 'tb_car.inactive')
                     ->orderBy('tb_car.car_no');
             },
         ]);
 
-        return view('parent-zones.show', compact('parentZone'));
+        $hospitalsList = $parentZone->isRegion()
+            ? $parentZone->allHospitalsInRegionTree()
+            : $parentZone->hospitals;
+
+        $factoriesList = $parentZone->isRegion()
+            ? $parentZone->allFactoriesInRegionTree()
+            : $parentZone->factories;
+
+        return view('parent-zones.show', compact('parentZone', 'hospitalsList', 'factoriesList'));
     }
 
     public function edit(ParentZone $parentZone)
@@ -417,11 +432,12 @@ class ParentZoneController extends Controller
             $z->parent_zone_name,
             (int) ($z->routes_count ?? $z->childZones()->count()),
             (int) ($z->hospitals_count ?? $z->hospitals()->count()),
+            (int) ($z->factories_count ?? $z->factories()->count()),
             (int) $z->inactive === 0 ? 'ใช้งาน' : 'หยุดใช้งาน',
         ]);
 
         return SpreadsheetExporter::download(
-            ['ลำดับ', 'ID', 'รหัส', 'ชื่อภูมิภาค', 'จำนวนสาย', 'โรงพยาบาล', 'สถานะ'],
+            ['ลำดับ', 'ID', 'รหัส', 'ชื่อภูมิภาค', 'จำนวนสาย', 'โรงพยาบาล', 'โรงกำจัดมูลฝอย', 'สถานะ'],
             $rows,
             'ภูมิภาค_'.now()->format('Y-m-d_His').'.xlsx',
             'ภูมิภาค'
@@ -481,6 +497,7 @@ class ParentZoneController extends Controller
             ->withCount([
                 'childZones as routes_count',
                 'hospitals as hospitals_count',
+                'factories as factories_count',
             ]);
 
         if ($request->filled('search')) {

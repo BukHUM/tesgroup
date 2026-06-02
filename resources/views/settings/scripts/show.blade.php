@@ -43,7 +43,13 @@
 
             <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
                 <i class="fas fa-shield-alt mr-2"></i>
-                การลบจริงไม่สามารถย้อนกลับได้ ตรวจสอบผล dry-run ให้ครบก่อนกดลบ
+                @if(($script['options_view'] ?? '') === 'fill-hospital-coordinates')
+                    การบันทึกพิกัดมีผลต่อข้อมูลจริง — ตรวจสอบผล dry-run ให้ครบก่อนกดบันทึก
+                @elseif(($script['options_view'] ?? '') === 'assign-hospital-regions')
+                    การระบุภูมิภาคมีผลต่อข้อมูลจริง — ตรวจสอบผล dry-run ให้ครบก่อนบันทึก
+                @else
+                    การลบจริงไม่สามารถย้อนกลับได้ ตรวจสอบผล dry-run ให้ครบก่อนกดลบ
+                @endif
             </div>
         </div>
 
@@ -53,6 +59,10 @@
                     @include('settings.scripts.partials.delete-users-bulk')
                 @elseif(($script['options_view'] ?? '') === 'clear-hospital-routes')
                     @include('settings.scripts.partials.clear-hospital-routes')
+                @elseif(($script['options_view'] ?? '') === 'assign-hospital-regions')
+                    @include('settings.scripts.partials.assign-hospital-regions')
+                @elseif(($script['options_view'] ?? '') === 'fill-hospital-coordinates')
+                    @include('settings.scripts.partials.fill-hospital-coordinates')
                 @else
                     <p class="text-gray-500 text-sm">ยังไม่มีฟอร์มสำหรับสคริปต์นี้</p>
                 @endif

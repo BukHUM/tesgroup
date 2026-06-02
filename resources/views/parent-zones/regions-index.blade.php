@@ -160,6 +160,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ภูมิภาค</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">จำนวนสาย</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงพยาบาล</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงกำจัดมูลฝอย</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
                     </tr>
@@ -185,6 +186,7 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ $region->routes_count ?? 0 }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $region->hospitals_count ?? 0 }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $region->factories_count ?? 0 }}</td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <span class="px-2 py-1 text-xs font-semibold rounded-full {{ $region->inactive == 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
                                 {{ $region->inactive == 0 ? 'ใช้งาน' : 'หยุดใช้งาน' }}
@@ -200,7 +202,7 @@
                     </x-list-row>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-8 text-center text-gray-500">ไม่มีข้อมูลภูมิภาค</td>
+                        <td colspan="7" class="px-6 py-8 text-center text-gray-500">ไม่มีข้อมูลภูมิภาค</td>
                     </tr>
                     @endforelse
                 </tbody>

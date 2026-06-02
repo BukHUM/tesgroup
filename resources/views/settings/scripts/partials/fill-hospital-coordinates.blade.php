@@ -1,0 +1,487 @@
+<form id="scriptForm" class="space-y-8">
+    @csrf
+
+    @if(!empty($hospitalCoordinateStats))
+        @php
+            $missingActive = (int) ($hospitalCoordinateStats['missing_active'] ?? 0);
+            $withActive = (int) ($hospitalCoordinateStats['with_coordinates_active'] ?? 0);
+            $missingAll = (int) ($hospitalCoordinateStats['missing_all'] ?? 0);
+            $totalActive = max(1, $missingActive + $withActive);
+            $filledPct = (int) round(($withActive / $totalActive) * 100);
+        @endphp
+
+        <section id="coordStatsSection">
+            <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between mb-4">
+                <div>
+                    <h3 class="text-sm font-semibold text-gray-900">สถานะพิกัดโรงพยาบาล</h3>
+                    <p id="coordStatsSubtitle" class="text-xs text-gray-500 mt-0.5">นับเฉพาะโรงที่สถานะใช้งาน — อัปเดตเมื่อเปิดหน้าหรือหลังบันทึกพิกัด</p>
+                </div>
+                <div class="text-xs text-gray-500 tabular-nums">
+                    ครบแล้ว <span id="coordStatFilledPctHeader" class="font-semibold text-gray-800">{{ $filledPct }}%</span> ของโรงที่ใช้งาน
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div class="hospital-stat-card hospital-stat-card--amber">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-gray-600">ยังไม่มีพิกัด</p>
+                            <p id="coordStatMissingActive" class="mt-1 text-2xl font-bold tabular-nums text-gray-900">{{ number_format($missingActive) }}</p>
+                            <p class="text-xs text-gray-500">แห่ง · ใช้งาน</p>
+                        </div>
+                        <span class="hospital-stat-card__icon"><i class="fas fa-map-marker-alt"></i></span>
+                    </div>
+                    <p class="hospital-stat-card__hint mt-3 text-xs font-medium">เป้าหมายของสคริปต์ (ค่าเริ่มต้น)</p>
+                </div>
+
+                <div class="hospital-stat-card hospital-stat-card--green">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-gray-600">มีพิกัดแล้ว</p>
+                            <p id="coordStatWithActive" class="mt-1 text-2xl font-bold tabular-nums text-gray-900">{{ number_format($withActive) }}</p>
+                            <p class="text-xs text-gray-500">แห่ง · ใช้งาน</p>
+                        </div>
+                        <span class="hospital-stat-card__icon"><i class="fas fa-check-circle"></i></span>
+                    </div>
+                    <p class="hospital-stat-card__hint mt-3 text-xs font-medium">latitude / longitude ครบ</p>
+                </div>
+
+                @if($missingAll !== $missingActive)
+                <div class="hospital-stat-card hospital-stat-card--gray">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-gray-600">ยังไม่มีพิกัด</p>
+                            <p id="coordStatMissingAll" class="mt-1 text-2xl font-bold tabular-nums text-gray-900">{{ number_format($missingAll) }}</p>
+                            <p class="text-xs text-gray-500">แห่ง · รวมระงับ</p>
+                        </div>
+                        <span class="hospital-stat-card__icon"><i class="fas fa-pause-circle"></i></span>
+                    </div>
+                    <p class="hospital-stat-card__hint mt-3 text-xs font-medium">รวม inactive=1</p>
+                </div>
+                @else
+                <div class="hospital-stat-card hospital-stat-card--blue">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium text-gray-600">รวมที่ใช้งาน</p>
+                            <p id="coordStatTotalActive" class="mt-1 text-2xl font-bold tabular-nums text-gray-900">{{ number_format($totalActive) }}</p>
+                            <p class="text-xs text-gray-500">แห่ง</p>
+                        </div>
+                        <span class="hospital-stat-card__icon"><i class="fas fa-hospital"></i></span>
+                    </div>
+                    <p class="hospital-stat-card__hint mt-3 text-xs font-medium">มีพิกัด + ยังไม่มี</p>
+                </div>
+                @endif
+            </div>
+
+            <div class="mt-4">
+                <div class="flex justify-between text-xs text-gray-500 mb-1.5">
+                    <span>ความครบของพิกัด (ใช้งาน)</span>
+                    <span class="tabular-nums font-medium text-gray-700">
+                        <span id="coordStatProgressFraction">{{ number_format($withActive) }} / {{ number_format($totalActive) }}</span>
+                    </span>
+                </div>
+                <div class="h-2 rounded-full bg-gray-100 overflow-hidden">
+                    <div id="coordStatProgressBar" class="h-full rounded-full bg-emerald-500 transition-all" style="width: {{ $filledPct }}%"></div>
+                </div>
+            </div>
+        </section>
+    @endif
+
+    <section class="rounded-xl border border-gray-200 bg-gray-50/80 p-5 space-y-5">
+        <div>
+            <h3 class="text-sm font-semibold text-gray-900 mb-1">ตั้งค่าการค้นหา</h3>
+            <p class="text-xs text-gray-500 leading-relaxed">
+                ค้นจากชื่อโรงพยาบาลและหมายเหตุ ผ่าน Google Places หรือ OpenStreetMap แล้วบันทึกพิกัด
+            </p>
+        </div>
+
+        @if(empty(config('google_maps.places_api_key')))
+        <div class="flex gap-3 rounded-lg border border-amber-200/80 bg-amber-50 px-3.5 py-3 text-sm text-amber-900">
+            <i class="fas fa-key mt-0.5 shrink-0 text-amber-600"></i>
+            <p class="leading-relaxed">
+                ยังไม่ได้ตั้ง <code class="rounded bg-amber-100/80 px-1 text-xs">GOOGLE_MAPS_API_KEY</code>
+                — โหมด auto จะใช้ OSM แทน (ดู <code class="text-xs">docs/GOOGLE_MAPS.md</code>)
+            </p>
+        </div>
+        @else
+        <div class="flex gap-3 rounded-lg border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-sm text-emerald-900">
+            <i class="fab fa-google mt-0.5 shrink-0 text-emerald-600"></i>
+            <span>Google Places API พร้อมใช้งาน — โหมด auto จะค้นจาก Google ก่อน</span>
+        </div>
+        @endif
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+                <label for="provider" class="block text-sm font-medium text-gray-700 mb-1.5">ผู้ให้บริการค้นหา</label>
+                <select id="provider" name="provider"
+                        class="w-full max-w-md px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-primary-500 focus:border-primary-500">
+                    <option value="auto" selected>Auto — Google ก่อน แล้ว fallback OSM</option>
+                    <option value="google">Google เท่านั้น</option>
+                    <option value="osm">OpenStreetMap เท่านั้น</option>
+                </select>
+            </div>
+            <div>
+                <label for="limit" class="block text-sm font-medium text-gray-700 mb-1.5">จำกัดจำนวนที่ประมวลผล</label>
+                <input type="number" id="limit" name="limit" min="1" max="50000" placeholder="ว่าง = ทั้งหมด"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-primary-500 focus:border-primary-500">
+            </div>
+            <div>
+                <label for="max_calls" class="block text-sm font-medium text-gray-700 mb-1.5">จำกัดเรียก API / รอบ</label>
+                <input type="number" id="max_calls" name="max_calls" min="1" max="5000" value="200"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-primary-500 focus:border-primary-500">
+            </div>
+            <div>
+                <label for="preview" class="block text-sm font-medium text-gray-700 mb-1.5">ตัวอย่างในผลลัพธ์</label>
+                <input type="number" id="preview" name="preview" min="1" max="200" value="30"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-primary-500 focus:border-primary-500">
+            </div>
+            <div>
+                <label for="sleep" class="block text-sm font-medium text-gray-700 mb-1.5">หน่วงระหว่างเรียก API (ms)</label>
+                <input type="number" id="sleep" name="sleep" min="0" max="10000" value="250"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-primary-500 focus:border-primary-500">
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <h3 class="text-sm font-semibold text-gray-900 mb-3">ตัวเลือกเพิ่มเติม</h3>
+        <div class="rounded-lg border border-gray-200 divide-y divide-gray-100 bg-white">
+            <label class="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50/80 transition-colors">
+                <input type="checkbox" id="overwrite" name="overwrite" value="1"
+                       class="mt-0.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                <span>
+                    <span class="block text-sm font-medium text-gray-800">ทับพิกัดเดิม</span>
+                    <span class="block text-xs text-gray-500 mt-0.5">ค่าเริ่มต้น: เฉพาะโรงที่ยังไม่มีพิกัด</span>
+                </span>
+            </label>
+            <label class="flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50/80 transition-colors">
+                <input type="checkbox" id="includeInactive" name="include_inactive" value="1"
+                       class="mt-0.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                <span>
+                    <span class="block text-sm font-medium text-gray-800">รวมโรงพยาบาลที่ถูกระงับ</span>
+                    <span class="block text-xs text-gray-500 mt-0.5">inactive = 1</span>
+                </span>
+            </label>
+        </div>
+    </section>
+
+    <div id="dryRunCacheBanner" class="@if(empty($dryRunPreview['available'])) hidden @endif rounded-lg border border-emerald-200/80 bg-emerald-50/80 px-4 py-3 text-sm text-emerald-900">
+        <div class="flex gap-3">
+            <i class="fas fa-check-double mt-0.5 shrink-0 text-emerald-600"></i>
+            <div>
+                <p class="font-medium">มีผล Dry run พร้อมบันทึก</p>
+                <p id="dryRunCacheBannerText" class="text-xs mt-0.5 text-emerald-800/90">
+                    @if(!empty($dryRunPreview['available']))
+                        พบพิกัด {{ number_format($dryRunPreview['resolved_count'] ?? 0) }} รายการ — กด «บันทึกพิกัด» จะใช้ผลนี้โดยไม่เรียก API ซ้ำ (ถ้าตั้งค่าเดิม)
+                    @endif
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-gray-200">
+        <p class="text-xs text-gray-500">
+            <i class="fas fa-info-circle mr-1"></i>
+            แนะนำกด <strong>Dry run</strong> ตรวจตัวอย่างก่อนบันทึกจริง
+        </p>
+        <div class="flex flex-wrap gap-3">
+            <button type="button" id="btnDryRun"
+                    class="inline-flex items-center justify-center px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 shadow-sm">
+                <i class="fas fa-search mr-2 text-primary-600"></i>Dry run
+            </button>
+            <button type="button" id="btnExecute"
+                    class="inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-primary-600 text-white text-sm font-medium hover:bg-primary-700 disabled:opacity-50 shadow-sm">
+                <i class="fas fa-save mr-2"></i>บันทึกพิกัด
+            </button>
+        </div>
+    </div>
+</form>
+
+<div id="outputPanel" class="mt-6 hidden">
+    <div class="rounded-xl border border-gray-200 overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 bg-gray-50 border-b border-gray-200">
+            <h4 class="text-sm font-semibold text-gray-900">ผลลัพธ์</h4>
+            <span id="outputBadge" class="text-xs font-medium px-2.5 py-0.5 rounded-full"></span>
+        </div>
+        <pre id="outputText" class="text-xs font-mono bg-gray-900 text-green-400 p-4 overflow-x-auto max-h-96 whitespace-pre-wrap m-0"></pre>
+    </div>
+</div>
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+(function () {
+    const outputPanel = document.getElementById('outputPanel');
+    const outputText = document.getElementById('outputText');
+    const outputBadge = document.getElementById('outputBadge');
+    const initUrl = @json(route('settings.scripts.fill-hospital-coordinates.init'));
+    const stepUrl = @json(route('settings.scripts.fill-hospital-coordinates.step'));
+    const statsUrl = @json(route('settings.scripts.fill-hospital-coordinates.stats'));
+    const dryRunCacheBanner = document.getElementById('dryRunCacheBanner');
+    const dryRunCacheBannerText = document.getElementById('dryRunCacheBannerText');
+    const dryRunSessionKey = 'hospital_coord_dry_run_ready';
+    let dryRunPreviewAvailable = @json(!empty($dryRunPreview['available']));
+    let dryRunPreviewResolved = @json((int) ($dryRunPreview['resolved_count'] ?? 0));
+    /** ใช้ cache Dry run ได้เมื่อ Dry run สำเร็จในแท็บนี้ */
+    let dryRunReadyForSave = sessionStorage.getItem(dryRunSessionKey) === '1';
+
+    function updateDryRunCacheBanner(available, resolvedCount) {
+        dryRunPreviewAvailable = !!available;
+        dryRunPreviewResolved = resolvedCount || 0;
+        if (!dryRunCacheBanner) return;
+        if (!available || resolvedCount <= 0) {
+            dryRunCacheBanner.classList.add('hidden');
+            return;
+        }
+        dryRunCacheBanner.classList.remove('hidden');
+        if (dryRunCacheBannerText) {
+            dryRunCacheBannerText.textContent =
+                `พบพิกัด ${resolvedCount.toLocaleString('th-TH')} รายการ — กด «บันทึกพิกัด» จะใช้ผลนี้โดยไม่เรียก API ซ้ำ (ถ้าตั้งค่าเดิม)`;
+        }
+    }
+
+    function formatThNumber(n) {
+        return Number(n || 0).toLocaleString('th-TH');
+    }
+
+    async function refreshCoordinateStats() {
+        const res = await fetch(statsUrl, {
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            cache: 'no-store',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.stats) {
+            return false;
+        }
+
+        const s = data.stats;
+        const el = (id) => document.getElementById(id);
+        if (el('coordStatMissingActive')) el('coordStatMissingActive').textContent = formatThNumber(s.missing_active);
+        if (el('coordStatWithActive')) el('coordStatWithActive').textContent = formatThNumber(s.with_coordinates_active);
+        if (el('coordStatMissingAll')) el('coordStatMissingAll').textContent = formatThNumber(s.missing_all);
+        if (el('coordStatTotalActive')) el('coordStatTotalActive').textContent = formatThNumber(s.total_active);
+        if (el('coordStatFilledPctHeader')) el('coordStatFilledPctHeader').textContent = (s.filled_pct ?? 0) + '%';
+        if (el('coordStatProgressFraction')) {
+            el('coordStatProgressFraction').textContent =
+                formatThNumber(s.with_coordinates_active) + ' / ' + formatThNumber(s.total_active);
+        }
+        if (el('coordStatProgressBar')) el('coordStatProgressBar').style.width = (s.filled_pct ?? 0) + '%';
+        if (el('coordStatsSubtitle')) {
+            const now = new Date().toLocaleString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            el('coordStatsSubtitle').textContent =
+                'นับเฉพาะโรงที่สถานะใช้งาน — อัปเดตล่าสุด ' + now;
+        }
+
+        return true;
+    }
+
+    function collectPayload(execute) {
+        const limitRaw = document.getElementById('limit')?.value?.trim();
+        return {
+            provider: document.getElementById('provider')?.value || 'auto',
+            limit: limitRaw ? parseInt(limitRaw, 10) : null,
+            preview: parseInt(document.getElementById('preview')?.value || '30', 10),
+            max_calls: parseInt(document.getElementById('max_calls')?.value || '200', 10),
+            sleep: parseInt(document.getElementById('sleep')?.value || '250', 10),
+            overwrite: document.getElementById('overwrite')?.checked ? 1 : 0,
+            include_inactive: document.getElementById('includeInactive')?.checked ? 1 : 0,
+            execute: execute ? 1 : 0,
+            use_dry_run_cache: execute && dryRunReadyForSave ? 1 : 0,
+        };
+    }
+
+    function coordProgressHtml(modeLabel) {
+        return `
+            <div class="text-left w-full max-w-md mx-auto">
+                <p class="text-xs font-medium text-primary-600 mb-3">${modeLabel}</p>
+                <div class="flex justify-between text-xs text-gray-500 mb-1">
+                    <span id="coordProgressLabel">กำลังเริ่มต้น...</span>
+                    <span id="coordProgressPercent">0%</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden">
+                    <div id="coordProgressBar" class="bg-primary-600 h-2.5 rounded-full transition-all duration-300" style="width:0%"></div>
+                </div>
+                <p id="coordProgressStatus" class="text-sm text-gray-600 mt-3 min-h-[2.5rem]">เตรียมรายการโรงพยาบาล</p>
+                <p id="coordProgressStep" class="text-xs text-gray-400 mt-1"></p>
+            </div>
+        `;
+    }
+
+    function setCoordProgress(percent, status, stepLabel) {
+        const bar = document.getElementById('coordProgressBar');
+        const pct = document.getElementById('coordProgressPercent');
+        const statusEl = document.getElementById('coordProgressStatus');
+        const stepEl = document.getElementById('coordProgressStep');
+        const labelEl = document.getElementById('coordProgressLabel');
+        const p = Math.max(0, Math.min(100, percent || 0));
+        if (bar) bar.style.width = p + '%';
+        if (pct) pct.textContent = p + '%';
+        if (statusEl && status) statusEl.textContent = status;
+        if (stepEl) stepEl.textContent = stepLabel ? stepLabel : '';
+        if (labelEl) labelEl.textContent = p >= 100 ? 'เสร็จสิ้น' : 'กำลังดำเนินการ';
+    }
+
+    async function postJson(url, body) {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success === false) {
+            throw new Error(data.message || 'เกิดข้อผิดพลาด');
+        }
+        return data;
+    }
+
+    async function runCoordinateJob(execute) {
+        const payload = collectPayload(execute);
+        const init = await postJson(initUrl, payload);
+
+        if (init.using_dry_run_cache) {
+            setCoordProgress(0, init.message || 'ใช้ผล Dry run', `ทั้งหมด ${init.total ?? 0} รายการ · ไม่เรียก API`);
+        } else {
+            setCoordProgress(0, init.message || 'เริ่มงาน', `ทั้งหมด ${init.total ?? 0} รายการ`);
+        }
+
+        const jobId = init.job_id;
+        let lastStep = init;
+
+        while (true) {
+            const step = await postJson(stepUrl, { job_id: jobId });
+            lastStep = step;
+
+            setCoordProgress(
+                step.progress ?? 0,
+                step.message || 'กำลังดำเนินการ...',
+                step.current_label || ''
+            );
+
+            if (step.done) {
+                if (!step.success) {
+                    throw new Error(step.message || 'ดำเนินการไม่สำเร็จ');
+                }
+                return step;
+            }
+        }
+    }
+
+    function showOutput(step, execute) {
+        outputPanel.classList.remove('hidden');
+        outputText.textContent = step.output || step.message || '';
+        outputBadge.textContent = execute ? 'บันทึกจริง' : 'Dry run';
+        outputBadge.className = 'text-xs font-medium px-2.5 py-0.5 rounded-full bg-green-100 text-green-800';
+    }
+
+    async function runScript(execute) {
+        if (execute) {
+            const maxCalls = parseInt(document.getElementById('max_calls')?.value || '200', 10);
+            const limitRaw = document.getElementById('limit')?.value?.trim();
+            let cacheHint;
+            if (dryRunReadyForSave && dryRunPreviewResolved > 0) {
+                cacheHint = `จะบันทึก ${dryRunPreviewResolved.toLocaleString('th-TH')} รายการจากผล Dry run (ไม่เรียก API ซ้ำ)`;
+            } else if (!limitRaw) {
+                cacheHint = `จะค้นหาและบันทึกจาก API ใหม่ (สูงสุด ${maxCalls.toLocaleString('th-TH')} รายการ/รอบ — ตั้ง «จำกัดจำนวน» ถ้าต้องการทดลองก่อน)`;
+            } else {
+                cacheHint = `จะค้นหาและบันทึกจาก API ใหม่ (ไม่เกิน ${Math.min(parseInt(limitRaw, 10), maxCalls).toLocaleString('th-TH')} รายการ)`;
+            }
+            const ok = await Swal.fire({
+                title: 'ยืนยันบันทึกพิกัด',
+                text: cacheHint,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#2563eb',
+                confirmButtonText: 'บันทึก',
+                cancelButtonText: 'ยกเลิก',
+            });
+            if (!ok.isConfirmed) return;
+        }
+
+        const btnDry = document.getElementById('btnDryRun');
+        const btnExec = document.getElementById('btnExecute');
+        btnDry.disabled = true;
+        btnExec.disabled = true;
+
+        const modeLabel = execute
+            ? (dryRunReadyForSave ? 'กำลังบันทึกจาก Dry run' : 'กำลังค้นหาและบันทึกพิกัด')
+            : 'กำลัง Dry run';
+
+        Swal.fire({
+            title: modeLabel,
+            html: coordProgressHtml(modeLabel),
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            showConfirmButton: false,
+            didOpen: async () => {
+                try {
+                    const step = await runCoordinateJob(execute);
+                    Swal.close();
+                    showOutput(step, execute);
+                    if (!execute && step.preview_available) {
+                        dryRunReadyForSave = true;
+                        sessionStorage.setItem(dryRunSessionKey, '1');
+                        updateDryRunCacheBanner(true, step.preview_resolved || 0);
+                    }
+                    if (execute) {
+                        dryRunReadyForSave = false;
+                        sessionStorage.removeItem(dryRunSessionKey);
+                        updateDryRunCacheBanner(false, 0);
+                        await refreshCoordinateStats();
+                    }
+                    const updatedCount = step.stats?.updated ?? 0;
+                    const filledNewCount = step.stats?.filled_new ?? 0;
+                    const overwrittenCount = step.stats?.overwritten_existing ?? 0;
+                    const resolvedCount = step.stats?.resolved ?? 0;
+                    let resultText;
+                    if (!execute) {
+                        resultText = 'ยังไม่บันทึก — กด «บันทึกพิกัด» เมื่อตรวจสอบแล้ว';
+                    } else if (filledNewCount > 0) {
+                        resultText = `เติมพิกัดใหม่ ${formatThNumber(filledNewCount)} รายการ (บันทึกรวม ${formatThNumber(updatedCount)} รายการ) — ตัวเลขด้านบนอัปเดตแล้ว`;
+                    } else if (updatedCount > 0 && overwrittenCount > 0) {
+                        resultText = `บันทึก ${formatThNumber(updatedCount)} รายการ แต่เป็นการทับพิกัดเดิมทั้งหมด (${formatThNumber(overwrittenCount)} รายการ) จึงทำให้ตัวเลขการ์ดด้านบนเท่าเดิม`;
+                    } else if (resolvedCount === 0) {
+                        resultText = 'ไม่พบพิกัดที่บันทึกได้ — ลองเปลี่ยน provider หรือตรวจชื่อโรงพยาบาล';
+                    } else {
+                        resultText = 'ไม่มีรายการใหม่ที่บันทึก (อาจบันทึกไปแล้วก่อนหน้านี้)';
+                    }
+                    await Swal.fire({
+                        icon: (filledNewCount > 0 || !execute) ? 'success' : 'warning',
+                        title: step.message || 'เสร็จสิ้น',
+                        text: resultText,
+                        timer: execute && filledNewCount > 0 ? 3500 : undefined,
+                        showConfirmButton: !execute || filledNewCount === 0,
+                    });
+                } catch (e) {
+                    Swal.close();
+                    outputPanel.classList.remove('hidden');
+                    outputText.textContent = e.message || 'เกิดข้อผิดพลาด';
+                    outputBadge.textContent = 'ผิดพลาด';
+                    outputBadge.className = 'text-xs font-medium px-2.5 py-0.5 rounded-full bg-red-100 text-red-800';
+                    await Swal.fire({ icon: 'error', title: 'ไม่สำเร็จ', text: e.message || 'เกิดข้อผิดพลาด' });
+                } finally {
+                    btnDry.disabled = false;
+                    btnExec.disabled = false;
+                }
+            },
+        });
+    }
+
+    document.getElementById('btnDryRun')?.addEventListener('click', () => runScript(false));
+    document.getElementById('btnExecute')?.addEventListener('click', () => runScript(true));
+
+    if (dryRunReadyForSave && dryRunPreviewAvailable) {
+        updateDryRunCacheBanner(true, dryRunPreviewResolved);
+    } else if (dryRunPreviewAvailable && dryRunCacheBanner) {
+        dryRunCacheBanner.classList.add('hidden');
+    }
+})();
+</script>
+@endpush
