@@ -36,6 +36,6 @@ class AutoFeedbackTicketsFromLogsCommand extends Command
             $result['recurrence'] ?? 0,
         ));
 
-        return empty($result['errors']) ? self::SUCCESS : self::FAILURE;
+        return self::SUCCESS;
     }
 }

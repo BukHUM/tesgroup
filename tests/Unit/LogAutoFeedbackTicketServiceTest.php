@@ -91,4 +91,17 @@ class LogAutoFeedbackTicketServiceTest extends TestCase
 
         $this->assertSame(3, $service->minOccurrences());
     }
+
+    public function test_should_skip_scheduler_meta_errors(): void
+    {
+        $service = $this->makeService();
+
+        $this->assertTrue($service->shouldSkipAlert([
+            'summary' => "Scheduled command ['/www/server/php/84/bin/php' 'artisan' logs:auto-feedback-tickets] failed with exit code [255].",
+        ]));
+
+        $this->assertTrue($service->shouldSkipAlert([
+            'summary' => 'SQLSTATE[23000]: Integrity constraint violation',
+        ]) === false);
+    }
 }

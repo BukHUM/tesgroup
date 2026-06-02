@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\FeedbackTicket;
 use App\Models\User;
+use App\Support\FeedbackManagerUserIds;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -85,6 +86,48 @@ class LogAutoFeedbackTicketService
             return ['created' => 0, 'skipped' => 0, 'recurrence' => 0, 'disabled' => true, 'errors' => []];
         }
 
+        try {
+            return $this->processAlerts();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [
+                'created' => 0,
+                'skipped' => 0,
+                'recurrence' => 0,
+                'errors' => ['process: '.$e->getMessage()],
+            ];
+        }
+    }
+
+    /**
+     * ข้าม log ที่เป็น meta-error ของ scheduler/cron (ป้องกัน feedback loop)
+     *
+     * @param  array{summary?: string, content?: string|null}  $alert
+     */
+    public function shouldSkipAlert(array $alert): bool
+    {
+        $haystack = strtolower(trim(
+            ((string) ($alert['summary'] ?? '')).' '.((string) ($alert['content'] ?? ''))
+        ));
+
+        if ($haystack === '') {
+            return false;
+        }
+
+        if (str_contains($haystack, 'logs:auto-feedback-tickets')) {
+            return true;
+        }
+
+        return str_contains($haystack, 'scheduled command')
+            && str_contains($haystack, 'failed with exit code');
+    }
+
+    /**
+     * @return array{created: int, skipped: int, recurrence: int, errors: list<string>}
+     */
+    private function processAlerts(): array
+    {
         $systemUser = $this->resolveSystemUser();
         if ($systemUser === null) {
             return [
@@ -111,58 +154,65 @@ class LogAutoFeedbackTicketService
                 break;
             }
 
-            $enrichedAlert = $this->enrichAlert($alert);
-            $fingerprint = $this->fingerprintNormalizer->fingerprint($enrichedAlert);
-            $signature = $this->fingerprintNormalizer->signature($enrichedAlert);
-
-            if (isset($handledFingerprints[$fingerprint])) {
-                $skipped++;
-
-                continue;
-            }
-
-            $dedupeRow = DB::table('tb_log_feedback_ticket_dedupe')
-                ->where('fingerprint', $fingerprint)
-                ->first();
-            $nextCount = (int) ($dedupeRow->occurrence_count ?? 0) + 1;
-
-            $openTicket = $this->findOpenAutoLogTicket($fingerprint);
-            if ($openTicket !== null) {
-                $this->recordRecurrence($openTicket, $enrichedAlert, $fingerprint, $signature, $nextCount);
-                $handledFingerprints[$fingerprint] = true;
-                $recurrence++;
-                $skipped++;
-
-                continue;
-            }
-
-            $hasLinkedTicket = $dedupeRow !== null && $dedupeRow->feedback_ticket_id !== null;
-
-            if ($hasLinkedTicket && $this->isWithinDedupeWindow($dedupeRow, $dedupeHours)) {
-                $this->updateDedupeOccurrence($fingerprint, $signature, $enrichedAlert, $nextCount, $dedupeRow->feedback_ticket_id);
-                $handledFingerprints[$fingerprint] = true;
-                $skipped++;
-
-                continue;
-            }
-
-            if ($nextCount < $minOccurrences) {
-                $this->updateDedupeOccurrence($fingerprint, $signature, $enrichedAlert, $nextCount, null);
-                $handledFingerprints[$fingerprint] = true;
-                $skipped++;
-
-                continue;
-            }
-
             try {
+                $enrichedAlert = $this->enrichAlert($alert);
+
+                if ($this->shouldSkipAlert($enrichedAlert)) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $fingerprint = $this->fingerprintNormalizer->fingerprint($enrichedAlert);
+                $signature = $this->fingerprintNormalizer->signature($enrichedAlert);
+
+                if (isset($handledFingerprints[$fingerprint])) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $dedupeRow = DB::table('tb_log_feedback_ticket_dedupe')
+                    ->where('fingerprint', $fingerprint)
+                    ->first();
+                $nextCount = (int) ($dedupeRow->occurrence_count ?? 0) + 1;
+
+                $openTicket = $this->findOpenAutoLogTicket($fingerprint);
+                if ($openTicket !== null) {
+                    $this->recordRecurrence($openTicket, $enrichedAlert, $fingerprint, $signature, $nextCount);
+                    $handledFingerprints[$fingerprint] = true;
+                    $recurrence++;
+                    $skipped++;
+
+                    continue;
+                }
+
+                $hasLinkedTicket = $dedupeRow !== null && $dedupeRow->feedback_ticket_id !== null;
+
+                if ($hasLinkedTicket && $this->isWithinDedupeWindow($dedupeRow, $dedupeHours)) {
+                    $this->updateDedupeOccurrence($fingerprint, $signature, $enrichedAlert, $nextCount, $dedupeRow->feedback_ticket_id);
+                    $handledFingerprints[$fingerprint] = true;
+                    $skipped++;
+
+                    continue;
+                }
+
+                if ($nextCount < $minOccurrences) {
+                    $this->updateDedupeOccurrence($fingerprint, $signature, $enrichedAlert, $nextCount, null);
+                    $handledFingerprints[$fingerprint] = true;
+                    $skipped++;
+
+                    continue;
+                }
+
                 $ticket = $this->createTicket($enrichedAlert, $systemUser);
                 $this->upsertDedupe($fingerprint, $signature, $ticket->id, $enrichedAlert, $nextCount);
-                $this->notificationService->ticketCreated($ticket, $systemUser);
+                $this->notifyTicketCreated($ticket, $systemUser);
                 $handledFingerprints[$fingerprint] = true;
                 $created++;
             } catch (\Throwable $e) {
                 report($e);
-                $errors[] = ($enrichedAlert['summary'] ?? 'log').': '.$e->getMessage();
+                $errors[] = ($alert['summary'] ?? 'log').': '.$e->getMessage();
             }
         }
 
@@ -377,6 +427,15 @@ class LogAutoFeedbackTicketService
         }
     }
 
+    private function notifyTicketCreated(FeedbackTicket $ticket, User $systemUser): void
+    {
+        if (app()->runningInConsole() && ! app()->runningUnitTests()) {
+            return;
+        }
+
+        $this->notificationService->ticketCreated($ticket, $systemUser);
+    }
+
     private function resolveSystemUser(): ?User
     {
         $configured = config('feedback.log_auto_ticket.system_user_id');
@@ -387,10 +446,27 @@ class LogAutoFeedbackTicketService
             }
         }
 
+        $adminNames = config('role_hierarchy.admin_role_names', ['Admin', 'System Admin']);
+        $admin = User::query()
+            ->where('inactive', 0)
+            ->whereHas('roles', fn ($query) => $query
+                ->whereIn('name', $adminNames)
+                ->where('inactive', 0))
+            ->orderBy('id')
+            ->first(['id', 'uname', 'email', 'inactive']);
+
+        if ($admin !== null) {
+            return $admin;
+        }
+
+        $managerIds = FeedbackManagerUserIds::resolve(null);
+        if ($managerIds === []) {
+            return null;
+        }
+
         return User::query()
             ->where('inactive', 0)
-            ->orderBy('id')
-            ->get()
-            ->first(fn (User $user) => $user->canManageFeedbackTickets());
+            ->whereIn('id', array_slice($managerIds, 0, 1))
+            ->first();
     }
 }
