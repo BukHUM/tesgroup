@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Hospital;
 use App\Services\GooglePlacesSearchService;
+use App\Services\HospitalCoordinateFillJobService;
 use App\Services\HospitalCoordinateFillService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -14,17 +14,19 @@ class FillHospitalCoordinatesCommand extends Command
     protected $signature = 'hospitals:fill-coordinates
                             {--execute : บันทึกพิกัดจริง (ค่าเริ่มต้นคือ dry-run)}
                             {--provider=auto : แหล่งค้นหา auto|google|osm — auto ใช้ Google ก่อน (ต้องมี API key)}
+                            {--target=missing_coords : โหมด missing_coords|missing_address|overwrite_all}
                             {--limit= : จำกัดจำนวนที่ประมวลผล}
                             {--preview=30 : จำนวนตัวอย่างในตาราง}
                             {--include-inactive : รวมโรงที่ inactive=1}
                             {--sleep=250 : หน่วง ms ระหว่างเรียก API ค้นหา}
                             {--max-calls=500 : จำกัดจำนวนเรียก API ต่อรอบ}
-                            {--overwrite : ทับพิกัดเดิม (ค่าเริ่มต้นเฉพาะที่ยังไม่มีพิกัด)}';
+                            {--overwrite : (legacy) เทียบเท่า --target=overwrite_all}';
 
-    protected $description = 'ค้นหาพิกัดโรงพยาบาลจาก Google Places (หรือ OpenStreetMap) แล้วบันทึก latitude/longitude — รัน dry-run ก่อน';
+    protected $description = 'ค้นหาพิกัดและที่อยู่โรงพยาบาลจาก Google Places (หรือ OpenStreetMap) แล้วบันทึก latitude/longitude และ address — รัน dry-run ก่อน';
 
     public function handle(
         HospitalCoordinateFillService $fillService,
+        HospitalCoordinateFillJobService $jobService,
         GooglePlacesSearchService $placesSearch,
     ): int {
         if (! Schema::hasTable('tb_hospital')) {
@@ -34,7 +36,10 @@ class FillHospitalCoordinatesCommand extends Command
         }
 
         $dryRun = ! $this->option('execute');
-        $overwrite = (bool) $this->option('overwrite');
+        $targetOptions = $jobService->resolveTargetOptions([
+            'target' => $this->option('overwrite') ? HospitalCoordinateFillJobService::TARGET_OVERWRITE_ALL : $this->option('target'),
+            'overwrite' => (bool) $this->option('overwrite'),
+        ]);
         $provider = strtolower((string) $this->option('provider'));
         if (! in_array($provider, ['auto', 'google', 'osm'], true)) {
             $this->error('ค่า --provider ต้องเป็น auto, google หรือ osm');
@@ -55,25 +60,26 @@ class FillHospitalCoordinatesCommand extends Command
             ? max(1, (int) $this->option('limit'))
             : null;
 
-        $query = Hospital::query()->orderBy('id');
+        $queryOptions = [
+            'target' => $targetOptions['target'],
+            'include_inactive' => (bool) $this->option('include-inactive'),
+            'limit' => $processLimit,
+        ];
 
-        if (! $this->option('include-inactive')) {
-            $query->where('inactive', 0);
-        }
-
-        if (! $overwrite) {
-            $query->withoutCoordinates();
-        }
-
-        $totalCandidates = (clone $query)->count();
+        $query = $jobService->buildCandidateQuery($queryOptions);
+        $totalCandidates = (clone $jobService->buildCandidateQuery([
+            'target' => $targetOptions['target'],
+            'include_inactive' => (bool) $this->option('include-inactive'),
+        ]))->count();
 
         $this->newLine();
         $this->line($dryRun
             ? '<fg=yellow>โหมด DRY RUN</> — ไม่บันทึกข้อมูล'
             : '<fg=green>โหมดบันทึกจริง</>');
         $this->line('ผู้ให้บริการค้นหา: '.$provider.($placesSearch->isConfigured() ? ' (มี Google API key)' : ' (ไม่มี Google key — ใช้ OSM เมื่อ auto)'));
-        $this->line('เงื่อนไข: '.($overwrite ? 'ทับพิกัดเดิมได้' : 'เฉพาะที่ยังไม่มีพิกัด'));
-        $this->line('ผู้สมัครในเงื่อนไข: <info>'.$totalCandidates.'</info> รายการ');
+        $this->line('โหมด: '.$jobService->targetLabel($targetOptions['target']));
+        $this->line('ผู้สมัครในเงื่อนไข: <info>'.$totalCandidates.'</info> รายการ'
+            .($processLimit !== null ? ' (จำกัดรอบนี้ '.$processLimit.')' : ''));
 
         $stats = [
             'processed' => 0,
@@ -82,14 +88,14 @@ class FillHospitalCoordinatesCommand extends Command
             'skipped_no_query' => 0,
             'skipped_no_match' => 0,
             'api_calls' => 0,
+            'address_filled' => 0,
         ];
 
         $previewRows = [];
+        $addressOnly = $targetOptions['address_only'];
+        $overwrite = $targetOptions['overwrite'];
 
         foreach ($query->cursor() as $hospital) {
-            if ($processLimit !== null && $stats['processed'] >= $processLimit) {
-                break;
-            }
             if ($maxCalls > 0 && $stats['api_calls'] >= $maxCalls) {
                 $this->warn('ถึงขีด --max-calls แล้ว — หยุดรอบนี้');
 
@@ -125,7 +131,10 @@ class FillHospitalCoordinatesCommand extends Command
                     $hospital->id,
                     $hospital->hospital_code ?? '—',
                     mb_strimwidth($hospital->hospital_name, 0, 28, '…'),
-                    $match['lat'].', '.$match['lng'],
+                    $addressOnly
+                        ? trim((string) ($hospital->latitude ?? '')).', '.trim((string) ($hospital->longitude ?? ''))
+                        : $match['lat'].', '.$match['lng'],
+                    mb_strimwidth((string) ($match['address'] ?? ''), 0, 36, '…') ?: '—',
                     $match['provider'],
                     mb_strimwidth($match['label'], 0, 32, '…'),
                 ];
@@ -135,19 +144,33 @@ class FillHospitalCoordinatesCommand extends Command
                 continue;
             }
 
-            DB::table('tb_hospital')->where('id', $hospital->id)->update([
-                'latitude' => $match['lat'],
-                'longitude' => $match['lng'],
+            $update = [
                 'updated_at' => now(),
                 'updated_by' => 0,
-            ]);
+            ];
+
+            if (! $addressOnly) {
+                $update['latitude'] = $match['lat'];
+                $update['longitude'] = $match['lng'];
+            }
+
+            $address = trim((string) ($match['address'] ?? ''));
+            $existingAddress = trim((string) ($hospital->address ?? ''));
+            if ($address !== ''
+                && Schema::hasColumn('tb_hospital', 'address')
+                && ($existingAddress === '' || $overwrite)) {
+                $update['address'] = $address;
+                $stats['address_filled']++;
+            }
+
+            DB::table('tb_hospital')->where('id', $hospital->id)->update($update);
             $stats['updated']++;
         }
 
         if ($previewRows !== []) {
             $this->newLine();
             $this->table(
-                ['ID', 'รหัส', 'ชื่อ', 'พิกัด', 'แหล่ง', 'ผลลัพธ์ค้นหา'],
+                ['ID', 'รหัส', 'ชื่อ', 'พิกัด', 'ที่อยู่', 'แหล่ง', 'ผลลัพธ์ค้นหา'],
                 $previewRows
             );
         }
@@ -164,7 +187,8 @@ class FillHospitalCoordinatesCommand extends Command
                 $this->warn('แนะนำตั้ง GOOGLE_MAPS_API_KEY ใน .env เพื่อความแม่นยำ (ดู docs/GOOGLE_MAPS.md)');
             }
         } else {
-            $this->info("บันทึกพิกัดแล้ว {$stats['updated']} รายการ");
+            $this->info("บันทึกแล้ว {$stats['updated']} รายการ"
+                .(($stats['address_filled'] ?? 0) > 0 ? " · ที่อยู่ {$stats['address_filled']} รายการ" : ''));
         }
 
         return self::SUCCESS;

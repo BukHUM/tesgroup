@@ -24,12 +24,14 @@ class ParentZoneSeeder extends Seeder
         ];
 
         foreach ($regions as $row) {
+            $inactive = $row['parent_zone_code'] === 'WEST' ? 1 : 0;
+
             ParentZone::updateOrCreate(
                 ['parent_zone_code' => $row['parent_zone_code']],
                 [
                     'parent_id' => null,
                     'parent_zone_name' => $row['parent_zone_name'],
-                    'inactive' => 0,
+                    'inactive' => $inactive,
                     'update_by' => 0,
                 ]
             );

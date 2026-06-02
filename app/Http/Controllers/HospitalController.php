@@ -15,6 +15,7 @@ use App\Models\HospitalLineRecipient;
 use App\Models\HospitalType;
 use App\Models\LinePendingLink;
 use App\Services\GooglePlacesSearchService;
+use App\Services\HospitalRegionAssignerService;
 use App\Services\HospitalEmailSyncService;
 use App\Services\HospitalTypeSyncService;
 use App\Support\HospitalEmailPayload;
@@ -43,8 +44,8 @@ class HospitalController extends Controller
     use ValidatesHospitalTypeName;
 
     private const LIST_QUERY_KEYS = [
-        'page', 'per_page', 'search', 'status', 'zone', 'type',
-        'schedule_strict', 'has_schedule', 'line_linked', 'line_notify', 'contract_expiring', 'line_no_coords', 'strict_no_schedule', 'operational',
+        'page', 'per_page', 'search', 'status', 'zone', 'type', 'region_status',
+        'schedule_strict', 'has_schedule', 'line_linked', 'line_notify', 'contract_expiring', 'line_no_coords', 'no_coords', 'no_route', 'strict_no_schedule', 'operational',
     ];
 
     private const LIST_SESSION_KEY = 'hospitals.index.last_query';
@@ -237,6 +238,8 @@ class HospitalController extends Controller
             });
         }
 
+        $this->applyHospitalRegionStatusFilter($query, $request);
+
         $this->applyHospitalOperationalFilters($query, $request);
 
         return $query;
@@ -253,25 +256,20 @@ class HospitalController extends Controller
             return null;
         }
 
-        if ($request->filled('status')) {
-            return match ($request->status) {
-                'active' => $stats['active'],
-                'suspended' => $stats['suspended'],
-                'new' => $stats['new'],
-                default => $stats['total'],
-            };
-        }
-
         if ($request->filled('operational')) {
             return match ($request->input('operational')) {
                 'schedule_strict' => $stats['strict'],
                 'has_schedule' => $stats['has_schedule'],
                 'no_schedule' => max(0, $stats['active'] - $stats['has_schedule']),
                 'line_linked' => $stats['line_linked'],
+                'line_not_linked' => $stats['line_not_linked'],
                 'line_notify' => $stats['line_notify'],
                 'contract_expiring' => $stats['contract_expiring'],
                 'line_no_coords' => $stats['line_no_coords'],
+                'no_coords' => $stats['no_coords'],
+                'no_route' => $stats['no_route'],
                 'strict_no_schedule' => $stats['strict_no_schedule'],
+                'data_review' => $stats['data_review'],
                 default => null,
             };
         }
@@ -284,8 +282,8 @@ class HospitalController extends Controller
             return $request->boolean('has_schedule') ? $stats['has_schedule'] : max(0, $stats['active'] - $stats['has_schedule']);
         }
 
-        if ($request->boolean('line_linked')) {
-            return $stats['line_linked'];
+        if ($request->has('line_linked')) {
+            return $request->boolean('line_linked') ? $stats['line_linked'] : $stats['line_not_linked'];
         }
 
         if ($request->boolean('line_notify')) {
@@ -300,8 +298,29 @@ class HospitalController extends Controller
             return $stats['line_no_coords'];
         }
 
+        if ($request->boolean('no_coords')) {
+            return $stats['no_coords'];
+        }
+
+        if ($request->boolean('no_route')) {
+            return $stats['no_route'];
+        }
+
         if ($request->boolean('strict_no_schedule')) {
             return $stats['strict_no_schedule'];
+        }
+
+        if ($request->filled('region_status') && $request->input('region_status') === 'missing') {
+            return $stats['missing_region'];
+        }
+
+        if ($request->filled('status')) {
+            return match ($request->status) {
+                'active' => $stats['active'],
+                'suspended' => $stats['suspended'],
+                'new' => $stats['new'],
+                default => $stats['total'],
+            };
         }
 
         return $stats['active'];
@@ -315,10 +334,14 @@ class HospitalController extends Controller
                 'has_schedule' => $query->withScheduleContent(),
                 'no_schedule' => $query->withoutScheduleContent(),
                 'line_linked' => $query->withActiveLineRecipients(),
+                'line_not_linked' => $query->withoutActiveLineRecipients(),
                 'line_notify' => $query->lineNotifyEnabled(),
                 'contract_expiring' => $query->contractExpiringWithinDays(30),
                 'line_no_coords' => $query->lineWithoutCoordinates(),
+                'no_coords' => $query->withoutCoordinates(),
+                'no_route' => $query->withoutWorkRoute(),
                 'strict_no_schedule' => $query->strictSchedule()->withoutScheduleContent(),
+                'data_review' => $query->needsDataReview(),
                 default => null,
             };
 
@@ -337,8 +360,12 @@ class HospitalController extends Controller
             }
         }
 
-        if ($request->boolean('line_linked')) {
-            $query->withActiveLineRecipients();
+        if ($request->has('line_linked')) {
+            if ($request->boolean('line_linked')) {
+                $query->withActiveLineRecipients();
+            } else {
+                $query->withoutActiveLineRecipients();
+            }
         }
 
         if ($request->boolean('line_notify')) {
@@ -353,6 +380,14 @@ class HospitalController extends Controller
             $query->lineWithoutCoordinates();
         }
 
+        if ($request->boolean('no_coords')) {
+            $query->withoutCoordinates();
+        }
+
+        if ($request->boolean('no_route')) {
+            $query->withoutWorkRoute();
+        }
+
         if ($request->boolean('strict_no_schedule')) {
             $query->strictSchedule()->withoutScheduleContent();
         }
@@ -363,8 +398,23 @@ class HospitalController extends Controller
         return $request->filled('search')
             || $request->filled('zone')
             || $request->filled('type')
+            || $request->filled('region_status')
             || $request->filled('operational')
+            || ($request->filled('status') && $this->hospitalIndexOperationalFilterCount($request) > 0)
             || $this->hospitalIndexOperationalFilterCount($request) > 1;
+    }
+
+    private function applyHospitalRegionStatusFilter(Builder $query, Request $request): void
+    {
+        if (! $request->filled('region_status')) {
+            return;
+        }
+
+        match ($request->input('region_status')) {
+            'missing' => $query->whereNull('parent_zone_id'),
+            'assigned' => $query->whereNotNull('parent_zone_id'),
+            default => null,
+        };
     }
 
     /** @return int จำนวนตัวกรองการดำเนินงานที่เปิดพร้อมกัน (มากกว่า 1 = ต้องนับจาก query จริง) */
@@ -378,7 +428,7 @@ class HospitalController extends Controller
         if ($request->has('has_schedule')) {
             $count++;
         }
-        if ($request->boolean('line_linked')) {
+        if ($request->has('line_linked')) {
             $count++;
         }
         if ($request->boolean('line_notify')) {
@@ -388,6 +438,12 @@ class HospitalController extends Controller
             $count++;
         }
         if ($request->boolean('line_no_coords')) {
+            $count++;
+        }
+        if ($request->boolean('no_coords')) {
+            $count++;
+        }
+        if ($request->boolean('no_route')) {
             $count++;
         }
         if ($request->boolean('strict_no_schedule')) {
@@ -571,8 +627,10 @@ class HospitalController extends Controller
         $request->validate([
             'hospital_name' => 'required|string|max:255',
             'tel' => 'required|string|max:100',
-            'email011' => 'required|email|max:255',
-            'route_id' => ['required', 'integer', Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->whereNotNull('parent_id')->where('inactive', 0))],
+            'email011' => ['nullable', 'email', 'max:255'],
+            'route_id' => ['nullable', 'integer', Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->where(function ($qq) {
+                $qq->whereNotNull('parent_id')->orWhere('applies_all_regions', true);
+            })->where('inactive', 0))],
             'region_id' => ['nullable', 'integer'],
             'hospital_type' => $this->hospitalTypeValidationRules(),
             'collection_schedule_json' => ['nullable', 'string', 'max:16000'],
@@ -583,9 +641,9 @@ class HospitalController extends Controller
             'line_near_distance_km' => ['nullable', 'numeric', 'min:0.5', 'max:50'],
             'line_recipients_json' => ['nullable', 'string', 'max:32000'],
             'map_coords' => ['required', 'string', 'max:500'],
+            'address' => ['nullable', 'string', 'max:500'],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
-            'route_id.required' => 'กรุณาเลือกสายงาน',
         ]);
 
         try {
@@ -604,6 +662,7 @@ class HospitalController extends Controller
                 'payment_type3' => $request->payment_type3,
                 'latitude' => $coordinates['latitude'],
                 'longitude' => $coordinates['longitude'],
+                'address' => $request->filled('address') ? trim((string) $request->address) : null,
                 'time_in' => $this->normalizeHospitalTime($request->time_in, 'time_in'),
                 'time_out' => $this->normalizeHospitalTime($request->time_out, 'time_out'),
                 'note' => $request->note,
@@ -656,6 +715,7 @@ class HospitalController extends Controller
     {
         $hospital->load([
             'parentZone.parentZone',
+            'parentZone.thailandProvinces',
             'emails' => fn ($q) => $q->where('inactive', 0)->orderByDesc('is_primary')->orderBy('label'),
             'lineRecipients' => fn ($q) => $q->orderByDesc('is_active')->orderBy('id'),
         ]);
@@ -727,8 +787,10 @@ class HospitalController extends Controller
         $request->validate([
             'hospital_name' => 'required|string|max:255',
             'tel' => 'required|string|max:100',
-            'email011' => 'required|email|max:255',
-            'route_id' => ['required', 'integer', Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->whereNotNull('parent_id')->where('inactive', 0))],
+            'email011' => ['nullable', 'email', 'max:255'],
+            'route_id' => ['nullable', 'integer', Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->where(function ($qq) {
+                $qq->whereNotNull('parent_id')->orWhere('applies_all_regions', true);
+            })->where('inactive', 0))],
             'region_id' => ['nullable', 'integer'],
             'hospital_type' => $this->hospitalTypeValidationRules(),
             'collection_schedule_json' => ['nullable', 'string', 'max:16000'],
@@ -739,9 +801,9 @@ class HospitalController extends Controller
             'remove_contract_document' => ['nullable', 'boolean'],
             'line_near_distance_km' => ['nullable', 'numeric', 'min:0.5', 'max:50'],
             'map_coords' => ['required', 'string', 'max:500'],
+            'address' => ['nullable', 'string', 'max:500'],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
-            'route_id.required' => 'กรุณาเลือกสายงาน',
         ]);
 
         try {
@@ -760,6 +822,7 @@ class HospitalController extends Controller
                 'payment_type3' => $request->payment_type3,
                 'latitude' => $coordinates['latitude'],
                 'longitude' => $coordinates['longitude'],
+                'address' => $request->filled('address') ? trim((string) $request->address) : null,
                 'time_in' => $this->normalizeHospitalTime($request->time_in, 'time_in'),
                 'time_out' => $this->normalizeHospitalTime($request->time_out, 'time_out'),
                 'note' => $request->note,
@@ -1045,10 +1108,10 @@ class HospitalController extends Controller
         );
     }
 
-    protected function validateAndResolveParentZoneId(Request $request): int
+    protected function validateAndResolveParentZoneId(Request $request): ?int
     {
         if (! $request->filled('route_id')) {
-            throw ValidationException::withMessages(['route_id' => 'กรุณาเลือกสายงาน']);
+            return null;
         }
 
         $route = ParentZone::routes()->active()->find((int) $request->route_id);
@@ -1062,23 +1125,24 @@ class HospitalController extends Controller
     }
 
     /**
-     * @return list<array{id: int, region_id: int, region_name: string, label: string, code: string|null}>
+     * @return list<array{id: int, region_id: int|null, region_name: string, label: string, code: string|null}>
      */
     protected function allRoutesForHospitalForm(): array
     {
         return ParentZone::routes()
             ->active()
-            ->with(['parentZone:id,parent_zone_name'])
+            ->with(['parentZone:id,parent_zone_name', 'thailandProvinces'])
             ->orderBy('parent_id')
             ->orderBy('parent_zone_code')
             ->orderBy('parent_zone_name')
-            ->get(['id', 'parent_id', 'parent_zone_name', 'parent_zone_code'])
+            ->get(['id', 'parent_id', 'parent_zone_name', 'parent_zone_code', 'applies_all_regions'])
             ->map(fn (ParentZone $route) => [
                 'id' => $route->id,
-                'region_id' => (int) $route->parent_id,
-                'region_name' => $route->parentZone?->parent_zone_name ?? '—',
-                'label' => $route->parent_zone_name,
+                'region_id' => $route->isAllRegionsRoute() ? null : ($route->parent_id !== null ? (int) $route->parent_id : null),
+                'region_name' => $route->isAllRegionsRoute() ? 'ทุกภูมิภาค' : ($route->parentZone?->parent_zone_name ?? '—'),
+                'label' => $route->routeHospitalDisplayLabel(),
                 'code' => $route->parent_zone_code,
+                'applies_all_regions' => $route->isAllRegionsRoute(),
             ])
             ->values()
             ->all();
@@ -1289,6 +1353,65 @@ class HospitalController extends Controller
         return response()->json([
             'results' => $payload['results'],
             'provider' => $payload['provider'],
+        ]);
+    }
+
+    public function resolveRegionFromCoordinates(Request $request, HospitalRegionAssignerService $assigner): JsonResponse
+    {
+        $resolved = $assigner->resolveFromCoordinates(
+            $request->query('lat') !== null ? (string) $request->query('lat') : null,
+            $request->query('lng') !== null ? (string) $request->query('lng') : null,
+        );
+
+        if ($resolved === null) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'ไม่สามารถระบุภูมิภาคจากพิกัดนี้ได้',
+            ]);
+        }
+
+        $region = ParentZone::query()
+            ->regions()
+            ->active()
+            ->where('parent_zone_code', $resolved['region_code'])
+            ->first(['id', 'parent_zone_name', 'parent_zone_code']);
+
+        if ($region === null) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'ไม่พบภูมิภาคในระบบสำหรับรหัส '.$resolved['region_code'],
+            ]);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'region_id' => $region->id,
+            'region_name' => $region->parent_zone_name,
+            'region_code' => $resolved['region_code'],
+            'province' => $resolved['province'],
+            'source' => $resolved['source'],
+        ]);
+    }
+
+    public function reverseGeocodeAddress(Request $request, GooglePlacesSearchService $placesSearch): JsonResponse
+    {
+        $data = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        $address = $placesSearch->reverseGeocode((string) $data['lat'], (string) $data['lng']);
+
+        if ($address === null) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'ไม่สามารถดึงที่อยู่จากพิกัดนี้ได้',
+            ]);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'address' => $address,
         ]);
     }
 

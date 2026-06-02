@@ -32,13 +32,13 @@ class HospitalCoordinateScheduleServiceTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_defaults_only_missing_coordinates(): void
+    public function test_defaults_target_missing_address(): void
     {
         $service = new HospitalCoordinateScheduleService(new AppSettingService);
         $settings = $service->get();
 
         $this->assertFalse($settings['enabled']);
-        $this->assertFalse($settings['overwrite']);
+        $this->assertSame('missing_address', $settings['target']);
         $this->assertFalse($settings['include_inactive']);
         $this->assertSame(['03:00', '11:00', '19:00'], $settings['times']);
     }
@@ -64,7 +64,7 @@ class HospitalCoordinateScheduleServiceTest extends TestCase
         $service->save([
             'enabled' => true,
             'times' => ['09:15', '14:00'],
-            'overwrite' => false,
+            'target' => 'missing_address',
         ]);
 
         Carbon::setTestNow(Carbon::parse('2026-06-02 09:14:00', config('app.timezone')));
@@ -79,7 +79,7 @@ class HospitalCoordinateScheduleServiceTest extends TestCase
         Carbon::setTestNow();
     }
 
-    public function test_artisan_options_default_without_overwrite(): void
+    public function test_artisan_options_use_target(): void
     {
         $service = new HospitalCoordinateScheduleService(new AppSettingService);
         $service->save([
@@ -88,15 +88,28 @@ class HospitalCoordinateScheduleServiceTest extends TestCase
             'limit_per_run' => 25,
             'max_calls' => 20,
             'sleep_ms' => 400,
-            'overwrite' => false,
+            'target' => 'missing_address',
             'include_inactive' => false,
         ]);
 
         $options = $service->artisanOptions();
 
         $this->assertTrue($options['--execute']);
+        $this->assertSame('missing_address', $options['--target']);
         $this->assertSame(25, $options['--limit']);
         $this->assertArrayNotHasKey('--overwrite', $options);
         $this->assertArrayNotHasKey('--include-inactive', $options);
+    }
+
+    public function test_legacy_overwrite_maps_to_overwrite_all_target(): void
+    {
+        $service = new HospitalCoordinateScheduleService(new AppSettingService);
+        $service->save([
+            'enabled' => true,
+            'times' => ['08:00'],
+            'overwrite' => true,
+        ]);
+
+        $this->assertSame('overwrite_all', $service->get()['target']);
     }
 }

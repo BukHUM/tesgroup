@@ -11,6 +11,7 @@
     $routes = $routes ?? collect();
     $inputClass = $inputClass ?? 'w-full rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-900 shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
     $showRegion = $showRegion ?? true;
+    $showLabel = $showLabel ?? true;
     $required = $required ?? true;
     $labelClass = $labelClass ?? 'block text-sm font-medium text-gray-700 mb-2';
     $initialRow = $selectedId !== null && $selectedId !== ''
@@ -20,9 +21,11 @@
 
 <div class="grid grid-cols-1 gap-6 {{ $showRegion ? 'md:grid-cols-2' : '' }}">
     <div>
+        @if($showLabel)
         <label for="{{ $searchId }}" class="{{ $labelClass }}">
             สายงาน @if($required)<span class="text-red-500">*</span>@endif
         </label>
+        @endif
         <div class="relative">
             <input type="text" id="{{ $searchId }}" autocomplete="off"
                    value="{{ $initialRow['label'] ?? '' }}"

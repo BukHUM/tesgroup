@@ -41,6 +41,12 @@
         'tone' => 'location',
     ])
         <dl class="{{ $fg }} space-y-5">
+            @if(filled($hospital->address))
+                <div>
+                    <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">ที่อยู่</dt>
+                    <dd class="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-gray-900">{{ $hospital->address }}</dd>
+                </div>
+            @endif
             <div>
                 <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">พิกัดสถานที่</dt>
                 <dd class="mt-1 text-sm text-gray-900">

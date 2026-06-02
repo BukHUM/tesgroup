@@ -43,6 +43,9 @@ class Factory extends Model
         if ($zone === null) {
             return null;
         }
+        if ($zone->isAllRegionsRoute()) {
+            return null;
+        }
 
         return $zone->parent_id !== null ? (int) $zone->parent_id : (int) $zone->id;
     }
@@ -53,6 +56,9 @@ class Factory extends Model
         $zone = $this->parentZone;
         if ($zone === null) {
             return null;
+        }
+        if ($zone->isAllRegionsRoute()) {
+            return 'ทุกภูมิภาค';
         }
 
         if ($zone->parent_id === null) {
@@ -71,5 +77,10 @@ class Factory extends Model
     public function scopeActive($query)
     {
         return $query->where('inactive', 0);
+    }
+
+    public function hasCoordinates(): bool
+    {
+        return filled($this->latitude) && filled($this->longitude);
     }
 }

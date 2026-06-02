@@ -58,6 +58,18 @@
         @enderror
     </div>
 
+    <div>
+        <label for="hospital_address" class="{{ $fl }}">ที่อยู่</label>
+        <textarea id="hospital_address"
+                  name="address"
+                  rows="2"
+                  placeholder="ที่อยู่โรงพยาบาล — จะเติมอัตโนมัติเมื่อเลือกพิกัดจากแผนที่ (ถ้ายังไม่มี)"
+                  class="{{ $fc }} @error('address') border-red-500 @enderror">{{ old('address', $hospital?->address ?? '') }}</textarea>
+        @error('address')
+            <p class="{{ $fe }}">{{ $message }}</p>
+        @enderror
+    </div>
+
     @include('partials.form-time-fields', [
         'fc' => $fc,
         'fl' => $fl,

@@ -1,12 +1,11 @@
 @php
     $hospitalSearchRoutes = collect($allRoutes ?? [])->map(function ($routeRow) {
-        $code = $routeRow['code'] ?? null;
-
         return [
             'id' => $routeRow['id'],
-            'label' => $routeRow['label'].($code ? ' ('.$code.')' : ''),
+            'label' => $routeRow['label'],
             'region_name' => $routeRow['region_name'] ?? '—',
             'parent_id' => $routeRow['region_id'] ?? null,
+            'applies_all_regions' => (bool) ($routeRow['applies_all_regions'] ?? false),
         ];
     })->values();
 @endphp
@@ -49,9 +48,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const modalRegionPickWrap = document.getElementById('modal_region_pick_wrap');
     const modalRegionSelect = document.getElementById('modal_region_select');
     const ajaxStoreUrl = @json(route('hospitals.routes.ajax-store'));
+    const resolveRegionFromCoordsUrl = @json(route('hospitals.resolve-region-from-coords'));
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const routeFilterHint = document.getElementById('route_region_filter_hint');
 
     let initialRouteId = @json($initialRouteId ?? null);
+    let coordsFilterRegionId = null;
+    let coordsResolveToken = 0;
 
     const routeById = {};
     hospitalSearchRoutes.forEach(function (r) {
@@ -64,6 +67,66 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         return opt ? opt.name : '—';
     }
+
+    function updateRouteFilterHint() {
+        if (!routeFilterHint) return;
+        if (coordsFilterRegionId) {
+            routeFilterHint.textContent = 'แสดงสายงานในภูมิภาค: ' + regionLabel(coordsFilterRegionId) + ' (จากพิกัดสถานที่)';
+        } else {
+            routeFilterHint.textContent = 'ไม่บังคับ — เลือกภายหลังได้';
+        }
+    }
+
+    function applyRouteRegionFilter(regionId) {
+        coordsFilterRegionId = regionId ? String(regionId) : null;
+        const ctrl = window.tesRouteDropdownControllers?.hospital_route;
+        if (ctrl && typeof ctrl.setFilterRegionId === 'function') {
+            ctrl.setFilterRegionId(coordsFilterRegionId);
+        }
+        updateRouteFilterHint();
+    }
+
+    async function resolveRegionFromCoords(lat, lng) {
+        const token = ++coordsResolveToken;
+        try {
+            const url = resolveRegionFromCoordsUrl
+                + '?lat=' + encodeURIComponent(lat)
+                + '&lng=' + encodeURIComponent(lng);
+            const res = await fetch(url, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const data = await res.json();
+            if (token !== coordsResolveToken) return;
+
+            if (data.ok && data.region_id) {
+                applyRouteRegionFilter(data.region_id);
+                if (!routeHidden?.value) {
+                    regionIdInput.value = String(data.region_id);
+                    regionDisplay.value = data.region_name || regionLabel(data.region_id);
+                }
+            } else {
+                applyRouteRegionFilter(null);
+            }
+        } catch (err) {
+            if (token === coordsResolveToken) {
+                applyRouteRegionFilter(null);
+            }
+        }
+    }
+
+    document.addEventListener('hospital-coords-changed', function (e) {
+        const lat = e.detail?.lat;
+        const lng = e.detail?.lng;
+        if (!lat || !lng) {
+            applyRouteRegionFilter(null);
+            if (!routeHidden?.value) {
+                regionDisplay.value = '';
+                regionIdInput.value = '';
+            }
+            return;
+        }
+        resolveRegionFromCoords(lat, lng);
+    });
 
     function syncRegionFromRoute(item) {
         const routeId = routeHidden?.value || '';
@@ -261,9 +324,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 const routePayload = {
                     id: data.route.id,
-                    label: data.route.label + (data.route.code ? ' (' + data.route.code + ')' : ''),
+                    label: data.route.label,
                     region_name: regionLabel(rid),
                     parent_id: parseInt(rid, 10),
+                    applies_all_regions: false,
                 };
 
                 selectRouteRow(routePayload, data.route.id);
@@ -314,6 +378,12 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     } else {
         syncRegionFromRoute(null);
+    }
+
+    const latEl = document.getElementById('latitude');
+    const lngEl = document.getElementById('longitude');
+    if (latEl?.value && lngEl?.value && !coordsFilterRegionId) {
+        resolveRegionFromCoords(latEl.value, lngEl.value);
     }
 });
 </script>

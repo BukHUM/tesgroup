@@ -9,10 +9,13 @@ use App\Services\GooglePlacesSearchService;
 use App\Services\HospitalCoordinateFillJobService;
 use App\Services\HospitalCoordinateFillService;
 use App\Services\HospitalCoordinateScheduleService;
+use App\Services\HospitalRegionAssignerService;
+use App\Services\RegionAssignJobService;
 use App\Support\ConsoleScriptRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -48,6 +51,14 @@ class SettingsScriptController extends Controller
             $viewData['coordinateSchedule'] = app(HospitalCoordinateScheduleService::class)->get();
         }
 
+        if (in_array($script['options_view'] ?? '', ['assign-hospital-regions', 'assign-factory-regions'], true)) {
+            $entity = ($script['options_view'] ?? '') === 'assign-factory-regions' ? 'factory' : 'hospital';
+            $regionJob = app(RegionAssignJobService::class);
+            $viewData['regionAssignStats'] = $regionJob->statsForEntity($entity);
+            $viewData['regionAssignEntity'] = $entity;
+            $viewData['regionDryRunPreview'] = $regionJob->previewSummaryForUser((int) auth()->id(), $entity);
+        }
+
         return view('settings.scripts.show', $viewData);
     }
 
@@ -62,12 +73,20 @@ class SettingsScriptController extends Controller
             'preview' => 'nullable|integer|min:1|max:200',
             'max_calls' => 'nullable|integer|min:1|max:5000',
             'sleep' => 'nullable|integer|min:0|max:10000',
+            'target' => 'nullable|in:missing_coords,missing_address,overwrite_all',
             'overwrite' => 'nullable|boolean',
             'include_inactive' => 'nullable|boolean',
             'execute' => 'nullable|boolean',
             'force_refresh' => 'nullable|boolean',
             'use_dry_run_cache' => 'nullable|boolean',
         ]);
+
+        $target = $request->input('target');
+        if (! is_string($target) || $target === '') {
+            $target = $request->boolean('overwrite')
+                ? HospitalCoordinateFillJobService::TARGET_OVERWRITE_ALL
+                : HospitalCoordinateFillJobService::TARGET_MISSING_COORDS;
+        }
 
         $result = $jobService->startJob([
             'execute' => $request->boolean('execute'),
@@ -78,7 +97,7 @@ class SettingsScriptController extends Controller
             'preview' => $request->integer('preview', 30),
             'max_calls' => $request->integer('max_calls', 200),
             'sleep' => $request->integer('sleep', 250),
-            'overwrite' => $request->boolean('overwrite'),
+            'target' => $target,
             'include_inactive' => $request->boolean('include_inactive'),
         ], (int) auth()->id(), $placesSearch);
 
@@ -111,6 +130,70 @@ class SettingsScriptController extends Controller
         ]);
     }
 
+    public function assignRegionsInit(
+        Request $request,
+        string $entity,
+        RegionAssignJobService $jobService,
+    ): JsonResponse {
+        if (! in_array($entity, ['hospital', 'factory'], true)) {
+            return response()->json(['success' => false, 'message' => 'ประเภทข้อมูลไม่ถูกต้อง'], 404);
+        }
+
+        $request->validate([
+            'execute' => 'nullable|boolean',
+            'use_dry_run_cache' => 'nullable|boolean',
+            'update_changed_regions' => 'nullable|boolean',
+        ]);
+
+        $result = $jobService->startJob($entity, [
+            'execute' => $request->boolean('execute'),
+            'use_dry_run_cache' => $request->boolean('use_dry_run_cache'),
+            'update_changed_regions' => $request->boolean('update_changed_regions'),
+        ], (int) auth()->id());
+
+        return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
+    }
+
+    public function assignRegionsStep(
+        Request $request,
+        string $entity,
+        RegionAssignJobService $jobService,
+        HospitalRegionAssignerService $assigner,
+    ): JsonResponse {
+        if (! in_array($entity, ['hospital', 'factory'], true)) {
+            return response()->json(['success' => false, 'message' => 'ประเภทข้อมูลไม่ถูกต้อง'], 404);
+        }
+
+        $request->validate([
+            'job_id' => 'required|string|uuid',
+        ]);
+
+        $result = $jobService->runStep(
+            (string) $request->input('job_id'),
+            (int) auth()->id(),
+            $assigner,
+        );
+
+        return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
+    }
+
+    public function assignRegionsStats(string $entity, RegionAssignJobService $jobService): JsonResponse
+    {
+        if (! in_array($entity, ['hospital', 'factory'], true)) {
+            return response()->json(['success' => false, 'message' => 'ประเภทข้อมูลไม่ถูกต้อง'], 404);
+        }
+
+        $stats = $jobService->statsForEntity($entity);
+        if ($stats === null) {
+            return response()->json(['success' => false, 'message' => 'ไม่พบข้อมูลสถิติ'], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'stats' => $stats,
+        ]);
+    }
+
     public function fillHospitalCoordinatesSchedule(
         Request $request,
         HospitalCoordinateScheduleService $scheduleService,
@@ -123,6 +206,7 @@ class SettingsScriptController extends Controller
             'limit_per_run' => 'nullable|integer|min:1|max:500',
             'max_calls' => 'nullable|integer|min:1|max:500',
             'sleep_ms' => 'nullable|integer|min:0|max:10000',
+            'target' => 'nullable|in:missing_coords,missing_address,overwrite_all',
             'overwrite' => 'nullable|boolean',
             'include_inactive' => 'nullable|boolean',
         ]);
@@ -139,6 +223,13 @@ class SettingsScriptController extends Controller
             ], 422);
         }
 
+        $scheduleTarget = $validated['target'] ?? null;
+        if (! is_string($scheduleTarget) || $scheduleTarget === '') {
+            $scheduleTarget = $request->boolean('overwrite')
+                ? HospitalCoordinateFillJobService::TARGET_OVERWRITE_ALL
+                : HospitalCoordinateFillJobService::TARGET_MISSING_COORDS;
+        }
+
         $saved = $scheduleService->save([
             'enabled' => $request->boolean('enabled'),
             'times' => $times,
@@ -146,7 +237,7 @@ class SettingsScriptController extends Controller
             'limit_per_run' => $validated['limit_per_run'] ?? 30,
             'max_calls' => $validated['max_calls'] ?? 30,
             'sleep_ms' => $validated['sleep_ms'] ?? 500,
-            'overwrite' => $request->boolean('overwrite'),
+            'target' => $scheduleTarget,
             'include_inactive' => $request->boolean('include_inactive'),
         ]);
 
@@ -173,16 +264,17 @@ class SettingsScriptController extends Controller
         $missingActive = (int) Hospital::query()->where('inactive', 0)->withoutCoordinates()->count();
         $withActive = (int) Hospital::query()
             ->where('inactive', 0)
-            ->whereNotNull('latitude')
-            ->where('latitude', '!=', '')
-            ->whereNotNull('longitude')
-            ->where('longitude', '!=', '')
+            ->withCoordinates()
             ->count();
+        $missingAddressActive = Schema::hasColumn('tb_hospital', 'address')
+            ? (int) Hospital::query()->where('inactive', 0)->withCoordinates()->withoutAddress()->count()
+            : 0;
         $missingAll = (int) Hospital::query()->withoutCoordinates()->count();
         $totalActive = max(1, $missingActive + $withActive);
 
         return [
             'missing_active' => $missingActive,
+            'missing_address_active' => $missingAddressActive,
             'missing_all' => $missingAll,
             'with_coordinates_active' => $withActive,
             'total_active' => $totalActive,
@@ -233,7 +325,7 @@ class SettingsScriptController extends Controller
             'message' => $exitCode === 0
                 ? ($executed
                     ? match ($slug) {
-                        'assign-hospital-regions' => 'บันทึกภูมิภาคเรียบร้อย',
+                        'assign-hospital-regions', 'assign-factory-regions' => 'บันทึกภูมิภาคเรียบร้อย',
                         'fill-hospital-coordinates' => 'บันทึกพิกัดเรียบร้อย',
                         default => 'รันสคริปต์เรียบร้อย',
                     }
@@ -301,7 +393,7 @@ class SettingsScriptController extends Controller
             return $options;
         }
 
-        if ($view === 'assign-hospital-regions') {
+        if (in_array($view, ['assign-hospital-regions', 'assign-factory-regions'], true)) {
             $request->validate([
                 'source' => 'nullable|in:both,text,coords',
                 'limit' => 'nullable|integer|min:1|max:50000',
@@ -349,13 +441,22 @@ class SettingsScriptController extends Controller
                 'preview' => 'nullable|integer|min:1|max:200',
                 'max_calls' => 'nullable|integer|min:1|max:5000',
                 'sleep' => 'nullable|integer|min:0|max:10000',
+                'target' => 'nullable|in:missing_coords,missing_address,overwrite_all',
                 'overwrite' => 'nullable|boolean',
                 'include_inactive' => 'nullable|boolean',
                 'execute' => 'nullable|boolean',
             ]);
 
+            $target = $request->input('target');
+            if (! is_string($target) || $target === '') {
+                $target = $request->boolean('overwrite')
+                    ? HospitalCoordinateFillJobService::TARGET_OVERWRITE_ALL
+                    : HospitalCoordinateFillJobService::TARGET_MISSING_COORDS;
+            }
+
             $options = [
                 '--provider' => $request->input('provider', 'auto'),
+                '--target' => $target,
                 '--preview' => (string) $request->integer('preview', 30),
                 '--max-calls' => (string) $request->integer('max_calls', 200),
                 '--sleep' => (string) $request->integer('sleep', 250),
@@ -366,9 +467,6 @@ class SettingsScriptController extends Controller
             }
             if ($request->filled('limit')) {
                 $options['--limit'] = (string) $request->integer('limit');
-            }
-            if ($request->boolean('overwrite')) {
-                $options['--overwrite'] = true;
             }
             if ($request->boolean('include_inactive')) {
                 $options['--include-inactive'] = true;

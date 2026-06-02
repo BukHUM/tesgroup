@@ -6,6 +6,7 @@
     $fl = $fl ?? 'mb-2 block text-sm font-medium text-gray-700';
     $fe = $fe ?? 'mt-1.5 text-sm text-red-600';
     $fg = $fg ?? 'gap-5';
+    $routeBtnClass = 'inline-flex shrink-0 items-center justify-center rounded-lg border border-primary-300 bg-primary-50 px-3 py-2.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100';
     $regionDisplayName = '';
     if ($selRoute && $allRoutes !== []) {
         foreach ($allRoutes as $routeRow) {
@@ -26,19 +27,18 @@
     }
     $regionReadonlyClass = 'w-full cursor-not-allowed rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-700 shadow-sm';
     $searchRoutes = collect($allRoutes)->map(function ($routeRow) {
-        $code = $routeRow['code'] ?? null;
-
         return [
             'id' => $routeRow['id'],
-            'label' => ($code ? 'สาย '.$code.' - ' : '').$routeRow['label'],
+            'label' => $routeRow['label'],
             'region_name' => $routeRow['region_name'] ?? '—',
             'parent_id' => $routeRow['region_id'] ?? null,
         ];
     })->values();
 @endphp
 
-<div class="grid grid-cols-1 {{ $fg }} lg:grid-cols-3">
-    <div class="lg:col-span-2">
+<div class="grid grid-cols-1 {{ $fg }} lg:grid-cols-[minmax(0,1.55fr)_minmax(0,0.85fr)]">
+    <div class="min-w-0">
+        <label for="hospital_route_search" class="{{ $fl }}">สายงาน</label>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
             <div class="min-w-0 flex-1">
                 @include('partials.searchable-route-dropdown', [
@@ -48,18 +48,23 @@
                     'routes' => $searchRoutes,
                     'selectedId' => $selRoute,
                     'showRegion' => false,
-                    'required' => true,
+                    'showLabel' => false,
+                    'required' => false,
                     'inputClass' => $fc,
                 ])
             </div>
             <button type="button" id="btn_add_route"
-                    class="inline-flex shrink-0 items-center justify-center rounded-lg border border-primary-300 bg-primary-50 px-3 py-2.5 text-sm font-medium text-primary-700 transition hover:bg-primary-100"
+                    class="{{ $routeBtnClass }}"
                     title="เพิ่มสายงานใหม่">
-                <i class="fas fa-plus mr-1.5"></i>เพิ่มสายงาน
+                <i class="fas fa-plus mr-1.5"></i><span class="whitespace-nowrap">เพิ่มสายงาน</span>
             </button>
         </div>
+        <p id="route_region_filter_hint" class="mt-1 text-xs text-gray-500">ไม่บังคับ — เลือกภายหลังได้</p>
+        @error('route_id')
+            <p class="{{ $fe }}">{{ $message }}</p>
+        @enderror
     </div>
-    <div class="lg:col-span-1">
+    <div class="min-w-0">
         <label for="region_display" class="{{ $fl }}">ภูมิภาค</label>
         <input type="text" id="region_display" value="{{ $regionDisplayName }}"
                readonly tabindex="-1" aria-readonly="true"

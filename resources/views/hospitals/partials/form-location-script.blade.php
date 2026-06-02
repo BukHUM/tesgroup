@@ -42,6 +42,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const mapSearchResultsList = document.getElementById('hospital_map_search_results_list');
     const geocodeSearchUrl = @json(route('hospitals.geocode-search'));
     const resolveMapUrlUrl = @json(route('hospitals.resolve-map-url'));
+    const reverseGeocodeUrl = @json(route('hospitals.reverse-geocode'));
+    const addressInput = document.getElementById('hospital_address');
     const form = document.getElementById('hospital-location-fields')?.closest('form');
 
     if (!mapCoordsInput || !latInput || !lngInput) return;
@@ -53,6 +55,9 @@ document.addEventListener('DOMContentLoaded', function () {
     let mapMarker = null;
     let pickerLatLng = null;
     let mapUrlResolveToken = 0;
+    let pickerSelectedAddress = '';
+    let reverseGeocodeToken = 0;
+    let addressResolveDebounceTimer = null;
 
     function parseCoordinates(text) {
         const t = (text || '').trim();
@@ -99,6 +104,7 @@ document.addEventListener('DOMContentLoaded', function () {
             latInput.value = '';
             lngInput.value = '';
             if (preview) preview.textContent = '';
+            notifyCoordsChanged(null);
             return false;
         }
         latInput.value = pair.lat;
@@ -108,7 +114,75 @@ document.addEventListener('DOMContentLoaded', function () {
             preview.classList.remove('text-red-600');
             preview.classList.add('text-gray-500');
         }
+        notifyCoordsChanged(pair);
+        scheduleAddressResolve(pair, false);
         return true;
+    }
+
+    function notifyCoordsChanged(pair) {
+        document.dispatchEvent(new CustomEvent('hospital-coords-changed', {
+            detail: pair ? { lat: pair.lat, lng: pair.lng } : { lat: null, lng: null },
+        }));
+    }
+
+    function addressFieldIsEmpty() {
+        return !addressInput || !addressInput.value.trim();
+    }
+
+    function maybeFillAddress(text) {
+        const value = (text || '').trim();
+        if (!addressInput || !value || !addressFieldIsEmpty()) {
+            return;
+        }
+        addressInput.value = value;
+    }
+
+    function buildAddressFromSearchItem(item) {
+        if (!item) return '';
+        const secondary = (item.secondary || '').trim();
+        const label = (item.label || '').trim();
+        return secondary || label;
+    }
+
+    async function fetchReverseGeocodeAddress(lat, lng) {
+        const token = ++reverseGeocodeToken;
+        try {
+            const url = reverseGeocodeUrl
+                + '?lat=' + encodeURIComponent(lat)
+                + '&lng=' + encodeURIComponent(lng);
+            const res = await fetch(url, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const data = await res.json();
+            if (token !== reverseGeocodeToken || !data.ok || !data.address) {
+                return null;
+            }
+            return String(data.address);
+        } catch (err) {
+            return null;
+        }
+    }
+
+    async function resolveAddressForCoords(pair, preferPickerAddress) {
+        if (!pair || !addressFieldIsEmpty()) {
+            return;
+        }
+        if (preferPickerAddress !== false && pickerSelectedAddress) {
+            maybeFillAddress(pickerSelectedAddress);
+            return;
+        }
+        const address = await fetchReverseGeocodeAddress(pair.lat, pair.lng);
+        maybeFillAddress(address);
+    }
+
+    function scheduleAddressResolve(pair, preferPickerAddress) {
+        clearTimeout(addressResolveDebounceTimer);
+        if (!pair || !addressFieldIsEmpty()) {
+            return;
+        }
+        addressResolveDebounceTimer = setTimeout(function () {
+            resolveAddressForCoords(pair, preferPickerAddress);
+        }, 450);
     }
 
     function isGoogleMapsUrl(text) {
@@ -216,6 +290,7 @@ document.addEventListener('DOMContentLoaded', function () {
             mapMarker.on('dragend', function () {
                 const p = mapMarker.getLatLng();
                 pickerLatLng = p;
+                pickerSelectedAddress = '';
                 updatePickerStatus(p.lat, p.lng);
             });
         }
@@ -243,6 +318,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }).addTo(mapInstance);
 
         mapInstance.on('click', function (e) {
+            pickerSelectedAddress = '';
             setPickerMarker(e.latlng, false);
         });
     }
@@ -309,6 +385,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function applyMapSearchResult(item) {
         const pair = normalizePair(item.lat, item.lng);
         if (!pair) return;
+        pickerSelectedAddress = buildAddressFromSearchItem(item);
         ensureMap();
         if (mapInstance) {
             const ll = L.latLng(parseFloat(pair.lat), parseFloat(pair.lng));
@@ -316,6 +393,9 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         if (mapSearchInput) {
             mapSearchInput.value = item.label.split(',')[0] || item.label;
+        }
+        if (mapStatus && pickerSelectedAddress) {
+            mapStatus.textContent = pickerSelectedAddress;
         }
         hideSearchResults();
     }
@@ -538,6 +618,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!pair) return;
         mapCoordsInput.value = formatDisplay(pair.lat, pair.lng);
         syncHiddenFromPair(pair);
+        resolveAddressForCoords(pair, true);
         closeMapModal();
     });
 

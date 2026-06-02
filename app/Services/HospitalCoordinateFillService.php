@@ -51,7 +51,7 @@ class HospitalCoordinateFillService
     }
 
     /**
-     * @return array{lat: string, lng: string, label: string, provider: string, query: string}|null
+     * @return array{lat: string, lng: string, label: string, address: string, provider: string, query: string}|null
      */
     public function resolveCoordinates(Hospital $hospital, string $providerPreference = 'auto'): ?array
     {
@@ -83,12 +83,25 @@ class HospitalCoordinateFillService
                 'lat' => $normalized['lat'],
                 'lng' => $normalized['lng'],
                 'label' => (string) ($row['label'] ?? ''),
+                'address' => $this->addressFromSearchRow($row),
                 'provider' => $usedProvider,
                 'query' => $query,
             ];
         }
 
         return null;
+    }
+
+    /**
+     * @param  array{label?: string, secondary?: string|null}  $row
+     */
+    public function addressFromSearchRow(array $row): string
+    {
+        $secondary = trim((string) ($row['secondary'] ?? ''));
+        $label = trim((string) ($row['label'] ?? ''));
+        $address = $secondary !== '' ? $secondary : $label;
+
+        return $address !== '' ? mb_strimwidth($address, 0, 500, '…') : '';
     }
 
     /**

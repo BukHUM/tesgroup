@@ -22,7 +22,7 @@ class FactoryController extends Controller
     use HandlesListExportAndBulk;
     use RedirectsToListIndex;
 
-    private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status', 'zone'];
+    private const LIST_QUERY_KEYS = ['page', 'per_page', 'search', 'status', 'zone', 'region_status'];
 
     private const LIST_SESSION_KEY = 'factories.index.last_query';
     /**
@@ -166,7 +166,22 @@ class FactoryController extends Controller
             }
         }
 
+        $this->applyFactoryRegionStatusFilter($query, $request);
+
         return $query;
+    }
+
+    private function applyFactoryRegionStatusFilter(Builder $query, Request $request): void
+    {
+        if (! $request->filled('region_status')) {
+            return;
+        }
+
+        match ($request->input('region_status')) {
+            'missing' => $query->whereNull('parent_zone_id'),
+            'assigned' => $query->whereNotNull('parent_zone_id'),
+            default => null,
+        };
     }
 
     private function applyFactoryRegionFilter(Builder $query, int $regionId): void
@@ -186,7 +201,7 @@ class FactoryController extends Controller
      */
     private function factoryIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
     {
-        if ($request->filled('search') || $request->filled('zone')) {
+        if ($request->filled('search') || $request->filled('zone') || $request->filled('region_status')) {
             return null;
         }
 

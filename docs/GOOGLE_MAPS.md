@@ -47,3 +47,9 @@ GOOGLE_MAPS_REGION=TH
 ถ้ายังไม่ได้: ตรวจว่า key จำกัด API ไม่ได้บล็อก `places.googleapis.com` หรือ Text Search และเปิด Billing แล้ว
 
 Endpoint: `GET /hospitals/geocode/search?q=...`
+
+## ความสัมพันธ์กับระบุภูมิภาค
+
+พิกัดที่บันทึกจากฟอร์มหรือสคริปต์ **เติมพิกัด** เก็บใน `tb_hospital.latitude` / `longitude`
+
+สคริปต์ **ระบุภูมิภาค** อ่านคอลัมน์นั้น (ถ้าชื่อไม่มีจังหวัด) แล้วแมปเขตจังหวัดจากไฟล์ offline — ดู [`HOSPITAL_REGION_ASSIGNMENT.md`](./HOSPITAL_REGION_ASSIGNMENT.md)

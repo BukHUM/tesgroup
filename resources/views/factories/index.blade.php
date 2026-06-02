@@ -94,9 +94,26 @@
         </div>
     </div>
 
+    @if(request('region_status') === 'missing')
+        <div class="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200/90 bg-amber-50/80 px-4 py-3 text-sm text-amber-950">
+            <i class="fas fa-map-marked-alt text-amber-600"></i>
+            <span>แสดงเฉพาะโรงกำจัด<strong class="mx-1">ใช้งาน</strong>ที่<strong class="mx-1">ยังไม่ระบุภูมิภาค</strong></span>
+            <a href="{{ route('factories.index', request()->except(['region_status', 'page'])) }}" class="ml-auto text-xs font-medium text-amber-800 hover:underline">ล้างตัวกรองนี้</a>
+        </div>
+    @elseif(request('region_status') === 'assigned')
+        <div class="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200/90 bg-emerald-50/80 px-4 py-3 text-sm text-emerald-950">
+            <i class="fas fa-check-circle text-emerald-600"></i>
+            <span>แสดงเฉพาะโรงกำจัด<strong class="mx-1">ใช้งาน</strong>ที่<strong class="mx-1">ระบุภูมิภาคแล้ว</strong></span>
+            <a href="{{ route('factories.index', request()->except(['region_status', 'page'])) }}" class="ml-auto text-xs font-medium text-emerald-800 hover:underline">ล้างตัวกรองนี้</a>
+        </div>
+    @endif
+
     <!-- Search and Filter -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
         <form method="GET" action="{{ route('factories.index') }}">
+            @if(request()->filled('region_status'))
+                <input type="hidden" name="region_status" value="{{ request('region_status') }}">
+            @endif
             <div class="flex flex-col xl:flex-row gap-4 items-end">
                 <!-- Search Input -->
                 <div class="flex-1 w-full">
@@ -180,8 +197,8 @@
         <x-list-index-toolbar
             title="รายการโรงกำจัดมูลฝอยทั้งหมด"
             :index-route="route('factories.index')"
-            :export-route="route('factories.export', request()->only(['search', 'status', 'zone']))"
-            :filter-keys="['search', 'status', 'zone']"
+            :export-route="route('factories.export', request()->only(['search', 'status', 'zone', 'region_status']))"
+            :filter-keys="['search', 'status', 'zone', 'region_status']"
             :default-per-page="20"
         />
         <x-list-bulk-bar :bulk-url="route('factories.bulk-action')" prefix="factory" />

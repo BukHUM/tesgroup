@@ -69,12 +69,22 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    form?.addEventListener('submit', async (e) => {
-        e.preventDefault();
+    document.getElementById('portal-access-submit-btn')?.addEventListener('click', async () => {
+        const email = String(document.getElementById('portal_email')?.value || '').trim();
+        const password = String(document.getElementById('portal_password')?.value || '').trim();
+        const displayName = String(document.getElementById('portal_display_name')?.value || '').trim();
+        if (!email || !password) {
+            alert('กรุณากรอกอีเมลและรหัสผ่านก่อนเพิ่มสิทธิ์');
+            return;
+        }
+        if (password.length < 8) {
+            alert('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร');
+            return;
+        }
         const body = {
-            email: document.getElementById('portal_email').value,
-            password: document.getElementById('portal_password').value,
-            display_name: document.getElementById('portal_display_name').value || null,
+            email: email,
+            password: password,
+            display_name: displayName || null,
         };
         const res = await fetch(storeUrl, {
             method: 'POST',
@@ -91,7 +101,9 @@ document.addEventListener('DOMContentLoaded', function () {
             alert(data.message || 'ไม่สามารถเพิ่มสิทธิ์ได้');
             return;
         }
-        form.reset();
+        document.getElementById('portal_email').value = '';
+        document.getElementById('portal_password').value = '';
+        document.getElementById('portal_display_name').value = '';
         loadList();
     });
 

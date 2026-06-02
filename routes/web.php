@@ -121,6 +121,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('hospitals/{hospital}/contract-document', [HospitalController::class, 'downloadContractDocument'])->name('hospitals.contract-document');
         Route::get('hospitals/geocode/search', [HospitalController::class, 'geocodeSearch'])->name('hospitals.geocode-search');
         Route::get('hospitals/map-url/resolve', [HospitalController::class, 'resolveMapUrl'])->name('hospitals.resolve-map-url');
+        Route::get('hospitals/coordinates/resolve-region', [HospitalController::class, 'resolveRegionFromCoordinates'])->name('hospitals.resolve-region-from-coords');
+        Route::get('hospitals/coordinates/reverse-geocode', [HospitalController::class, 'reverseGeocodeAddress'])->name('hospitals.reverse-geocode');
         Route::post('hospital-types/bulk-action', [HospitalTypeController::class, 'bulkAction'])->name('hospital-types.bulk-action');
         Route::resource('hospital-types', HospitalTypeController::class);
         Route::resource('hospitals', HospitalController::class);
@@ -217,6 +219,14 @@ Route::middleware(['auth'])->group(function () {
         Route::get('parent-zones/routes', [ParentZoneController::class, 'routesIndex'])->name('parent-zones.routes.index');
         Route::get('parent-zones/routes/create', [ParentZoneController::class, 'routesCreate'])->name('parent-zones.routes.create');
         Route::post('parent-zones/routes', [ParentZoneController::class, 'routesStore'])->name('parent-zones.routes.store');
+        Route::get('parent-zones/provinces', [\App\Http\Controllers\SettingsThailandProvinceController::class, 'index'])->name('parent-zones.provinces.index');
+        Route::post('parent-zones/provinces', [\App\Http\Controllers\SettingsThailandProvinceController::class, 'store'])->name('parent-zones.provinces.store');
+        Route::post('parent-zones/provinces/sync', [\App\Http\Controllers\SettingsThailandProvinceController::class, 'syncFromConfig'])->name('parent-zones.provinces.sync');
+        Route::put('parent-zones/provinces/{thailandProvince}', [\App\Http\Controllers\SettingsThailandProvinceController::class, 'update'])->name('parent-zones.provinces.update');
+        Route::delete('parent-zones/provinces/{thailandProvince}', [\App\Http\Controllers\SettingsThailandProvinceController::class, 'destroy'])->name('parent-zones.provinces.destroy');
+        Route::put('parent-zones/{parentZone}/staff', [ParentZoneController::class, 'syncRouteStaff'])->name('parent-zones.assign-staff');
+        Route::put('parent-zones/{parentZone}/hospitals', [ParentZoneController::class, 'syncRouteHospitals'])->name('parent-zones.assign-hospitals');
+        Route::put('parent-zones/{parentZone}/factories', [ParentZoneController::class, 'syncRouteFactories'])->name('parent-zones.assign-factories');
         Route::resource('parent-zones', ParentZoneController::class)->only(['show', 'edit', 'update', 'destroy']);
     });
 
@@ -259,6 +269,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['web.permission.any:settings'])->group(function () {
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+        Route::redirect('/settings/thailand-provinces', '/parent-zones/provinces');
         Route::get('/settings/notifications', [\App\Http\Controllers\SettingsNotificationController::class, 'index'])->name('settings.notifications.index');
         Route::post('/settings/notifications/import-env', [\App\Http\Controllers\SettingsNotificationController::class, 'importFromEnv'])->name('settings.notifications.import-env');
         Route::post('/settings/notifications/line', [\App\Http\Controllers\SettingsNotificationController::class, 'updateLine'])->name('settings.notifications.line');
@@ -320,6 +331,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/settings/scripts/fill-hospital-coordinates/step', [SettingsScriptController::class, 'fillHospitalCoordinatesStep'])->name('settings.scripts.fill-hospital-coordinates.step');
         Route::get('/settings/scripts/fill-hospital-coordinates/stats', [SettingsScriptController::class, 'fillHospitalCoordinatesStats'])->name('settings.scripts.fill-hospital-coordinates.stats');
         Route::post('/settings/scripts/fill-hospital-coordinates/schedule', [SettingsScriptController::class, 'fillHospitalCoordinatesSchedule'])->name('settings.scripts.fill-hospital-coordinates.schedule');
+        Route::post('/settings/scripts/assign-regions/{entity}/init', [SettingsScriptController::class, 'assignRegionsInit'])->where('entity', 'hospital|factory')->name('settings.scripts.assign-regions.init');
+        Route::post('/settings/scripts/assign-regions/{entity}/step', [SettingsScriptController::class, 'assignRegionsStep'])->where('entity', 'hospital|factory')->name('settings.scripts.assign-regions.step');
+        Route::get('/settings/scripts/assign-regions/{entity}/stats', [SettingsScriptController::class, 'assignRegionsStats'])->where('entity', 'hospital|factory')->name('settings.scripts.assign-regions.stats');
     });
 
     Route::middleware(['system.health.access'])->group(function () {

@@ -133,7 +133,9 @@ class UserController extends Controller
             'route_zone_ids' => $requiresWorkRoutes ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
             'route_zone_ids.*' => [
                 'integer',
-                Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->whereNotNull('parent_id')->where('inactive', 0)),
+                Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->where(function ($qq) {
+                    $qq->whereNotNull('parent_id')->orWhere('applies_all_regions', true);
+                })->where('inactive', 0)),
             ],
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
@@ -307,7 +309,9 @@ class UserController extends Controller
             'route_zone_ids' => $requiresWorkRoutes ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
             'route_zone_ids.*' => [
                 'integer',
-                Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->whereNotNull('parent_id')->where('inactive', 0)),
+                Rule::exists('tb_parent_zone', 'id')->where(fn ($q) => $q->where(function ($qq) {
+                    $qq->whereNotNull('parent_id')->orWhere('applies_all_regions', true);
+                })->where('inactive', 0)),
             ],
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',

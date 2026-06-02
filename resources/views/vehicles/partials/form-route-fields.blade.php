@@ -23,6 +23,6 @@
 @empty
     <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
         ยังไม่มีสายงาน — ไปที่
-        <a href="{{ route('parent-zones.routes.create') }}" class="font-medium text-amber-900 underline">เพิ่มสายงาน</a>
+        <a href="{{ route('parent-zones.routes.index', ['open' => 'create']) }}" class="font-medium text-amber-900 underline">เพิ่มสายงาน</a>
     </div>
 @endforelse

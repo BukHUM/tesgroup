@@ -7,15 +7,22 @@ use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
 use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
+use App\Models\HospitalType;
+use App\Models\ThailandProvince;
+use App\Services\RouteEntityAssignmentService;
+use App\Services\ThailandProvinceCatalog;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ParentZone;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ParentZoneController extends Controller
 {
@@ -207,7 +214,11 @@ class ParentZoneController extends Controller
                     $orphanQuery->where('inactive', 1);
                 }
             }
-            $orphanRoutes = $orphanQuery->withCount(['hospitals as hospitals_count'])->limit(50)->get();
+            $orphanRoutes = $orphanQuery
+                ->with($this->routeStaffRelations())
+                ->withCount(['hospitals as hospitals_count'])
+                ->limit(50)
+                ->get();
         }
 
         $regionOptions = $this->sortRegionsByStandardOrder(
@@ -219,7 +230,49 @@ class ParentZoneController extends Controller
             return $redirect;
         }
 
-        return view('parent-zones.routes-index', compact('routes', 'orphanRoutes', 'stats', 'regionOptions'));
+        $hospitalTypeOptions = $this->hospitalTypesForRouteForm();
+        $routeProvinceFormData = $this->routeProvinceFormData();
+
+        $openCreateModal = $request->query('open') === 'create'
+            || ($request->session()->get('errors') && old('zone_kind') !== 'route' && (old('parent_ids') !== null || old('apply_all_regions') !== null));
+
+        $initialEditRoute = null;
+        $openEditModal = $request->query('open') === 'edit';
+        if ($openEditModal && $request->filled('route')) {
+            $editRouteModel = ParentZone::query()
+                ->routes()
+                ->with(['hospitalTypes', 'thailandProvinces', 'parentZone'])
+                ->find((int) $request->query('route'));
+            if ($editRouteModel !== null) {
+                $initialEditRoute = $this->routeFormPayload($editRouteModel, $request);
+            }
+        } elseif (old('zone_kind') === 'route' && $request->session()->get('errors')) {
+            $openEditModal = true;
+        }
+
+        $routes->getCollection()->transform(function (ParentZone $route) {
+            $route->setAttribute('route_form_payload', $this->routeFormPayload($route));
+
+            return $route;
+        });
+
+        $orphanRoutes = $orphanRoutes->map(function (ParentZone $route) {
+            $route->setAttribute('route_form_payload', $this->routeFormPayload($route));
+
+            return $route;
+        });
+
+        return view('parent-zones.routes-index', compact(
+            'routes',
+            'orphanRoutes',
+            'stats',
+            'regionOptions',
+            'hospitalTypeOptions',
+            'routeProvinceFormData',
+            'openCreateModal',
+            'openEditModal',
+            'initialEditRoute',
+        ));
     }
 
     /**
@@ -247,53 +300,175 @@ class ParentZoneController extends Controller
 
     public function routesCreate()
     {
-        $regions = $this->sortRegionsByStandardOrder(
-            ParentZone::regions()->active()->get()
-        );
-
-        return view('parent-zones.routes-create', compact('regions'));
+        return redirect()->route('parent-zones.routes.index', ['open' => 'create']);
     }
 
     public function routesStore(Request $request)
     {
-        $request->validate([
-            'parent_id' => [
-                'required',
+        try {
+            $request->validate([
+            'parent_ids' => 'nullable|array|min:1',
+            'parent_ids.*' => [
                 'integer',
                 Rule::exists('tb_parent_zone', 'id')->where(function ($q) {
                     $q->whereNull('parent_id');
                 }),
             ],
+            'parent_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('tb_parent_zone', 'id')->where(function ($q) {
+                    $q->whereNull('parent_id');
+                }),
+            ],
+            'apply_all_regions' => 'nullable|boolean',
             'parent_zone_code' => [
                 'required',
                 'string',
                 'max:50',
-                Rule::unique('tb_parent_zone', 'parent_zone_code'),
             ],
             'parent_zone_name' => 'required|string|max:255',
             'inactive' => 'boolean',
+            'hospital_type_ids' => [
+                Rule::requiredIf(fn () => $request->boolean('apply_all_regions')),
+                'nullable',
+                'array',
+                'min:1',
+            ],
+            'hospital_type_ids.*' => [
+                'integer',
+                Rule::exists('tb_hospital_type', 'id')->where(fn ($q) => $q->where('inactive', 0)),
+            ],
+            'thailand_province_ids' => ['nullable', 'array'],
+            'thailand_province_ids.*' => [
+                'integer',
+                Rule::exists('tb_thailand_province', 'id')->where(fn ($q) => $q->where('inactive', false)),
+            ],
         ], [
-            'parent_zone_code.unique' => 'รหัสสายซ้ำในระบบ',
+            'parent_ids.min' => 'กรุณาเลือกภูมิภาคอย่างน้อย 1 รายการ',
+            'hospital_type_ids.required' => 'กรุณาเลือกประเภทโรงพยาบาลอย่างน้อย 1 รายการ',
+            'hospital_type_ids.min' => 'กรุณาเลือกประเภทโรงพยาบาลอย่างน้อย 1 รายการ',
         ]);
+        } catch (ValidationException $e) {
+            $e->redirectTo(route('parent-zones.routes.index', ['open' => 'create']));
+            throw $e;
+        }
 
-        ParentZone::create([
-            'parent_id' => (int) $request->parent_id,
-            'parent_zone_code' => trim((string) $request->parent_zone_code),
-            'parent_zone_name' => trim((string) $request->parent_zone_name),
-            'inactive' => $request->boolean('inactive') ? 1 : 0,
-            'update_by' => auth()->id() ?? 0,
-        ]);
+        $routeCode = trim((string) $request->parent_zone_code);
+        $routeName = trim((string) $request->parent_zone_name);
+        $inactive = $request->boolean('inactive') ? 1 : 0;
+
+        if ($request->boolean('apply_all_regions')) {
+            $duplicateAllRegions = ParentZone::query()
+                ->routes()
+                ->where('applies_all_regions', true)
+                ->where('parent_zone_code', $routeCode)
+                ->exists();
+
+            if ($duplicateAllRegions) {
+                throw ValidationException::withMessages([
+                    'parent_zone_code' => ['รหัสสายซ้ำสำหรับสายงานทุกภูมิภาค'],
+                ]);
+            }
+
+            $route = ParentZone::create([
+                'parent_id' => null,
+                'applies_all_regions' => true,
+                'parent_zone_code' => $routeCode,
+                'parent_zone_name' => $routeName,
+                'inactive' => $inactive,
+                'update_by' => auth()->id() ?? 0,
+            ]);
+
+            $this->syncRouteHospitalTypes($route, $request->input('hospital_type_ids', []), true);
+            $this->syncRouteProvinces($route, [], true);
+
+            return redirect()->to(route('parent-zones.routes.index', [], false))
+                ->with('success', 'เพิ่มสายงานทุกภูมิภาคเรียบร้อยแล้ว (1 รายการ)');
+        }
+
+        $regionIds = collect($request->input('parent_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values();
+
+        if ($regionIds->isEmpty() && $request->filled('parent_id')) {
+            $regionIds = collect([(int) $request->input('parent_id')]);
+        }
+
+        if ($regionIds->isEmpty()) {
+            throw ValidationException::withMessages([
+                'parent_ids' => ['กรุณาเลือกภูมิภาคอย่างน้อย 1 รายการ'],
+            ]);
+        }
+
+        $regionsById = ParentZone::query()
+            ->whereIn('id', $regionIds->all())
+            ->pluck('parent_zone_name', 'id');
+
+        $existingParentIds = ParentZone::query()
+            ->routes()
+            ->where('applies_all_regions', false)
+            ->where('parent_zone_code', $routeCode)
+            ->whereIn('parent_id', $regionIds->all())
+            ->pluck('parent_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($existingParentIds->isNotEmpty()) {
+            $regionNames = $existingParentIds
+                ->map(fn (int $id) => (string) ($regionsById[$id] ?? 'ID '.$id))
+                ->implode(', ');
+
+            throw ValidationException::withMessages([
+                'parent_zone_code' => ["รหัสสายซ้ำในภูมิภาคที่เลือก: {$regionNames}"],
+            ]);
+        }
+
+        $provinceIds = [];
+        if ($regionIds->count() === 1) {
+            try {
+                $provinceIds = $this->resolveRouteProvinceIds($request, (int) $regionIds->first(), false);
+            } catch (ValidationException $e) {
+                throw $e;
+            }
+        }
+
+        DB::transaction(function () use ($regionIds, $routeCode, $routeName, $inactive, $provinceIds) {
+            foreach ($regionIds as $regionId) {
+                $route = ParentZone::create([
+                    'parent_id' => (int) $regionId,
+                    'applies_all_regions' => false,
+                    'parent_zone_code' => $routeCode,
+                    'parent_zone_name' => $routeName,
+                    'inactive' => $inactive,
+                    'update_by' => auth()->id() ?? 0,
+                ]);
+
+                if ($regionIds->count() === 1) {
+                    $this->syncRouteProvinces($route, $provinceIds, false);
+                }
+            }
+        });
+
+        $createdCount = $regionIds->count();
 
         return redirect()->to(route('parent-zones.routes.index', [], false))
-            ->with('success', 'เพิ่มข้อมูลสายงานเรียบร้อยแล้ว');
+            ->with('success', $createdCount === 1
+                ? 'เพิ่มข้อมูลสายงานเรียบร้อยแล้ว'
+                : 'เพิ่มข้อมูลสายงานเรียบร้อยแล้ว ('.number_format($createdCount).' ภูมิภาค)');
     }
 
-    public function show(ParentZone $parentZone)
+    public function show(Request $request, ParentZone $parentZone)
     {
         $zoneEntityOrder = fn ($q) => $q->with('parentZone:id,parent_id,parent_zone_code,parent_zone_name');
 
         $parentZone->load([
             'parentZone',
+            'thailandProvinces',
+            'hospitalTypes',
             'childZones' => function ($q) use ($zoneEntityOrder) {
                 $q->withCount(['hospitals', 'factories', 'cars'])
                     ->with([
@@ -309,6 +484,9 @@ class ParentZoneController extends Controller
                 $q->select('tb_car.id', 'tb_car.car_no', 'tb_car.brand', 'tb_car.model', 'tb_car.inactive')
                     ->orderBy('tb_car.car_no');
             },
+            'users' => fn ($q) => $q->where('tb_user.inactive', 0)
+                ->orderByRaw('COALESCE(NULLIF(tb_user.full_name, \'\'), tb_user.uname)')
+                ->with(['departments', 'department']),
         ]);
 
         $hospitalsList = $parentZone->isRegion()
@@ -319,11 +497,144 @@ class ParentZoneController extends Controller
             ? $parentZone->allFactoriesInRegionTree()
             : $parentZone->factories;
 
-        return view('parent-zones.show', compact('parentZone', 'hospitalsList', 'factoriesList'));
+        $hospitalsPaginator = $this->paginateCollection($hospitalsList, $request, 'hospitals_page');
+        $factoriesPaginator = $this->paginateCollection($factoriesList, $request, 'factories_page');
+
+        $regionOptions = collect();
+        $hospitalTypeOptions = collect();
+        $routeProvinceFormData = ['region_codes_by_id' => [], 'provinces' => []];
+        $routeFormPayload = null;
+        $openCreateModal = false;
+        $openEditModal = false;
+        $initialEditRoute = null;
+
+        if ($parentZone->isRoute()) {
+            $regionOptions = $this->sortRegionsByStandardOrder(
+                ParentZone::regions()->active()->get()
+            );
+            $hospitalTypeOptions = $this->hospitalTypesForRouteForm();
+            $routeProvinceFormData = $this->routeProvinceFormData();
+            $routeFormPayload = $this->routeFormPayload($parentZone, $request);
+            $routeFormPayload['return_to'] = route('parent-zones.show', $parentZone);
+
+            $openEditModal = $request->query('open') === 'edit'
+                || (old('zone_kind') === 'route' && $request->session()->get('errors'));
+            if ($openEditModal) {
+                $initialEditRoute = $routeFormPayload;
+            }
+        }
+
+        $assignableUsers = collect();
+        $assignableHospitals = collect();
+        $assignableFactories = collect();
+        $selectedStaffIds = [];
+        $selectedHospitalIds = [];
+        $selectedFactoryIds = [];
+
+        if ($parentZone->isRoute()) {
+            $assigner = app(RouteEntityAssignmentService::class);
+            $assignableUsers = $assigner->assignableUsers($parentZone);
+            $assignableHospitals = $assigner->assignableHospitals($parentZone);
+            $assignableFactories = $assigner->assignableFactories($parentZone);
+            $selectedStaffIds = $parentZone->users->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $selectedHospitalIds = $parentZone->hospitals->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $selectedFactoryIds = $parentZone->factories->pluck('id')->map(fn ($id) => (int) $id)->all();
+        }
+
+        return view('parent-zones.show', compact(
+            'parentZone',
+            'hospitalsList',
+            'factoriesList',
+            'hospitalsPaginator',
+            'factoriesPaginator',
+            'regionOptions',
+            'hospitalTypeOptions',
+            'routeProvinceFormData',
+            'routeFormPayload',
+            'openCreateModal',
+            'openEditModal',
+            'initialEditRoute',
+            'assignableUsers',
+            'assignableHospitals',
+            'assignableFactories',
+            'selectedStaffIds',
+            'selectedHospitalIds',
+            'selectedFactoryIds',
+        ));
+    }
+
+    public function syncRouteStaff(Request $request, ParentZone $parentZone, RouteEntityAssignmentService $assigner): RedirectResponse
+    {
+        $request->validate([
+            'user_ids' => 'nullable|array',
+            'user_ids.*' => 'integer',
+        ]);
+
+        try {
+            $assigner->syncStaff($parentZone, $request->input('user_ids', []));
+        } catch (ValidationException $e) {
+            return redirect()
+                ->route('parent-zones.show', ['parentZone' => $parentZone, 'open' => 'assign-staff'])
+                ->withInput()
+                ->withErrors($e->errors());
+        }
+
+        return redirect()
+            ->route('parent-zones.show', $parentZone)
+            ->with('success', 'อัปเดตเจ้าหน้าที่ในสายงานเรียบร้อยแล้ว');
+    }
+
+    public function syncRouteHospitals(Request $request, ParentZone $parentZone, RouteEntityAssignmentService $assigner): RedirectResponse
+    {
+        $request->validate([
+            'hospital_ids' => 'nullable|array',
+            'hospital_ids.*' => 'integer',
+        ]);
+
+        try {
+            $assigner->syncHospitals($parentZone, $request->input('hospital_ids', []));
+        } catch (ValidationException $e) {
+            return redirect()
+                ->route('parent-zones.show', ['parentZone' => $parentZone, 'open' => 'assign-hospitals'])
+                ->withInput()
+                ->withErrors($e->errors());
+        }
+
+        return redirect()
+            ->route('parent-zones.show', $parentZone)
+            ->with('success', 'อัปเดตรายการโรงพยาบาลในสายงานเรียบร้อยแล้ว');
+    }
+
+    public function syncRouteFactories(Request $request, ParentZone $parentZone, RouteEntityAssignmentService $assigner): RedirectResponse
+    {
+        $request->validate([
+            'factory_ids' => 'nullable|array',
+            'factory_ids.*' => 'integer',
+        ]);
+
+        try {
+            $assigner->syncFactories($parentZone, $request->input('factory_ids', []));
+        } catch (ValidationException $e) {
+            return redirect()
+                ->route('parent-zones.show', ['parentZone' => $parentZone, 'open' => 'assign-factories'])
+                ->withInput()
+                ->withErrors($e->errors());
+        }
+
+        return redirect()
+            ->route('parent-zones.show', $parentZone)
+            ->with('success', 'อัปเดตรายการโรงกำจัดในสายงานเรียบร้อยแล้ว');
     }
 
     public function edit(ParentZone $parentZone)
     {
+        if ($parentZone->isRoute()) {
+            return redirect()->route('parent-zones.routes.index', [
+                'open' => 'edit',
+                'route' => $parentZone->id,
+            ]);
+        }
+
         $regions = $this->sortRegionsByStandardOrder(
             ParentZone::regions()
                 ->active()
@@ -336,14 +647,15 @@ class ParentZoneController extends Controller
 
     public function update(Request $request, ParentZone $parentZone)
     {
-        $request->validate([
+        try {
+            $request->validate([
             'zone_kind' => 'required|in:region,route',
+            'applies_all_regions' => 'nullable|boolean',
             'parent_zone_code' => [
                 Rule::requiredIf(fn () => $request->input('zone_kind') === 'route'),
                 'nullable',
                 'string',
                 'max:50',
-                Rule::unique('tb_parent_zone', 'parent_zone_code')->ignore($parentZone->id),
             ],
             'parent_zone_name' => 'required|string|max:255',
             'parent_id' => [
@@ -354,21 +666,61 @@ class ParentZoneController extends Controller
                 }),
             ],
             'inactive' => 'boolean',
+            'hospital_type_ids' => [
+                Rule::requiredIf(fn () => $request->input('zone_kind') === 'route' && $request->boolean('applies_all_regions')),
+                'nullable',
+                'array',
+                'min:1',
+            ],
+            'hospital_type_ids.*' => [
+                'integer',
+                Rule::exists('tb_hospital_type', 'id')->where(fn ($q) => $q->where('inactive', 0)),
+            ],
+            'thailand_province_ids' => ['nullable', 'array'],
+            'thailand_province_ids.*' => [
+                'integer',
+                Rule::exists('tb_thailand_province', 'id')->where(fn ($q) => $q->where('inactive', false)),
+            ],
+        ], [
+            'hospital_type_ids.required' => 'กรุณาเลือกประเภทโรงพยาบาลอย่างน้อย 1 รายการ',
+            'hospital_type_ids.min' => 'กรุณาเลือกประเภทโรงพยาบาลอย่างน้อย 1 รายการ',
         ]);
+        } catch (ValidationException $e) {
+            if ($parentZone->isRoute() || $request->input('zone_kind') === 'route') {
+                $e->redirectTo($this->routeFormValidationRedirectUrl($parentZone, $request));
+            }
+            throw $e;
+        }
 
         $isRoute = $request->zone_kind === 'route';
+        $allRegionsRoute = $isRoute && $request->boolean('applies_all_regions');
+        $provinceIds = [];
 
-        if ($isRoute && empty($request->parent_id)) {
-            return back()->withInput()->withErrors(['parent_id' => 'กรุณาเลือกภูมิภาค (ภาค) สำหรับสายงาน']);
+        if ($isRoute && ! $allRegionsRoute && $request->filled('parent_id')) {
+            try {
+                $provinceIds = $this->resolveRouteProvinceIds($request, (int) $request->parent_id, false);
+            } catch (ValidationException $e) {
+                return $this->redirectRouteFormWithInput($parentZone, $e->errors());
+            }
+        }
+
+        if ($isRoute && ! $allRegionsRoute && empty($request->parent_id)) {
+            return $this->redirectRouteFormWithInput($parentZone, ['parent_id' => 'กรุณาเลือกภูมิภาค (ภาค) สำหรับสายงาน']);
         }
 
         if (! $isRoute && $request->filled('parent_id')) {
             return back()->withInput()->withErrors(['parent_id' => 'ระดับภูมิภาคไม่ต้องเลือกภาคหลัก']);
         }
 
-        $newParentId = $isRoute ? (int) $request->parent_id : null;
+        $newParentId = $isRoute
+            ? ($allRegionsRoute ? null : (int) $request->parent_id)
+            : null;
 
         if ($newParentId !== null && ParentZone::wouldAssignParentCreateCycle($parentZone, $newParentId)) {
+            if ($isRoute) {
+                return $this->redirectRouteFormWithInput($parentZone, ['parent_id' => 'ไม่สามารถเลือกภาคนี้ได้ (จะทำให้เกิดวงโซ่ในลำดับชั้น)']);
+            }
+
             return back()->withInput()->withErrors(['parent_id' => 'ไม่สามารถเลือกภาคนี้ได้ (จะทำให้เกิดวงโซ่ในลำดับชั้น)']);
         }
 
@@ -376,16 +728,53 @@ class ParentZoneController extends Controller
             return back()->withInput()->withErrors(['zone_kind' => 'ภาคนี้มีสายงานย่อยอยู่แล้ว ไม่สามารถเปลี่ยนเป็นระดับสายได้']);
         }
 
+        if ($isRoute && $allRegionsRoute) {
+            $duplicateAllRegions = ParentZone::query()
+                ->routes()
+                ->where('applies_all_regions', true)
+                ->where('id', '!=', $parentZone->id)
+                ->where('parent_zone_code', trim((string) $request->parent_zone_code))
+                ->exists();
+
+            if ($duplicateAllRegions) {
+                return $this->redirectRouteFormWithInput($parentZone, [
+                    'parent_zone_code' => 'รหัสสายซ้ำสำหรับสายงานทุกภูมิภาค',
+                ]);
+            }
+        } elseif ($isRoute && $newParentId !== null) {
+            $duplicateInRegion = ParentZone::query()
+                ->routes()
+                ->where('applies_all_regions', false)
+                ->where('id', '!=', $parentZone->id)
+                ->where('parent_id', $newParentId)
+                ->where('parent_zone_code', trim((string) $request->parent_zone_code))
+                ->exists();
+
+            if ($duplicateInRegion) {
+                return $this->redirectRouteFormWithInput($parentZone, [
+                    'parent_zone_code' => 'รหัสสายซ้ำในภูมิภาคที่เลือก',
+                ]);
+            }
+        }
+
         $parentZone->update([
             'parent_id' => $newParentId,
+            'applies_all_regions' => $isRoute ? $allRegionsRoute : false,
             'parent_zone_code' => $request->parent_zone_code,
             'parent_zone_name' => $request->parent_zone_name,
             'inactive' => $request->boolean('inactive') ? 1 : 0,
             'update_by' => auth()->id() ?? 0,
         ]);
 
+        if ($isRoute) {
+            $this->syncRouteHospitalTypes($parentZone, $request->input('hospital_type_ids', []), $allRegionsRoute);
+            $this->syncRouteProvinces($parentZone, $provinceIds, $allRegionsRoute);
+        }
+
         $list = $parentZone->isRoute()
-            ? route('parent-zones.routes.index')
+            ? ($this->isValidRouteShowReturnUrl((string) $request->input('return_to', ''), $parentZone)
+                ? (string) $request->input('return_to')
+                : route('parent-zones.routes.index'))
             : route('parent-zones.regions.index');
 
         return redirect()->to($list)
@@ -455,12 +844,13 @@ class ParentZoneController extends Controller
             $z->parent_zone_code ?? '',
             $z->parent_zone_name,
             $z->parentZone?->parent_zone_name ?? '',
+            $z->routeStaffSummaryText() ?: '—',
             (int) ($z->hospitals_count ?? $z->hospitals()->count()),
             (int) $z->inactive === 0 ? 'ใช้งาน' : 'หยุดใช้งาน',
         ]);
 
         return SpreadsheetExporter::download(
-            ['ลำดับ', 'ID', 'รหัส', 'ชื่อสายงาน', 'ภูมิภาค', 'โรงพยาบาล', 'สถานะ'],
+            ['ลำดับ', 'ID', 'รหัส', 'ชื่อสายงาน', 'ภูมิภาค', 'เจ้าหน้าที่', 'โรงพยาบาล', 'สถานะ'],
             $rows,
             'สายงาน_'.now()->format('Y-m-d_His').'.xlsx',
             'สายงาน'
@@ -491,13 +881,25 @@ class ParentZoneController extends Controller
         );
     }
 
+    /**
+     * @return array<string, \Closure>
+     */
+    private function routeStaffRelations(): array
+    {
+        return [
+            'users' => fn ($q) => $q->where('tb_user.inactive', 0)
+                ->orderByRaw('COALESCE(NULLIF(tb_user.full_name, \'\'), tb_user.uname)')
+                ->with(['departments', 'department']),
+        ];
+    }
+
     private function buildRegionsIndexQuery(Request $request): Builder
     {
         $query = ParentZone::regions()
             ->withCount([
                 'childZones as routes_count',
-                'hospitals as hospitals_count',
-                'factories as factories_count',
+                'hospitals as hospitals_count' => fn ($q) => $q->where('inactive', 0),
+                'factories as factories_count' => fn ($q) => $q->where('inactive', 0),
             ]);
 
         if ($request->filled('search')) {
@@ -530,7 +932,10 @@ class ParentZoneController extends Controller
     private function buildRoutesIndexQuery(Request $request): Builder
     {
         $query = ParentZone::routes()
-            ->with('parentZone')
+            ->with(array_merge(
+                ['parentZone', 'hospitalTypes', 'thailandProvinces'],
+                $this->routeStaffRelations(),
+            ))
             ->withCount(['hospitals as hospitals_count']);
 
         if ($request->filled('search')) {
@@ -554,7 +959,10 @@ class ParentZoneController extends Controller
         }
 
         if ($request->filled('region')) {
-            $query->where('parent_id', (int) $request->region);
+            $query->where(function ($q) use ($request) {
+                $q->where('parent_id', (int) $request->region)
+                    ->orWhere('applies_all_regions', true);
+            });
         }
 
         return $query;
@@ -629,5 +1037,286 @@ class ParentZoneController extends Controller
         }
         $sql = 'CASE '.implode(' ', $cases).' ELSE 99 END, parent_zone_name ASC';
         $query->orderByRaw($sql, $bindings);
+    }
+
+    /**
+     * @return Collection<int, HospitalType>
+     */
+    protected function hospitalTypesForRouteForm(): Collection
+    {
+        if (! Schema::hasTable('tb_hospital_type')) {
+            return collect();
+        }
+
+        return HospitalType::query()->active()->orderBy('type_name')->get();
+    }
+
+    /**
+     * @param  list<int|string>|null  $typeIds
+     */
+    protected function syncRouteHospitalTypes(ParentZone $zone, ?array $typeIds, bool $allRegions): void
+    {
+        if (! Schema::hasTable('tb_parent_zone_hospital_type')) {
+            return;
+        }
+
+        if (! $allRegions) {
+            $zone->hospitalTypes()->detach();
+
+            return;
+        }
+
+        $ids = collect($typeIds ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $zone->hospitalTypes()->sync($ids);
+    }
+
+    /**
+     * @return array{region_codes_by_id: array<int, string>, provinces: list<array{id: int, name_th: string, region_code: string}>}
+     */
+    /**
+     * @return array<string, mixed>
+     */
+    protected function routeFormPayload(ParentZone $route, ?Request $request = null): array
+    {
+        $route->loadMissing(['hospitalTypes', 'thailandProvinces', 'parentZone']);
+
+        $payload = [
+            'id' => (int) $route->id,
+            'update_url' => route('parent-zones.update', $route),
+            'parent_zone_code' => (string) ($route->parent_zone_code ?? ''),
+            'parent_zone_name' => (string) $route->parent_zone_name,
+            'parent_id' => $route->parent_id ? (int) $route->parent_id : null,
+            'applies_all_regions' => (bool) $route->applies_all_regions,
+            'inactive' => (int) $route->inactive,
+            'hospital_type_ids' => $route->hospitalTypes->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
+            'thailand_province_ids' => $this->selectedProvinceIdsForRoute($route),
+        ];
+
+        if ($request !== null && old('zone_kind') === 'route' && (
+            (int) $request->query('route') === (int) $route->id
+            || $this->isValidRouteShowReturnUrl((string) old('return_to', ''), $route)
+        )) {
+            $payload['parent_zone_code'] = (string) old('parent_zone_code', $payload['parent_zone_code']);
+            $payload['parent_zone_name'] = (string) old('parent_zone_name', $payload['parent_zone_name']);
+            $payload['parent_id'] = old('parent_id') !== null && old('parent_id') !== ''
+                ? (int) old('parent_id')
+                : $payload['parent_id'];
+            $payload['applies_all_regions'] = (bool) old('applies_all_regions', $payload['applies_all_regions']);
+            $payload['inactive'] = (int) old('inactive', $payload['inactive']);
+            $payload['hospital_type_ids'] = collect(old('hospital_type_ids', $payload['hospital_type_ids']))
+                ->map(fn ($id) => (int) $id)->filter(fn ($id) => $id > 0)->values()->all();
+            $payload['thailand_province_ids'] = collect(old('thailand_province_ids', $payload['thailand_province_ids']))
+                ->map(fn ($id) => (int) $id)->filter(fn ($id) => $id > 0)->values()->all();
+            $returnTo = old('return_to');
+            if (is_string($returnTo) && $returnTo !== '') {
+                $payload['return_to'] = $returnTo;
+            }
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @param  array<string, string|list<string>>|\Illuminate\Support\MessageBag  $errors
+     */
+    protected function redirectRouteFormWithInput(ParentZone $route, array|\Illuminate\Support\MessageBag $errors): RedirectResponse
+    {
+        return redirect()
+            ->to($this->routeFormValidationRedirectUrl($route, request()))
+            ->withInput()
+            ->withErrors($errors);
+    }
+
+    protected function routeFormValidationRedirectUrl(ParentZone $route, Request $request): string
+    {
+        $returnTo = (string) $request->input('return_to', '');
+        if ($this->isValidRouteShowReturnUrl($returnTo, $route)) {
+            return $returnTo.(str_contains($returnTo, '?') ? '&' : '?').'open=edit';
+        }
+
+        return route('parent-zones.routes.index', [
+            'open' => 'edit',
+            'route' => $route->id,
+        ]);
+    }
+
+    protected function isValidRouteShowReturnUrl(string $url, ParentZone $route): bool
+    {
+        if ($url === '' || ! $route->isRoute()) {
+            return false;
+        }
+
+        $path = parse_url($url, PHP_URL_PATH) ?? '';
+        $expected = parse_url(route('parent-zones.show', $route), PHP_URL_PATH) ?? '';
+
+        return rtrim($path, '/') === rtrim($expected, '/');
+    }
+
+    protected function routeProvinceFormData(): array
+    {
+        if (! Schema::hasTable('tb_thailand_province') || ! Schema::hasTable('tb_parent_zone_thailand_province')) {
+            return ['region_codes_by_id' => [], 'provinces' => []];
+        }
+
+        return app(ThailandProvinceCatalog::class)->provincesForRouteForm();
+    }
+
+    /**
+     * @return list<int>
+     */
+    protected function selectedProvinceIdsForRoute(ParentZone $route): array
+    {
+        if (! $route->isRoute() || $route->isAllRegionsRoute()) {
+            return [];
+        }
+
+        $route->loadMissing('thailandProvinces');
+        if ($route->thailandProvinces->isNotEmpty()) {
+            return $route->thailandProvinces->pluck('id')->map(fn ($id) => (int) $id)->all();
+        }
+
+        if (! Schema::hasTable('tb_thailand_province') || ! $route->parent_id) {
+            return [];
+        }
+
+        $region = $route->relationLoaded('parentZone')
+            ? $route->parentZone
+            : ParentZone::query()->find($route->parent_id);
+
+        if ($region === null || ! $region->parent_zone_code) {
+            return [];
+        }
+
+        $nameBlob = trim((string) $route->parent_zone_name);
+        if ($nameBlob === '') {
+            return [];
+        }
+
+        $names = preg_split('/\s*[,，、]\s*/u', $nameBlob) ?: [];
+        $ids = [];
+
+        foreach ($names as $name) {
+            $name = trim((string) $name);
+            if ($name === '') {
+                continue;
+            }
+
+            $id = ThailandProvince::query()
+                ->active()
+                ->where('region_code', $region->parent_zone_code)
+                ->where('name_th', $name)
+                ->value('id');
+
+            if ($id) {
+                $ids[] = (int) $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @return list<int>
+     */
+    protected function resolveRouteProvinceIds(Request $request, int $regionParentZoneId, bool $allRegions): array
+    {
+        if ($allRegions || ! Schema::hasTable('tb_parent_zone_thailand_province')) {
+            return [];
+        }
+
+        $rawIds = $request->input('thailand_province_ids', []);
+        if (! is_array($rawIds) || $rawIds === []) {
+            return [];
+        }
+
+        $provinceIds = collect($rawIds)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($provinceIds === []) {
+            return [];
+        }
+
+        $region = ParentZone::query()->regions()->find($regionParentZoneId);
+        if ($region === null) {
+            throw ValidationException::withMessages([
+                'thailand_province_ids' => ['ไม่พบภูมิภาคที่เลือก'],
+            ]);
+        }
+
+        $provinces = ThailandProvince::query()
+            ->active()
+            ->whereIn('id', $provinceIds)
+            ->get(['id', 'region_code', 'name_th']);
+
+        if ($provinces->count() !== count($provinceIds)) {
+            throw ValidationException::withMessages([
+                'thailand_province_ids' => ['มีจังหวัดที่เลือกไม่ถูกต้องหรือไม่พบในระบบ'],
+            ]);
+        }
+
+        $invalid = $provinces->first(
+            fn (ThailandProvince $p) => (string) $p->region_code !== (string) $region->parent_zone_code
+        );
+
+        if ($invalid !== null) {
+            throw ValidationException::withMessages([
+                'thailand_province_ids' => ['จังหวัด '.$invalid->name_th.' ไม่อยู่ในภูมิภาคที่เลือก'],
+            ]);
+        }
+
+        return $provinceIds;
+    }
+
+    /**
+     * @param  list<int|string>|null  $provinceIds
+     */
+    protected function syncRouteProvinces(ParentZone $zone, ?array $provinceIds, bool $allRegions): void
+    {
+        if (! Schema::hasTable('tb_parent_zone_thailand_province')) {
+            return;
+        }
+
+        if ($allRegions || ! $zone->isRoute()) {
+            $zone->thailandProvinces()->detach();
+
+            return;
+        }
+
+        $ids = collect($provinceIds ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $zone->thailandProvinces()->sync($ids);
+    }
+
+    private function paginateCollection(Collection $items, Request $request, string $pageName, int $perPage = 10): LengthAwarePaginator
+    {
+        $page = max(1, (int) $request->input($pageName, 1));
+        $items = $items->values();
+
+        return new LengthAwarePaginator(
+            $items->forPage($page, $perPage)->values(),
+            $items->count(),
+            $perPage,
+            $page,
+            [
+                'path' => $request->url(),
+                'pageName' => $pageName,
+                'query' => $request->query(),
+            ]
+        );
     }
 }

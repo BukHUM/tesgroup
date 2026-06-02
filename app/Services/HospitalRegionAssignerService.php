@@ -2,138 +2,146 @@
 
 namespace App\Services;
 
+use App\Models\Factory;
 use App\Models\Hospital;
+use App\Support\CoordinateParser;
+use App\Support\HospitalLegacyZoneMapper;
 use App\Support\ThailandProvinceRegionMapper;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
+/**
+ * ระบุภูมิภาคจากข้อความ + พิกัด (แมปเขต offline) + รายการจังหวัดในระบบ
+ */
 class HospitalRegionAssignerService
 {
-    /** @var array<string, string|null> */
-    private array $reverseGeocodeCache = [];
-
-    private int $geocodeHttpCalls = 0;
+    public function __construct(
+        private readonly ThailandProvinceGeoLookup $geoLookup,
+    ) {}
 
     /**
      * @return array{region_code: string, province: string, source: string}|null
      */
-    public function resolve(Hospital $hospital, string $source = 'both', bool $useReverseGeocode = true): ?array
+    public function resolve(Hospital $hospital): ?array
     {
-        $source = strtolower($source);
-        $textBlob = trim(implode("\n", array_filter([
+        $fromText = $this->resolveFromText(trim(implode("\n", array_filter([
             (string) $hospital->hospital_name,
             (string) $hospital->note,
-            (string) $hospital->zone_id,
-        ])));
+        ]))));
 
-        if (in_array($source, ['both', 'note', 'text'], true) && $textBlob !== '') {
-            $province = ThailandProvinceRegionMapper::extractProvinceFromText($textBlob);
-            $code = ThailandProvinceRegionMapper::regionCodeForProvince($province);
-            if ($code !== null && $province !== null) {
-                return [
-                    'region_code' => $code,
-                    'province' => $province,
-                    'source' => 'text',
-                ];
-            }
+        if ($fromText !== null) {
+            return $fromText;
         }
 
-        if (in_array($source, ['both', 'coords'], true) && $useReverseGeocode && $hospital->hasCoordinates()) {
-            $province = $this->provinceFromCoordinates(
-                (string) $hospital->latitude,
-                (string) $hospital->longitude
-            );
-            $code = ThailandProvinceRegionMapper::regionCodeForProvince($province);
-            if ($code !== null && $province !== null) {
-                return [
-                    'region_code' => $code,
-                    'province' => $province,
-                    'source' => 'coords',
-                ];
-            }
+        $fromZone = $this->resolveFromLegacyZoneId(
+            $hospital->zone_id !== null ? (string) $hospital->zone_id : null,
+        );
+
+        if ($fromZone !== null) {
+            return $fromZone;
         }
 
-        return null;
+        return $this->resolveFromCoordinates(
+            $hospital->latitude !== null ? (string) $hospital->latitude : null,
+            $hospital->longitude !== null ? (string) $hospital->longitude : null,
+        );
     }
 
-    public function provinceFromCoordinates(string $lat, string $lng): ?string
+    /**
+     * @return array{region_code: string, province: string, source: string}|null
+     */
+    public function resolveForFactory(Factory $factory): ?array
     {
-        $latF = (float) $lat;
-        $lngF = (float) $lng;
-        if ($latF < -90 || $latF > 90 || $lngF < -180 || $lngF > 180) {
+        $fromText = $this->resolveFromText(trim(implode("\n", array_filter([
+            (string) $factory->full_name,
+            (string) $factory->shot_name,
+            (string) $factory->address,
+            (string) $factory->note,
+            (string) $factory->factory_code,
+        ]))));
+
+        if ($fromText !== null) {
+            return $fromText;
+        }
+
+        return $this->resolveFromCoordinates(
+            $factory->latitude !== null ? (string) $factory->latitude : null,
+            $factory->longitude !== null ? (string) $factory->longitude : null,
+        );
+    }
+
+    /**
+     * @return array{region_code: string, province: string, source: string}|null
+     */
+    public function resolveFromText(string $textBlob): ?array
+    {
+        if ($textBlob === '') {
             return null;
         }
 
-        $cacheKey = round($latF, 5).','.round($lngF, 5);
-        if (array_key_exists($cacheKey, $this->reverseGeocodeCache)) {
-            return $this->reverseGeocodeCache[$cacheKey];
-        }
+        $province = ThailandProvinceRegionMapper::extractProvinceFromText($textBlob);
+        $code = ThailandProvinceRegionMapper::regionCodeForProvince($province);
 
-        $this->geocodeHttpCalls++;
-
-        try {
-            $response = Http::withHeaders([
-                'User-Agent' => 'TESGroup/1.0 (hospitals-assign-regions; '.config('app.url').')',
-                'Accept-Language' => 'th',
-            ])->timeout(10)->get('https://nominatim.openstreetmap.org/reverse', [
-                'format' => 'jsonv2',
-                'lat' => $latF,
-                'lon' => $lngF,
-                'addressdetails' => 1,
-            ]);
-
-            if (! $response->successful()) {
-                $this->reverseGeocodeCache[$cacheKey] = null;
-
-                return null;
-            }
-
-            $address = $response->json('address');
-            if (! is_array($address)) {
-                $this->reverseGeocodeCache[$cacheKey] = null;
-
-                return null;
-            }
-
-            $raw = $address['state']
-                ?? $address['province']
-                ?? $address['county']
-                ?? $address['city']
-                ?? null;
-
-            $province = is_string($raw) && $raw !== ''
-                ? ThailandProvinceRegionMapper::normalizeProvinceName($raw)
-                : null;
-
-            if ($province !== null && ThailandProvinceRegionMapper::regionCodeForProvince($province) === null) {
-                $province = ThailandProvinceRegionMapper::extractProvinceFromText($raw) ?? $province;
-            }
-
-            $this->reverseGeocodeCache[$cacheKey] = $province;
-
-            return $province;
-        } catch (\Throwable $e) {
-            Log::warning('Nominatim reverse geocode failed', [
-                'message' => $e->getMessage(),
-                'lat' => $lat,
-                'lng' => $lng,
-            ]);
-            $this->reverseGeocodeCache[$cacheKey] = null;
-
+        if ($code === null || $province === null) {
             return null;
         }
+
+        return [
+            'region_code' => $code,
+            'province' => $province,
+            'source' => 'catalog',
+        ];
     }
 
-    public function clearGeocodeCache(): void
+    /**
+     * @return array{region_code: string, province: string, source: string}|null
+     */
+    public function resolveFromLegacyZoneId(?string $zoneId): ?array
     {
-        $this->reverseGeocodeCache = [];
+        $code = HospitalLegacyZoneMapper::regionCodeForZoneId($zoneId);
+        if ($code === null) {
+            return null;
+        }
+
+        return [
+            'region_code' => $code,
+            'province' => '',
+            'source' => 'legacy_zone_id',
+        ];
     }
 
+    public function resolveFromCoordinates(?string $latitude, ?string $longitude): ?array
+    {
+        if (! $this->geoLookup->isAvailable()) {
+            return null;
+        }
+
+        $parsed = CoordinateParser::parsePair($latitude, $longitude);
+        if ($parsed === null) {
+            return null;
+        }
+
+        $resolved = $this->geoLookup->resolveProvince($parsed['lat'], $parsed['lng']);
+        $province = $resolved['province'] ?? null;
+        $code = ThailandProvinceRegionMapper::regionCodeForProvince($province);
+
+        if ($code === null || $province === null) {
+            return null;
+        }
+
+        $source = ($resolved['match'] ?? 'polygon') === 'nearest'
+            ? 'coordinates_nearest'
+            : 'coordinates';
+
+        return [
+            'region_code' => $code,
+            'province' => $province,
+            'source' => $source,
+        ];
+    }
+
+    /** @deprecated คงไว้เพื่อความเข้ากันได้ — ไม่เรียก API แล้ว */
     public function pullGeocodeHttpCallCount(): int
     {
-        $count = $this->geocodeHttpCalls;
-        $this->geocodeHttpCalls = 0;
-
-        return $count;
+        return 0;
     }
+
 }

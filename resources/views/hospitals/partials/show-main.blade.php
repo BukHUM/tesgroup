@@ -4,9 +4,12 @@
     $regionName = '—';
     $routeName = '—';
     if ($pz) {
-        if ($pz->parent_id) {
-            $regionName = $pz->parentZone->parent_zone_name ?? '—';
-            $routeName = $pz->parent_zone_name;
+        $pz->loadMissing(['parentZone', 'thailandProvinces']);
+        if ($pz->isRoute()) {
+            $regionName = $pz->isAllRegionsRoute()
+                ? 'ทุกภูมิภาค'
+                : ($pz->parentZone->parent_zone_name ?? '—');
+            $routeName = $pz->routeHospitalDisplayLabel();
         } else {
             $regionName = $pz->parent_zone_name;
             $routeName = 'ผูกที่ภูมิภาคโดยตรง (ยังไม่แยกสาย)';

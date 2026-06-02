@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\HospitalCoordinateFillJobService;
 use App\Support\HospitalCollectionSchedule;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -24,7 +25,7 @@ class HospitalCoordinateScheduleService
      *     limit_per_run: int,
      *     max_calls: int,
      *     sleep_ms: int,
-     *     overwrite: bool,
+     *     target: string,
      *     include_inactive: bool,
      *     last_run_at: ?string,
      *     last_run_message: ?string,
@@ -53,7 +54,7 @@ class HospitalCoordinateScheduleService
             'limit_per_run' => max(1, min(500, (int) ($merged['limit_per_run'] ?? 30))),
             'max_calls' => max(1, min(500, (int) ($merged['max_calls'] ?? 30))),
             'sleep_ms' => max(0, min(10000, (int) ($merged['sleep_ms'] ?? 500))),
-            'overwrite' => (bool) ($merged['overwrite'] ?? false),
+            'target' => $this->normalizeTarget($merged),
             'include_inactive' => (bool) ($merged['include_inactive'] ?? false),
             'last_run_at' => isset($merged['last_run_at']) && is_string($merged['last_run_at'])
                 ? $merged['last_run_at']
@@ -72,6 +73,7 @@ class HospitalCoordinateScheduleService
      *     limit_per_run?: int,
      *     max_calls?: int,
      *     sleep_ms?: int,
+     *     target?: string,
      *     overwrite?: bool,
      *     include_inactive?: bool,
      * }  $input
@@ -88,7 +90,7 @@ class HospitalCoordinateScheduleService
             'limit_per_run' => max(1, min(500, (int) ($input['limit_per_run'] ?? 30))),
             'max_calls' => max(1, min(500, (int) ($input['max_calls'] ?? 30))),
             'sleep_ms' => max(0, min(10000, (int) ($input['sleep_ms'] ?? 500))),
-            'overwrite' => (bool) ($input['overwrite'] ?? false),
+            'target' => $this->normalizeTarget($input),
             'include_inactive' => (bool) ($input['include_inactive'] ?? false),
             'last_run_at' => $current['last_run_at'],
             'last_run_message' => $current['last_run_message'],
@@ -133,20 +135,38 @@ class HospitalCoordinateScheduleService
         $options = [
             '--execute' => true,
             '--provider' => $settings['provider'],
+            '--target' => $settings['target'],
             '--limit' => $settings['limit_per_run'],
             '--max-calls' => $settings['max_calls'],
             '--sleep' => $settings['sleep_ms'],
         ];
-
-        if ($settings['overwrite']) {
-            $options['--overwrite'] = true;
-        }
 
         if ($settings['include_inactive']) {
             $options['--include-inactive'] = true;
         }
 
         return $options;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function normalizeTarget(array $payload): string
+    {
+        $target = $payload['target'] ?? null;
+        if (is_string($target) && in_array($target, [
+            HospitalCoordinateFillJobService::TARGET_MISSING_COORDS,
+            HospitalCoordinateFillJobService::TARGET_MISSING_ADDRESS,
+            HospitalCoordinateFillJobService::TARGET_OVERWRITE_ALL,
+        ], true)) {
+            return $target;
+        }
+
+        if (! empty($payload['overwrite'])) {
+            return HospitalCoordinateFillJobService::TARGET_OVERWRITE_ALL;
+        }
+
+        return HospitalCoordinateFillJobService::TARGET_MISSING_COORDS;
     }
 
     public function recordLastRun(string $message): void
@@ -162,7 +182,7 @@ class HospitalCoordinateScheduleService
             'limit_per_run' => $payload['limit_per_run'],
             'max_calls' => $payload['max_calls'],
             'sleep_ms' => $payload['sleep_ms'],
-            'overwrite' => $payload['overwrite'],
+            'target' => $payload['target'],
             'include_inactive' => $payload['include_inactive'],
             'last_run_at' => $payload['last_run_at'],
             'last_run_message' => $payload['last_run_message'],

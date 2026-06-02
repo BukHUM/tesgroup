@@ -7,10 +7,17 @@ use App\Models\Hospital;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class HospitalCoordinateFillJobService
 {
+    public const TARGET_MISSING_COORDS = 'missing_coords';
+
+    public const TARGET_MISSING_ADDRESS = 'missing_address';
+
+    public const TARGET_OVERWRITE_ALL = 'overwrite_all';
+
     private const CACHE_PREFIX = 'hospital_coord_fill_job:';
 
     private const PREVIEW_CACHE_PREFIX = 'hospital_coord_fill_preview:';
@@ -102,6 +109,8 @@ class HospitalCoordinateFillJobService
             $limit = null;
         }
 
+        $targetOptions = $this->resolveTargetOptions($options);
+
         $job = [
             'id' => $jobId,
             'user_id' => $userId,
@@ -109,7 +118,9 @@ class HospitalCoordinateFillJobService
             'execute' => $execute,
             'provider' => $provider,
             'limit' => $limit !== null ? (int) $limit : null,
-            'overwrite' => (bool) ($options['overwrite'] ?? false),
+            'target' => $targetOptions['target'],
+            'overwrite' => $targetOptions['overwrite'],
+            'address_only' => $targetOptions['address_only'],
             'include_inactive' => (bool) ($options['include_inactive'] ?? false),
             'sleep_ms' => max(0, (int) ($options['sleep'] ?? 250)),
             'max_calls' => max(1, (int) ($options['max_calls'] ?? 200)),
@@ -249,6 +260,9 @@ class HospitalCoordinateFillJobService
             'mode' => 'apply_preview',
             'execute' => true,
             'provider' => $preview['provider'] ?? ($options['provider'] ?? 'auto'),
+            'target' => $preview['target'] ?? self::TARGET_MISSING_COORDS,
+            'overwrite' => ($preview['target'] ?? '') === self::TARGET_OVERWRITE_ALL,
+            'address_only' => ($preview['target'] ?? '') === self::TARGET_MISSING_ADDRESS,
             'preview_limit' => max(1, (int) ($options['preview'] ?? 30)),
             'hospital_ids' => $ids,
             'resolved_coords' => $resolved,
@@ -273,9 +287,41 @@ class HospitalCoordinateFillJobService
 
     /**
      * @param  array{
+     *     target?: string,
+     *     overwrite?: bool,
+     * }  $options
+     * @return array{target: string, overwrite: bool, address_only: bool}
+     */
+    public function resolveTargetOptions(array $options): array
+    {
+        $target = $options['target'] ?? null;
+        if (! is_string($target) || $target === '') {
+            $target = ($options['overwrite'] ?? false)
+                ? self::TARGET_OVERWRITE_ALL
+                : self::TARGET_MISSING_COORDS;
+        }
+
+        if (! in_array($target, [
+            self::TARGET_MISSING_COORDS,
+            self::TARGET_MISSING_ADDRESS,
+            self::TARGET_OVERWRITE_ALL,
+        ], true)) {
+            $target = self::TARGET_MISSING_COORDS;
+        }
+
+        return [
+            'target' => $target,
+            'overwrite' => $target === self::TARGET_OVERWRITE_ALL,
+            'address_only' => $target === self::TARGET_MISSING_ADDRESS,
+        ];
+    }
+
+    /**
+     * @param  array{
      *     execute?: bool,
      *     provider?: string,
      *     limit?: int|null,
+     *     target?: string,
      *     overwrite?: bool,
      *     include_inactive?: bool,
      * }  $options
@@ -288,9 +334,13 @@ class HospitalCoordinateFillJobService
             $query->where('inactive', 0);
         }
 
-        if (! ($options['overwrite'] ?? false)) {
-            $query->withoutCoordinates();
-        }
+        $target = $this->resolveTargetOptions($options)['target'];
+
+        match ($target) {
+            self::TARGET_MISSING_ADDRESS => $this->applyMissingAddressScope($query),
+            self::TARGET_OVERWRITE_ALL => null,
+            default => $query->withoutCoordinates(),
+        };
 
         $limit = $options['limit'] ?? null;
         if ($limit !== null && $limit !== '') {
@@ -298,6 +348,17 @@ class HospitalCoordinateFillJobService
         }
 
         return $query;
+    }
+
+    private function applyMissingAddressScope(Builder $query): void
+    {
+        $query->withCoordinates();
+
+        if (Schema::hasColumn('tb_hospital', 'address')) {
+            $query->withoutAddress();
+        } else {
+            $query->whereRaw('1 = 0');
+        }
     }
 
     /**
@@ -314,6 +375,7 @@ class HospitalCoordinateFillJobService
             'skipped_no_query' => 0,
             'skipped_no_match' => 0,
             'api_calls' => 0,
+            'address_filled' => 0,
         ];
     }
 
@@ -336,6 +398,7 @@ class HospitalCoordinateFillJobService
      * @param  array{
      *     provider?: string,
      *     limit?: int|null,
+     *     target?: string,
      *     overwrite?: bool,
      *     include_inactive?: bool,
      * }  $options
@@ -347,10 +410,12 @@ class HospitalCoordinateFillJobService
             $limit = null;
         }
 
+        $targetOptions = $this->resolveTargetOptions($options);
+
         return hash('xxh128', json_encode([
             'provider' => strtolower((string) ($options['provider'] ?? 'auto')),
             'limit' => $limit !== null ? (int) $limit : null,
-            'overwrite' => (bool) ($options['overwrite'] ?? false),
+            'target' => $targetOptions['target'],
             'include_inactive' => (bool) ($options['include_inactive'] ?? false),
         ], JSON_THROW_ON_ERROR));
     }
@@ -386,12 +451,14 @@ class HospitalCoordinateFillJobService
         $this->recordResolvedMatch($job, $hospital, $match);
 
         if ($job['execute'] ?? false) {
-            if ($this->hasCoordinates($hospital)) {
-                $job['stats']['overwritten_existing'] = (int) ($job['stats']['overwritten_existing'] ?? 0) + 1;
+            if (($job['address_only'] ?? false) || ! $this->hasCoordinates($hospital)) {
+                if (! ($job['address_only'] ?? false) && ! $this->hasCoordinates($hospital)) {
+                    $job['stats']['filled_new'] = (int) ($job['stats']['filled_new'] ?? 0) + 1;
+                }
             } else {
-                $job['stats']['filled_new'] = (int) ($job['stats']['filled_new'] ?? 0) + 1;
+                $job['stats']['overwritten_existing'] = (int) ($job['stats']['overwritten_existing'] ?? 0) + 1;
             }
-            $this->persistCoordinates($hospital->id, $match['lat'], $match['lng']);
+            $this->persistHospitalLocation($hospital, $match, (bool) ($job['overwrite'] ?? false), $job);
             $job['stats']['updated'] = (int) ($job['stats']['updated'] ?? 0) + 1;
         }
     }
@@ -411,17 +478,19 @@ class HospitalCoordinateFillJobService
         }
 
         $job['stats']['resolved'] = (int) ($job['stats']['resolved'] ?? 0) + 1;
-        if ($this->hasCoordinates($hospital)) {
+        if (($job['address_only'] ?? false)) {
+            // โหมดเติมที่อยู่ — ไม่นับเป็นทับพิกัด
+        } elseif ($this->hasCoordinates($hospital)) {
             $job['stats']['overwritten_existing'] = (int) ($job['stats']['overwritten_existing'] ?? 0) + 1;
         } else {
             $job['stats']['filled_new'] = (int) ($job['stats']['filled_new'] ?? 0) + 1;
         }
-        $this->persistCoordinates($hospital->id, (string) $match['lat'], (string) $match['lng']);
+        $this->persistHospitalLocation($hospital, $match, (bool) ($job['overwrite'] ?? false), $job);
         $job['stats']['updated'] = (int) ($job['stats']['updated'] ?? 0) + 1;
     }
 
     /**
-     * @param  array{lat: string, lng: string, label?: string, provider?: string}  $match
+     * @param  array{lat: string, lng: string, label?: string, address?: string, provider?: string}  $match
      * @param  array<string, mixed>  $job
      */
     private function recordResolvedMatch(array &$job, Hospital $hospital, array $match): void
@@ -432,6 +501,7 @@ class HospitalCoordinateFillJobService
             'lat' => $match['lat'],
             'lng' => $match['lng'],
             'label' => $match['label'] ?? '',
+            'address' => $match['address'] ?? '',
             'provider' => $match['provider'] ?? '',
         ];
 
@@ -442,20 +512,43 @@ class HospitalCoordinateFillJobService
                 $hospital->hospital_code ?? '—',
                 mb_strimwidth($hospital->hospital_name, 0, 28, '…'),
                 $match['lat'].', '.$match['lng'],
+                mb_strimwidth((string) ($match['address'] ?? ''), 0, 36, '…') ?: '—',
                 $match['provider'],
                 mb_strimwidth($match['label'], 0, 32, '…'),
             ];
         }
     }
 
-    private function persistCoordinates(int $hospitalId, string $lat, string $lng): void
+    /**
+     * @param  array{lat: string, lng: string, address?: string}  $match
+     * @param  array<string, mixed>|null  $job
+     */
+    private function persistHospitalLocation(Hospital $hospital, array $match, bool $overwrite, ?array &$job = null): void
     {
-        DB::table('tb_hospital')->where('id', $hospitalId)->update([
-            'latitude' => $lat,
-            'longitude' => $lng,
+        $addressOnly = (bool) ($job['address_only'] ?? false);
+
+        $update = [
             'updated_at' => now(),
-            'updated_by' => 0,
-        ]);
+            'updated_by' => auth()->id() ?? 0,
+        ];
+
+        if (! $addressOnly) {
+            $update['latitude'] = $match['lat'];
+            $update['longitude'] = $match['lng'];
+        }
+
+        $address = trim((string) ($match['address'] ?? ''));
+        $existingAddress = trim((string) ($hospital->address ?? ''));
+        if ($address !== ''
+            && Schema::hasColumn('tb_hospital', 'address')
+            && ($existingAddress === '' || $overwrite)) {
+            $update['address'] = $address;
+            if ($job !== null) {
+                $job['stats']['address_filled'] = (int) ($job['stats']['address_filled'] ?? 0) + 1;
+            }
+        }
+
+        DB::table('tb_hospital')->where('id', $hospital->id)->update($update);
     }
 
     private function hasCoordinates(Hospital $hospital): bool
@@ -507,7 +600,7 @@ class HospitalCoordinateFillJobService
                 ? ($usingCache
                     ? 'บันทึกพิกัดจากผล Dry run เรียบร้อย'
                     : 'บันทึกพิกัดเรียบร้อย')
-                : 'Dry run เสร็จสิ้น — กด «บันทึกพิกัด» เพื่อใช้ผลนี้โดยไม่เรียก API ซ้ำ');
+                : 'Dry run เสร็จสิ้น — กด «บันทึกพิกัดและที่อยู่» เพื่อใช้ผลนี้โดยไม่เรียก API ซ้ำ');
 
         return [
             'success' => $success,
@@ -540,6 +633,7 @@ class HospitalCoordinateFillJobService
         }
 
         $lines[] = 'ผู้ให้บริการ: '.($job['provider'] ?? 'auto');
+        $lines[] = 'โหมด: '.$this->targetLabel((string) ($job['target'] ?? self::TARGET_MISSING_COORDS));
         $lines[] = 'ประมวลผล: '.($job['index'] ?? 0).'/'.($job['total'] ?? 0).' รายการ';
         if ($extraMessage) {
             $lines[] = $extraMessage;
@@ -552,6 +646,7 @@ class HospitalCoordinateFillJobService
                 .str_pad('รหัส', 10)
                 .str_pad('ชื่อ', 30)
                 .str_pad('พิกัด', 26)
+                .str_pad('ที่อยู่', 36)
                 .str_pad('แหล่ง', 8)
                 .'ผลลัพธ์';
             foreach ($preview as $row) {
@@ -559,8 +654,9 @@ class HospitalCoordinateFillJobService
                     .str_pad((string) ($row[1] ?? ''), 10)
                     .str_pad((string) ($row[2] ?? ''), 30)
                     .str_pad((string) ($row[3] ?? ''), 26)
-                    .str_pad((string) ($row[4] ?? ''), 8)
-                    .($row[5] ?? '');
+                    .str_pad((string) ($row[4] ?? ''), 36)
+                    .str_pad((string) ($row[5] ?? ''), 8)
+                    .($row[6] ?? '');
             }
             $lines[] = '';
         }
@@ -571,10 +667,12 @@ class HospitalCoordinateFillJobService
 
         if (! $executed && ($job['stats']['resolved'] ?? 0) > 0) {
             $lines[] = '';
-            $lines[] = 'พร้อมบันทึก '.($job['stats']['resolved'] ?? 0).' รายการ — กด «บันทึกพิกัด» (ใช้ผลนี้ ไม่เรียก API ซ้ำ)';
+            $lines[] = 'พร้อมบันทึก '.($job['stats']['resolved'] ?? 0).' รายการ — กด «บันทึกพิกัดและที่อยู่» (ใช้ผลนี้ ไม่เรียก API ซ้ำ)';
         } elseif ($executed && ($job['stats']['updated'] ?? 0) > 0) {
             $lines[] = '';
-            $lines[] = 'บันทึกพิกัดแล้ว '.($job['stats']['updated'] ?? 0).' รายการ';
+            $addressFilled = (int) ($job['stats']['address_filled'] ?? 0);
+            $lines[] = 'บันทึกพิกัดแล้ว '.($job['stats']['updated'] ?? 0).' รายการ'
+                .($addressFilled > 0 ? ' · ที่อยู่ '.$addressFilled.' รายการ' : '');
         }
 
         return implode("\n", $lines);
@@ -593,11 +691,11 @@ class HospitalCoordinateFillJobService
             'options_fingerprint' => $this->optionsFingerprint([
                 'provider' => $job['provider'] ?? 'auto',
                 'limit' => $job['limit'] ?? null,
-                'overwrite' => $job['overwrite'] ?? false,
+                'target' => $job['target'] ?? self::TARGET_MISSING_COORDS,
                 'include_inactive' => $job['include_inactive'] ?? false,
             ]),
             'provider' => $job['provider'] ?? 'auto',
-            'overwrite' => (bool) ($job['overwrite'] ?? false),
+            'target' => $job['target'] ?? self::TARGET_MISSING_COORDS,
             'include_inactive' => (bool) ($job['include_inactive'] ?? false),
             'limit' => $job['limit'] ?? null,
             'hospital_ids' => array_values($job['hospital_ids'] ?? []),
@@ -639,5 +737,14 @@ class HospitalCoordinateFillJobService
         $job = Cache::get(self::CACHE_PREFIX.$jobId);
 
         return is_array($job) ? $job : null;
+    }
+
+    public function targetLabel(string $target): string
+    {
+        return match ($target) {
+            self::TARGET_MISSING_ADDRESS => 'เติมที่อยู่ที่ขาด (ไม่ทับพิกัด)',
+            self::TARGET_OVERWRITE_ALL => 'ทับพิกัดและที่อยู่ทั้งหมด',
+            default => 'เติมพิกัดและที่อยู่ที่ขาด',
+        };
     }
 }

@@ -17,6 +17,7 @@
                    @if($initialRouteRow)
                        data-region="{{ $initialRouteRow['region_name'] }}"
                        data-parent="{{ $initialRouteRow['parent_id'] }}"
+                       data-all-regions="{{ !empty($initialRouteRow['applies_all_regions']) ? '1' : '0' }}"
                    @endif
                    required>
             <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">

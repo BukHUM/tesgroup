@@ -44,8 +44,8 @@
             <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
                 <i class="fas fa-shield-alt mr-2"></i>
                 @if(($script['options_view'] ?? '') === 'fill-hospital-coordinates')
-                    การบันทึกพิกัดมีผลต่อข้อมูลจริง — ตรวจสอบผล dry-run ให้ครบก่อนกดบันทึก
-                @elseif(($script['options_view'] ?? '') === 'assign-hospital-regions')
+                    การบันทึกพิกัดและที่อยู่มีผลต่อข้อมูลจริง — ตรวจสอบผล dry-run ให้ครบก่อนกดบันทึก
+                @elseif(in_array($script['options_view'] ?? '', ['assign-hospital-regions', 'assign-factory-regions'], true))
                     การระบุภูมิภาคมีผลต่อข้อมูลจริง — ตรวจสอบผล dry-run ให้ครบก่อนบันทึก
                 @else
                     การลบจริงไม่สามารถย้อนกลับได้ ตรวจสอบผล dry-run ให้ครบก่อนกดลบ
@@ -61,6 +61,8 @@
                     @include('settings.scripts.partials.clear-hospital-routes')
                 @elseif(($script['options_view'] ?? '') === 'assign-hospital-regions')
                     @include('settings.scripts.partials.assign-hospital-regions')
+                @elseif(($script['options_view'] ?? '') === 'assign-factory-regions')
+                    @include('settings.scripts.partials.assign-factory-regions')
                 @elseif(($script['options_view'] ?? '') === 'fill-hospital-coordinates')
                     @include('settings.scripts.partials.fill-hospital-coordinates')
                 @else

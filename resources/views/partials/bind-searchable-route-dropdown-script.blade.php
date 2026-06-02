@@ -43,6 +43,38 @@
                 }));
             }
 
+            function routeMatchesRegionFilter(item) {
+                if (cfg.filterRegionId == null || cfg.filterRegionId === '') {
+                    return true;
+                }
+                if (item.applies_all_regions) {
+                    return true;
+                }
+                return item.parent_id != null && String(item.parent_id) === String(cfg.filterRegionId);
+            }
+
+            cfg.filterRegionId = null;
+            cfg.setFilterRegionId = function (regionId) {
+                cfg.filterRegionId = regionId != null && regionId !== '' ? String(regionId) : null;
+                const currentId = hiddenInput.value;
+                if (currentId) {
+                    const item = cfg.routes.find(function (r) {
+                        return String(r.id) === String(currentId);
+                    });
+                    if (item && !routeMatchesRegionFilter(item)) {
+                        hiddenInput.value = '';
+                        hiddenInput.removeAttribute('data-region');
+                        hiddenInput.removeAttribute('data-parent');
+                        searchInput.value = '';
+                        syncRegionDisplay();
+                        notifyRouteChange(null);
+                    }
+                }
+            };
+
+            window.tesRouteDropdownControllers = window.tesRouteDropdownControllers || {};
+            window.tesRouteDropdownControllers[cfg.prefix] = cfg;
+
             function rememberDropdownHome(el) {
                 if (!el || el._tesPortalHome) return;
                 el._tesPortalHome = { parent: el.parentNode, next: el.nextSibling };
@@ -153,6 +185,9 @@
                 const searchTerm = searchTermRaw.toLocaleLowerCase('th');
                 suggestions.innerHTML = '';
                 const filtered = cfg.routes.filter(function (item) {
+                    if (!routeMatchesRegionFilter(item)) {
+                        return false;
+                    }
                     if (searchTerm.length === 0) return true;
                     const lab = (item.label || '').toLocaleLowerCase('th');
                     const reg = (item.region_name || '').toLocaleLowerCase('th');
@@ -177,7 +212,7 @@
                         '<i class="fas fa-road text-sm text-primary-600"></i></div>' +
                         '<div class="min-w-0 flex-1 break-words">' +
                         '<div class="text-base font-medium text-gray-900">' + highlightedName + '</div>' +
-                        '<div class="break-words text-sm text-gray-500">ภูมิภาค: ' + highlightedRegion + '</div>' +
+                        '<div class="break-words text-sm text-gray-500">' + highlightedRegion + '</div>' +
                         '</div></div>';
                     row.addEventListener('click', function () {
                         hiddenInput.value = item.id;

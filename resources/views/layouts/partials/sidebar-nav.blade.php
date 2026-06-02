@@ -6,6 +6,7 @@
     $isHospitalsSection = request()->routeIs('hospitals.*', 'hospital-types.*');
     $isParentZonesSection = request()->routeIs('parent-zones.regions.*')
         || request()->routeIs('parent-zones.routes.*')
+        || request()->routeIs('parent-zones.provinces.*')
         || request()->routeIs('parent-zones.show')
         || request()->routeIs('parent-zones.edit');
     $isQrSection = request()->routeIs('vehicles.*', 'tanks.*', 'printers.*', 'scales.*', 'inverters.*');
@@ -203,6 +204,12 @@
                    class="fas {{ $isParentZonesSection ? 'fa-chevron-up' : 'fa-chevron-down' }} tes-nav-chevron"></i>
             </button>
             <div id="zoneSubmenu" class="tes-nav-submenu {{ $isParentZonesSection ? '' : 'hidden' }}">
+                <a href="{{ route('parent-zones.provinces.index') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('parent-zones.provinces.*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="จังหวัดและภูมิภาค">
+                    <i class="fas fa-map {{ request()->routeIs('parent-zones.provinces.*') ? '' : 'text-teal-500' }}"></i>
+                    <span class="sidebar-text">จังหวัด</span>
+                </a>
                 <a href="{{ route('parent-zones.regions.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('parent-zones.regions.*') ? 'tes-nav-link--active' : '' }}"
                    data-tooltip="ภูมิภาค">

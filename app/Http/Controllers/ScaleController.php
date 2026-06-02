@@ -499,7 +499,7 @@ class ScaleController extends Controller
     private function assertRouteIsWorkLine(int $routeParentZoneId): void
     {
         $zone = ParentZone::query()->active()->find($routeParentZoneId);
-        if (! $zone || $zone->parent_id === null) {
+        if (! $zone || ! $zone->isRoute()) {
             throw ValidationException::withMessages([
                 'route_parent_zone_id' => 'กรุณาเลือกสายงาน (ระดับสายภายใต้ภูมิภาค)',
             ]);
@@ -508,12 +508,10 @@ class ScaleController extends Controller
 
     private function assertHospitalMatchesRoute(int $routeParentZoneId, int $hospitalId): void
     {
-        $route = ParentZone::query()->active()->find($routeParentZoneId);
+        $route = ParentZone::query()->active()->with('hospitalTypes')->find($routeParentZoneId);
         if (! $route) {
             return;
         }
-
-        $regionId = (int) $route->parent_id;
         $hospital = Hospital::query()->active()->find($hospitalId);
         if (! $hospital) {
             throw ValidationException::withMessages([
@@ -521,11 +519,11 @@ class ScaleController extends Controller
             ]);
         }
 
-        $hid = (int) $hospital->parent_zone_id;
-        $ok = $hid === (int) $route->id || ($regionId > 0 && $hid === $regionId);
-        if (! $ok) {
+        if (! $route->matchesHospital($hospital)) {
             throw ValidationException::withMessages([
-                'hospital_id' => 'โรงพยาบาลที่เลือกไม่อยู่ในสายงานนี้',
+                'hospital_id' => $route->isAllRegionsRoute()
+                    ? 'โรงพยาบาลที่เลือกไม่อยู่ในประเภทที่สายงานนี้รองรับ'
+                    : 'โรงพยาบาลที่เลือกไม่อยู่ในสายงานนี้',
             ]);
         }
     }

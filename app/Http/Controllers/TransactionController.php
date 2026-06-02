@@ -11,11 +11,13 @@ use App\Models\TransactionArchive;
 use App\Models\TransactionDtl;
 use App\Models\ParentZone;
 use App\Models\Hospital;
+use App\Models\HospitalContract;
 use App\Models\Factory;
 use App\Models\WasteType;
 use App\Models\User;
 use App\Models\Car;
 use App\Services\TransactionPerformanceService;
+use App\Services\TransactionFactorySelectionService;
 use App\Services\TransactionRecurrenceService;
 use App\Services\TransactionRecurrenceSeriesService;
 use App\Services\TransactionSeriesUpdateService;
@@ -188,7 +190,11 @@ class TransactionController extends Controller
 
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
         $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
-        $this->assertFactoryMatchesRouteRegion((int) $request->route_parent_zone_id, (int) $request->factory_id);
+        $this->assertFactoryMatchesRouteRegion(
+            (int) $request->route_parent_zone_id,
+            (int) $request->hospital_id,
+            (int) $request->factory_id
+        );
         $this->assertPersonnelMatchesRoute((int) $request->route_parent_zone_id, (int) $request->driver_id, 'driver_id');
         if ($request->filled('car_id') && (int) $request->car_id > 0) {
             $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
@@ -600,6 +606,11 @@ class TransactionController extends Controller
 
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
         $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
+        $this->assertFactoryMatchesRouteRegion(
+            (int) $request->route_parent_zone_id,
+            (int) $request->hospital_id,
+            (int) $request->factory_id
+        );
         if ($request->filled('car_id') && (int) $request->car_id > 0) {
             $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
         }
@@ -1118,17 +1129,24 @@ class TransactionController extends Controller
      */
     private function transactionsFormLookups(): array
     {
+        $factoryIdsByHospital = $this->factoryIdsLinkedToHospitals();
+
         $hospitals = Hospital::active()
-            ->select('id', 'hospital_name', 'time_in', 'time_out', 'collection_schedule', 'collection_schedule_note', 'collection_schedule_strict', 'parent_zone_id', 'contract_start_date', 'contract_end_date')
-            ->with(['parentZone:id,parent_id,parent_zone_name'])
+            ->select('id', 'hospital_name', 'hospital_code', 'time_in', 'time_out', 'collection_schedule', 'collection_schedule_note', 'collection_schedule_strict', 'parent_zone_id', 'hospital_type_id', 'contract_start_date', 'contract_end_date')
+            ->with(['parentZone:id,parent_id,parent_zone_name,parent_zone_code,applies_all_regions', 'parentZone.parentZone:id,parent_zone_name'])
             ->orderBy('hospital_name', 'asc')
             ->get()
-            ->map(function (Hospital $hospital) {
+            ->map(function (Hospital $hospital) use ($factoryIdsByHospital) {
                 $schedule = is_array($hospital->collection_schedule) ? $hospital->collection_schedule : null;
 
                 return [
                     'id' => $hospital->id,
                     'hospital_name' => $hospital->hospital_name,
+                    'hospital_code' => $hospital->hospital_code,
+                    'list_subline' => $hospital->transactionDropdownSubline(),
+                    'has_route' => $hospital->hasAssignedWorkRoute(),
+                    'hospital_type_id' => $hospital->hospital_type_id ? (int) $hospital->hospital_type_id : null,
+                    'factory_ids' => $factoryIdsByHospital[$hospital->id] ?? [],
                     'time_in' => $hospital->time_in,
                     'time_out' => $hospital->time_out,
                     'collection_schedule' => $schedule,
@@ -1148,6 +1166,7 @@ class TransactionController extends Controller
                     ),
                     'collection_schedule_strict' => (bool) $hospital->collection_schedule_strict,
                     'parent_zone_id' => $hospital->parent_zone_id,
+                    'region_id' => $hospital->resolvedRegionId(),
                     'contract_start_date' => $hospital->contract_start_date?->format('Y-m-d'),
                     'contract_end_date' => $hospital->contract_end_date?->format('Y-m-d'),
                 ];
@@ -1156,21 +1175,21 @@ class TransactionController extends Controller
         $parentZoneRoutes = ParentZone::query()
             ->active()
             ->routes()
-            ->with(['parentZone:id,parent_zone_name'])
+            ->with(['parentZone:id,parent_zone_name', 'hospitalTypes:id', 'thailandProvinces'])
             ->orderBy('parent_id')
             ->orderBy('parent_zone_code')
             ->orderBy('parent_zone_name', 'asc')
             ->get()
             ->map(function (ParentZone $z) {
-                $code = trim((string) $z->parent_zone_code);
-                $name = trim((string) $z->parent_zone_name);
-                $label = ($code !== '' ? 'สาย '.$code.' - ' : '').$name;
-
                 return [
                     'id' => $z->id,
-                    'label' => $label,
-                    'region_name' => $z->parentZone->parent_zone_name ?? '—',
+                    'label' => $z->routeHospitalDisplayLabel(),
+                    'region_name' => $z->routeRegionLabel(),
                     'parent_id' => $z->parent_id,
+                    'applies_all_regions' => $z->isAllRegionsRoute(),
+                    'hospital_type_ids' => $z->isAllRegionsRoute()
+                        ? $z->hospitalTypes->pluck('id')->map(fn ($id) => (int) $id)->values()->all()
+                        : [],
                 ];
             });
 
@@ -1183,7 +1202,7 @@ class TransactionController extends Controller
     private function assertRouteIsWorkLine(int $routeParentZoneId): void
     {
         $zone = ParentZone::query()->active()->find($routeParentZoneId);
-        if (! $zone || $zone->parent_id === null) {
+        if (! $zone || ! $zone->isRoute()) {
             throw ValidationException::withMessages([
                 'route_parent_zone_id' => 'กรุณาเลือกสายงาน (ระดับสายภายใต้ภูมิภาค) ไม่ใช่เฉพาะภูมิภาค',
             ]);
@@ -1192,20 +1211,19 @@ class TransactionController extends Controller
 
     private function assertHospitalMatchesRoute(int $routeParentZoneId, int $hospitalId): void
     {
-        $route = ParentZone::query()->active()->find($routeParentZoneId);
+        $route = ParentZone::query()->active()->with('hospitalTypes')->find($routeParentZoneId);
         if (! $route) {
             return;
         }
-        $regionId = (int) $route->parent_id;
         $hospital = Hospital::query()->active()->find($hospitalId);
         if (! $hospital) {
             return;
         }
-        $hid = (int) $hospital->parent_zone_id;
-        $ok = $hid === (int) $route->id || ($regionId > 0 && $hid === $regionId);
-        if (! $ok) {
+        if (! $route->matchesHospital($hospital)) {
             throw ValidationException::withMessages([
-                'hospital_id' => 'โรงพยาบาลที่เลือกไม่อยู่ในสายงานหรือภูมิภาคของสายนี้',
+                'hospital_id' => $route->isAllRegionsRoute()
+                    ? 'โรงพยาบาลที่เลือกไม่อยู่ในประเภทที่สายงานนี้รองรับ'
+                    : 'โรงพยาบาลที่เลือกไม่อยู่ในสายงานหรือภูมิภาคของสายนี้',
             ]);
         }
     }
@@ -1328,21 +1346,43 @@ class TransactionController extends Controller
         return $this->redirectToRelative($path, $flashKey, $message);
     }
 
-    private function assertFactoryMatchesRouteRegion(int $routeParentZoneId, int $factoryId): void
+  /**
+     * @return array<int, list<int>>
+     */
+    private function factoryIdsLinkedToHospitals(): array
+    {
+        return HospitalContract::query()
+            ->where('inactive', 0)
+            ->whereNotNull('factory_id')
+            ->where('factory_id', '>', 0)
+            ->get(['hospital_id', 'factory_id'])
+            ->groupBy('hospital_id')
+            ->map(fn ($rows) => $rows->pluck('factory_id')->map(fn ($id) => (int) $id)->unique()->values()->all())
+            ->all();
+    }
+
+    private function assertFactoryMatchesRouteRegion(int $routeParentZoneId, int $hospitalId, int $factoryId): void
     {
         $route = ParentZone::query()->active()->find($routeParentZoneId);
-        if (! $route || $route->parent_id === null) {
+        if (! $route || ! $route->isRoute()) {
             return;
         }
-        $regionId = (int) $route->parent_id;
-        $factory = Factory::query()->active()->with('parentZone:id,parent_id')->find($factoryId);
-        if (! $factory) {
+
+        $hospital = Hospital::query()->active()->find($hospitalId);
+        if (! $hospital) {
             return;
         }
-        $factoryRegionId = $factory->resolvedRegionId();
-        if ($factoryRegionId === null || $factoryRegionId !== $regionId) {
+
+        if (! Factory::query()->active()->whereKey($factoryId)->exists()) {
+            return;
+        }
+
+        $contractFactoryIds = $this->factoryIdsLinkedToHospitals()[$hospitalId] ?? [];
+        $service = app(TransactionFactorySelectionService::class);
+
+        if (! $service->factoryIsAllowed($route, $hospital, $contractFactoryIds, $factoryId)) {
             throw ValidationException::withMessages([
-                'factory_id' => 'โรงกำจัดที่เลือกไม่อยู่ในภูมิภาคนี้',
+                'factory_id' => 'โรงกำจัดที่เลือกไม่อยู่ในรายการที่อนุญาตสำหรับโรงพยาบาลและสายงานนี้',
             ]);
         }
     }

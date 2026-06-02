@@ -185,21 +185,31 @@ document.addEventListener('DOMContentLoaded', function() {
     const repeatContractCap = document.getElementById('repeat_contract_cap');
     function getSelectedRouteContext() {
         if (!routeHidden || !routeHidden.value) {
-            return { routeId: 0, regionId: 0, regionName: '' };
+            return { routeId: 0, regionId: 0, regionName: '', appliesAllRegions: false, hospitalTypeIds: [] };
         }
         const routeId = parseInt(routeHidden.value, 10) || 0;
         let regionId = parseInt(routeHidden.getAttribute('data-parent') || '0', 10) || 0;
         let regionName = routeHidden.getAttribute('data-region') || '';
-        if ((!regionId || !regionName) && routeId) {
-            const rr = allRoutes.find(x => String(x.id) === String(routeId));
-            if (rr) {
-                regionId = parseInt(rr.parent_id, 10) || regionId;
-                regionName = rr.region_name || regionName;
-                if (regionId) routeHidden.setAttribute('data-parent', String(regionId));
-                if (regionName) routeHidden.setAttribute('data-region', regionName);
-            }
+        let appliesAllRegions = routeHidden.getAttribute('data-all-regions') === '1';
+        let hospitalTypeIds = [];
+        const rr = allRoutes.find(x => String(x.id) === String(routeId));
+        if (rr) {
+            regionId = parseInt(rr.parent_id, 10) || regionId;
+            regionName = rr.region_name || regionName;
+            appliesAllRegions = !!rr.applies_all_regions;
+            hospitalTypeIds = Array.isArray(rr.hospital_type_ids)
+                ? rr.hospital_type_ids.map(id => parseInt(id, 10)).filter(id => id > 0)
+                : [];
+            if (regionId) routeHidden.setAttribute('data-parent', String(regionId));
+            if (regionName) routeHidden.setAttribute('data-region', regionName);
+            routeHidden.setAttribute('data-all-regions', appliesAllRegions ? '1' : '0');
         }
-        return { routeId, regionId, regionName };
+        return { routeId, regionId, regionName, appliesAllRegions, hospitalTypeIds };
+    }
+
+    function getSelectedHospitalId() {
+        const hid = document.getElementById('hospital_id');
+        return hid && hid.value ? parseInt(hid.value, 10) || 0 : 0;
     }
 
     function normalizeTimeForInput(val) {
@@ -879,7 +889,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         if (!factoryHidden || !String(factoryHidden.value || '').trim()) {
-            addIssue('โรงกำจัดมูลฝอย', 'กรุณาเลือกโรงกำจัดในภูมิภาคเดียวกับสายงาน', 'factory_search');
+            addIssue('โรงกำจัดมูลฝอย', 'กรุณาเลือกโรงกำจัดที่อนุญาตสำหรับโรงพยาบาลและสายงานนี้', 'factory_search');
         }
 
         const ti = document.getElementById('time_in');
@@ -995,20 +1005,21 @@ document.addEventListener('DOMContentLoaded', function() {
     function syncRouteUi() {
         if (!routeHidden || !regionDisp || !hospitalSearch) return;
         const { routeId, regionName } = getSelectedRouteContext();
-        const has = routeId > 0;
-        regionDisp.textContent = has ? regionName : '—';
-        hospitalSearch.disabled = !has;
-        if (factorySearch) factorySearch.disabled = !has;
-        if (hospitalHint) hospitalHint.classList.toggle('hidden', has);
-        if (factoryHint) factoryHint.classList.toggle('hidden', has);
-        if (personnelHint) personnelHint.classList.toggle('hidden', has);
-        if (driverSearch) driverSearch.disabled = !has;
-        if (carSearch) carSearch.disabled = !has;
+        const hasRoute = routeId > 0;
+        const hasHospital = getSelectedHospitalId() > 0;
+        regionDisp.textContent = hasRoute ? (regionName || '—') : '—';
+        hospitalSearch.disabled = !hasRoute;
+        if (factorySearch) factorySearch.disabled = !hasHospital;
+        if (hospitalHint) hospitalHint.classList.toggle('hidden', hasRoute);
+        if (factoryHint) factoryHint.classList.toggle('hidden', hasHospital);
+        if (personnelHint) personnelHint.classList.toggle('hidden', hasRoute);
+        if (driverSearch) driverSearch.disabled = !hasRoute;
+        if (carSearch) carSearch.disabled = !hasRoute;
         for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
             const ws = document.getElementById('worker_search' + i);
-            if (ws) ws.disabled = !has;
+            if (ws) ws.disabled = !hasRoute;
         }
-        if (!has) {
+        if (!hasRoute) {
             hospitalSearch.value = '';
             const hid = document.getElementById('hospital_id');
             if (hid) hid.value = '';
@@ -1037,24 +1048,16 @@ document.addEventListener('DOMContentLoaded', function() {
         const hid = document.getElementById('hospital_id');
         if (hid && hid.value) {
             const h = allHospitals.find(x => String(x.id) === String(hid.value));
-            if (h) {
-                const pz = h.parent_zone_id != null ? parseInt(h.parent_zone_id, 10) : NaN;
-                const ok = routeId && (pz === routeId || (regionId > 0 && pz === regionId));
-                if (!ok) {
-                    hid.value = '';
-                    hospitalSearch.value = '';
-                    updateHospitalContractPanel(null);
-                }
+            if (!h || !hospitalMatchesRoute(h)) {
+                hid.value = '';
+                hospitalSearch.value = '';
+                window.__lastPickedHospital = null;
+                updateHospitalContractPanel(null);
+                setHospitalWorkflowEnabled(false);
             }
         }
 
-        if (factoryHidden && factoryHidden.value) {
-            const f = allFactories.find(x => String(x.id) === String(factoryHidden.value));
-            if (!f || !factoryMatchesSelectedRegion(f)) {
-                factoryHidden.value = '';
-                if (factorySearch) factorySearch.value = '';
-            }
-        }
+        clearFactoryIfInvalid();
 
         if (driverHidden && driverHidden.value) {
             const d = allDrivers.find(x => String(x.id) === String(driverHidden.value));
@@ -1161,22 +1164,82 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function hospitalMatchesRoute(item) {
-        const { routeId, regionId } = getSelectedRouteContext();
+        const { routeId, regionId, appliesAllRegions, hospitalTypeIds } = getSelectedRouteContext();
         if (!routeId) return false;
+        if (appliesAllRegions) {
+            if (!hospitalTypeIds || hospitalTypeIds.length === 0) {
+                return true;
+            }
+            const typeId = item.hospital_type_id != null ? parseInt(item.hospital_type_id, 10) : 0;
+            return typeId > 0 && hospitalTypeIds.includes(typeId);
+        }
         const pz = item.parent_zone_id != null ? parseInt(item.parent_zone_id, 10) : NaN;
         return pz === routeId || (regionId > 0 && pz === regionId);
     }
 
-    /** โรงกำจัดอิงภูมิภาค (region) ไม่ใช่สายงาน */
-    function factoryMatchesSelectedRegion(item) {
-        const { regionId } = getSelectedRouteContext();
-        if (!regionId) return false;
-        const factoryRegionId = item.region_id != null ? parseInt(item.region_id, 10) : 0;
-        if (factoryRegionId > 0) {
-            return factoryRegionId === regionId;
+    function hospitalLinkedFactoryIds(hospital) {
+        if (!hospital || !Array.isArray(hospital.factory_ids)) {
+            return [];
         }
-        const pz = item.parent_zone_id != null ? parseInt(item.parent_zone_id, 10) : 0;
-        return pz > 0 && pz === regionId;
+        return hospital.factory_ids.map(fid => parseInt(fid, 10)).filter(fid => fid > 0);
+    }
+
+    function hospitalRegionId(hospital) {
+        if (!hospital) return 0;
+        const fromHospital = hospital.region_id != null ? parseInt(hospital.region_id, 10) : 0;
+        if (fromHospital > 0) return fromHospital;
+        const { regionId } = getSelectedRouteContext();
+        return regionId > 0 ? regionId : 0;
+    }
+
+    /** ลำดับ: สัญญาโรงพยาบาล → สายงาน → ภูมิภาค → ทั้งหมด (null = ทั้งหมด) */
+    function resolveAllowedFactoryIds(hospital) {
+        const linked = hospitalLinkedFactoryIds(hospital);
+        if (linked.length > 0) return linked;
+
+        const { routeId } = getSelectedRouteContext();
+        if (routeId > 0) {
+            const routeLinked = allFactories
+                .filter(f => parseInt(f.parent_zone_id, 10) === routeId)
+                .map(f => parseInt(f.id, 10))
+                .filter(id => id > 0);
+            if (routeLinked.length > 0) return routeLinked;
+        }
+
+        const regionId = hospitalRegionId(hospital);
+        if (regionId > 0) {
+            const regional = allFactories
+                .filter(f => {
+                    const rid = parseInt(f.region_id, 10) || 0;
+                    const pz = parseInt(f.parent_zone_id, 10) || 0;
+                    return rid === regionId || pz === regionId;
+                })
+                .map(f => parseInt(f.id, 10))
+                .filter(id => id > 0);
+            if (regional.length > 0) return regional;
+        }
+
+        return null;
+    }
+
+    function factoryMatchesSelectedHospital(item) {
+        const hospitalId = getSelectedHospitalId();
+        if (!hospitalId) return false;
+        const factoryId = parseInt(item.id, 10) || 0;
+        if (factoryId <= 0) return false;
+        const hospital = allHospitals.find(x => String(x.id) === String(hospitalId));
+        if (!hospital) return false;
+        const allowed = resolveAllowedFactoryIds(hospital);
+        return allowed === null || allowed.includes(factoryId);
+    }
+
+    function clearFactoryIfInvalid() {
+        if (!factoryHidden || !factoryHidden.value) return;
+        const f = allFactories.find(x => String(x.id) === String(factoryHidden.value));
+        if (!f || !factoryMatchesSelectedHospital(f)) {
+            factoryHidden.value = '';
+            if (factorySearch) factorySearch.value = '';
+        }
     }
 
     function personnelMatchesRoute(item) {
@@ -1362,10 +1425,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (type === 'hospital') {
                     if (!hospitalMatchesRoute(item)) return false;
                     if (searchTerm.length === 0) return true;
+                    const subline = (item.list_subline || '').toLowerCase();
+                    const code = (item.hospital_code || '').toLowerCase();
                     return item.hospital_name.toLowerCase().includes(searchTerm) ||
-                           item.id.toString().includes(searchTerm);
+                           item.id.toString().includes(searchTerm) ||
+                           subline.includes(searchTerm) ||
+                           code.includes(searchTerm);
                 } else if (type === 'factory') {
-                    if (!factoryMatchesSelectedRegion(item)) return false;
+                    if (!factoryMatchesSelectedHospital(item)) return false;
                     if (searchTerm.length === 0) return true;
                     return item.full_name.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm);
@@ -1389,6 +1456,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
                 return false;
             });
+
+            if (type === 'hospital') {
+                filteredData.sort((a, b) => {
+                    const aHas = a.has_route ? 1 : 0;
+                    const bHas = b.has_route ? 1 : 0;
+                    if (bHas !== aHas) {
+                        return bHas - aHas;
+                    }
+                    return String(a.hospital_name || '').localeCompare(String(b.hospital_name || ''), 'th');
+                });
+            }
             
             // แสดง suggestions
             if (filteredData.length > 0) {
@@ -1471,6 +1549,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (type === 'route') {
                         const highlightedRegion = highlightKeyword(String(item.region_name || '—'), searchTerm);
                         metaLines = `<div class="break-words text-sm text-gray-500">ภูมิภาค: ${highlightedRegion}</div>`;
+                    } else if (type === 'hospital') {
+                        const highlightedSubline = highlightKeyword(String(item.list_subline || '—'), searchTerm);
+                        metaLines = `<div class="break-words text-sm text-gray-500">${highlightedSubline}</div>`;
                     } else {
                         metaLines = `<div class="text-sm text-gray-500">${iconText} (ID: ${highlightedId})</div>${additionalInfo}`;
                     }
@@ -1505,6 +1586,8 @@ document.addEventListener('DOMContentLoaded', function() {
                             const picked = resolveDataArray().find(x => String(x.id) === String(id));
                             window.__lastPickedHospital = picked || null;
                             updateHospitalContractPanel(picked || null);
+                            clearFactoryIfInvalid();
+                            syncRouteUi();
                         }
                         if (type === 'route') {
                             if (id) {
@@ -1512,10 +1595,12 @@ document.addEventListener('DOMContentLoaded', function() {
                                 if (picked) {
                                     hiddenInput.setAttribute('data-region', picked.region_name || '');
                                     hiddenInput.setAttribute('data-parent', picked.parent_id != null ? String(picked.parent_id) : '');
+                                    hiddenInput.setAttribute('data-all-regions', picked.applies_all_regions ? '1' : '0');
                                 }
                             } else {
                                 hiddenInput.removeAttribute('data-region');
                                 hiddenInput.removeAttribute('data-parent');
+                                hiddenInput.removeAttribute('data-all-regions');
                             }
                             applyRouteChangeSideEffects();
                         }
@@ -1545,9 +1630,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 } else if (type === 'route') {
                     tipText = 'เคล็ดลับ: ลองค้นหาด้วยชื่อสายงาน หรือภูมิภาค';
                 } else if (type === 'hospital') {
-                    tipText = 'ไม่มีโรงพยาบาลในสายนี้ หรือลองค้นหาด้วยชื่อบางส่วน';
+                    const ctx = getSelectedRouteContext();
+                    tipText = ctx.appliesAllRegions
+                        ? 'ไม่มีโรงพยาบาลตามประเภทที่สายนี้กำหนด หรือลองค้นหาด้วยชื่อบางส่วน'
+                        : 'ไม่มีโรงพยาบาลในสายนี้ หรือลองค้นหาด้วยชื่อบางส่วน';
                 } else if (type === 'factory') {
-                    tipText = 'ไม่มีโรงกำจัดในภูมิภาคนี้ หรือลองค้นหาด้วยชื่อบางส่วน';
+                    const h = allHospitals.find(x => String(x.id) === String(getSelectedHospitalId()));
+                    tipText = h && hospitalUsesAllFactories(h)
+                        ? 'ไม่พบโรงกำจัดที่ค้นหา — ลองค้นหาด้วยชื่อบางส่วน'
+                        : 'ไม่มีโรงกำจัดที่ผูกกับโรงพยาบาลนี้ หรือลองค้นหาด้วยชื่อบางส่วน';
                 } else if (type === 'driver') {
                     tipText = 'ไม่มีคนขับในสายนี้ หรือลองค้นหาด้วยชื่อ/รหัส';
                 } else if (type === 'worker') {
@@ -1602,6 +1693,7 @@ document.addEventListener('DOMContentLoaded', function() {
             routeHidden.value = '';
             routeHidden.removeAttribute('data-region');
             routeHidden.removeAttribute('data-parent');
+            routeHidden.removeAttribute('data-all-regions');
             routeSearchInput.value = '';
             hideSearchableDropdown(
                 document.getElementById('route_dropdown'),
@@ -1625,6 +1717,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('hospital_dropdown'),
                 document.getElementById('hospital_suggestions')
             );
+            clearFactoryIfInvalid();
+            syncRouteUi();
         });
     }
 
@@ -1703,6 +1797,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (rr.region_name) {
                     routeHidden.setAttribute('data-region', rr.region_name);
                 }
+                routeHidden.setAttribute('data-all-regions', rr.applies_all_regions ? '1' : '0');
             }
         }
 

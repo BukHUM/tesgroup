@@ -8,7 +8,7 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">สายงาน</h2>
-                <p class="text-gray-600">จัดการรหัสสายและรายละเอียดสายงานภายใต้ภูมิภาค (รหัสสายไม่ซ้ำทั้งระบบ)</p>
+                <p class="text-gray-600">จัดการรหัสสายและรายละเอียดสายงานภายใต้ภูมิภาค (รหัสสายไม่ซ้ำในภูมิภาคเดียวกัน)</p>
             </div>
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('parent-zones.regions.index') }}" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 text-sm transition-colors">
@@ -158,6 +158,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สายงาน</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ภูมิภาค</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงพยาบาล</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[12rem]">เจ้าหน้าที่</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
                     </tr>
@@ -176,16 +177,27 @@
                                     <i class="fas fa-route text-blue-600"></i>
                                 </div>
                                 <div>
-                                    <div class="text-sm font-medium text-gray-900">{{ $route->parent_zone_name }}</div>
-                                    <div class="text-sm text-gray-500">รหัสสาย: {{ $route->parent_zone_code }}</div>
+                                    <div class="text-sm font-medium text-gray-900">{{ $route->routeListLabel() }}</div>
+                                    @if($route->isAllRegionsRoute() && $route->hospitalTypeNamesText() !== '')
+                                    <div class="text-xs text-violet-700 mt-0.5">ประเภท รพ.: {{ $route->hospitalTypeNamesText() }}</div>
+                                    @endif
                                 </div>
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="text-sm text-gray-900">{{ optional($route->parentZone)->parent_zone_name ?? '—' }}</div>
-                            <div class="text-sm text-gray-500">{{ optional($route->parentZone)->parent_zone_code ?: '' }}</div>
+                            <div class="text-sm text-gray-900">{{ $route->routeRegionLabel() }}</div>
+                            <div class="text-sm text-gray-500">
+                                @if($route->isAllRegionsRoute())
+                                    ALL
+                                @else
+                                    {{ optional($route->parentZone)->parent_zone_code ?: '' }}
+                                @endif
+                            </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $route->hospitals_count ?? 0 }}</td>
+                        <td class="px-6 py-4 align-top">
+                            @include('parent-zones.partials.route-staff-cell', ['route' => $route])
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <span class="px-2 py-1 text-xs font-semibold rounded-full {{ $route->inactive == 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
                                 {{ $route->inactive == 0 ? 'ใช้งาน' : 'หยุดใช้งาน' }}
@@ -194,7 +206,9 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="tes-list-row-actions flex items-center gap-2">
                                 <a href="{{ route('parent-zones.show', $route) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
-                                <a href="{{ route('parent-zones.edit', $route) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                <button type="button"
+                                        class="text-success-600 hover:text-success-900 btn-edit-route"
+                                        data-route='@json($route->route_form_payload ?? [])'>แก้ไข</button>
                                 <button type="button" onclick="deleteParentZone({{ $route->id }})" class="text-error-600 hover:text-error-900">ลบ</button>
                             </div>
                         </td>
@@ -209,26 +223,30 @@
                                     <i class="fas fa-exclamation-triangle text-amber-700"></i>
                                 </div>
                                 <div>
-                                    <div class="text-sm font-medium text-amber-900">{{ $route->parent_zone_name }}</div>
-                                    <div class="text-sm text-amber-800">รหัส: {{ $route->parent_zone_code ?: '—' }}</div>
+                                    <div class="text-sm font-medium text-amber-900">{{ $route->routeListLabel() }}</div>
                                 </div>
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-amber-900 font-medium">ไม่พบภูมิภาคหลัก</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $route->hospitals_count ?? 0 }}</td>
+                        <td class="px-6 py-4 align-top">
+                            @include('parent-zones.partials.route-staff-cell', ['route' => $route])
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <span class="px-2 py-1 text-xs font-semibold rounded-full {{ $route->inactive == 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
                                 {{ $route->inactive == 0 ? 'ใช้งาน' : 'หยุดใช้งาน' }}
                             </span>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <a href="{{ route('parent-zones.edit', $route) }}" class="text-green-600 hover:text-green-900">แก้ไขให้ผูกภูมิภาค</a>
+                            <button type="button"
+                                    class="text-green-600 hover:text-green-900 btn-edit-route"
+                                    data-route='@json($route->route_form_payload ?? [])'>แก้ไขให้ผูกภูมิภาค</button>
                         </td>
                     </tr>
                     @endforeach
                     @if($routes->total() === 0 && $orphanRoutes->isEmpty())
                     <tr>
-                        <td colspan="6" class="px-6 py-8 text-center text-gray-500">ไม่มีข้อมูลสายงาน</td>
+                        <td colspan="7" class="px-6 py-8 text-center text-gray-500">ไม่มีข้อมูลสายงาน</td>
                     </tr>
                     @endif
                 </tbody>
@@ -256,112 +274,6 @@ function deleteParentZone(id) {
 }
 </script>
 
-{{-- Create Route Modal --}}
-<div id="createRouteModal" class="fixed inset-0 z-50 hidden" aria-hidden="true">
-    <div class="absolute inset-0 bg-black/50"></div>
-    <div class="relative mx-auto mt-16 w-full max-w-xl px-4">
-        <div class="rounded-xl bg-white shadow-xl border border-gray-200 overflow-hidden">
-            <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200 bg-slate-50">
-                <div>
-                    <h3 class="text-base font-semibold text-gray-900">เพิ่มสายงาน</h3>
-                    <p class="text-xs text-gray-500 mt-0.5">ลำดับการกรอก: รหัสสาย → ภูมิภาค → รายละเอียดสายงาน</p>
-                </div>
-                <button type="button" id="btnCloseCreateRouteModal" class="text-gray-500 hover:text-gray-700">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-
-            <form id="createRouteForm" action="{{ route('parent-zones.routes.store') }}" method="POST" class="p-5">
-                @csrf
-
-                <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                    <p class="font-medium mb-1"><i class="fas fa-info-circle mr-1"></i> รหัสสายงาน (เช่น 001, 002, 003)</p>
-                    <p class="text-xs text-amber-900/90">รหัสสายต้องไม่ซ้ำทั้งระบบ — แต่ละสายเป็นย่อยของภูมิภาคที่เลือก</p>
-                </div>
-
-                {{-- 1) Code --}}
-                <div class="mb-4">
-                    <label for="modal_parent_zone_code" class="block text-sm font-medium text-gray-700 mb-2">รหัสสาย <span class="text-red-500">*</span></label>
-                    <input type="text" id="modal_parent_zone_code" name="parent_zone_code" required
-                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                           maxlength="50" placeholder="เช่น 001, LINE-A">
-                    <p class="mt-1 text-xs text-gray-500">แนะนำ: ใช้เลขต่อเนื่องตามข้อมูลเดิม</p>
-                </div>
-
-                {{-- 2) Region --}}
-                <div class="mb-4">
-                    <label for="modal_parent_id" class="block text-sm font-medium text-gray-700 mb-2">ภูมิภาค <span class="text-red-500">*</span></label>
-                    <select name="parent_id" id="modal_parent_id" required
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-                        <option value="">— เลือกภูมิภาค —</option>
-                        @foreach($regionOptions as $r)
-                            <option value="{{ $r->id }}">{{ $r->parent_zone_name }}@if($r->parent_zone_code) ({{ $r->parent_zone_code }})@endif</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                {{-- 3) Name --}}
-                <div class="mb-4">
-                    <label for="modal_parent_zone_name" class="block text-sm font-medium text-gray-700 mb-2">รายละเอียดสายงาน <span class="text-red-500">*</span></label>
-                    <input type="text" id="modal_parent_zone_name" name="parent_zone_name" required
-                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                           maxlength="255" placeholder="เช่น สายเก็บกลางเมือง">
-                </div>
-
-                <div class="mb-5">
-                    <span class="block text-sm font-medium text-gray-700 mb-2">สถานะ</span>
-                    <div class="flex items-center space-x-4">
-                        <label class="flex items-center">
-                            <input type="radio" name="inactive" value="0" checked class="h-4 w-4 text-primary-600 border-gray-300">
-                            <span class="ml-2 text-sm text-gray-700">ใช้งาน</span>
-                        </label>
-                        <label class="flex items-center">
-                            <input type="radio" name="inactive" value="1" class="h-4 w-4 text-primary-600 border-gray-300">
-                            <span class="ml-2 text-sm text-gray-700">หยุดใช้งาน</span>
-                        </label>
-                    </div>
-                </div>
-
-                <div class="flex justify-end gap-2">
-                    <button type="button" id="btnCancelCreateRouteModal" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50">ยกเลิก</button>
-                    <button type="submit" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">
-                        <i class="fas fa-save mr-2"></i>บันทึก
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<script>
-(function () {
-    const openBtn = document.getElementById('btnOpenCreateRouteModal');
-    const modal = document.getElementById('createRouteModal');
-    const closeBtn = document.getElementById('btnCloseCreateRouteModal');
-    const cancelBtn = document.getElementById('btnCancelCreateRouteModal');
-    const firstInput = document.getElementById('modal_parent_zone_code');
-
-    function openModal() {
-        modal.classList.remove('hidden');
-        modal.setAttribute('aria-hidden', 'false');
-        setTimeout(() => firstInput?.focus(), 50);
-        document.body.classList.add('overflow-hidden');
-    }
-    function closeModal() {
-        modal.classList.add('hidden');
-        modal.setAttribute('aria-hidden', 'true');
-        document.body.classList.remove('overflow-hidden');
-    }
-
-    openBtn?.addEventListener('click', openModal);
-    closeBtn?.addEventListener('click', closeModal);
-    cancelBtn?.addEventListener('click', closeModal);
-    modal?.addEventListener('click', (e) => {
-        if (e.target === modal || e.target === modal.querySelector('.absolute')) closeModal();
-    });
-    document.addEventListener('keydown', (e) => {
-        if (!modal.classList.contains('hidden') && e.key === 'Escape') closeModal();
-    });
-})();
-</script>
+@include('parent-zones.partials.route-form-modals')
+@include('parent-zones.partials.route-form-modals-script')
 @endpush

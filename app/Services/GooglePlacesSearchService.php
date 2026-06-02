@@ -271,4 +271,53 @@ class GooglePlacesSearchService
             return [];
         }
     }
+
+    /**
+     * Reverse geocode พิกัดเป็นที่อยู่ (Nominatim)
+     */
+    public function reverseGeocode(string $lat, string $lng): ?string
+    {
+        $latF = (float) $lat;
+        $lngF = (float) $lng;
+        if ($latF < -90 || $latF > 90 || $lngF < -180 || $lngF > 180) {
+            return null;
+        }
+
+        try {
+            $response = Http::withHeaders([
+                'User-Agent' => 'TESGroup/1.0 (hospital-address; '.config('app.url').')',
+                'Accept-Language' => 'th',
+            ])->timeout(8)->get('https://nominatim.openstreetmap.org/reverse', [
+                'format' => 'jsonv2',
+                'lat' => $latF,
+                'lon' => $lngF,
+                'zoom' => 18,
+                'addressdetails' => 1,
+            ]);
+
+            if (! $response->successful()) {
+                return null;
+            }
+
+            $row = $response->json();
+            if (! is_array($row)) {
+                return null;
+            }
+
+            $display = trim((string) ($row['display_name'] ?? ''));
+            if ($display !== '') {
+                return mb_strimwidth($display, 0, 500, '…');
+            }
+
+            return null;
+        } catch (\Throwable $e) {
+            Log::warning('Nominatim reverse geocode failed', [
+                'message' => $e->getMessage(),
+                'lat' => $lat,
+                'lng' => $lng,
+            ]);
+
+            return null;
+        }
+    }
 }

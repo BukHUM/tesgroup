@@ -29,7 +29,7 @@
         <div class="relative">
             <input type="text" id="factory_search" name="factory_search"
                    class="{{ $fc }} pr-9 @error('factory_id') border-red-500 @enderror"
-                   placeholder="พิมพ์ค้นหาหรือคลิกเลือกโรงกำจัดในภูมิภาค..." autocomplete="off" disabled>
+                   placeholder="พิมพ์ค้นหาหรือคลิกเลือกโรงกำจัด..." autocomplete="off" disabled>
             <input type="hidden" id="factory_id" name="factory_id" value="{{ old('factory_id') }}" required>
             <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
                 <i class="fas fa-search text-sm"></i>
@@ -44,7 +44,7 @@
             </div>
         </div>
         <p id="factory_route_hint" class="{{ $fh }} mt-1.5 hidden rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950">
-            <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกสายงานก่อน (เพื่อระบุภูมิภาคสำหรับโรงกำจัด)
+            <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกโรงพยาบาลก่อน
         </p>
         @error('factory_id')
             <p class="{{ $fe }}">{{ $message }}</p>

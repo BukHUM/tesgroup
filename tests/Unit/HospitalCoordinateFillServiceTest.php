@@ -30,4 +30,25 @@ class HospitalCoordinateFillServiceTest extends TestCase
         $this->assertTrue($service->isWithinThailand('13.7563', '100.5018'));
         $this->assertFalse($service->isWithinThailand('35.6762', '139.6503'));
     }
+
+    public function test_address_from_search_row_prefers_secondary(): void
+    {
+        $service = new HospitalCoordinateFillService(new GooglePlacesSearchService);
+
+        $this->assertSame(
+            '123 ถนนสุขุมวิท กรุงเทพฯ',
+            $service->addressFromSearchRow([
+                'label' => 'รพ.ตัวอย่าง',
+                'secondary' => '123 ถนนสุขุมวิท กรุงเทพฯ',
+            ])
+        );
+
+        $this->assertSame(
+            'ถนนสุขุมวิท, กรุงเทพ, ประเทศไทย',
+            $service->addressFromSearchRow([
+                'label' => 'ถนนสุขุมวิท, กรุงเทพ, ประเทศไทย',
+                'secondary' => null,
+            ])
+        );
+    }
 }

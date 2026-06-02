@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Services\ThailandProvinceCatalog;
+
 class ThailandProvinceRegionMapper
 {
     /** @var array<string, string>|null */
@@ -12,6 +14,9 @@ class ThailandProvinceRegionMapper
 
     /** @var list<string>|null */
     private static ?array $provincesByLength = null;
+
+    /** @var list<array{0: string, 1: string}>|null city, province */
+    private static ?array $citiesByLength = null;
 
     public static function normalizeProvinceName(string $name): string
     {
@@ -59,6 +64,12 @@ class ThailandProvinceRegionMapper
             }
         }
 
+        foreach (self::citiesByLength() as [$city, $province]) {
+            if (mb_strpos($text, $city) !== false) {
+                return $province;
+            }
+        }
+
         return null;
     }
 
@@ -68,13 +79,7 @@ class ThailandProvinceRegionMapper
     public static function aliases(): array
     {
         if (self::$aliases === null) {
-            $raw = config('thailand_provinces.aliases', []);
-            $map = [];
-            foreach ($raw as $alias => $canonical) {
-                $map[mb_strtolower((string) $alias)] = (string) $canonical;
-                $map[(string) $alias] = (string) $canonical;
-            }
-            self::$aliases = $map;
+            self::$aliases = app(ThailandProvinceCatalog::class)->maps()['aliases'];
         }
 
         return self::$aliases;
@@ -86,7 +91,7 @@ class ThailandProvinceRegionMapper
     public static function provinceToRegion(): array
     {
         if (self::$provinceToRegion === null) {
-            self::$provinceToRegion = config('thailand_provinces.province_to_region', []);
+            self::$provinceToRegion = app(ThailandProvinceCatalog::class)->maps()['province_to_region'];
         }
 
         return self::$provinceToRegion;
@@ -98,12 +103,33 @@ class ThailandProvinceRegionMapper
     public static function provincesByLength(): array
     {
         if (self::$provincesByLength === null) {
-            $provinces = array_keys(self::provinceToRegion());
-            usort($provinces, fn (string $a, string $b) => mb_strlen($b) <=> mb_strlen($a));
-            self::$provincesByLength = $provinces;
+            self::$provincesByLength = app(ThailandProvinceCatalog::class)->maps()['provinces_by_length'];
         }
 
         return self::$provincesByLength;
+    }
+
+    public static function dataSource(): string
+    {
+        return app(ThailandProvinceCatalog::class)->maps()['source'];
+    }
+
+    /**
+     * @return list<array{0: string, 1: string}>
+     */
+    private static function citiesByLength(): array
+    {
+        if (self::$citiesByLength === null) {
+            $map = config('thailand_provinces.city_to_province', []);
+            $pairs = [];
+            foreach ($map as $city => $province) {
+                $pairs[] = [(string) $city, (string) $province];
+            }
+            usort($pairs, fn (array $a, array $b): int => mb_strlen($b[0]) <=> mb_strlen($a[0]));
+            self::$citiesByLength = $pairs;
+        }
+
+        return self::$citiesByLength;
     }
 
     public static function resetCache(): void
@@ -111,5 +137,6 @@ class ThailandProvinceRegionMapper
         self::$aliases = null;
         self::$provinceToRegion = null;
         self::$provincesByLength = null;
+        self::$citiesByLength = null;
     }
 }

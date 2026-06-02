@@ -21,7 +21,8 @@ class AssignHospitalRegionsCommand extends Command
                             {--preview=30 : จำนวนตัวอย่างในตาราง dry-run}
                             {--include-inactive : รวมโรงที่ inactive=1}
                             {--sleep=1100 : หน่วง ms ระหว่าง reverse geocode (Nominatim)}
-                            {--max-geocode=500 : จำกัดจำนวน reverse geocode ต่อรอบ}';
+                            {--max-geocode=500 : จำกัดจำนวน reverse geocode ต่อรอบ}
+                            {--from-region-code= : ย้ายเฉพาะโรงที่ผูกภาครหัสนี้ (เช่น WEST) — บังคับทับภูมิภาคเดิม}';
 
     protected $description = 'ระบุภูมิภาคให้โรงพยาบาลอัตโนมัติจากจังหวัดในข้อความหรือพิกัด — รัน dry-run ก่อนเสมอ';
 
@@ -47,21 +48,12 @@ class AssignHospitalRegionsCommand extends Command
         }
 
         $dryRun = ! $this->option('execute');
-        $onlyMissing = ! $this->option('no-only-missing');
-        $overwriteRegion = (bool) $this->option('overwrite-region');
-        $source = strtolower((string) $this->option('source'));
-        if (! in_array($source, ['text', 'coords', 'both', 'note'], true)) {
-            $this->error('ค่า --source ต้องเป็น text, coords หรือ both');
-
-            return self::FAILURE;
+        $fromRegionCode = trim((string) $this->option('from-region-code'));
+        $onlyMissing = $fromRegionCode === '' && ! $this->option('no-only-missing');
+        $overwriteRegion = $fromRegionCode !== '' || (bool) $this->option('overwrite-region');
+        if ($this->option('no-geocode') === false && in_array(strtolower((string) $this->option('source')), ['coords', 'both'], true)) {
+            $this->warn('ไม่รองรับ reverse geocode แล้ว — ใช้รายการจังหวัดในระบบ (เมนู ภูมิภาคและสายงาน → จังหวัด)');
         }
-        if ($source === 'note') {
-            $source = 'text';
-        }
-
-        $useGeocode = ! $this->option('no-geocode') && in_array($source, ['both', 'coords'], true);
-        $sleepMs = max(0, (int) $this->option('sleep'));
-        $maxGeocode = max(0, (int) $this->option('max-geocode'));
         $previewLimit = max(1, (int) $this->option('preview'));
         $processLimit = $this->option('limit') !== null && $this->option('limit') !== ''
             ? max(1, (int) $this->option('limit'))
@@ -79,13 +71,31 @@ class AssignHospitalRegionsCommand extends Command
             $query->whereNull('parent_zone_id');
         }
 
+        if ($fromRegionCode !== '') {
+            $sourceRegion = ParentZone::query()
+                ->regions()
+                ->where('parent_zone_code', $fromRegionCode)
+                ->first();
+
+            if ($sourceRegion === null) {
+                $this->error("ไม่พบภูมิภาครหัส {$fromRegionCode}");
+
+                return self::FAILURE;
+            }
+
+            $query->where('parent_zone_id', $sourceRegion->id);
+        }
+
         $totalCandidates = (clone $query)->count();
         $this->newLine();
         $this->line($dryRun
             ? '<fg=yellow>โหมด DRY RUN</> — ไม่บันทึกข้อมูล'
             : '<fg=green>โหมดบันทึกจริง</>');
-        $this->line('เงื่อนไข: '.($onlyMissing ? 'เฉพาะที่ยังไม่ระบุเขต' : 'ทุกรายการตาม query'));
-        $this->line('แหล่งข้อมูล: '.$source.($useGeocode ? ' + reverse geocode' : ''));
+        $condition = $fromRegionCode !== ''
+            ? "ย้ายจากภาค {$fromRegionCode}"
+            : ($onlyMissing ? 'เฉพาะที่ยังไม่ระบุเขต' : 'ทุกรายการตาม query');
+        $this->line('เงื่อนไข: '.$condition);
+        $this->line('แหล่งข้อมูล: รายการจังหวัดในระบบ — เทียบจากชื่อ/หมายเหตุ');
         $this->line('ผู้สมัครในเงื่อนไข: <info>'.$totalCandidates.'</info> รายการ');
 
         $stats = [
@@ -95,11 +105,9 @@ class AssignHospitalRegionsCommand extends Command
             'skipped_has_route' => 0,
             'skipped_no_match' => 0,
             'skipped_already' => 0,
-            'geocode_calls' => 0,
         ];
 
         $previewRows = [];
-        $geocodeCalls = 0;
 
         foreach ($query->cursor() as $hospital) {
             if ($processLimit !== null && $stats['processed'] >= $processLimit) {
@@ -126,16 +134,7 @@ class AssignHospitalRegionsCommand extends Command
                 continue;
             }
 
-            $canGeocode = $useGeocode
-                && $hospital->hasCoordinates()
-                && ($maxGeocode === 0 || $geocodeCalls < $maxGeocode);
-
-            if ($canGeocode && $sleepMs > 0 && $geocodeCalls > 0) {
-                usleep($sleepMs * 1000);
-            }
-
-            $match = $assigner->resolve($hospital, $source, $canGeocode);
-            $geocodeCalls += $assigner->pullGeocodeHttpCallCount();
+            $match = $assigner->resolve($hospital);
 
             if ($match === null) {
                 $stats['skipped_no_match']++;
@@ -174,8 +173,6 @@ class AssignHospitalRegionsCommand extends Command
             ]);
             $stats['updated']++;
         }
-
-        $stats['geocode_calls'] = $geocodeCalls;
 
         if ($previewRows !== []) {
             $this->newLine();

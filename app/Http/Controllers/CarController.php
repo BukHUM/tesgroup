@@ -489,7 +489,10 @@ class CarController extends Controller
 
         $validIds = ParentZone::query()
             ->whereIn('id', $ids)
-            ->whereNotNull('parent_id')
+            ->where(function ($q) {
+                $q->whereNotNull('parent_id')
+                    ->orWhere('applies_all_regions', true);
+            })
             ->where('inactive', 0)
             ->pluck('id');
 

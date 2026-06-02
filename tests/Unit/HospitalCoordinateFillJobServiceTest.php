@@ -27,6 +27,7 @@ class HospitalCoordinateFillJobServiceTest extends TestCase
             $table->string('hospital_code', 50)->nullable();
             $table->string('latitude', 50)->nullable();
             $table->string('longitude', 50)->nullable();
+            $table->text('address')->nullable();
             $table->text('note')->nullable();
             $table->bigInteger('updated_by')->default(0);
             $table->timestamps();
@@ -71,6 +72,7 @@ class HospitalCoordinateFillJobServiceTest extends TestCase
             'lat' => '13.7563',
             'lng' => '100.5018',
             'label' => 'รพ.ทดสอบ',
+            'address' => '123 ถนนทดสอบ กรุงเทพฯ',
             'provider' => 'google',
             'query' => 'รพ.ทดสอบ ประเทศไทย',
         ]);
@@ -123,7 +125,108 @@ class HospitalCoordinateFillJobServiceTest extends TestCase
         $hospital->refresh();
         $this->assertSame('13.7563', $hospital->latitude);
         $this->assertSame('100.5018', $hospital->longitude);
+        $this->assertSame('123 ถนนทดสอบ กรุงเทพฯ', $hospital->address);
+        $this->assertSame(1, $saved['stats']['address_filled'] ?? 0);
         $this->assertNull($jobService->previewSummaryForUser($userId));
+    }
+
+    public function test_missing_address_mode_selects_only_hospitals_without_address(): void
+    {
+        $withAddress = Hospital::query()->create([
+            'hospital_name' => 'รพ.มีที่อยู่แล้ว',
+            'inactive' => 0,
+            'latitude' => '13.7000',
+            'longitude' => '100.5000',
+            'address' => '123 ถนนทดสอบ',
+        ]);
+        $needsAddress = Hospital::query()->create([
+            'hospital_name' => 'รพ.ยังไม่มีที่อยู่',
+            'inactive' => 0,
+            'latitude' => '14.0000',
+            'longitude' => '100.0000',
+            'address' => null,
+        ]);
+
+        $jobService = new HospitalCoordinateFillJobService;
+        $ids = $jobService->buildCandidateQuery([
+            'target' => HospitalCoordinateFillJobService::TARGET_MISSING_ADDRESS,
+            'limit' => 10,
+        ])->pluck('id')->all();
+
+        $this->assertSame([$needsAddress->id], $ids);
+        $this->assertNotContains($withAddress->id, $ids);
+    }
+
+    public function test_missing_address_mode_does_not_overwrite_coordinates(): void
+    {
+        $hospital = Hospital::query()->create([
+            'hospital_name' => 'รพ.เติมที่อยู่',
+            'inactive' => 0,
+            'latitude' => '13.1111',
+            'longitude' => '100.2222',
+            'address' => null,
+        ]);
+
+        $fillService = Mockery::mock(HospitalCoordinateFillService::class);
+        $fillService->shouldReceive('buildSearchQuery')->andReturn('รพ.เติมที่อยู่ ประเทศไทย');
+        $fillService->shouldReceive('resolveCoordinates')->once()->andReturn([
+            'lat' => '99.9999',
+            'lng' => '88.8888',
+            'label' => 'รพ.เติมที่อยู่',
+            'address' => '456 ถนนใหม่ กรุงเทพฯ',
+            'provider' => 'google',
+            'query' => 'รพ.เติมที่อยู่ ประเทศไทย',
+        ]);
+
+        $jobService = new HospitalCoordinateFillJobService;
+        $userId = 55;
+
+        $init = $jobService->startJob([
+            'execute' => true,
+            'provider' => 'osm',
+            'target' => HospitalCoordinateFillJobService::TARGET_MISSING_ADDRESS,
+            'limit' => 1,
+            'preview' => 5,
+            'max_calls' => 10,
+            'sleep' => 0,
+        ], $userId, new GooglePlacesSearchService);
+
+        $this->assertTrue($init['success']);
+
+        $saved = $jobService->runStep($init['job_id'], $userId, $fillService);
+        $this->assertTrue($saved['done']);
+
+        $hospital->refresh();
+        $this->assertSame('13.1111', $hospital->latitude);
+        $this->assertSame('100.2222', $hospital->longitude);
+        $this->assertSame('456 ถนนใหม่ กรุงเทพฯ', $hospital->address);
+        $this->assertSame(1, $saved['stats']['address_filled'] ?? 0);
+    }
+
+    public function test_second_batch_missing_address_skips_completed_hospital(): void
+    {
+        Hospital::query()->create([
+            'hospital_name' => 'รพ.แรก',
+            'inactive' => 0,
+            'latitude' => '13.0000',
+            'longitude' => '100.0000',
+            'address' => 'ที่อยู่แล้ว',
+        ]);
+        $second = Hospital::query()->create([
+            'hospital_name' => 'รพ.สอง',
+            'inactive' => 0,
+            'latitude' => '14.0000',
+            'longitude' => '101.0000',
+            'address' => null,
+        ]);
+
+        $jobService = new HospitalCoordinateFillJobService;
+        $ids = $jobService->buildCandidateQuery([
+            'target' => HospitalCoordinateFillJobService::TARGET_MISSING_ADDRESS,
+            'limit' => 1,
+        ])->pluck('id')->all();
+
+        $this->assertSame([$second->id], $ids);
     }
 
     public function test_execute_falls_back_to_api_when_options_change(): void

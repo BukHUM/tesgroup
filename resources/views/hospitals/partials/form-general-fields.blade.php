@@ -33,11 +33,9 @@
     </div>
 
     <div>
-        <label for="email011" class="{{ $fl }}">
-            อีเมลหลัก <span class="text-red-500">*</span>
-        </label>
+        <label for="email011" class="{{ $fl }}">อีเมลหลัก</label>
         <input type="email" id="email011" name="email011" value="{{ old('email011', $hospital?->resolvedPrimaryEmail() ?? '') }}"
-               class="{{ $fc }} @error('email011') border-red-500 @enderror" placeholder="info@hospital.com" required>
+               class="{{ $fc }} @error('email011') border-red-500 @enderror" placeholder="info@hospital.com">
         @error('email011')
             <p class="{{ $fe }}">{{ $message }}</p>
         @enderror

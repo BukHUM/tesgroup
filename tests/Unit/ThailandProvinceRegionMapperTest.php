@@ -24,6 +24,11 @@ class ThailandProvinceRegionMapperTest extends TestCase
         $this->assertSame('BANGKOK', ThailandProvinceRegionMapper::regionCodeForProvince('กรุงเทพมหานคร'));
     }
 
+    public function test_maps_surat_thani_to_south(): void
+    {
+        $this->assertSame('SOUTH', ThailandProvinceRegionMapper::regionCodeForProvince('สุราษฎร์ธานี'));
+    }
+
     public function test_extracts_province_from_note_text(): void
     {
         $province = ThailandProvinceRegionMapper::extractProvinceFromText(
@@ -32,5 +37,12 @@ class ThailandProvinceRegionMapperTest extends TestCase
 
         $this->assertSame('ชลบุรี', $province);
         $this->assertSame('EAST', ThailandProvinceRegionMapper::regionCodeForProvince($province));
+    }
+
+    public function test_former_west_provinces_map_to_central_or_north(): void
+    {
+        $this->assertSame('CENTRAL', ThailandProvinceRegionMapper::regionCodeForProvince('กาญจนบุรี'));
+        $this->assertSame('CENTRAL', ThailandProvinceRegionMapper::regionCodeForProvince('ราชบุรี'));
+        $this->assertSame('NORTH', ThailandProvinceRegionMapper::regionCodeForProvince('ตาก'));
     }
 }

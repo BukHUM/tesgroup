@@ -19,6 +19,7 @@ class Hospital extends Model
         'time_out',
         'latitude',
         'longitude',
+        'address',
         'zone_id',
         'hospital_code',
         'hospital_type_id',
@@ -76,6 +77,21 @@ class Hospital extends Model
     public function parentZone()
     {
         return $this->belongsTo(ParentZone::class, 'parent_zone_id');
+    }
+
+    /** ภูมิภาค (ระดับภาค) ที่โรงพยาบาลสังกัด — ถ้าผูกสายงานใช้ parent_id ของสาย */
+    public function resolvedRegionId(): ?int
+    {
+        $this->loadMissing('parentZone');
+        $zone = $this->parentZone;
+        if ($zone === null) {
+            return null;
+        }
+        if ($zone->isAllRegionsRoute()) {
+            return null;
+        }
+
+        return $zone->parent_id !== null ? (int) $zone->parent_id : (int) $zone->id;
     }
 
     public function contracts()
@@ -165,6 +181,29 @@ class Hospital extends Model
         return $query->whereHas('activeLineRecipients');
     }
 
+    /** ยังไม่มีผู้รับ LINE ที่ผูก */
+    public function scopeWithoutActiveLineRecipients(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('activeLineRecipients');
+    }
+
+    /** โรงที่ต้องตรวจสอบข้อมูล (ขาดพิกัด / สายงาน / ภูมิภาค / LINE) */
+    public function scopeNeedsDataReview(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->where(function (Builder $inner) {
+                $inner->whereNull('latitude')->orWhere('latitude', '=', '')
+                    ->orWhereNull('longitude')->orWhere('longitude', '=', '');
+            })->orWhere(function (Builder $inner) {
+                $inner->whereNull('parent_zone_id')
+                    ->orWhereHas('parentZone', function (Builder $zoneQuery) {
+                        $zoneQuery->whereNull('parent_id')
+                            ->where('applies_all_regions', false);
+                    });
+            })->orWhereDoesntHave('activeLineRecipients');
+        });
+    }
+
     public function scopeContractExpiringWithinDays(Builder $query, int $days = 30): Builder
     {
         $today = now()->startOfDay();
@@ -188,6 +227,33 @@ class Hospital extends Model
         return $query->where(function (Builder $q) {
             $q->whereNull('latitude')->orWhere('latitude', '=', '')
                 ->orWhereNull('longitude')->orWhere('longitude', '=', '');
+        });
+    }
+
+    /** มี latitude/longitude ครบ */
+    public function scopeWithCoordinates(Builder $query): Builder
+    {
+        return $query->whereNotNull('latitude')->where('latitude', '!=', '')
+            ->whereNotNull('longitude')->where('longitude', '!=', '');
+    }
+
+    /** ยังไม่มีที่อยู่ (ช่อง address ว่าง) */
+    public function scopeWithoutAddress(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->whereNull('address')->orWhere('address', '=', '');
+        });
+    }
+
+    /** ยังไม่ผูกสายงาน (ไม่มี parent_zone หรือผูกแค่ระดับภาค) */
+    public function scopeWithoutWorkRoute(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->whereNull('parent_zone_id')
+                ->orWhereHas('parentZone', function (Builder $zoneQuery) {
+                    $zoneQuery->whereNull('parent_id')
+                        ->where('applies_all_regions', false);
+                });
         });
     }
 
@@ -228,13 +294,48 @@ class Hospital extends Model
     public function workRouteDisplayLabel(): ?string
     {
         $zone = $this->parentZone;
-        if (! $zone || $zone->parent_id === null) {
+        if (! $zone || ! $zone->isRoute()) {
             return null;
         }
 
-        $zone->loadMissing('parentZone');
+        $zone->loadMissing(['parentZone', 'thailandProvinces']);
 
-        return $zone->display_label;
+        return $zone->routeHospitalDisplayLabel();
+    }
+
+    /** โรงพยาบาลผูกสายงานแล้ว (ไม่ใช่แค่ระดับภูมิภาค) */
+    public function hasAssignedWorkRoute(): bool
+    {
+        $this->loadMissing('parentZone');
+
+        return (bool) $this->parentZone?->isRoute();
+    }
+
+    /** บรรทัดรองใน dropdown เลือกโรงพยาบาล (ฟอร์มรายการเก็บขน) */
+    public function transactionDropdownSubline(): string
+    {
+        $code = trim((string) ($this->hospital_code ?? ''));
+        $codeLabel = $code !== '' ? $code : '—';
+        $routeLabel = 'ยังไม่ระบุสาย';
+        $regionLabel = '—';
+
+        $zone = $this->parentZone;
+        if ($zone !== null) {
+            $zone->loadMissing('parentZone');
+            if ($zone->isRoute()) {
+                $routeCode = trim((string) ($zone->parent_zone_code ?? ''));
+                if ($routeCode !== '') {
+                    $routeLabel = preg_match('/^สาย/u', $routeCode) ? $routeCode : 'สาย '.$routeCode;
+                }
+                $regionLabel = $zone->isAllRegionsRoute()
+                    ? 'ทุกภูมิภาค'
+                    : ($zone->parentZone?->parent_zone_name ?? '—');
+            } else {
+                $regionLabel = $zone->parent_zone_name ?? '—';
+            }
+        }
+
+        return "รหัส: {$codeLabel} - {$routeLabel} - {$regionLabel}";
     }
 
     /**
@@ -242,6 +343,7 @@ class Hospital extends Model
      *     total: int, active: int, new: int, suspended: int,
      *     strict: int, has_schedule: int, line_linked: int, line_notify: int,
      *     contract_expiring: int, line_no_coords: int, strict_no_schedule: int,
+     *     no_coords: int, no_route: int,
      *     active_pct: int
      * }
      */
@@ -267,11 +369,16 @@ class Hospital extends Model
             ', [$newThreshold, $contractUntil])
             ->first();
 
-        $hasSchedule = static::query()->active()->withScheduleContent()->count();
-        $lineLinked = static::query()->active()->withActiveLineRecipients()->count();
-
         $total = (int) ($row->total ?? 0);
         $active = (int) ($row->active ?? 0);
+
+        $hasSchedule = static::query()->active()->withScheduleContent()->count();
+        $lineLinked = static::query()->active()->withActiveLineRecipients()->count();
+        $lineNotLinked = max(0, $active - $lineLinked);
+        $noCoords = static::query()->active()->withoutCoordinates()->count();
+        $noRoute = static::query()->active()->withoutWorkRoute()->count();
+        $missingRegion = static::query()->active()->whereNull('parent_zone_id')->count();
+        $dataReview = static::query()->active()->needsDataReview()->count();
 
         return [
             'total' => $total,
@@ -281,10 +388,15 @@ class Hospital extends Model
             'strict' => (int) ($row->strict_count ?? 0),
             'has_schedule' => $hasSchedule,
             'line_linked' => $lineLinked,
+            'line_not_linked' => $lineNotLinked,
             'line_notify' => (int) ($row->line_count ?? 0),
             'contract_expiring' => (int) ($row->contract_expiring ?? 0),
             'line_no_coords' => (int) ($row->line_no_coords ?? 0),
             'strict_no_schedule' => (int) ($row->strict_no_schedule_count ?? 0),
+            'no_coords' => $noCoords,
+            'no_route' => $noRoute,
+            'missing_region' => $missingRegion,
+            'data_review' => $dataReview,
             'active_pct' => $total > 0 ? (int) round(($active / $total) * 100) : 0,
         ];
     }
