@@ -17,6 +17,7 @@ import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/widgets/home_collection_stats_panel.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'hub_today_stats.dart';
 import 'hospital_stats_filter.dart';
 import 'hospitals.controller.dart';
 
@@ -48,6 +49,7 @@ class _HospitalsState extends State<Hospitals> {
   bool _hasMore = false;
   bool _loadingMore = false;
   String _serverToday = '';
+  HubTodayStats? _hubTodayStats;
   HospitalStatsFilter _hubListFilter = HospitalStatsFilter.allToday;
   final ScrollController _scrollController = ScrollController();
   final GlobalKey<HomeCollectionStatsPanelState> _statsPanelKey =
@@ -114,6 +116,7 @@ class _HospitalsState extends State<Hospitals> {
       listReady: _hubListStatsReady,
       selectedFilter: _hubListFilter,
       onFilterSelected: _onHubStatsFilterSelected,
+      todayStats: _hubTodayStats,
     );
   }
 
@@ -861,6 +864,9 @@ class _HospitalsState extends State<Hospitals> {
           hosCode = snap.hosCode;
           if (snap.serverToday.isNotEmpty) {
             _serverToday = snap.serverToday;
+          }
+          if (snap.todayStats != null) {
+            _hubTodayStats = snap.todayStats;
           }
           _isRefreshing = snap.isRefreshing;
           _listUpdatedAt = snap.updatedAt;

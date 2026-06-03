@@ -33,22 +33,24 @@ void main() {
     expect(stats.remaining, 1);
   });
 
-  test('merge keeps api total when jobs finish at factory', () {
+  test('merge keeps total when api undercounts open plus completed', () {
     final fromList = deriveHospitalCollectionStats(
       [
         row(id: '1', docdate: today, status: 'pending'),
         row(id: '2', docdate: today, status: 'departing'),
+        row(id: '3', docdate: today, status: 'in_progress'),
+        row(id: '4', docdate: today, status: 'pending'),
       ],
       today,
     );
     final merged = mergeTodayHubStats(
       fromList: fromList,
-      apiTotalToday: 5,
-      apiCompletedToday: 2,
+      apiTotalToday: 4,
+      apiCompletedToday: 1,
     );
     expect(merged.total, 5);
-    expect(merged.completed, 2);
-    expect(merged.inProgress, 1);
-    expect(merged.remaining, 1);
+    expect(merged.completed, 1);
+    expect(merged.inProgress, 2);
+    expect(merged.remaining, 2);
   });
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutterapp/cache/home_stats_cache.dart';
+import 'package:flutterapp/hospitals/hub_today_stats.dart';
 import 'package:flutterapp/hospitals/hospital_list_derived_stats.dart';
 import 'package:flutterapp/hospitals/hospital_stats_filter.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
@@ -20,6 +21,7 @@ class HomeCollectionStatsPanel extends StatefulWidget {
     this.listReady = false,
     this.selectedFilter,
     this.onFilterSelected,
+    this.todayStats,
   });
 
   final dynamic userinfo;
@@ -29,6 +31,7 @@ class HomeCollectionStatsPanel extends StatefulWidget {
   final bool listReady;
   final HospitalStatsFilter? selectedFilter;
   final ValueChanged<HospitalStatsFilter>? onFilterSelected;
+  final HubTodayStats? todayStats;
 
   @override
   HomeCollectionStatsPanelState createState() =>
@@ -79,6 +82,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
     if (widget.listReady &&
         (widget.listItems != oldWidget.listItems ||
             widget.serverToday != oldWidget.serverToday ||
+            widget.todayStats != oldWidget.todayStats ||
             !oldWidget.listReady)) {
       _applyDerivedFromList();
       if (mounted) {
@@ -97,7 +101,18 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
     unawaited(refreshStats());
   }
 
+  void _absorbApiTodayStats(HubTodayStats? stats) {
+    if (stats == null) return;
+    if (stats.total > _pinnedTotalToday) {
+      _pinnedTotalToday = stats.total;
+    }
+    if (stats.completed > _pinnedCompletedToday) {
+      _pinnedCompletedToday = stats.completed;
+    }
+  }
+
   void _applyDerivedFromList() {
+    _absorbApiTodayStats(widget.todayStats);
     final derived = deriveHospitalCollectionStats(
       widget.listItems,
       widget.serverToday,
@@ -107,8 +122,16 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
       apiTotalToday: _pinnedTotalToday,
       apiCompletedToday: _pinnedCompletedToday,
     );
-    _total = merged.total;
-    _completed = merged.completed;
+    _pinnedTotalToday = merged.total > _pinnedTotalToday
+        ? merged.total
+        : _pinnedTotalToday;
+    _pinnedCompletedToday = merged.completed > _pinnedCompletedToday
+        ? merged.completed
+        : _pinnedCompletedToday;
+    _total = _pinnedTotalToday > 0 ? _pinnedTotalToday : merged.total;
+    _completed = _pinnedCompletedToday > 0
+        ? _pinnedCompletedToday
+        : merged.completed;
     _inProgress = merged.inProgress;
     _remaining = merged.remaining;
     _scheduledDue = merged.scheduledDue;
@@ -141,14 +164,17 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   }
 
   void _applySnapshot(HomeCollectionStatsSnapshot snap) {
-    _pinnedTotalToday = snap.total;
-    _pinnedCompletedToday = snap.completed;
-    _total = snap.total;
-    _completed = snap.completed;
+    if (snap.total > _pinnedTotalToday) {
+      _pinnedTotalToday = snap.total;
+    }
+    if (snap.completed > _pinnedCompletedToday) {
+      _pinnedCompletedToday = snap.completed;
+    }
     _inProgress = snap.inProgress;
     _remaining = snap.remaining;
     _scheduledDue = snap.scheduledDue;
     _pendingBacklog = snap.pendingBacklog;
+    _applyDerivedFromList();
   }
 
   Future<void> _loadFromCache() async {

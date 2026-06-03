@@ -14,6 +14,7 @@ import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/hospitals/hospital_employee_list_filter.dart';
 import 'package:flutterapp/hospitals/hospital_list_filter.dart';
 import 'package:flutterapp/hospitals/hospital_list_order.dart';
+import 'package:flutterapp/hospitals/hub_today_stats.dart';
 import 'package:flutterapp/services/mobile_qr_sync_service.dart';
 
 /// Snapshot from [HospitalService.loadTransactions] (network-first; cache offline only).
@@ -28,6 +29,7 @@ class HospitalListSnapshot {
     this.hasMore = false,
     this.isLoadingMore = false,
     this.serverToday = '',
+    this.todayStats,
   });
 
   final List<HospitalsModel> items;
@@ -39,6 +41,7 @@ class HospitalListSnapshot {
   final bool hasMore;
   final bool isLoadingMore;
   final String serverToday;
+  final HubTodayStats? todayStats;
 }
 
 class HospitalService {
@@ -254,6 +257,7 @@ class HospitalService {
     List<HospitalsModel> listData = <HospitalsModel>[];
     var networkOk = false;
     var serverToday = warmedCache?.serverToday ?? '';
+    HubTodayStats? todayStats;
 
     final page = loadMore ? _currentPage + 1 : 1;
     final apiFuture = sv.postData(<String, String>{
@@ -289,6 +293,7 @@ class HospitalService {
           final apiUserId = int.tryParse(body['user_id']?.toString() ?? '') ?? 0;
           final employeeScoped = body['employee_scoped'] == true ||
               body['employee_scoped']?.toString() == 'true';
+          todayStats = HubTodayStats.fromJson(body['today_stats']);
           if (!loadMore) {
             serverToday = body['server_today']?.toString() ?? '';
             if (cacheKey.isNotEmpty) {
@@ -335,6 +340,7 @@ class HospitalService {
           hasMore: hasMore,
           isLoadingMore: false,
           serverToday: serverToday,
+          todayStats: todayStats,
         ),
       );
       return;

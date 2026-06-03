@@ -72,12 +72,17 @@ HospitalListDerivedStats deriveHospitalCollectionStats(
   required int apiTotalToday,
   required int apiCompletedToday,
 }) {
-  final total = apiTotalToday > 0
-      ? apiTotalToday
-      : fromList.openTodayCount + apiCompletedToday;
-  final completed = apiCompletedToday > 0
-      ? apiCompletedToday
-      : fromList.completedInList;
+  final completed = _maxNonNegative(
+    apiCompletedToday,
+    fromList.completedInList,
+  );
+  final totalFromOpen = fromList.openTodayCount + completed;
+  final totalFromBuckets = fromList.inProgress + fromList.remaining + completed;
+  final total = _maxNonNegative(
+    apiTotalToday,
+    totalFromOpen,
+    totalFromBuckets,
+  );
 
   return (
     total: total,
@@ -87,4 +92,12 @@ HospitalListDerivedStats deriveHospitalCollectionStats(
     scheduledDue: fromList.scheduledDue,
     pendingBacklog: fromList.pendingBacklog,
   );
+}
+
+int _maxNonNegative(int a, int b, [int c = 0]) {
+  var m = a > b ? a : b;
+  if (c > m) {
+    m = c;
+  }
+  return m < 0 ? 0 : m;
 }
