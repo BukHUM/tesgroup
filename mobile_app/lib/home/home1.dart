@@ -12,6 +12,7 @@ import 'package:flutterapp/services/mobile_master_sync_service.dart';
 import 'package:flutterapp/services/mobile_outbox_sync_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/cache/home_stats_cache.dart';
+import 'package:flutterapp/utils/mobile_super_user.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -80,7 +81,9 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     _serverClock.value = DateTime(1900, 1, 1);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await GpsRequirement.ensureEnabled(context);
+      if (!MobileSuperUser.isActive(widget.userinfo)) {
+        await GpsRequirement.ensureEnabled(context);
+      }
       if (!mounted) return;
       fetchGetDateTime();
       unawaited(_loadHomeStatsFromCache());
@@ -101,7 +104,9 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
 
   Future<void> _recheckGpsAfterResume() async {
     if (!mounted) return;
-    await GpsRequirement.ensureEnabled(context);
+    if (!MobileSuperUser.isActive(widget.userinfo)) {
+      await GpsRequirement.ensureEnabled(context);
+    }
   }
 
   @override
@@ -114,6 +119,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   }
 
   void checkTimeDIFF() {
+    if (MobileSuperUser.isActive(widget.userinfo)) {
+      isNeedCheckIN = false;
+      return;
+    }
     try {
       final raw = widget.userinfo['checkin_diff_hh'];
       if (raw == null) return;
@@ -811,7 +820,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       gradientColors: AppGradients.homeMenuHospital,
       onPressed: () {
         final materialPageRoute =
-            MaterialPageRoute(builder: (BuildContext context) => Hospitals());
+            MaterialPageRoute(
+              builder: (BuildContext context) =>
+                  Hospitals(userinfo: widget.userinfo),
+            );
         Navigator.of(context).push(materialPageRoute).then((value) {
           _scheduleHomeStatsRefresh();
         });
@@ -899,9 +911,44 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     _statsHospitalsDue = snap.hospitalsDue;
   }
 
+  String get _statsCacheUserKey {
+    final u = widget.userinfo;
+    if (u is Map) {
+      final uname = u['uname']?.toString().trim() ?? '';
+      if (uname.isNotEmpty) {
+        return uname;
+      }
+    }
+    return '';
+  }
+
+  int get _loggedInUserId {
+    final u = widget.userinfo;
+    if (u is! Map) return 0;
+    for (final key in ['id', 'user_id', 'uid']) {
+      final id = int.tryParse(u[key]?.toString() ?? '');
+      if (id != null && id > 0) {
+        return id;
+      }
+    }
+    return 0;
+  }
+
+  void _resetStatsToZero() {
+    _statsTotal = 0;
+    _statsCompleted = 0;
+    _statsInProgress = 0;
+    _statsRemaining = 0;
+    _statsOverdue = 0;
+    _statsHospitalsDue = 0;
+  }
+
   Future<void> _loadHomeStatsFromCache() async {
     try {
-      final cached = await HomeStatsCache.instance.load();
+      final cached = await HomeStatsCache.instance.load(
+        userKey: _statsCacheUserKey,
+        expectedUserId: _loggedInUserId,
+      );
       if (cached == null || !mounted) return;
       setState(() {
         _applyStatsSnapshot(cached);
@@ -915,7 +962,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   }
 
   Future<void> fetchHomeCollectionStats({bool force = false}) async {
-    final cached = await HomeStatsCache.instance.load();
+    final cached = await HomeStatsCache.instance.load(
+      userKey: _statsCacheUserKey,
+      expectedUserId: _loggedInUserId,
+    );
     if (cached != null && mounted) {
       setState(() {
         _applyStatsSnapshot(cached);
@@ -976,8 +1026,40 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         final inProg = _readStatInt(m, 'in_progress') ?? 0;
         final remain = _readStatInt(m, 'remaining') ??
             (pending - inProg).clamp(0, pending);
+        final apiUserId = _readStatInt(m, 'user_id') ?? 0;
+        final scoped = m['scoped'] == true || m['scoped']?.toString() == 'true';
+        final profileSuper = MobileSuperUser.isActive(widget.userinfo);
+        final superStats = profileSuper ||
+            m['mobile_super_user'] == true ||
+            m['mobile_super_user']?.toString() == '1';
+        final loginId = _loggedInUserId;
+        final userMismatch =
+            loginId > 0 && apiUserId > 0 && apiUserId != loginId;
+        final statsOk = superStats
+            ? !userMismatch
+            : (apiUserId > 0 && scoped && !userMismatch);
+        if (!statsOk) {
+          debugPrint(
+            'fetchHomeCollectionStats: ปฏิเสธ payload '
+            '(scoped=$scoped super=$superStats profileSuper=$profileSuper '
+            'apiUserId=$apiUserId loginId=$loginId)',
+          );
+          await HomeStatsCache.instance.clear(userKey: _statsCacheUserKey);
+          if (!mounted) return;
+          setState(() {
+            _resetStatsToZero();
+            _statsLoading = false;
+            _statsError = true;
+            _statsRefreshing = false;
+          });
+          return;
+        }
+        final snapUserId = apiUserId > 0 ? apiUserId : loginId;
         final snap = HomeCollectionStatsSnapshot(
           statDate: m['stat_date']?.toString() ?? '',
+          userId: snapUserId,
+          isMobileSuperUser: superStats,
+          isEmployeeScoped: !superStats && scoped,
           total: _readStatInt(m, 'total') ?? 0,
           completed: _readStatInt(m, 'completed') ?? 0,
           inProgress: inProg,
@@ -986,7 +1068,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
           hospitalsDue: _readStatInt(m, 'hospitals_due') ?? 0,
           updatedAt: DateTime.now(),
         );
-        await HomeStatsCache.instance.save(snap);
+        await HomeStatsCache.instance.save(
+          snap,
+          userKey: _statsCacheUserKey,
+        );
         setState(() {
           _applyStatsSnapshot(snap);
           _statsLoading = false;

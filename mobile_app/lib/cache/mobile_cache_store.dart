@@ -15,7 +15,20 @@ class MobileCacheStore {
 
   static const String keyHospitalList = 'hos_list_v1';
   static const String keyFactoryList = 'fac_list_v1';
-  static const String keyHomeStats = 'home_stats_v1';
+  /// v3 = สถิติต่อพนักงาน (scoped + user_id จาก API ล่าสุด)
+  static const String keyHomeStats = 'home_stats_v3';
+
+  /// Per-user home stats (avoid showing another account's cached numbers).
+  static String keyHomeStatsForUser(String userKey) {
+    final k = userKey.trim();
+    if (k.isEmpty) {
+      return keyHomeStats;
+    }
+    return '${keyHomeStats}_$k';
+  }
+
+  static const String legacyHomeStatsV1 = 'home_stats_v1';
+  static const String legacyHomeStatsV2 = 'home_stats_v2';
 
   Future<CacheEntry?> read(String cacheKey) async {
     final db = await MobileCacheDb.instance.database;

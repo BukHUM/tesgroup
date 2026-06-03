@@ -9,6 +9,7 @@ import 'package:flutterapp/manual/manual.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/services/mobile_master_sync_service.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
+import 'package:flutterapp/utils/mobile_super_user.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -250,7 +251,10 @@ class _LoginState extends State<Login> {
 
     await Future<void>.delayed(const Duration(milliseconds: 100));
     if (!mounted) return false;
-    if (!await GpsRequirement.ensureEnabled(context)) return false;
+    if (!MobileSuperUser.isActive(userinfo) &&
+        !await GpsRequirement.ensureEnabled(context)) {
+      return false;
+    }
 
     await sendEnterDataManual();
     if (!mounted) return false;
@@ -287,7 +291,10 @@ class _LoginState extends State<Login> {
     if (!mounted) return;
     await Future<void>.delayed(const Duration(milliseconds: 250));
     if (!mounted) return;
-    if (!await GpsRequirement.ensureEnabled(context)) return;
+    if (!MobileSuperUser.isActive(userinfo) &&
+        !await GpsRequirement.ensureEnabled(context)) {
+      return;
+    }
     if (!mounted) return;
     final route = MaterialPageRoute(
       builder: (BuildContext context) => MyHome(userinfo: userinfo),

@@ -8,6 +8,7 @@ import 'package:flutterapp/services/collection_status_service.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/hospital_proximity.dart';
+import 'package:flutterapp/utils/mobile_super_user.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/thai_date_format.dart';
@@ -18,7 +19,9 @@ import 'package:intl/intl.dart';
 import 'hospitals.controller.dart';
 
 class Hospitals extends StatefulWidget {
-  const Hospitals({super.key});
+  const Hospitals({super.key, this.userinfo});
+
+  final dynamic userinfo;
 
   @override
   State<Hospitals> createState() => _HospitalsState();
@@ -315,6 +318,7 @@ class _HospitalsState extends State<Hospitals> {
           children: <Widget>[
             _HospitalCollectionDetailActions(
               d: d,
+              bypassProximity: MobileSuperUser.isActive(widget.userinfo),
               onStartDeparture: () => _onStartDeparture(d),
               onCheckIn: () => _onCheckIn(d),
               onCheckOut: () => _onCheckOut(d),
@@ -341,8 +345,8 @@ class _HospitalsState extends State<Hospitals> {
         DriverLocationTrackService.instance.isTrackingTransaction(d.id)) {
       await Services().alertOK(
         context,
-        'แจ้งการเดินทางแล้ว',
-        'เริ่มเดินทางไป ${d.hospitalname} แล้ว',
+        'แจ้งการเดินไปยัง ${d.hospitalname}',
+        'ระบบกำลังติดตามตำแหน่งสำหรับรายการนี้อยู่แล้ว',
       );
       return;
     }
@@ -352,6 +356,7 @@ class _HospitalsState extends State<Hospitals> {
       transactionId: d.id,
       hospitalId: d.hospitalid,
       hospitalName: d.hospitalname,
+      userinfo: widget.userinfo,
     );
     if (!mounted) return;
 
@@ -373,10 +378,13 @@ class _HospitalsState extends State<Hospitals> {
       detail += '\n\nลิงก์ติดตามถูกส่งใน LINE แล้ว';
     }
 
+    final name = result.hospitalName.trim().isNotEmpty
+        ? result.hospitalName
+        : d.hospitalname;
     await Services().alertOK(
       context,
-      'แจ้งการเดินทางแล้ว',
-      'กำลังไป ${result.hospitalName}\n$detail',
+      'แจ้งการเดินไปยัง $name',
+      detail.trim().isEmpty ? 'บันทึกการเดินทางแล้ว' : detail,
     );
 
     _refreshItemStatus(d.id, 'departing');
@@ -389,6 +397,7 @@ class _HospitalsState extends State<Hospitals> {
       hospitalName: d.hospitalname,
       hospitalLat: d.hosptlat,
       hospitalLng: d.hostlong,
+      userinfo: widget.userinfo,
     );
     if (!mounted) return;
     if (!result.ok) {
@@ -542,6 +551,7 @@ class _HospitalsState extends State<Hospitals> {
 class _HospitalCollectionDetailActions extends StatefulWidget {
   const _HospitalCollectionDetailActions({
     required this.d,
+    this.bypassProximity = false,
     required this.onStartDeparture,
     required this.onCheckIn,
     required this.onCheckOut,
@@ -551,6 +561,7 @@ class _HospitalCollectionDetailActions extends StatefulWidget {
   });
 
   final HospitalsModel d;
+  final bool bypassProximity;
   final Future<void> Function() onStartDeparture;
   final Future<void> Function() onCheckIn;
   final Future<void> Function() onCheckOut;
@@ -587,6 +598,15 @@ class _HospitalCollectionDetailActionsState
   }
 
   Future<void> _refreshProximity() async {
+    if (widget.bypassProximity) {
+      if (mounted) {
+        setState(() {
+          _checkingProximity = false;
+          _withinCheckInRadius = true;
+        });
+      }
+      return;
+    }
     if (widget.d.hasCheckedIn) {
       if (mounted) {
         setState(() {
@@ -615,10 +635,12 @@ class _HospitalCollectionDetailActionsState
       unawaited(
         Services().alertOK(
           context,
-          tracking ? 'ติดตามอยู่' : 'แจ้งการเดินทางแล้ว',
+          tracking
+              ? 'ติดตามอยู่'
+              : 'แจ้งการเดินไปยัง ${widget.d.hospitalname}',
           tracking
               ? 'กำลังส่งตำแหน่งสำหรับรายการนี้อยู่แล้ว'
-              : 'เริ่มเดินทางไป ${widget.d.hospitalname} แล้ว',
+              : 'แจ้งการเดินทางไปยังสถานที่นี้แล้ว',
         ),
       );
       return;
@@ -627,7 +649,7 @@ class _HospitalCollectionDetailActionsState
   }
 
   void _onCheckInPressed() {
-    if (!_withinCheckInRadius) {
+    if (!widget.bypassProximity && !_withinCheckInRadius) {
       final msg = HospitalProximityResult(
         within: false,
         distanceKm: _distanceKm,
@@ -635,7 +657,7 @@ class _HospitalCollectionDetailActionsState
             ? 'กำลังตรวจสอบตำแหน่ง…'
             : null,
       ).userMessage;
-      unawaited(Services().alertOK(context, 'ยังไม่ถึงโรงพยาบาล', msg));
+      unawaited(Services().alertOK(context, 'ไม่สามารถเช็คอินได้', msg));
       if (!_checkingProximity) {
         unawaited(_refreshProximity());
       }

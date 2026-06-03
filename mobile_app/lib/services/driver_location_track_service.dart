@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/services/line_departure_api.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
+import 'package:flutterapp/utils/mobile_super_user.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -33,10 +34,13 @@ class DriverLocationTrackService {
     required String transactionId,
     required String hospitalId,
     required String hospitalName,
+    dynamic userinfo,
   }) async {
-    final gpsOk = await GpsRequirement.ensureEnabled(context);
-    if (!gpsOk) {
-      return DepartureStartResult.failed('ต้องเปิด GPS ก่อนแจ้งการเดินทาง');
+    if (!MobileSuperUser.isActive(userinfo)) {
+      final gpsOk = await GpsRequirement.ensureEnabled(context);
+      if (!gpsOk) {
+        return DepartureStartResult.failed('ต้องเปิด GPS ก่อนแจ้งการเดินทาง');
+      }
     }
 
     stop();

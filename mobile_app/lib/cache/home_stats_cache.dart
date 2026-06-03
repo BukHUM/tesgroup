@@ -10,6 +10,9 @@ class HomeCollectionStatsSnapshot {
     required this.overdue,
     required this.hospitalsDue,
     required this.updatedAt,
+    this.userId = 0,
+    this.isEmployeeScoped = false,
+    this.isMobileSuperUser = false,
   });
 
   final String statDate;
@@ -20,12 +23,21 @@ class HomeCollectionStatsSnapshot {
   final int overdue;
   final int hospitalsDue;
   final DateTime updatedAt;
+  final int userId;
+  final bool isEmployeeScoped;
+  final bool isMobileSuperUser;
+
+  bool get isCacheable =>
+      isMobileSuperUser || (isEmployeeScoped && userId > 0);
 
   bool get isStale =>
       DateTime.now().difference(updatedAt) > MobileCacheStore.homeStatsTtl;
 
   Map<String, dynamic> toMap() => {
         'stat_date': statDate,
+        'user_id': userId,
+        'scoped': isMobileSuperUser ? false : isEmployeeScoped,
+        'mobile_super_user': isMobileSuperUser,
         'total': total,
         'completed': completed,
         'in_progress': inProgress,
@@ -39,8 +51,17 @@ class HomeCollectionStatsSnapshot {
     DateTime updatedAt,
   ) {
     int i(String k) => int.tryParse(m[k]?.toString() ?? '') ?? 0;
+    final scoped = m['scoped'] == true || m['scoped']?.toString() == 'true';
+    final superUser = m['mobile_super_user'] == true ||
+        m['mobile_super_user']?.toString() == '1' ||
+        m['mobile_super_user']?.toString() == 'true';
+    final userId = i('user_id');
+
     return HomeCollectionStatsSnapshot(
       statDate: m['stat_date']?.toString() ?? '',
+      userId: userId,
+      isMobileSuperUser: superUser,
+      isEmployeeScoped: superUser ? false : scoped,
       total: i('total'),
       completed: i('completed'),
       inProgress: i('in_progress'),
@@ -56,19 +77,49 @@ class HomeStatsCache {
   HomeStatsCache._();
   static final HomeStatsCache instance = HomeStatsCache._();
 
-  Future<HomeCollectionStatsSnapshot?> load() async {
+  Future<HomeCollectionStatsSnapshot?> load({
+    String userKey = '',
+    int expectedUserId = 0,
+  }) async {
+    await _dropLegacyCompanyWideCache(userKey: userKey);
     final entry = await MobileCacheStore.instance.read(
-      MobileCacheStore.keyHomeStats,
+      MobileCacheStore.keyHomeStatsForUser(userKey),
     );
     if (entry == null) {
       return null;
     }
-    return HomeCollectionStatsSnapshot.fromMap(entry.data, entry.updatedAt);
+    final snap = HomeCollectionStatsSnapshot.fromMap(entry.data, entry.updatedAt);
+    if (!snap.isCacheable) {
+      return null;
+    }
+    if (expectedUserId > 0 &&
+        snap.userId > 0 &&
+        snap.userId != expectedUserId) {
+      await clear(userKey: userKey);
+      return null;
+    }
+    return snap;
   }
 
-  Future<void> save(HomeCollectionStatsSnapshot snap) async {
+  static Future<void> _dropLegacyCompanyWideCache({String userKey = ''}) async {
+    final store = MobileCacheStore.instance;
+    await store.delete(MobileCacheStore.legacyHomeStatsV1);
+    await store.delete(MobileCacheStore.legacyHomeStatsV2);
+    final k = userKey.trim();
+    if (k.isNotEmpty) {
+      await store.delete('${MobileCacheStore.legacyHomeStatsV2}_$k');
+    }
+  }
+
+  Future<void> clear({String userKey = ''}) async {
+    await MobileCacheStore.instance.delete(
+      MobileCacheStore.keyHomeStatsForUser(userKey),
+    );
+  }
+
+  Future<void> save(HomeCollectionStatsSnapshot snap, {String userKey = ''}) async {
     await MobileCacheStore.instance.write(
-      MobileCacheStore.keyHomeStats,
+      MobileCacheStore.keyHomeStatsForUser(userKey),
       snap.toMap(),
     );
   }

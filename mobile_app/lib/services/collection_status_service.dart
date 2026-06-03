@@ -4,6 +4,7 @@ import 'package:flutterapp/services/line_departure_api.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/hospital_proximity.dart';
+import 'package:flutterapp/utils/mobile_super_user.dart';
 
 /// เช็คอิน / เช็คเอาท์ ตาม docs/MOBILE_COLLECTION_STATUS.md
 class CollectionStatusService {
@@ -16,28 +17,43 @@ class CollectionStatusService {
     required String hospitalName,
     required String hospitalLat,
     required String hospitalLng,
+    dynamic userinfo,
   }) async {
-    final gpsOk = await GpsRequirement.ensureEnabled(context);
-    if (!gpsOk) {
-      return StatusActionResult.failed('ต้องเปิด GPS ก่อนเช็คอิน');
-    }
+    final superUser = MobileSuperUser.isActive(userinfo);
 
-    final proximity = await HospitalProximity.checkWithinKm(
-      hosLat: hospitalLat,
-      hosLng: hospitalLng,
-    );
-    if (!proximity.within) {
-      return StatusActionResult.failed(proximity.userMessage);
+    if (!superUser) {
+      final gpsOk = await GpsRequirement.ensureEnabled(context);
+      if (!gpsOk) {
+        return StatusActionResult.failed('ต้องเปิด GPS ก่อนเช็คอิน');
+      }
+
+      final proximity = await HospitalProximity.checkWithinKm(
+        hosLat: hospitalLat,
+        hosLng: hospitalLng,
+      );
+      if (!proximity.within) {
+        return StatusActionResult.failed(proximity.userMessage);
+      }
     }
 
     double? lat;
     double? lng;
+    final fallbackLat = double.tryParse(hospitalLat.trim());
+    final fallbackLng = double.tryParse(hospitalLng.trim());
     try {
       final pos = await GeoLocateServices().getUserLocation();
       lat = pos.latitude;
       lng = pos.longitude;
     } catch (_) {
-      return StatusActionResult.failed('ไม่สามารถอ่านตำแหน่ง GPS ได้');
+      if (superUser &&
+          fallbackLat != null &&
+          fallbackLng != null &&
+          !(fallbackLat == 0 && fallbackLng == 0)) {
+        lat = fallbackLat;
+        lng = fallbackLng;
+      } else {
+        return StatusActionResult.failed('ไม่สามารถอ่านตำแหน่ง GPS ได้');
+      }
     }
 
     final body = await LineDepartureApi.checkIn(

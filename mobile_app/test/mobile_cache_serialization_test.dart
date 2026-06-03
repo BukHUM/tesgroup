@@ -25,6 +25,8 @@ void main() {
   test('HomeCollectionStatsSnapshot map roundtrip', () {
     final snap = HomeCollectionStatsSnapshot(
       statDate: '2026-06-03',
+      userId: 670411,
+      isMobileSuperUser: true,
       total: 12,
       completed: 4,
       inProgress: 1,
@@ -37,6 +39,9 @@ void main() {
       snap.toMap(),
       snap.updatedAt,
     );
+    expect(again.isMobileSuperUser, isTrue);
+    expect(again.isCacheable, isTrue);
+    expect(again.userId, 670411);
     expect(again.total, 12);
     expect(again.remaining, 7);
     expect(again.hospitalsDue, 3);
