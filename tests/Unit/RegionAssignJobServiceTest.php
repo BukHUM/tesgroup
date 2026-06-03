@@ -30,4 +30,47 @@ class RegionAssignJobServiceTest extends TestCase
         $this->assertFalse($options['update_changed_regions']);
         $this->assertFalse($options['overwrite_region']);
     }
+
+    public function test_dry_run_cache_matches_save_when_update_changed_regions_enabled(): void
+    {
+        $service = app(RegionAssignJobService::class);
+
+        $previewOptions = [
+            'no_only_missing' => true,
+            'overwrite_region' => false,
+            'update_changed_regions' => true,
+            'include_inactive' => false,
+            'limit' => null,
+        ];
+
+        $saveOptions = $service->mergeFastOptions([
+            'update_changed_regions' => true,
+        ]);
+
+        $method = new \ReflectionMethod(RegionAssignJobService::class, 'optionsMatchPreview');
+        $method->setAccessible(true);
+
+        $this->assertTrue($method->invoke($service, $saveOptions, ['options' => $previewOptions]));
+    }
+
+    public function test_dry_run_cache_rejects_when_update_changed_regions_toggled(): void
+    {
+        $service = app(RegionAssignJobService::class);
+
+        $previewOptions = [
+            'update_changed_regions' => false,
+            'overwrite_region' => false,
+            'include_inactive' => false,
+            'limit' => null,
+        ];
+
+        $saveOptions = $service->mergeFastOptions([
+            'update_changed_regions' => true,
+        ]);
+
+        $method = new \ReflectionMethod(RegionAssignJobService::class, 'optionsMatchPreview');
+        $method->setAccessible(true);
+
+        $this->assertFalse($method->invoke($service, $saveOptions, ['options' => $previewOptions]));
+    }
 }

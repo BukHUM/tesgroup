@@ -634,23 +634,35 @@ class RegionAssignJobService
      */
     private function optionsMatchPreview(array $options, array $preview): bool
     {
-        $keys = ['no_only_missing', 'overwrite_region', 'update_changed_regions', 'include_inactive', 'limit'];
-        foreach ($keys as $key) {
-            $a = $options[$key] ?? null;
-            $b = $preview['options'][$key] ?? null;
-            if (in_array($key, ['no_only_missing', 'overwrite_region', 'update_changed_regions', 'include_inactive'], true)) {
-                $a = (bool) $a;
-                $b = (bool) $b;
-            } elseif ($key === 'limit') {
-                $a = $a === '' || $a === null ? null : (int) $a;
-                $b = $b === '' || $b === null ? null : (int) $b;
-            }
-            if ($a !== $b) {
-                return false;
-            }
+        return $this->optionsFingerprintForMatch($options)
+            === $this->optionsFingerprintForMatch($preview['options'] ?? []);
+    }
+
+    /**
+     * คีย์ที่ใช้เทียบ cache Dry run — ไม่เทียบ no_only_missing โดยตรง (สอดคล้องกับ update_changed_regions จากหน้าเว็บ)
+     *
+     * @param  array<string, mixed>  $options
+     * @return array{
+     *     update_changed_regions: bool,
+     *     overwrite_region: bool,
+     *     include_inactive: bool,
+     *     limit: int|null,
+     * }
+     */
+    private function optionsFingerprintForMatch(array $options): array
+    {
+        $options = $this->mergeFastOptions($options);
+        $limit = $options['limit'] ?? null;
+        if ($limit === '') {
+            $limit = null;
         }
 
-        return true;
+        return [
+            'update_changed_regions' => (bool) ($options['update_changed_regions'] ?? false),
+            'overwrite_region' => (bool) ($options['overwrite_region'] ?? false),
+            'include_inactive' => (bool) ($options['include_inactive'] ?? false),
+            'limit' => $limit !== null ? (int) $limit : null,
+        ];
     }
 
     /**

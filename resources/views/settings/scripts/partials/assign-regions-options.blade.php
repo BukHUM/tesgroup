@@ -181,8 +181,12 @@
     const regionDryRunCacheBanner = document.getElementById('regionDryRunCacheBanner');
     const regionDryRunCacheBannerText = document.getElementById('regionDryRunCacheBannerText');
     const regionDryRunSessionKey = 'region_assign_dry_run_ready:' + entity;
-    let regionDryRunReadyForSave = sessionStorage.getItem(regionDryRunSessionKey) === '1';
+    const serverDryRunAvailable = @json(!empty($regionDryRunPreview['available']));
+    let regionDryRunReadyForSave = sessionStorage.getItem(regionDryRunSessionKey) === '1' || serverDryRunAvailable;
     let regionDryRunPreviewResolved = @json((int) ($regionDryRunPreview['resolved_count'] ?? 0));
+    if (serverDryRunAvailable) {
+        sessionStorage.setItem(regionDryRunSessionKey, '1');
+    }
 
     function updateRegionDryRunBanner(available, resolvedCount) {
         if (!regionDryRunCacheBanner) return;
@@ -424,7 +428,7 @@
     });
     syncRegionModeCopy();
 
-    if (regionDryRunReadyForSave && @json(!empty($regionDryRunPreview['available']))) {
+    if (regionDryRunReadyForSave && serverDryRunAvailable) {
         updateRegionDryRunBanner(true, regionDryRunPreviewResolved);
     }
 })();
