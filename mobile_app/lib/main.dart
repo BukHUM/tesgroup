@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 //import 'package:flutterapp/documents/doc011.page.dart';
 import 'package:flutterapp/api/app_api_client.dart';
 import 'package:flutterapp/config/api_config.dart';
+import 'package:flutterapp/app_root_navigator.dart';
 import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
@@ -59,7 +60,6 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
-  final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -76,7 +76,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      final ctx = _rootNavigatorKey.currentContext;
+      final ctx = appRootNavigatorKey.currentContext;
       if (ctx != null && ctx.mounted) {
         unawaited(GpsRequirement.ensureEnabled(ctx));
       }
@@ -86,7 +86,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      navigatorKey: _rootNavigatorKey,
+      navigatorKey: appRootNavigatorKey,
       title: 'TES - WTMS',
       theme: AppTheme.light(),
       home: const Login(),

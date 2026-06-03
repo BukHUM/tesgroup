@@ -218,6 +218,11 @@ class AppGradients {
     AppTheme.successDark,
     AppTheme.success,
   ];
+  /// ปุ่มแผนที่ (แยกสีจากเช็คอิน)
+  static const List<Color> mapNav = [
+    AppTheme.primary800,
+    AppTheme.primary500,
+  ];
   /// ปุ่มแจ้ง "กำลังเดินทาง" (LINE + ติดตามลูกค้า)
   static const List<Color> departure = [
     AppTheme.primary700,
@@ -241,4 +246,31 @@ class AppGradients {
     AppTheme.gray700,
     AppTheme.gray500,
   ];
+
+  /// Home dashboard menu — softer than [hospital]/[factory] flow CTAs.
+  static List<Color> _softMenuPair(Color a, Color b) => [
+        Color.lerp(a, Colors.white, 0.24)!,
+        Color.lerp(b, Colors.white, 0.30)!,
+      ];
+
+  static final List<Color> homeMenuHospital = _softMenuPair(
+    AppTheme.successDark,
+    AppTheme.successLight,
+  );
+  static final List<Color> homeMenuFactory = _softMenuPair(
+    AppTheme.primary800,
+    AppTheme.primary500,
+  );
+  static final List<Color> homeMenuCheckIn = _softMenuPair(
+    AppTheme.warningDark,
+    AppTheme.warning,
+  );
+  static final List<Color> homeMenuChangeRequest = _softMenuPair(
+    const Color(0xFF6D4C41),
+    AppTheme.warning,
+  );
+  static final List<Color> homeMenuFirstWeight = _softMenuPair(
+    AppTheme.primary800,
+    AppTheme.primary400,
+  );
 }

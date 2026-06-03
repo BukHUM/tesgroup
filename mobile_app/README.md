@@ -1,6 +1,6 @@
 # TES Group — Flutter (`flutterapp` package) · ชื่อที่แสดงบนอุปกรณ์: **WTMS**
 
-Entry: `lib/main.dart` · Base API URL: `lib/config/api_config.dart` (`API_BASE_URL` / default `http://tesgroup.local/`)
+Entry: `lib/main.dart` · Base API URL: `lib/config/api_config.dart` (default **`https://staging.wtms.thaien.co.th/`**)
 
 ## Migration & งานที่เหลือ
 
@@ -27,9 +27,12 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_release_ready.ps1
 
 ## ทดสอบบนเครื่องจริง / ต่อ API
 
-- **ฐาน URL ของ API:** แก้ค่าเริ่มต้นใน `lib/config/api_config.dart` หรือส่งตอนรัน/บิลด์  
-  `flutter run --dart-define=API_BASE_URL=http://<โฮสต์ของคุณ>/`
-- **Android emulator เข้าเครื่องโฮสต์ (เช่น XAMPP บน PC):** มักใช้ `10.0.2.2` แทน `localhost` — ดูคอมเมนต์ใน `api_config.dart`
+- **ค่าเริ่มต้น:** `https://staging.wtms.thaien.co.th/` (staging ที่ deploy แล้ว) — ไม่ต้องส่ง `dart-define` ถ้าทดสอบกับ staging
+- **Local XAMPP:**  
+  `flutter run --dart-define=API_BASE_URL=http://tesgroup.local/`
+- **Android emulator → Laravel บน PC:**  
+  `flutter run -d android --dart-define=API_BASE_URL=http://10.0.2.2/tesgroup/public/`
+- **Production (ภายหลัง):** ส่ง `API_BASE_URL` ตอน build release ให้ตรงโฮสต์จริง
 - **โหมดอุปกรณ์ vs จำลอง:** ใน `lib/utils/services.dart` ฟิลด์ `runOnMobliePhone` (ใช้ควบคุมพฤติกรรมเช่น QR / mock บางจุด) ให้ตรงกับสภาพที่ทดสอบ
 - **ล็อกอิน:** ต้องมี backend ตามสัญญา API และบัญชีทดสอบที่ถูกต้อง — ดู `../docs/MOBILE_API_CONTRACT.md`
 

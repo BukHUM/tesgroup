@@ -30,6 +30,9 @@ class HospitalsModel {
     String tankhos;
     /// pending | departing | in_progress | completed
     String status;
+    /// scheduled = ตามเวลานัดวันนี้, today = รายการ doc_date วันนี้
+    String listGroup;
+    String scheduleTimeLabel;
 
 
     HospitalsModel({
@@ -61,6 +64,8 @@ class HospitalsModel {
       this.zoneid = '',
       this.tankhos = '',
       this.status = 'pending',
+      this.listGroup = 'today',
+      this.scheduleTimeLabel = '',
     });
 
     // dt_group(){
@@ -117,8 +122,12 @@ class HospitalsModel {
       tankhos: json['tankhos'].toString(),
       dtgroup: dtgroup,
       status: json['status']?.toString() ?? 'pending',
+      listGroup: json['list_group']?.toString() ?? 'today',
+      scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
     );
   }
+
+  bool get isScheduledGroup => listGroup == 'scheduled';
 
   bool get hasCheckedIn => status == 'in_progress' || status == 'completed';
   bool get hasDeparted => status == 'departing' || hasCheckedIn;
@@ -140,6 +149,7 @@ class HospitalsModel {
       data['waste_name']=wastename;
       data['tank_ids']=tankids;
       data['note']=note;
+      data['orderno']=orderno;
       data['dt_group']=dtgroup;
       data['sum_wg']=sumwg;
       data['fac_address']=facaddress;
@@ -151,7 +161,60 @@ class HospitalsModel {
       data['qty']=qty;
       data['zone_id']=zoneid;
       data['tankhos']=tankhos;
+      data['status']=status;
+      data['list_group']=listGroup;
+      data['schedule_time_label']=scheduleTimeLabel;
     return data;
+  }
+
+  factory HospitalsModel.fromCacheMap(Map<String, dynamic> json) {
+    final idStr = json['id']?.toString() ?? '';
+    var order = json['orderno']?.toString() ?? '';
+    if (order.isEmpty && idStr.isNotEmpty) {
+      order = HospitalService().formatOrderNo(idStr);
+    }
+    return HospitalsModel(
+      id: idStr,
+      docdate: json['doc_date']?.toString() ?? '',
+      refno: json['ref_no']?.toString() ?? '',
+      hospitalid: json['hospital_id']?.toString() ?? '',
+      hospitalname: json['hospital_name']?.toString() ?? '',
+      hosptlat: json['hospt_lat']?.toString() ?? '',
+      hostlong: json['host_long']?.toString() ?? '',
+      factoryid: json['factory_id']?.toString() ?? '',
+      factoryname: json['factory_name']?.toString() ?? '',
+      faclat: json['fac_lat']?.toString() ?? '',
+      faclong: json['fac_long']?.toString() ?? '',
+      wastetypeid: json['waste_type_id']?.toString() ?? '',
+      wastename: json['waste_name']?.toString() ?? '',
+      tankids: json['tank_ids']?.toString() ?? '',
+      note: json['note']?.toString() ?? '',
+      orderno: order,
+      dtgroup: json['dt_group']?.toString() ?? 'hos',
+      sumwg: json['sum_wg']?.toString() ?? '',
+      facaddress: json['fac_address']?.toString() ?? '',
+      timein: json['time_in']?.toString() ?? '',
+      timeout: json['time_out']?.toString() ?? '',
+      carid: json['car_id']?.toString() ?? '',
+      carno: json['car_no']?.toString() ?? '',
+      tankcar: json['tankcar']?.toString() ?? '',
+      qty: json['qty']?.toString() ?? '',
+      zoneid: json['zone_id']?.toString() ?? '',
+      tankhos: json['tankhos']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'pending',
+      listGroup: json['list_group']?.toString() ?? 'today',
+      scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
+    );
+  }
+
+  static List<HospitalsModel> listFromCachePayload(List<dynamic> raw) {
+    final out = <HospitalsModel>[];
+    for (final item in raw) {
+      if (item is Map) {
+        out.add(HospitalsModel.fromCacheMap(Map<String, dynamic>.from(item)));
+      }
+    }
+    return out;
   }
 
 

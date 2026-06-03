@@ -8,8 +8,11 @@ import 'package:flutterapp/home/testshare.dart';
 import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos.page.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
+import 'package:flutterapp/services/mobile_master_sync_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/cache/home_stats_cache.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
+import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:flutterapp/hospitals/hospitals.page.dart';
@@ -26,18 +29,23 @@ class MyHome extends StatefulWidget {
 }
 
 class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
-  static const String _appTagline = 'ระบบขนส่งมูลฝอยติดเชื้อ';
+  static const String _homeHeadline = 'ระบบขนส่งมูลฝอยติดเชื้อ';
+  static const String _homeSubtitle = 'WTMS';
 
-  /// Vertical rhythm between major blocks (time, stats, menus).
-  static const double _sectionGapY = 16;
-  static const double _menuStackGapY = 8;
-  static const double _menuGroupGapY = 24;
-
-  /// Soft card fills — brand tints from web dashboard.
-  static const Color _timeCardFill = AppTheme.primary100;
-  static const Color _statTotalFill = AppTheme.primary50;
-  static const Color _statSuccessFill = AppTheme.successContainer;
-  static const Color _statPendingFill = AppTheme.warningContainer;
+  static const List<String> _thaiMonthsShort = [
+    'ม.ค.',
+    'ก.พ.',
+    'มี.ค.',
+    'เม.ย.',
+    'พ.ค.',
+    'มิ.ย.',
+    'ก.ค.',
+    'ส.ค.',
+    'ก.ย.',
+    'ต.ค.',
+    'พ.ย.',
+    'ธ.ค.',
+  ];
 
   final ValueNotifier<DateTime> _serverClock =
       ValueNotifier<DateTime>(DateTime(1900, 1, 1));
@@ -46,10 +54,13 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
 
   int _statsTotal = 0;
   int _statsCompleted = 0;
-  int _statsPending = 0;
-  String _statsDateRaw = '';
+  int _statsInProgress = 0;
+  int _statsRemaining = 0;
+  int _statsOverdue = 0;
+  int _statsHospitalsDue = 0;
   bool _statsLoading = true;
   bool _statsError = false;
+  bool _statsRefreshing = false;
 
   /// Opens the home drawer (hamburger).
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -71,7 +82,9 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       await GpsRequirement.ensureEnabled(context);
       if (!mounted) return;
       fetchGetDateTime();
+      unawaited(_loadHomeStatsFromCache());
       fetchHomeCollectionStats();
+      unawaited(MobileMasterSyncService.instance.syncFromServerIfStale(context));
       _scheduleLocalClockTick();
     });
   }
@@ -124,31 +137,40 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
               child: RefreshIndicator(
                 color: AppTheme.primary600,
                 onRefresh: () async {
+                  ProgressDialog.dismissAll();
                   fetchGetDateTime();
                   await fetchHomeCollectionStats();
                 },
-                child: SingleChildScrollView(
+                child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: AppTheme.gapXl),
-                  child: Column(
-                    children: <Widget>[
-                      const SizedBox(height: _sectionGapY),
-                      _homeCurrentTimeCard(),
-                      const SizedBox(height: _sectionGapY),
-                      _statsSection(),
-                      const SizedBox(height: _sectionGapY),
-                      sizeBox(0),
-                      btnHospitalTransection(),
-                      sizeBox(_menuStackGapY),
-                      btnFactoryTransection(),
-                      sizeBox(_menuGroupGapY),
-                      btnScanQrCheckIN(),
-                      const SizedBox(height: _menuStackGapY),
-                      btnRequestChangePosition(),
-                      const SizedBox(height: _menuStackGapY),
-                      btnScanQrSaveFirstWeight(),
-                    ],
-                  ),
+                  slivers: [
+                    const SliverToBoxAdapter(child: SizedBox(height: 6)),
+                    SliverToBoxAdapter(child: _homeCurrentTimeCard()),
+                    const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                    SliverToBoxAdapter(child: _statsSection()),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppTheme.screenPaddingH,
+                          6,
+                          AppTheme.screenPaddingH,
+                          4,
+                        ),
+                        child: Text(
+                          'เมนูหลัก',
+                          style: AppTheme.prompt(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.gray600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _mainMenuColumn(),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -194,54 +216,30 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
             bottom: BorderSide(color: AppTheme.gray200, width: 1),
           ),
         ),
-        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            _homeAppIcon(size: 40),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    Services().companyShotName,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.prompt(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.gray800,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _appTagline,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.prompt(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.gray600,
-                      height: 1.25,
-                    ),
-                  ),
-                  if (displayName.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.prompt(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.gray700,
-                      ),
-                    ),
-                  ],
-                ],
+            if (displayName.isNotEmpty)
+              Text(
+                displayName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.prompt(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.gray800,
+                  height: 1.25,
+                ),
+              ),
+            if (displayName.isNotEmpty) const SizedBox(height: 4),
+            Text(
+              _homeSubtitle,
+              style: GoogleFonts.prompt(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.gray600,
               ),
             ),
           ],
@@ -410,11 +408,34 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     );
   }
 
+  Widget _mainMenuColumn() {
+    if (isNeedCheckIN) {
+      return Column(
+        children: [
+          Expanded(child: btnScanQrCheckIN()),
+        ],
+      );
+    }
+    final items = <Widget>[
+      btnHospitalTransection(),
+      btnFactoryTransection(),
+      btnScanQrCheckIN(),
+      btnRequestChangePosition(),
+      btnScanQrSaveFirstWeight(),
+    ];
+    return Column(
+      children: [
+        for (final item in items) Expanded(child: item),
+      ],
+    );
+  }
+
   Widget _topHomeBar() {
     return TesHomeTopStrip(
-      headline: Services().companyShotName,
-      subtitle: _appTagline,
-      leading: _homeAppIcon(),
+      compact: true,
+      headline: _homeHeadline,
+      subtitle: _homeSubtitle,
+      leading: _homeAppIcon(size: 36),
       trailing: IconButton(
         icon: const Icon(Icons.menu_rounded),
         tooltip: 'เมนู',
@@ -424,71 +445,58 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     );
   }
 
-  /// เวลาที่ sync จากเซิร์ฟเวอร์ + tick ทุกวินาที — อัปเดตเฉพาะการ์ดเวลา (ไม่ rebuild ทั้งเมนู)
+  static String _formatThaiDate(DateTime d) {
+    final m = d.month;
+    final month =
+        (m >= 1 && m <= 12) ? _thaiMonthsShort[m - 1] : '$m';
+    return '${d.day} $month ${d.year + 543}';
+  }
+
+  /// Compact clock + date (Thai BE) for one-screen home.
   Widget _homeCurrentTimeCard() {
     return ValueListenableBuilder<DateTime>(
       valueListenable: _serverClock,
       builder: (context, value, __) {
-        final timeStr =
-            DateFormat('dd/MM/yyyy HH:mm:ss').format(value);
+        final timeStr = DateFormat('HH:mm:ss').format(value);
+        final dateStr = _formatThaiDate(value);
+        final waiting = isShowError;
         return Padding(
           padding:
               const EdgeInsets.symmetric(horizontal: AppTheme.screenPaddingH),
-          child: Material(
-            color: _timeCardFill,
-            elevation: 0,
-            shadowColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              side: BorderSide(
-                  color: AppTheme.primary500.withValues(alpha: 0.35)),
+              border: Border.all(color: AppTheme.gray200),
+              boxShadow: AppTheme.cardShadow,
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.schedule_rounded,
-                      size: 22, color: AppTheme.primary600),
-                  const SizedBox(width: AppTheme.gapLg),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'เวลาปัจจุบัน',
-                          style: GoogleFonts.prompt(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.gray700,
-                            letterSpacing: 0.15,
-                          ),
-                        ),
-                        const SizedBox(height: AppTheme.gapSm),
-                        Text(
-                          timeStr,
-                          style: GoogleFonts.prompt(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.gray800,
-                          ),
-                        ),
-                        if (isShowError) ...[
-                          const SizedBox(height: AppTheme.gapSm),
-                          Text(
-                            'กำลังรอเวลาจากเซิร์ฟเวอร์…',
-                            style: GoogleFonts.prompt(
-                              fontSize: 12,
-                              color: AppTheme.error,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.schedule_rounded,
+                  size: 20,
+                  color: AppTheme.primary600,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  waiting ? '--:--:--' : timeStr,
+                  style: AppTheme.prompt(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.gray800,
                   ),
-                ],
-              ),
+                ),
+                const Spacer(),
+                Text(
+                  waiting ? 'รอเวลาเซิร์ฟเวอร์…' : dateStr,
+                  style: AppTheme.prompt(
+                    fontSize: 13,
+                    color: waiting ? AppTheme.error : AppTheme.gray600,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
         );
@@ -496,17 +504,94 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     );
   }
 
-  String _formatStatDate(String ymd) {
-    final d = DateTime.tryParse(ymd);
-    if (d == null) return ymd;
-    return DateFormat('dd/MM/yyyy').format(d);
+  Widget _statMiniTile({
+    required String label,
+    required int? value,
+    required Color accent,
+    required IconData icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: AppTheme.gray200),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.prompt(
+                    fontSize: 11,
+                    color: AppTheme.gray600,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                _statsLoading
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: accent,
+                        ),
+                      )
+                    : Text(
+                        '${value ?? 0}',
+                        style: AppTheme.prompt(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.gray800,
+                        ),
+                      ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
-  String _statsCaption() {
-    if (_statsDateRaw.isNotEmpty) {
-      return 'สรุปรายการตามวันที่เอกสาร ${_formatStatDate(_statsDateRaw)}';
-    }
-    return 'สรุปรายการตามวันที่เอกสารวันนี้';
+  Widget _todayBreakdownChip(String label, int value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+        ),
+        child: Column(
+          children: [
+            Text(
+              '$value',
+              style: AppTheme.prompt(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.gray800,
+              ),
+            ),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.prompt(fontSize: 10, color: AppTheme.gray600),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _statsSection() {
@@ -515,56 +600,109 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            _statsCaption(),
-            style: GoogleFonts.prompt(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.gray700,
-              height: 1.3,
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(color: AppTheme.gray200),
+              boxShadow: AppTheme.cardShadow,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const FaIcon(
+                      FontAwesomeIcons.clipboardList,
+                      size: 18,
+                      color: AppTheme.primary600,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'รายการวันนี้',
+                      style: AppTheme.prompt(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.gray700,
+                      ),
+                    ),
+                    const Spacer(),
+                    _statsLoading && _statsTotal == 0
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(
+                            '$_statsTotal',
+                            style: AppTheme.prompt(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.gray800,
+                            ),
+                          ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    _todayBreakdownChip(
+                      'เสร็จสิ้น',
+                      _statsCompleted,
+                      AppTheme.success,
+                    ),
+                    const SizedBox(width: 6),
+                    _todayBreakdownChip(
+                      'กำลังดำเนินการ',
+                      _statsInProgress,
+                      AppTheme.warning,
+                    ),
+                    const SizedBox(width: 6),
+                    _todayBreakdownChip(
+                      'คงเหลือ',
+                      _statsRemaining,
+                      AppTheme.primary600,
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: AppTheme.gapMd),
-          _statCard(
-            label: 'รายการเก็บขนทั้งหมด',
-            value: _statsLoading ? null : _statsTotal,
-            accent: AppTheme.primary600,
-            icon: FontAwesomeIcons.clipboardList,
-            cardFill: _statTotalFill,
-            borderColor: AppTheme.primary500.withValues(alpha: 0.28),
-          ),
-          const SizedBox(height: AppTheme.gapMd),
+          const SizedBox(height: 8),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: _statCard(
-                  label: 'รายการสำเร็จ',
-                  value: _statsLoading ? null : _statsCompleted,
-                  accent: AppTheme.success,
-                  icon: FontAwesomeIcons.circleCheck,
-                  cardFill: _statSuccessFill,
-                  borderColor: AppTheme.success.withValues(alpha: 0.35),
+                child: _statMiniTile(
+                  label: 'รายการเก็บขนเกินกำหนด',
+                  value: _statsOverdue,
+                  accent: AppTheme.error,
+                  icon: FontAwesomeIcons.triangleExclamation,
                 ),
               ),
-              const SizedBox(width: AppTheme.gapMd),
+              const SizedBox(width: 8),
               Expanded(
-                child: _statCard(
-                  label: 'รายการที่กำลังดำเนินการ',
-                  value: _statsLoading ? null : _statsPending,
-                  accent: AppTheme.warning,
-                  icon: FontAwesomeIcons.clock,
-                  cardFill: _statPendingFill,
-                  borderColor: AppTheme.warning.withValues(alpha: 0.4),
+                child: _statMiniTile(
+                  label: 'ร.พ. ที่ต้องเข้าตามกำหนด',
+                  value: _statsHospitalsDue,
+                  accent: AppTheme.primary700,
+                  icon: FontAwesomeIcons.hospital,
                 ),
               ),
             ],
           ),
-          if (_statsError && !_statsLoading) ...[
-            const SizedBox(height: AppTheme.gapMd),
+          if (_statsRefreshing) ...[
+            const SizedBox(height: 4),
+            Text(
+              'กำลังอัปเดตสถิติ…',
+              style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
+            ),
+          ],
+          if (_statsError && !_statsLoading && _statsTotal == 0) ...[
+            const SizedBox(height: 6),
             Text(
               'ไม่สามารถโหลดสถิติได้ — ดึงลงเพื่อลองใหม่',
-              style: GoogleFonts.prompt(fontSize: 11, color: AppTheme.error),
+              style: AppTheme.prompt(fontSize: 11, color: AppTheme.error),
             ),
           ],
         ],
@@ -572,84 +710,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     );
   }
 
-  Widget _statCard({
-    required String label,
-    required int? value,
-    required Color accent,
-    required IconData icon,
-    required Color cardFill,
-    Color? borderColor,
-  }) {
-    return Material(
-      color: cardFill,
-      elevation: 0,
-      shadowColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        side: BorderSide(
-          color: borderColor ?? AppTheme.gray200,
-          width: 1,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
-        child: Column(
-          children: [
-            Icon(icon, size: 20, color: accent),
-            const SizedBox(height: AppTheme.gapSm),
-            SizedBox(
-              height: 28,
-              child: value == null
-                  ? Center(
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: accent,
-                        ),
-                      ),
-                    )
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '$value',
-                        style: GoogleFonts.prompt(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.gray800,
-                        ),
-                      ),
-                    ),
-            ),
-            const SizedBox(height: AppTheme.gapSm),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.prompt(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.gray600,
-                height: 1.25,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget sizeBox(double myHeight) {
-    if (isNeedCheckIN == true) {
-      myHeight = 0;
-    }
-    return SizedBox(height: myHeight);
-  }
-
   Widget btnScanQrCheckIN() {
-    return TesMenuActionButton(
+    return TesHomeMenuTile(
+      compact: true,
+      gradientColors: AppGradients.homeMenuCheckIn,
       onPressed: () {
         isShowError = false;
         if (isShowError) {
@@ -672,14 +736,14 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         }
       },
       label: 'สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ',
-      gradientColors: AppGradients.checkIn,
       icon: FontAwesomeIcons.idCard,
-      fontSize: 17,
     );
   }
 
   Widget btnScanQrSaveFirstWeight() {
-    return TesMenuActionButton(
+    return TesHomeMenuTile(
+      compact: true,
+      gradientColors: AppGradients.homeMenuFirstWeight,
       onPressed: () {
         isShowError = false;
         if (isShowError) {
@@ -694,14 +758,13 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         }
       },
       label: 'เก็บน้ำหนักถังครั้งแรก',
-      gradientColors: AppGradients.firstWeight,
       icon: FontAwesomeIcons.weightScale,
-      fontSize: 17,
     );
   }
 
   Widget btnScanQrSavePositionToHosFac() {
-    return TesMenuActionButton(
+    return TesHomeMenuTile(
+      gradientColors: AppGradients.position,
       onPressed: () {
         isShowError = false;
         if (isShowError) {
@@ -716,13 +779,13 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         }
       },
       label: 'ระบุสถานที่เก็บถัง',
-      gradientColors: AppGradients.position,
       icon: FontAwesomeIcons.locationDot,
     );
   }
 
   Widget btnScanQrSendDamagedBin() {
-    return TesMenuActionButton(
+    return TesHomeMenuTile(
+      gradientColors: AppGradients.damage,
       onPressed: () {
         isShowError = false;
         if (isShowError) {
@@ -735,19 +798,15 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
           });
         }
       },
-      label: 'แจ้งถังชำรุดเสียหาย\nแจ้งจำหน่ายถัง',
-      gradientColors: AppGradients.neutral,
+      label: 'แจ้งถังชำรุดเสียหาย / จำหน่ายถัง',
       icon: FontAwesomeIcons.triangleExclamation,
-      fontSize: 12,
     );
   }
 
   Widget btnHospitalTransection() {
-    if (isNeedCheckIN == true) {
-      return const SizedBox(height: 0);
-    }
-
-    return TesMenuActionButton(
+    return TesHomeMenuTile(
+      compact: true,
+      gradientColors: AppGradients.homeMenuHospital,
       onPressed: () {
         final materialPageRoute =
             MaterialPageRoute(builder: (BuildContext context) => Hospitals());
@@ -755,19 +814,15 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
           _scheduleHomeStatsRefresh();
         });
       },
-      label: 'รายการเก็บขนมูลฝอย\nโรงพยาบาล',
-      gradientColors: AppGradients.hospital,
+      label: 'รายการเก็บขนมูลฝอยโรงพยาบาล',
       icon: FontAwesomeIcons.hospital,
-      fontSize: 15,
     );
   }
 
   Widget btnFactoryTransection() {
-    if (isNeedCheckIN == true) {
-      return const SizedBox(height: 0);
-    }
-
-    return TesMenuActionButton(
+    return TesHomeMenuTile(
+      compact: true,
+      gradientColors: AppGradients.homeMenuFactory,
       onPressed: () {
         final materialPageRoute =
             MaterialPageRoute(builder: (BuildContext context) => FactoryPage());
@@ -775,19 +830,15 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
           _scheduleHomeStatsRefresh();
         });
       },
-      label: 'รายการส่งมูลฝอย\nโรงงานเผา',
-      gradientColors: AppGradients.factory,
+      label: 'รายการส่งมูลฝอยโรงงานเผา',
       icon: FontAwesomeIcons.industry,
-      fontSize: 15,
     );
   }
 
   Widget btnRequestChangePosition() {
-    if (isNeedCheckIN == true) {
-      return const SizedBox(height: 0);
-    }
-
-    return TesMenuActionButton(
+    return TesHomeMenuTile(
+      compact: true,
+      gradientColors: AppGradients.homeMenuChangeRequest,
       onPressed: () {
         final materialPageRoute = MaterialPageRoute(
           builder: (BuildContext context) => ReqChangePosPage(),
@@ -797,9 +848,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         });
       },
       label: 'ร้องขอเปลี่ยนข้อมูลถัง',
-      gradientColors: AppGradients.changeRequest,
       icon: FontAwesomeIcons.penToSquare,
-      fontSize: 17,
     );
   }
 
@@ -839,7 +888,46 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     return int.tryParse(m[key]?.toString() ?? '');
   }
 
-  Future<void> fetchHomeCollectionStats() async {
+  void _applyStatsSnapshot(HomeCollectionStatsSnapshot snap) {
+    _statsTotal = snap.total;
+    _statsCompleted = snap.completed;
+    _statsInProgress = snap.inProgress;
+    _statsRemaining = snap.remaining;
+    _statsOverdue = snap.overdue;
+    _statsHospitalsDue = snap.hospitalsDue;
+  }
+
+  Future<void> _loadHomeStatsFromCache() async {
+    try {
+      final cached = await HomeStatsCache.instance.load();
+      if (cached == null || !mounted) return;
+      setState(() {
+        _applyStatsSnapshot(cached);
+        _statsLoading = false;
+        _statsError = false;
+        _statsRefreshing = cached.isStale;
+      });
+    } catch (e) {
+      debugPrint('_loadHomeStatsFromCache: $e');
+    }
+  }
+
+  Future<void> fetchHomeCollectionStats({bool force = false}) async {
+    final cached = await HomeStatsCache.instance.load();
+    if (cached != null && mounted) {
+      setState(() {
+        _applyStatsSnapshot(cached);
+        _statsLoading = false;
+        _statsError = false;
+        _statsRefreshing = true;
+      });
+    } else if (mounted) {
+      setState(() {
+        _statsLoading = true;
+        _statsError = false;
+        _statsRefreshing = true;
+      });
+    }
     final sv = Services();
     sv.showLoading = false;
     sv.apiUrl = 'api/gethomecollectionstats';
@@ -850,8 +938,9 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       final ok = sc == 200 || sc == '200';
       if (!ok) {
         setState(() {
-          _statsLoading = false;
-          _statsError = true;
+          _statsLoading = cached == null;
+          _statsError = cached == null;
+          _statsRefreshing = false;
         });
         return;
       }
@@ -862,15 +951,17 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         debugPrint('fetchHomeCollectionStats parse: $e\n$st');
         if (!mounted) return;
         setState(() {
-          _statsLoading = false;
-          _statsError = true;
+          _statsLoading = cached == null;
+          _statsError = cached == null;
+          _statsRefreshing = false;
         });
         return;
       }
       if (res.statusCode != '200' || res.body.fnsuccess != 'true') {
         setState(() {
-          _statsLoading = false;
-          _statsError = true;
+          _statsLoading = cached == null;
+          _statsError = cached == null;
+          _statsRefreshing = false;
         });
         return;
       }
@@ -879,26 +970,41 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
           data.isNotEmpty &&
           data.first is Map<dynamic, dynamic>) {
         final m = Map<dynamic, dynamic>.from(data.first as Map);
+        final pending = _readStatInt(m, 'pending') ?? 0;
+        final inProg = _readStatInt(m, 'in_progress') ?? 0;
+        final remain = _readStatInt(m, 'remaining') ??
+            (pending - inProg).clamp(0, pending);
+        final snap = HomeCollectionStatsSnapshot(
+          statDate: m['stat_date']?.toString() ?? '',
+          total: _readStatInt(m, 'total') ?? 0,
+          completed: _readStatInt(m, 'completed') ?? 0,
+          inProgress: inProg,
+          remaining: remain,
+          overdue: _readStatInt(m, 'overdue') ?? 0,
+          hospitalsDue: _readStatInt(m, 'hospitals_due') ?? 0,
+          updatedAt: DateTime.now(),
+        );
+        await HomeStatsCache.instance.save(snap);
         setState(() {
-          _statsTotal = _readStatInt(m, 'total') ?? 0;
-          _statsCompleted = _readStatInt(m, 'completed') ?? 0;
-          _statsPending = _readStatInt(m, 'pending') ?? 0;
-          _statsDateRaw = m['stat_date']?.toString() ?? '';
+          _applyStatsSnapshot(snap);
           _statsLoading = false;
           _statsError = false;
+          _statsRefreshing = false;
         });
       } else {
         setState(() {
-          _statsLoading = false;
-          _statsError = true;
+          _statsLoading = cached == null;
+          _statsError = cached == null;
+          _statsRefreshing = false;
         });
       }
     } catch (e, st) {
       debugPrint('fetchHomeCollectionStats: $e\n$st');
       if (!mounted) return;
       setState(() {
-        _statsLoading = false;
-        _statsError = true;
+        _statsLoading = cached == null;
+        _statsError = cached == null;
+        _statsRefreshing = false;
       });
     }
   }

@@ -41,9 +41,8 @@ void main() {
     expect(find.textContaining('ออกจากระบบ'), findsWidgets);
     expect(find.textContaining('โปรไฟล์'), findsWidgets);
 
-    // New home: dashboard cards (not in legacy) — ensure present for regression guard.
-    expect(find.textContaining('สรุปรายการตามวันที่เอกสาร'), findsWidgets);
-
-    expect(find.textContaining('TES Group'), findsWidgets);
+    expect(find.textContaining('รายการวันนี้'), findsWidgets);
+    expect(find.textContaining('ระบบขนส่งมูลฝอยติดเชื้อ'), findsWidgets);
+    expect(find.textContaining('WTMS'), findsWidgets);
   });
 }

@@ -8,8 +8,10 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/utils/thai_date_format.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 
 class FactoryPage extends StatefulWidget {
   const FactoryPage({super.key});
@@ -20,11 +22,20 @@ class FactoryPage extends StatefulWidget {
 
 class _FactoryPageState extends State<FactoryPage> {
   List<HospitalsModel> data = <HospitalsModel>[];
+  bool _isRefreshing = true;
+  DateTime? _listUpdatedAt;
+  bool _networkFailed = false;
 
   @override
   void initState() {
     super.initState();
     Future.delayed(const Duration(milliseconds: 10), getData);
+  }
+
+  @override
+  void dispose() {
+    ProgressDialog.dismissAll();
+    super.dispose();
   }
 
   @override
@@ -35,118 +46,212 @@ class _FactoryPageState extends State<FactoryPage> {
         IconButton(
           tooltip: 'โหลดใหม่',
           icon: const Icon(Icons.refresh),
-          onPressed: getData,
+          onPressed: () => getData(force: true),
         ),
       ],
-      body: data.isEmpty
-            ? Center(
-                child: Text(
-                  'ไม่มีรายการ',
-                  style: AppTheme.prompt(
-                    fontSize: 15,
-                    color: AppTheme.gray600,
-                  ),
-                ),
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.only(
-                  top: AppTheme.gapMd,
-                  bottom: AppTheme.gapXl,
-                ),
-                itemCount: data.length,
-                itemBuilder: (context, index) {
-                  final d = data[index];
-                  return TesListCard(
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: AppTheme.screenPaddingH,
-                      vertical: AppTheme.gapSm,
-                    ),
-                    padding: EdgeInsets.zero,
-                    child: Theme(
-                      data: Theme.of(context).copyWith(
-                        dividerColor: Colors.transparent,
-                      ),
-                      child: ExpansionTile(
-                        tilePadding: const EdgeInsets.symmetric(
-                          horizontal: AppTheme.screenPaddingH,
-                          vertical: AppTheme.gapSm,
-                        ),
-                        childrenPadding: const EdgeInsets.fromLTRB(
-                          AppTheme.gapMd,
-                          0,
-                          AppTheme.gapMd,
-                          AppTheme.gapMd,
-                        ),
-                        title: Text(
-                          d.hospitalname,
-                          style: GoogleFonts.prompt(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.gray800,
-                          ),
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                'วันที่: ${d.docdate}   #${d.orderno}    Ref.${d.refno}',
-                                style: GoogleFonts.prompt(
-                                  fontSize: 12,
-                                  color: AppTheme.gray600,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                d.factoryname,
-                                style: GoogleFonts.prompt(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppTheme.primary600,
-                                ),
-                              ),
-                              Text(
-                                'ตำแหน่ง: ${d.faclat},${d.faclong}',
-                                style: GoogleFonts.prompt(
-                                  fontSize: 13,
-                                  color: AppTheme.primary500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        children: <Widget>[expandScanQrCode(d)],
-                      ),
-                    ),
-                  );
-                },
-              ),
+      body: RefreshIndicator(
+        color: AppTheme.primary600,
+        onRefresh: () async => getData(force: true),
+        child: _buildBody(),
+      ),
     );
   }
 
-  Widget expandScanQrCode(HospitalsModel d) {
-    if (data.isEmpty) {
-      return const SizedBox.shrink();
+  Widget _buildBody() {
+    if (data.isEmpty && _isRefreshing) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          const SizedBox(height: 120),
+          const Center(child: CircularProgressIndicator()),
+          const SizedBox(height: 12),
+          Center(
+            child: Text(
+              'กำลังโหลดรายการ…',
+              style: AppTheme.prompt(color: AppTheme.gray600),
+            ),
+          ),
+        ],
+      );
     }
+
+    if (data.isEmpty) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppTheme.screenPaddingH),
+        children: [
+          const SizedBox(height: 80),
+          Center(
+            child: Text(
+              _networkFailed
+                  ? 'ไม่สามารถโหลดรายการได้ — ดึงลงเพื่อลองใหม่'
+                  : 'ไม่มีรายการ',
+              textAlign: TextAlign.center,
+              style: AppTheme.prompt(
+                fontSize: 15,
+                color: _networkFailed ? AppTheme.error : AppTheme.gray600,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(
+        top: AppTheme.gapMd,
+        bottom: AppTheme.gapXl,
+      ),
+      itemCount: data.length + (_bannerExtraItems()),
+      itemBuilder: (context, index) {
+        if (index == 0 && _updateBanner() != null) {
+          return _updateBanner()!;
+        }
+        final dataIndex = index - (_updateBanner() != null ? 1 : 0);
+        final d = data[dataIndex];
+        return TesListCard(
+          margin: const EdgeInsets.symmetric(
+            horizontal: AppTheme.screenPaddingH,
+            vertical: AppTheme.gapSm,
+          ),
+          padding: EdgeInsets.zero,
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              dividerColor: Colors.transparent,
+            ),
+            child: ExpansionTile(
+              tilePadding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.screenPaddingH,
+                vertical: AppTheme.gapSm,
+              ),
+              childrenPadding: const EdgeInsets.fromLTRB(
+                AppTheme.gapMd,
+                0,
+                AppTheme.gapMd,
+                AppTheme.gapMd,
+              ),
+              title: Text(
+                d.hospitalname,
+                style: GoogleFonts.prompt(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.gray800,
+                ),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'วันที่: ${ThaiDateFormat.formatDocDate(d.docdate)}   #${d.orderno}',
+                      style: GoogleFonts.prompt(
+                        fontSize: 12,
+                        color: AppTheme.gray600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      d.factoryname,
+                      style: GoogleFonts.prompt(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.primary600,
+                      ),
+                    ),
+                    Text(
+                      'ตำแหน่ง: ${d.faclat},${d.faclong}',
+                      style: GoogleFonts.prompt(
+                        fontSize: 13,
+                        color: AppTheme.primary500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              children: <Widget>[expandScanQrCode(d)],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  int _bannerExtraItems() => _updateBanner() != null ? 1 : 0;
+
+  Widget? _updateBanner() {
+    if (_isRefreshing) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.screenPaddingH,
+          vertical: AppTheme.gapSm,
+        ),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'กำลังอัปเดต…',
+              style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+            ),
+          ],
+        ),
+      );
+    }
+    if (_networkFailed) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.screenPaddingH,
+          vertical: AppTheme.gapSm,
+        ),
+        child: Text(
+          'อัปเดตไม่สำเร็จ — แสดงข้อมูลล่าสุดในเครื่อง',
+          style: AppTheme.prompt(fontSize: 12, color: AppTheme.warning),
+        ),
+      );
+    }
+    if (_listUpdatedAt != null) {
+      final t = DateFormat('HH:mm').format(_listUpdatedAt!);
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.screenPaddingH,
+          0,
+          AppTheme.screenPaddingH,
+          AppTheme.gapSm,
+        ),
+        child: Text(
+          'อัปเดตล่าสุด: $t น.',
+          style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
+        ),
+      );
+    }
+    return null;
+  }
+
+  Widget expandScanQrCode(HospitalsModel d) {
     return Row(
       children: <Widget>[
         Expanded(
           child: TesGradientActionButton(
             label: 'แผนที่',
-            gradientColors: AppGradients.map,
+            gradientColors: AppGradients.mapNav,
             onPressed: () {
               FactoryServices().openMapsSheet(
                 context,
-                d.factoryname,
-                d.factoryname,
-                d.faclat,
-                d.faclong,
+                d.hospitalname,
+                d.hospitalname,
+                d.hosptlat,
+                d.hostlong,
               );
             },
           ),
         ),
-        SizedBox(width: AppTheme.gapSm),
+        const SizedBox(width: AppTheme.gapSm),
         Expanded(
           child: TesGradientActionButton(
             label: 'นำถังลง',
@@ -154,7 +259,7 @@ class _FactoryPageState extends State<FactoryPage> {
             onPressed: () => gotoChangePage(d),
           ),
         ),
-        SizedBox(width: AppTheme.gapSm),
+        const SizedBox(width: AppTheme.gapSm),
         Expanded(
           child: TesGradientActionButton(
             label: 'น้ำหนัก',
@@ -199,7 +304,7 @@ class _FactoryPageState extends State<FactoryPage> {
       );
       Navigator.of(context).push(materialPageRoute).then((value) {
         if (!mounted) return;
-        Future.delayed(const Duration(milliseconds: 100), getData);
+        getData(force: true);
       });
     }).catchError((err) {
       if (!mounted) return;
@@ -208,17 +313,19 @@ class _FactoryPageState extends State<FactoryPage> {
     });
   }
 
-  void getData() {
-    setState(() {
-      data = <HospitalsModel>[];
-    });
-    FactoryServices().getTransection(context).then((value) {
-      if (!mounted) return;
-      setState(() {
-        data = value;
-      });
-    }).catchError((onError) {
-      debugPrint('$onError');
-    });
+  Future<void> getData({bool force = false}) async {
+    await FactoryServices().loadTransactions(
+      context,
+      forceRefresh: force,
+      onUpdate: (snap) {
+        if (!mounted) return;
+        setState(() {
+          data = snap.items;
+          _isRefreshing = snap.isRefreshing;
+          _listUpdatedAt = snap.updatedAt;
+          _networkFailed = snap.networkFailed;
+        });
+      },
+    );
   }
 }

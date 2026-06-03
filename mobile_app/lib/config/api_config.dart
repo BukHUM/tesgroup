@@ -9,16 +9,26 @@ import 'package:flutter/foundation.dart';
 ///   must use `http://` (e.g. local XAMPP). Ignored in debug/profile for
 ///   convenience; in **release**, `http://` is rejected unless this is `true`.
 ///
-/// **Android emulator:** e.g.
-/// `flutter run --dart-define=API_BASE_URL=http://10.0.2.2/tesgroup/public/`
+/// **Default (no define):** [defaultStagingRoot] — WTMS staging deploy.
 ///
-/// **Release / store:** use `https://` and valid TLS; do not ship with
-/// `ALLOW_INSECURE_HTTP=true`.
+/// **Local XAMPP:** `--dart-define=API_BASE_URL=http://tesgroup.local/`
+///
+/// **Android emulator → PC host:** e.g.
+/// `--dart-define=API_BASE_URL=http://10.0.2.2/tesgroup/public/`
+///
+/// **Production (later):** override `API_BASE_URL` at build time; use `https://`
+/// and valid TLS; do not ship with `ALLOW_INSECURE_HTTP=true`.
 ///
 /// **S1.3 (optional):** certificate pinning is not enabled in code — add a vetted
 /// solution + pin rotation when the API host and ops process are ready.
 class ApiConfig {
   ApiConfig._();
+
+  /// WTMS staging — matches `APP_URL` on server (`docs/DEPLOY_AVATAR_UPLOAD.md`).
+  static const String defaultStagingRoot = 'https://staging.wtms.thaien.co.th/';
+
+  /// Local dev (XAMPP vhost) — opt-in via `--dart-define=API_BASE_URL=...`.
+  static const String localDevRoot = 'http://tesgroup.local/';
 
   static const String _fromEnv = String.fromEnvironment(
     'API_BASE_URL',
@@ -30,12 +40,7 @@ class ApiConfig {
     defaultValue: false,
   );
 
-  static String _fallbackRoot() {
-    if (kReleaseMode) {
-      return 'https://tesgroup.local/';
-    }
-    return 'http://tesgroup.local/';
-  }
+  static String _fallbackRoot() => defaultStagingRoot;
 
   /// Call from [main] so misconfigured release builds fail fast.
   static void validateForCurrentBuild() {

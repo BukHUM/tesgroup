@@ -17,23 +17,34 @@ enum GpsRequirementStatus {
 /// Ensures device location is usable before staff continue (GPS / location on + app permission).
 ///
 /// Serializes concurrent checks so [showDialog] is never stacked from resume + login.
+/// Location is **mandatory** — callers block until granted or [context] unmounts.
 class GpsRequirement {
   GpsRequirement._();
 
   static Future<bool> _chain = Future.value(true);
 
+  static const String _mandatoryLine1 =
+      'ระบบจัดการขนส่งมูลฝอยติดเชื้อ บังคับใช้งาน GPS เพื่อบันทึกข้อมูลการขนส่ง';
+
+  static const String _mandatoryLine2 =
+      'หากไม่เปิดใช้งาน GPS จะไม่สามารถใช้งานแอปต่อได้';
+
+  static const String _mandatoryNotice =
+      '$_mandatoryLine1\n$_mandatoryLine2';
+
+  static const String _permissionStepHint =
+      'ในขั้นถัดไป โปรดเลือก "While using the app" หรือ "อนุญาตขณะใช้แอป"\n'
+      'ไม่เลือก "Don\'t allow" / "ไม่อนุญาต"';
+
   /// Returns [GpsRequirementStatus.ok] when location services are on and permission allows fixes.
+  /// Does not call [Geolocator.requestPermission] — use [_requestPermissionAfterNotice].
   static Future<GpsRequirementStatus> evaluate() async {
     if (kIsWeb) return GpsRequirementStatus.ok;
 
     final serviceOn = await Geolocator.isLocationServiceEnabled();
     if (!serviceOn) return GpsRequirementStatus.locationServiceOff;
 
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-
+    final permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.deniedForever) {
       return GpsRequirementStatus.permissionDeniedForever;
     }
@@ -55,16 +66,36 @@ class GpsRequirement {
   }
 
   static Future<bool> _ensureBody(BuildContext context) async {
+    var prePermissionNoticeShown = false;
+
     while (context.mounted) {
       final status = await evaluate();
       if (status == GpsRequirementStatus.ok) return true;
       if (!context.mounted) return false;
+
+      // Pre-permission notice: only when OS permission not granted yet (not when
+      // location service is off — that uses the settings dialog below).
+      if (status == GpsRequirementStatus.permissionDenied &&
+          !prePermissionNoticeShown) {
+        prePermissionNoticeShown = true;
+        final proceed = await _showPrePermissionNotice(context);
+        if (!context.mounted) return false;
+        if (proceed) {
+          await Geolocator.requestPermission();
+        }
+        continue;
+      }
 
       final action = await showDialog<_GpsDialogAction?>(
         context: context,
         barrierDismissible: false,
         builder: (ctx) {
           return AlertDialog(
+            icon: Icon(
+              Icons.location_on_rounded,
+              size: 40,
+              color: AppTheme.primary600,
+            ),
             title: Text(
               'ต้องเปิด GPS / ตำแหน่ง',
               style: GoogleFonts.prompt(fontWeight: FontWeight.w700, fontSize: 18),
@@ -72,18 +103,29 @@ class GpsRequirement {
             content: SingleChildScrollView(
               child: Text(
                 _messageFor(status),
-                style: GoogleFonts.prompt(fontSize: 15, height: 1.4, color: AppTheme.gray700),
+                style: GoogleFonts.prompt(
+                  fontSize: 15,
+                  height: 1.45,
+                  color: AppTheme.gray700,
+                ),
               ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(_GpsDialogAction.retry),
-                child: Text('ลองอีกครั้ง', style: GoogleFonts.prompt(fontWeight: FontWeight.w600)),
+                child: Text(
+                  'ลองอีกครั้ง',
+                  style: GoogleFonts.prompt(fontWeight: FontWeight.w600),
+                ),
               ),
               FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(_GpsDialogAction.openSettings),
+                onPressed: () =>
+                    Navigator.of(ctx).pop(_GpsDialogAction.openSettings),
                 style: FilledButton.styleFrom(backgroundColor: AppTheme.primary600),
-                child: Text('เปิดการตั้งค่า', style: GoogleFonts.prompt(fontWeight: FontWeight.w600)),
+                child: Text(
+                  'เปิดการตั้งค่า',
+                  style: GoogleFonts.prompt(fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           );
@@ -102,18 +144,138 @@ class GpsRequirement {
     return false;
   }
 
+  /// Shown once per [ensureEnabled] pass when app location permission is still
+  /// denied — immediately before the OS permission sheet. Not shown when GPS is
+  /// already allowed or when only the device location service is disabled.
+  static Future<bool> _showPrePermissionNotice(BuildContext context) async {
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        final bodyStyle = GoogleFonts.prompt(
+          fontSize: 15,
+          height: 1.45,
+          color: AppTheme.gray700,
+        );
+        return AlertDialog(
+          icon: Icon(
+            Icons.location_on_rounded,
+            size: 40,
+            color: AppTheme.primary600,
+          ),
+          title: Text(
+            'ต้องอนุญาตตำแหน่ง',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.prompt(fontWeight: FontWeight.w700, fontSize: 18),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _mandatoryLine1,
+                  textAlign: TextAlign.center,
+                  style: bodyStyle,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _mandatoryLine2,
+                  textAlign: TextAlign.center,
+                  style: bodyStyle,
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary50,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    border: Border.all(
+                      color: AppTheme.primary600.withValues(alpha: 0.45),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            size: 20,
+                            color: AppTheme.primary700,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'ขั้นตอนถัดไป (สำคัญ)',
+                              style: GoogleFonts.prompt(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.primary800,
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _permissionStepHint,
+                        style: GoogleFonts.prompt(
+                          fontSize: 14,
+                          height: 1.45,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.gray800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actionsAlignment: MainAxisAlignment.center,
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.primary600,
+                minimumSize: const Size(200, 44),
+              ),
+              child: Text(
+                'ทำงานต่อ',
+                style: GoogleFonts.prompt(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    return result == true;
+  }
+
   static String _messageFor(GpsRequirementStatus status) {
+    const cannotContinue = 'ไม่สามารถใช้งานแอปต่อได้จนกว่าจะเปิดตำแหน่ง\n\n';
     switch (status) {
       case GpsRequirementStatus.locationServiceOff:
-        return 'ระบบต้องใช้ตำแหน่งเพื่อทำงาน\n'
-            'โปรดเปิด GPS / บริการตำแหน่งในเครื่อง แล้วกด "ลองอีกครั้ง"\n'
-            'หรือกด "เปิดการตั้งค่า" เพื่อไปที่เมนูตำแหน่งของระบบ';
+        return cannotContinue +
+            _mandatoryNotice +
+            '\n\nโปรดเปิด GPS / บริการตำแหน่งในเครื่อง แล้วกด "ลองอีกครั้ง" '
+            'หรือกด "เปิดการตั้งค่า"';
       case GpsRequirementStatus.permissionDenied:
-        return 'แอปยังไม่ได้รับอนุญาตให้เข้าถึงตำแหน่ง\n'
-            'โปรดอนุญาตเมื่อระบบถาม หรือเปิดจากการตั้งค่าแอป';
+        return cannotContinue +
+            'คุณไม่อนุญาตให้แอปเข้าถึงตำแหน่ง\n\n'
+            'กด "ลองอีกครั้ง" เพื่อแสดงคำขออนุญาตอีกครั้ง '
+            'หรือเปิดสิทธิ์จากการตั้งค่าแอป';
       case GpsRequirementStatus.permissionDeniedForever:
-        return 'การอนุญาตตำแหน่งถูกปิดถาวรสำหรับแอปนี้\n'
-            'โปรดเปิดสิทธิ์ตำแหน่งในการตั้งค่าแอป (Settings)';
+        return cannotContinue +
+            _mandatoryNotice +
+            '\n\nการอนุญาตตำแหน่งถูกปิดถาวรสำหรับแอปนี้ '
+            'โปรดเปิดสิทธิ์ตำแหน่งใน Settings → TES - WTMS';
       case GpsRequirementStatus.ok:
         return '';
     }

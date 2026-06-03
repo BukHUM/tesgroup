@@ -67,6 +67,7 @@ class Services {
         url == 'api/auth/getUserLogin' ||
         url == 'api/getdatetime' ||
         url == 'api/gethomecollectionstats' ||
+        url == 'api/mobile/sync/master-data' ||
         url.startsWith('api/mobile/documents/') ||
         url == 'api/mobile/logs';
   }
@@ -140,6 +141,7 @@ class Services {
       // ProgressDialog can throw if [context] is no longer valid; skip loading UI.
     }
 
+    try {
         await getToken().then((token) async{
         //appDebugLog(token);
         final headers = <String, String>{};
@@ -162,7 +164,7 @@ class Services {
             msg = {"statusCode":"AppVersion", "body": 'error!!! Status: App Version error!!!'};
             }
         } else {
-        msg = {"statusCode":res.statusCode, "body": 'error!!! Status: ${res.statusCode}'};
+        msg = {"statusCode": res.statusCode, "body": res.body.toString()};
         }
         } on TimeoutException {
           msg = <String, dynamic>{
@@ -176,7 +178,11 @@ class Services {
           };
         }
         }); // getToken()
-    if(showLoading==true){pr.hide();}
+    } finally {
+      if (showLoading == true) {
+        pr.hide();
+      }
+    }
     _logApiResult('GET', msg);
     return msg;
   }
@@ -220,8 +226,7 @@ class Services {
             }
         //appDebugLog(msg);
         } else {
-        msg = {"statusCode":res.statusCode, "body": 'error!!! Status: ${res.statusCode} body: ${res.body}'};
-        //appDebugLog(msg);
+        msg = {"statusCode": res.statusCode, "body": res.body.toString()};
         }
         } on TimeoutException {
           msg = <String, dynamic>{

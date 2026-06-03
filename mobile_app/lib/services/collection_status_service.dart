@@ -3,6 +3,7 @@ import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/services/line_departure_api.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
+import 'package:flutterapp/utils/hospital_proximity.dart';
 
 /// เช็คอิน / เช็คเอาท์ ตาม docs/MOBILE_COLLECTION_STATUS.md
 class CollectionStatusService {
@@ -13,10 +14,20 @@ class CollectionStatusService {
     required BuildContext context,
     required String transactionId,
     required String hospitalName,
+    required String hospitalLat,
+    required String hospitalLng,
   }) async {
     final gpsOk = await GpsRequirement.ensureEnabled(context);
     if (!gpsOk) {
       return StatusActionResult.failed('ต้องเปิด GPS ก่อนเช็คอิน');
+    }
+
+    final proximity = await HospitalProximity.checkWithinKm(
+      hosLat: hospitalLat,
+      hosLng: hospitalLng,
+    );
+    if (!proximity.within) {
+      return StatusActionResult.failed(proximity.userMessage);
     }
 
     double? lat;
@@ -25,7 +36,9 @@ class CollectionStatusService {
       final pos = await GeoLocateServices().getUserLocation();
       lat = pos.latitude;
       lng = pos.longitude;
-    } catch (_) {}
+    } catch (_) {
+      return StatusActionResult.failed('ไม่สามารถอ่านตำแหน่ง GPS ได้');
+    }
 
     final body = await LineDepartureApi.checkIn(
       transactionId: transactionId,

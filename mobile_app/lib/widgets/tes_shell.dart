@@ -11,6 +11,7 @@ class TesHomeTopStrip extends StatelessWidget {
     this.meta,
     this.leading,
     this.trailing,
+    this.compact = false,
   });
 
   final String headline;
@@ -20,13 +21,21 @@ class TesHomeTopStrip extends StatelessWidget {
   final Widget? meta;
   final Widget? leading;
   final Widget? trailing;
+  final bool compact;
 
-  static const EdgeInsets _padding = EdgeInsets.fromLTRB(
-    AppTheme.screenPaddingH,
-    8,
-    AppTheme.screenPaddingH,
-    10,
-  );
+  EdgeInsets get _padding => compact
+      ? const EdgeInsets.fromLTRB(
+          AppTheme.screenPaddingH,
+          4,
+          AppTheme.screenPaddingH,
+          6,
+        )
+      : const EdgeInsets.fromLTRB(
+          AppTheme.screenPaddingH,
+          8,
+          AppTheme.screenPaddingH,
+          10,
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -66,23 +75,23 @@ class TesHomeTopStrip extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.prompt(
-                      fontSize: 18,
+                      fontSize: compact ? 14 : 18,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.gray800,
                       height: 1.2,
                     ),
                   ),
                   if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 3),
+                    SizedBox(height: compact ? 1 : 3),
                     Text(
                       subtitle!.trim(),
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTheme.prompt(
-                        fontSize: 13,
+                        fontSize: compact ? 11 : 13,
                         fontWeight: FontWeight.w500,
                         color: AppTheme.gray600,
-                        height: 1.25,
+                        height: 1.2,
                       ),
                     ),
                   ],
@@ -200,6 +209,8 @@ class TesGradientActionButton extends StatelessWidget {
     required this.gradientColors,
     required this.onPressed,
     this.height = 56,
+    this.enabled = true,
+    this.labelFontSize = 15,
   });
 
   final String label;
@@ -207,11 +218,18 @@ class TesGradientActionButton extends StatelessWidget {
   final List<Color> gradientColors;
   final VoidCallback onPressed;
   final double height;
+  final bool enabled;
+  final double labelFontSize;
 
   @override
   Widget build(BuildContext context) {
+    final colors = enabled
+        ? gradientColors
+        : const [AppTheme.gray400, AppTheme.gray500];
+    final subtitleSize = labelFontSize >= 14 ? 12.0 : 10.0;
+
     return Material(
-      elevation: 1,
+      elevation: enabled ? 1 : 0,
       shadowColor: Colors.black26,
       borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: InkWell(
@@ -224,10 +242,10 @@ class TesGradientActionButton extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
-              colors: gradientColors,
+              colors: colors,
             ),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Center(
             child: subtitle == null
                 ? Text(
@@ -238,7 +256,7 @@ class TesGradientActionButton extends StatelessWidget {
                     style: GoogleFonts.prompt(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,
-                      fontSize: 15,
+                      fontSize: labelFontSize,
                       height: 1.15,
                     ),
                   )
@@ -248,20 +266,24 @@ class TesGradientActionButton extends StatelessWidget {
                       Text(
                         label,
                         textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.prompt(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,
-                          fontSize: 15,
+                          fontSize: labelFontSize,
                           height: 1.1,
                         ),
                       ),
                       Text(
                         subtitle!,
                         textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.prompt(
-                          color: Colors.white,
+                          color: Colors.white.withValues(alpha: 0.92),
                           fontWeight: FontWeight.w600,
-                          fontSize: 12,
+                          fontSize: subtitleSize,
                           height: 1.1,
                         ),
                       ),
@@ -376,6 +398,230 @@ class TesElevatedCard extends StatelessWidget {
       ),
       padding: padding,
       child: child,
+    );
+  }
+}
+
+/// White stat tile — matches web `.tes-card.stats-card` (label, value, icon badge).
+class TesDashboardStatCard extends StatelessWidget {
+  const TesDashboardStatCard({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.accent,
+    this.hint,
+    this.loading = false,
+  });
+
+  final String label;
+  final int? value;
+  final IconData icon;
+  final Color accent;
+  final String? hint;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    final iconBg = accent.withValues(alpha: 0.12);
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: AppTheme.gray200),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: AppTheme.prompt(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.gray600,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      height: 32,
+                      child: loading
+                          ? Align(
+                              alignment: Alignment.centerLeft,
+                              child: SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: accent,
+                                ),
+                              ),
+                            )
+                          : Text(
+                              '${value ?? 0}',
+                              style: AppTheme.prompt(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.gray800,
+                              ),
+                            ),
+                    ),
+                    Text(
+                      'รายการ',
+                      style: AppTheme.prompt(
+                        fontSize: 11,
+                        color: AppTheme.gray500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, size: 22, color: accent),
+              ),
+            ],
+          ),
+          if (hint != null && hint!.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 14,
+                  color: accent,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    hint!,
+                    style: AppTheme.prompt(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: accent,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Home menu CTA — full-width gradient (clear tap target on dashboard).
+class TesHomeMenuTile extends StatelessWidget {
+  const TesHomeMenuTile({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.gradientColors,
+    required this.onPressed,
+    this.margin,
+    this.compact = false,
+  });
+
+  final String label;
+  final IconData icon;
+  final List<Color> gradientColors;
+  final VoidCallback onPressed;
+  final EdgeInsetsGeometry? margin;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final iconBox = compact ? 38.0 : 42.0;
+    final vPad = compact ? 5.0 : AppTheme.gapSm;
+    final labelSize = compact ? 15.0 : 16.0;
+    final iconGlyph = compact ? 19.0 : 21.0;
+
+    return Padding(
+      padding: margin ??
+          EdgeInsets.symmetric(
+            horizontal: AppTheme.screenPaddingH,
+            vertical: vPad,
+          ),
+      child: Material(
+        elevation: 1,
+        shadowColor: Colors.black.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          splashColor: Colors.white.withValues(alpha: 0.22),
+          highlightColor: Colors.white.withValues(alpha: 0.12),
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: gradientColors,
+              ),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: compact ? 11 : 14,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: iconBox,
+                    height: iconBox,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.35),
+                        width: 1,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(icon, size: iconGlyph, color: Colors.white),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.prompt(
+                        fontSize: labelSize,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        height: 1.22,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: Colors.white.withValues(alpha: 0.92),
+                    size: compact ? 22 : 24,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

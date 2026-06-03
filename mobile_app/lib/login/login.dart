@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/home/home1.dart';
 import 'package:flutterapp/manual/manual.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/services/mobile_master_sync_service.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
@@ -58,51 +60,64 @@ class _LoginState extends State<Login> {
         if (res['statusCode'].toString() == '200') {
           final body = json.decode(res['body'].toString());
           if (body['fnsuccess'].toString() == 'true') {
-            Services()
-                .setGlobalVariable(Services().keyAllPOS, json.encode(body['allpos']))
-                .then((_) {
-              Services()
-                  .setGlobalVariable(Services().keyQRCODE, json.encode(body['qr']))
-                  .then((_) {
-                final userList = body['user'];
-                if (userList is! List || userList.isEmpty) return;
-                final userinfo = userList[0];
-                Services()
-                    .setGlobalVariable(
-                      Services().keyLogIdentity,
-                      (userinfo['uname'] ?? '').toString(),
-                    )
-                    .then((_) {
-                  Services()
-                      .setGlobalVariable(Services().keyUserProfile, res.toString())
-                      .then((_) {
-                    sendEnterDataManual().then((_) async {
-                      await Future<void>.delayed(const Duration(milliseconds: 250));
-                      if (!mounted) return;
-                      if (!await GpsRequirement.ensureEnabled(context)) return;
-                      if (!mounted) return;
-                      final route = MaterialPageRoute(
-                        builder: (BuildContext context) =>
-                            MyHome(userinfo: userinfo),
-                      );
-                      Navigator.of(context).pushAndRemoveUntil(
-                        route,
-                        (Route<dynamic> route) => false,
-                      );
-                    });
-                  });
-                });
-              });
-            });
+            _finishTokenRestore(body, res).then((_) {});
           }
         }
       }).catchError((_) {});
     }).catchError((_) {});
   }
 
+  String _loginFailureMessage(dynamic res) {
+    final code = res['statusCode'];
+    if (code == 408 || code == -1) {
+      return '* เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตหรือว่า Laravel เปิดที่ ${ApiConfig.normalizedRoot()}';
+    }
+    if (code.toString() == 'AppVersion') {
+      return '* เวอร์ชันแอปไม่ตรงกับเซิร์ฟเวอร์ โปรดอัปเดตแอป';
+    }
+
+    final raw = res['body']?.toString() ?? '';
+    if (raw.isEmpty) {
+      return '* ไอดีพนักงานหรือรหัสผ่านไม่ถูกต้อง (HTTP $code)';
+    }
+
+    try {
+      final body = json.decode(raw);
+      if (body is Map) {
+        final serverMsg = body['message']?.toString().trim() ?? '';
+        if (serverMsg.contains('ไม่ได้รับอนุญาต')) {
+          return '* $serverMsg';
+        }
+        if (serverMsg.contains('inactive')) {
+          return '* บัญชีถูกปิดใช้งาน โปรดติดต่อผู้ดูแลระบบ';
+        }
+        if (serverMsg.contains('User not found') ||
+            serverMsg.contains('Invalid password')) {
+          return '* ไอดีพนักงานหรือรหัสผ่านไม่ถูกต้อง';
+        }
+        if (serverMsg.isNotEmpty) {
+          return '* $serverMsg';
+        }
+        if (body['fnsuccess']?.toString() == 'false') {
+          return '* ไอดีพนักงานหรือรหัสผ่านไม่ถูกต้อง';
+        }
+      }
+    } catch (_) {
+      if (raw.contains('ไม่ได้รับอนุญาต')) {
+        return '* บัญชีนี้ไม่ได้รับอนุญาตให้เข้าสู่ระบบผ่านแอปมือถือ';
+      }
+    }
+
+    return '* ไอดีพนักงานหรือรหัสผ่านไม่ถูกต้อง';
+  }
+
   Future<void> _submitLogin() async {
     setState(() => _loginAlert = '');
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_passwordController.text.isEmpty) {
+      setState(() => _loginAlert = '* กรุณากรอกรหัสผ่าน');
+      return;
+    }
     if (!await GpsRequirement.ensureEnabled(context)) return;
     if (!mounted) return;
 
@@ -122,21 +137,23 @@ class _LoginState extends State<Login> {
       final res = await sv.postData(params, context, null);
       if (!mounted) return;
 
-      if (res['statusCode'] == 200) {
+      final status = res['statusCode'];
+      final okHttp = status == 200 || status == '200';
+      if (okHttp) {
         _passwordController.clear();
         final ok = await saveToken(res);
         if (!mounted) return;
         if (!ok) {
           sv1.loadingService(context).hide();
         }
-      } else if (res['statusCode'].toString() == 'AppVersion') {
+      } else if (status.toString() == 'AppVersion') {
         setState(() {
-          _loginAlert = '* เวอร์ชันแอปไม่ตรงกับเซิร์ฟเวอร์ โปรดอัปเดตแอป';
+          _loginAlert = _loginFailureMessage(res);
         });
         sv1.loadingService(context).hide();
       } else {
         setState(() {
-          _loginAlert = '* ไอดีพนักงานหรือรหัสผ่านไม่ถูกต้อง';
+          _loginAlert = _loginFailureMessage(res);
         });
         _passwordController.clear();
         sv1.loadingService(context).hide();
@@ -208,8 +225,9 @@ class _LoginState extends State<Login> {
 
     final sv = Services();
     sv.showLoading = false;
-    await sv.setGlobalVariable(sv.keyAllPOS, json.encode(body['allpos']));
-    await sv.setGlobalVariable(sv.keyQRCODE, json.encode(body['qr']));
+    await MobileMasterSyncService.instance.applyAuthPayload(
+      Map<String, dynamic>.from(body as Map),
+    );
     final tokenMap = <String, dynamic>{
       'tes_token': body['tes_token'],
       'secret': body['secret'],
@@ -243,7 +261,44 @@ class _LoginState extends State<Login> {
       route,
       (Route<dynamic> route) => false,
     );
+    unawaited(
+      MobileMasterSyncService.instance.syncFromServerIfStale(context),
+    );
     return true;
+  }
+
+  Future<void> _finishTokenRestore(dynamic body, dynamic res) async {
+    final userList = body['user'];
+    if (userList is! List || userList.isEmpty) return;
+
+    await MobileMasterSyncService.instance.applyAuthPayload(
+      Map<String, dynamic>.from(body as Map),
+    );
+    final userinfo = userList[0] as Map<String, dynamic>;
+    await Services().setGlobalVariable(
+      Services().keyLogIdentity,
+      (userinfo['uname'] ?? '').toString(),
+    );
+    await Services().setGlobalVariable(
+      Services().keyUserProfile,
+      res.toString(),
+    );
+    await sendEnterDataManual();
+    if (!mounted) return;
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!mounted) return;
+    if (!await GpsRequirement.ensureEnabled(context)) return;
+    if (!mounted) return;
+    final route = MaterialPageRoute(
+      builder: (BuildContext context) => MyHome(userinfo: userinfo),
+    );
+    Navigator.of(context).pushAndRemoveUntil(
+      route,
+      (Route<dynamic> route) => false,
+    );
+    unawaited(
+      MobileMasterSyncService.instance.syncFromServerIfStale(context),
+    );
   }
 
   InputDecoration _fieldDecoration({
