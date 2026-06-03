@@ -15,6 +15,7 @@ use App\Models\WasteType;
 use App\Models\TankQrcode;
 use App\Http\Controllers\NotificationController;
 use App\Services\LineCollectionNotificationService;
+use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileHomeCollectionStatsService;
 use App\Services\Mobile\MobileHospitalCollectionListBuilder;
 use App\Services\Mobile\MobileListPagination;
@@ -38,7 +39,8 @@ class MobileTransactionController extends Controller
             $pagination = MobileListPagination::fromRequest($request);
             $userLat = $request->filled('lat') ? (float) $request->input('lat') : null;
             $userLng = $request->filled('lng') ? (float) $request->input('lng') : null;
-            $user = $request->user();
+            $authUser = $request->user();
+            $user = MobileAuthUserResolver::toUser($authUser);
             if ($user === null) {
                 return response()->json([
                     'fnsuccess' => 'false',
@@ -57,7 +59,7 @@ class MobileTransactionController extends Controller
             $total = count($built);
             $data = array_slice($built, $pagination->offset(), $pagination->perPage);
             $hoscode = $listQuery->fetchHospitalCodes();
-            $superUser = $user !== null && $user->bypassesMobileEmployeeScope();
+            $superUser = $user->bypassesMobileEmployeeScope();
 
             return response()->json([
                 'fnsuccess' => $success,
@@ -65,8 +67,8 @@ class MobileTransactionController extends Controller
                 'hoscode' => $hoscode,
                 'message' => $msg,
                 'server_today' => now()->format('Y-m-d'),
-                'user_id' => $user !== null ? (int) $user->id : 0,
-                'employee_scoped' => $user !== null && ! $superUser,
+                'user_id' => (int) $user->id,
+                'employee_scoped' => ! $superUser,
                 'mobile_super_user' => $superUser,
                 'pagination' => $pagination->meta($total),
                 'appver' => $this->getAppVersion(),
