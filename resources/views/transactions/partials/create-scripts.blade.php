@@ -1246,7 +1246,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const { routeId } = getSelectedRouteContext();
         if (!routeId) return false;
         const ids = item.work_route_ids || [];
-        if (!Array.isArray(ids) || ids.length === 0) return true;
+        if (!Array.isArray(ids) || ids.length === 0) return false;
         return ids.some(id => parseInt(id, 10) === routeId);
     }
 
@@ -1254,7 +1254,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const { routeId } = getSelectedRouteContext();
         if (!routeId) return false;
         const ids = item.work_route_ids || [];
-        if (!Array.isArray(ids) || ids.length === 0) return true;
+        if (!Array.isArray(ids) || ids.length === 0) return false;
         return ids.some(id => parseInt(id, 10) === routeId);
     }
 

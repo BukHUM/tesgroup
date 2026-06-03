@@ -1,5 +1,5 @@
 <p id="personnel_route_hint" class="{{ $fh }} mb-4 hidden rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950">
-    <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกสายงานก่อน — แสดงเฉพาะคนขับ พนักงาน และรถในสาย (ที่ไม่ระบุสาย = ใช้ได้ทุกสาย)
+    <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกสายงานก่อน — แสดงเฉพาะคนขับ พนักงานเก็บขน และรถที่ผูกสายงานแล้วเท่านั้น
 </p>
 
 <div class="grid grid-cols-1 gap-6 md:grid-cols-2">

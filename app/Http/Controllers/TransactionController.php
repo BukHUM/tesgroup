@@ -614,6 +614,18 @@ class TransactionController extends Controller
         if ($request->filled('car_id') && (int) $request->car_id > 0) {
             $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
         }
+        $this->assertPersonnelMatchesRoute((int) $request->route_parent_zone_id, (int) $request->driver_id, 'driver_id');
+        $this->assertDistinctWorkerSlots($request);
+        foreach ([1, 2, 3, 4, 5] as $workerSlot) {
+            $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
+            if ($workerId > 0) {
+                $this->assertPersonnelMatchesRoute(
+                    (int) $request->route_parent_zone_id,
+                    $workerId,
+                    'worker_id'.$workerSlot
+                );
+            }
+        }
 
         $scope = (string) $request->input('edit_scope', 'single');
         $payload = $this->transactionUpdatePayloadFromRequest($request);
@@ -1291,7 +1303,9 @@ class TransactionController extends Controller
         }
         $routeIds = $user->workRouteIds();
         if ($routeIds === []) {
-            return;
+            throw ValidationException::withMessages([
+                $field => 'บุคลากรที่เลือกยังไม่ได้ผูกสายงาน',
+            ]);
         }
         if (! in_array($routeParentZoneId, $routeIds, true)) {
             throw ValidationException::withMessages([
@@ -1308,7 +1322,9 @@ class TransactionController extends Controller
         }
         $routeIds = $car->workRouteIds();
         if ($routeIds === []) {
-            return;
+            throw ValidationException::withMessages([
+                'car_id' => 'รถคันที่เลือกยังไม่ได้ผูกสายงาน',
+            ]);
         }
         if (! in_array($routeParentZoneId, $routeIds, true)) {
             throw ValidationException::withMessages([
