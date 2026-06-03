@@ -12,6 +12,7 @@ import 'package:flutterapp/utils/mobile_super_user.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/thai_date_format.dart';
+import 'package:flutterapp/cache/hospital_list_cache.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/widgets/home_collection_stats_panel.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
@@ -110,8 +111,17 @@ class _HospitalsState extends State<Hospitals> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    unawaited(_purgeStaleHospitalCache());
     Future.delayed(const Duration(milliseconds: 10), getData);
     DriverLocationTrackService.instance.resumeIfStored();
+  }
+
+  Future<void> _purgeStaleHospitalCache() async {
+    final key = _cacheUserKey;
+    await HospitalListCache.dropLegacySharedCaches(userKey: key);
+    if (key.isNotEmpty) {
+      await HospitalListCache.instance.clear(userKey: key);
+    }
   }
 
   void _onScroll() {
@@ -135,6 +145,7 @@ class _HospitalsState extends State<Hospitals> {
       existingItems: data,
       userCacheKey: _cacheUserKey,
       expectedUserId: _loggedInUserId,
+      userinfo: widget.userinfo,
       onUpdate: (snap) {
         if (!mounted) return;
         setState(() {
@@ -231,7 +242,7 @@ class _HospitalsState extends State<Hospitals> {
           Center(
             child: Text(
               _networkFailed
-                  ? 'ไม่สามารถโหลดรายการได้ — ดึงลงเพื่อลองใหม่'
+                  ? 'ไม่สามารถโหลดรายการได้ — ลองออกเข้าระบบใหม่ หรืออัปเดต API ฝั่งเซิร์ฟเวอร์'
                   : filteredEmpty
                       ? 'ไม่มีรายการตามตัวกรองนี้'
                       : 'ไม่มีรายการ',
@@ -786,11 +797,15 @@ class _HospitalsState extends State<Hospitals> {
   }
 
   Future<void> getData({bool force = false}) async {
+    if (force) {
+      await _purgeStaleHospitalCache();
+    }
     await _hosServ.loadTransactions(
       context,
       forceRefresh: force,
       userCacheKey: _cacheUserKey,
       expectedUserId: _loggedInUserId,
+      userinfo: widget.userinfo,
       onUpdate: (snap) {
         if (!mounted) return;
         setState(() {

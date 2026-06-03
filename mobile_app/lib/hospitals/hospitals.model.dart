@@ -35,6 +35,7 @@ class HospitalsModel {
     String listGroup;
     String scheduleTimeLabel;
     String checkedInAt;
+    String driverId;
 
     HospitalsModel({
       this.id = '',
@@ -68,7 +69,15 @@ class HospitalsModel {
       this.listGroup = 'today',
       this.scheduleTimeLabel = '',
       this.checkedInAt = '',
+      this.driverId = '',
     });
+
+    bool isAssignedToUser(int userId) {
+      if (userId <= 0) {
+        return false;
+      }
+      return (int.tryParse(driverId) ?? 0) == userId;
+    }
 
     // dt_group(){
     //   return 'hos';
@@ -127,6 +136,7 @@ class HospitalsModel {
       listGroup: json['list_group']?.toString() ?? '',
       scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
       checkedInAt: json['checked_in_at']?.toString() ?? '',
+      driverId: json['driver_id']?.toString() ?? '',
     );
   }
 
@@ -174,6 +184,7 @@ class HospitalsModel {
       data['list_group']=listGroup;
       data['schedule_time_label']=scheduleTimeLabel;
       data['checked_in_at']=checkedInAt;
+      data['driver_id']=driverId;
     return data;
   }
 
@@ -215,6 +226,7 @@ class HospitalsModel {
       listGroup: json['list_group']?.toString() ?? '',
       scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
       checkedInAt: json['checked_in_at']?.toString() ?? '',
+      driverId: json['driver_id']?.toString() ?? '',
     );
   }
 

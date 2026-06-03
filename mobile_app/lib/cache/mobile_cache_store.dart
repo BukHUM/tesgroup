@@ -13,7 +13,8 @@ class MobileCacheStore {
   static const Duration factoryListTtl = Duration(minutes: 3);
   static const Duration masterDataTtl = Duration(hours: 24);
 
-  static const String keyHospitalList = 'hos_list_v4';
+  static const String keyHospitalList = 'hos_list_v5';
+  static const String legacyHospitalListV4 = 'hos_list_v4';
   static const String legacyHospitalListV1 = 'hos_list_v1';
   static const String legacyHospitalListV2 = 'hos_list_v2';
   static const String legacyHospitalListV3 = 'hos_list_v3';

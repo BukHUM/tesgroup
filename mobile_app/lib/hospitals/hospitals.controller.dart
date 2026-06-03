@@ -11,11 +11,12 @@ import 'package:flutterapp/utils/map_launch_util.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/hospitals/hospital_employee_list_filter.dart';
 import 'package:flutterapp/hospitals/hospital_list_filter.dart';
 import 'package:flutterapp/hospitals/hospital_list_order.dart';
 import 'package:flutterapp/services/mobile_qr_sync_service.dart';
 
-/// Snapshot while loading hospital collection list (cache + network).
+/// Snapshot from [HospitalService.loadTransactions] (network-first; cache offline only).
 class HospitalListSnapshot {
   HospitalListSnapshot({
     required this.items,
@@ -85,6 +86,71 @@ class HospitalService {
     return false;
   }
 
+  /// Reject unauthenticated legacy payloads (e.g. doc_date years behind server_today).
+  bool _looksLikeLegacyUnscopedDump(Map<String, dynamic> body) {
+    final today = body['server_today']?.toString() ?? deviceTodayYmd();
+    if (today.length < 4) {
+      return false;
+    }
+    final serverYear = int.tryParse(today.substring(0, 4)) ?? 0;
+    final data = body['data'];
+    if (data is! List) {
+      return false;
+    }
+    for (final row in data) {
+      if (row is! Map) {
+        continue;
+      }
+      final doc = row['doc_date']?.toString() ?? '';
+      if (doc.length < 4) {
+        continue;
+      }
+      final docYear = int.tryParse(doc.substring(0, 4)) ?? 0;
+      if (serverYear > 0 && docYear > 0 && serverYear - docYear >= 1) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _responseTrusted(Map<String, dynamic> body, int expectedUserId) {
+    final ok =
+        body['fnsuccess'] == true || body['fnsuccess']?.toString() == 'true';
+    if (!ok) {
+      return false;
+    }
+    if (_looksLikeLegacyUnscopedDump(body)) {
+      appDebugLog(
+        'HospitalService: reject — API returned unscoped legacy rows (update server)',
+      );
+      return false;
+    }
+    final apiUserId = int.tryParse(body['user_id']?.toString() ?? '') ?? 0;
+    final scoped = body['employee_scoped'] == true ||
+        body['employee_scoped']?.toString() == 'true';
+    final superUser = body['mobile_super_user'] == true ||
+        body['mobile_super_user']?.toString() == 'true';
+    if (apiUserId > 0 || scoped || superUser) {
+      return true;
+    }
+    final data = body['data'];
+    if (data is List && data.isEmpty) {
+      return true;
+    }
+    if (data is List &&
+        data.isNotEmpty &&
+        data.first is Map &&
+        (data.first as Map).containsKey('driver_id')) {
+      return true;
+    }
+    if (expectedUserId > 0) {
+      appDebugLog(
+        'HospitalService: reject — missing user_id/employee_scoped on API',
+      );
+    }
+    return expectedUserId <= 0;
+  }
+
   List<int> _hospitalIdsFrom(List<HospitalsModel> items) {
     return items
         .map((e) => int.tryParse(e.hospitalid) ?? 0)
@@ -93,7 +159,7 @@ class HospitalService {
         .toList();
   }
 
-  /// Stale-while-revalidate: cache immediately, then network.
+  /// โหลดจาก API ก่อนเสมอ — ไม่แสดง cache ค้างบนจอ (ใช้ cache เฉพาะเมื่อออฟไลน์).
   Future<void> loadTransactions(
     BuildContext context, {
     required void Function(HospitalListSnapshot snap) onUpdate,
@@ -102,6 +168,7 @@ class HospitalService {
     List<HospitalsModel> existingItems = const [],
     String userCacheKey = '',
     int expectedUserId = 0,
+    dynamic userinfo,
   }) async {
     if (loadMore) {
       if (!hasMore || _loadingMore) return;
@@ -118,39 +185,15 @@ class HospitalService {
         ),
       );
     }
-    hosCode = [];
+
     final cacheKey = userCacheKey.trim();
-    HospitalListCachePayload? cached;
-    try {
-      if (!loadMore && !forceRefresh && cacheKey.isNotEmpty) {
-        cached = await HospitalListCache.instance.load(
-          userKey: cacheKey,
-          expectedUserId: expectedUserId,
-        );
-        if (cached != null &&
-            cached.serverToday.isNotEmpty &&
-            cached.serverToday != deviceTodayYmd()) {
-          await HospitalListCache.instance.clear(userKey: cacheKey);
-          cached = null;
-        }
-      }
-    } catch (e) {
-      appDebugLog('HospitalListCache.load: $e');
+
+    if (!loadMore && forceRefresh && cacheKey.isNotEmpty) {
+      await HospitalListCache.instance.clear(userKey: cacheKey);
     }
 
-    if (!loadMore && cached != null && cached.items.isNotEmpty) {
-      hosCode = cached.hosCode;
-      onUpdate(
-        HospitalListSnapshot(
-          items: cached.items,
-          hosCode: cached.hosCode,
-          updatedAt: cached.updatedAt,
-          fromCache: true,
-          isRefreshing: true,
-          serverToday: cached.serverToday,
-        ),
-      );
-    } else if (!loadMore && !forceRefresh) {
+    if (!loadMore) {
+      hosCode = [];
       onUpdate(
         HospitalListSnapshot(
           items: const [],
@@ -169,9 +212,7 @@ class HospitalService {
 
     List<HospitalsModel> listData = <HospitalsModel>[];
     var networkOk = false;
-    var serverToday = cached?.serverToday ?? '';
-    var apiUserId = 0;
-    var employeeScoped = false;
+    var serverToday = '';
 
     final page = loadMore ? _currentPage + 1 : 1;
     try {
@@ -180,14 +221,19 @@ class HospitalService {
         'page': page.toString(),
         'per_page': _perPage.toString(),
       }, context, null);
-      if (res['statusCode'] == 200) {
+      final status = res['statusCode'];
+      if (status == 200) {
         final body = jsonDecode(res['body']) as Map<String, dynamic>;
-        if (body['fnsuccess'] == 'true') {
+        if (_responseTrusted(body, expectedUserId)) {
           final pos = await locationFuture;
-          final pageItems = _parseAndOrder(
+          var pageItems = _parseAndOrder(
             body,
             pos?.latitude,
             pos?.longitude,
+          );
+          pageItems = filterHospitalListForLoggedInUser(
+            pageItems,
+            userinfo: userinfo,
           );
           listData = loadMore
               ? [...existingItems, ...pageItems]
@@ -198,8 +244,8 @@ class HospitalService {
               ? List<dynamic>.from(body['hoscode'] as List)
               : <dynamic>[];
           networkOk = true;
-          apiUserId = int.tryParse(body['user_id']?.toString() ?? '') ?? 0;
-          employeeScoped = body['employee_scoped'] == true ||
+          final apiUserId = int.tryParse(body['user_id']?.toString() ?? '') ?? 0;
+          final employeeScoped = body['employee_scoped'] == true ||
               body['employee_scoped']?.toString() == 'true';
           if (!loadMore) {
             serverToday = body['server_today']?.toString() ?? '';
@@ -209,7 +255,9 @@ class HospitalService {
                 hosCode: hosCode,
                 userKey: cacheKey,
                 serverToday: serverToday,
-                userId: apiUserId > 0 ? apiUserId : expectedUserId,
+                userId: apiUserId > 0
+                    ? apiUserId
+                    : (expectedUserId > 0 ? expectedUserId : 0),
                 employeeScoped: employeeScoped,
               );
             }
@@ -221,8 +269,10 @@ class HospitalService {
             ),
           );
         } else {
-          appDebugLog(res['body']);
+          appDebugLog('HospitalService: untrusted body ${res['body']}');
         }
+      } else if (status == 401) {
+        appDebugLog('HospitalService: 401 — re-login required');
       } else {
         appDebugLog(res['body']);
       }
@@ -248,21 +298,32 @@ class HospitalService {
       return;
     }
 
-    if (!loadMore && cached != null && cached.items.isNotEmpty) {
-      onUpdate(
-        HospitalListSnapshot(
-          items: cached.items,
-          hosCode: cached.hosCode,
-          updatedAt: cached.updatedAt,
-          fromCache: true,
-          isRefreshing: false,
-          networkFailed: true,
-          hasMore: false,
-          isLoadingMore: false,
-          serverToday: cached.serverToday,
-        ),
-      );
-      return;
+    if (!loadMore && cacheKey.isNotEmpty) {
+      try {
+        final cached = await HospitalListCache.instance.load(
+          userKey: cacheKey,
+          expectedUserId: expectedUserId,
+          requireEmployeeScoped: expectedUserId > 0,
+        );
+        if (cached != null &&
+            cached.items.isNotEmpty &&
+            cached.serverToday == deviceTodayYmd()) {
+          onUpdate(
+            HospitalListSnapshot(
+              items: cached.items,
+              hosCode: cached.hosCode,
+              updatedAt: cached.updatedAt,
+              fromCache: true,
+              isRefreshing: false,
+              networkFailed: true,
+              serverToday: cached.serverToday,
+            ),
+          );
+          return;
+        }
+      } catch (e) {
+        appDebugLog('HospitalListCache offline load: $e');
+      }
     }
 
     onUpdate(

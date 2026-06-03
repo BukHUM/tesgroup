@@ -1,0 +1,30 @@
+import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/utils/mobile_super_user.dart';
+
+/// Client-side safety net when API omits scope flags (legacy deploy).
+List<HospitalsModel> filterHospitalListForLoggedInUser(
+  List<HospitalsModel> items, {
+  required dynamic userinfo,
+}) {
+  if (MobileSuperUser.isActive(userinfo)) {
+    return items;
+  }
+  final userId = _userId(userinfo);
+  if (userId <= 0) {
+    return items;
+  }
+  return items.where((e) => e.isAssignedToUser(userId)).toList();
+}
+
+int _userId(dynamic userinfo) {
+  if (userinfo is! Map) {
+    return 0;
+  }
+  for (final key in ['id', 'user_id', 'uid']) {
+    final id = int.tryParse(userinfo[key]?.toString() ?? '');
+    if (id != null && id > 0) {
+      return id;
+    }
+  }
+  return 0;
+}

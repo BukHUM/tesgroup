@@ -29,6 +29,7 @@ class HospitalListCache {
   Future<HospitalListCachePayload?> load({
     required String userKey,
     int expectedUserId = 0,
+    bool requireEmployeeScoped = false,
   }) async {
     await dropLegacySharedCaches(userKey: userKey);
 
@@ -46,9 +47,15 @@ class HospitalListCache {
 
     final cachedUserId =
         int.tryParse(entry.data['user_id']?.toString() ?? '') ?? 0;
+    final cachedScoped = entry.data['employee_scoped'] == true ||
+        entry.data['employee_scoped']?.toString() == 'true';
     if (expectedUserId > 0 &&
         cachedUserId > 0 &&
         cachedUserId != expectedUserId) {
+      await clear(userKey: userKey);
+      return null;
+    }
+    if (requireEmployeeScoped && !cachedScoped) {
       await clear(userKey: userKey);
       return null;
     }
@@ -111,6 +118,7 @@ class HospitalListCache {
     await store.delete(MobileCacheStore.legacyHospitalListV1);
     await store.delete(MobileCacheStore.legacyHospitalListV2);
     await store.delete(MobileCacheStore.legacyHospitalListV3);
+    await store.delete(MobileCacheStore.legacyHospitalListV4);
     await store.delete(MobileCacheStore.keyHospitalList);
     final k = userKey.trim();
     if (k.isNotEmpty) {
