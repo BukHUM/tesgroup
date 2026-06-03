@@ -91,6 +91,8 @@ stateDiagram-v2
 
 สถานะรายการใน API: `pending` → `departing` → `in_progress` → `en_route_factory` → `completed`
 
+รายการ `completed` วันนี้ยังส่งใน `mobiletransection/hos` เพื่อให้กรอง「เสร็จสิ้น」บนแอปเห็นรายการ (งานเปิดอื่นยังไม่รวมที่จบแล้ว)
+
 ---
 
 ## สถานะบนเว็บ (แดชบอร์ด / รายการ)

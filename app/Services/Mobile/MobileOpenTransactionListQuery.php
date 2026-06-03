@@ -115,9 +115,80 @@ class MobileOpenTransactionListQuery
             LIMIT 500
         ";
 
-        $rows = DB::select($sql, [$today, $today, $today, $today]);
+        $openRows = DB::select($sql, [$today, $today, $today, $today]);
+        $completedTodayRows = $this->selectHospitalCompletedTodayRows($today, $tankIdsSelect, $dayPath);
+
+        $byId = [];
+        foreach (array_merge($openRows, $completedTodayRows) as $row) {
+            $byId[(int) ($row->id ?? 0)] = $row;
+        }
+        $rows = array_values($byId);
 
         return $user !== null ? $this->filterRowsForEmployee($rows, $user) : $rows;
+    }
+
+    /**
+     * รายการวันนี้ที่รับที่โรงกำจัดแล้ว — ให้กรอง「เสร็จสิ้น」บนแอปเห็นรายการ
+     *
+     * @return array<int, object>
+     */
+    private function selectHospitalCompletedTodayRows(
+        string $today,
+        string $tankIdsSelect,
+        string $dayPath,
+    ): array {
+        $sql = "
+            SELECT
+                a.id,
+                a.driver_id,
+                a.doc_date,
+                a.ref_no,
+                a.hospital_id,
+                b.hospital_name,
+                b.latitude AS hospt_lat,
+                b.longitude AS host_long,
+                JSON_EXTRACT(b.collection_schedule, '{$dayPath}') AS collection_day_json,
+                a.factory_id,
+                c.shot_name AS factory_name,
+                c.latitude AS fac_lat,
+                c.longitude AS fac_long,
+                a.waste_type_id,
+                d.waste_name,
+                {$tankIdsSelect},
+                a.note,
+                CONCAT('000000000000000', a.id) AS orderno,
+                'hos' AS dt_group,
+                COALESCE(td_agg.sum_wg, 0) AS sum_wg,
+                c.address AS fac_address,
+                a.time_in,
+                a.time_out,
+                a.departure_started_at,
+                a.checked_in_at,
+                a.hospital_checked_out_at,
+                a.completed_at,
+                a.car_id,
+                e.car_no,
+                a.tankcar,
+                a.qty,
+                b.zone_id,
+                COALESCE(td_agg.tankhos, 0) AS tankhos,
+                'completed' AS status
+            FROM tb_transaction a
+            INNER JOIN tb_hospital b ON a.hospital_id = b.id AND b.inactive = 0
+            LEFT JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
+            LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
+            LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
+            LEFT JOIN (".self::DTL_AGG_SUBQUERY.") td_agg ON td_agg.transaction_id = a.id
+            LEFT JOIN ".self::tankAggJoinSql()."
+            WHERE a.inactive = 0
+            AND a.hospital_id > 0
+            AND DATE(a.doc_date) = ?
+            AND a.completed_at IS NOT NULL
+            ORDER BY a.completed_at DESC
+            LIMIT 200
+        ";
+
+        return DB::select($sql, [$today]);
     }
 
     /**
@@ -135,11 +206,20 @@ class MobileOpenTransactionListQuery
             return $rows;
         }
 
+        $today = now()->format('Y-m-d');
+
         /** @var Builder $allowed */
         $allowed = DB::table('tb_transaction as a')
             ->select('a.id')
             ->where('a.inactive', 0)
-            ->whereNull('a.completed_at');
+            ->where('a.hospital_id', '>', 0)
+            ->where(function (Builder $q) use ($today): void {
+                $q->whereNull('a.completed_at')
+                    ->orWhere(function (Builder $q2) use ($today): void {
+                        $q2->whereDate('a.doc_date', $today)
+                            ->whereNotNull('a.completed_at');
+                    });
+            });
         MobileEmployeeTransactionScope::constrainForUser($allowed, $user, 'a');
 
         $idSet = [];
