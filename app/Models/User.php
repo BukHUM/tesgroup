@@ -218,6 +218,14 @@ class User extends Authenticatable
     }
 
     /**
+     * แอปมือถือ: ไม่กรองรายการ/สถิติตามสายงาน — ใช้ทดสอบด้วยบัญชี Admin / System Admin
+     */
+    public function bypassesMobileEmployeeScope(): bool
+    {
+        return $this->isAdmin();
+    }
+
+    /**
      * จำนวนผู้ใช้ที่มีบทบาท Admin/System Admin (active)
      */
     public static function countWebAdmins(): int

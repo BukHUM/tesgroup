@@ -91,8 +91,8 @@ class MobileOpenTransactionListQuery
             LEFT JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
             LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
             LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
-            LEFT JOIN (".self::DTL_AGG_SUBQUERY.') td_agg ON td_agg.transaction_id = a.id
-            LEFT JOIN '.self::tankAggJoinSql().'
+            LEFT JOIN (".self::DTL_AGG_SUBQUERY.") td_agg ON td_agg.transaction_id = a.id
+            LEFT JOIN ".self::tankAggJoinSql()."
             WHERE a.inactive = 0
             AND a.completed_at IS NULL
             AND a.hospital_id > 0
@@ -101,13 +101,13 @@ class MobileOpenTransactionListQuery
                 DATE(a.doc_date) = ?
                 OR (
                     DATE(a.doc_date) < ?
-                    AND {$scheduleEnabledSql} IN (\'true\', \'1\')
+                    AND {$scheduleEnabledSql} IN ('true', '1')
                     AND {$scheduleSlotsSql} > 0
                 )
             )
             ORDER BY a.doc_date ASC
             LIMIT 200
-        ';
+        ";
 
         return DB::select($sql, [$today, $today, $today]);
     }
@@ -183,14 +183,14 @@ class MobileOpenTransactionListQuery
             INNER JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
             LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
             LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
-            LEFT JOIN (".self::DTL_AGG_SUBQUERY.') td_agg ON td_agg.transaction_id = a.id
-            LEFT JOIN '.self::tankAggJoinSql().'
+            LEFT JOIN (".self::DTL_AGG_SUBQUERY.") td_agg ON td_agg.transaction_id = a.id
+            LEFT JOIN ".self::tankAggJoinSql()."
             WHERE a.inactive = 0
             AND a.completed_at IS NULL
             AND a.factory_id > 0
             ORDER BY a.doc_date DESC
-            LIMIT '.$limit.' OFFSET '.$offset.'
-        ';
+            LIMIT {$limit} OFFSET {$offset}
+        ";
 
         return DB::select($sql);
     }

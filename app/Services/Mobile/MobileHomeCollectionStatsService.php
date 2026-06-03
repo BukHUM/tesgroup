@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * สถิติหน้าแรกแอปมือถือ — เฉพาะรายการเก็บขนที่พนักงานคนนั้นเกี่ยวข้อง.
+ */
+class MobileHomeCollectionStatsService
+{
+    /**
+     * @return array<string, int|string>
+     */
+    public function statsForUser(int $userId): array
+    {
+        $user = User::query()->find($userId);
+        if ($user === null) {
+            return $this->emptyStats(now()->format('Y-m-d'), $userId);
+        }
+
+        $today = now()->format('Y-m-d');
+        $superUser = $user->bypassesMobileEmployeeScope();
+
+        $todayBase = DB::table('tb_transaction')
+            ->where('inactive', 0)
+            ->where('hospital_id', '>', 0)
+            ->whereDate('doc_date', $today);
+        MobileEmployeeTransactionScope::constrainForUser($todayBase, $user);
+
+        $row = (clone $todayBase)->selectRaw('
+                COUNT(*) as total,
+                COALESCE(SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END), 0) as completed,
+                COALESCE(SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END), 0) as in_progress,
+                COALESCE(SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END), 0) as remaining
+            ')->first();
+
+        $overdueBase = DB::table('tb_transaction')
+            ->where('inactive', 0)
+            ->where('hospital_id', '>', 0)
+            ->where('doc_date', '<', $today)
+            ->whereNull('completed_at')
+            ->whereNull('checked_in_at')
+            ->whereNull('time_out');
+        MobileEmployeeTransactionScope::constrainForUser($overdueBase, $user);
+
+        $overdue = (int) ((clone $overdueBase)->count());
+
+        $hospitalsBase = DB::table('tb_transaction')
+            ->where('inactive', 0)
+            ->where('hospital_id', '>', 0)
+            ->whereDate('doc_date', $today)
+            ->whereNull('time_out')
+            ->whereNull('completed_at');
+        MobileEmployeeTransactionScope::constrainForUser($hospitalsBase, $user);
+
+        $hospitalsDue = (int) ((clone $hospitalsBase)
+            ->distinct()
+            ->count('hospital_id'));
+
+        $total = (int) ($row->total ?? 0);
+        $completed = (int) ($row->completed ?? 0);
+        $inProgress = (int) ($row->in_progress ?? 0);
+        $remaining = (int) ($row->remaining ?? 0);
+
+        return [
+            'stat_date' => $today,
+            'user_id' => $userId,
+            'scoped' => ! $superUser,
+            'mobile_super_user' => $superUser,
+            'work_route_ids' => $superUser ? [] : $user->workRouteIds(),
+            'total' => $total,
+            'completed' => $completed,
+            'in_progress' => $inProgress,
+            'remaining' => $remaining,
+            'pending' => $inProgress + $remaining,
+            'overdue' => $overdue,
+            'hospitals_due' => $hospitalsDue,
+        ];
+    }
+
+    /**
+     * @return array<string, int|string|bool|array<int, int>>
+     */
+    private function emptyStats(string $today, int $userId): array
+    {
+        return [
+            'stat_date' => $today,
+            'user_id' => $userId,
+            'scoped' => false,
+            'mobile_super_user' => false,
+            'work_route_ids' => [],
+            'total' => 0,
+            'completed' => 0,
+            'in_progress' => 0,
+            'remaining' => 0,
+            'pending' => 0,
+            'overdue' => 0,
+            'hospitals_due' => 0,
+        ];
+    }
+}

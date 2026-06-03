@@ -1,0 +1,56 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Models\ParentZone;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\Mobile\MobileEmployeeTransactionScope;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class MobileHomeCollectionStatsServiceTest extends TestCase
+{
+    public function test_employee_scope_includes_driver_and_work_route(): void
+    {
+        $user = new User;
+        $user->id = 42;
+        $user->setRelation('active_roles', new EloquentCollection);
+        $zone = new ParentZone;
+        $zone->id = 132;
+        $user->setRelation('workRoutes', collect([$zone]));
+
+        $query = DB::table('tb_transaction')->where('inactive', 0);
+        MobileEmployeeTransactionScope::constrainForUser($query, $user);
+
+        $sql = $query->toSql();
+        $this->assertStringContainsString('driver_id', $sql);
+        $this->assertStringContainsString('route_parent_zone_id', $sql);
+        $this->assertStringContainsString('parent_zone_id', $sql);
+    }
+
+    public function test_admin_bypasses_employee_scope(): void
+    {
+        $user = new User;
+        $user->id = 1;
+        $role = new Role(['name' => 'System Admin', 'inactive' => 0]);
+        $user->setRelation('active_roles', new EloquentCollection([$role]));
+
+        $query = DB::table('tb_transaction')->where('inactive', 0);
+        MobileEmployeeTransactionScope::constrainForUser($query, $user);
+
+        $sql = $query->toSql();
+        $this->assertStringNotContainsString('driver_id', $sql);
+        $this->assertStringNotContainsString('route_parent_zone_id', $sql);
+    }
+
+    public function test_employee_scope_zero_user_yields_empty_result(): void
+    {
+        /** @var Builder $query */
+        $query = DB::table('tb_transaction');
+        MobileEmployeeTransactionScope::constrain($query, 0);
+
+        $this->assertStringContainsString('0 = 1', $query->toSql());
+    }
+}

@@ -62,7 +62,7 @@ class AuthController extends Controller
 
         $gateUser = null;
         if ($message == '' && $userModel) {
-            $gateUser = User::query()->with('workRoutes')->find($userModel->id);
+            $gateUser = User::query()->with(['workRoutes', 'roles'])->find($userModel->id);
             if (! $gateUser || ! $gateUser->canLoginMobile()) {
                 $message = 'บัญชีนี้ไม่ได้รับอนุญาตให้เข้าสู่ระบบผ่านแอปมือถือตามบทบาทที่กำหนด';
                 $fnsuccess = false;
@@ -76,20 +76,7 @@ class AuthController extends Controller
             $token = $user->createToken(OnlineUserStats::MOBILE_TOKEN_NAME)->plainTextToken;
             $workRouteIds = $gateUser->workRouteIds();
 
-            $user = DB::select("
-                SELECT 
-                    TIMESTAMPDIFF(HOUR, MAX(checkin_datetime), NOW()) as checkin_diff_hh,
-                    a.uname,
-                    a.full_name,
-                    a.user_level,
-                    CONCAT('img', a.id, '/', a.user_img) as user_img,
-                    b.inactive as permission  
-                FROM tb_user a 
-                LEFT JOIN tb_department b ON a.user_level = b.dep_id AND b.inactive IN (0,99)
-                LEFT JOIN tb_checkin c ON c.user_id = a.id AND c.inactive = 0
-                WHERE a.id = ? AND a.inactive = 0
-                GROUP BY a.id, a.uname, a.full_name, a.user_level, a.user_img, b.inactive",
-                [$id]);
+            $user = $this->mobileLoginProfileRows($id, $gateUser);
         }
 
         $newToken = '';
@@ -157,26 +144,15 @@ class AuthController extends Controller
         $fnsuccess = true;
 
         try {
-            $user = $request->user();
-            $id = $user->id;
-            $inactive = $user->inactive;
+            $authUser = $request->user();
+            $id = $authUser->id;
+            $inactive = $authUser->inactive;
 
             if ($inactive == 0) {
-                // Same MySQL-friendly profile query as login(); avoid T-SQL (declare/getdate/DATEDIFF).
-                $user = DB::select("
-                    SELECT 
-                        TIMESTAMPDIFF(HOUR, MAX(checkin_datetime), NOW()) as checkin_diff_hh,
-                        a.uname,
-                        a.full_name,
-                        a.user_level,
-                        CONCAT('img', a.id, '/', a.user_img) as user_img,
-                        b.inactive as permission  
-                    FROM tb_user a 
-                    LEFT JOIN tb_department b ON a.user_level = b.dep_id AND b.inactive IN (0,99)
-                    LEFT JOIN tb_checkin c ON c.user_id = a.id AND c.inactive = 0
-                    WHERE a.id = ? AND a.inactive = 0
-                    GROUP BY a.id, a.uname, a.full_name, a.user_level, a.user_img, b.inactive",
-                    [$id]);
+                $gateUser = User::query()->with(['workRoutes', 'roles'])->find($id);
+                $user = $gateUser
+                    ? $this->mobileLoginProfileRows($id, $gateUser)
+                    : [];
             } else {
                 $fnsuccess = false;
                 $user = [];
@@ -240,6 +216,45 @@ class AuthController extends Controller
     /**
      * Generate random string
      */
+    /**
+     * @return array<int, object>
+     */
+    private function mobileLoginProfileRows(int $userId, User $gateUser): array
+    {
+        $rows = DB::select("
+                SELECT
+                    a.id,
+                    TIMESTAMPDIFF(HOUR, MAX(checkin_datetime), NOW()) as checkin_diff_hh,
+                    a.uname,
+                    a.full_name,
+                    a.user_level,
+                    CONCAT('img', a.id, '/', a.user_img) as user_img,
+                    b.inactive as permission
+                FROM tb_user a
+                LEFT JOIN tb_department b ON a.user_level = b.dep_id AND b.inactive IN (0,99)
+                LEFT JOIN tb_checkin c ON c.user_id = a.id AND c.inactive = 0
+                WHERE a.id = ? AND a.inactive = 0
+                GROUP BY a.id, a.uname, a.full_name, a.user_level, a.user_img, b.inactive",
+            [$userId]);
+
+        return $this->attachMobileProfileFields($rows, $gateUser);
+    }
+
+    /**
+     * @param  array<int, object>  $rows
+     * @return array<int, object>
+     */
+    private function attachMobileProfileFields(array $rows, User $gateUser): array
+    {
+        $super = $gateUser->bypassesMobileEmployeeScope();
+
+        foreach ($rows as $row) {
+            $row->mobile_super_user = $super ? 1 : 0;
+        }
+
+        return $rows;
+    }
+
     private function randomString($length_)
     {
         $characters = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';

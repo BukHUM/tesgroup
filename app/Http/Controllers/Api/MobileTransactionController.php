@@ -15,6 +15,7 @@ use App\Models\WasteType;
 use App\Models\TankQrcode;
 use App\Http\Controllers\NotificationController;
 use App\Services\LineCollectionNotificationService;
+use App\Services\Mobile\MobileHomeCollectionStatsService;
 use App\Services\Mobile\MobileHospitalCollectionListBuilder;
 use App\Services\Mobile\MobileListPagination;
 use App\Services\Mobile\MobileOpenTransactionListQuery;
@@ -1111,50 +1112,18 @@ class MobileTransactionController extends Controller
         $data = [];
 
         try {
-            $today = now()->format('Y-m-d');
-            $row = DB::table('tb_transaction')
-                ->where('inactive', 0)
-                ->whereDate('doc_date', $today)
-                ->selectRaw('
-                    COUNT(*) as total,
-                    COALESCE(SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END), 0) as completed,
-                    COALESCE(SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END), 0) as in_progress,
-                    COALESCE(SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END), 0) as remaining
-                ')
-                ->first();
+            $userId = (int) ($request->user()?->id ?? 0);
+            if ($userId <= 0) {
+                return response()->json([
+                    'fnsuccess' => 'false',
+                    'data' => [],
+                    'message' => 'ไม่พบข้อมูลผู้ใช้',
+                    'appver' => $this->getAppVersion(),
+                ], 200);
+            }
 
-            $overdueRow = DB::table('tb_transaction')
-                ->where('inactive', 0)
-                ->where('doc_date', '<', $today)
-                ->whereNull('checked_in_at')
-                ->whereNull('time_out')
-                ->selectRaw('COUNT(*) as overdue')
-                ->first();
-
-            $hospitalsDueRow = DB::table('tb_transaction')
-                ->where('inactive', 0)
-                ->whereDate('doc_date', $today)
-                ->whereNull('time_out')
-                ->where('hospital_id', '>', 0)
-                ->selectRaw('COUNT(DISTINCT hospital_id) as hospitals_due')
-                ->first();
-
-            $total = (int) ($row->total ?? 0);
-            $completed = (int) ($row->completed ?? 0);
-            $inProgress = (int) ($row->in_progress ?? 0);
-            $remaining = (int) ($row->remaining ?? 0);
-            $pending = $inProgress + $remaining;
-
-            $data = [(object) [
-                'stat_date' => $today,
-                'total' => $total,
-                'completed' => $completed,
-                'in_progress' => $inProgress,
-                'remaining' => $remaining,
-                'pending' => $pending,
-                'overdue' => (int) ($overdueRow->overdue ?? 0),
-                'hospitals_due' => (int) ($hospitalsDueRow->hospitals_due ?? 0),
-            ]];
+            $stats = app(MobileHomeCollectionStatsService::class)->statsForUser($userId);
+            $data = [(object) $stats];
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
             $success = 'false';
