@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * สถิติหน้าแรกแอปมือถือ — เฉพาะรายการเก็บขนที่พนักงานคนนั้นเกี่ยวข้อง.
+ * สถิติหน้าแรกแอปมือถือ — เฉพาะรายการที่พนักงานเป็นคนขับ/ลูกทีม (Admin เห็นทั้งหมด).
  */
 class MobileHomeCollectionStatsService
 {
@@ -59,6 +59,10 @@ class MobileHomeCollectionStatsService
             ->distinct()
             ->count('hospital_id'));
 
+        $listQuery = app(MobileOpenTransactionListQuery::class);
+        $scheduledDue = $listQuery->countHospitalScheduledDueForUser($user);
+        $pendingBacklog = $listQuery->countHospitalPastPendingForUser($user);
+
         $total = (int) ($row->total ?? 0);
         $completed = (int) ($row->completed ?? 0);
         $inProgress = (int) ($row->in_progress ?? 0);
@@ -77,6 +81,8 @@ class MobileHomeCollectionStatsService
             'pending' => $inProgress + $remaining,
             'overdue' => $overdue,
             'hospitals_due' => $hospitalsDue,
+            'scheduled_due' => $scheduledDue,
+            'pending_backlog' => $pendingBacklog,
         ];
     }
 
@@ -98,6 +104,8 @@ class MobileHomeCollectionStatsService
             'pending' => 0,
             'overdue' => 0,
             'hospitals_due' => 0,
+            'scheduled_due' => 0,
+            'pending_backlog' => 0,
         ];
     }
 }

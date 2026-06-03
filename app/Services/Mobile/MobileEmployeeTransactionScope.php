@@ -7,9 +7,8 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * จำกัดรายการขนส่งให้เฉพาะพนักงานที่ล็อกอิน:
- * - เป็นคนขับ / worker บนรายการ
- * - หรืออยู่ในสายงาน (parent zone) ที่พนักงานรับผิดชอบ
+ * จำกัดรายการขนส่งในแอปมือถือ (ยกเว้น Admin / System Admin):
+ * เฉพาะรายการที่พนักงานเป็นคนขับ / ลูกทีมบนรายการ — ไม่ขยายตามสายงานหรือภูมิภาค
  */
 final class MobileEmployeeTransactionScope
 {
@@ -20,34 +19,12 @@ final class MobileEmployeeTransactionScope
         }
 
         $userId = (int) $user->id;
-        $routeIds = $user->workRouteIds();
-
-        if ($userId <= 0 && $routeIds === []) {
+        if ($userId <= 0) {
             return $query->whereRaw('0 = 1');
         }
 
-        return $query->where(function (Builder $outer) use ($userId, $routeIds, $table) {
-            $started = false;
-
-            if ($userId > 0) {
-                $outer->where(function (Builder $q) use ($userId, $table) {
-                    self::applyPersonnel($q, $userId, $table);
-                });
-                $started = true;
-            }
-
-            if ($routeIds !== []) {
-                $wrap = $started ? 'orWhere' : 'where';
-                $outer->{$wrap}(function (Builder $q) use ($routeIds, $table) {
-                    $q->whereIn("{$table}.route_parent_zone_id", $routeIds)
-                        ->orWhereIn("{$table}.hospital_id", function (Builder $sub) use ($routeIds) {
-                            $sub->select('id')
-                                ->from('tb_hospital')
-                                ->where('inactive', 0)
-                                ->whereIn('parent_zone_id', $routeIds);
-                        });
-                });
-            }
+        return $query->where(function (Builder $q) use ($userId, $table) {
+            self::applyPersonnel($q, $userId, $table);
         });
     }
 

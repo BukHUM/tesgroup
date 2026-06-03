@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\MyUser;
+use App\Models\ParentZone;
 use App\Models\User;
 use App\Support\OnlineUserStats;
 use Illuminate\Http\Request;
@@ -227,14 +228,16 @@ class AuthController extends Controller
                     TIMESTAMPDIFF(HOUR, MAX(checkin_datetime), NOW()) as checkin_diff_hh,
                     a.uname,
                     a.full_name,
+                    a.user_code,
                     a.user_level,
                     CONCAT('img', a.id, '/', a.user_img) as user_img,
-                    b.inactive as permission
+                    b.inactive as permission,
+                    b.dep_name as position_name
                 FROM tb_user a
                 LEFT JOIN tb_department b ON a.user_level = b.dep_id AND b.inactive IN (0,99)
                 LEFT JOIN tb_checkin c ON c.user_id = a.id AND c.inactive = 0
                 WHERE a.id = ? AND a.inactive = 0
-                GROUP BY a.id, a.uname, a.full_name, a.user_level, a.user_img, b.inactive",
+                GROUP BY a.id, a.uname, a.full_name, a.user_code, a.user_level, a.user_img, b.inactive, b.dep_name",
             [$userId]);
 
         return $this->attachMobileProfileFields($rows, $gateUser);
@@ -247,9 +250,40 @@ class AuthController extends Controller
     private function attachMobileProfileFields(array $rows, User $gateUser): array
     {
         $super = $gateUser->bypassesMobileEmployeeScope();
+        $gateUser->loadMissing(['workRoutes', 'department', 'departments']);
+
+        $deptNames = $gateUser->departments
+            ->pluck('dep_name')
+            ->map(fn ($n) => trim((string) $n))
+            ->filter()
+            ->unique()
+            ->values();
+        if ($deptNames->isEmpty() && $gateUser->department !== null) {
+            $main = trim((string) $gateUser->department->dep_name);
+            if ($main !== '') {
+                $deptNames = collect([$main]);
+            }
+        }
+        $positionName = $deptNames->implode(', ');
+
+        $workRouteLabels = $gateUser->workRoutes
+            ->map(fn (ParentZone $z) => $z->routeHospitalDisplayLabel())
+            ->map(fn ($s) => trim((string) $s))
+            ->filter(fn ($s) => $s !== '' && $s !== '—')
+            ->unique()
+            ->values()
+            ->implode(', ');
 
         foreach ($rows as $row) {
             $row->mobile_super_user = $super ? 1 : 0;
+            $full = trim((string) ($row->full_name ?? ''));
+            $parts = $full !== '' ? preg_split('/\s+/u', $full, 2) : [];
+            $row->first_name = is_array($parts) && isset($parts[0]) ? trim((string) $parts[0]) : '';
+            $row->last_name = is_array($parts) && isset($parts[1]) ? trim((string) $parts[1]) : '';
+            if ($positionName !== '') {
+                $row->position_name = $positionName;
+            }
+            $row->work_route_labels = $workRouteLabels;
         }
 
         return $rows;

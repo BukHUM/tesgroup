@@ -50,8 +50,9 @@ Route::post('/line/webhook', [LineWebhookController::class, 'handle']);
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::get('/getdatetime', [MobileTransactionController::class, 'getDateTimeServer']);
 
-// Mobile transaction routes (public for testing)
-Route::post('/mobiletransaction/hos', [MobileTransactionController::class, 'getTransactionsHOS']);
+// Legacy path spelling — must match authenticated mobiletransection/hos (no public list).
+Route::post('/mobiletransaction/hos', [MobileTransactionController::class, 'getTransactionsHOS'])
+    ->middleware('auth:sanctum');
 
 // Simple test endpoint for mobiletransaction
 Route::get('/mobiletransaction/hos/test', function(\Illuminate\Http\Request $request) {

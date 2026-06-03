@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 class MobileHomeCollectionStatsServiceTest extends TestCase
 {
-    public function test_employee_scope_includes_driver_and_work_route(): void
+    public function test_employee_scope_personnel_only_not_work_route(): void
     {
         $user = new User;
         $user->id = 42;
@@ -26,8 +26,8 @@ class MobileHomeCollectionStatsServiceTest extends TestCase
 
         $sql = $query->toSql();
         $this->assertStringContainsString('driver_id', $sql);
-        $this->assertStringContainsString('route_parent_zone_id', $sql);
-        $this->assertStringContainsString('parent_zone_id', $sql);
+        $this->assertStringNotContainsString('route_parent_zone_id', $sql);
+        $this->assertStringNotContainsString('parent_zone_id', $sql);
     }
 
     public function test_admin_bypasses_employee_scope(): void

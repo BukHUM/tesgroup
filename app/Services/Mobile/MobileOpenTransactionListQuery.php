@@ -2,7 +2,9 @@
 
 namespace App\Services\Mobile;
 
+use App\Models\User;
 use App\Support\TransactionTankSql;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -31,10 +33,11 @@ class MobileOpenTransactionListQuery
 
     /**
      * Open hospital collection rows relevant for today (SQL pre-filter + JOIN aggregates).
+     * When [$user] is set, rows are limited to that employee (or all for Admin).
      *
      * @return array<int, object>
      */
-    public function fetchHospitalRows(): array
+    public function fetchHospitalRows(?User $user = null): array
     {
         $today = now()->format('Y-m-d');
         $isoDay = (int) now()->isoWeekday();
@@ -50,6 +53,7 @@ class MobileOpenTransactionListQuery
         $sql = "
             SELECT
                 a.id,
+                a.driver_id,
                 a.doc_date,
                 a.ref_no,
                 a.hospital_id,
@@ -105,11 +109,103 @@ class MobileOpenTransactionListQuery
                     AND {$scheduleSlotsSql} > 0
                 )
             )
-            ORDER BY a.doc_date ASC
-            LIMIT 200
+            ORDER BY (DATE(a.doc_date) = ?) DESC, a.doc_date ASC
+            LIMIT 500
         ";
 
-        return DB::select($sql, [$today, $today, $today]);
+        $rows = DB::select($sql, [$today, $today, $today, $today]);
+
+        return $user !== null ? $this->filterRowsForEmployee($rows, $user) : $rows;
+    }
+
+    /**
+     * คงเฉพาะรายการที่พนักงานมีสิทธิ์เห็น — สอดคล้อง gethomecollectionstats.
+     *
+     * @param  array<int, object>  $rows
+     * @return array<int, object>
+     */
+    public function filterRowsForEmployee(array $rows, ?User $user): array
+    {
+        if ($user === null) {
+            return [];
+        }
+        if ($user->bypassesMobileEmployeeScope()) {
+            return $rows;
+        }
+
+        /** @var Builder $allowed */
+        $allowed = DB::table('tb_transaction as a')
+            ->select('a.id')
+            ->where('a.inactive', 0)
+            ->whereNull('a.completed_at');
+        MobileEmployeeTransactionScope::constrainForUser($allowed, $user, 'a');
+
+        $idSet = [];
+        foreach ($allowed->pluck('id') as $id) {
+            $idSet[(int) $id] = true;
+        }
+
+        return array_values(array_filter(
+            $rows,
+            static fn ($row) => isset($idSet[(int) ($row->id ?? 0)])
+        ));
+    }
+
+    /**
+     * ต้องเข้าตามกำหนด — doc_date ก่อนวันนี้ + มีตารางเก็บวันนี้ (list_group scheduled).
+     */
+    public function countHospitalScheduledDueForUser(User $user): int
+    {
+        $today = now()->format('Y-m-d');
+        $isoDay = (int) now()->isoWeekday();
+        $dayPath = '$.days."'.$isoDay.'"';
+        $enabledPath = $dayPath.'.enabled';
+        $slotsPath = $dayPath.'.slots';
+        $scheduleEnabledSql = "LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(b.collection_schedule, '{$enabledPath}')), 'false'))";
+        $scheduleSlotsSql = 'COALESCE(JSON_LENGTH(JSON_EXTRACT(b.collection_schedule, \''.$slotsPath.'\')), 0)';
+
+        /** @var Builder $query */
+        $query = DB::table('tb_transaction as a')
+            ->join('tb_hospital as b', function ($join): void {
+                $join->on('a.hospital_id', '=', 'b.id')
+                    ->where('b.inactive', 0);
+            })
+            ->where('a.inactive', 0)
+            ->whereNull('a.completed_at')
+            ->where('a.hospital_id', '>', 0)
+            ->whereDate('a.doc_date', '<', $today)
+            ->whereRaw("{$scheduleEnabledSql} IN ('true', '1')")
+            ->whereRaw("{$scheduleSlotsSql} > 0");
+
+        MobileEmployeeTransactionScope::constrainForUser($query, $user);
+
+        return (int) $query->count();
+    }
+
+    /**
+     * รายการเก็บขนค้าง — งานเปิดทั้งหมดที่ doc_date ก่อนวันนี้ (ไม่รวมวันปัจจุบัน).
+     */
+    public function countHospitalPastPendingForUser(User $user): int
+    {
+        $today = now()->format('Y-m-d');
+
+        /** @var Builder $query */
+        $query = DB::table('tb_transaction as a')
+            ->where('a.inactive', 0)
+            ->whereNull('a.completed_at')
+            ->whereNull('a.time_out')
+            ->where('a.hospital_id', '>', 0)
+            ->whereDate('a.doc_date', '<', $today);
+
+        MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
+
+        return (int) $query->count();
+    }
+
+    /** @deprecated use countHospitalScheduledDueForUser */
+    public function countHospitalPendingBacklogForUser(User $user): int
+    {
+        return $this->countHospitalScheduledDueForUser($user);
     }
 
     /**

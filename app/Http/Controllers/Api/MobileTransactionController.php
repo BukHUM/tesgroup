@@ -31,9 +31,6 @@ class MobileTransactionController extends Controller
         $msg = '';
         $success = 'true';
 
-        // Get user ID from request (for now, use default user ID 1)
-        $id = 1; // Default user ID for testing
-        
         try {
             $listQuery = app(MobileOpenTransactionListQuery::class);
             $listBuilder = app(MobileHospitalCollectionListBuilder::class);
@@ -41,11 +38,26 @@ class MobileTransactionController extends Controller
             $pagination = MobileListPagination::fromRequest($request);
             $userLat = $request->filled('lat') ? (float) $request->input('lat') : null;
             $userLng = $request->filled('lng') ? (float) $request->input('lng') : null;
-            $rows = $listQuery->fetchHospitalRows();
+            $user = $request->user();
+            if ($user === null) {
+                return response()->json([
+                    'fnsuccess' => 'false',
+                    'data' => [],
+                    'hoscode' => [],
+                    'message' => 'กรุณาเข้าสู่ระบบใหม่',
+                    'server_today' => now()->format('Y-m-d'),
+                    'user_id' => 0,
+                    'employee_scoped' => false,
+                    'mobile_super_user' => false,
+                    'appver' => $this->getAppVersion(),
+                ], 401);
+            }
+            $rows = $listQuery->fetchHospitalRows($user);
             $built = $listBuilder->build($rows, $userLat, $userLng);
             $total = count($built);
             $data = array_slice($built, $pagination->offset(), $pagination->perPage);
             $hoscode = $listQuery->fetchHospitalCodes();
+            $superUser = $user !== null && $user->bypassesMobileEmployeeScope();
 
             return response()->json([
                 'fnsuccess' => $success,
@@ -53,6 +65,9 @@ class MobileTransactionController extends Controller
                 'hoscode' => $hoscode,
                 'message' => $msg,
                 'server_today' => now()->format('Y-m-d'),
+                'user_id' => $user !== null ? (int) $user->id : 0,
+                'employee_scoped' => $user !== null && ! $superUser,
+                'mobile_super_user' => $superUser,
                 'pagination' => $pagination->meta($total),
                 'appver' => $this->getAppVersion(),
             ], 200);

@@ -71,7 +71,8 @@ class MobileHospitalCollectionListBuilder
         usort($todayRows, $sortByDistance);
 
         $out = [];
-        foreach (array_merge($scheduled, $todayRows) as $item) {
+        // รายการวันนี้มาก่อน — ให้ตรงสถิติหน้าแรกและไม่ถูกตัดโดย pagination
+        foreach (array_merge($todayRows, $scheduled) as $item) {
             unset($item['_sort_distance']);
             $out[] = (object) $item;
         }

@@ -218,7 +218,7 @@ class User extends Authenticatable
     }
 
     /**
-     * แอปมือถือ: ไม่กรองรายการ/สถิติตามสายงาน — ใช้ทดสอบด้วยบัญชี Admin / System Admin
+     * แอปมือถือ: Admin / System Admin เห็นและทำรายการได้ทั้งหมด (ไม่กรองตามคนขับ)
      */
     public function bypassesMobileEmployeeScope(): bool
     {
