@@ -198,18 +198,39 @@ class HospitalService {
     }
 
     HospitalListCachePayload? warmedCache;
+    final locationFuture = _locationForSort();
+    final sv = Services();
+    sv.showLoading = false;
+    sv.apiUrl = 'api/mobiletransection/hos';
+
+    List<HospitalsModel> listData = <HospitalsModel>[];
+    var networkOk = false;
+    var serverToday = '';
+    HubTodayStats? todayStats;
+
+    final page = loadMore ? _currentPage + 1 : 1;
+    final apiFuture = sv.postData(<String, String>{
+      'id': '',
+      'page': page.toString(),
+      'per_page': _perPage.toString(),
+    }, context, null);
+
+    Future<HospitalListCachePayload?>? cacheFuture;
     if (!loadMore && cacheKey.isNotEmpty && !forceRefresh) {
+      cacheFuture = HospitalListCache.instance.load(
+        userKey: cacheKey,
+        expectedUserId: expectedUserId,
+      );
+    }
+
+    if (cacheFuture != null) {
       try {
-        warmedCache = await HospitalListCache.instance.load(
-          userKey: cacheKey,
-          expectedUserId: expectedUserId,
-          requireEmployeeScoped: expectedUserId > 0,
-        );
-        final today = deviceTodayYmd();
-        if (warmedCache != null &&
-            warmedCache.items.isNotEmpty &&
-            (warmedCache.serverToday.isEmpty ||
-                warmedCache.serverToday == today)) {
+        warmedCache = await cacheFuture;
+        if (warmedCache != null && warmedCache.items.isNotEmpty) {
+          final today = deviceTodayYmd();
+          serverToday = warmedCache.serverToday.isNotEmpty
+              ? warmedCache.serverToday
+              : today;
           hosCode = warmedCache.hosCode;
           final cachedItems = filterHospitalListForLoggedInUser(
             warmedCache.items,
@@ -222,9 +243,7 @@ class HospitalService {
               updatedAt: warmedCache.updatedAt,
               fromCache: true,
               isRefreshing: true,
-              serverToday: warmedCache.serverToday.isNotEmpty
-                  ? warmedCache.serverToday
-                  : today,
+              serverToday: serverToday,
             ),
           );
         } else {
@@ -236,54 +255,12 @@ class HospitalService {
       }
     }
 
-    if (!loadMore && warmedCache == null) {
-      hosCode = [];
-      onUpdate(
-        HospitalListSnapshot(
-          items: const [],
-          hosCode: const [],
-          updatedAt: null,
-          fromCache: false,
-          isRefreshing: true,
-        ),
-      );
-    }
-
-    final locationFuture = _locationForSort();
-    final sv = Services();
-    sv.showLoading = false;
-    sv.apiUrl = 'api/mobiletransection/hos';
-
-    List<HospitalsModel> listData = <HospitalsModel>[];
-    var networkOk = false;
-    var serverToday = warmedCache?.serverToday ?? '';
-    HubTodayStats? todayStats;
-
-    final page = loadMore ? _currentPage + 1 : 1;
-    final apiFuture = sv.postData(<String, String>{
-      'id': '',
-      'page': page.toString(),
-      'per_page': _perPage.toString(),
-    }, context, null);
     try {
       final res = await apiFuture;
       final status = res['statusCode'];
       if (status == 200) {
         final body = jsonDecode(res['body']) as Map<String, dynamic>;
         if (_responseTrusted(body, expectedUserId)) {
-          final pos = await locationFuture;
-          var pageItems = _parseAndOrder(
-            body,
-            pos?.latitude,
-            pos?.longitude,
-          );
-          pageItems = filterHospitalListForLoggedInUser(
-            pageItems,
-            userinfo: userinfo,
-          );
-          listData = loadMore
-              ? [...existingItems, ...pageItems]
-              : pageItems;
           hasMore = _parseHasMore(body);
           _currentPage = page;
           hosCode = body['hoscode'] is List
@@ -296,8 +273,20 @@ class HospitalService {
           todayStats = HubTodayStats.fromJson(body['today_stats']);
           if (!loadMore) {
             serverToday = body['server_today']?.toString() ?? '';
-            if (cacheKey.isNotEmpty) {
-              await HospitalListCache.instance.save(
+          }
+
+          var pageItems = _parseAndOrder(body, null, null);
+          pageItems = filterHospitalListForLoggedInUser(
+            pageItems,
+            userinfo: userinfo,
+          );
+          listData = loadMore
+              ? [...existingItems, ...pageItems]
+              : pageItems;
+
+          if (!loadMore && cacheKey.isNotEmpty) {
+            unawaited(
+              HospitalListCache.instance.save(
                 items: listData,
                 hosCode: hosCode,
                 userKey: cacheKey,
@@ -306,8 +295,8 @@ class HospitalService {
                     ? apiUserId
                     : (expectedUserId > 0 ? expectedUserId : 0),
                 employeeScoped: employeeScoped,
-              );
-            }
+              ),
+            );
           }
           unawaited(
             MobileQrSyncService.instance.syncForHospitals(
@@ -315,6 +304,39 @@ class HospitalService {
               context: context,
             ),
           );
+          if (!loadMore) {
+            final bodyForSort = body;
+            final baseItems = listData;
+            unawaited(() async {
+              final pos = await locationFuture;
+              if (pos == null) return;
+              var sorted = _parseAndOrder(
+                bodyForSort,
+                pos.latitude,
+                pos.longitude,
+              );
+              sorted = filterHospitalListForLoggedInUser(
+                sorted,
+                userinfo: userinfo,
+              );
+              if (sorted.length == baseItems.length) {
+                onUpdate(
+                  HospitalListSnapshot(
+                    items: sorted,
+                    hosCode: hosCode is List
+                        ? List<dynamic>.from(hosCode as List)
+                        : [],
+                    updatedAt: DateTime.now(),
+                    fromCache: false,
+                    isRefreshing: false,
+                    hasMore: hasMore,
+                    serverToday: serverToday,
+                    todayStats: todayStats,
+                  ),
+                );
+              }
+            }());
+          }
         } else {
           appDebugLog('HospitalService: untrusted body ${res['body']}');
         }

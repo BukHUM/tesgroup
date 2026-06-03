@@ -30,7 +30,6 @@ class MobileHomeCollectionStatsService
         MobileEmployeeTransactionScope::constrainForUser($todayBase, $user);
 
         $row = (clone $todayBase)->selectRaw("
-                COUNT(*) as total,
                 COALESCE(SUM(CASE WHEN completed_at IS NOT NULL THEN 1 ELSE 0 END), 0) as completed,
                 COALESCE(SUM(CASE
                     WHEN completed_at IS NULL AND (
@@ -73,10 +72,10 @@ class MobileHomeCollectionStatsService
         $scheduledDue = $listQuery->countHospitalScheduledDueForUser($user);
         $pendingBacklog = $listQuery->countHospitalPastPendingForUser($user);
 
-        $total = (int) ($row->total ?? 0);
         $completed = (int) ($row->completed ?? 0);
         $inProgress = (int) ($row->in_progress ?? 0);
         $remaining = (int) ($row->remaining ?? 0);
+        $total = $completed + $inProgress + $remaining;
 
         return [
             'stat_date' => $today,

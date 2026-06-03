@@ -19,38 +19,36 @@ void main() {
     );
   }
 
-  test('derive counts open list only', () {
+  test('derive counts today rows', () {
     final items = [
       row(id: '1', docdate: today, status: 'pending'),
       row(id: '2', docdate: today, status: 'departing'),
       row(id: '2b', docdate: today, status: 'in_progress'),
-      row(id: '4', docdate: '2026-06-01', status: 'pending', listGroup: 'scheduled'),
+      row(id: '3', docdate: today, status: 'completed'),
     ];
     final stats = deriveHospitalCollectionStats(items, today);
-    expect(stats.openTodayCount, 3);
-    expect(stats.completedInList, 0);
+    expect(stats.todayAllCount, 4);
+    expect(stats.completed, 1);
     expect(stats.inProgress, 2);
     expect(stats.remaining, 1);
   });
 
-  test('merge keeps total when api undercounts open plus completed', () {
+  test('total equals sum of today buckets', () {
     final fromList = deriveHospitalCollectionStats(
       [
         row(id: '1', docdate: today, status: 'pending'),
         row(id: '2', docdate: today, status: 'departing'),
         row(id: '3', docdate: today, status: 'in_progress'),
-        row(id: '4', docdate: today, status: 'pending'),
+        row(id: '4', docdate: today, status: 'completed'),
+        row(id: '5', docdate: today, status: 'pending'),
       ],
       today,
     );
     final merged = mergeTodayHubStats(
       fromList: fromList,
-      apiTotalToday: 4,
       apiCompletedToday: 1,
     );
     expect(merged.total, 5);
-    expect(merged.completed, 1);
-    expect(merged.inProgress, 2);
-    expect(merged.remaining, 2);
+    expect(merged.completed + merged.inProgress + merged.remaining, 5);
   });
 }

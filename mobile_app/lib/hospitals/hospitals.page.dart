@@ -99,10 +99,17 @@ class _HospitalsState extends State<Hospitals> {
       _gateScheduledDueCount > 0;
 
   bool get _hubListStatsReady =>
+      _hubTodayStats != null ||
       !_isRefreshing ||
       data.isNotEmpty ||
       _listUpdatedAt != null ||
       _networkFailed;
+
+  bool get _hubShowListLoadingShell =>
+      _isCollectionHub &&
+      data.isEmpty &&
+      _isRefreshing &&
+      _hubTodayStats == null;
 
   Widget _hubStatsPanel() {
     return HomeCollectionStatsPanel(
@@ -232,7 +239,9 @@ class _HospitalsState extends State<Hospitals> {
       if (_updateBanner() != null) _updateBanner()!,
     ];
 
-    if (data.isEmpty && _isRefreshing) {
+    if (_hubShowListLoadingShell) {
+      children.addAll(_buildHubListLoadingShell());
+    } else if (!_isCollectionHub && data.isEmpty && _isRefreshing) {
       children.addAll([
         const SizedBox(height: 48),
         Center(
@@ -311,7 +320,7 @@ class _HospitalsState extends State<Hospitals> {
   }
 
   Widget? _updateBanner() {
-    if (_isRefreshing) {
+    if (_isRefreshing && data.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppTheme.screenPaddingH,
@@ -525,6 +534,38 @@ class _HospitalsState extends State<Hospitals> {
 
   List<HospitalsModel> get _todayItems =>
       _visibleData.where((d) => d.listGroup == 'today').toList();
+
+  List<Widget> _buildHubListLoadingShell() {
+    final filter = _hubListFilter;
+    return <Widget>[
+      _sectionHeader(
+        filter.listTitle,
+        icon: filter.hubSectionIcon,
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.screenPaddingH,
+          AppTheme.gapMd,
+          AppTheme.screenPaddingH,
+          AppTheme.gapXl,
+        ),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'กำลังโหลดรายการ…',
+              style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
 
   List<Widget> _buildHubFilteredListChildren() {
     final filter = _hubListFilter;
@@ -872,7 +913,10 @@ class _HospitalsState extends State<Hospitals> {
           _hasMore = snap.hasMore;
           _loadingMore = snap.isLoadingMore;
         });
-        if (_isCollectionHub && !snap.fromCache && !snap.isRefreshing) {
+        if (_isCollectionHub &&
+            !snap.fromCache &&
+            !snap.isRefreshing &&
+            snap.todayStats == null) {
           unawaited(_statsPanelKey.currentState?.refreshStats());
         }
       },

@@ -55,7 +55,10 @@ class HospitalListCache {
       await clear(userKey: userKey);
       return null;
     }
-    if (requireEmployeeScoped && !cachedScoped) {
+    if (requireEmployeeScoped &&
+        !cachedScoped &&
+        cachedUserId <= 0 &&
+        expectedUserId > 0) {
       await clear(userKey: userKey);
       return null;
     }

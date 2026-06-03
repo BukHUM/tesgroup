@@ -49,28 +49,26 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   int _remaining = 0;
   int _scheduledDue = 0;
   int _pendingBacklog = 0;
-  int _pinnedTotalToday = 0;
   int _pinnedCompletedToday = 0;
   bool _initialLoading = true;
   bool _error = false;
   bool _refreshing = false;
   bool _statsApiRequested = false;
 
-  bool get _showSpinner => _initialLoading && !widget.listReady;
+  bool get _showSpinner =>
+      _initialLoading && !widget.listReady && widget.todayStats == null;
 
   @override
   void initState() {
     super.initState();
-    if (widget.listReady) {
+    if (widget.listReady || widget.todayStats != null) {
       _applyDerivedFromList();
       _initialLoading = false;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_loadFromCache());
-      if (widget.listReady) {
-        _scheduleStatsApiOnce();
-      } else {
+      if (widget.todayStats == null) {
         unawaited(refreshStats());
       }
     });
@@ -79,11 +77,13 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   @override
   void didUpdateWidget(HomeCollectionStatsPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.listReady &&
+    final statsArrived = widget.todayStats != null &&
+        widget.todayStats != oldWidget.todayStats;
+    final listChanged = widget.listReady &&
         (widget.listItems != oldWidget.listItems ||
             widget.serverToday != oldWidget.serverToday ||
-            widget.todayStats != oldWidget.todayStats ||
-            !oldWidget.listReady)) {
+            !oldWidget.listReady);
+    if (statsArrived || listChanged) {
       _applyDerivedFromList();
       if (mounted) {
         setState(() {
@@ -91,7 +91,9 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
           _error = false;
         });
       }
-      _scheduleStatsApiOnce();
+      if (widget.todayStats == null) {
+        _scheduleStatsApiOnce();
+      }
     }
   }
 
@@ -103,9 +105,6 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
 
   void _absorbApiTodayStats(HubTodayStats? stats) {
     if (stats == null) return;
-    if (stats.total > _pinnedTotalToday) {
-      _pinnedTotalToday = stats.total;
-    }
     if (stats.completed > _pinnedCompletedToday) {
       _pinnedCompletedToday = stats.completed;
     }
@@ -119,21 +118,12 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
     );
     final merged = mergeTodayHubStats(
       fromList: derived,
-      apiTotalToday: _pinnedTotalToday,
       apiCompletedToday: _pinnedCompletedToday,
     );
-    _pinnedTotalToday = merged.total > _pinnedTotalToday
-        ? merged.total
-        : _pinnedTotalToday;
-    _pinnedCompletedToday = merged.completed > _pinnedCompletedToday
-        ? merged.completed
-        : _pinnedCompletedToday;
-    _total = _pinnedTotalToday > 0 ? _pinnedTotalToday : merged.total;
-    _completed = _pinnedCompletedToday > 0
-        ? _pinnedCompletedToday
-        : merged.completed;
+    _completed = merged.completed;
     _inProgress = merged.inProgress;
     _remaining = merged.remaining;
+    _total = merged.total;
     _scheduledDue = merged.scheduledDue;
     _pendingBacklog = merged.pendingBacklog;
   }
@@ -164,16 +154,9 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   }
 
   void _applySnapshot(HomeCollectionStatsSnapshot snap) {
-    if (snap.total > _pinnedTotalToday) {
-      _pinnedTotalToday = snap.total;
-    }
     if (snap.completed > _pinnedCompletedToday) {
       _pinnedCompletedToday = snap.completed;
     }
-    _inProgress = snap.inProgress;
-    _remaining = snap.remaining;
-    _scheduledDue = snap.scheduledDue;
-    _pendingBacklog = snap.pendingBacklog;
     _applyDerivedFromList();
   }
 
