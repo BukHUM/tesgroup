@@ -315,8 +315,9 @@ class RouteEntityAssignmentService
 
         if ($regionId !== null) {
             $query->where(function (Builder $q) use ($regionId, $routeId): void {
-                $q->where('parent_zone_id', $regionId)
-                    ->orWhere('parent_zone_id', $routeId);
+                $q->where('parent_zone_id', $routeId)
+                    ->orWhere('parent_zone_id', $regionId)
+                    ->orWhereHas('regions', fn (Builder $r) => $r->where('tb_parent_zone.id', $regionId));
             });
         } else {
             $query->where(function (Builder $q) use ($routeId): void {

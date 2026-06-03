@@ -153,6 +153,12 @@ class AssignFactoryRegionsCommand extends Command
                 'updated_at' => now(),
                 'update_by' => 0,
             ]);
+            DB::table('tb_factory_parent_zone')->insertOrIgnore([
+                'factory_id' => $factory->id,
+                'parent_zone_id' => $region->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
             $stats['updated']++;
         }
 

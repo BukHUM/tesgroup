@@ -22,7 +22,7 @@ class TransactionFactorySelectionService
         array $hospitalFactoryIds,
         ?Collection $activeFactories = null,
     ): ?array {
-        $activeFactories ??= Factory::query()->active()->with('parentZone')->get();
+        $activeFactories ??= Factory::query()->active()->with(['parentZone', 'regions'])->get();
 
         $contractIds = collect($hospitalFactoryIds)
             ->map(fn ($id) => (int) $id)
@@ -50,7 +50,8 @@ class TransactionFactorySelectionService
         if ($regionId !== null) {
             $regionalIds = $activeFactories
                 ->filter(function (Factory $factory) use ($regionId): bool {
-                    return (int) ($factory->parent_zone_id ?? 0) === $regionId
+                    return $factory->servesRegion($regionId)
+                        || (int) ($factory->parent_zone_id ?? 0) === $regionId
                         || $factory->resolvedRegionId() === $regionId;
                 })
                 ->pluck('id')

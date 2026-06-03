@@ -77,6 +77,20 @@ class TransactionFactorySelectionServiceTest extends TestCase
         $this->assertNull($allowed);
     }
 
+    public function test_matches_factory_serving_multiple_regions_via_pivot(): void
+    {
+        $route = $this->route(10, 1);
+        $hospital = $this->hospital(100, 1);
+        $factories = collect([
+            $this->factory(1, 2, [1, 2]),
+            $this->factory(2, 2, [2]),
+        ]);
+
+        $allowed = $this->service->allowedFactoryIds($route, $hospital, [], $factories);
+
+        $this->assertEqualsCanonicalizing([1], $allowed);
+    }
+
     private function route(int $id, int $regionId): ParentZone
     {
         $route = new ParentZone([
@@ -110,7 +124,7 @@ class TransactionFactorySelectionServiceTest extends TestCase
         return $hospital;
     }
 
-    private function factory(int $id, int $parentZoneId): Factory
+    private function factory(int $id, int $parentZoneId, array $regionIds = []): Factory
     {
         $zone = new ParentZone(['parent_id' => $parentZoneId === 10 ? 1 : ($parentZoneId === 1 ? null : 2)]);
         $zone->id = $parentZoneId;
@@ -118,6 +132,16 @@ class TransactionFactorySelectionServiceTest extends TestCase
         $factory = new Factory(['parent_zone_id' => $parentZoneId]);
         $factory->id = $id;
         $factory->setRelation('parentZone', $zone);
+
+        if ($regionIds !== []) {
+            $regions = collect($regionIds)->map(function (int $regionId): ParentZone {
+                $region = new ParentZone(['parent_zone_name' => 'Region '.$regionId]);
+                $region->id = $regionId;
+
+                return $region;
+            });
+            $factory->setRelation('regions', $regions);
+        }
 
         return $factory;
     }

@@ -556,6 +556,16 @@ class RegionAssignJobService
             'updated_at' => now(),
             'updated_by' => auth()->id() ?? 0,
         ]);
+
+        if ($cfg['table'] === 'tb_factory' && Schema::hasTable('tb_factory_parent_zone')) {
+            DB::table('tb_factory_parent_zone')->insertOrIgnore([
+                'factory_id' => $record->id,
+                'parent_zone_id' => $zoneId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
         $job['stats']['updated'] = ((int) ($job['stats']['updated'] ?? 0)) + 1;
     }
 

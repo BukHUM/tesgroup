@@ -15,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
 
 class FactoryController extends Controller
 {
@@ -138,7 +139,7 @@ class FactoryController extends Controller
 
     private function buildFactoryIndexQuery(Request $request): Builder
     {
-        $query = Factory::query()->with(['parentZone', 'parentZone.parentZone']);
+        $query = Factory::query()->with(['parentZone', 'parentZone.parentZone', 'regions']);
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -178,8 +179,10 @@ class FactoryController extends Controller
         }
 
         match ($request->input('region_status')) {
-            'missing' => $query->whereNull('parent_zone_id'),
-            'assigned' => $query->whereNotNull('parent_zone_id'),
+            'missing' => $query->whereDoesntHave('regions')->whereNull('parent_zone_id'),
+            'assigned' => $query->where(function (Builder $q): void {
+                $q->whereHas('regions')->orWhereNotNull('parent_zone_id');
+            }),
             default => null,
         };
     }
@@ -188,10 +191,55 @@ class FactoryController extends Controller
     {
         $query->where(function ($q) use ($regionId) {
             $q->where('parent_zone_id', $regionId)
+                ->orWhereHas('regions', fn (Builder $regionQuery) => $regionQuery->where('tb_parent_zone.id', $regionId))
                 ->orWhereHas('parentZone', function ($zoneQuery) use ($regionId) {
                     $zoneQuery->where('parent_id', $regionId);
                 });
         });
+    }
+
+    /** @return list<int> */
+    private function validatedFactoryRegionIds(Request $request): array
+    {
+        $request->validate([
+            'region_ids' => 'required|array|min:1',
+            'region_ids.*' => 'integer|distinct',
+        ], [
+            'region_ids.required' => 'กรุณาเลือกอย่างน้อย 1 ภูมิภาค',
+            'region_ids.min' => 'กรุณาเลือกอย่างน้อย 1 ภูมิภาค',
+        ]);
+
+        $ids = collect($request->input('region_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values();
+
+        $validIds = ParentZone::query()
+            ->active()
+            ->regions()
+            ->whereIn('id', $ids)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
+        if ($validIds->count() !== $ids->count()) {
+            throw ValidationException::withMessages([
+                'region_ids' => 'มีภูมิภาคที่เลือกไม่ถูกต้อง',
+            ]);
+        }
+
+        return $validIds->all();
+    }
+
+    private function syncFactoryRegions(Factory $factory, array $regionIds): void
+    {
+        $factory->regions()->sync($regionIds);
+
+        $factory->load('parentZone');
+        if (! $factory->parentZone?->isRoute()) {
+            $factory->update(['parent_zone_id' => $regionIds[0] ?? null]);
+        }
     }
 
     /**
@@ -271,8 +319,8 @@ class FactoryController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'shot_name' => 'required|string|max:255',
             'full_name' => 'required|string|max:255',
+            'shot_name' => 'nullable|string|max:255',
             'factory_code' => 'nullable|string|max:10',
             'address' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:100',
@@ -280,12 +328,13 @@ class FactoryController extends Controller
             'latitude' => 'nullable|string|max:50',
             'longitude' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:255',
-            'parent_zone_id' => 'nullable|integer|exists:tb_parent_zone,id',
         ]);
+
+        $regionIds = $this->validatedFactoryRegionIds($request);
 
         $factory = Factory::create([
             'inactive' => 0,
-            'shot_name' => $request->shot_name,
+            'shot_name' => $request->input('shot_name') ?: $request->full_name,
             'full_name' => $request->full_name,
             'factory_code' => $request->factory_code,
             'address' => $request->address,
@@ -294,9 +343,11 @@ class FactoryController extends Controller
             'latitude' => $request->latitude,
             'longitude' => $request->longitude,
             'note' => $request->note,
-            'parent_zone_id' => $request->parent_zone_id,
+            'parent_zone_id' => $regionIds[0] ?? null,
             'update_by' => auth()->id(),
         ]);
+
+        $this->syncFactoryRegions($factory, $regionIds);
 
         return $this->redirectAfterFactorySave(
             $request,
@@ -310,7 +361,12 @@ class FactoryController extends Controller
      */
     public function show($id)
     {
-        $factory = Factory::with('parentZone')->findOrFail($id);
+        $factory = Factory::with([
+            'parentZone.parentZone',
+            'regions',
+            'updater:id,full_name,uname',
+        ])->findOrFail($id);
+
         return view('factories.show', compact('factory'));
     }
 
@@ -319,7 +375,7 @@ class FactoryController extends Controller
      */
     public function edit($id)
     {
-        $factory = Factory::findOrFail($id);
+        $factory = Factory::with('regions')->findOrFail($id);
         $parentZones = ParentZone::query()->active()->regions()->orderBy('parent_zone_name', 'asc')->get();
 
         return view('factories.edit', compact('factory', 'parentZones'));
@@ -331,8 +387,8 @@ class FactoryController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'shot_name' => 'required|string|max:255',
             'full_name' => 'required|string|max:255',
+            'shot_name' => 'nullable|string|max:255',
             'factory_code' => 'nullable|string|max:10',
             'address' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:100',
@@ -340,14 +396,15 @@ class FactoryController extends Controller
             'latitude' => 'nullable|string|max:50',
             'longitude' => 'nullable|string|max:50',
             'note' => 'nullable|string|max:255',
-            'parent_zone_id' => 'nullable|integer|exists:tb_parent_zone,id',
             'inactive' => 'required|integer|in:0,1',
         ]);
+
+        $regionIds = $this->validatedFactoryRegionIds($request);
 
         $factory = Factory::findOrFail($id);
         $factory->update([
             'inactive' => $request->inactive,
-            'shot_name' => $request->shot_name,
+            'shot_name' => $request->input('shot_name') ?: $request->full_name,
             'full_name' => $request->full_name,
             'factory_code' => $request->factory_code,
             'address' => $request->address,
@@ -356,9 +413,10 @@ class FactoryController extends Controller
             'latitude' => $request->latitude,
             'longitude' => $request->longitude,
             'note' => $request->note,
-            'parent_zone_id' => $request->parent_zone_id,
             'update_by' => auth()->id(),
         ]);
+
+        $this->syncFactoryRegions($factory, $regionIds);
 
         return $this->redirectAfterFactorySave(
             $request,
