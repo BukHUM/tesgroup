@@ -60,8 +60,16 @@ class MobileTransactionController extends Controller
             $data = array_slice($built, $pagination->offset(), $pagination->perPage);
             $hoscode = $listQuery->fetchHospitalCodes();
             $superUser = $user->bypassesMobileEmployeeScope();
-            $todayStats = app(MobileHomeCollectionStatsService::class)
-                ->statsForUser((int) $user->id);
+            $todayStats = null;
+            try {
+                $todayStats = app(MobileHomeCollectionStatsService::class)
+                    ->statsForUser((int) $user->id);
+            } catch (\Throwable $statsEx) {
+                \Log::warning('mobile hos today_stats failed', [
+                    'user_id' => $user->id,
+                    'message' => $statsEx->getMessage(),
+                ]);
+            }
 
             return response()->json([
                 'fnsuccess' => $success,
@@ -72,7 +80,7 @@ class MobileTransactionController extends Controller
                 'user_id' => (int) $user->id,
                 'employee_scoped' => ! $superUser,
                 'mobile_super_user' => $superUser,
-                'today_stats' => $todayStats,
+                'today_stats' => $todayStats ?? (object) [],
                 'pagination' => $pagination->meta($total),
                 'appver' => $this->getAppVersion(),
             ], 200);

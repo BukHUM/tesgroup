@@ -90,9 +90,6 @@ class _HospitalsState extends State<Hospitals> {
   bool get _isScheduledDueScreen =>
       widget.statsFilter == HospitalStatsFilter.scheduledDue;
 
-  bool get _isTodayStatsScreen =>
-      isTodayStatsFilter(widget.statsFilter);
-
   bool get _todayListBlocked =>
       isTodayStatsFilter(_activeStatsFilter) && _gateScheduledDueCount > 0;
 
@@ -630,9 +627,9 @@ class _HospitalsState extends State<Hospitals> {
         : '';
     final dateTh = ThaiDateFormat.formatDocDate(d.docdate);
     if (d.isScheduledGroup) {
-      return '${scheduleLine}วันที่ในเอกสาร: $dateTh   ${d.orderno}';
+      return '$scheduleLineวันที่ในเอกสาร: $dateTh   ${d.orderno}';
     }
-    return '${scheduleLine}วันที่เอกสาร: $dateTh   ${d.orderno}';
+    return '$scheduleLineวันที่เอกสาร: $dateTh   ${d.orderno}';
   }
 
   Widget _hospitalCard(HospitalsModel d) {
@@ -851,6 +848,7 @@ class _HospitalsState extends State<Hospitals> {
     if (force) {
       await _purgeStaleHospitalCache();
     }
+    if (!mounted) return;
     await _hosServ.loadTransactions(
       context,
       forceRefresh: force,

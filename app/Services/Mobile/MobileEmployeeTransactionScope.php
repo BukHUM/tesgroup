@@ -45,7 +45,11 @@ final class MobileEmployeeTransactionScope
     private static function applyPersonnel(Builder $query, int $userId, string $table): void
     {
         $query->where(function (Builder $q) use ($userId, $table) {
-            $q->where("{$table}.driver_id", $userId);
+            $hasDriver = false;
+            if (Schema::hasColumn('tb_transaction', 'driver_id')) {
+                $hasDriver = true;
+                $q->where("{$table}.driver_id", $userId);
+            }
 
             for ($seq = 1; $seq <= 5; $seq++) {
                 $col = 'worker_id'.$seq;
@@ -55,12 +59,19 @@ final class MobileEmployeeTransactionScope
             }
 
             if (Schema::hasTable('tb_transaction_worker')) {
-                $q->orWhereIn("{$table}.id", function (Builder $sub) use ($userId) {
+                $workerClause = function (Builder $sub) use ($userId): void {
                     $sub->select('transaction_id')
                         ->from('tb_transaction_worker')
                         ->where('inactive', 0)
                         ->where('user_id', $userId);
-                });
+                };
+                if ($hasDriver) {
+                    $q->orWhereIn("{$table}.id", $workerClause);
+                } else {
+                    $q->whereIn("{$table}.id", $workerClause);
+                }
+            } elseif (! $hasDriver) {
+                $q->whereRaw('0 = 1');
             }
         });
     }

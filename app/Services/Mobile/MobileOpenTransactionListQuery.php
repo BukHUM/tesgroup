@@ -179,7 +179,7 @@ class MobileOpenTransactionListQuery
             ->whereRaw("{$scheduleEnabledSql} IN ('true', '1')")
             ->whereRaw("{$scheduleSlotsSql} > 0");
 
-        MobileEmployeeTransactionScope::constrainForUser($query, $user);
+        MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
 
         return (int) $query->count();
     }

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Mobile\MobileEmployeeTransactionScope;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class MobileHomeCollectionStatsServiceTest extends TestCase
@@ -25,7 +26,15 @@ class MobileHomeCollectionStatsServiceTest extends TestCase
         MobileEmployeeTransactionScope::constrainForUser($query, $user);
 
         $sql = $query->toSql();
-        $this->assertStringContainsString('driver_id', $sql);
+        if (Schema::hasColumn('tb_transaction', 'driver_id')
+            || Schema::hasTable('tb_transaction_worker')) {
+            $usesPersonnelScope = str_contains($sql, 'driver_id')
+                || str_contains($sql, 'tb_transaction_worker')
+                || str_contains($sql, 'worker_id');
+            $this->assertTrue($usesPersonnelScope, 'Expected driver/worker personnel scope in SQL');
+        } else {
+            $this->assertStringContainsString('0 = 1', $sql);
+        }
         $this->assertStringNotContainsString('route_parent_zone_id', $sql);
         $this->assertStringNotContainsString('parent_zone_id', $sql);
     }

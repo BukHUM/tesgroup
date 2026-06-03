@@ -13,6 +13,10 @@ List<HospitalsModel> filterHospitalListForLoggedInUser(
   if (userId <= 0) {
     return items;
   }
+  final hasDriverIds = items.any((e) => e.driverId.trim().isNotEmpty);
+  if (!hasDriverIds) {
+    return items;
+  }
   return items
       .where(
         (e) =>

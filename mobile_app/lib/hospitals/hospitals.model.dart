@@ -1,4 +1,3 @@
-import 'package:flutterapp/hospitals/hospitals.controller.dart';
 import 'package:flutterapp/utils/transaction_ref_no.dart';
 
 class HospitalsModel {
