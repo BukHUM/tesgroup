@@ -50,6 +50,22 @@ class DriverLocationTrackService {
       return DepartureStartResult.failed('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์');
     }
 
+    final queued = body['queued'] == true;
+    if (queued) {
+      _activeTransactionId = transactionId;
+      _activeHospitalId = hospitalId;
+      await _persistActive();
+      _startTimer();
+      unawaited(_sendLocationOnce());
+      return DepartureStartResult.ok(
+        hospitalName: hospitalName,
+        lineSent: false,
+        serverMessage: body['message']?.toString() ??
+            'บันทึกชั่วคราวในเครื่อง — จะส่งเมื่อมีอินเทอร์เน็ต',
+        trackUrl: null,
+      );
+    }
+
     if (body['fnsuccess']?.toString() != 'true') {
       return DepartureStartResult.failed(
         body['message']?.toString() ?? 'เริ่มเดินทางไม่สำเร็จ',

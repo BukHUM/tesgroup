@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Concerns\HandlesMobileIdempotency;
 use App\Models\Transaction;
 use App\Services\LineCollectionNotificationService;
 use App\Services\TransactionCollectionStatusService;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 class MobileLineController extends Controller
 {
+    use HandlesMobileIdempotency;
+
     public function __construct(
         private readonly LineCollectionNotificationService $lineNotifications,
         private readonly TransactionCollectionStatusService $collectionStatus,
@@ -22,6 +25,10 @@ class MobileLineController extends Controller
      */
     public function startDeparture(Request $request)
     {
+        if ($cached = $this->mobileIdempotencyCachedResponse($request)) {
+            return response()->json($cached, 200);
+        }
+
         $request->validate([
             'transaction_id' => 'required_without:transection_id|integer',
             'transection_id' => 'required_without:transaction_id|integer',
@@ -43,6 +50,8 @@ class MobileLineController extends Controller
             $transaction,
             $request->input('next_hospital_id') ? (int) $request->input('next_hospital_id') : null,
         );
+
+        $this->mobileIdempotencyStore($request, $result);
 
         return response()->json($result, 200);
     }
@@ -91,6 +100,12 @@ class MobileLineController extends Controller
      */
     public function checkIn(Request $request)
     {
+        if ($cached = $this->mobileIdempotencyCachedResponse($request)) {
+            return response()->json(array_merge($cached, [
+                'appver' => $this->getAppVersion(),
+            ]), 200);
+        }
+
         $request->validate([
             'transaction_id' => 'required_without:transection_id|integer',
             'transection_id' => 'required_without:transaction_id|integer',
@@ -115,9 +130,12 @@ class MobileLineController extends Controller
             $request->user()?->id,
         );
 
-        return response()->json(array_merge($result, [
+        $payload = array_merge($result, [
             'appver' => $this->getAppVersion(),
-        ]), 200);
+        ]);
+        $this->mobileIdempotencyStore($request, $payload);
+
+        return response()->json($payload, 200);
     }
 
     /**
@@ -125,6 +143,12 @@ class MobileLineController extends Controller
      */
     public function checkOut(Request $request)
     {
+        if ($cached = $this->mobileIdempotencyCachedResponse($request)) {
+            return response()->json(array_merge($cached, [
+                'appver' => $this->getAppVersion(),
+            ]), 200);
+        }
+
         $request->validate([
             'transaction_id' => 'required_without:transection_id|integer',
             'transection_id' => 'required_without:transaction_id|integer',
@@ -140,9 +164,12 @@ class MobileLineController extends Controller
             $request->user()?->id,
         );
 
-        return response()->json(array_merge($result, [
+        $payload = array_merge($result, [
             'appver' => $this->getAppVersion(),
-        ]), 200);
+        ]);
+        $this->mobileIdempotencyStore($request, $payload);
+
+        return response()->json($payload, 200);
     }
 
     /**

@@ -6,7 +6,7 @@ class MobileCacheDb {
   MobileCacheDb._();
   static final MobileCacheDb instance = MobileCacheDb._();
 
-  static const int _version = 1;
+  static const int _version = 2;
   Database? _db;
 
   Future<Database> get database async {
@@ -20,16 +20,51 @@ class MobileCacheDb {
       path,
       version: _version,
       onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE cache_rows (
-            cache_key TEXT PRIMARY KEY,
-            payload TEXT NOT NULL,
-            updated_at_ms INTEGER NOT NULL
-          )
-        ''');
+        await _createV1(db);
+        await _createV2Extras(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 1) {
+          await _createV1(db);
+        }
+        if (oldVersion < 2) {
+          await _createV2Extras(db);
+        }
       },
     );
     return _db!;
+  }
+
+  static Future<void> _createV1(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cache_rows (
+        cache_key TEXT PRIMARY KEY,
+        payload TEXT NOT NULL,
+        updated_at_ms INTEGER NOT NULL
+      )
+    ''');
+  }
+
+  static Future<void> _createV2Extras(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS mobile_outbox (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        api_path TEXT NOT NULL,
+        body_json TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        retry_count INTEGER NOT NULL DEFAULT 0,
+        created_at_ms INTEGER NOT NULL,
+        last_error TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS qr_by_hospital (
+        hospital_id INTEGER PRIMARY KEY,
+        payload TEXT NOT NULL,
+        updated_at_ms INTEGER NOT NULL
+      )
+    ''');
   }
 
   /// Test-only: close and delete in-memory handling.

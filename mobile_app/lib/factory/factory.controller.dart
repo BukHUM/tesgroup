@@ -15,6 +15,8 @@ class FactoryListSnapshot {
     required this.fromCache,
     required this.isRefreshing,
     this.networkFailed = false,
+    this.hasMore = false,
+    this.isLoadingMore = false,
   });
 
   final List<HospitalsModel> items;
@@ -22,14 +24,44 @@ class FactoryListSnapshot {
   final bool fromCache;
   final bool isRefreshing;
   final bool networkFailed;
+  final bool hasMore;
+  final bool isLoadingMore;
 }
 
 class FactoryServices {
+  bool hasMore = false;
+  bool _loadingMore = false;
+  int _currentPage = 1;
+  static const int _perPage = 40;
+
+  bool _parseHasMore(Map<String, dynamic> body) {
+    final p = body['pagination'];
+    if (p is Map) {
+      return p['has_more'] == true;
+    }
+    return false;
+  }
   Future<void> loadTransactions(
     BuildContext context, {
     required void Function(FactoryListSnapshot snap) onUpdate,
     bool forceRefresh = false,
+    bool loadMore = false,
+    List<HospitalsModel> existingItems = const [],
   }) async {
+    if (loadMore) {
+      if (!hasMore || _loadingMore) return;
+      _loadingMore = true;
+      onUpdate(
+        FactoryListSnapshot(
+          items: existingItems,
+          updatedAt: null,
+          fromCache: false,
+          isRefreshing: false,
+          hasMore: hasMore,
+          isLoadingMore: true,
+        ),
+      );
+    }
     FactoryListCachePayload? cached;
     try {
       cached = await FactoryListCache.instance.load();
@@ -37,7 +69,7 @@ class FactoryServices {
       appDebugLog('FactoryListCache.load: $e');
     }
 
-    if (cached != null && cached.items.isNotEmpty) {
+    if (!loadMore && cached != null && cached.items.isNotEmpty) {
       onUpdate(
         FactoryListSnapshot(
           items: cached.items,
@@ -46,7 +78,7 @@ class FactoryServices {
           isRefreshing: true,
         ),
       );
-    } else if (!forceRefresh) {
+    } else if (!loadMore && !forceRefresh) {
       onUpdate(
         FactoryListSnapshot(
           items: const [],
@@ -64,15 +96,25 @@ class FactoryServices {
     List<HospitalsModel> listData = <HospitalsModel>[];
     var networkOk = false;
 
+    final page = loadMore ? _currentPage + 1 : 1;
     try {
-      final res = await sv.postData(<String, String>{'id': ''}, context, null);
+      final res = await sv.postData(<String, String>{
+        'id': '',
+        'page': page.toString(),
+        'per_page': _perPage.toString(),
+      }, context, null);
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']) as Map<String, dynamic>;
         if (body['fnsuccess'] == 'true') {
           final x = HospitalsModel();
-          listData = x.toMyLIST(body['data'], null, 'fac');
+          final pageItems = x.toMyLIST(body['data'], null, 'fac');
+          listData = loadMore ? [...existingItems, ...pageItems] : pageItems;
+          hasMore = _parseHasMore(body);
+          _currentPage = page;
           networkOk = true;
-          await FactoryListCache.instance.save(listData);
+          if (!loadMore) {
+            await FactoryListCache.instance.save(listData);
+          }
         } else {
           appDebugLog('FactoryServices: ${res['body']}');
         }
@@ -81,6 +123,8 @@ class FactoryServices {
       }
     } catch (e) {
       appDebugLog('FactoryServices.loadTransactions: $e');
+    } finally {
+      _loadingMore = false;
     }
 
     if (networkOk) {
@@ -90,12 +134,14 @@ class FactoryServices {
           updatedAt: DateTime.now(),
           fromCache: false,
           isRefreshing: false,
+          hasMore: hasMore,
+          isLoadingMore: false,
         ),
       );
       return;
     }
 
-    if (cached != null && cached.items.isNotEmpty) {
+    if (!loadMore && cached != null && cached.items.isNotEmpty) {
       onUpdate(
         FactoryListSnapshot(
           items: cached.items,
@@ -103,6 +149,8 @@ class FactoryServices {
           fromCache: true,
           isRefreshing: false,
           networkFailed: true,
+          hasMore: false,
+          isLoadingMore: false,
         ),
       );
       return;
@@ -110,11 +158,13 @@ class FactoryServices {
 
     onUpdate(
       FactoryListSnapshot(
-        items: const [],
+        items: loadMore ? existingItems : const [],
         updatedAt: null,
         fromCache: false,
         isRefreshing: false,
-        networkFailed: true,
+        networkFailed: !loadMore,
+        hasMore: hasMore,
+        isLoadingMore: false,
       ),
     );
   }

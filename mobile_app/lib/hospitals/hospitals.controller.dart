@@ -11,7 +11,9 @@ import 'package:flutterapp/utils/map_launch_util.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/hospitals/hospital_list_filter.dart';
 import 'package:flutterapp/hospitals/hospital_list_order.dart';
+import 'package:flutterapp/services/mobile_qr_sync_service.dart';
 
 /// Snapshot while loading hospital collection list (cache + network).
 class HospitalListSnapshot {
@@ -22,6 +24,8 @@ class HospitalListSnapshot {
     required this.fromCache,
     required this.isRefreshing,
     this.networkFailed = false,
+    this.hasMore = false,
+    this.isLoadingMore = false,
   });
 
   final List<HospitalsModel> items;
@@ -30,10 +34,16 @@ class HospitalListSnapshot {
   final bool fromCache;
   final bool isRefreshing;
   final bool networkFailed;
+  final bool hasMore;
+  final bool isLoadingMore;
 }
 
 class HospitalService {
   dynamic hosCode = [];
+  bool hasMore = false;
+  bool _loadingMore = false;
+  int _currentPage = 1;
+  static const int _perPage = 40;
 
   Future<Position?> _locationForSort() async {
     try {
@@ -57,20 +67,7 @@ class HospitalService {
     final x = HospitalsModel();
     var listData = x.toMyLIST(body['data'], null, 'hos');
     final serverToday = body['server_today']?.toString() ?? '';
-    final rawList = body['data'];
-    final apiHasListGroups = rawList is List &&
-        rawList.isNotEmpty &&
-        rawList.first is Map &&
-        (rawList.first as Map).containsKey('list_group');
-    if (!apiHasListGroups && serverToday.length >= 10) {
-      listData = listData
-          .where(
-            (e) =>
-                e.docdate.length >= 10 &&
-                e.docdate.substring(0, 10) == serverToday,
-          )
-          .toList();
-    }
+    listData = filterHospitalCollectionByServerToday(listData, serverToday);
     return orderHospitalCollectionList(
       listData,
       userLat: userLat,
@@ -78,21 +75,60 @@ class HospitalService {
     );
   }
 
+  bool _parseHasMore(Map<String, dynamic> body) {
+    final p = body['pagination'];
+    if (p is Map) {
+      return p['has_more'] == true;
+    }
+    return false;
+  }
+
+  List<int> _hospitalIdsFrom(List<HospitalsModel> items) {
+    return items
+        .map((e) => int.tryParse(e.hospitalid) ?? 0)
+        .where((id) => id > 0)
+        .toSet()
+        .toList();
+  }
+
   /// Stale-while-revalidate: cache immediately, then network.
   Future<void> loadTransactions(
     BuildContext context, {
     required void Function(HospitalListSnapshot snap) onUpdate,
     bool forceRefresh = false,
+    bool loadMore = false,
+    List<HospitalsModel> existingItems = const [],
   }) async {
+    if (loadMore) {
+      if (!hasMore || _loadingMore) return;
+      _loadingMore = true;
+      onUpdate(
+        HospitalListSnapshot(
+          items: existingItems,
+          hosCode: hosCode is List ? List<dynamic>.from(hosCode as List) : [],
+          updatedAt: null,
+          fromCache: false,
+          isRefreshing: false,
+          hasMore: hasMore,
+          isLoadingMore: true,
+        ),
+      );
+    }
     hosCode = [];
     HospitalListCachePayload? cached;
     try {
       cached = await HospitalListCache.instance.load();
+      if (cached != null &&
+          cached.serverToday.isNotEmpty &&
+          cached.serverToday != deviceTodayYmd()) {
+        await HospitalListCache.instance.clear();
+        cached = null;
+      }
     } catch (e) {
       appDebugLog('HospitalListCache.load: $e');
     }
 
-    if (cached != null && cached.items.isNotEmpty) {
+    if (!loadMore && cached != null && cached.items.isNotEmpty) {
       hosCode = cached.hosCode;
       onUpdate(
         HospitalListSnapshot(
@@ -103,7 +139,7 @@ class HospitalService {
           isRefreshing: true,
         ),
       );
-    } else if (!forceRefresh) {
+    } else if (!loadMore && !forceRefresh) {
       onUpdate(
         HospitalListSnapshot(
           items: const [],
@@ -123,24 +159,44 @@ class HospitalService {
     List<HospitalsModel> listData = <HospitalsModel>[];
     var networkOk = false;
 
+    final page = loadMore ? _currentPage + 1 : 1;
     try {
-      final res = await sv.postData(<String, String>{'id': ''}, context, null);
+      final res = await sv.postData(<String, String>{
+        'id': '',
+        'page': page.toString(),
+        'per_page': _perPage.toString(),
+      }, context, null);
       if (res['statusCode'] == 200) {
         final body = jsonDecode(res['body']) as Map<String, dynamic>;
         if (body['fnsuccess'] == 'true') {
           final pos = await locationFuture;
-          listData = _parseAndOrder(
+          final pageItems = _parseAndOrder(
             body,
             pos?.latitude,
             pos?.longitude,
           );
+          listData = loadMore
+              ? [...existingItems, ...pageItems]
+              : pageItems;
+          hasMore = _parseHasMore(body);
+          _currentPage = page;
           hosCode = body['hoscode'] is List
               ? List<dynamic>.from(body['hoscode'] as List)
               : <dynamic>[];
           networkOk = true;
-          await HospitalListCache.instance.save(
-            items: listData,
-            hosCode: hosCode,
+          if (!loadMore) {
+            final serverToday = body['server_today']?.toString() ?? '';
+            await HospitalListCache.instance.save(
+              items: listData,
+              hosCode: hosCode,
+              serverToday: serverToday,
+            );
+          }
+          unawaited(
+            MobileQrSyncService.instance.syncForHospitals(
+              _hospitalIdsFrom(listData),
+              context: context,
+            ),
           );
         } else {
           appDebugLog(res['body']);
@@ -150,6 +206,8 @@ class HospitalService {
       }
     } catch (e) {
       appDebugLog('HospitalService.loadTransactions: $e');
+    } finally {
+      _loadingMore = false;
     }
 
     if (networkOk) {
@@ -160,12 +218,14 @@ class HospitalService {
           updatedAt: DateTime.now(),
           fromCache: false,
           isRefreshing: false,
+          hasMore: hasMore,
+          isLoadingMore: false,
         ),
       );
       return;
     }
 
-    if (cached != null && cached.items.isNotEmpty) {
+    if (!loadMore && cached != null && cached.items.isNotEmpty) {
       onUpdate(
         HospitalListSnapshot(
           items: cached.items,
@@ -174,6 +234,8 @@ class HospitalService {
           fromCache: true,
           isRefreshing: false,
           networkFailed: true,
+          hasMore: false,
+          isLoadingMore: false,
         ),
       );
       return;
@@ -181,12 +243,14 @@ class HospitalService {
 
     onUpdate(
       HospitalListSnapshot(
-        items: const [],
+        items: loadMore ? existingItems : const [],
         hosCode: const [],
         updatedAt: null,
         fromCache: false,
         isRefreshing: false,
-        networkFailed: true,
+        networkFailed: !loadMore,
+        hasMore: hasMore,
+        isLoadingMore: false,
       ),
     );
   }

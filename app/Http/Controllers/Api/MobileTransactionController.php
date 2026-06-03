@@ -15,6 +15,9 @@ use App\Models\WasteType;
 use App\Models\TankQrcode;
 use App\Http\Controllers\NotificationController;
 use App\Services\LineCollectionNotificationService;
+use App\Services\Mobile\MobileHospitalCollectionListBuilder;
+use App\Services\Mobile\MobileListPagination;
+use App\Services\Mobile\MobileOpenTransactionListQuery;
 
 class MobileTransactionController extends Controller
 {
@@ -31,66 +34,25 @@ class MobileTransactionController extends Controller
         $id = 1; // Default user ID for testing
         
         try {
-            // ใช้ query แทน stored procedure (เนื่องจาก stored procedure ไม่มีอยู่)
-            // กรองเฉพาะรายการที่ยังไม่เสร็จสิ้น โดยใช้ข้อมูลจาก tb_transaction_sign
-            // แสดงเฉพาะรายการที่ยังไม่เสร็จสิ้น (ใช้ time_out เป็นหลัก เหมือน Web App)
-            $tankIdsExpr = TransactionTankSql::coalescedTankIdsColumn('a');
-            $data = DB::select("
-                SELECT 
-                    a.id,
-                    a.doc_date,
-                    a.ref_no,
-                    a.hospital_id,
-                    b.hospital_name,
-                    b.latitude as hospt_lat,
-                    b.longitude as host_long,
-                    a.factory_id,
-                    c.shot_name as factory_name,
-                    c.latitude as fac_lat,
-                    c.longitude as fac_long,
-                    a.waste_type_id,
-                    d.waste_name,
-                    {$tankIdsExpr} as tank_ids,
-                    a.note,
-                    CONCAT('000000000000000', a.id) as orderno,
-                    'hos' as dt_group,
-                    (SELECT SUM(td.tank_waste_weight) FROM tb_transaction_dtl td WHERE td.transaction_id = a.id AND td.inactive = 0) as sum_wg,
-                    c.address as fac_address,
-                    a.time_in,
-                    a.time_out,
-                    a.departure_started_at,
-                    a.checked_in_at,
-                    a.completed_at,
-                    a.car_id,
-                    e.car_no,
-                    a.tankcar,
-                    a.qty,
-                    b.zone_id,
-                    (SELECT COUNT(DISTINCT td.qr_id) FROM tb_transaction_dtl td WHERE td.transaction_id = a.id AND td.inactive = 0) as tankhos,
-                    CASE 
-                        WHEN a.completed_at IS NOT NULL THEN 'completed'
-                        WHEN a.checked_in_at IS NOT NULL THEN 'in_progress'
-                        WHEN a.departure_started_at IS NOT NULL THEN 'departing'
-                        ELSE 'pending'
-                    END as status
-                FROM tb_transaction a
-                LEFT JOIN tb_hospital b ON a.hospital_id = b.id AND b.inactive = 0
-                LEFT JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
-                LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
-                LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
-                WHERE a.inactive = 0 
-                AND a.completed_at IS NULL
-                ORDER BY a.doc_date DESC
-                LIMIT 50
-            ");
-            
-            $hoscode = DB::select("select id,hospital_code from tb_hospital where inactive = 0 and hospital_code IS NOT NULL and hospital_code <> '' order by hospital_code");
-            
+            $listQuery = app(MobileOpenTransactionListQuery::class);
+            $listBuilder = app(MobileHospitalCollectionListBuilder::class);
+
+            $pagination = MobileListPagination::fromRequest($request);
+            $userLat = $request->filled('lat') ? (float) $request->input('lat') : null;
+            $userLng = $request->filled('lng') ? (float) $request->input('lng') : null;
+            $rows = $listQuery->fetchHospitalRows();
+            $built = $listBuilder->build($rows, $userLat, $userLng);
+            $total = count($built);
+            $data = array_slice($built, $pagination->offset(), $pagination->perPage);
+            $hoscode = $listQuery->fetchHospitalCodes();
+
             return response()->json([
                 'fnsuccess' => $success,
                 'data' => $data,
                 'hoscode' => $hoscode,
                 'message' => $msg,
+                'server_today' => now()->format('Y-m-d'),
+                'pagination' => $pagination->meta($total),
                 'appver' => $this->getAppVersion(),
             ], 200);
             
@@ -118,63 +80,18 @@ class MobileTransactionController extends Controller
         $success = 'true';
 
         try {
-            $tankIdsExpr = TransactionTankSql::coalescedTankIdsColumn('a');
-            $data = DB::select("
-                SELECT 
-                    a.id,
-                    a.doc_date,
-                    a.ref_no,
-                    a.hospital_id,
-                    b.hospital_name,
-                    b.latitude as hospt_lat,
-                    b.longitude as host_long,
-                    a.factory_id,
-                    c.shot_name as factory_name,
-                    c.latitude as fac_lat,
-                    c.longitude as fac_long,
-                    a.waste_type_id,
-                    d.waste_name,
-                    {$tankIdsExpr} as tank_ids,
-                    a.note,
-                    CONCAT('000000000000000', a.id) as orderno,
-                    'fac' as dt_group,
-                    (SELECT SUM(td.tank_waste_weight) FROM tb_transaction_dtl td WHERE td.transaction_id = a.id AND td.inactive = 0) as sum_wg,
-                    c.address as fac_address,
-                    a.time_in,
-                    a.time_out,
-                    a.departure_started_at,
-                    a.checked_in_at,
-                    a.completed_at,
-                    a.car_id,
-                    e.car_no,
-                    a.tankcar,
-                    a.qty,
-                    b.zone_id,
-                    (SELECT COUNT(DISTINCT td.qr_id) FROM tb_transaction_dtl td WHERE td.transaction_id = a.id AND td.inactive = 0) as tankhos,
-                    CASE 
-                        WHEN a.completed_at IS NOT NULL THEN 'completed'
-                        WHEN a.checked_in_at IS NOT NULL THEN 'in_progress'
-                        WHEN a.departure_started_at IS NOT NULL THEN 'departing'
-                        ELSE 'pending'
-                    END as status
-                FROM tb_transaction a
-                LEFT JOIN tb_hospital b ON a.hospital_id = b.id AND b.inactive = 0
-                LEFT JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
-                LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
-                LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
-                WHERE a.inactive = 0 
-                AND a.completed_at IS NULL
-                ORDER BY a.doc_date DESC
-                LIMIT 50
-            ");
-
-            $hoscode = DB::select("select id,hospital_code from tb_hospital where inactive = 0 and hospital_code IS NOT NULL and hospital_code <> '' order by hospital_code");
+            $pagination = MobileListPagination::fromRequest($request);
+            $listQuery = app(MobileOpenTransactionListQuery::class);
+            $total = $listQuery->countFactoryOpen();
+            $data = $listQuery->fetchFactoryRows($pagination->offset(), $pagination->perPage);
+            $hoscode = $listQuery->fetchHospitalCodes();
 
             return response()->json([
                 'fnsuccess' => $success,
                 'data' => $data,
                 'hoscode' => $hoscode,
                 'message' => $msg,
+                'pagination' => $pagination->meta($total),
                 'appver' => $this->getAppVersion(),
             ], 200);
         } catch (\Throwable $e) {
@@ -1181,8 +1098,11 @@ class MobileTransactionController extends Controller
     }
 
     /**
-     * Home dashboard: collection job counts for today's doc_date (tb_transaction).
-     * total = all active rows today; completed = time_out set; pending = time_out null.
+     * Home dashboard: collection stats (tb_transaction).
+     *
+     * Today (doc_date = today): total, completed (time_out set), in_progress (checked in, not out),
+     * remaining (not checked in yet). Also overdue (doc_date &lt; today, still open) and
+     * distinct hospitals with open jobs today.
      */
     public function getHomeCollectionStats(Request $request)
     {
@@ -1198,19 +1118,42 @@ class MobileTransactionController extends Controller
                 ->selectRaw('
                     COUNT(*) as total,
                     COALESCE(SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END), 0) as completed,
-                    COALESCE(SUM(CASE WHEN time_out IS NULL THEN 1 ELSE 0 END), 0) as pending
+                    COALESCE(SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END), 0) as in_progress,
+                    COALESCE(SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END), 0) as remaining
                 ')
+                ->first();
+
+            $overdueRow = DB::table('tb_transaction')
+                ->where('inactive', 0)
+                ->where('doc_date', '<', $today)
+                ->whereNull('checked_in_at')
+                ->whereNull('time_out')
+                ->selectRaw('COUNT(*) as overdue')
+                ->first();
+
+            $hospitalsDueRow = DB::table('tb_transaction')
+                ->where('inactive', 0)
+                ->whereDate('doc_date', $today)
+                ->whereNull('time_out')
+                ->where('hospital_id', '>', 0)
+                ->selectRaw('COUNT(DISTINCT hospital_id) as hospitals_due')
                 ->first();
 
             $total = (int) ($row->total ?? 0);
             $completed = (int) ($row->completed ?? 0);
-            $pending = (int) ($row->pending ?? 0);
+            $inProgress = (int) ($row->in_progress ?? 0);
+            $remaining = (int) ($row->remaining ?? 0);
+            $pending = $inProgress + $remaining;
 
             $data = [(object) [
                 'stat_date' => $today,
                 'total' => $total,
                 'completed' => $completed,
+                'in_progress' => $inProgress,
+                'remaining' => $remaining,
                 'pending' => $pending,
+                'overdue' => (int) ($overdueRow->overdue ?? 0),
+                'hospitals_due' => (int) ($hospitalsDueRow->hospitals_due ?? 0),
             ]];
         } catch (\Throwable $e) {
             $msg = $e->getMessage();

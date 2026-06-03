@@ -3,6 +3,9 @@
 เอกสารนี้สรุปจากการตรวจโค้ดใต้ `mobile_app/` **ไม่รวม** `old_version/` (ถ้ามี)  
 ใช้เป็นแผนงานจริงได้: เรียงตามลำดับที่แนะนำ + checkbox
 
+**นโยบายประสิทธิภาพแอปมือถือ (เป้าเร็วที่สุด, cache, TTL):** [`MOBILE_PERFORMANCE_POLICY.md`](./MOBILE_PERFORMANCE_POLICY.md)  
+**กฎ Cursor สำหรับ AI:** [`.cursor/rules/mobile-performance.mdc`](../.cursor/rules/mobile-performance.mdc)
+
 **อัปเดตล่าสุด:** ดำเนินการครบตามขอบเขตที่ทำได้ใน repo — รายการที่เหลือเป็นงานต่อเนื่อง / ขึ้นกับธุรกิจหรือการวัดจริง
 
 ---
@@ -54,15 +57,21 @@
 
 - [x] **PF2.1** ลดการ refetch ซ้ำจากหน้าแรก — debounce `fetchHomeCollectionStats` หลัง `Navigator.pop` (`_scheduleHomeStatsRefresh`)  
 - [ ] **PF2.2** JSON ใหญ่: `compute()` / isolate — *ทำหลังมีโปรไฟล์จริง (P0.3)*  
+- [x] **PF2.5** Cache รายการ `hos`/`fac` + สถิติหน้าแรก (SQLite SWR)  
+- [x] **PF2.6** แยก login payload — `GET api/mobile/sync/master-data` + cache 24 ชม.  
+- [x] **PF2.7** QR incremental — `POST api/mobile/sync/qr` + `qr_by_hospital` SQLite  
+- [x] **PF2.8** Outbox ออฟไลน์ (เฟส 1) — `mobile_outbox` + sync FIFO + `Idempotency-Key` บน departure/check-in/out  
+- [x] **PF2.9** `tank_ids` — JOIN aggregate แทน correlated subquery ในรายการ mobile  
 - [x] **PF2.3** `AppApiClient` — client แบบ lazy + `dispose()` เมื่อ `AppLifecycleState.detached`  
 - [ ] **PF2.4** รูปเครือข่าย: `cacheWidth` / `ResizeImage` — *ยังไม่ลงทุกจุดที่โหลดรูป*  
 
 ### 2.2 UI & build
 
 - [x] **PF3.1** ลด `print` ใน hot path — คู่ S2.2  
-- [ ] **PF3.2** รายการยาว: pagination / lazy load — *งานใหญ่หลายหน้า — ทำเป็นทีละหน้าหลังวัด*  
-- [ ] **PF3.3** `GoogleFonts` bundle ใน release — *trade-off ขนาดแอป — ยังใช้ runtime fetch*  
-- [x] **PF3.4** หน้าแรก timer 1 วิ — นาฬิกาใช้ `ValueNotifier` + `ValueListenableBuilder` ไม่ `setState` ทั้งต้นไม้เมนู  
+- [x] **PF3.2** SQL รายการเปิด mobile (`MobileOpenTransactionListQuery`) — JOIN aggregate, กรองวันนี้ใน SQL, ดึงเฉพาะ `collection_day_json` (ไม่ส่ง schedule เต็ม)  
+- [x] **PF3.3** รายการยาว: pagination `page`/`per_page` + scroll โหลดเพิ่ม (hos/fac)  
+- [ ] **PF3.4** `GoogleFonts` bundle ใน release — *trade-off ขนาดแอป — ยังใช้ runtime fetch*  
+- [x] **PF3.5** หน้าแรก timer 1 วิ — นาฬิกาใช้ `ValueNotifier` + `ValueListenableBuilder` ไม่ `setState` ทั้งต้นไม้เมนู  
 
 ### 2.3 Build & release
 

@@ -1,0 +1,38 @@
+---
+description: แอปมือถือ WTMS ต้องเร็ว — cache-first, ไม่บังจอ, API เบา (ดู docs/MOBILE_PERFORMANCE_POLICY.md)
+globs: mobile_app/**,app/Http/Controllers/Api/**,routes/api.php
+alwaysApply: false
+---
+
+# Mobile performance (WTMS)
+
+อ่านเต็ม: [`docs/MOBILE_PERFORMANCE_POLICY.md`](../../docs/MOBILE_PERFORMANCE_POLICY.md)
+
+## MUST (ห้ามหลุด)
+
+- **List / stats read**: แสดงจาก cache ก่อน (stale-while-revalidate) — อย่ารอ network ถึงจะวาด UI
+- **`showLoading = false`** สำหรับโหลดรายการและสถิติหน้าแรก — ห้าม `ProgressDialog` เต็มจอ
+- **ห้าม `await` GPS ก่อน read API** — GPS คู่ขนานหรือหลัง response (timeout ≤ 10s)
+- **ปิด loading** ด้วย `appRootNavigatorKey` / `ProgressDialog.dismissAll` เมื่อออกจากหน้า
+- **Mutation**: feedback ทันที (<100ms); API write ใช้ timeout + ข้อความ error ชัด
+
+## API / SQL (เมื่อแตะ `MobileTransactionController` ฯลฯ)
+
+- กรอง `doc_date` / สถานะใน **SQL** ไม่ดึง hundreds แถวมากรอง PHP
+- Response **ไม่ส่ง** JSON ใหญ่ที่ไม่ใช้บนจอ (เช่น `collection_schedule` raw)
+- ลด subquery ต่อแถว — พิจารณา aggregate / index (`docs/TRANSACTION_PERFORMANCE_GUIDE.md`)
+- Login: อย่าเพิ่ม payload `allpos`/`qr` ทั้งระบบ — แยก sync endpoint
+
+## Cache TTL (ค่าเริ่มต้น)
+
+| ข้อมูล | TTL |
+|--------|-----|
+| Home stats | 2 นาที |
+| รายการ hos/fac | 3 นาที |
+| allpos | 24 ชม. |
+
+## ก่อนสรุปงาน
+
+- ทดสอบเปิดหน้ารายการสองครั้ง (ครั้งที่สองต้องเร็วกว่าหลังมี cache)
+- ทดสอบ pull-to-refresh ไม่ค้าง
+- `flutter test` ที่เกี่ยวข้อง

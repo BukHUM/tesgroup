@@ -12,6 +12,7 @@ import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
+import 'package:flutterapp/services/mobile_outbox_sync_service.dart';
 
 /// Releases [AppApiClient] sockets when the engine is torn down.
 class _AppApiLifecycleObserver extends WidgetsBindingObserver {
@@ -76,6 +77,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      unawaited(MobileOutboxSyncService.instance.flushPending());
       final ctx = appRootNavigatorKey.currentContext;
       if (ctx != null && ctx.mounted) {
         unawaited(GpsRequirement.ensureEnabled(ctx));

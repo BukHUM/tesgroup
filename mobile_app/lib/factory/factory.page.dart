@@ -25,15 +25,46 @@ class _FactoryPageState extends State<FactoryPage> {
   bool _isRefreshing = true;
   DateTime? _listUpdatedAt;
   bool _networkFailed = false;
+  bool _hasMore = false;
+  bool _loadingMore = false;
+  final ScrollController _scrollController = ScrollController();
+  final FactoryServices _facServ = FactoryServices();
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     Future.delayed(const Duration(milliseconds: 10), getData);
+  }
+
+  void _onScroll() {
+    if (!_hasMore || _loadingMore || _isRefreshing) return;
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 280) {
+      _loadMore();
+    }
+  }
+
+  Future<void> _loadMore() async {
+    await _facServ.loadTransactions(
+      context,
+      loadMore: true,
+      existingItems: data,
+      onUpdate: (snap) {
+        if (!mounted) return;
+        setState(() {
+          data = snap.items;
+          _hasMore = snap.hasMore;
+          _loadingMore = snap.isLoadingMore;
+        });
+      },
+    );
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
     ProgressDialog.dismissAll();
     super.dispose();
   }
@@ -98,17 +129,31 @@ class _FactoryPageState extends State<FactoryPage> {
     }
 
     return ListView.builder(
+      controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(
         top: AppTheme.gapMd,
         bottom: AppTheme.gapXl,
       ),
-      itemCount: data.length + (_bannerExtraItems()),
+      itemCount: data.length + (_bannerExtraItems()) + (_loadingMore ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == 0 && _updateBanner() != null) {
           return _updateBanner()!;
         }
-        final dataIndex = index - (_updateBanner() != null ? 1 : 0);
+        final bannerOffset = _updateBanner() != null ? 1 : 0;
+        if (_loadingMore && index == data.length + bannerOffset) {
+          return const Padding(
+            padding: EdgeInsets.all(AppTheme.gapMd),
+            child: Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+        final dataIndex = index - bannerOffset;
         final d = data[dataIndex];
         return TesListCard(
           margin: const EdgeInsets.symmetric(
@@ -314,7 +359,7 @@ class _FactoryPageState extends State<FactoryPage> {
   }
 
   Future<void> getData({bool force = false}) async {
-    await FactoryServices().loadTransactions(
+    await _facServ.loadTransactions(
       context,
       forceRefresh: force,
       onUpdate: (snap) {
@@ -324,6 +369,8 @@ class _FactoryPageState extends State<FactoryPage> {
           _isRefreshing = snap.isRefreshing;
           _listUpdatedAt = snap.updatedAt;
           _networkFailed = snap.networkFailed;
+          _hasMore = snap.hasMore;
+          _loadingMore = snap.isLoadingMore;
         });
       },
     );

@@ -122,7 +122,7 @@ class HospitalsModel {
       tankhos: json['tankhos'].toString(),
       dtgroup: dtgroup,
       status: json['status']?.toString() ?? 'pending',
-      listGroup: json['list_group']?.toString() ?? 'today',
+      listGroup: json['list_group']?.toString() ?? '',
       scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
     );
   }
@@ -202,7 +202,7 @@ class HospitalsModel {
       zoneid: json['zone_id']?.toString() ?? '',
       tankhos: json['tankhos']?.toString() ?? '',
       status: json['status']?.toString() ?? 'pending',
-      listGroup: json['list_group']?.toString() ?? 'today',
+      listGroup: json['list_group']?.toString() ?? '',
       scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
     );
   }

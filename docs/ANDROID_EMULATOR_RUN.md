@@ -58,7 +58,17 @@ flutter run -d android
 flutter run -d emulator-5554
 ```
 
-## 7. ต่อ API บน PC (emulator + แก้ 404 / Failed host lookup)
+## 7. ต่อ API
+
+### Staging (ค่าเริ่มต้นของแอป)
+
+แอปชี้ **`https://staging.wtms.thaien.co.th/`** โดยอัตโนมัติ (emulator / เครื่องจริงที่มีเน็ต) — รัน `flutter run` ได้เลยถ้าทดสอบกับ staging
+
+```powershell
+flutter run -d android
+```
+
+### Local XAMPP บน PC (emulator + แก้ 404 / Failed host lookup)
 
 ### `tesgroup.local` บน emulator
 

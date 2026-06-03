@@ -9,6 +9,7 @@ import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos.page.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/services/mobile_master_sync_service.dart';
+import 'package:flutterapp/services/mobile_outbox_sync_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/cache/home_stats_cache.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
@@ -85,6 +86,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       unawaited(_loadHomeStatsFromCache());
       fetchHomeCollectionStats();
       unawaited(MobileMasterSyncService.instance.syncFromServerIfStale(context));
+      unawaited(MobileOutboxSyncService.instance.flushPending());
       _scheduleLocalClockTick();
     });
   }

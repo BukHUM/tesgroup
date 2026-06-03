@@ -65,6 +65,14 @@ class MobileMasterSyncService {
         return cached != null;
       }
       final allposJson = jsonEncode(body['allpos'] ?? <dynamic>[]);
+      if (body['qr_deferred'] == true) {
+        await sv.setGlobalVariable(sv.keyAllPOS, allposJson);
+        await MobileMasterCache.instance.save(
+          allposJson: allposJson,
+          qrJson: (await MobileMasterCache.instance.load())?.qrJson ?? '[]',
+        );
+        return true;
+      }
       final qrJson = jsonEncode(body['qr'] ?? <dynamic>[]);
       await _persist(allposJson, qrJson);
       return true;

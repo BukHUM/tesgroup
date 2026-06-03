@@ -49,6 +49,13 @@ class CollectionStatusService {
     if (body == null) {
       return StatusActionResult.failed('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์');
     }
+    if (body['queued'] == true) {
+      return StatusActionResult.ok(
+        title: 'รอส่ง',
+        message: body['message']?.toString() ??
+            'บันทึกชั่วคราวในเครื่อง — จะส่งเมื่อมีอินเทอร์เน็ต',
+      );
+    }
     if (body['fnsuccess']?.toString() != 'true') {
       return StatusActionResult.failed(
         body['message']?.toString() ?? 'เช็คอินไม่สำเร็จ',
@@ -74,6 +81,13 @@ class CollectionStatusService {
 
     if (body == null) {
       return StatusActionResult.failed('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์');
+    }
+    if (body['queued'] == true) {
+      return StatusActionResult.ok(
+        title: 'รอส่ง',
+        message: body['message']?.toString() ??
+            'บันทึกชั่วคราวในเครื่อง — จะส่งเมื่อมีอินเทอร์เน็ต',
+      );
     }
     if (body['fnsuccess']?.toString() != 'true') {
       return StatusActionResult.failed(

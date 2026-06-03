@@ -23,6 +23,7 @@
 |--------|------------------------|
 | **Base** | `{API_BASE_URL}` ค่าเริ่มต้น `http://tesgroup.local/` + path เช่น `api/auth/login` → `http://tesgroup.local/api/auth/login` |
 | **Auth หลังล็อกอิน** | `Authorization: Bearer {plainSanctumToken}` — แอปเก็บ `original_token` จาก response login (ดู `Services.getToken()`) |
+| **Idempotency (mutation)** | Header `Idempotency-Key` สำหรับ `start-departure`, `check-in`, `check-out` — ซ้ำภายใน 24 ชม. คืน response เดิม |
 | **Content-Type ขาเข้า (ปัจจุบันในแอป)** | `application/x-www-form-urlencoded` (body เป็น `Map` ใน `Services.postData`) — **แนะนำ** ย้ายเป็น `application/json` ในเฟส 1 เมื่อทีมล็อก |
 | **รูปแบบ success ทั่วไป** | `{ "fnsuccess": "true"|true, "data": ..., "message": "..." }` |
 | **`appver`** | มีใน response login และ `tokenAuthentication` จาก `AuthController::getAppVersion()` — นโยบายบังคับบน client ยังเปิดให้ตัดสินใจ |
@@ -69,7 +70,10 @@
 | 25–29 | `api/firstweight/...` | POST | `POST /firstweight/...` | Sanctum | ชื่อตรง (รวมสะกด `hostpitals` ตามของเดิม) |
 | 30–32 | `api/requestchange/...` | POST | `POST /requestchange/...` | Sanctum | ชื่อตรง |
 | 33 | `api/gethomecollectionstats` | GET | `GET /gethomecollectionstats` | Sanctum | ต้องมี Bearer token |
-| 34 | `api/mobile/logs` | POST | `POST /mobile/logs` | Sanctum | JSON — ล็อกจากแอป → `storage/logs/mobile-app-*.log` (ดู §1.1) |
+| 34 | `api/mobile/sync/master-data` | GET | `GET /mobile/sync/master-data` | Sanctum | `allpos` เท่านั้น (`qr_deferred: true`) |
+| 34b | `api/mobile/sync/qr` | POST | `POST /mobile/sync/qr` | Sanctum | `hospital_ids` (JSON array) → `qr` เฉพาะ รพ. |
+| 34c | `api/mobiletransection/hos` / `fac` | POST | เหมือนเดิม | Sanctum | รองรับ `page`, `per_page` → `pagination.has_more` |
+| 35 | `api/mobile/logs` | POST | `POST /mobile/logs` | Sanctum | JSON — ล็อกจากแอป → `storage/logs/mobile-app-*.log` (ดู §1.1) |
 
 ---
 

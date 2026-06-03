@@ -60,4 +60,22 @@ class HospitalCollectionScheduleTest extends TestCase
         $this->assertSame('17:00', $presets[0]['time_out']);
         $this->assertSame([], $presets[0]['days']);
     }
+
+    public function test_slots_for_iso_weekday_and_label(): void
+    {
+        $schedule = HospitalCollectionSchedule::empty();
+        $schedule['days']['3']['enabled'] = true;
+        $schedule['days']['3']['slots'] = [
+            ['from' => '08:00', 'to' => '10:00'],
+            ['from' => '14:00', 'to' => '16:00'],
+        ];
+
+        $normalized = HospitalCollectionSchedule::normalize($schedule);
+        $slots = HospitalCollectionSchedule::slotsForIsoWeekday($normalized, 3);
+
+        $this->assertCount(2, $slots);
+        $this->assertSame('08:00', $slots[0]['from']);
+        $this->assertStringContainsString('08:00', HospitalCollectionSchedule::slotsLabelForIsoWeekday($normalized, 3));
+        $this->assertSame([], HospitalCollectionSchedule::slotsForIsoWeekday($normalized, 2));
+    }
 }

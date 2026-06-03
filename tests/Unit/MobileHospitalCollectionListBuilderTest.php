@@ -1,0 +1,100 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\Mobile\MobileHospitalCollectionListBuilder;
+use Carbon\Carbon;
+use Tests\TestCase;
+
+class MobileHospitalCollectionListBuilderTest extends TestCase
+{
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_splits_scheduled_and_today_and_sorts_by_list_group(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-06-03 10:00:00')); // Wednesday = ISO 3
+
+        $dayJson = json_encode([
+            'enabled' => true,
+            'slots' => [['from' => '09:00', 'to' => '10:00']],
+        ]);
+
+        $rows = [
+            (object) [
+                'id' => 1,
+                'doc_date' => '2026-06-03',
+                'hospital_name' => 'Today only',
+                'hospt_lat' => '13.70',
+                'host_long' => '100.50',
+                'collection_day_json' => null,
+            ],
+            (object) [
+                'id' => 2,
+                'doc_date' => '2026-06-01',
+                'hospital_name' => 'Scheduled overdue',
+                'hospt_lat' => '13.75',
+                'host_long' => '100.51',
+                'collection_day_json' => $dayJson,
+            ],
+        ];
+
+        $builder = new MobileHospitalCollectionListBuilder;
+        $out = $builder->build($rows, 13.74, 100.49);
+
+        $this->assertCount(2, $out);
+        $this->assertSame('scheduled', $out[0]->list_group);
+        $this->assertSame('2', (string) $out[0]->id);
+        $this->assertStringContainsString('09:00', $out[0]->schedule_time_label);
+        $this->assertSame('today', $out[1]->list_group);
+    }
+
+    public function test_excludes_future_doc_date(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-06-03 10:00:00'));
+
+        $rows = [
+            (object) [
+                'id' => 9,
+                'doc_date' => '2027-01-01',
+                'hospital_name' => 'Future',
+                'hospt_lat' => '0',
+                'host_long' => '0',
+                'collection_day_json' => null,
+            ],
+        ];
+
+        $out = (new MobileHospitalCollectionListBuilder)->build($rows, null, null);
+
+        $this->assertCount(0, $out);
+    }
+
+    public function test_doc_date_today_goes_to_today_group_not_scheduled(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-06-03 10:00:00'));
+
+        $dayJson = json_encode([
+            'enabled' => true,
+            'slots' => [['from' => '09:00', 'to' => '10:00']],
+        ]);
+
+        $rows = [
+            (object) [
+                'id' => 5,
+                'doc_date' => '2026-06-03',
+                'hospital_name' => 'Today with schedule',
+                'hospt_lat' => '13.70',
+                'host_long' => '100.50',
+                'collection_day_json' => $dayJson,
+            ],
+        ];
+
+        $out = (new MobileHospitalCollectionListBuilder)->build($rows, null, null);
+
+        $this->assertCount(1, $out);
+        $this->assertSame('today', $out[0]->list_group);
+    }
+}

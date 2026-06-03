@@ -108,33 +108,6 @@ class AuthController extends Controller
             $encode = $randomString2.''.$token2.''.$randomString3.''.(($secret_start1) - 10).'0'.(($secret_start1 + $secret_start2) * 2);
         }
 
-        $allPOS = [];
-        $qr = [];
-        try {
-            $allPOS = DB::select("
-                SELECT id,hospital_name as name,'hos' as dt_group
-                FROM tb_hospital
-                where inactive = 0 and IFNULL(zone_id,'') not in ('TES','') and IFNULL(hospital_name,'') <> ''
-                union all  
-                SELECT id,shot_name,'fac' as dt_group
-                FROM tb_factory
-                where inactive = 0
-                union all  
-                SELECT id,CONCAT('ทะเบียนรถ ', IFNULL(car_no, '')) as name,'car' as dt_group
-                FROM tb_car
-                where inactive = 0
-            ");
-
-            $qr = DB::select('
-                SELECT id,qrcode,tank_weight
-                FROM tb_tank_qrcde
-                where inactive = 0 and hospital_id <> 0
-            ');
-        } catch (\Throwable $th) {
-            $allPOS = [];
-            $qr = [];
-        }
-
         $statusCode = $fnsuccess ? 200 : 401;
 
         return $this->addCorsHeaders(response()->json([
@@ -145,8 +118,9 @@ class AuthController extends Controller
             'tes_token' => $newToken,
             'original_token' => $token, // เพิ่ม token เดิมสำหรับ API calls
             'secret' => $encode,
-            'allpos' => $allPOS,
-            'qr' => $qr,
+            'allpos' => [],
+            'qr' => [],
+            'master_data_deferred' => true,
             'appver' => $this->getAppVersion(),
         ], $statusCode));
     }
@@ -181,8 +155,6 @@ class AuthController extends Controller
     public function tokenAuthentication(Request $request)
     {
         $fnsuccess = true;
-        $allPOS = [];
-        $qr = [];
 
         try {
             $user = $request->user();
@@ -205,38 +177,17 @@ class AuthController extends Controller
                     WHERE a.id = ? AND a.inactive = 0
                     GROUP BY a.id, a.uname, a.full_name, a.user_level, a.user_img, b.inactive",
                     [$id]);
-
-                $allPOS = DB::select("
-                    SELECT id,hospital_name as name,'hos' as dt_group
-                    FROM tb_hospital
-                    where inactive = 0 and IFNULL(zone_id,'') not in ('TES','') and IFNULL(hospital_name,'') <> ''
-                    union all  
-                    SELECT id,shot_name,'fac' as dt_group
-                    FROM tb_factory
-                    where inactive = 0
-                    union all  
-                    SELECT id,CONCAT('ทะเบียนรถ ', IFNULL(car_no, '')) as name,'car' as dt_group
-                    FROM tb_car
-                    where inactive = 0
-                ");
-
-                $qr = DB::select('
-                    SELECT id,qrcode,tank_weight
-                    FROM tb_tank_qrcde
-                    where inactive = 0 and hospital_id <> 0
-                ');
             } else {
                 $fnsuccess = false;
                 $user = [];
-                $allPOS = [];
-                $qr = [];
             }
 
             return response()->json([
                 'fnsuccess' => $fnsuccess,
                 'user' => $user,
-                'allpos' => $allPOS,
-                'qr' => $qr,
+                'allpos' => [],
+                'qr' => [],
+                'master_data_deferred' => true,
                 'appver' => $this->getAppVersion(),
             ]);
         } catch (\Throwable $e) {
@@ -245,6 +196,7 @@ class AuthController extends Controller
                 'user' => [],
                 'allpos' => [],
                 'qr' => [],
+                'master_data_deferred' => true,
                 'msg' => $e->getMessage(),
                 'appver' => $this->getAppVersion(),
             ]);

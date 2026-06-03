@@ -332,6 +332,98 @@ class HospitalCollectionSchedule
     /**
      * มีวันเปิดใช้งานพร้อมช่วงเวลาเข้า–ออกอย่างน้อย 1 ช่วง
      */
+    /**
+     * Time slots for one ISO weekday (1 = Monday … 7 = Sunday).
+     *
+     * @return list<array{from: string, to: string}>
+     */
+    public static function slotsForIsoWeekday(?array $schedule, int $isoWeekday): array
+    {
+        if ($schedule === null || $isoWeekday < 1 || $isoWeekday > 7) {
+            return [];
+        }
+
+        $row = $schedule['days'][(string) $isoWeekday] ?? self::emptyDay();
+        if (! ($row['enabled'] ?? false)) {
+            return [];
+        }
+
+        $slots = [];
+        foreach ($row['slots'] ?? [] as $slot) {
+            if (! is_array($slot)) {
+                continue;
+            }
+            $from = self::normalizeTime((string) ($slot['from'] ?? ''));
+            if ($from === '') {
+                continue;
+            }
+            $to = self::normalizeTime((string) ($slot['to'] ?? ''));
+            $slots[] = ['from' => $from, 'to' => $to];
+        }
+
+        return $slots;
+    }
+
+    /**
+     * Human-readable slot text for mobile list (e.g. "08:00–10:00").
+     */
+    public static function slotsLabelForIsoWeekday(?array $schedule, int $isoWeekday): string
+    {
+        $parts = [];
+        foreach (self::slotsForIsoWeekday($schedule, $isoWeekday) as $slot) {
+            $parts[] = self::formatSlotRange($slot['from'], $slot['to']);
+        }
+
+        return implode(', ', $parts);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $dayRow  One weekday: enabled + slots (from JSON_EXTRACT).
+     */
+    public static function hasEnabledSlotsForDay(?array $dayRow): bool
+    {
+        return self::slotsFromDayRow($dayRow) !== [];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $dayRow
+     */
+    public static function slotsLabelFromDayRow(?array $dayRow): string
+    {
+        $parts = [];
+        foreach (self::slotsFromDayRow($dayRow) as $slot) {
+            $parts[] = self::formatSlotRange($slot['from'], $slot['to']);
+        }
+
+        return implode(', ', $parts);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $dayRow
+     * @return array<int, array{from: string, to: string}>
+     */
+    public static function slotsFromDayRow(?array $dayRow): array
+    {
+        if ($dayRow === null || ! ($dayRow['enabled'] ?? false)) {
+            return [];
+        }
+
+        $slots = [];
+        foreach ($dayRow['slots'] ?? [] as $slot) {
+            if (! is_array($slot)) {
+                continue;
+            }
+            $from = self::normalizeTime((string) ($slot['from'] ?? ''));
+            if ($from === '') {
+                continue;
+            }
+            $to = self::normalizeTime((string) ($slot['to'] ?? ''));
+            $slots[] = ['from' => $from, 'to' => $to];
+        }
+
+        return $slots;
+    }
+
     public static function hasEnabledSlots(?array $schedule): bool
     {
         if ($schedule === null) {

@@ -6,11 +6,13 @@ class HospitalListCachePayload {
     required this.items,
     required this.hosCode,
     required this.updatedAt,
+    this.serverToday = '',
   });
 
   final List<HospitalsModel> items;
   final List<dynamic> hosCode;
   final DateTime updatedAt;
+  final String serverToday;
 
   bool get isStale =>
       DateTime.now().difference(updatedAt) > MobileCacheStore.hospitalListTtl;
@@ -38,18 +40,21 @@ class HospitalListCache {
       items: HospitalsModel.listFromCachePayload(itemsRaw),
       hosCode: hosCode,
       updatedAt: entry.updatedAt,
+      serverToday: entry.data['server_today']?.toString() ?? '',
     );
   }
 
   Future<void> save({
     required List<HospitalsModel> items,
     required dynamic hosCode,
+    String serverToday = '',
   }) async {
     await MobileCacheStore.instance.write(
       MobileCacheStore.keyHospitalList,
       {
         'items': items.map((e) => e.toJson()).toList(),
         'hoscode': hosCode is List ? hosCode : <dynamic>[],
+        'server_today': serverToday,
       },
     );
   }

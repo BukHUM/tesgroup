@@ -471,6 +471,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/prepare', [MobileTransactionController::class, 'getPrepareData']);
     Route::get('/predata/parentzone/get', [MobileTransactionController::class, 'getParentZone']);
     Route::get('/gethomecollectionstats', [MobileTransactionController::class, 'getHomeCollectionStats']);
+    Route::get('/mobile/sync/master-data', [\App\Http\Controllers\Api\MobileMasterDataController::class, 'sync']);
+    Route::post('/mobile/sync/qr', [\App\Http\Controllers\Api\MobileMasterDataController::class, 'syncQr']);
 });
 
 // Routes without authentication (for file uploads)

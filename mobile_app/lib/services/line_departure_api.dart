@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutterapp/api/app_api_client.dart';
+import 'package:flutterapp/cache/mobile_outbox_store.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/token_secure_store.dart';
 
@@ -23,7 +25,7 @@ class LineDepartureApi {
     if (nextHospitalId != null && nextHospitalId.isNotEmpty) {
       body['next_hospital_id'] = nextHospitalId;
     }
-    return _post(_startPath, body);
+    return _post(_startPath, body, queueOnFailure: true);
   }
 
   static Future<Map<String, dynamic>?> checkIn({
@@ -38,13 +40,17 @@ class LineDepartureApi {
     if (chkAddress != null && chkAddress.isNotEmpty) {
       body['chk_address'] = chkAddress;
     }
-    return _post(_checkInPath, body);
+    return _post(_checkInPath, body, queueOnFailure: true);
   }
 
   static Future<Map<String, dynamic>?> checkOut({
     required String transactionId,
   }) async {
-    return _post(_checkOutPath, {'transaction_id': transactionId});
+    return _post(
+      _checkOutPath,
+      {'transaction_id': transactionId},
+      queueOnFailure: true,
+    );
   }
 
   static Future<Map<String, dynamic>?> reportLocation({
@@ -59,13 +65,21 @@ class LineDepartureApi {
     });
   }
 
+  static String _idempotencyKey(String path, Map<String, String> fields) {
+    final tx = fields['transaction_id'] ?? fields['transection_id'] ?? '';
+    return 'wtms-$path-$tx-${DateTime.now().millisecondsSinceEpoch}-${Random().nextInt(1 << 20)}';
+  }
+
   static Future<Map<String, dynamic>?> _post(
     String path,
-    Map<String, String> fields,
-  ) async {
+    Map<String, String> fields, {
+    bool queueOnFailure = false,
+  }) async {
+    final idemKey = _idempotencyKey(path, fields);
     final token = await TokenSecureStore.instance.readBearerPlain();
     final headers = <String, String>{
       'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
+      'Idempotency-Key': idemKey,
     };
     if (token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
@@ -80,6 +94,9 @@ class LineDepartureApi {
       );
       if (res.statusCode != 200) {
         appDebugLog('LineDepartureApi $path → ${res.statusCode}');
+        if (queueOnFailure) {
+          return _enqueue(path, fields, idemKey);
+        }
         return null;
       }
       final decoded = json.decode(res.body);
@@ -89,7 +106,28 @@ class LineDepartureApi {
       return null;
     } catch (e) {
       appDebugLog('LineDepartureApi $path error: $e');
+      if (queueOnFailure) {
+        return _enqueue(path, fields, idemKey);
+      }
       return null;
     }
+  }
+
+  static Future<Map<String, dynamic>> _enqueue(
+    String path,
+    Map<String, String> fields,
+    String idemKey,
+  ) async {
+    await MobileOutboxStore.instance.enqueue(
+      apiPath: path,
+      body: fields,
+      idempotencyKey: idemKey,
+    );
+    return {
+      'fnsuccess': 'true',
+      'queued': true,
+      'message':
+          'บันทึกชั่วคราวในเครื่อง — จะส่งเมื่อมีอินเทอร์เน็ต',
+    };
   }
 }

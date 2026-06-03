@@ -30,16 +30,48 @@ class _HospitalsState extends State<Hospitals> {
   bool _isRefreshing = true;
   DateTime? _listUpdatedAt;
   bool _networkFailed = false;
+  bool _hasMore = false;
+  bool _loadingMore = false;
+  final ScrollController _scrollController = ScrollController();
+  final HospitalService _hosServ = HospitalService();
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     Future.delayed(const Duration(milliseconds: 10), getData);
     DriverLocationTrackService.instance.resumeIfStored();
   }
 
+  void _onScroll() {
+    if (!_hasMore || _loadingMore || _isRefreshing) return;
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 280) {
+      _loadMore();
+    }
+  }
+
+  Future<void> _loadMore() async {
+    await _hosServ.loadTransactions(
+      context,
+      loadMore: true,
+      existingItems: data,
+      onUpdate: (snap) {
+        if (!mounted) return;
+        setState(() {
+          data = snap.items;
+          hosCode = snap.hosCode;
+          _hasMore = snap.hasMore;
+          _loadingMore = snap.isLoadingMore;
+        });
+      },
+    );
+  }
+
   @override
   void dispose() {
+    _scrollController.dispose();
     ProgressDialog.dismissAll();
     super.dispose();
   }
@@ -104,6 +136,7 @@ class _HospitalsState extends State<Hospitals> {
     }
 
     return ListView(
+      controller: _scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(
         top: AppTheme.gapMd,
@@ -112,6 +145,17 @@ class _HospitalsState extends State<Hospitals> {
       children: [
         if (_updateBanner() != null) _updateBanner()!,
         ..._buildGroupedListChildren(),
+        if (_loadingMore)
+          const Padding(
+            padding: EdgeInsets.all(AppTheme.gapMd),
+            child: Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -173,7 +217,7 @@ class _HospitalsState extends State<Hospitals> {
       data.where((d) => d.isScheduledGroup).toList();
 
   List<HospitalsModel> get _todayItems =>
-      data.where((d) => !d.isScheduledGroup).toList();
+      data.where((d) => d.listGroup == 'today').toList();
 
   List<Widget> _buildGroupedListChildren() {
     final scheduled = _scheduledItems;
@@ -434,8 +478,7 @@ class _HospitalsState extends State<Hospitals> {
   }
 
   Future<void> getData({bool force = false}) async {
-    final hosServ = HospitalService();
-    await hosServ.loadTransactions(
+    await _hosServ.loadTransactions(
       context,
       forceRefresh: force,
       onUpdate: (snap) {
@@ -446,6 +489,8 @@ class _HospitalsState extends State<Hospitals> {
           _isRefreshing = snap.isRefreshing;
           _listUpdatedAt = snap.updatedAt;
           _networkFailed = snap.networkFailed;
+          _hasMore = snap.hasMore;
+          _loadingMore = snap.isLoadingMore;
         });
       },
     );
