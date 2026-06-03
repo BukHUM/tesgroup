@@ -8,7 +8,8 @@ class HomeCollectionStatsSnapshot {
     required this.inProgress,
     required this.remaining,
     required this.overdue,
-    required this.hospitalsDue,
+    required this.scheduledDue,
+    required this.pendingBacklog,
     required this.updatedAt,
     this.userId = 0,
     this.isEmployeeScoped = false,
@@ -21,7 +22,8 @@ class HomeCollectionStatsSnapshot {
   final int inProgress;
   final int remaining;
   final int overdue;
-  final int hospitalsDue;
+  final int scheduledDue;
+  final int pendingBacklog;
   final DateTime updatedAt;
   final int userId;
   final bool isEmployeeScoped;
@@ -43,7 +45,9 @@ class HomeCollectionStatsSnapshot {
         'in_progress': inProgress,
         'remaining': remaining,
         'overdue': overdue,
-        'hospitals_due': hospitalsDue,
+        'scheduled_due': scheduledDue,
+        'pending_backlog': pendingBacklog,
+        'hospitals_due': scheduledDue,
       };
 
   factory HomeCollectionStatsSnapshot.fromMap(
@@ -67,7 +71,8 @@ class HomeCollectionStatsSnapshot {
       inProgress: i('in_progress'),
       remaining: i('remaining'),
       overdue: i('overdue'),
-      hospitalsDue: i('hospitals_due'),
+      scheduledDue: i('scheduled_due'),
+      pendingBacklog: i('pending_backlog'),
       updatedAt: updatedAt,
     );
   }
@@ -105,9 +110,12 @@ class HomeStatsCache {
     final store = MobileCacheStore.instance;
     await store.delete(MobileCacheStore.legacyHomeStatsV1);
     await store.delete(MobileCacheStore.legacyHomeStatsV2);
+    await store.delete(MobileCacheStore.legacyHomeStatsV3);
+    await store.delete(MobileCacheStore.keyHomeStats);
     final k = userKey.trim();
     if (k.isNotEmpty) {
       await store.delete('${MobileCacheStore.legacyHomeStatsV2}_$k');
+      await store.delete('${MobileCacheStore.legacyHomeStatsV3}_$k');
     }
   }
 

@@ -7,7 +7,10 @@ import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/home/home1.dart';
 import 'package:flutterapp/manual/manual.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/cache/hospital_list_cache.dart';
+import 'package:flutterapp/cache/home_stats_cache.dart';
 import 'package:flutterapp/services/mobile_master_sync_service.dart';
+import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/mobile_super_user.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -248,6 +251,9 @@ class _LoginState extends State<Login> {
     Services().loadingService(context).hide();
 
     final userinfo = users[0];
+    final cacheKey = MobileCacheUserKey.fromUserinfo(userinfo);
+    await HospitalListCache.dropLegacySharedCaches(userKey: cacheKey);
+    await HomeStatsCache.instance.clear(userKey: cacheKey);
 
     await Future<void>.delayed(const Duration(milliseconds: 100));
     if (!mounted) return false;

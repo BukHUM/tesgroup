@@ -12,16 +12,27 @@ import 'package:flutterapp/utils/mobile_super_user.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/thai_date_format.dart';
+import 'package:flutterapp/utils/mobile_cache_user_key.dart';
+import 'package:flutterapp/widgets/home_collection_stats_panel.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
-
+import 'hospital_stats_filter.dart';
 import 'hospitals.controller.dart';
 
 class Hospitals extends StatefulWidget {
-  const Hospitals({super.key, this.userinfo});
+  const Hospitals({
+    super.key,
+    this.userinfo,
+    this.statsFilter,
+    this.homeScheduledDueCount,
+    this.homePendingBacklogCount,
+  });
 
   final dynamic userinfo;
+  final HospitalStatsFilter? statsFilter;
+  /// ตัวเลขจาก stats — ใช้แสดง gate ก่อนโหลดรายการครบ
+  final int? homeScheduledDueCount;
+  final int? homePendingBacklogCount;
 
   @override
   State<Hospitals> createState() => _HospitalsState();
@@ -35,8 +46,65 @@ class _HospitalsState extends State<Hospitals> {
   bool _networkFailed = false;
   bool _hasMore = false;
   bool _loadingMore = false;
+  String _serverToday = '';
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey<HomeCollectionStatsPanelState> _statsPanelKey =
+      GlobalKey<HomeCollectionStatsPanelState>();
   final HospitalService _hosServ = HospitalService();
+
+  bool get _isCollectionHub => widget.statsFilter == null;
+
+  int get _scheduledDueOpenCount => data
+      .where(
+        (e) => matchesHospitalStatsFilter(
+          e,
+          _serverToday,
+          HospitalStatsFilter.scheduledDue,
+        ),
+      )
+      .length;
+
+  int get _pendingBacklogOpenCount => data
+      .where(
+        (e) => matchesHospitalStatsFilter(
+          e,
+          _serverToday,
+          HospitalStatsFilter.pendingBacklog,
+        ),
+      )
+      .length;
+
+  int get _gateScheduledDueCount =>
+      widget.homeScheduledDueCount ?? _scheduledDueOpenCount;
+
+  int get _gatePendingBacklogCount =>
+      widget.homePendingBacklogCount ?? _pendingBacklogOpenCount;
+
+  bool get _isPendingBacklogScreen =>
+      widget.statsFilter == HospitalStatsFilter.pendingBacklog;
+
+  bool get _isScheduledDueScreen =>
+      widget.statsFilter == HospitalStatsFilter.scheduledDue;
+
+  bool get _isTodayStatsScreen =>
+      isTodayStatsFilter(widget.statsFilter);
+
+  bool get _todayListBlocked =>
+      _isTodayStatsScreen && _gateScheduledDueCount > 0;
+
+  List<HospitalsModel> get _visibleData {
+    if (_todayListBlocked) {
+      return [];
+    }
+    return applyHospitalStatsFilter(
+      data,
+      _serverToday,
+      widget.statsFilter,
+    );
+  }
+
+  String get _screenTitle =>
+      widget.statsFilter?.listTitle ?? 'รวมรายการเก็บขนมูลฝอย';
 
   @override
   void initState() {
@@ -55,11 +123,18 @@ class _HospitalsState extends State<Hospitals> {
     }
   }
 
+  String get _cacheUserKey => MobileCacheUserKey.fromUserinfo(widget.userinfo);
+
+  int get _loggedInUserId =>
+      MobileCacheUserKey.userIdFromUserinfo(widget.userinfo);
+
   Future<void> _loadMore() async {
     await _hosServ.loadTransactions(
       context,
       loadMore: true,
       existingItems: data,
+      userCacheKey: _cacheUserKey,
+      expectedUserId: _loggedInUserId,
       onUpdate: (snap) {
         if (!mounted) return;
         setState(() {
@@ -82,7 +157,7 @@ class _HospitalsState extends State<Hospitals> {
   @override
   Widget build(BuildContext context) {
     return TesScreenScaffold(
-      title: 'รายการเก็บขน',
+      title: _screenTitle,
       actions: [
         IconButton(
           tooltip: 'โหลดใหม่',
@@ -92,7 +167,10 @@ class _HospitalsState extends State<Hospitals> {
       ],
       body: RefreshIndicator(
         color: AppTheme.primary600,
-        onRefresh: () async => getData(force: true),
+        onRefresh: () async {
+          await getData(force: true);
+          await _statsPanelKey.currentState?.refreshStats();
+        },
         child: _buildBody(),
       ),
     );
@@ -116,17 +194,47 @@ class _HospitalsState extends State<Hospitals> {
       );
     }
 
-    if (data.isEmpty) {
+    if (_visibleData.isEmpty) {
+      if (_todayListBlocked) {
+        return ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(
+            top: AppTheme.gapMd,
+            bottom: AppTheme.gapXl,
+          ),
+          children: [
+            if (_isCollectionHub)
+              HomeCollectionStatsPanel(
+                key: _statsPanelKey,
+                userinfo: widget.userinfo,
+              ),
+            if (_updateBanner() != null) _updateBanner()!,
+            _collectionGatePanel(),
+          ],
+        );
+      }
+      final filteredEmpty =
+          data.isNotEmpty && widget.statsFilter != null;
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppTheme.screenPaddingH),
+        padding: const EdgeInsets.only(
+          top: AppTheme.gapMd,
+          bottom: AppTheme.gapXl,
+        ),
         children: [
-          const SizedBox(height: 80),
+          if (_isCollectionHub)
+            HomeCollectionStatsPanel(
+              key: _statsPanelKey,
+              userinfo: widget.userinfo,
+            ),
+          const SizedBox(height: 48),
           Center(
             child: Text(
               _networkFailed
                   ? 'ไม่สามารถโหลดรายการได้ — ดึงลงเพื่อลองใหม่'
-                  : 'ไม่มีรายการ',
+                  : filteredEmpty
+                      ? 'ไม่มีรายการตามตัวกรองนี้'
+                      : 'ไม่มีรายการ',
               textAlign: TextAlign.center,
               style: AppTheme.prompt(
                 fontSize: 15,
@@ -146,8 +254,19 @@ class _HospitalsState extends State<Hospitals> {
         bottom: AppTheme.gapXl,
       ),
       children: [
+        if (_isCollectionHub)
+          HomeCollectionStatsPanel(
+            key: _statsPanelKey,
+            userinfo: widget.userinfo,
+          ),
         if (_updateBanner() != null) _updateBanner()!,
-        ..._buildGroupedListChildren(),
+        if (_todayListBlocked)
+          _collectionGatePanel()
+        else ...[
+          if (_isPendingBacklogScreen && _gateScheduledDueCount > 0)
+            _overdueGateHintBanner(),
+          ..._buildGroupedListChildren(),
+        ],
         if (_loadingMore)
           const Padding(
             padding: EdgeInsets.all(AppTheme.gapMd),
@@ -199,7 +318,7 @@ class _HospitalsState extends State<Hospitals> {
       );
     }
     if (_listUpdatedAt != null) {
-      final t = DateFormat('HH:mm').format(_listUpdatedAt!);
+      final t = ThaiDateFormat.formatLastUpdated(_listUpdatedAt!);
       return Padding(
         padding: const EdgeInsets.fromLTRB(
           AppTheme.screenPaddingH,
@@ -208,7 +327,7 @@ class _HospitalsState extends State<Hospitals> {
           AppTheme.gapSm,
         ),
         child: Text(
-          'อัปเดตล่าสุด: $t น.',
+          'อัปเดตล่าสุด: $t',
           style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
         ),
       );
@@ -216,11 +335,168 @@ class _HospitalsState extends State<Hospitals> {
     return null;
   }
 
+  Widget _collectionGatePanel() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        0,
+        AppTheme.screenPaddingH,
+        AppTheme.gapMd,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _gateStatCard(
+                  label: 'ต้องเข้าตามกำหนด',
+                  value: _gateScheduledDueCount,
+                  accent: AppTheme.error,
+                  icon: Icons.calendar_today_outlined,
+                  onTap: () =>
+                      _openFilteredList(HospitalStatsFilter.scheduledDue),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _gateStatCard(
+                  label: 'รายการเก็บขนค้าง',
+                  value: _gatePendingBacklogCount,
+                  accent: AppTheme.primary700,
+                  icon: Icons.schedule,
+                  onTap: () =>
+                      _openFilteredList(HospitalStatsFilter.pendingBacklog),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppTheme.gapSm),
+          _overdueGateHintBanner(),
+        ],
+      ),
+    );
+  }
+
+  Widget _gateStatCard({
+    required String label,
+    required int value,
+    required Color accent,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: Border.all(color: AppTheme.gray200),
+            boxShadow: AppTheme.cardShadow,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 16, color: accent),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.prompt(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.gray600,
+                        height: 1.2,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '$value',
+                style: AppTheme.prompt(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: accent,
+                  height: 1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openFilteredList(HospitalStatsFilter filter) {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (ctx) => Hospitals(
+          userinfo: widget.userinfo,
+          statsFilter: filter,
+          homeScheduledDueCount: widget.homeScheduledDueCount,
+          homePendingBacklogCount: widget.homePendingBacklogCount,
+        ),
+      ),
+    );
+  }
+
+  Widget _overdueGateHintBanner() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        0,
+        AppTheme.screenPaddingH,
+        AppTheme.gapSm,
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.warningContainer,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          border: Border.all(color: AppTheme.warning.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.info_outline_rounded,
+              size: 20,
+              color: AppTheme.warningDark,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'ต้องดำเนินการรายการที่「ต้องเข้าตามกำหนด」ให้เสร็จทั้งหมดก่อน '
+                'ถึงจะเห็นรายการเก็บขนวันปัจจุบัน',
+                style: AppTheme.prompt(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.warningDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   List<HospitalsModel> get _scheduledItems =>
-      data.where((d) => d.isScheduledGroup).toList();
+      _visibleData.where((d) => d.isScheduledGroup).toList();
 
   List<HospitalsModel> get _todayItems =>
-      data.where((d) => d.listGroup == 'today').toList();
+      _visibleData.where((d) => d.listGroup == 'today').toList();
 
   List<Widget> _buildGroupedListChildren() {
     final scheduled = _scheduledItems;
@@ -228,19 +504,23 @@ class _HospitalsState extends State<Hospitals> {
     return <Widget>[
       if (scheduled.isNotEmpty) ...[
         _sectionHeader(
-          'ตามเวลาที่กำหนดวันนี้',
+          'งานค้างทั้งหมด',
           icon: Icons.schedule,
         ),
         ...scheduled.map(_hospitalCard),
       ],
-      if (today.isNotEmpty) ...[
+      if (today.isNotEmpty && !_isPendingBacklogScreen && !_isScheduledDueScreen) ...[
         _sectionHeader('รายการวันนี้', icon: Icons.today_outlined),
         ...today.map(_hospitalCard),
       ],
     ];
   }
 
-  Widget _sectionHeader(String title, {required IconData icon}) {
+  Widget _sectionHeader(
+    String title, {
+    required IconData icon,
+    String? subtitle,
+  }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppTheme.screenPaddingH,
@@ -248,20 +528,36 @@ class _HospitalsState extends State<Hospitals> {
         AppTheme.screenPaddingH,
         AppTheme.gapSm,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: AppTheme.primary700),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              title,
+          Row(
+            children: [
+              Icon(icon, size: 18, color: AppTheme.primary700),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  style: GoogleFonts.prompt(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primary700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (subtitle != null && subtitle.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
               style: GoogleFonts.prompt(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.primary700,
+                fontSize: 11,
+                color: AppTheme.gray500,
+                height: 1.35,
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -272,7 +568,10 @@ class _HospitalsState extends State<Hospitals> {
         ? 'เวลานัด: ${d.scheduleTimeLabel}\n'
         : '';
     final dateTh = ThaiDateFormat.formatDocDate(d.docdate);
-    return '$scheduleLineวันที่: $dateTh   #${d.orderno}';
+    if (d.isScheduledGroup) {
+      return '${scheduleLine}วันที่ในเอกสาร: $dateTh   ${d.orderno}';
+    }
+    return '${scheduleLine}วันที่เอกสาร: $dateTh   ${d.orderno}';
   }
 
   Widget _hospitalCard(HospitalsModel d) {
@@ -490,11 +789,16 @@ class _HospitalsState extends State<Hospitals> {
     await _hosServ.loadTransactions(
       context,
       forceRefresh: force,
+      userCacheKey: _cacheUserKey,
+      expectedUserId: _loggedInUserId,
       onUpdate: (snap) {
         if (!mounted) return;
         setState(() {
           data = snap.items;
           hosCode = snap.hosCode;
+          if (snap.serverToday.isNotEmpty) {
+            _serverToday = snap.serverToday;
+          }
           _isRefreshing = snap.isRefreshing;
           _listUpdatedAt = snap.updatedAt;
           _networkFailed = snap.networkFailed;

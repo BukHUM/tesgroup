@@ -2,10 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/utils/thai_date_format.dart';
 
 void main() {
-  test('formatDocDate parses ISO date to Thai BE', () {
-    expect(
-      ThaiDateFormat.formatDocDate('2027-05-22 00:00:00'),
-      '22 พ.ค. 2570',
-    );
+  test('formatLastUpdated includes Thai date and time', () {
+    final s = ThaiDateFormat.formatLastUpdated(DateTime(2026, 6, 3, 18, 26));
+    expect(s, '3 มิ.ย. 2569 18:26 น.');
   });
 }

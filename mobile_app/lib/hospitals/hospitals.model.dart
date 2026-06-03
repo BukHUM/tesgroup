@@ -1,4 +1,5 @@
 import 'package:flutterapp/hospitals/hospitals.controller.dart';
+import 'package:flutterapp/utils/transaction_ref_no.dart';
 
 class HospitalsModel {
     String id;
@@ -33,7 +34,7 @@ class HospitalsModel {
     /// scheduled = ตามเวลานัดวันนี้, today = รายการ doc_date วันนี้
     String listGroup;
     String scheduleTimeLabel;
-
+    String checkedInAt;
 
     HospitalsModel({
       this.id = '',
@@ -66,6 +67,7 @@ class HospitalsModel {
       this.status = 'pending',
       this.listGroup = 'today',
       this.scheduleTimeLabel = '',
+      this.checkedInAt = '',
     });
 
     // dt_group(){
@@ -109,7 +111,7 @@ class HospitalsModel {
       wastename: json['waste_name'].toString(),
       tankids: json['tank_ids'].toString(),
       note: json['note'].toString(),
-      orderno: HospitalService().formatOrderNo(idStr),
+      orderno: TransactionRefNo.display(json['ref_no']?.toString(), idStr),
       sumwg: json['sum_wg'].toString(),
       facaddress: json['fac_address'].toString(),
       timein: json['time_in'].toString(),
@@ -124,12 +126,19 @@ class HospitalsModel {
       status: json['status']?.toString() ?? 'pending',
       listGroup: json['list_group']?.toString() ?? '',
       scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
+      checkedInAt: json['checked_in_at']?.toString() ?? '',
     );
   }
 
   bool get isScheduledGroup => listGroup == 'scheduled';
 
-  bool get hasCheckedIn => status == 'in_progress' || status == 'completed';
+  bool get hasCheckedIn {
+    final c = checkedInAt.trim();
+    if (c.isNotEmpty && c != 'null') {
+      return true;
+    }
+    return status == 'in_progress' || status == 'completed';
+  }
   bool get hasDeparted => status == 'departing' || hasCheckedIn;
   bool get isCompleted => status == 'completed';
     Map<String, dynamic> toJson() {
@@ -164,6 +173,7 @@ class HospitalsModel {
       data['status']=status;
       data['list_group']=listGroup;
       data['schedule_time_label']=scheduleTimeLabel;
+      data['checked_in_at']=checkedInAt;
     return data;
   }
 
@@ -171,7 +181,7 @@ class HospitalsModel {
     final idStr = json['id']?.toString() ?? '';
     var order = json['orderno']?.toString() ?? '';
     if (order.isEmpty && idStr.isNotEmpty) {
-      order = HospitalService().formatOrderNo(idStr);
+      order = TransactionRefNo.display(json['ref_no']?.toString(), idStr);
     }
     return HospitalsModel(
       id: idStr,
@@ -204,6 +214,7 @@ class HospitalsModel {
       status: json['status']?.toString() ?? 'pending',
       listGroup: json['list_group']?.toString() ?? '',
       scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
+      checkedInAt: json['checked_in_at']?.toString() ?? '',
     );
   }
 

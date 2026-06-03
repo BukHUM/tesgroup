@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutterapp/cache/hospital_list_cache.dart';
+import 'package:flutterapp/cache/home_stats_cache.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.page.dart';
 import 'package:flutterapp/factory/factory.page.dart';
 import 'package:flutterapp/firstweight/firstweight.page.dart';
@@ -11,8 +13,9 @@ import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/services/mobile_master_sync_service.dart';
 import 'package:flutterapp/services/mobile_outbox_sync_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
-import 'package:flutterapp/cache/home_stats_cache.dart';
+import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/mobile_super_user.dart';
+import 'package:flutterapp/widgets/employee_profile_card.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -54,24 +57,11 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   bool isShowError = true;
   bool isNeedCheckIN = false;
 
-  int _statsTotal = 0;
-  int _statsCompleted = 0;
-  int _statsInProgress = 0;
-  int _statsRemaining = 0;
-  int _statsOverdue = 0;
-  int _statsHospitalsDue = 0;
-  bool _statsLoading = true;
-  bool _statsError = false;
-  bool _statsRefreshing = false;
-
   /// Opens the home drawer (hamburger).
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   /// Local UI clock (1s tick). Cancelled in [dispose] so widget tests do not leak timers.
   Timer? _localClockTimer;
-
-  /// Coalesce rapid [Navigator.pop] chains that each request home stats.
-  Timer? _statsRefreshDebounce;
 
   @override
   void initState() {
@@ -86,8 +76,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       }
       if (!mounted) return;
       fetchGetDateTime();
-      unawaited(_loadHomeStatsFromCache());
-      fetchHomeCollectionStats();
       unawaited(MobileMasterSyncService.instance.syncFromServerIfStale(context));
       unawaited(MobileOutboxSyncService.instance.flushPending());
       _scheduleLocalClockTick();
@@ -113,7 +101,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _localClockTimer?.cancel();
-    _statsRefreshDebounce?.cancel();
     _serverClock.dispose();
     super.dispose();
   }
@@ -150,7 +137,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                 onRefresh: () async {
                   ProgressDialog.dismissAll();
                   fetchGetDateTime();
-                  await fetchHomeCollectionStats();
                 },
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -158,7 +144,9 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                     const SliverToBoxAdapter(child: SizedBox(height: 6)),
                     SliverToBoxAdapter(child: _homeCurrentTimeCard()),
                     const SliverToBoxAdapter(child: SizedBox(height: 8)),
-                    SliverToBoxAdapter(child: _statsSection()),
+                    SliverToBoxAdapter(
+                      child: EmployeeProfileCard(userinfo: widget.userinfo),
+                    ),
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(
@@ -391,8 +379,14 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                 ),
               ),
               const SizedBox(height: 12),
-              row('ชื่อ', gv('full_name')),
-              row('ไอดี', gv('uname')),
+              row('ชื่อ', gv('first_name').isNotEmpty
+                  ? gv('first_name')
+                  : gv('full_name').split(' ').first),
+              row('นามสกุล', gv('last_name')),
+              row('รหัสพนักงาน',
+                  gv('user_code').isNotEmpty ? gv('user_code') : gv('uname')),
+              row('ตำแหน่ง', gv('position_name')),
+              row('สายงาน', gv('work_route_labels')),
               row('อีเมล', gv('email')),
               row('เบอร์', gv('phone')),
             ],
@@ -404,6 +398,9 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
 
   Future<void> _performLogout() async {
     DriverLocationTrackService.instance.stop();
+    final cacheKey = MobileCacheUserKey.fromUserinfo(widget.userinfo);
+    await HospitalListCache.dropLegacySharedCaches(userKey: cacheKey);
+    await HomeStatsCache.instance.clear(userKey: cacheKey);
     final sv = Services();
     sv.showLoading = false;
     await sv.revokeAuthTokenOnServer();
@@ -515,212 +512,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     );
   }
 
-  Widget _statMiniTile({
-    required String label,
-    required int? value,
-    required Color accent,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: AppTheme.gray200),
-        boxShadow: AppTheme.cardShadow,
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: accent),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.prompt(
-                    fontSize: 11,
-                    color: AppTheme.gray600,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                _statsLoading
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: accent,
-                        ),
-                      )
-                    : Text(
-                        '${value ?? 0}',
-                        style: AppTheme.prompt(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.gray800,
-                        ),
-                      ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _todayBreakdownChip(String label, int value, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withValues(alpha: 0.25)),
-        ),
-        child: Column(
-          children: [
-            Text(
-              '$value',
-              style: AppTheme.prompt(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.gray800,
-              ),
-            ),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.prompt(fontSize: 10, color: AppTheme.gray600),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _statsSection() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenPaddingH),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              border: Border.all(color: AppTheme.gray200),
-              boxShadow: AppTheme.cardShadow,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const FaIcon(
-                      FontAwesomeIcons.clipboardList,
-                      size: 18,
-                      color: AppTheme.primary600,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'รายการวันนี้',
-                      style: AppTheme.prompt(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.gray700,
-                      ),
-                    ),
-                    const Spacer(),
-                    _statsLoading && _statsTotal == 0
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(
-                            '$_statsTotal',
-                            style: AppTheme.prompt(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.gray800,
-                            ),
-                          ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    _todayBreakdownChip(
-                      'เสร็จสิ้น',
-                      _statsCompleted,
-                      AppTheme.success,
-                    ),
-                    const SizedBox(width: 6),
-                    _todayBreakdownChip(
-                      'กำลังดำเนินการ',
-                      _statsInProgress,
-                      AppTheme.warning,
-                    ),
-                    const SizedBox(width: 6),
-                    _todayBreakdownChip(
-                      'คงเหลือ',
-                      _statsRemaining,
-                      AppTheme.primary600,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _statMiniTile(
-                  label: 'รายการเก็บขนเกินกำหนด',
-                  value: _statsOverdue,
-                  accent: AppTheme.error,
-                  icon: FontAwesomeIcons.triangleExclamation,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _statMiniTile(
-                  label: 'ร.พ. ที่ต้องเข้าตามกำหนด',
-                  value: _statsHospitalsDue,
-                  accent: AppTheme.primary700,
-                  icon: FontAwesomeIcons.hospital,
-                ),
-              ),
-            ],
-          ),
-          if (_statsRefreshing) ...[
-            const SizedBox(height: 4),
-            Text(
-              'กำลังอัปเดตสถิติ…',
-              style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
-            ),
-          ],
-          if (_statsError && !_statsLoading && _statsTotal == 0) ...[
-            const SizedBox(height: 6),
-            Text(
-              'ไม่สามารถโหลดสถิติได้ — ดึงลงเพื่อลองใหม่',
-              style: AppTheme.prompt(fontSize: 11, color: AppTheme.error),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget btnScanQrCheckIN() {
     return TesHomeMenuTile(
       compact: true,
@@ -731,7 +522,9 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         } else {
           final needBeforeRoute = isNeedCheckIN;
           final materialPageRoute = MaterialPageRoute(
-            builder: (BuildContext context) => CheckInPrepare(),
+            builder: (BuildContext context) => CheckInPrepare(
+              userinfo: widget.userinfo,
+            ),
           );
           Navigator.of(context).push(materialPageRoute).then((Object? res) {
             if (!mounted) return;
@@ -742,7 +535,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                 isNeedCheckIN = res;
               }
             });
-            _scheduleHomeStatsRefresh();
           });
         }
       },
@@ -764,7 +556,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                 FirstWeight(paramsdatatype: ''),
           );
           Navigator.of(context).push(materialPageRoute).then((res) {
-            _scheduleHomeStatsRefresh();
           });
         }
       },
@@ -785,7 +576,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                 FirstWeight(paramsdatatype: 'setposition'),
           );
           Navigator.of(context).push(materialPageRoute).then((res) {
-            _scheduleHomeStatsRefresh();
           });
         }
       },
@@ -805,7 +595,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
             builder: (BuildContext context) => TestShare(),
           );
           Navigator.of(context).push(materialPageRoute).then((res) {
-            _scheduleHomeStatsRefresh();
           });
         }
       },
@@ -821,14 +610,13 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       onPressed: () {
         final materialPageRoute =
             MaterialPageRoute(
-              builder: (BuildContext context) =>
-                  Hospitals(userinfo: widget.userinfo),
+              builder: (BuildContext context) => Hospitals(
+                userinfo: widget.userinfo,
+              ),
             );
-        Navigator.of(context).push(materialPageRoute).then((value) {
-          _scheduleHomeStatsRefresh();
-        });
+        Navigator.of(context).push(materialPageRoute);
       },
-      label: 'รายการเก็บขนมูลฝอยโรงพยาบาล',
+      label: 'รวมรายการเก็บขนมูลฝอย',
       icon: FontAwesomeIcons.hospital,
     );
   }
@@ -840,9 +628,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       onPressed: () {
         final materialPageRoute =
             MaterialPageRoute(builder: (BuildContext context) => FactoryPage());
-        Navigator.of(context).push(materialPageRoute).then((value) {
-          _scheduleHomeStatsRefresh();
-        });
+        Navigator.of(context).push(materialPageRoute);
       },
       label: 'รายการส่งมูลฝอยโรงงานเผา',
       icon: FontAwesomeIcons.industry,
@@ -857,9 +643,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         final materialPageRoute = MaterialPageRoute(
           builder: (BuildContext context) => ReqChangePosPage(),
         );
-        Navigator.of(context).push(materialPageRoute).then((value) {
-          _scheduleHomeStatsRefresh();
-        });
+        Navigator.of(context).push(materialPageRoute);
       },
       label: 'ร้องขอเปลี่ยนข้อมูลถัง',
       icon: FontAwesomeIcons.penToSquare,
@@ -872,13 +656,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     _serverClock.value =
         _serverClock.value.add(const Duration(seconds: 1));
     _localClockTimer = Timer(const Duration(seconds: 1), _scheduleLocalClockTick);
-  }
-
-  void _scheduleHomeStatsRefresh() {
-    _statsRefreshDebounce?.cancel();
-    _statsRefreshDebounce = Timer(const Duration(milliseconds: 400), () {
-      if (mounted) fetchHomeCollectionStats();
-    });
   }
 
   DateTime? _parseServerDateTime(dynamic data) {
@@ -896,204 +673,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     if (s == null || s.trim().isEmpty) return null;
     final t = s.trim();
     return DateTime.tryParse(t) ?? DateTime.tryParse(t.replaceFirst(' ', 'T'));
-  }
-
-  int? _readStatInt(Map<dynamic, dynamic> m, String key) {
-    return int.tryParse(m[key]?.toString() ?? '');
-  }
-
-  void _applyStatsSnapshot(HomeCollectionStatsSnapshot snap) {
-    _statsTotal = snap.total;
-    _statsCompleted = snap.completed;
-    _statsInProgress = snap.inProgress;
-    _statsRemaining = snap.remaining;
-    _statsOverdue = snap.overdue;
-    _statsHospitalsDue = snap.hospitalsDue;
-  }
-
-  String get _statsCacheUserKey {
-    final u = widget.userinfo;
-    if (u is Map) {
-      final uname = u['uname']?.toString().trim() ?? '';
-      if (uname.isNotEmpty) {
-        return uname;
-      }
-    }
-    return '';
-  }
-
-  int get _loggedInUserId {
-    final u = widget.userinfo;
-    if (u is! Map) return 0;
-    for (final key in ['id', 'user_id', 'uid']) {
-      final id = int.tryParse(u[key]?.toString() ?? '');
-      if (id != null && id > 0) {
-        return id;
-      }
-    }
-    return 0;
-  }
-
-  void _resetStatsToZero() {
-    _statsTotal = 0;
-    _statsCompleted = 0;
-    _statsInProgress = 0;
-    _statsRemaining = 0;
-    _statsOverdue = 0;
-    _statsHospitalsDue = 0;
-  }
-
-  Future<void> _loadHomeStatsFromCache() async {
-    try {
-      final cached = await HomeStatsCache.instance.load(
-        userKey: _statsCacheUserKey,
-        expectedUserId: _loggedInUserId,
-      );
-      if (cached == null || !mounted) return;
-      setState(() {
-        _applyStatsSnapshot(cached);
-        _statsLoading = false;
-        _statsError = false;
-        _statsRefreshing = cached.isStale;
-      });
-    } catch (e) {
-      debugPrint('_loadHomeStatsFromCache: $e');
-    }
-  }
-
-  Future<void> fetchHomeCollectionStats({bool force = false}) async {
-    final cached = await HomeStatsCache.instance.load(
-      userKey: _statsCacheUserKey,
-      expectedUserId: _loggedInUserId,
-    );
-    if (cached != null && mounted) {
-      setState(() {
-        _applyStatsSnapshot(cached);
-        _statsLoading = false;
-        _statsError = false;
-        _statsRefreshing = true;
-      });
-    } else if (mounted) {
-      setState(() {
-        _statsLoading = true;
-        _statsError = false;
-        _statsRefreshing = true;
-      });
-    }
-    final sv = Services();
-    sv.showLoading = false;
-    sv.apiUrl = 'api/gethomecollectionstats';
-    try {
-      final value = await sv.getData(null, context, null);
-      if (!mounted) return;
-      final sc = value['statusCode'];
-      final ok = sc == 200 || sc == '200';
-      if (!ok) {
-        setState(() {
-          _statsLoading = cached == null;
-          _statsError = cached == null;
-          _statsRefreshing = false;
-        });
-        return;
-      }
-      MapHTTP res;
-      try {
-        res = MapHTTP.fromJson(value as Map<String, dynamic>);
-      } catch (e, st) {
-        debugPrint('fetchHomeCollectionStats parse: $e\n$st');
-        if (!mounted) return;
-        setState(() {
-          _statsLoading = cached == null;
-          _statsError = cached == null;
-          _statsRefreshing = false;
-        });
-        return;
-      }
-      if (res.statusCode != '200' || res.body.fnsuccess != 'true') {
-        setState(() {
-          _statsLoading = cached == null;
-          _statsError = cached == null;
-          _statsRefreshing = false;
-        });
-        return;
-      }
-      final data = res.body.data;
-      if (data is List &&
-          data.isNotEmpty &&
-          data.first is Map<dynamic, dynamic>) {
-        final m = Map<dynamic, dynamic>.from(data.first as Map);
-        final pending = _readStatInt(m, 'pending') ?? 0;
-        final inProg = _readStatInt(m, 'in_progress') ?? 0;
-        final remain = _readStatInt(m, 'remaining') ??
-            (pending - inProg).clamp(0, pending);
-        final apiUserId = _readStatInt(m, 'user_id') ?? 0;
-        final scoped = m['scoped'] == true || m['scoped']?.toString() == 'true';
-        final profileSuper = MobileSuperUser.isActive(widget.userinfo);
-        final superStats = profileSuper ||
-            m['mobile_super_user'] == true ||
-            m['mobile_super_user']?.toString() == '1';
-        final loginId = _loggedInUserId;
-        final userMismatch =
-            loginId > 0 && apiUserId > 0 && apiUserId != loginId;
-        final statsOk = superStats
-            ? !userMismatch
-            : (apiUserId > 0 && scoped && !userMismatch);
-        if (!statsOk) {
-          debugPrint(
-            'fetchHomeCollectionStats: ปฏิเสธ payload '
-            '(scoped=$scoped super=$superStats profileSuper=$profileSuper '
-            'apiUserId=$apiUserId loginId=$loginId)',
-          );
-          await HomeStatsCache.instance.clear(userKey: _statsCacheUserKey);
-          if (!mounted) return;
-          setState(() {
-            _resetStatsToZero();
-            _statsLoading = false;
-            _statsError = true;
-            _statsRefreshing = false;
-          });
-          return;
-        }
-        final snapUserId = apiUserId > 0 ? apiUserId : loginId;
-        final snap = HomeCollectionStatsSnapshot(
-          statDate: m['stat_date']?.toString() ?? '',
-          userId: snapUserId,
-          isMobileSuperUser: superStats,
-          isEmployeeScoped: !superStats && scoped,
-          total: _readStatInt(m, 'total') ?? 0,
-          completed: _readStatInt(m, 'completed') ?? 0,
-          inProgress: inProg,
-          remaining: remain,
-          overdue: _readStatInt(m, 'overdue') ?? 0,
-          hospitalsDue: _readStatInt(m, 'hospitals_due') ?? 0,
-          updatedAt: DateTime.now(),
-        );
-        await HomeStatsCache.instance.save(
-          snap,
-          userKey: _statsCacheUserKey,
-        );
-        setState(() {
-          _applyStatsSnapshot(snap);
-          _statsLoading = false;
-          _statsError = false;
-          _statsRefreshing = false;
-        });
-      } else {
-        setState(() {
-          _statsLoading = cached == null;
-          _statsError = cached == null;
-          _statsRefreshing = false;
-        });
-      }
-    } catch (e, st) {
-      debugPrint('fetchHomeCollectionStats: $e\n$st');
-      if (!mounted) return;
-      setState(() {
-        _statsLoading = cached == null;
-        _statsError = cached == null;
-        _statsRefreshing = false;
-      });
-    }
   }
 
   void fetchGetDateTime() {

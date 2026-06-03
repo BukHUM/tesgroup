@@ -23,6 +23,13 @@ class ThaiDateFormat {
     return '${d.day} $month ${d.year + 543}';
   }
 
+  /// วันที่ + เวลา สำหรับข้อความ「อัปเดตล่าสุด」บนรายการ
+  static String formatLastUpdated(DateTime d) {
+    final h = d.hour.toString().padLeft(2, '0');
+    final min = d.minute.toString().padLeft(2, '0');
+    return '${formatShort(d)} $h:$min น.';
+  }
+
   /// Parses `doc_date` from API (`YYYY-MM-DD` or datetime prefix).
   static String formatDocDate(String docDate) {
     final raw = docDate.trim();

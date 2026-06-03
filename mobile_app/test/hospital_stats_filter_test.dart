@@ -1,0 +1,108 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutterapp/hospitals/hospital_stats_filter.dart';
+import 'package:flutterapp/hospitals/hospitals.model.dart';
+
+void main() {
+  const today = '2026-06-03';
+
+  HospitalsModel row({
+    required String id,
+    required String docdate,
+    String status = 'pending',
+    String timeout = '',
+    String listGroup = '',
+  }) {
+    return HospitalsModel(
+      id: id,
+      docdate: docdate,
+      status: status,
+      timeout: timeout,
+      listGroup: listGroup,
+    );
+  }
+
+  test('allToday only doc_date today', () {
+    final items = [
+      row(id: '1', docdate: today),
+      row(id: '2', docdate: '2026-06-01'),
+    ];
+    final out = applyHospitalStatsFilter(
+      items,
+      today,
+      HospitalStatsFilter.allToday,
+    );
+    expect(out.length, 1);
+    expect(out.first.id, '1');
+  });
+
+  test('overdue excludes today and checked in', () {
+    final items = [
+      row(id: '1', docdate: '2026-06-01', status: 'pending'),
+      row(id: '2', docdate: '2026-06-01', status: 'in_progress'),
+      row(id: '3', docdate: today, status: 'pending'),
+    ];
+    final out = applyHospitalStatsFilter(
+      items,
+      today,
+      HospitalStatsFilter.overdue,
+    );
+    expect(out.length, 1);
+    expect(out.first.id, '1');
+  });
+
+  test('isTodayStatsFilter', () {
+    expect(isTodayStatsFilter(HospitalStatsFilter.remaining), isTrue);
+    expect(isTodayStatsFilter(HospitalStatsFilter.overdue), isFalse);
+  });
+
+  test('scheduledDue only scheduled open before today', () {
+    final items = [
+      row(id: '1', docdate: today, status: 'pending'),
+      row(
+        id: '2',
+        docdate: '2026-05-22',
+        status: 'pending',
+        listGroup: 'scheduled',
+      ),
+      row(
+        id: '4',
+        docdate: '2026-05-20',
+        status: 'pending',
+        listGroup: 'today',
+      ),
+    ];
+    final out = applyHospitalStatsFilter(
+      items,
+      today,
+      HospitalStatsFilter.scheduledDue,
+    );
+    expect(out.length, 1);
+    expect(out.first.id, '2');
+  });
+
+  test('pendingBacklog all open before today not only scheduled', () {
+    final items = [
+      row(id: '1', docdate: today, status: 'pending'),
+      row(
+        id: '2',
+        docdate: '2026-05-22',
+        status: 'pending',
+        listGroup: 'scheduled',
+      ),
+      row(
+        id: '4',
+        docdate: '2026-05-20',
+        status: 'in_progress',
+        listGroup: 'today',
+      ),
+      row(id: '3', docdate: '2026-05-22', status: 'completed', listGroup: 'scheduled'),
+    ];
+    final out = applyHospitalStatsFilter(
+      items,
+      today,
+      HospitalStatsFilter.pendingBacklog,
+    );
+    expect(out.length, 2);
+    expect(out.map((e) => e.id).toList(), ['2', '4']);
+  });
+}

@@ -27,9 +27,31 @@ void main() {
 
     final out = filterHospitalCollectionByServerToday(items, '2026-06-03');
 
-    expect(out.length, 2);
-    expect(out.any((e) => e.id == '2'), isFalse);
-    expect(out.firstWhere((e) => e.id == '1').listGroup, 'today');
-    expect(out.firstWhere((e) => e.id == '3').listGroup, 'scheduled');
+    expect(out.length, 1);
+    expect(out.first.id, '1');
+    expect(out.first.listGroup, 'today');
+  });
+
+  test('scheduled only when API says scheduled or has schedule label', () {
+    final items = [
+      HospitalsModel(
+        id: '4',
+        docdate: '2026-05-22',
+        listGroup: 'scheduled',
+        scheduleTimeLabel: '09:00, 14:00',
+      ),
+      HospitalsModel(
+        id: '5',
+        docdate: '2026-05-22',
+        listGroup: '',
+        scheduleTimeLabel: '',
+      ),
+    ];
+
+    final out = filterHospitalCollectionByServerToday(items, '2026-06-03');
+
+    expect(out.length, 1);
+    expect(out.first.id, '4');
+    expect(out.first.listGroup, 'scheduled');
   });
 }

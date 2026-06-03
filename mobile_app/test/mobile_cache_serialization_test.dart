@@ -32,7 +32,8 @@ void main() {
       inProgress: 1,
       remaining: 7,
       overdue: 0,
-      hospitalsDue: 3,
+      scheduledDue: 3,
+      pendingBacklog: 5,
       updatedAt: DateTime(2026, 6, 3, 10, 30),
     );
     final again = HomeCollectionStatsSnapshot.fromMap(
@@ -44,6 +45,7 @@ void main() {
     expect(again.userId, 670411);
     expect(again.total, 12);
     expect(again.remaining, 7);
-    expect(again.hospitalsDue, 3);
+    expect(again.scheduledDue, 3);
+    expect(again.pendingBacklog, 5);
   });
 }

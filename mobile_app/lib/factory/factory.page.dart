@@ -11,7 +11,6 @@ import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/thai_date_format.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 class FactoryPage extends StatefulWidget {
   const FactoryPage({super.key});
@@ -190,7 +189,7 @@ class _FactoryPageState extends State<FactoryPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'วันที่: ${ThaiDateFormat.formatDocDate(d.docdate)}   #${d.orderno}',
+                      'วันที่: ${ThaiDateFormat.formatDocDate(d.docdate)}   ${d.orderno}',
                       style: GoogleFonts.prompt(
                         fontSize: 12,
                         color: AppTheme.gray600,
@@ -261,7 +260,7 @@ class _FactoryPageState extends State<FactoryPage> {
       );
     }
     if (_listUpdatedAt != null) {
-      final t = DateFormat('HH:mm').format(_listUpdatedAt!);
+      final t = ThaiDateFormat.formatLastUpdated(_listUpdatedAt!);
       return Padding(
         padding: const EdgeInsets.fromLTRB(
           AppTheme.screenPaddingH,
@@ -270,7 +269,7 @@ class _FactoryPageState extends State<FactoryPage> {
           AppTheme.gapSm,
         ),
         child: Text(
-          'อัปเดตล่าสุด: $t น.',
+          'อัปเดตล่าสุด: $t',
           style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
         ),
       );

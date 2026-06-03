@@ -4,11 +4,14 @@ import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/widgets/employee_profile_card.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class CheckInPrepare extends StatefulWidget {
-  const CheckInPrepare({super.key});
+  const CheckInPrepare({super.key, this.userinfo});
+
+  final dynamic userinfo;
 
   @override
   State<CheckInPrepare> createState() => _CheckInPrepareState();
@@ -76,6 +79,13 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
+                        if (widget.userinfo != null)
+                          EmployeeProfileCard(
+                            userinfo: widget.userinfo,
+                            outerPadding: EdgeInsets.zero,
+                          ),
+                        if (widget.userinfo != null)
+                          const SizedBox(height: AppTheme.gapMd),
                         _sectionCard(
                           title: 'รายการสแกนเข้างาน / อุปกรณ์ขึ้นรถ',
                           titleColor: AppTheme.primary600,

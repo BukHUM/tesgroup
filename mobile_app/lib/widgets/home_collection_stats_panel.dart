@@ -1,0 +1,486 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutterapp/cache/home_stats_cache.dart';
+import 'package:flutterapp/hospitals/hospital_stats_filter.dart';
+import 'package:flutterapp/hospitals/hospitals.page.dart';
+import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/mobile_super_user.dart';
+import 'package:flutterapp/utils/services.dart';
+
+/// การ์ดสถิติเก็บขน — แสดงบนหน้ารวมรายการเก็บขนมูลฝอย
+class HomeCollectionStatsPanel extends StatefulWidget {
+  const HomeCollectionStatsPanel({super.key, required this.userinfo});
+
+  final dynamic userinfo;
+
+  @override
+  HomeCollectionStatsPanelState createState() =>
+      HomeCollectionStatsPanelState();
+}
+
+class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
+  static const double _gridGap = 6;
+  static const double _cellHeight = 78;
+  static const double _statusLineHeight = 20;
+
+  int _total = 0;
+  int _completed = 0;
+  int _inProgress = 0;
+  int _remaining = 0;
+  int _scheduledDue = 0;
+  int _pendingBacklog = 0;
+  bool _loading = true;
+  bool _error = false;
+  bool _refreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_loadFromCache());
+      unawaited(refreshStats());
+    });
+  }
+
+  Future<void> refreshStats() => _fetchStats();
+
+  String get _cacheUserKey {
+    final u = widget.userinfo;
+    if (u is Map) {
+      final uname = u['uname']?.toString().trim() ?? '';
+      if (uname.isNotEmpty) {
+        return uname;
+      }
+    }
+    return '';
+  }
+
+  int get _loggedInUserId {
+    final u = widget.userinfo;
+    if (u is! Map) return 0;
+    for (final key in ['id', 'user_id', 'uid']) {
+      final id = int.tryParse(u[key]?.toString() ?? '');
+      if (id != null && id > 0) {
+        return id;
+      }
+    }
+    return 0;
+  }
+
+  void _applySnapshot(HomeCollectionStatsSnapshot snap) {
+    _total = snap.total;
+    _completed = snap.completed;
+    _inProgress = snap.inProgress;
+    _remaining = snap.remaining;
+    _scheduledDue = snap.scheduledDue;
+    _pendingBacklog = snap.pendingBacklog;
+  }
+
+  Future<void> _loadFromCache() async {
+    try {
+      final cached = await HomeStatsCache.instance.load(
+        userKey: _cacheUserKey,
+        expectedUserId: _loggedInUserId,
+      );
+      if (cached == null || !mounted) return;
+      setState(() {
+        _applySnapshot(cached);
+        _loading = false;
+        _error = false;
+        _refreshing = false;
+      });
+    } catch (e) {
+      debugPrint('HomeCollectionStatsPanel cache: $e');
+    }
+  }
+
+  Future<void> _fetchStats() async {
+    final cached = await HomeStatsCache.instance.load(
+      userKey: _cacheUserKey,
+      expectedUserId: _loggedInUserId,
+    );
+    if (cached != null && mounted) {
+      setState(() {
+        _applySnapshot(cached);
+        _loading = false;
+        _error = false;
+      });
+    } else if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = false;
+      });
+    }
+    if (mounted) {
+      setState(() => _refreshing = true);
+    }
+
+    final sv = Services();
+    sv.showLoading = false;
+    sv.apiUrl = 'api/gethomecollectionstats';
+    try {
+      final value = await sv.getData(null, context, null);
+      if (!mounted) return;
+      final sc = value['statusCode'];
+      final ok = sc == 200 || sc == '200';
+      if (!ok) {
+        setState(() {
+          _loading = cached == null;
+          _error = cached == null;
+          _refreshing = false;
+        });
+        return;
+      }
+      final res = MapHTTP.fromJson(value as Map<String, dynamic>);
+      if (res.statusCode != '200' || res.body.fnsuccess != 'true') {
+        setState(() {
+          _loading = cached == null;
+          _error = cached == null;
+          _refreshing = false;
+        });
+        return;
+      }
+      final data = res.body.data;
+      if (data is! List || data.isEmpty || data.first is! Map) {
+        setState(() {
+          _loading = cached == null;
+          _error = cached == null;
+          _refreshing = false;
+        });
+        return;
+      }
+      final m = Map<dynamic, dynamic>.from(data.first as Map);
+      final inProg = _readInt(m, 'in_progress') ?? 0;
+      final pending = _readInt(m, 'pending') ?? 0;
+      final remain =
+          _readInt(m, 'remaining') ?? (pending - inProg).clamp(0, pending);
+      final apiUserId = _readInt(m, 'user_id') ?? 0;
+      final scoped = m['scoped'] == true || m['scoped']?.toString() == 'true';
+      final profileSuper = MobileSuperUser.isActive(widget.userinfo);
+      final superStats = profileSuper ||
+          m['mobile_super_user'] == true ||
+          m['mobile_super_user']?.toString() == '1';
+      final loginId = _loggedInUserId;
+      final userMismatch =
+          loginId > 0 && apiUserId > 0 && apiUserId != loginId;
+      final statsOk = superStats
+          ? !userMismatch
+          : (apiUserId > 0 && scoped && !userMismatch);
+      if (!statsOk) {
+        await HomeStatsCache.instance.clear(userKey: _cacheUserKey);
+        if (!mounted) return;
+        setState(() {
+          _total = 0;
+          _completed = 0;
+          _inProgress = 0;
+          _remaining = 0;
+          _scheduledDue = 0;
+          _pendingBacklog = 0;
+          _loading = false;
+          _error = true;
+          _refreshing = false;
+        });
+        return;
+      }
+      final snap = HomeCollectionStatsSnapshot(
+        statDate: m['stat_date']?.toString() ?? '',
+        userId: apiUserId > 0 ? apiUserId : loginId,
+        isMobileSuperUser: superStats,
+        isEmployeeScoped: !superStats && scoped,
+        total: _readInt(m, 'total') ?? 0,
+        completed: _readInt(m, 'completed') ?? 0,
+        inProgress: inProg,
+        remaining: remain,
+        overdue: _readInt(m, 'overdue') ?? 0,
+        scheduledDue: _readInt(m, 'scheduled_due') ?? 0,
+        pendingBacklog: _readInt(m, 'pending_backlog') ?? 0,
+        updatedAt: DateTime.now(),
+      );
+      await HomeStatsCache.instance.save(snap, userKey: _cacheUserKey);
+      if (!mounted) return;
+      setState(() {
+        _applySnapshot(snap);
+        _loading = false;
+        _error = false;
+        _refreshing = false;
+      });
+    } catch (e, st) {
+      debugPrint('HomeCollectionStatsPanel fetch: $e\n$st');
+      if (!mounted) return;
+      setState(() {
+        _loading = cached == null;
+        _error = cached == null;
+        _refreshing = false;
+      });
+    }
+  }
+
+  int? _readInt(Map<dynamic, dynamic> m, String key) {
+    return int.tryParse(m[key]?.toString() ?? '');
+  }
+
+  void _openFilter(HospitalStatsFilter filter) {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(
+            builder: (ctx) => Hospitals(
+              userinfo: widget.userinfo,
+              statsFilter: filter,
+              homeScheduledDueCount: _scheduledDue,
+              homePendingBacklogCount: _pendingBacklog,
+            ),
+          ),
+        )
+        .then((_) {
+          if (mounted) {
+            unawaited(refreshStats());
+          }
+        });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        0,
+        AppTheme.screenPaddingH,
+        AppTheme.gapSm,
+      ),
+      child: Opacity(
+        opacity: _refreshing ? 0.72 : 1,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  border: Border.all(color: AppTheme.gray200),
+                  boxShadow: AppTheme.cardShadow,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final innerW = constraints.maxWidth;
+                    final cellW = (innerW - _gridGap * 2) / 3;
+                    final aspectRatio = cellW / _cellHeight;
+                    return GridView.count(
+                      crossAxisCount: 3,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: EdgeInsets.zero,
+                      mainAxisSpacing: _gridGap,
+                      crossAxisSpacing: _gridGap,
+                      childAspectRatio: aspectRatio,
+                      children: [
+                        _statCell(
+                          label: 'ทั้งหมด',
+                          subtitle: 'วันนี้',
+                          value: _total,
+                          style: _StatCellStyle(
+                            background: AppTheme.primary200,
+                            border: AppTheme.primary700,
+                            valueColor: AppTheme.primary800,
+                          ),
+                          onTap: () =>
+                              _openFilter(HospitalStatsFilter.allToday),
+                        ),
+                        _statCell(
+                          label: 'เสร็จสิ้น',
+                          value: _completed,
+                          style: _StatCellStyle(
+                            background: const Color(0xFFC5E1A5),
+                            border: AppTheme.successDark,
+                            valueColor: AppTheme.successDark,
+                          ),
+                          onTap: () =>
+                              _openFilter(HospitalStatsFilter.completed),
+                        ),
+                        _statCell(
+                          label: 'กำลังดำเนินการ',
+                          value: _inProgress,
+                          style: _StatCellStyle(
+                            background: const Color(0xFFFFCC80),
+                            border: AppTheme.warningDark,
+                            valueColor: AppTheme.warningDark,
+                          ),
+                          onTap: () =>
+                              _openFilter(HospitalStatsFilter.inProgress),
+                        ),
+                        _statCell(
+                          label: 'คงเหลือ',
+                          value: _remaining,
+                          style: _StatCellStyle(
+                            background: const Color(0xFF90CAF9),
+                            border: AppTheme.primary800,
+                            valueColor: AppTheme.primary800,
+                          ),
+                          onTap: () =>
+                              _openFilter(HospitalStatsFilter.remaining),
+                        ),
+                        _statCell(
+                          label: 'ต้องเข้าตามกำหนด',
+                          value: _scheduledDue,
+                          style: _StatCellStyle(
+                            background: const Color(0xFFEF9A9A),
+                            border: const Color(0xFFC62828),
+                            valueColor: const Color(0xFFB71C1C),
+                          ),
+                          onTap: () =>
+                              _openFilter(HospitalStatsFilter.scheduledDue),
+                        ),
+                        _statCell(
+                          label: 'เก็บขนค้าง',
+                          subtitle: 'ย้อนหลัง',
+                          value: _pendingBacklog,
+                          style: _StatCellStyle(
+                            background: const Color(0xFF9FA8DA),
+                            border: const Color(0xFF3949AB),
+                            valueColor: const Color(0xFF283593),
+                          ),
+                          onTap: () => _openFilter(
+                            HospitalStatsFilter.pendingBacklog,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+            SizedBox(
+              height: _statusLineHeight,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _error && !_loading && _total == 0
+                    ? Text(
+                        'ไม่สามารถโหลดสถิติได้ — ดึงลงเพื่อลองใหม่',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.prompt(
+                          fontSize: 11,
+                          color: AppTheme.error,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statCell({
+    required String label,
+    String subtitle = '',
+    required int value,
+    required _StatCellStyle style,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        child: Ink(
+          width: double.infinity,
+          height: double.infinity,
+          decoration: BoxDecoration(
+            color: style.background,
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            border: Border.all(color: style.border, width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: style.border.withValues(alpha: 0.12),
+                blurRadius: 2,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  height: 24,
+                  child: Center(
+                    child: _loading && value == 0
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: style.valueColor,
+                            ),
+                          )
+                        : Text(
+                            '$value',
+                            style: AppTheme.prompt(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: style.valueColor,
+                              height: 1,
+                            ),
+                          ),
+                  ),
+                ),
+                SizedBox(
+                  height: 12,
+                  child: Center(
+                    child: Text(
+                      subtitle.isEmpty ? '\u00A0' : subtitle,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.prompt(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                        color: style.valueColor.withValues(alpha: 0.85),
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.prompt(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.gray800,
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatCellStyle {
+  const _StatCellStyle({
+    required this.background,
+    required this.border,
+    required this.valueColor,
+  });
+
+  final Color background;
+  final Color border;
+  final Color valueColor;
+}

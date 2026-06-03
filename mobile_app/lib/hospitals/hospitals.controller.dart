@@ -26,6 +26,7 @@ class HospitalListSnapshot {
     this.networkFailed = false,
     this.hasMore = false,
     this.isLoadingMore = false,
+    this.serverToday = '',
   });
 
   final List<HospitalsModel> items;
@@ -36,6 +37,7 @@ class HospitalListSnapshot {
   final bool networkFailed;
   final bool hasMore;
   final bool isLoadingMore;
+  final String serverToday;
 }
 
 class HospitalService {
@@ -98,6 +100,8 @@ class HospitalService {
     bool forceRefresh = false,
     bool loadMore = false,
     List<HospitalsModel> existingItems = const [],
+    String userCacheKey = '',
+    int expectedUserId = 0,
   }) async {
     if (loadMore) {
       if (!hasMore || _loadingMore) return;
@@ -115,14 +119,20 @@ class HospitalService {
       );
     }
     hosCode = [];
+    final cacheKey = userCacheKey.trim();
     HospitalListCachePayload? cached;
     try {
-      cached = await HospitalListCache.instance.load();
-      if (cached != null &&
-          cached.serverToday.isNotEmpty &&
-          cached.serverToday != deviceTodayYmd()) {
-        await HospitalListCache.instance.clear();
-        cached = null;
+      if (!loadMore && !forceRefresh && cacheKey.isNotEmpty) {
+        cached = await HospitalListCache.instance.load(
+          userKey: cacheKey,
+          expectedUserId: expectedUserId,
+        );
+        if (cached != null &&
+            cached.serverToday.isNotEmpty &&
+            cached.serverToday != deviceTodayYmd()) {
+          await HospitalListCache.instance.clear(userKey: cacheKey);
+          cached = null;
+        }
       }
     } catch (e) {
       appDebugLog('HospitalListCache.load: $e');
@@ -137,6 +147,7 @@ class HospitalService {
           updatedAt: cached.updatedAt,
           fromCache: true,
           isRefreshing: true,
+          serverToday: cached.serverToday,
         ),
       );
     } else if (!loadMore && !forceRefresh) {
@@ -158,6 +169,9 @@ class HospitalService {
 
     List<HospitalsModel> listData = <HospitalsModel>[];
     var networkOk = false;
+    var serverToday = cached?.serverToday ?? '';
+    var apiUserId = 0;
+    var employeeScoped = false;
 
     final page = loadMore ? _currentPage + 1 : 1;
     try {
@@ -184,13 +198,21 @@ class HospitalService {
               ? List<dynamic>.from(body['hoscode'] as List)
               : <dynamic>[];
           networkOk = true;
+          apiUserId = int.tryParse(body['user_id']?.toString() ?? '') ?? 0;
+          employeeScoped = body['employee_scoped'] == true ||
+              body['employee_scoped']?.toString() == 'true';
           if (!loadMore) {
-            final serverToday = body['server_today']?.toString() ?? '';
-            await HospitalListCache.instance.save(
-              items: listData,
-              hosCode: hosCode,
-              serverToday: serverToday,
-            );
+            serverToday = body['server_today']?.toString() ?? '';
+            if (cacheKey.isNotEmpty) {
+              await HospitalListCache.instance.save(
+                items: listData,
+                hosCode: hosCode,
+                userKey: cacheKey,
+                serverToday: serverToday,
+                userId: apiUserId > 0 ? apiUserId : expectedUserId,
+                employeeScoped: employeeScoped,
+              );
+            }
           }
           unawaited(
             MobileQrSyncService.instance.syncForHospitals(
@@ -220,6 +242,7 @@ class HospitalService {
           isRefreshing: false,
           hasMore: hasMore,
           isLoadingMore: false,
+          serverToday: serverToday,
         ),
       );
       return;
@@ -236,6 +259,7 @@ class HospitalService {
           networkFailed: true,
           hasMore: false,
           isLoadingMore: false,
+          serverToday: cached.serverToday,
         ),
       );
       return;
@@ -251,6 +275,7 @@ class HospitalService {
         networkFailed: !loadMore,
         hasMore: hasMore,
         isLoadingMore: false,
+        serverToday: serverToday,
       ),
     );
   }

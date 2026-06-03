@@ -202,10 +202,11 @@ class _ManualPageState extends State<ManualPage> {
 
     return Column(
       children: <Widget>[
+        _emergencyInfoBox(),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppTheme.screenPaddingH,
-            AppTheme.gapLg,
+            AppTheme.gapMd,
             AppTheme.screenPaddingH,
             AppTheme.gapMd,
           ),
@@ -281,6 +282,47 @@ class _ManualPageState extends State<ManualPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _emergencyInfoBox() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        AppTheme.gapLg,
+        AppTheme.screenPaddingH,
+        0,
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFEE2E2),
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          border: Border.all(color: AppTheme.error.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.info_outline_rounded,
+              size: 20,
+              color: AppTheme.error,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'รอให้แม๊ก + อาร์ม เช็คขั้นตอนการทำงานหน้างาน',
+                style: AppTheme.prompt(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF991B1B),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
