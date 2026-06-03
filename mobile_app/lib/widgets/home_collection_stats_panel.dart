@@ -83,7 +83,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
         (widget.listItems != oldWidget.listItems ||
             widget.serverToday != oldWidget.serverToday ||
             !oldWidget.listReady);
-    if (statsArrived || listChanged) {
+    if (statsArrived) {
       _applyDerivedFromList();
       if (mounted) {
         setState(() {
@@ -91,9 +91,17 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
           _error = false;
         });
       }
-      if (widget.todayStats == null) {
-        _scheduleStatsApiOnce();
+    } else if (listChanged) {
+      _applyDerivedFromList();
+      if (mounted) {
+        setState(() {
+          _initialLoading = false;
+          _error = false;
+        });
       }
+    }
+    if (widget.todayStats == null && (statsArrived || listChanged)) {
+      _scheduleStatsApiOnce();
     }
   }
 
@@ -110,8 +118,27 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
     }
   }
 
+  /// ตัวเลขจาก API ทันที (ไม่รอ list) — ให้ทุกกล่องขึ้นพร้อมกัน
+  void _applyTodayStatsFromApi(HubTodayStats stats) {
+    _total = stats.total > 0
+        ? stats.total
+        : stats.completed + stats.inProgress + stats.remaining;
+    _completed = stats.completed;
+    _inProgress = stats.inProgress;
+    _remaining = stats.remaining;
+    _scheduledDue = stats.scheduledDue;
+    _pendingBacklog = stats.pendingBacklog;
+    _pinnedCompletedToday = stats.completed;
+  }
+
   void _applyDerivedFromList() {
-    _absorbApiTodayStats(widget.todayStats);
+    final api = widget.todayStats;
+    if (widget.listItems.isEmpty && api != null) {
+      _applyTodayStatsFromApi(api);
+      return;
+    }
+
+    _absorbApiTodayStats(api);
     final derived = deriveHospitalCollectionStats(
       widget.listItems,
       widget.serverToday,
@@ -126,6 +153,15 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
     _total = merged.total;
     _scheduledDue = merged.scheduledDue;
     _pendingBacklog = merged.pendingBacklog;
+
+    if (api != null) {
+      if (api.scheduledDue > _scheduledDue) {
+        _scheduledDue = api.scheduledDue;
+      }
+      if (api.pendingBacklog > _pendingBacklog) {
+        _pendingBacklog = api.pendingBacklog;
+      }
+    }
   }
 
   Future<void> refreshStats() => _fetchStats();

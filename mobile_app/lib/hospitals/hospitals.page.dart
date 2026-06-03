@@ -111,6 +111,12 @@ class _HospitalsState extends State<Hospitals> {
       _isRefreshing &&
       _hubTodayStats == null;
 
+  bool get _hubShowListLoadingWhileStatsReady =>
+      _isCollectionHub &&
+      data.isEmpty &&
+      _isRefreshing &&
+      _hubTodayStats != null;
+
   Widget _hubStatsPanel() {
     return HomeCollectionStatsPanel(
       key: _statsPanelKey,
@@ -239,7 +245,7 @@ class _HospitalsState extends State<Hospitals> {
       if (_updateBanner() != null) _updateBanner()!,
     ];
 
-    if (_hubShowListLoadingShell) {
+    if (_hubShowListLoadingShell || _hubShowListLoadingWhileStatsReady) {
       children.addAll(_buildHubListLoadingShell());
     } else if (!_isCollectionHub && data.isEmpty && _isRefreshing) {
       children.addAll([
@@ -321,6 +327,9 @@ class _HospitalsState extends State<Hospitals> {
 
   Widget? _updateBanner() {
     if (_isRefreshing && data.isEmpty) {
+      if (_isCollectionHub && _hubTodayStats != null) {
+        return null;
+      }
       return Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppTheme.screenPaddingH,
