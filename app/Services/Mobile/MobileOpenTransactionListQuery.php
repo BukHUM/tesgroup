@@ -77,6 +77,7 @@ class MobileOpenTransactionListQuery
                 a.time_out,
                 a.departure_started_at,
                 a.checked_in_at,
+                a.hospital_checked_out_at,
                 a.completed_at,
                 a.car_id,
                 e.car_no,
@@ -86,6 +87,7 @@ class MobileOpenTransactionListQuery
                 COALESCE(td_agg.tankhos, 0) AS tankhos,
                 CASE
                     WHEN a.completed_at IS NOT NULL THEN 'completed'
+                    WHEN a.hospital_checked_out_at IS NOT NULL THEN 'en_route_factory'
                     WHEN a.checked_in_at IS NOT NULL THEN 'in_progress'
                     WHEN a.departure_started_at IS NOT NULL THEN 'departing'
                     ELSE 'pending'
@@ -261,6 +263,7 @@ class MobileOpenTransactionListQuery
                 a.time_out,
                 a.departure_started_at,
                 a.checked_in_at,
+                a.hospital_checked_out_at,
                 a.completed_at,
                 a.car_id,
                 e.car_no,
@@ -270,6 +273,7 @@ class MobileOpenTransactionListQuery
                 COALESCE(td_agg.tankhos, 0) AS tankhos,
                 CASE
                     WHEN a.completed_at IS NOT NULL THEN 'completed'
+                    WHEN a.hospital_checked_out_at IS NOT NULL THEN 'en_route_factory'
                     WHEN a.checked_in_at IS NOT NULL THEN 'in_progress'
                     WHEN a.departure_started_at IS NOT NULL THEN 'departing'
                     ELSE 'pending'

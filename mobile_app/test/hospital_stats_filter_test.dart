@@ -50,6 +50,35 @@ void main() {
     expect(out.first.id, '1');
   });
 
+  test('inProgress includes departing and en route factory', () {
+    final items = [
+      row(id: '1', docdate: today, status: 'departing'),
+      row(id: '2', docdate: today, status: 'in_progress'),
+      row(id: '3', docdate: today, status: 'en_route_factory'),
+      row(id: '4', docdate: today, status: 'pending'),
+    ];
+    final out = applyHospitalStatsFilter(
+      items,
+      today,
+      HospitalStatsFilter.inProgress,
+    );
+    expect(out.map((e) => e.id).toList(), ['1', '2', '3']);
+  });
+
+  test('remaining excludes started jobs', () {
+    final items = [
+      row(id: '1', docdate: today, status: 'pending'),
+      row(id: '2', docdate: today, status: 'departing'),
+    ];
+    final out = applyHospitalStatsFilter(
+      items,
+      today,
+      HospitalStatsFilter.remaining,
+    );
+    expect(out.length, 1);
+    expect(out.first.id, '1');
+  });
+
   test('isTodayStatsFilter', () {
     expect(isTodayStatsFilter(HospitalStatsFilter.remaining), isTrue);
     expect(isTodayStatsFilter(HospitalStatsFilter.overdue), isFalse);

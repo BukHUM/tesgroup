@@ -29,12 +29,22 @@ class MobileHomeCollectionStatsService
             ->whereDate('doc_date', $today);
         MobileEmployeeTransactionScope::constrainForUser($todayBase, $user);
 
-        $row = (clone $todayBase)->selectRaw('
+        $row = (clone $todayBase)->selectRaw("
                 COUNT(*) as total,
-                COALESCE(SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END), 0) as completed,
-                COALESCE(SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END), 0) as in_progress,
-                COALESCE(SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END), 0) as remaining
-            ')->first();
+                COALESCE(SUM(CASE WHEN completed_at IS NOT NULL THEN 1 ELSE 0 END), 0) as completed,
+                COALESCE(SUM(CASE
+                    WHEN completed_at IS NULL AND (
+                        departure_started_at IS NOT NULL
+                        OR checked_in_at IS NOT NULL
+                        OR hospital_checked_out_at IS NOT NULL
+                    ) THEN 1 ELSE 0 END), 0) as in_progress,
+                COALESCE(SUM(CASE
+                    WHEN completed_at IS NULL
+                        AND departure_started_at IS NULL
+                        AND checked_in_at IS NULL
+                        AND hospital_checked_out_at IS NULL
+                    THEN 1 ELSE 0 END), 0) as remaining
+            ")->first();
 
         $overdueBase = DB::table('tb_transaction')
             ->where('inactive', 0)

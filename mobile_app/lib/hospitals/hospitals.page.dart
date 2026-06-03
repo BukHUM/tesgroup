@@ -48,6 +48,7 @@ class _HospitalsState extends State<Hospitals> {
   bool _hasMore = false;
   bool _loadingMore = false;
   String _serverToday = '';
+  HospitalStatsFilter _hubListFilter = HospitalStatsFilter.allToday;
   final ScrollController _scrollController = ScrollController();
   final GlobalKey<HomeCollectionStatsPanelState> _statsPanelKey =
       GlobalKey<HomeCollectionStatsPanelState>();
@@ -91,7 +92,46 @@ class _HospitalsState extends State<Hospitals> {
       isTodayStatsFilter(widget.statsFilter);
 
   bool get _todayListBlocked =>
-      _isTodayStatsScreen && _gateScheduledDueCount > 0;
+      isTodayStatsFilter(_activeStatsFilter) && _gateScheduledDueCount > 0;
+
+  bool get _hubShowsBacklogGateHint =>
+      _isCollectionHub &&
+      _hubListFilter == HospitalStatsFilter.pendingBacklog &&
+      _gateScheduledDueCount > 0;
+
+  bool get _hubListStatsReady =>
+      !_isRefreshing ||
+      data.isNotEmpty ||
+      _listUpdatedAt != null ||
+      _networkFailed;
+
+  Widget _hubStatsPanel() {
+    return HomeCollectionStatsPanel(
+      key: _statsPanelKey,
+      userinfo: widget.userinfo,
+      listItems: data,
+      serverToday: _serverToday,
+      listReady: _hubListStatsReady,
+      selectedFilter: _hubListFilter,
+      onFilterSelected: _onHubStatsFilterSelected,
+    );
+  }
+
+  void _onHubStatsFilterSelected(HospitalStatsFilter filter) {
+    setState(() => _hubListFilter = filter);
+    if (_scrollController.hasClients) {
+      unawaited(
+        _scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        ),
+      );
+    }
+  }
+
+  HospitalStatsFilter? get _activeStatsFilter =>
+      _isCollectionHub ? _hubListFilter : widget.statsFilter;
 
   List<HospitalsModel> get _visibleData {
     if (_todayListBlocked) {
@@ -100,7 +140,7 @@ class _HospitalsState extends State<Hospitals> {
     return applyHospitalStatsFilter(
       data,
       _serverToday,
-      widget.statsFilter,
+      _activeStatsFilter,
     );
   }
 
@@ -187,64 +227,30 @@ class _HospitalsState extends State<Hospitals> {
   }
 
   Widget _buildBody() {
-    if (data.isEmpty && _isRefreshing) {
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(
-          top: AppTheme.gapMd,
-          bottom: AppTheme.gapXl,
-        ),
-        children: [
-          if (_isCollectionHub)
-            HomeCollectionStatsPanel(
-              key: _statsPanelKey,
-              userinfo: widget.userinfo,
-            ),
-          if (_updateBanner() != null) _updateBanner()!,
-          const SizedBox(height: 48),
-          Center(
-            child: Text(
-              'กำลังโหลดรายการ…',
-              style: AppTheme.prompt(color: AppTheme.gray600),
-            ),
-          ),
-        ],
-      );
-    }
+    final children = <Widget>[
+      if (_isCollectionHub) _hubStatsPanel(),
+      if (_updateBanner() != null) _updateBanner()!,
+    ];
 
-    if (_visibleData.isEmpty) {
-      if (_todayListBlocked) {
-        return ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(
-            top: AppTheme.gapMd,
-            bottom: AppTheme.gapXl,
+    if (data.isEmpty && _isRefreshing) {
+      children.addAll([
+        const SizedBox(height: 48),
+        Center(
+          child: Text(
+            'กำลังโหลดรายการ…',
+            style: AppTheme.prompt(color: AppTheme.gray600),
           ),
-          children: [
-            if (_isCollectionHub)
-              HomeCollectionStatsPanel(
-                key: _statsPanelKey,
-                userinfo: widget.userinfo,
-              ),
-            if (_updateBanner() != null) _updateBanner()!,
-            _collectionGatePanel(),
-          ],
-        );
-      }
-      final filteredEmpty =
-          data.isNotEmpty && widget.statsFilter != null;
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(
-          top: AppTheme.gapMd,
-          bottom: AppTheme.gapXl,
         ),
-        children: [
-          if (_isCollectionHub)
-            HomeCollectionStatsPanel(
-              key: _statsPanelKey,
-              userinfo: widget.userinfo,
-            ),
+      ]);
+    } else if (_visibleData.isEmpty) {
+      if (_todayListBlocked) {
+        children.add(_collectionGatePanel());
+      } else if (_isCollectionHub) {
+        children.addAll(_buildHubFilteredListChildren());
+      } else {
+        final filteredEmpty =
+            data.isNotEmpty && widget.statsFilter != null;
+        children.addAll([
           const SizedBox(height: 48),
           Center(
             child: Text(
@@ -260,32 +266,24 @@ class _HospitalsState extends State<Hospitals> {
               ),
             ),
           ),
-        ],
-      );
-    }
-
-    return ListView(
-      controller: _scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(
-        top: AppTheme.gapMd,
-        bottom: AppTheme.gapXl,
-      ),
-      children: [
-        if (_isCollectionHub)
-          HomeCollectionStatsPanel(
-            key: _statsPanelKey,
-            userinfo: widget.userinfo,
-          ),
-        if (_updateBanner() != null) _updateBanner()!,
-        if (_todayListBlocked)
-          _collectionGatePanel()
-        else ...[
-          if (_isPendingBacklogScreen && _gateScheduledDueCount > 0)
-            _overdueGateHintBanner(),
-          ..._buildGroupedListChildren(),
-        ],
-        if (_loadingMore)
+        ]);
+      }
+    } else {
+      if (_todayListBlocked) {
+        children.add(_collectionGatePanel());
+      } else {
+        if (_hubShowsBacklogGateHint ||
+            (_isPendingBacklogScreen && _gateScheduledDueCount > 0)) {
+          children.add(_overdueGateHintBanner());
+        }
+        if (_isCollectionHub) {
+          children.addAll(_buildHubFilteredListChildren());
+        } else {
+          children.addAll(_buildGroupedListChildren());
+        }
+      }
+      if (_loadingMore) {
+        children.add(
           const Padding(
             padding: EdgeInsets.all(AppTheme.gapMd),
             child: Center(
@@ -296,7 +294,19 @@ class _HospitalsState extends State<Hospitals> {
               ),
             ),
           ),
-      ],
+        );
+      }
+    }
+
+    final enableScroll = !(data.isEmpty && _isRefreshing);
+    return ListView(
+      controller: enableScroll ? _scrollController : null,
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(
+        top: AppTheme.gapMd,
+        bottom: AppTheme.gapXl,
+      ),
+      children: children,
     );
   }
 
@@ -515,6 +525,36 @@ class _HospitalsState extends State<Hospitals> {
 
   List<HospitalsModel> get _todayItems =>
       _visibleData.where((d) => d.listGroup == 'today').toList();
+
+  List<Widget> _buildHubFilteredListChildren() {
+    final filter = _hubListFilter;
+    final items = _visibleData;
+    return <Widget>[
+      _sectionHeader(
+        filter.listTitle,
+        icon: filter.hubSectionIcon,
+      ),
+      if (items.isEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.screenPaddingH,
+            AppTheme.gapMd,
+            AppTheme.screenPaddingH,
+            AppTheme.gapXl,
+          ),
+          child: Text(
+            'ไม่มีรายการตามตัวกรองนี้',
+            textAlign: TextAlign.center,
+            style: AppTheme.prompt(
+              fontSize: 15,
+              color: AppTheme.gray600,
+            ),
+          ),
+        )
+      else
+        ...items.map(_hospitalCard),
+    ];
+  }
 
   List<Widget> _buildGroupedListChildren() {
     final scheduled = _scheduledItems;
@@ -753,7 +793,8 @@ class _HospitalsState extends State<Hospitals> {
       return;
     }
     await Services().alertOK(context, result.title ?? 'สำเร็จ', result.message ?? '');
-    await getData(force: true);
+    _refreshItemStatus(d.id, 'en_route_factory');
+    unawaited(getData());
   }
 
   void _refreshItemStatus(String id, String status) {
@@ -827,11 +868,8 @@ class _HospitalsState extends State<Hospitals> {
           _hasMore = snap.hasMore;
           _loadingMore = snap.isLoadingMore;
         });
-        if (_isCollectionHub) {
-          final today = snap.serverToday.isNotEmpty
-              ? snap.serverToday
-              : _serverToday;
-          _statsPanelKey.currentState?.syncFromList(snap.items, today);
+        if (_isCollectionHub && !snap.fromCache && !snap.isRefreshing) {
+          unawaited(_statsPanelKey.currentState?.refreshStats());
         }
       },
     );

@@ -12,9 +12,23 @@ import 'package:flutterapp/utils/services.dart';
 
 /// การ์ดสถิติเก็บขน — แสดงบนหน้ารวมรายการเก็บขนมูลฝอย
 class HomeCollectionStatsPanel extends StatefulWidget {
-  const HomeCollectionStatsPanel({super.key, required this.userinfo});
+  const HomeCollectionStatsPanel({
+    super.key,
+    required this.userinfo,
+    this.listItems = const [],
+    this.serverToday = '',
+    this.listReady = false,
+    this.selectedFilter,
+    this.onFilterSelected,
+  });
 
   final dynamic userinfo;
+  final List<HospitalsModel> listItems;
+  final String serverToday;
+  /// รายการ hub โหลดแล้ว (แม้ว่าง) — แสดงตัวเลขจาก list ทันที ไม่รอ API สถิติ
+  final bool listReady;
+  final HospitalStatsFilter? selectedFilter;
+  final ValueChanged<HospitalStatsFilter>? onFilterSelected;
 
   @override
   HomeCollectionStatsPanelState createState() =>
@@ -32,37 +46,76 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   int _remaining = 0;
   int _scheduledDue = 0;
   int _pendingBacklog = 0;
+  int _pinnedTotalToday = 0;
+  int _pinnedCompletedToday = 0;
   bool _initialLoading = true;
   bool _error = false;
   bool _refreshing = false;
+  bool _statsApiRequested = false;
+
+  bool get _showSpinner => _initialLoading && !widget.listReady;
 
   @override
   void initState() {
     super.initState();
+    if (widget.listReady) {
+      _applyDerivedFromList();
+      _initialLoading = false;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_loadFromCache());
-      unawaited(refreshStats());
+      if (widget.listReady) {
+        _scheduleStatsApiOnce();
+      } else {
+        unawaited(refreshStats());
+      }
     });
+  }
+
+  @override
+  void didUpdateWidget(HomeCollectionStatsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.listReady &&
+        (widget.listItems != oldWidget.listItems ||
+            widget.serverToday != oldWidget.serverToday ||
+            !oldWidget.listReady)) {
+      _applyDerivedFromList();
+      if (mounted) {
+        setState(() {
+          _initialLoading = false;
+          _error = false;
+        });
+      }
+      _scheduleStatsApiOnce();
+    }
+  }
+
+  void _scheduleStatsApiOnce() {
+    if (_statsApiRequested) return;
+    _statsApiRequested = true;
+    unawaited(refreshStats());
+  }
+
+  void _applyDerivedFromList() {
+    final derived = deriveHospitalCollectionStats(
+      widget.listItems,
+      widget.serverToday,
+    );
+    final merged = mergeTodayHubStats(
+      fromList: derived,
+      apiTotalToday: _pinnedTotalToday,
+      apiCompletedToday: _pinnedCompletedToday,
+    );
+    _total = merged.total;
+    _completed = merged.completed;
+    _inProgress = merged.inProgress;
+    _remaining = merged.remaining;
+    _scheduledDue = merged.scheduledDue;
+    _pendingBacklog = merged.pendingBacklog;
   }
 
   Future<void> refreshStats() => _fetchStats();
-
-  /// อัปเดตตัวเลขให้ตรงรายการที่โชว์ (ใช้คู่กับ API refresh)
-  void syncFromList(List<HospitalsModel> items, String serverToday) {
-    if (!mounted) return;
-    final derived = deriveHospitalCollectionStats(items, serverToday);
-    setState(() {
-      _total = derived.total;
-      _completed = derived.completed;
-      _inProgress = derived.inProgress;
-      _remaining = derived.remaining;
-      _scheduledDue = derived.scheduledDue;
-      _pendingBacklog = derived.pendingBacklog;
-      _initialLoading = false;
-      _error = false;
-    });
-  }
 
   String get _cacheUserKey {
     final u = widget.userinfo;
@@ -88,6 +141,8 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   }
 
   void _applySnapshot(HomeCollectionStatsSnapshot snap) {
+    _pinnedTotalToday = snap.total;
+    _pinnedCompletedToday = snap.completed;
     _total = snap.total;
     _completed = snap.completed;
     _inProgress = snap.inProgress;
@@ -115,8 +170,8 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   }
 
   Future<void> _fetchStats() async {
-    final hadStats = !_initialLoading;
-    if (mounted) {
+    final hadStats = !_showSpinner;
+    if (mounted && hadStats) {
       setState(() => _refreshing = true);
     }
 
@@ -197,6 +252,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
       if (!mounted) return;
       setState(() {
         _applySnapshot(snap);
+        _applyDerivedFromList();
         _initialLoading = false;
         _error = false;
         _refreshing = false;
@@ -217,6 +273,10 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   }
 
   void _openFilter(HospitalStatsFilter filter) {
+    if (widget.onFilterSelected != null) {
+      widget.onFilterSelected!(filter);
+      return;
+    }
     Navigator.of(context)
         .push(
           MaterialPageRoute<void>(
@@ -277,6 +337,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
                           label: 'ทั้งหมด',
                           subtitle: 'วันนี้',
                           value: _total,
+                          filter: HospitalStatsFilter.allToday,
                           style: _StatCellStyle(
                             background: AppTheme.primary200,
                             border: AppTheme.primary700,
@@ -288,6 +349,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
                         _statCell(
                           label: 'เสร็จสิ้น',
                           value: _completed,
+                          filter: HospitalStatsFilter.completed,
                           style: _StatCellStyle(
                             background: const Color(0xFFC5E1A5),
                             border: AppTheme.successDark,
@@ -299,6 +361,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
                         _statCell(
                           label: 'กำลังดำเนินการ',
                           value: _inProgress,
+                          filter: HospitalStatsFilter.inProgress,
                           style: _StatCellStyle(
                             background: const Color(0xFFFFCC80),
                             border: AppTheme.warningDark,
@@ -310,6 +373,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
                         _statCell(
                           label: 'คงเหลือ',
                           value: _remaining,
+                          filter: HospitalStatsFilter.remaining,
                           style: _StatCellStyle(
                             background: const Color(0xFF90CAF9),
                             border: AppTheme.primary800,
@@ -321,6 +385,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
                         _statCell(
                           label: 'ต้องเข้าตามกำหนด',
                           value: _scheduledDue,
+                          filter: HospitalStatsFilter.scheduledDue,
                           style: _StatCellStyle(
                             background: const Color(0xFFEF9A9A),
                             border: const Color(0xFFC62828),
@@ -333,6 +398,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
                           label: 'เก็บขนค้าง',
                           subtitle: 'ย้อนหลัง',
                           value: _pendingBacklog,
+                          filter: HospitalStatsFilter.pendingBacklog,
                           style: _StatCellStyle(
                             background: const Color(0xFF9FA8DA),
                             border: const Color(0xFF3949AB),
@@ -352,7 +418,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
               height: _statusLineHeight,
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: _error && !_initialLoading && _total == 0
+                child: _error && !_showSpinner && _total == 0
                     ? Text(
                         'ไม่สามารถโหลดสถิติได้ — ดึงลงเพื่อลองใหม่',
                         maxLines: 1,
@@ -375,9 +441,11 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
     required String label,
     String subtitle = '',
     required int value,
+    required HospitalStatsFilter filter,
     required _StatCellStyle style,
     required VoidCallback onTap,
   }) {
+    final selected = widget.selectedFilter == filter;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -389,7 +457,10 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
           decoration: BoxDecoration(
             color: style.background,
             borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            border: Border.all(color: style.border, width: 1.5),
+            border: Border.all(
+              color: style.border,
+              width: selected ? 3 : 1.5,
+            ),
             boxShadow: [
               BoxShadow(
                 color: style.border.withValues(alpha: 0.12),
@@ -406,7 +477,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
                 SizedBox(
                   height: 24,
                   child: Center(
-                    child: _initialLoading
+                    child: _showSpinner
                         ? SizedBox(
                             width: 18,
                             height: 18,

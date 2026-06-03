@@ -9,37 +9,46 @@ void main() {
     required String id,
     required String docdate,
     String status = 'pending',
-    String timeout = '',
     String listGroup = '',
-    String checkedInAt = '',
   }) {
     return HospitalsModel(
       id: id,
       docdate: docdate,
       status: status,
-      timeout: timeout,
       listGroup: listGroup,
-      checkedInAt: checkedInAt,
     );
   }
 
-  test('derive counts today rows and backlog', () {
+  test('derive counts open list only', () {
     final items = [
       row(id: '1', docdate: today, status: 'pending'),
-      row(id: '2', docdate: today, status: 'in_progress'),
-      row(
-        id: '3',
-        docdate: today,
-        status: 'completed',
-        timeout: '2026-06-03 10:00:00',
-      ),
+      row(id: '2', docdate: today, status: 'departing'),
+      row(id: '2b', docdate: today, status: 'in_progress'),
       row(id: '4', docdate: '2026-06-01', status: 'pending', listGroup: 'scheduled'),
     ];
     final stats = deriveHospitalCollectionStats(items, today);
-    expect(stats.total, 3);
-    expect(stats.completed, 1);
-    expect(stats.inProgress, 1);
+    expect(stats.openTodayCount, 3);
+    expect(stats.completedInList, 0);
+    expect(stats.inProgress, 2);
     expect(stats.remaining, 1);
-    expect(stats.pendingBacklog, greaterThanOrEqualTo(1));
+  });
+
+  test('merge keeps api total when jobs finish at factory', () {
+    final fromList = deriveHospitalCollectionStats(
+      [
+        row(id: '1', docdate: today, status: 'pending'),
+        row(id: '2', docdate: today, status: 'departing'),
+      ],
+      today,
+    );
+    final merged = mergeTodayHubStats(
+      fromList: fromList,
+      apiTotalToday: 5,
+      apiCompletedToday: 2,
+    );
+    expect(merged.total, 5);
+    expect(merged.completed, 2);
+    expect(merged.inProgress, 1);
+    expect(merged.remaining, 1);
   });
 }

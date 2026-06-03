@@ -85,6 +85,30 @@ final class TransactionListStatus
             || self::isEnRouteToFactory($row);
     }
 
+    /**
+     * สถิติแอปมือถือ — กำลังดำเนินการ (ตั้งแต่กดออกเดินทางจนถึงก่อนศูนย์กำจัดกดเสร็จ)
+     */
+    public static function isMobileStatsInProgress(object $row): bool
+    {
+        return ! self::hasCompleted($row) && self::hasOperationalActivity($row);
+    }
+
+    /**
+     * สถิติแอปมือถือ — คงเหลือ (วันนี้ ยังไม่เริ่มเดินทาง)
+     */
+    public static function isMobileStatsRemaining(object $row): bool
+    {
+        return ! self::hasCompleted($row) && ! self::hasOperationalActivity($row);
+    }
+
+    /**
+     * สถิติแอปมือถือ — เสร็จสิ้น (ศูนย์กำจัดบันทึก completed_at)
+     */
+    public static function isMobileStatsCompleted(object $row): bool
+    {
+        return self::hasCompleted($row);
+    }
+
     public static function hasCheckedIn(object $row): bool
     {
         return ! empty($row->checked_in_at);

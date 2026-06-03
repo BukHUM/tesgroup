@@ -1118,8 +1118,8 @@ class MobileTransactionController extends Controller
     /**
      * Home dashboard: collection stats (tb_transaction).
      *
-     * Today (doc_date = today): total, completed (time_out set), in_progress (checked in, not out),
-     * remaining (not checked in yet). Also overdue (doc_date &lt; today, still open) and
+     * Today (doc_date = today): total, completed (completed_at at factory), in_progress
+     * (departure / at hospital / en route to factory), remaining (not started). Also overdue and
      * distinct hospitals with open jobs today.
      */
     public function getHomeCollectionStats(Request $request)

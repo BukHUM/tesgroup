@@ -1,19 +1,20 @@
 import 'package:flutterapp/hospitals/hospital_stats_filter.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 
-/// สรุปตัวเลขสำหรับ stats card จากรายการที่แสดงจริง (ให้ตรง list)
+/// สรุปตัวเลขจากรายการเปิดใน list (ไม่รวมรายการที่รับที่โรงกำจัดแล้ว — ถูกตัดออกจาก API)
 class HospitalListDerivedStats {
   const HospitalListDerivedStats({
-    required this.total,
-    required this.completed,
+    required this.openTodayCount,
+    required this.completedInList,
     required this.inProgress,
     required this.remaining,
     required this.scheduledDue,
     required this.pendingBacklog,
   });
 
-  final int total;
-  final int completed;
+  /// รายการวันนี้ที่ยังอยู่ใน list (ยังไม่ completed_at)
+  final int openTodayCount;
+  final int completedInList;
   final int inProgress;
   final int remaining;
   final int scheduledDue;
@@ -25,8 +26,8 @@ HospitalListDerivedStats deriveHospitalCollectionStats(
   String serverToday,
 ) {
   final today = effectiveServerToday(serverToday);
-  var total = 0;
-  var completed = 0;
+  var openTodayCount = 0;
+  var completedInList = 0;
   var inProgress = 0;
   var remaining = 0;
   var scheduledDue = 0;
@@ -35,14 +36,14 @@ HospitalListDerivedStats deriveHospitalCollectionStats(
   for (final e in items) {
     final doc = normalizeDocYmd(e.docdate);
     if (doc == today) {
-      total++;
-      if (e.isCompleted || _hasTimeOut(e)) {
-        completed++;
+      openTodayCount++;
+      if (e.isCompleted) {
+        completedInList++;
       }
-      if (e.status == 'in_progress') {
+      if (e.isOperationallyInProgress) {
         inProgress++;
       }
-      if (isOpenCollectionJob(e) && !e.hasCheckedIn) {
+      if (isOpenCollectionJob(e) && !e.hasDeparted) {
         remaining++;
       }
     }
@@ -55,8 +56,8 @@ HospitalListDerivedStats deriveHospitalCollectionStats(
   }
 
   return HospitalListDerivedStats(
-    total: total,
-    completed: completed,
+    openTodayCount: openTodayCount,
+    completedInList: completedInList,
     inProgress: inProgress,
     remaining: remaining,
     scheduledDue: scheduledDue,
@@ -64,7 +65,26 @@ HospitalListDerivedStats deriveHospitalCollectionStats(
   );
 }
 
-bool _hasTimeOut(HospitalsModel e) {
-  final t = e.timeout.trim();
-  return t.isNotEmpty && t != 'null';
+/// รวมกับตัวเลข API — วันนี้ทั้งหมดไม่ลดเมื่อรายการเสร็จที่โรงกำจัด
+({int total, int completed, int inProgress, int remaining, int scheduledDue, int pendingBacklog})
+    mergeTodayHubStats({
+  required HospitalListDerivedStats fromList,
+  required int apiTotalToday,
+  required int apiCompletedToday,
+}) {
+  final total = apiTotalToday > 0
+      ? apiTotalToday
+      : fromList.openTodayCount + apiCompletedToday;
+  final completed = apiCompletedToday > 0
+      ? apiCompletedToday
+      : fromList.completedInList;
+
+  return (
+    total: total,
+    completed: completed,
+    inProgress: fromList.inProgress,
+    remaining: fromList.remaining,
+    scheduledDue: fromList.scheduledDue,
+    pendingBacklog: fromList.pendingBacklog,
+  );
 }

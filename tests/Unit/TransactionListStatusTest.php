@@ -93,6 +93,33 @@ class TransactionListStatusTest extends TestCase
         $this->assertFalse(TransactionListStatus::canCheckOutHospital($row));
     }
 
+    public function test_mobile_stats_in_progress_when_departing(): void
+    {
+        $row = (object) [
+            'departure_started_at' => now()->subHour()->toDateTimeString(),
+            'checked_in_at' => null,
+            'hospital_checked_out_at' => null,
+            'completed_at' => null,
+        ];
+
+        $this->assertTrue(TransactionListStatus::isMobileStatsInProgress($row));
+        $this->assertFalse(TransactionListStatus::isMobileStatsRemaining($row));
+        $this->assertFalse(TransactionListStatus::isMobileStatsCompleted($row));
+    }
+
+    public function test_mobile_stats_completed_only_when_factory_done(): void
+    {
+        $row = (object) [
+            'departure_started_at' => now()->subHours(2)->toDateTimeString(),
+            'checked_in_at' => now()->subHour()->toDateTimeString(),
+            'time_out' => now()->toDateTimeString(),
+            'completed_at' => now()->toDateTimeString(),
+        ];
+
+        $this->assertTrue(TransactionListStatus::isMobileStatsCompleted($row));
+        $this->assertFalse(TransactionListStatus::isMobileStatsInProgress($row));
+    }
+
     public function test_can_check_out_hospital_after_check_in(): void
     {
         $row = (object) [

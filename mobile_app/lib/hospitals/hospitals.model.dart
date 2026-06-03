@@ -29,7 +29,7 @@ class HospitalsModel {
     String qty;
     String zoneid;
     String tankhos;
-    /// pending | departing | in_progress | completed
+    /// pending | departing | in_progress | en_route_factory | completed
     String status;
     /// scheduled = ตามเวลานัดวันนี้, today = รายการ doc_date วันนี้
     String listGroup;
@@ -149,8 +149,14 @@ class HospitalsModel {
     }
     return status == 'in_progress' || status == 'completed';
   }
-  bool get hasDeparted => status == 'departing' || hasCheckedIn;
+  bool get hasDeparted =>
+      status == 'departing' ||
+      status == 'in_progress' ||
+      status == 'en_route_factory';
   bool get isCompleted => status == 'completed';
+
+  /// กำลังดำเนินการ — ตั้งแต่กดออกเดินทางจนถึงก่อนศูนย์กำจัดเสร็จ
+  bool get isOperationallyInProgress => !isCompleted && hasDeparted;
     Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
       data['id']=id;

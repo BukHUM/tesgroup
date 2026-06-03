@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutterapp/hospitals/hospital_list_filter.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 
@@ -26,6 +27,26 @@ bool isTodayStatsFilter(HospitalStatsFilter? filter) {
 }
 
 extension HospitalStatsFilterLabels on HospitalStatsFilter {
+  /// หัวข้อรายการบนหน้า hub เมื่อกดการ์ดสถิติ
+  IconData get hubSectionIcon {
+    switch (this) {
+      case HospitalStatsFilter.allToday:
+        return Icons.today_outlined;
+      case HospitalStatsFilter.completed:
+        return Icons.check_circle_outline;
+      case HospitalStatsFilter.inProgress:
+        return Icons.play_circle_outline;
+      case HospitalStatsFilter.remaining:
+        return Icons.pending_outlined;
+      case HospitalStatsFilter.overdue:
+        return Icons.warning_amber_outlined;
+      case HospitalStatsFilter.scheduledDue:
+        return Icons.calendar_today_outlined;
+      case HospitalStatsFilter.pendingBacklog:
+        return Icons.history;
+    }
+  }
+
   String get listTitle {
     switch (this) {
       case HospitalStatsFilter.allToday:
@@ -62,14 +83,9 @@ String effectiveServerToday(String serverToday) {
   return deviceTodayYmd();
 }
 
-bool _hasTimeOut(HospitalsModel e) {
-  final t = e.timeout.trim();
-  return t.isNotEmpty && t != 'null';
-}
-
-/// งานเก็บขนที่ยังไม่ปิด (สอดคล้อง time_out / completed_at บน API)
+/// งานเก็บขนที่ยังไม่ปิดที่ศูนย์กำจัด (completed_at)
 bool isOpenCollectionJob(HospitalsModel e) {
-  return !e.isCompleted && !_hasTimeOut(e);
+  return !e.isCompleted;
 }
 
 bool matchesHospitalStatsFilter(
@@ -84,18 +100,16 @@ bool matchesHospitalStatsFilter(
     case HospitalStatsFilter.allToday:
       return doc == today;
     case HospitalStatsFilter.completed:
-      return doc == today && (e.isCompleted || _hasTimeOut(e));
+      return doc == today && e.isCompleted;
     case HospitalStatsFilter.inProgress:
-      return doc == today && e.status == 'in_progress';
+      return doc == today && e.isOperationallyInProgress;
     case HospitalStatsFilter.remaining:
-      return doc == today &&
-          isOpenCollectionJob(e) &&
-          !e.hasCheckedIn;
+      return doc == today && isOpenCollectionJob(e) && !e.hasDeparted;
     case HospitalStatsFilter.overdue:
       if (doc.isEmpty || doc.compareTo(today) >= 0) {
         return false;
       }
-      return isOpenCollectionJob(e) && !e.hasCheckedIn;
+      return isOpenCollectionJob(e) && !e.hasDeparted;
     case HospitalStatsFilter.scheduledDue:
       if (!isOpenCollectionJob(e)) {
         return false;
