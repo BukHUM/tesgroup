@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutterapp/cache/home_stats_cache.dart';
+import 'package:flutterapp/hospitals/hospital_list_derived_stats.dart';
 import 'package:flutterapp/hospitals/hospital_stats_filter.dart';
+import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hospitals/hospitals.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/mobile_super_user.dart';
@@ -30,7 +32,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   int _remaining = 0;
   int _scheduledDue = 0;
   int _pendingBacklog = 0;
-  bool _loading = true;
+  bool _initialLoading = true;
   bool _error = false;
   bool _refreshing = false;
 
@@ -45,6 +47,22 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   }
 
   Future<void> refreshStats() => _fetchStats();
+
+  /// อัปเดตตัวเลขให้ตรงรายการที่โชว์ (ใช้คู่กับ API refresh)
+  void syncFromList(List<HospitalsModel> items, String serverToday) {
+    if (!mounted) return;
+    final derived = deriveHospitalCollectionStats(items, serverToday);
+    setState(() {
+      _total = derived.total;
+      _completed = derived.completed;
+      _inProgress = derived.inProgress;
+      _remaining = derived.remaining;
+      _scheduledDue = derived.scheduledDue;
+      _pendingBacklog = derived.pendingBacklog;
+      _initialLoading = false;
+      _error = false;
+    });
+  }
 
   String get _cacheUserKey {
     final u = widget.userinfo;
@@ -87,7 +105,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
       if (cached == null || !mounted) return;
       setState(() {
         _applySnapshot(cached);
-        _loading = false;
+        _initialLoading = false;
         _error = false;
         _refreshing = false;
       });
@@ -97,22 +115,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   }
 
   Future<void> _fetchStats() async {
-    final cached = await HomeStatsCache.instance.load(
-      userKey: _cacheUserKey,
-      expectedUserId: _loggedInUserId,
-    );
-    if (cached != null && mounted) {
-      setState(() {
-        _applySnapshot(cached);
-        _loading = false;
-        _error = false;
-      });
-    } else if (mounted) {
-      setState(() {
-        _loading = true;
-        _error = false;
-      });
-    }
+    final hadStats = !_initialLoading;
     if (mounted) {
       setState(() => _refreshing = true);
     }
@@ -120,15 +123,28 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
     final sv = Services();
     sv.showLoading = false;
     sv.apiUrl = 'api/gethomecollectionstats';
+    HomeCollectionStatsSnapshot? cached;
     try {
+      cached = await HomeStatsCache.instance.load(
+        userKey: _cacheUserKey,
+        expectedUserId: _loggedInUserId,
+      );
+      if (cached != null && mounted && !hadStats) {
+        setState(() {
+          _applySnapshot(cached!);
+          _initialLoading = false;
+          _error = false;
+        });
+      }
+
       final value = await sv.getData(null, context, null);
       if (!mounted) return;
       final sc = value['statusCode'];
       final ok = sc == 200 || sc == '200';
       if (!ok) {
         setState(() {
-          _loading = cached == null;
-          _error = cached == null;
+          _initialLoading = false;
+          _error = !hadStats && cached == null;
           _refreshing = false;
         });
         return;
@@ -136,8 +152,8 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
       final res = MapHTTP.fromJson(value as Map<String, dynamic>);
       if (res.statusCode != '200' || res.body.fnsuccess != 'true') {
         setState(() {
-          _loading = cached == null;
-          _error = cached == null;
+          _initialLoading = false;
+          _error = !hadStats && cached == null;
           _refreshing = false;
         });
         return;
@@ -145,8 +161,8 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
       final data = res.body.data;
       if (data is! List || data.isEmpty || data.first is! Map) {
         setState(() {
-          _loading = cached == null;
-          _error = cached == null;
+          _initialLoading = false;
+          _error = !hadStats && cached == null;
           _refreshing = false;
         });
         return;
@@ -163,32 +179,11 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
           m['mobile_super_user'] == true ||
           m['mobile_super_user']?.toString() == '1';
       final loginId = _loggedInUserId;
-      final userMismatch =
-          loginId > 0 && apiUserId > 0 && apiUserId != loginId;
-      final statsOk = superStats
-          ? !userMismatch
-          : (apiUserId > 0 && scoped && !userMismatch);
-      if (!statsOk) {
-        await HomeStatsCache.instance.clear(userKey: _cacheUserKey);
-        if (!mounted) return;
-        setState(() {
-          _total = 0;
-          _completed = 0;
-          _inProgress = 0;
-          _remaining = 0;
-          _scheduledDue = 0;
-          _pendingBacklog = 0;
-          _loading = false;
-          _error = true;
-          _refreshing = false;
-        });
-        return;
-      }
       final snap = HomeCollectionStatsSnapshot(
         statDate: m['stat_date']?.toString() ?? '',
         userId: apiUserId > 0 ? apiUserId : loginId,
         isMobileSuperUser: superStats,
-        isEmployeeScoped: !superStats && scoped,
+        isEmployeeScoped: !superStats && (scoped || apiUserId > 0),
         total: _readInt(m, 'total') ?? 0,
         completed: _readInt(m, 'completed') ?? 0,
         inProgress: inProg,
@@ -202,7 +197,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
       if (!mounted) return;
       setState(() {
         _applySnapshot(snap);
-        _loading = false;
+        _initialLoading = false;
         _error = false;
         _refreshing = false;
       });
@@ -210,8 +205,8 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
       debugPrint('HomeCollectionStatsPanel fetch: $e\n$st');
       if (!mounted) return;
       setState(() {
-        _loading = cached == null;
-        _error = cached == null;
+        _initialLoading = false;
+        _error = !hadStats && cached == null;
         _refreshing = false;
       });
     }
@@ -357,7 +352,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
               height: _statusLineHeight,
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: _error && !_loading && _total == 0
+                child: _error && !_initialLoading && _total == 0
                     ? Text(
                         'ไม่สามารถโหลดสถิติได้ — ดึงลงเพื่อลองใหม่',
                         maxLines: 1,
@@ -411,7 +406,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
                 SizedBox(
                   height: 24,
                   child: Center(
-                    child: _loading && value == 0
+                    child: _initialLoading
                         ? SizedBox(
                             width: 18,
                             height: 18,

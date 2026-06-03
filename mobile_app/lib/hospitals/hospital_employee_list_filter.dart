@@ -13,7 +13,12 @@ List<HospitalsModel> filterHospitalListForLoggedInUser(
   if (userId <= 0) {
     return items;
   }
-  return items.where((e) => e.isAssignedToUser(userId)).toList();
+  return items
+      .where(
+        (e) =>
+            e.driverId.trim().isNotEmpty && e.isAssignedToUser(userId),
+      )
+      .toList();
 }
 
 int _userId(dynamic userinfo) {

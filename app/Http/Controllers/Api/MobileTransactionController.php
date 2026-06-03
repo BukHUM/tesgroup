@@ -1129,8 +1129,8 @@ class MobileTransactionController extends Controller
         $data = [];
 
         try {
-            $userId = (int) ($request->user()?->id ?? 0);
-            if ($userId <= 0) {
+            $gateUser = MobileAuthUserResolver::toUser($request->user());
+            if ($gateUser === null) {
                 return response()->json([
                     'fnsuccess' => 'false',
                     'data' => [],
@@ -1139,7 +1139,7 @@ class MobileTransactionController extends Controller
                 ], 200);
             }
 
-            $stats = app(MobileHomeCollectionStatsService::class)->statsForUser($userId);
+            $stats = app(MobileHomeCollectionStatsService::class)->statsForUser((int) $gateUser->id);
             $data = [(object) $stats];
         } catch (\Throwable $e) {
             $msg = $e->getMessage();

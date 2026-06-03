@@ -111,8 +111,7 @@ class _HospitalsState extends State<Hospitals> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    unawaited(_purgeStaleHospitalCache());
-    Future.delayed(const Duration(milliseconds: 10), getData);
+    unawaited(getData());
     DriverLocationTrackService.instance.resumeIfStored();
   }
 
@@ -191,10 +190,18 @@ class _HospitalsState extends State<Hospitals> {
     if (data.isEmpty && _isRefreshing) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(
+          top: AppTheme.gapMd,
+          bottom: AppTheme.gapXl,
+        ),
         children: [
-          const SizedBox(height: 120),
-          const Center(child: CircularProgressIndicator()),
-          const SizedBox(height: 12),
+          if (_isCollectionHub)
+            HomeCollectionStatsPanel(
+              key: _statsPanelKey,
+              userinfo: widget.userinfo,
+            ),
+          if (_updateBanner() != null) _updateBanner()!,
+          const SizedBox(height: 48),
           Center(
             child: Text(
               'กำลังโหลดรายการ…',
@@ -820,6 +827,12 @@ class _HospitalsState extends State<Hospitals> {
           _hasMore = snap.hasMore;
           _loadingMore = snap.isLoadingMore;
         });
+        if (_isCollectionHub) {
+          final today = snap.serverToday.isNotEmpty
+              ? snap.serverToday
+              : _serverToday;
+          _statsPanelKey.currentState?.syncFromList(snap.items, today);
+        }
       },
     );
   }

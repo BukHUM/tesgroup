@@ -48,11 +48,13 @@ class HospitalService {
   int _currentPage = 1;
   static const int _perPage = 40;
 
+  static const Duration _gpsSortTimeout = Duration(seconds: 2);
+
   Future<Position?> _locationForSort() async {
     try {
       return await GeoLocateServices()
           .getUserLocation()
-          .timeout(const Duration(seconds: 10));
+          .timeout(_gpsSortTimeout);
     } on TimeoutException {
       appDebugLog('HospitalService GPS: timeout');
       return null;
@@ -159,7 +161,7 @@ class HospitalService {
         .toList();
   }
 
-  /// โหลดจาก API ก่อนเสมอ — ไม่แสดง cache ค้างบนจอ (ใช้ cache เฉพาะเมื่อออฟไลน์).
+  /// Stale-while-revalidate: แสดง cache ที่ตรวจ user แล้วทันที แล้วอัปเดตจาก API.
   Future<void> loadTransactions(
     BuildContext context, {
     required void Function(HospitalListSnapshot snap) onUpdate,
@@ -192,7 +194,46 @@ class HospitalService {
       await HospitalListCache.instance.clear(userKey: cacheKey);
     }
 
-    if (!loadMore) {
+    HospitalListCachePayload? warmedCache;
+    if (!loadMore && cacheKey.isNotEmpty && !forceRefresh) {
+      try {
+        warmedCache = await HospitalListCache.instance.load(
+          userKey: cacheKey,
+          expectedUserId: expectedUserId,
+          requireEmployeeScoped: expectedUserId > 0,
+        );
+        final today = deviceTodayYmd();
+        if (warmedCache != null &&
+            warmedCache.items.isNotEmpty &&
+            (warmedCache.serverToday.isEmpty ||
+                warmedCache.serverToday == today)) {
+          hosCode = warmedCache.hosCode;
+          final cachedItems = filterHospitalListForLoggedInUser(
+            warmedCache.items,
+            userinfo: userinfo,
+          );
+          onUpdate(
+            HospitalListSnapshot(
+              items: cachedItems,
+              hosCode: warmedCache.hosCode,
+              updatedAt: warmedCache.updatedAt,
+              fromCache: true,
+              isRefreshing: true,
+              serverToday: warmedCache.serverToday.isNotEmpty
+                  ? warmedCache.serverToday
+                  : today,
+            ),
+          );
+        } else {
+          warmedCache = null;
+        }
+      } catch (e) {
+        appDebugLog('HospitalListCache warm: $e');
+        warmedCache = null;
+      }
+    }
+
+    if (!loadMore && warmedCache == null) {
       hosCode = [];
       onUpdate(
         HospitalListSnapshot(
@@ -212,15 +253,16 @@ class HospitalService {
 
     List<HospitalsModel> listData = <HospitalsModel>[];
     var networkOk = false;
-    var serverToday = '';
+    var serverToday = warmedCache?.serverToday ?? '';
 
     final page = loadMore ? _currentPage + 1 : 1;
+    final apiFuture = sv.postData(<String, String>{
+      'id': '',
+      'page': page.toString(),
+      'per_page': _perPage.toString(),
+    }, context, null);
     try {
-      final res = await sv.postData(<String, String>{
-        'id': '',
-        'page': page.toString(),
-        'per_page': _perPage.toString(),
-      }, context, null);
+      final res = await apiFuture;
       final status = res['statusCode'];
       if (status == 200) {
         final body = jsonDecode(res['body']) as Map<String, dynamic>;
