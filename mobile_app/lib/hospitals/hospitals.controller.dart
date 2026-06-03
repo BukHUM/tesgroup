@@ -295,6 +295,7 @@ class HospitalService {
                     ? apiUserId
                     : (expectedUserId > 0 ? expectedUserId : 0),
                 employeeScoped: employeeScoped,
+                todayStats: todayStats,
               ),
             );
           }
@@ -378,6 +379,7 @@ class HospitalService {
         if (cached != null &&
             cached.items.isNotEmpty &&
             cached.serverToday == deviceTodayYmd()) {
+          final offlineStats = cached.todayStats;
           onUpdate(
             HospitalListSnapshot(
               items: cached.items,
@@ -387,6 +389,7 @@ class HospitalService {
               isRefreshing: false,
               networkFailed: true,
               serverToday: cached.serverToday,
+              todayStats: offlineStats,
             ),
           );
           return;

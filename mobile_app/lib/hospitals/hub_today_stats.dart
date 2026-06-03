@@ -30,4 +30,13 @@ class HubTodayStats {
       pendingBacklog: read('pending_backlog'),
     );
   }
+
+  Map<String, dynamic> toMap() => {
+        'total': total,
+        'completed': completed,
+        'in_progress': inProgress,
+        'remaining': remaining,
+        'scheduled_due': scheduledDue,
+        'pending_backlog': pendingBacklog,
+      };
 }

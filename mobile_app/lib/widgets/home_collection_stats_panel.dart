@@ -58,6 +58,9 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   bool get _showSpinner =>
       _initialLoading && !widget.listReady && widget.todayStats == null;
 
+  /// หน้ารวมรายการ hub — ใช้ today_stats จาก hos เท่านั้น ไม่ดึง HomeStatsCache
+  bool get _isEmbeddedHub => widget.onFilterSelected != null;
+
   @override
   void initState() {
     super.initState();
@@ -67,6 +70,9 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (_isEmbeddedHub) {
+        return;
+      }
       unawaited(_loadFromCache());
       if (widget.todayStats == null) {
         unawaited(refreshStats());
@@ -100,13 +106,15 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
         });
       }
     }
-    if (widget.todayStats == null && (statsArrived || listChanged)) {
+    if (!_isEmbeddedHub &&
+        widget.todayStats == null &&
+        (statsArrived || listChanged)) {
       _scheduleStatsApiOnce();
     }
   }
 
   void _scheduleStatsApiOnce() {
-    if (_statsApiRequested) return;
+    if (_isEmbeddedHub || _statsApiRequested) return;
     _statsApiRequested = true;
     unawaited(refreshStats());
   }
@@ -197,6 +205,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   }
 
   Future<void> _loadFromCache() async {
+    if (_isEmbeddedHub) return;
     try {
       final cached = await HomeStatsCache.instance.load(
         userKey: _cacheUserKey,
@@ -215,6 +224,9 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   }
 
   Future<void> _fetchStats() async {
+    if (_isEmbeddedHub && widget.todayStats != null) {
+      return;
+    }
     final hadStats = !_showSpinner;
     if (mounted && hadStats) {
       setState(() => _refreshing = true);
@@ -225,16 +237,18 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
     sv.apiUrl = 'api/gethomecollectionstats';
     HomeCollectionStatsSnapshot? cached;
     try {
-      cached = await HomeStatsCache.instance.load(
-        userKey: _cacheUserKey,
-        expectedUserId: _loggedInUserId,
-      );
-      if (cached != null && mounted && !hadStats) {
-        setState(() {
-          _applySnapshot(cached!);
-          _initialLoading = false;
-          _error = false;
-        });
+      if (!_isEmbeddedHub) {
+        cached = await HomeStatsCache.instance.load(
+          userKey: _cacheUserKey,
+          expectedUserId: _loggedInUserId,
+        );
+        if (cached != null && mounted && !hadStats) {
+          setState(() {
+            _applySnapshot(cached!);
+            _initialLoading = false;
+            _error = false;
+          });
+        }
       }
 
       final value = await sv.getData(null, context, null);
@@ -293,7 +307,9 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
         pendingBacklog: _readInt(m, 'pending_backlog') ?? 0,
         updatedAt: DateTime.now(),
       );
-      await HomeStatsCache.instance.save(snap, userKey: _cacheUserKey);
+      if (!_isEmbeddedHub) {
+        await HomeStatsCache.instance.save(snap, userKey: _cacheUserKey);
+      }
       if (!mounted) return;
       setState(() {
         _applySnapshot(snap);

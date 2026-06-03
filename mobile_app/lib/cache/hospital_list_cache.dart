@@ -1,4 +1,5 @@
 import 'package:flutterapp/cache/mobile_cache_store.dart';
+import 'package:flutterapp/hospitals/hub_today_stats.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 
 class HospitalListCachePayload {
@@ -9,6 +10,7 @@ class HospitalListCachePayload {
     this.serverToday = '',
     this.userId = 0,
     this.employeeScoped = false,
+    this.todayStats,
   });
 
   final List<HospitalsModel> items;
@@ -17,6 +19,7 @@ class HospitalListCachePayload {
   final String serverToday;
   final int userId;
   final bool employeeScoped;
+  final HubTodayStats? todayStats;
 
   bool get isStale =>
       DateTime.now().difference(updatedAt) > MobileCacheStore.hospitalListTtl;
@@ -78,6 +81,7 @@ class HospitalListCache {
       userId: cachedUserId,
       employeeScoped: entry.data['employee_scoped'] == true ||
           entry.data['employee_scoped']?.toString() == 'true',
+      todayStats: HubTodayStats.fromJson(entry.data['today_stats']),
     );
   }
 
@@ -88,6 +92,7 @@ class HospitalListCache {
     String serverToday = '',
     int userId = 0,
     bool employeeScoped = false,
+    HubTodayStats? todayStats,
   }) async {
     final key = userKey.trim();
     if (key.isEmpty) {
@@ -101,6 +106,7 @@ class HospitalListCache {
         'server_today': serverToday,
         'user_id': userId,
         'employee_scoped': employeeScoped,
+        if (todayStats != null) 'today_stats': todayStats.toMap(),
       },
     );
   }

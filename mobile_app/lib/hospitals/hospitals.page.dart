@@ -163,6 +163,9 @@ class _HospitalsState extends State<Hospitals> {
   @override
   void initState() {
     super.initState();
+    if (_isCollectionHub) {
+      _hubTodayStats = null;
+    }
     _scrollController.addListener(_onScroll);
     unawaited(getData());
     DriverLocationTrackService.instance.resumeIfStored();
@@ -915,6 +918,8 @@ class _HospitalsState extends State<Hospitals> {
           }
           if (snap.todayStats != null) {
             _hubTodayStats = snap.todayStats;
+          } else if (!snap.isRefreshing && !snap.fromCache) {
+            _hubTodayStats = null;
           }
           _isRefreshing = snap.isRefreshing;
           _listUpdatedAt = snap.updatedAt;
