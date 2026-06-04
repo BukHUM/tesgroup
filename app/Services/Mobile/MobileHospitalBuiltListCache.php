@@ -35,13 +35,17 @@ final class MobileHospitalBuiltListCache
         $cached = Cache::get($key);
         $cacheHit = $cached !== null;
 
-        if ($cached === null) {
+        if ($cached === null || $cached === []) {
+            if ($cached === []) {
+                Cache::forget($key);
+            }
             $built = $buildFullList();
             $cached = array_map(static fn ($row) => (array) $row, $built);
             // อย่าแคช [] — เคยทำให้ stats มีตัวเลขแต่ data ว่าง 3 นาที
             if ($cached !== []) {
                 Cache::put($key, $cached, self::TTL_SECONDS);
             }
+            $cacheHit = false;
         }
 
         $total = count($cached);

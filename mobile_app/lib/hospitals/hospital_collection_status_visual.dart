@@ -2,6 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 
+/// สีการ์ดสถิติ hub — ต้องตรง [HomeCollectionStatsGrid]
+class HospitalCollectionStatColors {
+  HospitalCollectionStatColors._();
+
+  static const Color todayBg = AppTheme.primary200;
+  static const Color todayAccent = AppTheme.primary800;
+
+  static const Color completedBg = Color(0xFFC5E1A5);
+  static const Color completedAccent = AppTheme.successDark;
+
+  static const Color inProgressBg = Color(0xFFFFCC80);
+  static const Color inProgressAccent = AppTheme.warningDark;
+
+  static const Color remainingBg = Color(0xFF90CAF9);
+  static const Color remainingAccent = AppTheme.primary800;
+
+  static const Color scheduledDueBg = Color(0xFFEF9A9A);
+  static const Color scheduledDueAccent = Color(0xFFC62828);
+
+  static const Color backlogBg = Color(0xFF9FA8DA);
+  static const Color backlogAccent = Color(0xFF3949AB);
+}
+
 /// สี/ไอคอน/ขั้นตอนย่อย — สอดคล้อง [docs/MOBILE_COLLECTION_STATUS.md] และการ์ดสถิติ hub
 class HospitalCollectionStatusVisual {
   const HospitalCollectionStatusVisual({
@@ -58,82 +81,109 @@ class HospitalCollectionStatusVisual {
       Color.lerp(tone, AppTheme.gray200, 0.35) ?? AppTheme.gray200;
 
   static HospitalCollectionStatusVisual _completed() {
-    return HospitalCollectionStatusVisual(
+    return _paletteVisual(
       phase: 'completed',
       label: 'เสร็จสิ้น',
-      backgroundColor: _softBg(AppTheme.successContainer),
-      borderColor: _softBorder(AppTheme.successDark),
-      accentColor: AppTheme.successDark,
+      bg: HospitalCollectionStatColors.completedBg,
+      accent: HospitalCollectionStatColors.completedAccent,
       icon: Icons.check_circle_rounded,
     );
   }
 
+  /// ขั้นย่อยของ「กำลังดำเนินการ」— สีส้มเหมือนการ์ดสถิติ
   static HospitalCollectionStatusVisual _enRouteFactory(HospitalsModel d) {
-    return HospitalCollectionStatusVisual(
+    return _inProgressVisual(
       phase: 'en_route_factory',
       label: 'ไปโรงกำจัด',
-      backgroundColor: _softBg(AppTheme.primary100),
-      borderColor: _softBorder(AppTheme.primary700),
-      accentColor: AppTheme.primary800,
       icon: Icons.local_shipping_rounded,
-      steps: _flowSteps(d, currentIndex: 3),
+      d: d,
+      currentIndex: 3,
     );
   }
 
   static HospitalCollectionStatusVisual _checkedIn(HospitalsModel d) {
-    return HospitalCollectionStatusVisual(
+    return _inProgressVisual(
       phase: 'in_progress',
       label: 'เช็คอินแล้ว',
-      backgroundColor: _softBg(AppTheme.warningContainer),
-      borderColor: _softBorder(AppTheme.warningDark),
-      accentColor: AppTheme.warningDark,
       icon: Icons.place_rounded,
-      steps: _flowSteps(d, currentIndex: 2),
+      d: d,
+      currentIndex: 2,
     );
   }
 
   static HospitalCollectionStatusVisual _departing(HospitalsModel d) {
-    return HospitalCollectionStatusVisual(
+    return _inProgressVisual(
       phase: 'departing',
       label: 'กำลังเดินทาง',
-      backgroundColor: _softBg(AppTheme.primary100),
-      borderColor: _softBorder(AppTheme.primary700),
-      accentColor: AppTheme.primary700,
       icon: Icons.directions_car_rounded,
-      steps: _flowSteps(d, currentIndex: 1),
+      d: d,
+      currentIndex: 1,
+    );
+  }
+
+  static HospitalCollectionStatusVisual _inProgressVisual({
+    required String phase,
+    required String label,
+    required IconData icon,
+    required HospitalsModel d,
+    required int currentIndex,
+  }) {
+    return _paletteVisual(
+      phase: phase,
+      label: label,
+      bg: HospitalCollectionStatColors.inProgressBg,
+      accent: HospitalCollectionStatColors.inProgressAccent,
+      icon: icon,
+      steps: _flowSteps(d, currentIndex: currentIndex),
     );
   }
 
   static HospitalCollectionStatusVisual _scheduledDuePending() {
-    return HospitalCollectionStatusVisual(
+    return _paletteVisual(
       phase: 'scheduled_due',
       label: 'ต้องเข้าตามกำหนด',
-      backgroundColor: _softBg(const Color(0xFFFFEBEE)),
-      borderColor: _softBorder(const Color(0xFFC62828)),
-      accentColor: const Color(0xFFC62828),
+      bg: HospitalCollectionStatColors.scheduledDueBg,
+      accent: HospitalCollectionStatColors.scheduledDueAccent,
       icon: Icons.event_available_rounded,
     );
   }
 
   static HospitalCollectionStatusVisual _backlogPending() {
-    return HospitalCollectionStatusVisual(
+    return _paletteVisual(
       phase: 'backlog',
       label: 'งานค้าง',
-      backgroundColor: _softBg(const Color(0xFFE8EAF6)),
-      borderColor: _softBorder(const Color(0xFF3949AB)),
-      accentColor: const Color(0xFF3949AB),
+      bg: HospitalCollectionStatColors.backlogBg,
+      accent: HospitalCollectionStatColors.backlogAccent,
       icon: Icons.history_rounded,
     );
   }
 
   static HospitalCollectionStatusVisual _todayRemaining() {
-    return HospitalCollectionStatusVisual(
+    return _paletteVisual(
       phase: 'pending',
       label: 'คงเหลือ',
-      backgroundColor: _softBg(const Color(0xFFE3F2FD)),
-      borderColor: _softBorder(AppTheme.primary600),
-      accentColor: AppTheme.primary700,
+      bg: HospitalCollectionStatColors.remainingBg,
+      accent: HospitalCollectionStatColors.remainingAccent,
       icon: Icons.pending_actions_rounded,
+    );
+  }
+
+  static HospitalCollectionStatusVisual _paletteVisual({
+    required String phase,
+    required String label,
+    required Color bg,
+    required Color accent,
+    required IconData icon,
+    List<HospitalCollectionStatusStep> steps = const [],
+  }) {
+    return HospitalCollectionStatusVisual(
+      phase: phase,
+      label: label,
+      backgroundColor: _softBg(bg),
+      borderColor: _softBorder(accent),
+      accentColor: accent,
+      icon: icon,
+      steps: steps,
     );
   }
 
@@ -248,9 +298,14 @@ class HospitalCollectionStatusChip extends StatelessWidget {
 
 /// แถบขั้นตอนย่อย (กำลังดำเนินการ)
 class HospitalCollectionStatusStepRow extends StatelessWidget {
-  const HospitalCollectionStatusStepRow({super.key, required this.steps});
+  const HospitalCollectionStatusStepRow({
+    super.key,
+    required this.steps,
+    required this.accentColor,
+  });
 
   final List<HospitalCollectionStatusStep> steps;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -276,7 +331,7 @@ class HospitalCollectionStatusStepRow extends StatelessWidget {
                   ),
                 ),
               ),
-            _StepNode(step: steps[i]),
+            _StepNode(step: steps[i], accentColor: accentColor),
           ],
         ],
       ),
@@ -291,18 +346,17 @@ class HospitalCollectionStatusStepRow extends StatelessWidget {
       return AppTheme.success.withValues(alpha: 0.55);
     }
     if (left.state == HospitalCollectionStepState.current) {
-      return left.state == HospitalCollectionStepState.current
-          ? AppTheme.primary500.withValues(alpha: 0.45)
-          : AppTheme.gray300;
+      return accentColor.withValues(alpha: 0.45);
     }
     return AppTheme.gray300;
   }
 }
 
 class _StepNode extends StatelessWidget {
-  const _StepNode({required this.step});
+  const _StepNode({required this.step, required this.accentColor});
 
   final HospitalCollectionStatusStep step;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -313,9 +367,9 @@ class _StepNode extends StatelessWidget {
           AppTheme.successDark,
         ),
       HospitalCollectionStepState.current => (
-          AppTheme.primary100,
-          AppTheme.primary800,
-          AppTheme.primary700,
+          Color.lerp(accentColor, Colors.white, 0.75) ?? AppTheme.warningContainer,
+          accentColor,
+          accentColor,
         ),
       HospitalCollectionStepState.upcoming => (
           AppTheme.gray100,

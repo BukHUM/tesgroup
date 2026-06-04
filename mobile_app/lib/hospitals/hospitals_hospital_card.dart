@@ -95,7 +95,10 @@ class HospitalsHospitalCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   HospitalsHubListUi.transactionMeta(d),
                   if (visual.showStepRow)
-                    HospitalCollectionStatusStepRow(steps: visual.steps),
+                    HospitalCollectionStatusStepRow(
+                      steps: visual.steps,
+                      accentColor: visual.accentColor,
+                    ),
                 ],
               ),
               children: <Widget>[

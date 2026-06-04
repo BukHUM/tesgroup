@@ -1,6 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/hospitals/hospital_collection_status_visual.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/theme/app_theme.dart';
 
 void main() {
   test('remaining today uses blue pending style', () {
@@ -21,6 +23,7 @@ void main() {
     final v = HospitalCollectionStatusVisual.forModel(d);
     expect(v.phase, 'departing');
     expect(v.label, 'กำลังเดินทาง');
+    expect(v.accentColor, HospitalCollectionStatColors.inProgressAccent);
     expect(v.steps.length, 4);
     expect(v.steps[0].state, HospitalCollectionStepState.current);
   });
@@ -46,6 +49,7 @@ void main() {
     );
     final v = HospitalCollectionStatusVisual.forModel(d);
     expect(v.label, 'ไปโรงกำจัด');
+    expect(v.accentColor, AppTheme.warningDark);
     expect(v.steps[2].state, HospitalCollectionStepState.current);
   });
 
