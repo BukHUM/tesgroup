@@ -11,7 +11,12 @@ use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\TankQrcodeController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\BuyItemController;
-use App\Http\Controllers\Api\MobileTransactionController;
+use App\Http\Controllers\Api\MobileAuxiliaryDataController;
+use App\Http\Controllers\Api\MobileCollectionListController;
+use App\Http\Controllers\Api\MobileDamageController;
+use App\Http\Controllers\Api\MobileFirstWeightController;
+use App\Http\Controllers\Api\MobileTransactionDetailController;
+use App\Http\Controllers\Api\MobileTransactionSignatureController;
 use App\Http\Controllers\Api\MobileDocumentController;
 use App\Http\Controllers\Api\MobileAppLogController;
 use App\Http\Controllers\Api\MobileLineController;
@@ -49,155 +54,11 @@ Route::post('/line/webhook', [LineWebhookController::class, 'handle']);
 // Public API routes (no authentication required)
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::get('/mobile/config/public', [\App\Http\Controllers\Api\MobileConfigController::class, 'publicConfig']);
-Route::get('/getdatetime', [MobileTransactionController::class, 'getDateTimeServer']);
+Route::get('/getdatetime', [MobileCollectionListController::class, 'getDateTimeServer']);
 
 // Legacy path spelling — must match authenticated mobiletransection/hos (no public list).
-Route::post('/mobiletransaction/hos', [MobileTransactionController::class, 'getTransactionsHOS'])
+Route::post('/mobiletransaction/hos', [MobileCollectionListController::class, 'getTransactionsHOS'])
     ->middleware('auth:sanctum');
-
-// Simple test endpoint for mobiletransaction
-Route::get('/mobiletransaction/hos/test', function(\Illuminate\Http\Request $request) {
-    try {
-        // ใช้ query เดียวกันกับ MobileTransactionController เพื่อกรองเฉพาะรายการที่ยังไม่เสร็จสิ้น
-        $data = \Illuminate\Support\Facades\DB::select("
-            SELECT 
-                a.id,
-                a.doc_date,
-                a.ref_no,
-                a.hospital_id,
-                b.hospital_name,
-                b.latitude as hospt_lat,
-                b.longitude as host_long,
-                a.factory_id,
-                c.shot_name as factory_name,
-                c.latitude as fac_lat,
-                c.longitude as fac_long,
-                a.waste_type_id,
-                d.waste_name,
-                a.tank_ids,
-                a.note,
-                CONCAT('000000000000000', a.id) as orderno,
-                'hos' as dt_group,
-                (SELECT SUM(td.tank_waste_weight) FROM tb_transaction_dtl td WHERE td.transaction_id = a.id AND td.inactive = 0) as sum_wg,
-                c.address as fac_address,
-                a.time_in,
-                a.time_out,
-                a.car_id,
-                e.car_no,
-                a.tankcar,
-                a.qty,
-                b.zone_id,
-                (SELECT COUNT(DISTINCT td.qr_id) FROM tb_transaction_dtl td WHERE td.transaction_id = a.id AND td.inactive = 0) as tankhos,
-                CASE 
-                    WHEN ts.id IS NULL THEN 'pending'
-                    ELSE 'completed'
-                END as status
-            FROM tb_transaction a
-            LEFT JOIN tb_hospital b ON a.hospital_id = b.id AND b.inactive = 0
-            LEFT JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
-            LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
-            LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
-            LEFT JOIN tb_transaction_sign ts ON a.id = ts.transaction_id AND ts.inactive = 0
-            WHERE a.inactive = 0 
-            AND ts.id IS NULL
-            ORDER BY a.doc_date DESC
-            LIMIT 10
-        ");
-        
-        $hoscode = \Illuminate\Support\Facades\DB::select("select id,hospital_code from tb_hospital where inactive = 0 and hospital_code IS NOT NULL and hospital_code <> '' order by hospital_code");
-        
-        return response()->json([
-            'fnsuccess' => 'true',
-            'data' => $data,
-            'hoscode' => $hoscode,
-            'message' => 'Test data loaded successfully'
-        ])
-        ->header('Access-Control-Allow-Origin', '*')
-        ->header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
-        ->header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, Accept, Origin')
-        ->header('Access-Control-Allow-Credentials', 'true');
-        
-    } catch (\Throwable $e) {
-        return response()->json([
-            'fnsuccess' => 'false',
-            'data' => [],
-            'hoscode' => [],
-            'message' => $e->getMessage(),
-            'error' => $e->getMessage()
-        ], 500)
-        ->header('Access-Control-Allow-Origin', '*')
-        ->header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
-        ->header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, Accept, Origin')
-        ->header('Access-Control-Allow-Credentials', 'true');
-    }
-});
-
-Route::post('/mobiletransaction/hos/test', function(\Illuminate\Http\Request $request) {
-    try {
-        // ลอง query ที่ง่ายที่สุดก่อน
-        $data = \Illuminate\Support\Facades\DB::select("
-            SELECT 
-                a.id,
-                a.doc_date,
-                a.ref_no,
-                a.hospital_id,
-                'Test Hospital' as hospital_name,
-                13.7563 as hospt_lat,
-                100.5018 as host_long,
-                a.factory_id,
-                'Test Factory' as factory_name,
-                13.7563 as fac_lat,
-                100.5018 as fac_long,
-                a.waste_type_id,
-                'Test Waste' as waste_name,
-                a.tank_ids,
-                a.note,
-                CONCAT('000000000000000', a.id) as orderno,
-                'hos' as dt_group,
-                100.50 as sum_wg,
-                'Test Address' as fac_address,
-                a.time_in,
-                a.time_out,
-                a.car_id,
-                'Test Car' as car_no,
-                a.tankcar,
-                a.qty,
-                1 as zone_id,
-                5 as tankhos,
-                'pending' as status
-            FROM tb_transaction a
-            WHERE a.inactive = 0 
-            ORDER BY a.doc_date DESC
-            LIMIT 5
-        ");
-        
-        $hoscode = \Illuminate\Support\Facades\DB::select("select id,hospital_code from tb_hospital where inactive = 0 and hospital_code IS NOT NULL and hospital_code <> '' order by hospital_code");
-        
-        return response()->json([
-            'fnsuccess' => 'true',
-            'data' => $data,
-            'hoscode' => $hoscode,
-            'message' => 'Test data loaded successfully'
-        ])
-        ->header('Access-Control-Allow-Origin', '*')
-        ->header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
-        ->header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, Accept, Origin')
-        ->header('Access-Control-Allow-Credentials', 'true');
-        
-    } catch (\Throwable $e) {
-        return response()->json([
-            'fnsuccess' => 'false',
-            'data' => [],
-            'hoscode' => [],
-            'message' => $e->getMessage(),
-            'error' => $e->getMessage()
-        ], 500)
-        ->header('Access-Control-Allow-Origin', '*')
-        ->header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
-        ->header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, Accept, Origin')
-        ->header('Access-Control-Allow-Credentials', 'true');
-    }
-});
 
 // Transactions routes (no auth required for now)
 Route::get('/transactions', [TransactionController::class, 'getTransactions']);
@@ -389,58 +250,62 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/transactionDTL', [TransactionController::class, 'getTransactionsDetail']);
     Route::post('/data/prepare', [TransactionController::class, 'prepareData']);
     
-    // Mobile Transaction routes
-    Route::post('/mobiletransaction/hos', [MobileTransactionController::class, 'getTransactionsHOS']);
-    Route::post('/mobiletransaction/fac', [MobileTransactionController::class, 'getTransactionsFAC']);
-    Route::post('/mobiletransaction/allfacAndCheckin', [MobileTransactionController::class, 'getFactoryAndCheckIN']);
-    Route::post('/mobiletankforchange', [MobileTransactionController::class, 'getTankScanForChange']);
-    Route::post('/savetanknoscanqrcode', [MobileTransactionController::class, 'saveTanknoScanQrcode']);
-    Route::post('/addEmployeeToTransaction', [MobileTransactionController::class, 'saveEmployeeToTransaction']);
-    Route::post('/transactionemp/get', [MobileTransactionController::class, 'getTransactionEMP']);
-    Route::post('/transactionemp/del', [MobileTransactionController::class, 'delTransactionEMP']);
-    Route::post('/searchtankqrcode', [MobileTransactionController::class, 'searchTankQrCode']);
-    Route::post('/transactiondtl/save', [MobileTransactionController::class, 'saveTransactionDtl']);
-    Route::post('/transactiondtl/get', [MobileTransactionController::class, 'getTransactionDTL']);
-    Route::post('/transactiondtl/del', [MobileTransactionController::class, 'delTransactionDtl']);
-    Route::post('/transactiondtl/signature/save', [MobileTransactionController::class, 'saveSignature']);
-    Route::post('/transactiondtl/signature/get', [MobileTransactionController::class, 'getSignature']);
-    Route::post('/tanknoscan/changeto', [MobileTransactionController::class, 'saveTanknoScanQrcodeTankChange']);
+    // Mobile Transaction routes (canonical + legacy spellings — same handler)
+    foreach (['/mobiletransaction/hos', '/mobiletransection/hos'] as $mobileHosPath) {
+        Route::post($mobileHosPath, [MobileCollectionListController::class, 'getTransactionsHOS']);
+    }
+    foreach (['/mobiletransaction/fac', '/mobiletransection/fac'] as $mobileFacPath) {
+        Route::post($mobileFacPath, [MobileCollectionListController::class, 'getTransactionsFAC']);
+    }
+    foreach (['/mobiletransaction/allfacAndCheckin', '/mobiletransection/allfacAndCheckin'] as $mobileFacCheckinPath) {
+        Route::post($mobileFacCheckinPath, [MobileCollectionListController::class, 'getFactoryAndCheckIN']);
+    }
+    Route::post('/mobiletankforchange', [MobileTransactionDetailController::class, 'getTankScanForChange']);
+    Route::post('/savetanknoscanqrcode', [MobileTransactionDetailController::class, 'saveTanknoScanQrcode']);
+    foreach (['/transactiondtl/save', '/transectiondtl/save'] as $mobileDtlSavePath) {
+        Route::post($mobileDtlSavePath, [MobileTransactionDetailController::class, 'saveTransactionDtl']);
+    }
+    foreach (['/transactiondtl/get', '/transectiondtl/get'] as $mobileDtlGetPath) {
+        Route::post($mobileDtlGetPath, [MobileTransactionDetailController::class, 'getTransactionDTL']);
+    }
+    foreach (['/transactiondtl/del', '/transectiondtl/del'] as $mobileDtlDelPath) {
+        Route::post($mobileDtlDelPath, [MobileTransactionDetailController::class, 'delTransactionDtl']);
+    }
+    foreach (['/transactiondtl/signature/save', '/transectiondtl/signature/save'] as $mobileSignSavePath) {
+        Route::post($mobileSignSavePath, [MobileTransactionSignatureController::class, 'saveSignature']);
+    }
+    Route::post('/tanknoscan/changeto', [MobileTransactionDetailController::class, 'saveTanknoScanQrcodeTankChange']);
+    foreach (['/transactionemp/get', '/transectionemp/get'] as $mobileEmpGetPath) {
+        Route::post($mobileEmpGetPath, [MobileTransactionDetailController::class, 'getTransactionEMP']);
+    }
+    foreach (['/transactionemp/del', '/transectionemp/del'] as $mobileEmpDelPath) {
+        Route::post($mobileEmpDelPath, [MobileTransactionDetailController::class, 'delTransactionEMP']);
+    }
+    foreach (['/addEmployeeToTransaction', '/addEmployeeToTransection'] as $mobileAddEmpPath) {
+        Route::post($mobileAddEmpPath, [MobileTransactionDetailController::class, 'saveEmployeeToTransaction']);
+    }
 
-    // Legacy Flutter paths (old spellings / wwwAPI-era names) — alias to handlers above
-    Route::post('/mobiletransection/hos', [MobileTransactionController::class, 'getTransactionsHOS']);
-    Route::post('/mobiletransection/fac', [MobileTransactionController::class, 'getTransactionsFAC']);
-    Route::post('/mobiletransection/allfacAndCheckin', [MobileTransactionController::class, 'getFactoryAndCheckIN']);
-    Route::post('/transectiondtl/get', [MobileTransactionController::class, 'getTransactionDTL']);
-    Route::post('/transectiondtl/del', [MobileTransactionController::class, 'delTransactionDtl']);
-    Route::post('/transectiondtl/save', [MobileTransactionController::class, 'saveTransactionDtl']);
-    Route::post('/transectiondtl/signature/save', [MobileTransactionController::class, 'saveSignature']);
-    Route::post('/transectiondtl/signature/get', [MobileTransactionController::class, 'getSignature']);
-    Route::post('/transectionemp/get', [MobileTransactionController::class, 'getTransactionEMP']);
-    Route::post('/transectionemp/del', [MobileTransactionController::class, 'delTransactionEMP']);
-    Route::post('/addEmployeeToTransection', [MobileTransactionController::class, 'saveEmployeeToTransaction']);
-    
     // First Weight routes
-    Route::post('/firstweight/hostpitals/get', [MobileTransactionController::class, 'getHospitalFirstWeight']);
-    Route::post('/firstweight/binsbyhospital/get', [MobileTransactionController::class, 'getFirstWeightByHospital']);
-    Route::post('/firstweight/binsbyhospital/save', [MobileTransactionController::class, 'saveFirstWeightByHospital']);
-    Route::post('/firstweight/binsbyhospital/position_hos_fac/save', [MobileTransactionController::class, 'saveFirstWeightPositionHosFac']);
-    Route::post('/firstweight/binsbyhospital/delete', [MobileTransactionController::class, 'deleteFirstWeightByHospital']);
-    
+    Route::post('/firstweight/hostpitals/get', [MobileFirstWeightController::class, 'getHospitalFirstWeight']);
+    Route::post('/firstweight/binsbyhospital/get', [MobileFirstWeightController::class, 'getFirstWeightByHospital']);
+    Route::post('/firstweight/binsbyhospital/save', [MobileFirstWeightController::class, 'saveFirstWeightByHospital']);
+    Route::post('/firstweight/binsbyhospital/position_hos_fac/save', [MobileFirstWeightController::class, 'saveFirstWeightPositionHosFac']);
+    Route::post('/firstweight/binsbyhospital/delete', [MobileFirstWeightController::class, 'deleteFirstWeightByHospital']);
+
     // Damage routes
-    Route::post('/damage/binswaitapprove/get', [MobileTransactionController::class, 'getBinDamageWaitApprove']);
-    Route::post('/damage/binswaitapprove/delete', [MobileTransactionController::class, 'deleteBinDamageWaitApprove']);
-    Route::post('/damage/binswaitapprove/save', [MobileTransactionController::class, 'saveBinDamageWaitApprove']);
-    Route::post('/damage/binswaitapprove/image/save', [MobileTransactionController::class, 'saveImageBinDamageWaitApprove']);
-    Route::post('/damage/binswaitapprove/image/get', [MobileTransactionController::class, 'getImageBinDamageWaitApprove']);
-    
+    Route::post('/damage/binswaitapprove/get', [MobileDamageController::class, 'getBinDamageWaitApprove']);
+    Route::post('/damage/binswaitapprove/delete', [MobileDamageController::class, 'deleteBinDamageWaitApprove']);
+    Route::post('/damage/binswaitapprove/save', [MobileDamageController::class, 'saveBinDamageWaitApprove']);
+    Route::post('/damage/binswaitapprove/image/save', [MobileDamageController::class, 'saveImageBinDamageWaitApprove']);
+    Route::post('/damage/binswaitapprove/image/get', [MobileDamageController::class, 'getImageBinDamageWaitApprove']);
+
     // Request Change routes
-    Route::post('/requestchange/allname/get', [MobileTransactionController::class, 'getRequestChangeAllName']);
-    Route::post('/requestchange/data/get', [MobileTransactionController::class, 'getDataRequestChangeByUser']);
-    Route::post('/requestchange/data/save', [MobileTransactionController::class, 'saveDataRequestChangeByUser']);
-    
+    Route::post('/requestchange/allname/get', [MobileAuxiliaryDataController::class, 'getRequestChangeAllName']);
+    Route::post('/requestchange/data/get', [MobileAuxiliaryDataController::class, 'getDataRequestChangeByUser']);
+    Route::post('/requestchange/data/save', [MobileAuxiliaryDataController::class, 'saveDataRequestChangeByUser']);
+
     // Local Storage routes
-    Route::post('/localstorage/data/get', [MobileTransactionController::class, 'getDataToLocalStorage']);
-    Route::post('/localstorage/data/save', [MobileTransactionController::class, 'saveDataLocalStorage']);
+    Route::post('/localstorage/data/save', [MobileAuxiliaryDataController::class, 'saveDataLocalStorage']);
 
     // Mobile documents — DocA5 contract for Flutter; rendering on Laravel only (no eqmPDF), see docs/MOBILE_API_CONTRACT.md §3
     Route::get('/mobile/documents/a5', [MobileDocumentController::class, 'docA5']);
@@ -452,29 +317,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/buyitem/get', [BuyItemController::class, 'getBuyItem']);
     Route::post('/buyitem/save', [BuyItemController::class, 'saveDataBuyItem']);
     
-    // Signature routes
-    Route::post('/mobiletransaction/saveSignature', [MobileTransactionController::class, 'saveSignature']);
-    Route::post('/mobiletransaction/getSignature', [MobileTransactionController::class, 'getSignature']);
-    Route::post('/mobiletransaction/checkIn', [MobileTransactionController::class, 'checkIn']);
-
     // LINE collection notifications (Flutter จะเรียกทีหลัง — API พร้อมใช้แล้ว)
     Route::post('/mobile/transaction/start-departure', [MobileLineController::class, 'startDeparture']);
     Route::post('/mobile/transaction/report-location', [MobileLineController::class, 'reportLocation'])
         ->middleware('throttle:120,1');
     Route::post('/mobile/transaction/check-in', [MobileLineController::class, 'checkIn']);
     Route::post('/mobile/transaction/check-out', [MobileLineController::class, 'checkOut']);
-    Route::post('/mobile/transaction/finish-factory', [MobileLineController::class, 'finishAtFactory']);
     Route::post('/mobiletransaction/start-departure', [MobileLineController::class, 'startDeparture']);
     Route::post('/mobiletransaction/report-location', [MobileLineController::class, 'reportLocation'])
         ->middleware('throttle:120,1');
     Route::post('/mobiletransaction/check-in', [MobileLineController::class, 'checkIn']);
     Route::post('/mobiletransaction/check-out', [MobileLineController::class, 'checkOut']);
-    Route::post('/mobiletransaction/finish-factory', [MobileLineController::class, 'finishAtFactory']);
 
-    // Prepare data routes
-    Route::get('/prepare', [MobileTransactionController::class, 'getPrepareData']);
-    Route::get('/predata/parentzone/get', [MobileTransactionController::class, 'getParentZone']);
-    Route::get('/gethomecollectionstats', [MobileTransactionController::class, 'getHomeCollectionStats']);
+    Route::get('/gethomecollectionstats', [MobileCollectionListController::class, 'getHomeCollectionStats']);
     Route::get('/mobile/sync/master-data', [\App\Http\Controllers\Api\MobileMasterDataController::class, 'sync']);
     Route::post('/mobile/sync/qr', [\App\Http\Controllers\Api\MobileMasterDataController::class, 'syncQr']);
 });

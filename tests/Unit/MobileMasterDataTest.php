@@ -13,9 +13,9 @@ class MobileMasterDataTest extends TestCase
         $this->assertIsArray(MobileMasterData::tankQrCodes());
     }
 
-    public function test_tank_qr_for_hospitals_accepts_empty_ids(): void
+    public function test_tank_qr_for_hospitals_empty_ids_is_empty(): void
     {
-        $this->assertIsArray(MobileMasterData::tankQrCodesForHospitals([]));
+        $this->assertSame([], MobileMasterData::tankQrCodesForHospitals([]));
         $this->assertIsArray(MobileMasterData::tankQrCodesForHospitals([1, 1]));
     }
 }

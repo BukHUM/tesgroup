@@ -48,7 +48,7 @@
 ### 1.4 App logic & supply chain
 
 - [x] **S4.1** **session / logout** — `POST api/auth/logout` (Sanctum revoke) + แอปเรียก `Services.revokeAuthTokenOnServer()` ก่อนล้าง token ใน `_performLogout`  
-- [ ] **S4.2** **re-auth** (PIN / biometrics) สำหรับ flow อ่อนไหว — *รอข้อกำหนดธุรกิจ / UX*  
+- [ ] **S4.2** **re-auth** (PIN / biometrics) สำหรับ flow อ่อนไหว — *ดูแผน [`MOBILE_QUICK_LOGIN_PLAN.md`](./MOBILE_QUICK_LOGIN_PLAN.md)*  
 - [x] **S4.3** **dependency** — บันทึกความเสี่ยง `scoped_model` + `flutter_bluetooth_serial` ใน `pubspec.yaml` + snapshot outdated  
 - [ ] **S4.4** (ถ้ามี store) **Play App Signing / obfuscation** — ใช้ `scripts/build_release_apk.ps1` (`--obfuscate` + split debug info); นโยบายลงนาม Google ทำตาม Play Console  
 
@@ -73,6 +73,7 @@
 - [x] **PF3.1** ลด `print` ใน hot path — คู่ S2.2  
 - [x] **PF3.2** SQL รายการเปิด mobile (`MobileOpenTransactionListQuery`) — JOIN aggregate, กรองวันนี้ใน SQL, ดึงเฉพาะ `collection_day_json` (ไม่ส่ง schedule เต็ม)  
 - [x] **PF3.3** รายการยาว: pagination `page`/`per_page` + scroll โหลดเพิ่ม (hos/fac)  
+- [x] **PF3.6** `MobileTransactionController` — cache `appver` / built list / home stats; `include_hoscode`/`include_stats`; employee scope ใน SQL; ดู [`MOBILE_TRANSACTION_CONTROLLER_TODO.md`](./MOBILE_TRANSACTION_CONTROLLER_TODO.md)  
 - [ ] **PF3.4** `GoogleFonts` bundle ใน release — *trade-off ขนาดแอป — ยังใช้ runtime fetch*  
 - [x] **PF3.5** หน้าแรก timer 1 วิ — นาฬิกาใช้ `ValueNotifier` + `ValueListenableBuilder` ไม่ `setState` ทั้งต้นไม้เมนู  
 

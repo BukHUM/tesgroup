@@ -1,0 +1,162 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class MobileFirstWeightService
+{
+    public function __construct(
+        private readonly MobileTankQrResolver $tanks,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function save(array $input, int $updateBy): array
+    {
+        $hospitalId = (int) ($input['hosid'] ?? $input['hospital_id'] ?? 0);
+        $qrcode = trim((string) ($input['qrcode'] ?? ''));
+        $weight = (float) ($input['tankweight'] ?? $input['tank_weight'] ?? 0);
+        $onsite = (string) ($input['onsite'] ?? '');
+        $binNumber = (string) ($input['number'] ?? '');
+
+        if ($hospitalId <= 0 || $qrcode === '') {
+            return ['ok' => false, 'err' => '1', 'msg' => 'ข้อมูลไม่ครบ'];
+        }
+
+        $tank = $this->tanks->findActiveByQrcode($qrcode);
+        if ($tank === null) {
+            return ['ok' => false, 'err' => '1', 'msg' => 'ไม่พบถัง #'.$qrcode];
+        }
+
+        $now = now();
+        DB::table('tb_first_weight')->insert([
+            'inactive' => 0,
+            'hospital_id' => $hospitalId,
+            'qr_id' => (int) $tank->id,
+            'qrcode' => $qrcode,
+            'tank_weight' => $weight,
+            'onsite' => $onsite,
+            'bin_number' => $binNumber,
+            'update_by' => $updateBy,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_tank_qrcde')->where('id', (int) $tank->id)->update([
+            'tank_weight' => $weight,
+            'updated_at' => $now,
+        ]);
+
+        return ['ok' => true, 'data' => $this->listForHospital($hospitalId, $onsite)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function savePosition(array $input, int $updateBy): array
+    {
+        $hospitalId = (int) ($input['hosid'] ?? 0);
+        $qrcode = trim((string) ($input['qrcode'] ?? ''));
+        $onsite = (string) ($input['onsite'] ?? '');
+        $lat = $input['lat'] ?? null;
+        $lng = $input['lng'] ?? null;
+
+        if ($hospitalId <= 0 || $qrcode === '') {
+            return ['ok' => false, 'err' => '1', 'msg' => 'ข้อมูลไม่ครบ'];
+        }
+
+        $tank = $this->tanks->findActiveByQrcode($qrcode);
+        if ($tank === null) {
+            return ['ok' => false, 'err' => '1', 'msg' => 'ไม่พบถัง #'.$qrcode];
+        }
+
+        $now = now();
+        $tankUpdate = [
+            'latitude' => $lat,
+            'longitude' => $lng,
+            'hospital_id' => $hospitalId,
+            'updated_at' => $now,
+        ];
+        if (Schema::hasColumn('tb_tank_qrcde', 'update_by')) {
+            $tankUpdate['update_by'] = $updateBy;
+        }
+        DB::table('tb_tank_qrcde')->where('id', (int) $tank->id)->update($tankUpdate);
+
+        $exists = DB::table('tb_first_weight')
+            ->where('inactive', 0)
+            ->where('hospital_id', $hospitalId)
+            ->where('qrcode', $qrcode)
+            ->where('onsite', $onsite)
+            ->exists();
+
+        if (! $exists) {
+            DB::table('tb_first_weight')->insert([
+                'inactive' => 0,
+                'hospital_id' => $hospitalId,
+                'qr_id' => (int) $tank->id,
+                'qrcode' => $qrcode,
+                'tank_weight' => $this->tanks->tankWeightOf($tank),
+                'onsite' => $onsite,
+                'latitude' => $lat,
+                'longitude' => $lng,
+                'update_by' => $updateBy,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        } else {
+            DB::table('tb_first_weight')
+                ->where('inactive', 0)
+                ->where('hospital_id', $hospitalId)
+                ->where('qrcode', $qrcode)
+                ->where('onsite', $onsite)
+                ->update([
+                    'latitude' => $lat,
+                    'longitude' => $lng,
+                    'updated_at' => $now,
+                    'update_by' => $updateBy,
+                ]);
+        }
+
+        return ['ok' => true, 'data' => $this->listForHospital($hospitalId, $onsite)];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function delete(int $qrid, int $hospitalId, string $onsite, int $updateBy): array
+    {
+        $now = now();
+        DB::table('tb_first_weight')
+            ->where('id', $qrid)
+            ->update(['inactive' => 1, 'updated_at' => $now, 'update_by' => $updateBy]);
+
+        return ['ok' => true, 'data' => $this->listForHospital($hospitalId, $onsite)];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listForHospital(int $hospitalId, string $onsite): array
+    {
+        $q = DB::table('tb_first_weight')
+            ->where('inactive', 0)
+            ->where('hospital_id', $hospitalId)
+            ->orderByDesc('id');
+
+        if ($onsite !== '' && $onsite !== 'setposition') {
+            $q->where('onsite', $onsite);
+        }
+
+        return $q->limit(500)->get()->map(fn ($r) => [
+            'id' => (string) $r->id,
+            'qrcode' => (string) $r->qrcode,
+            'tankweight' => (string) $r->tank_weight,
+            'createdate' => optional($r->created_at)->format('Y-m-d H:i') ?? '',
+        ])->all();
+    }
+}

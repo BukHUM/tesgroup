@@ -65,6 +65,7 @@ class SettingsMobileController extends Controller
                 'mobile_menu_checkin_prepare_enabled' => ['nullable', 'boolean'],
                 'mobile_menu_tank_change_enabled' => ['nullable', 'boolean'],
                 'mobile_menu_first_weight_enabled' => ['nullable', 'boolean'],
+                'mobile_home_employee_profile_enabled' => ['nullable', 'boolean'],
             ],
             default => ['_tab' => ['required', Rule::in($tabKeys)]],
         })->validate();

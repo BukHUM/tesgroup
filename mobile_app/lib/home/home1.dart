@@ -60,8 +60,14 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshRemoteConfig());
       unawaited(_recheckGpsAfterResume());
     }
+  }
+
+  Future<void> _refreshRemoteConfig() async {
+    if (!mounted) return;
+    await MobileConfigService.instance.refreshFromServer();
   }
 
   Future<void> _recheckGpsAfterResume() async {
@@ -118,24 +124,33 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                 onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
               ),
             ),
+            const MobileDemoBanner(),
             Expanded(
               child: RefreshIndicator(
                 color: AppTheme.primary600,
                 onRefresh: () async {
                   ProgressDialog.dismissAll();
                   await MobileConfigService.instance.refreshFromServer();
-                  if (mounted) setState(() {});
                   await _refreshServerClock();
                 },
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
                     const SliverToBoxAdapter(child: SizedBox(height: 6)),
-                    const SliverToBoxAdapter(child: MobileDemoBanner()),
                     SliverToBoxAdapter(child: HomeCurrentTimeCard(clock: _clock)),
-                    const SliverToBoxAdapter(child: SizedBox(height: 8)),
-                    SliverToBoxAdapter(
-                      child: EmployeeProfileCard(userinfo: widget.userinfo),
+                    ListenableBuilder(
+                      listenable: MobileConfigService.instance,
+                      builder: (context, _) {
+                        if (!MobileAppPolicy.showHomeEmployeeProfile()) {
+                          return const SliverToBoxAdapter(child: SizedBox.shrink());
+                        }
+                        return SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: EmployeeProfileCard(userinfo: widget.userinfo),
+                          ),
+                        );
+                      },
                     ),
                     SliverToBoxAdapter(
                       child: Padding(

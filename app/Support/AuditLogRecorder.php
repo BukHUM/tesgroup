@@ -346,6 +346,7 @@ class AuditLogRecorder
 
         $labels = [
             'generate_qr' => 'สร้าง QR Code',
+            'rotate_qr' => 'เปลี่ยน QR Code พนักงาน',
             'print_qr' => 'พิมพ์ QR Code',
             'feedback_create' => 'ส่งข้อเสนอแนะ/รายงานปัญหา',
             'feedback_update' => 'อัปเดตข้อเสนอแนะ',

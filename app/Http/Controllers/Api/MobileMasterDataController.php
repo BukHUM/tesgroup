@@ -2,34 +2,35 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Support\MobileMasterData;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class MobileMasterDataController extends Controller
 {
-    /**
-     * Sync lightweight master (allpos). QR is loaded per hospital via syncQr.
-     */
+    use RespondsWithMobileJson;
+
     public function sync(Request $request)
     {
-        return response()->json([
-            'fnsuccess' => 'true',
-            'message' => '',
+        $payload = Cache::remember('mobile_master_sync_allpos:v1', 600, static fn () => [
             'allpos' => MobileMasterData::allPositions(),
             'qr' => [],
             'qr_deferred' => true,
-            'appver' => $this->appVersion(),
-        ], 200);
+        ]);
+
+        return $this->mobileJsonResponse(array_merge([
+            'fnsuccess' => 'true',
+            'message' => '',
+        ], $payload));
     }
 
-    /**
-     * Incremental tank QR for hospitals the driver works with today.
-     */
     public function syncQr(Request $request)
     {
         $request->validate([
             'hospital_id' => 'nullable|integer|min:1',
+            'hospital_ids' => 'nullable',
         ]);
 
         $ids = $request->input('hospital_ids', []);
@@ -44,29 +45,25 @@ class MobileMasterDataController extends Controller
             $ids[] = (int) $request->input('hospital_id');
         }
 
-        $qr = MobileMasterData::tankQrCodesForHospitals($ids);
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if ($ids === []) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'message' => 'hospital_ids required',
+                'qr' => [],
+                'hospital_ids' => [],
+            ]);
+        }
 
-        return response()->json([
+        sort($ids);
+        $cacheKey = 'mobile_master_sync_qr:v1:'.implode(',', $ids);
+        $qr = Cache::remember($cacheKey, 300, static fn () => MobileMasterData::tankQrCodesForHospitals($ids));
+
+        return $this->mobileJsonResponse([
             'fnsuccess' => 'true',
             'message' => '',
             'qr' => $qr,
-            'hospital_ids' => array_values(array_unique(array_map('intval', $ids))),
-            'appver' => $this->appVersion(),
-        ], 200);
-    }
-
-    private function appVersion(): string
-    {
-        try {
-            $data = \Illuminate\Support\Facades\DB::select('SELECT * FROM tb_appversion LIMIT 1');
-            $row = $data[0] ?? null;
-            if ($row === null) {
-                return '1.0.0';
-            }
-
-            return $row->version_id ?? $row->version ?? '1.0.0';
-        } catch (\Throwable) {
-            return '1.0.0';
-        }
+            'hospital_ids' => $ids,
+        ]);
     }
 }

@@ -25,7 +25,8 @@ class MobileHospitalCollectionListBuilder
             $item = (array) $row;
             $docDate = substr((string) ($item['doc_date'] ?? ''), 0, 10);
 
-            if ($docDate !== '' && $docDate > $today) {
+            // Safety net only — open/completed queries already bound doc_date in SQL.
+            if ($docDate === '' || $docDate > $today) {
                 continue;
             }
 
@@ -33,16 +34,11 @@ class MobileHospitalCollectionListBuilder
             $hasScheduleToday = HospitalCollectionSchedule::hasEnabledSlotsForDay($dayRow);
             $scheduleLabel = HospitalCollectionSchedule::slotsLabelFromDayRow($dayRow);
 
-            $inToday = $docDate === $today;
-            $inScheduled = $hasScheduleToday && $docDate !== '' && $docDate < $today;
-
-            if (! $inScheduled && ! $inToday) {
-                continue;
-            }
+            $listGroup = $docDate === $today ? 'today' : 'scheduled';
 
             unset($item['collection_schedule'], $item['collection_day_json']);
             $item['schedule_time_label'] = $hasScheduleToday ? $scheduleLabel : '';
-            $item['list_group'] = $inToday ? 'today' : 'scheduled';
+            $item['list_group'] = $listGroup;
             $item['_sort_distance'] = $this->distanceKm(
                 $userLat,
                 $userLng,
@@ -50,25 +46,30 @@ class MobileHospitalCollectionListBuilder
                 $item['host_long'] ?? null
             );
 
-            if ($inScheduled) {
+            if ($listGroup === 'scheduled') {
                 $scheduled[] = $item;
             } else {
                 $todayRows[] = $item;
             }
         }
 
-        $sortByDistance = static function (array $a, array $b): int {
-            $da = $a['_sort_distance'] ?? PHP_FLOAT_MAX;
-            $db = $b['_sort_distance'] ?? PHP_FLOAT_MAX;
-            if ($da === $db) {
-                return strcmp((string) ($a['doc_date'] ?? ''), (string) ($b['doc_date'] ?? ''));
+        $hasGps = $userLat !== null && $userLng !== null;
+        $sortFn = $hasGps
+            ? static function (array $a, array $b): int {
+                $da = $a['_sort_distance'] ?? PHP_FLOAT_MAX;
+                $db = $b['_sort_distance'] ?? PHP_FLOAT_MAX;
+                if ($da === $db) {
+                    return strcmp((string) ($a['doc_date'] ?? ''), (string) ($b['doc_date'] ?? ''));
+                }
+
+                return $da <=> $db;
             }
+            : static function (array $a, array $b): int {
+                return strcmp((string) ($a['doc_date'] ?? ''), (string) ($b['doc_date'] ?? ''));
+            };
 
-            return $da <=> $db;
-        };
-
-        usort($scheduled, $sortByDistance);
-        usort($todayRows, $sortByDistance);
+        usort($scheduled, $sortFn);
+        usort($todayRows, $sortFn);
 
         $out = [];
         // รายการวันนี้มาก่อน — ให้ตรงสถิติหน้าแรกและไม่ถูกตัดโดย pagination

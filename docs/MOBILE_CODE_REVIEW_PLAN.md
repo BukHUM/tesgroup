@@ -2,7 +2,7 @@
 
 เอกสารนี้เป็น **แผนรีวิวทั้งแอป** หลังยกเครื่องจากโค้ดเดิม — เป้าหมายคือโค้ดสะอาด ทำงานเร็วในภาพรวม และไม่หลุดข้อกำหนดประสิทธิภาพ
 
-**อัปเดต:** 2026-06-03
+**อัปเดต:** 2026-06-04
 
 ---
 
@@ -16,6 +16,8 @@
 | [`MOBILE_APP_UX_AND_OFFLINE_PLAN.md`](./MOBILE_APP_UX_AND_OFFLINE_PLAN.md) | UX + outbox ระยะยาว |
 | [`MOBILE_API_CONTRACT.md`](./MOBILE_API_CONTRACT.md) | สัญญา endpoint |
 | [`MOBILE_REMOTE_CONFIG_PLAN.md`](./MOBILE_REMOTE_CONFIG_PLAN.md) | แผนตั้งค่าแอปจากหลังบ้าน / demo mode (วิเคราะห์) |
+| [`MOBILE_TRANSACTION_CONTROLLER_TODO.md`](./MOBILE_TRANSACTION_CONTROLLER_TODO.md) | To-do รีวิว/perf `MobileTransactionController` (รายละเอียด backend) |
+| [`MOBILE_API_CLEANUP_AND_PERF_PLAN.md`](./MOBILE_API_CLEANUP_AND_PERF_PLAN.md) | แผนลบ API ไม่ใช้ + perf ต่อ (Phase A–E) |
 | [`MOBILE_COLLECTION_STATUS.md`](./MOBILE_COLLECTION_STATUS.md) | นิยามสถานะงานเก็บขน |
 | [`TRANSACTION_PERFORMANCE_GUIDE.md`](./TRANSACTION_PERFORMANCE_GUIDE.md) | index/SQL ฝั่ง Laravel |
 | [`.cursor/rules/mobile-performance.mdc`](../.cursor/rules/mobile-performance.mdc) | กฎสั้นสำหรับ AI |
@@ -209,12 +211,26 @@ Login → Home → รวมรายการเก็บขน (hos) → ร�
 
 ### Phase 6 — Backend คู่ขนาน
 
-อ้าง [`TRANSACTION_PERFORMANCE_GUIDE.md`](./TRANSACTION_PERFORMANCE_GUIDE.md):
+อ้าง [`TRANSACTION_PERFORMANCE_GUIDE.md`](./TRANSACTION_PERFORMANCE_GUIDE.md) และรอบปิด [`MOBILE_API_CLEANUP_AND_PERF_PLAN.md`](./MOBILE_API_CLEANUP_AND_PERF_PLAN.md) (Phase B–D, 2026-06-04):
 
-- ลด/เลิก correlated subquery (`tank_ids`)
-- ETag / cache `gethomecollectionstats`
-- Response เฉพาะฟิลด์ mobile
-- Index + EXPLAIN บน staging
+**ทำแล้ว (แอป + API)**
+
+| หัวข้อ | รายละเอียด |
+|--------|------------|
+| แยก controller | P3.2 — `MobileCollectionListController`, `MobileTransactionDetailController`, `MobileTransactionSignatureController`, `MobileFirstWeightController`, `MobileDamageController`, `MobileAuxiliaryDataController` (+ facade ลบ Phase B) |
+| List `hos` | built-list cache, `include_hoscode` / `include_stats`, LIMIT, employee SQL — [`MOBILE_TRANSACTION_CONTROLLER_TODO.md`](./MOBILE_TRANSACTION_CONTROLLER_TODO.md) P1–P4 |
+| ลบ dead API | Phase C — route/method ที่ `mobile_app/lib` ไม่เรียก (`prepare`, `searchtankqrcode`, signature/get ซ้ำ, ฯลฯ) |
+| Tank list | `MobileTankScanListService` — กรอง hos/fac, LIMIT 2000, cache 120s (`mobiletankforchange`) |
+| Emp scan | `MobileTransactionEmpEnvelopeCache` — TTL 60s, bust เมื่อ mutation |
+| Master / factory | cache `allfacAndCheckin` 600s; `master-data` + `sync/qr` ใน `MobileMasterDataController` |
+| Services layer | `app/Services/Mobile/*` สำหรับ dtl/emp/tank/damage/firstweight/auxiliary |
+
+**ค้าง / ทำเมื่อวัดแล้วช้า**
+
+- ~~D.5 — built-list cache แบบ `fac`~~ — ☑ `MobileFactoryBuiltListCache`
+- ~~D.6 — บังคับ `hospital_ids` บน `sync/qr`~~ — ☑ empty ids = no QR rows
+- P0 — กรอก [`MOBILE_BASELINE.md`](./MOBILE_BASELINE.md) หลัง D.1–D.2 บนอุปกรณ์จริง
+- correlated subquery (`tank_ids`), ETag stats, EXPLAIN/index บน staging
 
 ---
 
@@ -255,9 +271,10 @@ Login → Home → รวมรายการเก็บขน (hos) → ร�
 | กลไก | รายละเอียด |
 |------|------------|
 | PR template | checklist §4 + §8 ใน `MOBILE_PERFORMANCE_POLICY` |
+| **Route ใหม่ใน `api.php`** | **บังคับ** `rg "api/<path>" mobile_app/lib` + อัปเดต CONTRACT/STUBS (ดู [`.cursor/rules/mobile-performance.mdc`](../.cursor/rules/mobile-performance.mdc)) |
 | Module owner | 1 คนต่อโมดูลใน Phase 2 |
 | รายสัปดาห์ | อัปเดต [`SECURITY_PERFORMANCE_CHECKLIST.md`](./SECURITY_PERFORMANCE_CHECKLIST.md) |
-| Definition of Done | เปิดหน้าครั้งที่ 2 ≤ 500ms (มี cache) + test ผ่าน |
+| Definition of Done | เปิดหน้าครั้งที่ 2 ≤ 500ms (มี cache) + `phpunit --filter Mobile` / `flutter test` ตามขอบเขต |
 
 ---
 
@@ -297,7 +314,8 @@ Login → Home → รวมรายการเก็บขน (hos) → ร�
 | 29 | แยก `tes_shell.dart` | **เสร็จ** | barrel + home/scaffold/buttons/cards |
 | 30 | แยก `login.dart` | **เสร็จ** | `login_auth` + `login_form_ui` + orchestrator ~145 |
 | 31 | แยก `hospitals.controller.dart` (parse layer) | **เสร็จ** | `hospitals_list_snapshot.dart` + load ใน controller |
-| 32 | Phase 6 backend `getTransactionsHOS` | **ตรวจแล้ว** | ใช้ `MobileOpenTransactionListQuery` + `today_stats` แล้ว |
+| 32 | Phase 6 backend `getTransactionsHOS` | **เสร็จรอบ perf** | cache built list, employee SQL, include flags — [`MOBILE_TRANSACTION_CONTROLLER_TODO.md`](./MOBILE_TRANSACTION_CONTROLLER_TODO.md) |
+| 40 | Phase 6 cleanup API B–D | **เสร็จ** | ลบ facade/route ไม่ใช้; `MobileTankScanListService`, emp envelope cache, master/factory cache — [`MOBILE_API_CLEANUP_AND_PERF_PLAN.md`](./MOBILE_API_CLEANUP_AND_PERF_PLAN.md) |
 | 33 | แยก `checkinprepare` (controller + component) | **เสร็จ** | tank models, apply results, mixins |
 | 34 | แยก `signature.page` (save API) | **เสร็จ** | `signature_save.dart` |
 | 35 | แยก `factorydtl.page` | **เสร็จ** | loader + ui + page ~175 |
@@ -333,7 +351,8 @@ Login → Home → รวมรายการเก็บขน (hos) → ร�
 | login | 2026-06-03 | **เสร็จรอบ 2** | แยก auth + form UI |
 | tes_shell | 2026-06-03 | **เสร็จรอบ 1** | 4 ไฟล์ย่อย + barrel |
 | hospitals.controller | 2026-06-03 | **เสร็จรอบ 2** | parser/snapshot แยก |
-| backend hos API | 2026-06-03 | **ตรวจแล้ว** | Query builder + pagination + today_stats |
+| backend hos API | 2026-06-04 | **เสร็จรอบ perf** | built list cache, optional hoscode/stats, LIMIT 350+100 |
+| backend mobile API (cleanup) | 2026-06-04 | **เสร็จ Phase B–D** | แยก controller, ลบ route ไม่ใช้, tank/emp/master cache — D.5–D.6 + P0 ค้าง |
 
 ---
 

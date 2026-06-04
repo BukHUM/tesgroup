@@ -106,6 +106,7 @@ class MobileRemoteConfigServiceTest extends TestCase
         $service = app(MobileRemoteConfigService::class);
 
         \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
             ['key' => 'mobile_show_environment_banner', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
             ['key' => 'mobile_environment_banner_text', 'value' => 'โหมดทดสอบ', 'created_at' => now(), 'updated_at' => now()],
             ['key' => 'mobile_config_version', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
@@ -118,6 +119,43 @@ class MobileRemoteConfigServiceTest extends TestCase
 
         $this->assertTrue($payload['flags']['show_environment_banner']);
         $this->assertSame('โหมดทดสอบ', $payload['messages']['environment_banner']);
+    }
+
+    public function test_banner_not_exposed_when_demo_mode_disabled(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_show_environment_banner', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_config_version', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 6;
+
+        $payload = $service->apiPayload($user, false);
+
+        $this->assertFalse($payload['flags']['show_environment_banner']);
+    }
+
+    public function test_save_demo_tab_clears_banner_when_demo_disabled(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_show_environment_banner', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $service->saveFromFormTab([
+            'mobile_demo_mode_enabled' => '0',
+            'mobile_show_environment_banner' => '1',
+            'mobile_environment_banner_text' => 'โหมดทดสอบ',
+        ], 'demo');
+
+        $this->assertSame('0', \DB::table('tb_app_settings')->where('key', 'mobile_demo_mode_enabled')->value('value'));
+        $this->assertSame('0', \DB::table('tb_app_settings')->where('key', 'mobile_show_environment_banner')->value('value'));
     }
 
     public function test_training_mode_bypasses_without_global_demo(): void
@@ -157,6 +195,7 @@ class MobileRemoteConfigServiceTest extends TestCase
 
         $this->assertTrue($payload['flags']['maintenance_enabled']);
         $this->assertFalse($payload['features']['menu_factory']);
+        $this->assertTrue($payload['features']['home_employee_profile']);
         $this->assertTrue($public['maintenance']['enabled']);
     }
 }

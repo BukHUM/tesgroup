@@ -63,23 +63,24 @@ class MobileRemoteConfig {
         'user_overrides': userOverrides.toJson(),
       };
 
+  /// Banner visibility follows backend `show_environment_banner` only.
+  /// Unchecking "แสดง banner บนแอป" must hide it even when demo/training/admin is active.
   bool get shouldShowBanner {
-    if (flags.showEnvironmentBanner) {
-      return true;
+    if (!flags.showEnvironmentBanner) {
+      return false;
     }
-    return userOverrides.effectiveDemo &&
-        messages.environmentBanner.trim().isNotEmpty;
+    return bannerText.isNotEmpty;
   }
 
   String get bannerText {
+    if (!flags.showEnvironmentBanner) {
+      return '';
+    }
     final text = messages.environmentBanner.trim();
     if (text.isNotEmpty) {
       return text;
     }
-    if (userOverrides.effectiveDemo) {
-      return 'โหมดทดสอบ';
-    }
-    return '';
+    return 'โหมดทดสอบ';
   }
 }
 
@@ -189,6 +190,7 @@ class MobileRemoteConfigFeatures {
     required this.menuCheckinPrepare,
     required this.menuTankChange,
     required this.menuFirstWeight,
+    required this.homeEmployeeProfile,
   });
 
   final bool menuCollection;
@@ -196,6 +198,7 @@ class MobileRemoteConfigFeatures {
   final bool menuCheckinPrepare;
   final bool menuTankChange;
   final bool menuFirstWeight;
+  final bool homeEmployeeProfile;
 
   factory MobileRemoteConfigFeatures.defaults() {
     return const MobileRemoteConfigFeatures(
@@ -204,6 +207,7 @@ class MobileRemoteConfigFeatures {
       menuCheckinPrepare: true,
       menuTankChange: true,
       menuFirstWeight: true,
+      homeEmployeeProfile: true,
     );
   }
 
@@ -216,6 +220,8 @@ class MobileRemoteConfigFeatures {
       menuTankChange: _parseBool(json['menu_tank_change'], defaultValue: true),
       menuFirstWeight:
           _parseBool(json['menu_first_weight'], defaultValue: true),
+      homeEmployeeProfile:
+          _parseBool(json['home_employee_profile'], defaultValue: true),
     );
   }
 
@@ -225,6 +231,7 @@ class MobileRemoteConfigFeatures {
         'menu_checkin_prepare': menuCheckinPrepare,
         'menu_tank_change': menuTankChange,
         'menu_first_weight': menuFirstWeight,
+        'home_employee_profile': homeEmployeeProfile,
       };
 }
 

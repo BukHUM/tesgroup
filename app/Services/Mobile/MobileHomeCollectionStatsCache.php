@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use Illuminate\Support\Facades\Cache;
+
+/**
+ * Short-lived cache for home / hub collection stats (aligns with app TTL ~2 min).
+ */
+final class MobileHomeCollectionStatsCache
+{
+    private const TTL_SECONDS = 120;
+
+    /**
+     * @return array<string, int|string>
+     */
+    public function statsForUser(int $userId): array
+    {
+        $key = 'mobile_home_stats:v1:'.$userId.':'.now()->format('Y-m-d');
+
+        return Cache::remember($key, self::TTL_SECONDS, function () use ($userId): array {
+            return app(MobileHomeCollectionStatsService::class)->statsForUser($userId);
+        });
+    }
+
+    public function forgetForUser(int $userId): void
+    {
+        Cache::forget('mobile_home_stats:v1:'.$userId.':'.now()->format('Y-m-d'));
+    }
+}

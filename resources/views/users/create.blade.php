@@ -92,16 +92,24 @@
                 <div>
                     <label for="user_code" class="block text-sm font-medium text-gray-700 mb-3">
                         <i class="fas fa-code mr-2 text-indigo-600"></i>
-                        รหัสพนักงาน
+                        รหัสพนักงาน <span class="text-red-500">*</span>
                     </label>
                     <input type="text" id="user_code" name="user_code" value="{{ old('user_code') }}" 
                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 @error('user_code') border-red-500 @enderror"
-                           placeholder="กรอกรหัสพนักงาน">
+                           placeholder="เช่น epm025" required>
+                    <p class="mt-1 text-sm text-gray-500">ใช้สร้างบัตร QR อัตโนมัติเป็น EMP-รหัสพนักงาน เมื่อบันทึก</p>
                     @error('user_code')
                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                     @enderror
                 </div>
 
+            </div>
+
+            <div class="rounded-lg border border-gray-200 bg-slate-50/50 p-5">
+                <h3 class="text-sm font-semibold text-gray-900 mb-4">
+                    <i class="fas fa-qrcode text-indigo-600 mr-2"></i>บัตร QR พนักงาน (ตัวอย่าง)
+                </h3>
+                @include('users.partials.form-qr-fields', ['user' => null])
             </div>
 
             <!-- Note -->
@@ -355,4 +363,5 @@
         });
     @endif
 </script>
+@include('users.partials.form-qr-script')
 @endpush

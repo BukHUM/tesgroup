@@ -1,13 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutterapp/api/app_api_client.dart';
 import 'package:flutterapp/models/mobile_public_config.dart';
 import 'package:flutterapp/models/mobile_remote_config.dart';
+import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Loads and caches remote config from `GET /api/mobile/config`.
-class MobileConfigService {
+class MobileConfigService extends ChangeNotifier {
   MobileConfigService._();
   static final MobileConfigService instance = MobileConfigService._();
 
@@ -65,6 +68,7 @@ class MobileConfigService {
         'api/mobile/config/public',
         timeout: AppApiClient.authGetTimeout,
       );
+      await _logConfigFetch('GET api/mobile/config/public', res.statusCode);
       if (res.statusCode != 200) {
         return _public;
       }
@@ -75,8 +79,10 @@ class MobileConfigService {
       _public = MobilePublicConfig.fromJson(Map<String, dynamic>.from(body));
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_publicPrefsKey, json.encode(body));
+      notifyListeners();
       return _public;
-    } catch (_) {
+    } catch (e) {
+      await _logConfigFetch('GET api/mobile/config/public', -1, error: e);
       return _public;
     }
   }
@@ -85,6 +91,7 @@ class MobileConfigService {
     await loadCached();
     final token = await Services().getToken();
     if (token.trim().isEmpty) {
+      await _logConfigFetch('GET api/mobile/config', 0, error: 'no token');
       return false;
     }
 
@@ -94,18 +101,27 @@ class MobileConfigService {
         headers: {'Authorization': 'Bearer $token'},
         timeout: AppApiClient.authGetTimeout,
       );
+      await _logConfigFetch('GET api/mobile/config', res.statusCode);
       if (res.statusCode != 200) {
         return false;
       }
       final body = json.decode(res.body);
       if (body is! Map || body['fnsuccess']?.toString() != 'true') {
+        await _logConfigFetch(
+          'GET api/mobile/config',
+          res.statusCode,
+          error: 'fnsuccess not true',
+        );
         return false;
       }
       _current = MobileRemoteConfig.fromJson(Map<String, dynamic>.from(body));
+      _loadedFromDisk = true;
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_prefsKey, json.encode(_current.toJson()));
+      notifyListeners();
       return true;
-    } catch (_) {
+    } catch (e) {
+      await _logConfigFetch('GET api/mobile/config', -1, error: e);
       return false;
     }
   }
@@ -116,6 +132,7 @@ class MobileConfigService {
     _loadedFromDisk = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefsKey);
+    notifyListeners();
   }
 
   Future<void> clearCache() async {
@@ -124,5 +141,24 @@ class MobileConfigService {
     _publicLoadedFromDisk = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_publicPrefsKey);
+    notifyListeners();
+  }
+
+  Future<void> _logConfigFetch(
+    String label,
+    int statusCode, {
+    Object? error,
+  }) async {
+    final level = statusCode == 200 ? 'I' : 'W';
+    var msg = '$label → $statusCode';
+    if (error != null) {
+      msg = '$msg ($error)';
+    }
+    if (statusCode == 200 && label.contains('/config') && !label.contains('public')) {
+      final cfg = _current;
+      msg =
+          '$msg banner=${cfg.flags.showEnvironmentBanner} demo=${cfg.flags.demoModeActive}';
+    }
+    unawaited(AppFileLogger.instance.log(msg, level: level));
   }
 }

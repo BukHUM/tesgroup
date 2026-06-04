@@ -1,0 +1,263 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class MobileTransactionEmpService
+{
+    public function __construct(
+        private readonly MobileTransactionEmpEnvelopeCache $envelopeCache,
+    ) {}
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function save(array $input, int $updateBy): array
+    {
+        if (! Schema::hasTable('tb_transaction_emp')) {
+            return ['ok' => false, 'msg' => 'ระบบพนักงานยังไม่พร้อม'];
+        }
+
+        $tnId = (int) ($input['transection_id'] ?? $input['transaction_id'] ?? 0);
+        $qrcode = trim((string) ($input['qrcode'] ?? ''));
+        $dtGroup = trim((string) ($input['dt_group'] ?? ''));
+
+        if ($tnId <= 0 || $qrcode === '' || $dtGroup === '') {
+            return ['ok' => false, 'msg' => 'ข้อมูลไม่ครบ'];
+        }
+
+        $target = $this->resolveTarget($qrcode, $dtGroup);
+        if ($target === null) {
+            return ['ok' => false, 'msg' => 'ไม่พบคิวอาร์โค้ดในระบบ'];
+        }
+
+        $dup = DB::table('tb_transaction_emp')
+            ->where('inactive', 0)
+            ->where('tn_id', $tnId)
+            ->where('dt_group', $dtGroup)
+            ->where('qr', $qrcode)
+            ->exists();
+        if ($dup) {
+            return ['ok' => false, 'msg' => 'สแกนซ้ำ'];
+        }
+
+        $now = now();
+        DB::table('tb_transaction_emp')->insert([
+            'inactive' => 0,
+            'tn_id' => $tnId,
+            'qr_id' => $target['qr_id'],
+            'qr' => $qrcode,
+            'dt_group' => $dtGroup,
+            'latitude' => $input['latitude'] ?? null,
+            'longitude' => $input['longitude'] ?? null,
+            'chk_address' => $input['chk_address'] ?? null,
+            'update_by' => $updateBy,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->envelopeCache->forget($tnId);
+
+        return [
+            'ok' => true,
+            'dt_group' => $dtGroup,
+            'qr_id' => $target['qr_id'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function delete(int $rowId, int $updateBy): array
+    {
+        if ($rowId <= 0) {
+            return ['ok' => false, 'msg' => 'ไม่พบแถว'];
+        }
+
+        $tnId = (int) DB::table('tb_transaction_emp')->where('id', $rowId)->value('tn_id');
+
+        DB::table('tb_transaction_emp')
+            ->where('id', $rowId)
+            ->update([
+                'inactive' => 1,
+                'update_by' => $updateBy,
+                'updated_at' => now(),
+            ]);
+
+        $this->envelopeCache->forget($tnId);
+
+        return ['ok' => true, 'envelope' => $this->envelope($tnId)];
+    }
+
+    /**
+     * Full response for Flutter EmpScanController::fillData.
+     *
+     * @return array<string, mixed>
+     */
+    public function envelope(int $transactionId): array
+    {
+        return $this->envelopeCache->remember($transactionId, fn () => $this->buildEnvelope($transactionId));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildEnvelope(int $transactionId): array
+    {
+        $rows = [];
+        if ($transactionId > 0 && Schema::hasTable('tb_transaction_emp')) {
+            $rows = DB::table('tb_transaction_emp as e')
+                ->where('e.inactive', 0)
+                ->where('e.tn_id', $transactionId)
+                ->orderBy('e.id')
+                ->get(['e.id', 'e.tn_id', 'e.qr_id', 'e.qr', 'e.dt_group', 'e.update_by', 'e.created_at']);
+        }
+
+        $data = [];
+        $sort = 0;
+        foreach ($rows as $row) {
+            $sort++;
+            $names = $this->displayNames($row->dt_group, (int) $row->qr_id, (string) $row->qr);
+            $data[] = [
+                'row_id' => (string) $row->id,
+                'tn_id' => (string) $row->tn_id,
+                'update_by' => (string) ($row->update_by ?? ''),
+                'scan_date' => optional($row->created_at)->format('Y-m-d H:i:s') ?? '',
+                'sort' => (string) $sort,
+                'qr_id' => (string) $row->qr_id,
+                'dt_group' => (string) $row->dt_group,
+                'pre_name' => $names['pre_name'],
+                'local_name' => $names['local_name'],
+            ];
+        }
+
+        $signCount = (int) DB::table('tb_transaction_sign')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->count();
+
+        $tankCount = (int) DB::table('tb_transaction_dtl')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->count();
+
+        $sumWg = (float) (DB::table('tb_transaction_dtl')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->sum('tank_waste_weight') ?? 0);
+
+        $tx = DB::table('tb_transaction as t')
+            ->leftJoin('tb_car as c', 'c.id', '=', 't.car_id')
+            ->leftJoin('tb_user as d', 'd.id', '=', 't.driver_id')
+            ->where('t.id', $transactionId)
+            ->first(['t.*', 'c.car_no', 'd.full_name as driver_name', 'd.phone as driver_phone']);
+
+        $workers = $this->workerNames($transactionId);
+
+        $signs = DB::table('tb_transaction_sign')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->get(['sign_type', 'sign_name']);
+
+        $signMap = ['tes' => '', 'hos' => '', 'fac' => ''];
+        $signNameMap = ['tes' => '', 'hos' => '', 'fac' => ''];
+        foreach ($signs as $s) {
+            $type = strtolower((string) ($s->sign_type ?? ''));
+            if (isset($signMap[$type])) {
+                $signMap[$type] = 'Y';
+                $signNameMap[$type] = (string) ($s->sign_name ?? '');
+            }
+        }
+
+        return [
+            'data' => $data,
+            'sign' => $signCount,
+            'tank' => $tankCount,
+            'weight' => $sumWg,
+            'car_no' => (string) ($tx->car_no ?? ''),
+            'driver_name' => (string) ($tx->driver_name ?? ''),
+            'driver_phone' => (string) ($tx->driver_phone ?? ''),
+            'worker1_name' => $workers[0] ?? '',
+            'worker2_name' => $workers[1] ?? '',
+            'worker3_name' => $workers[2] ?? '',
+            'worker4_name' => $workers[3] ?? '',
+            'worker5_name' => $workers[4] ?? '',
+            'tes_sign' => $signMap['tes'],
+            'hos_sign' => $signMap['hos'],
+            'fac_sign' => $signMap['fac'],
+            'tes_sign_name' => $signNameMap['tes'],
+            'hos_sign_name' => $signNameMap['hos'],
+            'fac_sign_name' => $signNameMap['fac'],
+        ];
+    }
+
+    /**
+     * @return array{qr_id: int}|null
+     */
+    private function resolveTarget(string $qrcode, string $dtGroup): ?array
+    {
+        if ($dtGroup === 'car_no') {
+            $car = DB::table('tb_car')->where('inactive', 0)->where('qrcode', $qrcode)->first(['id']);
+            if ($car) {
+                return ['qr_id' => (int) $car->id];
+            }
+        }
+
+        $user = DB::table('tb_user')
+            ->where('inactive', 0)
+            ->where('qrcode', $qrcode)
+            ->whereNotNull('qrcode')
+            ->where('qrcode', '!=', '')
+            ->first(['id']);
+
+        if ($user) {
+            return ['qr_id' => (int) $user->id];
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{pre_name: string, local_name: string}
+     */
+    private function displayNames(string $dtGroup, int $qrId, string $qr): array
+    {
+        if ($dtGroup === 'car_no') {
+            $car = DB::table('tb_car')->where('id', $qrId)->first(['car_no']);
+
+            return [
+                'pre_name' => 'ทะเบียนรถ ',
+                'local_name' => (string) ($car->car_no ?? $qr),
+            ];
+        }
+
+        $user = DB::table('tb_user')->where('id', $qrId)->first(['full_name']);
+
+        return [
+            'pre_name' => '',
+            'local_name' => (string) ($user->full_name ?? $qr),
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function workerNames(int $transactionId): array
+    {
+        if (! Schema::hasTable('tb_transaction_worker')) {
+            return [];
+        }
+
+        $rows = DB::table('tb_transaction_worker as w')
+            ->join('tb_user as u', 'u.id', '=', 'w.user_id')
+            ->where('w.transaction_id', $transactionId)
+            ->where('w.inactive', 0)
+            ->orderBy('w.seq')
+            ->limit(5)
+            ->pluck('u.full_name');
+
+        return $rows->map(fn ($n) => (string) $n)->all();
+    }
+}

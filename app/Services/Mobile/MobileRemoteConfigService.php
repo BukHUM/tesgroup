@@ -66,12 +66,16 @@ class MobileRemoteConfigService
     {
         $defaults = (array) config('mobile.defaults', []);
 
-        $this->settings->set('mobile_demo_mode_enabled', $this->boolToStored($input['mobile_demo_mode_enabled'] ?? false));
-        $this->settings->set('mobile_demo_bypass_gps', $this->boolToStored($input['mobile_demo_bypass_gps'] ?? false));
-        $this->settings->set('mobile_demo_bypass_proximity', $this->boolToStored($input['mobile_demo_bypass_proximity'] ?? false));
-        $this->settings->set('mobile_demo_bypass_checkin_gate', $this->boolToStored($input['mobile_demo_bypass_checkin_gate'] ?? false));
-        $this->settings->set('mobile_demo_bypass_work_route_scope', $this->boolToStored($input['mobile_demo_bypass_work_route_scope'] ?? false));
-        $this->settings->set('mobile_show_environment_banner', $this->boolToStored($input['mobile_show_environment_banner'] ?? false));
+        $demoEnabled = filter_var($input['mobile_demo_mode_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        $this->settings->set('mobile_demo_mode_enabled', $this->boolToStored($demoEnabled));
+        $this->settings->set('mobile_demo_bypass_gps', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_gps'] ?? false, FILTER_VALIDATE_BOOLEAN)));
+        $this->settings->set('mobile_demo_bypass_proximity', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_proximity'] ?? false, FILTER_VALIDATE_BOOLEAN)));
+        $this->settings->set('mobile_demo_bypass_checkin_gate', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_checkin_gate'] ?? false, FILTER_VALIDATE_BOOLEAN)));
+        $this->settings->set('mobile_demo_bypass_work_route_scope', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_work_route_scope'] ?? false, FILTER_VALIDATE_BOOLEAN)));
+
+        $showBanner = $demoEnabled && filter_var($input['mobile_show_environment_banner'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $this->settings->set('mobile_show_environment_banner', $this->boolToStored($showBanner));
 
         $banner = trim((string) ($input['mobile_environment_banner_text'] ?? ''));
         $maxBanner = (int) config('mobile.limits.mobile_environment_banner_text.max', 120);
@@ -134,6 +138,7 @@ class MobileRemoteConfigService
             'mobile_menu_checkin_prepare_enabled',
             'mobile_menu_tank_change_enabled',
             'mobile_menu_first_weight_enabled',
+            'mobile_home_employee_profile_enabled',
         ] as $menuKey) {
             $this->settings->set($menuKey, $this->boolToStored($input[$menuKey] ?? true));
         }
@@ -247,6 +252,7 @@ class MobileRemoteConfigService
             'menu_checkin_prepare' => $this->getBool('mobile_menu_checkin_prepare_enabled', true),
             'menu_tank_change' => $this->getBool('mobile_menu_tank_change_enabled', true),
             'menu_first_weight' => $this->getBool('mobile_menu_first_weight_enabled', true),
+            'home_employee_profile' => $this->getBool('mobile_home_employee_profile_enabled', true),
         ];
     }
 
@@ -279,7 +285,8 @@ class MobileRemoteConfigService
                 'require_gps' => $this->getBool('mobile_require_gps', true),
                 'hospital_checkin_radius_km' => $this->hospitalCheckinRadiusKm(),
                 'checkin_stale_hours' => $this->getInt('mobile_checkin_stale_hours', 15),
-                'show_environment_banner' => $this->getBool('mobile_show_environment_banner', false),
+                'show_environment_banner' => $this->isDemoModeEnabled()
+                    && $this->getBool('mobile_show_environment_banner', false),
                 'bypass_gps' => $this->shouldBypassGpsForUser($user),
                 'bypass_proximity' => $this->shouldBypassProximityForUser($user),
                 'bypass_checkin_gate' => $this->shouldBypassCheckinGateForUser($user),

@@ -50,7 +50,7 @@ void main() {
 
   unawaited(
     AppFileLogger.instance.log(
-      'app start (${kReleaseMode ? 'release' : 'debug'})',
+      'app start (${kReleaseMode ? 'release' : 'debug'}) api=${ApiConfig.normalizedRoot()}',
     ),
   );
 

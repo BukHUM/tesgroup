@@ -105,4 +105,7 @@ class MobileAppPolicy {
       _ => true,
     };
   }
+
+  static bool showHomeEmployeeProfile() =>
+      MobileConfigService.instance.config.features.homeEmployeeProfile;
 }

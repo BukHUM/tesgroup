@@ -8,50 +8,55 @@ class MobileDemoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cfg = MobileConfigService.instance.config;
-    if (!cfg.shouldShowBanner) {
-      return const SizedBox.shrink();
-    }
-    final text = cfg.bannerText;
-    if (text.isEmpty) {
-      return const SizedBox.shrink();
-    }
+    return ListenableBuilder(
+      listenable: MobileConfigService.instance,
+      builder: (context, _) {
+        final cfg = MobileConfigService.instance.config;
+        if (!cfg.shouldShowBanner) {
+          return const SizedBox.shrink();
+        }
+        final text = cfg.bannerText;
+        if (text.isEmpty) {
+          return const SizedBox.shrink();
+        }
 
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(
-        AppTheme.screenPaddingH,
-        4,
-        AppTheme.screenPaddingH,
-        0,
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.warningContainer,
-        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-        border: Border.all(color: AppTheme.warning.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.science_outlined,
-            size: 18,
-            color: AppTheme.warningDark,
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(
+            AppTheme.screenPaddingH,
+            0,
+            AppTheme.screenPaddingH,
+            6,
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: AppTheme.prompt(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppTheme.warningContainer,
+            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            border: Border.all(color: AppTheme.warning.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.science_outlined,
+                size: 18,
                 color: AppTheme.warningDark,
-                height: 1.3,
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  text,
+                  style: AppTheme.prompt(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.warningDark,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

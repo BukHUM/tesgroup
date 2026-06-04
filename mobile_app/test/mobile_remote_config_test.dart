@@ -32,6 +32,7 @@ void main() {
           'menu_checkin_prepare': true,
           'menu_tank_change': true,
           'menu_first_weight': false,
+          'home_employee_profile': false,
         },
       });
 
@@ -39,9 +40,31 @@ void main() {
       expect(cfg.flags.hospitalCheckinRadiusKm, 2.5);
       expect(cfg.flags.checkinStaleHours, 20);
       expect(cfg.features.menuFactory, isFalse);
+      expect(cfg.features.homeEmployeeProfile, isFalse);
       expect(cfg.userOverrides.trainingMode, isTrue);
       expect(cfg.shouldShowBanner, isTrue);
       expect(cfg.bannerText, 'Staging');
+    });
+
+    test('banner hidden when show_environment_banner is false', () {
+      final cfg = MobileRemoteConfig.fromJson({
+        'config_version': 1,
+        'flags': {
+          'demo_mode_active': true,
+          'show_environment_banner': false,
+        },
+        'messages': {
+          'environment_banner': 'โหมดทดสอบ',
+        },
+        'user_overrides': {
+          'effective_demo': true,
+          'training_mode': false,
+          'mobile_super_user': true,
+        },
+      });
+
+      expect(cfg.shouldShowBanner, isFalse);
+      expect(cfg.bannerText, isEmpty);
     });
   });
 

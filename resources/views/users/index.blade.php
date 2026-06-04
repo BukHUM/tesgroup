@@ -9,7 +9,7 @@
         <div class="flex items-center justify-between">
             <div>
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">จัดการผู้ใช้</h2>
-                <p class="text-gray-600">จัดการข้อมูลผู้ใช้งานในระบบ</p>
+                <p class="text-gray-600">จัดการข้อมูลผู้ใช้งานในระบบ · บัตร QR รูปแบบ EMP-รหัสพนักงาน</p>
             </div>
             @if(auth()->user()->hasWebPermission('users'))
                 <a href="{{ route('users.create') }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
@@ -138,6 +138,14 @@
                         <i class="fas fa-download mr-1"></i>
                         ส่งออก
                     </a>
+                    @if(auth()->user()->hasWebPermission('users'))
+                    <button type="button"
+                            id="user-print-qr-open-btn"
+                            class="inline-flex items-center px-3 py-1 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700">
+                        <i class="fas fa-qrcode mr-1"></i>
+                        พิมพ์ QR Code
+                    </button>
+                    @endif
                 </div>
             </div>
         </div>
@@ -175,6 +183,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ใช้</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">อีเมล</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ตำแหน่ง</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">เข้าสู่ระบบล่าสุด</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
@@ -244,6 +253,29 @@
                                 @endif
                             </div>
                         </td>
+                        <td class="px-6 py-4 whitespace-nowrap" data-no-row-nav>
+                            @php $empQr = trim((string) ($user->qrcode ?? '')); @endphp
+                            @if($empQr !== '')
+                                <div class="flex items-center cursor-pointer"
+                                     onclick="showEmployeeQRCodeModal(@js($empQr), @js($user->display_name))">
+                                    <div class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center mr-2 hover:bg-indigo-200 transition-colors">
+                                        <i class="fas fa-qrcode text-indigo-600 text-sm"></i>
+                                    </div>
+                                    <span class="text-sm text-gray-900 hover:text-indigo-600 transition-colors font-mono">{{ $empQr }}</span>
+                                </div>
+                            @elseif($canManage && filled($user->user_code))
+                                <button type="button"
+                                        class="inline-flex items-center text-sm text-indigo-600 hover:text-indigo-800 font-medium"
+                                        data-user-generate-qr
+                                        data-url="{{ route('users.generate-qr', $user) }}">
+                                    <i class="fas fa-plus-circle mr-1"></i>สร้าง QR
+                                </button>
+                            @else
+                                <span class="text-sm text-gray-400">
+                                    {{ filled($user->user_code) ? '—' : 'ไม่มีรหัสพนักงาน' }}
+                                </span>
+                            @endif
+                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-2 h-2 bg-{{ $user->status_color }}-500 rounded-full mr-2"></div>
@@ -271,7 +303,7 @@
                     </x-list-row>
                     @empty
                     <tr>
-                        <td colspan="8" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="9" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูลผู้ใช้
                         </td>
                     </tr>
@@ -283,10 +315,18 @@
         <x-list-pagination :paginator="$users" :query="request()->query()" />
     </div>
 </div>
+
+@if(auth()->user()->hasWebPermission('users'))
+    @include('users.partials.print-qr-modal', compact('departments'))
+@endif
 @endsection
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('users.partials.user-qr-shared')
+@if(auth()->user()->hasWebPermission('users'))
+    @include('users.partials.print-qr-script')
+@endif
 <script>
     // Show success message if exists
     @if(session('success'))

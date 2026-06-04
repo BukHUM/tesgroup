@@ -41,9 +41,26 @@
 
 พาธ Laravel ในคอลัมน์ **Laravel path** หมายถึงส่วนหลัง `api/` (กลุ่ม route ใน `routes/api.php` มี prefix `api` อัตโนมัติ)
 
-**อัปเดตเฟส 1 (พ.ค. 2026):** ภายใต้ `auth:sanctum` ใน `routes/api.php` มี **legacy alias** สำหรับ path ที่ Flutter ยังใช้อยู่ (`api/mobiletransection/...`, `api/transectiondtl/...`, `api/transectionemp/...`, `api/addEmployeeToTransection`) ชี้ไปที่ controller method เดียวกับ canonical (`mobiletransaction`, `transactiondtl`, …) — แอป **ไม่จำเป็น** ต้องแก้ `apiUrl` ทันทีเพื่อให้ยิง Laravel ได้
+**อัปเดตเฟส 1 (พ.ค. 2026):** ภายใต้ `auth:sanctum` มี **legacy alias** (`mobiletransection`, `transectiondtl`, `transectionemp`, …) ชี้ method เดียวกับ canonical.
 
-**หมายเหตุ `getdatetime`:** แอปใช้ `api/getdatetime` — Laravel ประกาศ `GET /getdatetime` — ตรวจว่าแอปใช้ HTTP method ตรงกับ route (เฟสถัดไปถ้าไม่ตรง)
+**อัปเดต มิ.ย. 2026 (P3.2 + cleanup plan):** logic อยู่ที่ domain controller ด้านล่าง — ไม่ใช้ `MobileTransactionController` (ลบ facade แล้วใน Phase B)
+
+| กลุ่ม path | Controller |
+|------------|------------|
+| `mobiletransection/hos`, `fac`, `allfacAndCheckin`, `getdatetime`, `gethomecollectionstats` | `MobileCollectionListController` |
+| `transectiondtl/*`, `savetanknoscanqrcode`, `mobiletankforchange`, `tanknoscan/changeto`, `transectionemp/*`, `addEmployeeToTransection` | `MobileTransactionDetailController` |
+| `transectiondtl/signature/*` | `MobileTransactionSignatureController` |
+| `checkin` | `UserController::checkInQrCode` |
+| `mobile/transaction/*` (LINE) | `MobileLineController` |
+| `firstweight/*` | `MobileFirstWeightController` |
+| `damage/*` | `MobileDamageController` |
+| `requestchange/*`, `localstorage/data/save` | `MobileAuxiliaryDataController` |
+| `mobile/sync/*` | `MobileMasterDataController` |
+| `mobile/config*` | `MobileConfigController` |
+| `mobile/documents/a5` | `MobileDocumentController` |
+| `mobile/logs` | `MobileAppLogController` |
+
+**หมายเหตุ `getdatetime`:** แอปใช้ `api/getdatetime` — Laravel ประกาศ `GET /getdatetime`
 
 | # | Path ที่ Flutter เรียกอยู่ (`apiUrl`) | Method (แอป) | Laravel path (canonical) | Auth | หมายเหตุ |
 |---|----------------------------------------|----------------|---------------------------|------|-----------|
@@ -52,7 +69,7 @@
 | 3 | `api/localstorage/data/save` | POST | `POST /localstorage/data/save` | Sanctum | มี `get` คู่กัน |
 | 4 | `api/getdatetime` | GET | `GET /getdatetime` | ไม่ | สาธารณะ |
 | 5 | `api/mobiletransection/allfacAndCheckin` | POST | `POST /mobiletransaction/allfacAndCheckin` (+ alias ชื่อเก่า) | Sanctum | **มี legacy alias** |
-| 6 | `api/mobiletransection/hos` | POST | `POST /mobiletransaction/hos` (+ alias) | Sanctum | มี route สาธารณะทดสอบแยกในไฟล์ — production ใช้กลุ่ม auth |
+| 6 | `api/mobiletransection/hos` | POST | `POST /mobiletransaction/hos` (+ alias) | Sanctum | `MobileCollectionListController` — production ใช้กลุ่ม auth |
 | 7 | `api/mobiletransection/fac` | POST | `POST /mobiletransaction/fac` (+ alias) | Sanctum | **มี legacy alias** |
 | 8 | `api/mobiletankforchange` | POST | `POST /mobiletankforchange` | Sanctum | ชื่อตรง |
 | 9 | `api/checkin` | POST | `POST /checkin` | Sanctum | `UserController::checkInQrCode` |
@@ -72,7 +89,7 @@
 | 33 | `api/gethomecollectionstats` | GET | `GET /gethomecollectionstats` | Sanctum | สถิติเฉพาะพนักงานที่ล็อกอิน (คนขับ/worker บนรายการ) |
 | 34 | `api/mobile/sync/master-data` | GET | `GET /mobile/sync/master-data` | Sanctum | `allpos` เท่านั้น (`qr_deferred: true`) |
 | 34b | `api/mobile/sync/qr` | POST | `POST /mobile/sync/qr` | Sanctum | `hospital_ids` (JSON array) → `qr` เฉพาะ รพ. |
-| 34c | `api/mobiletransection/hos` / `fac` | POST | เหมือนเดิม | Sanctum | รองรับ `page`, `per_page` → `pagination.has_more` |
+| 34c | `api/mobiletransection/hos` / `fac` | POST | เหมือนเดิม | Sanctum | รองรับ `page`, `per_page` → `pagination.has_more`; **hos** เพิ่ม `include_hoscode` (`0`=ไม่ส่ง), `include_stats` (`0`=ไม่คำนวณ), `refresh` (`1`=ล้าง server list cache); built list cache 180s ต่อ user/วัน |
 | 35 | `api/mobile/logs` | POST | `POST /mobile/logs` | Sanctum | JSON — ล็อกจากแอป → `storage/logs/mobile-app-*.log` (ดู §1.1) |
 
 ---

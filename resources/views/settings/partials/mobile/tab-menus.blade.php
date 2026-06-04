@@ -27,4 +27,23 @@
             </label>
         @endforeach
     </div>
+
+    <div class="mt-6 border-t border-gray-200 pt-5">
+        <p class="mb-3 text-xs font-medium uppercase tracking-wide text-gray-500">องค์ประกอบหน้าแรก</p>
+        <label class="group flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 transition hover:border-primary-200 hover:shadow-sm">
+            <input type="hidden" name="mobile_home_employee_profile_enabled" value="0">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-100">
+                <i class="fas fa-id-badge text-indigo-600"></i>
+            </div>
+            <span class="min-w-0 flex-1">
+                <span class="block text-sm font-medium text-gray-900 leading-snug">แสดงรายละเอียดพนักงาน</span>
+                <span class="mt-0.5 block text-xs leading-relaxed text-gray-500">การ์ดรหัสพนักงาน ชื่อ ตำแหน่ง และสายงานบนหน้า Home</span>
+            </span>
+            <input type="checkbox"
+                   name="mobile_home_employee_profile_enabled"
+                   value="1"
+                   class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                   @checked($checked('mobile_home_employee_profile_enabled'))>
+        </label>
+    </div>
 </x-settings.maintenance-section>

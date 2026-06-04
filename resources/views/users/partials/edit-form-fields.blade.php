@@ -29,15 +29,28 @@
         </div>
 
         <div>
-            <label for="user_code" class="{{ $fl }}">รหัสพนักงาน</label>
+            <label for="user_code" class="{{ $fl }}">
+                รหัสพนักงาน <span class="text-red-500">*</span>
+            </label>
             <input type="text" id="user_code" name="user_code" value="{{ old('user_code', $user->user_code) }}"
                    class="{{ $fc }} @error('user_code') border-red-500 @enderror"
-                   placeholder="เช่น epm025">
+                   placeholder="เช่น epm025" required>
+            <p class="{{ $fh }}">ใช้สร้างบัตร QR รูปแบบ EMP-รหัสพนักงาน</p>
             @error('user_code')
                 <p class="{{ $fe }}">{{ $message }}</p>
             @enderror
         </div>
     </div>
+@endcomponent
+
+@component('hospitals.partials.form-section', [
+    'id' => 'section-employee-qr',
+    'title' => 'บัตร QR พนักงาน',
+    'icon' => 'fas fa-qrcode',
+    'iconClass' => 'text-indigo-600',
+    'tone' => 'line',
+])
+    @include('users.partials.form-qr-fields', ['user' => $user, 'fc' => $fc, 'fl' => $fl, 'fe' => $fe, 'fh' => $fh])
 @endcomponent
 
 @component('hospitals.partials.form-section', [

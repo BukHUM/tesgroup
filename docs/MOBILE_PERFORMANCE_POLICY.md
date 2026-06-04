@@ -14,6 +14,7 @@
 | [`TRANSACTION_PERFORMANCE_GUIDE.md`](./TRANSACTION_PERFORMANCE_GUIDE.md) | index/cache ฝั่ง Laravel รายการขนส่ง |
 | [`SECURITY_PERFORMANCE_CHECKLIST.md`](./SECURITY_PERFORMANCE_CHECKLIST.md) | checklist งานที่ทำแล้ว/ค้าง |
 | [`.cursor/rules/mobile-performance.mdc`](../.cursor/rules/mobile-performance.mdc) | กฎสั้นสำหรับ AI เวลาแก้โค้ดมือถือ/API |
+| [`MOBILE_TRANSACTION_CONTROLLER_TODO.md`](./MOBILE_TRANSACTION_CONTROLLER_TODO.md) | Checklist ปรับ `MobileTransactionController` / API list มือถือ |
 
 ---
 
@@ -197,7 +198,8 @@
 - [ ] payload ใหญ่เกินจำเป็นหรือไม่?
 - [ ] ออกจากหน้าระหว่างโหลดแล้วไม่ค้าง?
 - [ ] mutation มี feedback ทันที?
+- [ ] แตะ `routes/api.php` แล้ว **grep** `mobile_app/lib` + อัปเดต [`MOBILE_API_CONTRACT.md`](./MOBILE_API_CONTRACT.md) / STUBS?
 
 ---
 
-*อัปเดต: 2026-06-03 — สอดคล้องกับการแก้ loading/GPS รายการเก็บขน และแผน cache ถัดไป*
+*อัปเดต: 2026-06-04 — เพิ่ม cadence รีวิว route จาก Phase E ของ [`MOBILE_API_CLEANUP_AND_PERF_PLAN.md`](./MOBILE_API_CLEANUP_AND_PERF_PLAN.md)*

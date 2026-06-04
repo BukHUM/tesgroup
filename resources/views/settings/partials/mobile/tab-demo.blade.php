@@ -42,12 +42,21 @@
             @endforeach
         </div>
 
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        @php
+            $demoOn = $checked('mobile_demo_mode_enabled');
+            $bannerChecked = $demoOn && $checked('mobile_show_environment_banner');
+        @endphp
+        <div id="mobile-demo-banner-panel"
+             class="grid grid-cols-1 gap-3 rounded-lg border border-amber-100 bg-amber-50/40 p-3 sm:grid-cols-2 {{ $demoOn ? '' : 'opacity-60' }}">
+            <p class="col-span-full text-xs font-medium uppercase tracking-wide text-amber-900">แสดงผลบนแอป (เมื่อโหมดทดสอบเปิด)</p>
             <x-settings.toggle-row
                 name="mobile_show_environment_banner"
                 label="แสดง banner บนแอป"
-                hint="เมื่อเปิดโหมดทดสอบ หรือเปิดตัวเลือกนี้"
-                :checked="$checked('mobile_show_environment_banner')"
+                hint="ใช้ได้เมื่อเปิดโหมดทดสอบ (ทั้งระบบ) เท่านั้น"
+                :checked="$bannerChecked"
+                accent="amber"
+                input-id="mobile-demo-banner-toggle"
+                class="border-amber-100 bg-white/80 demo-banner-toggle"
             />
             <div>
                 <label for="mobile_environment_banner_text" class="{{ $fl }}">ข้อความ banner</label>
@@ -56,8 +65,9 @@
                        name="mobile_environment_banner_text"
                        value="{{ old('mobile_environment_banner_text', $values['mobile_environment_banner_text'] ?? 'โหมดทดสอบ') }}"
                        maxlength="120"
-                       class="{{ $fc }}"
-                       placeholder="โหมดทดสอบ">
+                       class="{{ $fc }} demo-banner-text"
+                       placeholder="โหมดทดสอบ"
+                       @disabled(! $demoOn)>
                 <p class="{{ $fh }}">สูงสุด 120 ตัวอักษร</p>
             </div>
         </div>

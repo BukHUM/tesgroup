@@ -16,6 +16,7 @@
 | [`MOBILE_BASELINE.md`](./MOBILE_BASELINE.md) | baseline ประสิทธิภาพ |
 | [`MOBILE_PERFORMANCE_POLICY.md`](./MOBILE_PERFORMANCE_POLICY.md) | นโยบาย cache / KPI |
 | [`USER_ACCOUNTS.md`](./USER_ACCOUNTS.md) | บัญชีและบทบาท |
+| [`MOBILE_QUICK_LOGIN_PLAN.md`](./MOBILE_QUICK_LOGIN_PLAN.md) | แผน quick login คนขับ (รอตัดสินใจ) |
 
 ---
 

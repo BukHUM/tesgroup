@@ -1,0 +1,190 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class MobileTankNoScanService
+{
+    public function __construct(
+        private readonly MobileTankQrResolver $tanks,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function save(array $input, int $updateBy): array
+    {
+        if (! Schema::hasTable('tb_tank_no_scan')) {
+            return ['ok' => false, 'msg' => 'ระบบถังยังไม่พร้อม'];
+        }
+
+        $qr = trim((string) ($input['qr'] ?? $input['qrcode'] ?? ''));
+        $tnId = (int) ($input['tn_id'] ?? -1);
+        $dtGroup = trim((string) ($input['dt_group'] ?? 'car'));
+        $groupId = (int) ($input['group_id'] ?? 0);
+        $inactive = (int) ($input['inactive'] ?? 0);
+
+        if ($qr === '') {
+            return ['ok' => false, 'msg' => 'ไม่พบคิวอาร์โค้ด'];
+        }
+
+        $tank = $this->tanks->findActiveByQrcode($qr);
+        if ($tank === null) {
+            return ['ok' => false, 'msg' => 'ไม่พบถังในระบบ'];
+        }
+
+        $now = now();
+        $rowId = (int) ($input['id'] ?? 0);
+        $payload = [
+            'inactive' => $inactive,
+            'qr_id' => (int) $tank->id,
+            'qr' => $qr,
+            'tn_id' => $tnId,
+            'dt_group' => $dtGroup,
+            'group_id' => $groupId,
+            'tank_weight' => $this->tanks->tankWeightOf($tank),
+            'newscan' => '1',
+            'onsite' => (string) ($input['onsite'] ?? ''),
+            'fac_id' => isset($input['fac_id']) ? (int) $input['fac_id'] : null,
+            'latitude' => $input['lat'] ?? $input['latitude'] ?? null,
+            'longitude' => $input['lng'] ?? $input['longitude'] ?? null,
+            'update_by' => $updateBy,
+            'updated_at' => $now,
+        ];
+
+        if ($rowId > 0) {
+            DB::table('tb_tank_no_scan')->where('id', $rowId)->update($payload);
+            $id = $rowId;
+        } else {
+            $payload['created_at'] = $now;
+            $id = (int) DB::table('tb_tank_no_scan')->insertGetId($payload);
+        }
+
+        $qtyScan = (int) DB::table('tb_tank_no_scan')
+            ->where('inactive', 0)
+            ->where('tn_id', $tnId)
+            ->where('dt_group', 'car')
+            ->count();
+
+        return [
+            'ok' => true,
+            'id' => $id,
+            'tank_id' => (int) $tank->id,
+            'tank_weight' => $payload['tank_weight'],
+            'qty_scan' => $qtyScan,
+            'bin_fac' => $this->binList($tnId, 'fac', $groupId),
+            'bin_car' => $this->binList($tnId, 'car', $groupId),
+        ];
+    }
+
+    /**
+     * Move tank between hos/car groups for a transaction line.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function changeGroup(array $input, int $updateBy): array
+    {
+        if (! Schema::hasTable('tb_tank_no_scan')) {
+            return ['ok' => false, 'msg' => 'ระบบถังยังไม่พร้อม'];
+        }
+
+        $tnId = (int) ($input['tn_id'] ?? 0);
+        $dtlId = (int) ($input['tndtl_id'] ?? 0);
+        $qrcode = trim((string) ($input['qrcode'] ?? ''));
+        $dtGroup = trim((string) ($input['dt_group'] ?? ''));
+        $groupId = (int) ($input['group_id'] ?? 0);
+
+        if ($tnId <= 0 || $dtlId <= 0 || $qrcode === '' || $dtGroup === '') {
+            return ['ok' => false, 'msg' => 'ข้อมูลไม่ครบ'];
+        }
+
+        $dtl = DB::table('tb_transaction_dtl')
+            ->where('id', $dtlId)
+            ->where('transaction_id', $tnId)
+            ->where('inactive', 0)
+            ->first();
+        if (! $dtl) {
+            return ['ok' => false, 'msg' => 'ไม่พบรายการถัง'];
+        }
+
+        $tank = $this->tanks->findActiveByQrcode($qrcode);
+        if ($tank === null) {
+            return ['ok' => false, 'msg' => 'ไม่พบถัง'];
+        }
+
+        $now = now();
+        DB::table('tb_tank_no_scan')
+            ->where('inactive', 0)
+            ->where('tn_id', $tnId)
+            ->where('qr_id', (int) $tank->id)
+            ->update(['inactive' => 1, 'updated_at' => $now]);
+
+        DB::table('tb_tank_no_scan')->insert([
+            'inactive' => 0,
+            'qr_id' => (int) $tank->id,
+            'qr' => $qrcode,
+            'tn_id' => $tnId,
+            'dt_group' => $dtGroup,
+            'group_id' => $groupId,
+            'tank_weight' => $this->tanks->tankWeightOf($tank),
+            'newscan' => '0',
+            'update_by' => $updateBy,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return [
+            'ok' => true,
+            'data' => app(MobileTransactionDtlWriteService::class)->listRows($tnId),
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function binList(int $tnId, string $dtGroup, int $groupId): array
+    {
+        $q = DB::table('tb_tank_no_scan as s')
+            ->leftJoin('tb_tank_qrcde as t', 't.id', '=', 's.qr_id')
+            ->where('s.inactive', 0)
+            ->where('s.dt_group', $dtGroup)
+            ->select([
+                's.id',
+                's.qr_id',
+                's.qr',
+                's.tank_weight',
+                's.newscan',
+                's.onsite',
+            ])
+            ->orderByDesc('s.id');
+
+        if ($tnId >= 0) {
+            $q->where('s.tn_id', $tnId);
+        }
+        if ($groupId > 0) {
+            $q->where('s.group_id', $groupId);
+        }
+
+        $rows = $q->limit(200)->get();
+        $out = [];
+        $no = count($rows);
+        foreach ($rows as $row) {
+            $out[] = [
+                'no' => (string) $no,
+                'id' => (string) $row->id,
+                'qr_id' => (string) $row->qr_id,
+                'qr' => (string) $row->qr,
+                'tank_weight' => (string) $row->tank_weight,
+                'onsite' => (string) ($row->onsite ?? ''),
+                'newscan' => (string) ($row->newscan ?? '0'),
+            ];
+            $no--;
+        }
+
+        return $out;
+    }
+}

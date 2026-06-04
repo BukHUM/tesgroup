@@ -1,0 +1,172 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class MobileTransactionDtlWriteService
+{
+    public function __construct(
+        private readonly MobileTankQrResolver $tanks,
+        private readonly MobileHospitalBuiltListCache $listCache,
+        private readonly MobileFactoryBuiltListCache $factoryListCache,
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function save(array $input, int $updateBy): array
+    {
+        $transactionId = (int) ($input['transaction_id'] ?? $input['transection_id'] ?? 0);
+        $qrcode = trim((string) ($input['qrcode'] ?? ''));
+        $gross = (float) ($input['weight'] ?? 0);
+        $wasteTypeId = (int) ($input['waste_type_id'] ?? 0);
+        $isScan = strtoupper((string) ($input['is_scan'] ?? 'Y')) === 'Y' ? 'Y' : 'N';
+
+        if ($transactionId <= 0 || $qrcode === '' || $wasteTypeId <= 0) {
+            return ['ok' => false, 'msg' => 'ข้อมูลไม่ครบ'];
+        }
+
+        $tx = DB::table('tb_transaction')->where('id', $transactionId)->where('inactive', 0)->first();
+        if (! $tx) {
+            return ['ok' => false, 'msg' => 'ไม่พบรายการขนส่ง'];
+        }
+
+        $tank = $this->tanks->findActiveByQrcode($qrcode);
+        if ($tank === null) {
+            return ['ok' => false, 'msg' => 'ไม่พบถังในระบบ'];
+        }
+
+        $emptyWeight = $this->tanks->tankWeightOf($tank);
+        $wasteWeight = max(0, round($gross - $emptyWeight, 2));
+        $tankWasteWeight = round($gross, 2);
+        $now = now();
+
+        $seq = (int) DB::table('tb_transaction_dtl')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->max('seq') + 1;
+
+        $id = DB::table('tb_transaction_dtl')->insertGetId([
+            'transaction_id' => $transactionId,
+            'inactive' => 0,
+            'seq' => $seq,
+            'waste_type_id' => $wasteTypeId,
+            'qr_id' => (int) $tank->id,
+            'tank_weight' => $emptyWeight,
+            'waste_weight' => $wasteWeight,
+            'tank_waste_weight' => $tankWasteWeight,
+            'qrcode' => $qrcode,
+            'is_scan' => $isScan,
+            'update_by' => $updateBy,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->listCache->forgetForUser($updateBy);
+        $this->factoryListCache->forget();
+
+        return [
+            'ok' => true,
+            'id' => $id,
+            'transaction_id' => $transactionId,
+            'seq' => $seq,
+            'waste_type_id' => $wasteTypeId,
+            'qr_id' => (int) $tank->id,
+            'tank_weight' => $emptyWeight,
+            'waste_weight' => $wasteWeight,
+            'tank_waste_weight' => $tankWasteWeight,
+            'qrcode' => $qrcode,
+            'id_tank_no_scan' => 0,
+            'data' => $this->listRows($transactionId),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function delete(array $input, int $updateBy): array
+    {
+        $transactionId = (int) ($input['transaction_id'] ?? $input['transection_id'] ?? 0);
+        $seq = (int) ($input['seq'] ?? 0);
+        $qrcode = trim((string) ($input['qrcode'] ?? ''));
+
+        if ($transactionId <= 0) {
+            return ['ok' => false, 'msg' => 'ไม่พบรายการ'];
+        }
+
+        $q = DB::table('tb_transaction_dtl')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0);
+
+        if ($seq > 0) {
+            $q->where('seq', $seq);
+        }
+        if ($qrcode !== '') {
+            $q->where(function ($w) use ($qrcode) {
+                $w->where('qrcode', $qrcode)->orWhereIn('qr_id', function ($sub) use ($qrcode) {
+                    $sub->select('id')->from('tb_tank_qrcde')
+                        ->where('inactive', 0)
+                        ->where(function ($t) use ($qrcode) {
+                            $t->where('qrcode', $qrcode)->orWhere('tank_code', $qrcode);
+                        });
+                });
+            });
+        }
+
+        $now = now();
+        $q->update([
+            'inactive' => 1,
+            'delete_at' => $now,
+            'update_by' => $updateBy,
+            'updated_at' => $now,
+        ]);
+
+        $this->listCache->forgetForUser($updateBy);
+        $this->factoryListCache->forget();
+
+        return ['ok' => true, 'data' => $this->listRows($transactionId)];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listRows(int $transactionId): array
+    {
+        $hasScan = Schema::hasTable('tb_tank_no_scan');
+
+        $scanSql = $hasScan
+            ? '(SELECT s.id FROM tb_tank_no_scan s WHERE s.inactive = 0 AND s.tn_id = d.transaction_id AND s.qr_id = d.qr_id ORDER BY s.id DESC LIMIT 1)'
+            : '0';
+
+        $tankcarSql = $hasScan
+            ? "CASE WHEN EXISTS (
+                SELECT 1 FROM tb_tank_no_scan s
+                WHERE s.inactive = 0 AND s.tn_id = d.transaction_id AND s.qr_id = d.qr_id AND s.dt_group = 'car'
+            ) THEN 1 ELSE 0 END"
+            : '0';
+
+        $rows = DB::select("
+            SELECT
+                d.id,
+                d.transaction_id AS transection_id,
+                d.seq,
+                d.waste_type_id,
+                d.qr_id AS tank_id,
+                d.tank_weight,
+                d.waste_weight,
+                d.tank_waste_weight,
+                COALESCE(NULLIF(d.qrcode, ''), t.qrcode, t.tank_code, '') AS qrcode,
+                {$scanSql} AS id_tank_no_scan,
+                '' AS moveto,
+                {$tankcarSql} AS tankcar
+            FROM tb_transaction_dtl d
+            LEFT JOIN tb_tank_qrcde t ON t.id = d.qr_id AND t.inactive = 0
+            WHERE d.transaction_id = ? AND d.inactive = 0
+            ORDER BY d.seq, d.id
+        ", [$transactionId]);
+
+        return array_map(fn ($r) => (array) $r, $rows);
+    }
+}

@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Api\Concerns\MobileSimpleApiResult;
+use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
+use App\Http\Controllers\Controller;
+use App\Services\Mobile\MobileAuxiliaryWriteService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class MobileAuxiliaryDataController extends Controller
+{
+    use MobileSimpleApiResult;
+    use RespondsWithMobileJson;
+
+    public function __construct(
+        private readonly MobileAuxiliaryWriteService $writes,
+    ) {}
+
+    public function getRequestChangeAllName(Request $request)
+    {
+        try {
+            $data = DB::select('
+                SELECT id, data_id, data_type, data_name, qrcode
+                FROM tb_request_change
+                WHERE inactive = 0
+            ');
+
+            return $this->mobileSimpleResult('true', $data, '');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->mobileSimpleResult('false', [], 'โหลดไม่สำเร็จ');
+        }
+    }
+
+    public function getDataRequestChangeByUser(Request $request)
+    {
+        try {
+            $userId = (int) ($request->user_id ?? $request->user()?->id ?? 0);
+            $data = DB::select('
+                SELECT id, data_id, data_type, data_name, qrcode
+                FROM tb_request_change
+                WHERE user_id = ? AND inactive = 0
+            ', [$userId]);
+
+            return $this->mobileSimpleResult('true', $data, '');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->mobileSimpleResult('false', [], 'โหลดไม่สำเร็จ');
+        }
+    }
+
+    public function saveDataRequestChangeByUser(Request $request)
+    {
+        try {
+            $userId = (int) ($request->user()?->id ?? 0);
+            $result = $this->writes->saveRequestChange($request->all(), $userId, $userId ?: 1);
+
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'true',
+                'id' => $result['id'],
+                'data' => [],
+                'message' => '',
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->mobileSimpleResult('false', [], 'บันทึกไม่สำเร็จ');
+        }
+    }
+
+    public function saveDataLocalStorage(Request $request)
+    {
+        try {
+            $userId = (int) ($request->user()?->id ?? 0);
+            if ($userId <= 0) {
+                return $this->mobileSimpleResult('false', [], 'ไม่พบผู้ใช้');
+            }
+            $this->writes->saveLocalStorage($userId, (string) $request->input('data', ''));
+
+            return $this->mobileSimpleResult('true', [], '');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->mobileSimpleResult('false', [], 'บันทึกไม่สำเร็จ');
+        }
+    }
+}

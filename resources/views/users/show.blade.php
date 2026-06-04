@@ -41,8 +41,11 @@
         <div class="space-y-6 xl:col-span-8">
             @include('users.partials.show-main', compact('user', 'canManage'))
         </div>
-        <div class="xl:col-span-4">
+        <div class="xl:col-span-4 space-y-6">
             @include('users.partials.show-sidebar', compact('user', 'canManage'))
+            @if($canManage || filled($user->qrcode))
+                @include('users.partials.show-qr-section', compact('user', 'canManage'))
+            @endif
         </div>
     </div>
 </div>
@@ -157,4 +160,26 @@
         Swal.fire({ title: 'เกิดข้อผิดพลาด!', text: @json(session('error')), icon: 'error' });
     @endif
 </script>
+@include('users.partials.user-qr-shared')
+@if(filled($user->qrcode))
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var display = document.getElementById('employeeShowQrDisplay');
+        if (!display || typeof showEmployeeQRCodeModal !== 'function') return;
+        var qrcode = @json($user->qrcode);
+        var size = Math.min(200, Math.floor(window.innerWidth * 0.4));
+        var url = 'https://api.qrserver.com/v1/create-qr-code/?size=' + size + 'x' + size + '&data=' + encodeURIComponent(qrcode);
+        var img = document.createElement('img');
+        img.src = url;
+        img.alt = 'QR Code';
+        img.width = size;
+        img.height = size;
+        img.className = 'rounded-lg';
+        img.onerror = function () {
+            img.src = 'https://chart.googleapis.com/chart?chs=' + size + 'x' + size + '&cht=qr&chl=' + encodeURIComponent(qrcode);
+        };
+        display.appendChild(img);
+    });
+</script>
+@endif
 @endpush

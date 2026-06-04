@@ -12,6 +12,12 @@ use Illuminate\Support\Facades\DB;
  */
 class MobileOpenTransactionListQuery
 {
+    /** Open rows cap (employee scope + schedule SQL reduce rows before PHP). */
+    private const HOSPITAL_OPEN_LIMIT = 350;
+
+    /** Completed-today rows cap for hub filter UI. */
+    private const HOSPITAL_COMPLETED_TODAY_LIMIT = 100;
+
     private const DTL_AGG_SUBQUERY = '
         SELECT transaction_id,
             SUM(COALESCE(tank_waste_weight, 0)) AS sum_wg,
@@ -112,19 +118,51 @@ class MobileOpenTransactionListQuery
                 )
             )
             ORDER BY (DATE(a.doc_date) = ?) DESC, a.doc_date ASC
-            LIMIT 500
+            LIMIT '.self::HOSPITAL_OPEN_LIMIT.'
         ";
 
-        $openRows = DB::select($sql, [$today, $today, $today, $today]);
-        $completedTodayRows = $this->selectHospitalCompletedTodayRows($today, $tankIdsSelect, $dayPath);
+        $bindings = [$today, $today, $today, $today];
+        if ($user !== null && ! $user->bypassesMobileEmployeeScope()) {
+            [$sql, $bindings] = $this->appendHospitalEmployeeScope($sql, $bindings, $user);
+        }
+
+        $openRows = DB::select($sql, $bindings);
+        $completedTodayRows = $this->selectHospitalCompletedTodayRows($today, $tankIdsSelect, $dayPath, $user);
 
         $byId = [];
         foreach (array_merge($openRows, $completedTodayRows) as $row) {
             $byId[(int) ($row->id ?? 0)] = $row;
         }
-        $rows = array_values($byId);
 
-        return $user !== null ? $this->filterRowsForEmployee($rows, $user) : $rows;
+        return array_values($byId);
+    }
+
+    /**
+     * @param  array<int, mixed>  $bindings
+     * @return array{0: string, 1: array<int, mixed>}
+     */
+    private function appendHospitalEmployeeScope(string $sql, array $bindings, User $user): array
+    {
+        $today = now()->format('Y-m-d');
+
+        /** @var Builder $allowed */
+        $allowed = DB::table('tb_transaction as scope_tx')
+            ->select('scope_tx.id')
+            ->where('scope_tx.inactive', 0)
+            ->where('scope_tx.hospital_id', '>', 0)
+            ->where(function (Builder $q) use ($today): void {
+                $q->whereNull('scope_tx.completed_at')
+                    ->orWhere(function (Builder $q2) use ($today): void {
+                        $q2->whereDate('scope_tx.doc_date', $today)
+                            ->whereNotNull('scope_tx.completed_at');
+                    });
+            });
+        MobileEmployeeTransactionScope::constrainForUser($allowed, $user, 'scope_tx');
+
+        return [
+            $sql.' AND a.id IN ('.$allowed->toSql().')',
+            array_merge($bindings, $allowed->getBindings()),
+        ];
     }
 
     /**
@@ -136,6 +174,7 @@ class MobileOpenTransactionListQuery
         string $today,
         string $tankIdsSelect,
         string $dayPath,
+        ?User $user = null,
     ): array {
         $sql = "
             SELECT
@@ -185,10 +224,15 @@ class MobileOpenTransactionListQuery
             AND DATE(a.doc_date) = ?
             AND a.completed_at IS NOT NULL
             ORDER BY a.completed_at DESC
-            LIMIT 200
+            LIMIT '.self::HOSPITAL_COMPLETED_TODAY_LIMIT.'
         ";
 
-        return DB::select($sql, [$today]);
+        $bindings = [$today];
+        if ($user !== null && ! $user->bypassesMobileEmployeeScope()) {
+            [$sql, $bindings] = $this->appendHospitalEmployeeScope($sql, $bindings, $user);
+        }
+
+        return DB::select($sql, $bindings);
     }
 
     /**
@@ -288,6 +332,18 @@ class MobileOpenTransactionListQuery
     public function countHospitalPendingBacklogForUser(User $user): int
     {
         return $this->countHospitalScheduledDueForUser($user);
+    }
+
+    private const FACTORY_OPEN_LIMIT = 500;
+
+    /**
+     * All open factory rows for built-list cache (no per-request pagination).
+     *
+     * @return array<int, object>
+     */
+    public function fetchAllFactoryOpenRows(): array
+    {
+        return $this->fetchFactoryRows(0, self::FACTORY_OPEN_LIMIT);
     }
 
     /**

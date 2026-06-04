@@ -98,4 +98,25 @@ class MobileHospitalCollectionListBuilderTest extends TestCase
         $this->assertCount(1, $out);
         $this->assertSame('today', $out[0]->list_group);
     }
+
+    public function test_overdue_row_without_schedule_json_still_listed_as_scheduled(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-06-03 10:00:00'));
+
+        $rows = [
+            (object) [
+                'id' => 8,
+                'doc_date' => '2026-06-01',
+                'hospital_name' => 'SQL already filtered',
+                'hospt_lat' => '13.70',
+                'host_long' => '100.50',
+                'collection_day_json' => null,
+            ],
+        ];
+
+        $out = (new MobileHospitalCollectionListBuilder)->build($rows, null, null);
+
+        $this->assertCount(1, $out);
+        $this->assertSame('scheduled', $out[0]->list_group);
+    }
 }

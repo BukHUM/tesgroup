@@ -36,13 +36,16 @@ class MobileMasterData
     /**
      * @return array<int, object>
      */
+    /**
+     * @deprecated Use {@see tankQrCodesForHospitals()} with explicit hospital IDs only.
+     */
     public static function tankQrCodes(): array
     {
-        return self::tankQrCodesForHospitals([]);
+        return [];
     }
 
     /**
-     * Tank QR rows for given hospitals (empty = all hospitals with tanks).
+     * Tank QR rows for given hospitals (empty ids = no rows — use sync/qr with hospital_ids).
      *
      * @param  array<int, int>  $hospitalIds
      * @return array<int, object>
@@ -52,11 +55,7 @@ class MobileMasterData
         try {
             $ids = array_values(array_unique(array_filter(array_map('intval', $hospitalIds))));
             if ($ids === []) {
-                return DB::select('
-                    SELECT id, hospital_id, qrcode, tank_weight
-                    FROM tb_tank_qrcde
-                    WHERE inactive = 0 AND hospital_id <> 0
-                ');
+                return [];
             }
 
             $placeholders = implode(',', array_fill(0, count($ids), '?'));

@@ -76,7 +76,6 @@ class HospitalService {
     }
 
     HospitalListCachePayload? warmedCache;
-    final locationFuture = _locationForSort();
     final sv = Services();
     sv.showLoading = false;
     sv.apiUrl = 'api/mobiletransection/hos';
@@ -86,25 +85,45 @@ class HospitalService {
     var serverToday = '';
     HubTodayStats? todayStats;
 
+    if (!loadMore && cacheKey.isNotEmpty && !forceRefresh) {
+      try {
+        warmedCache = await HospitalListCache.instance.load(
+          userKey: cacheKey,
+          expectedUserId: expectedUserId,
+        );
+      } catch (e) {
+        appDebugLog('HospitalListCache warm: $e');
+        warmedCache = null;
+      }
+    }
+
     final page = loadMore ? _currentPage + 1 : 1;
-    final apiFuture = sv.postData(<String, String>{
+    final postBody = <String, String>{
       'id': '',
       'page': page.toString(),
       'per_page': _perPage.toString(),
-    }, context, null);
-
-    Future<HospitalListCachePayload?>? cacheFuture;
-    if (!loadMore && cacheKey.isNotEmpty && !forceRefresh) {
-      cacheFuture = HospitalListCache.instance.load(
-        userKey: cacheKey,
-        expectedUserId: expectedUserId,
-      );
+    };
+    if (forceRefresh) {
+      postBody['refresh'] = '1';
+    }
+    if (loadMore) {
+      postBody['include_hoscode'] = '0';
+      postBody['include_stats'] = '0';
+    } else if (warmedCache != null) {
+      if (warmedCache.hosCode.isNotEmpty) {
+        postBody['include_hoscode'] = '0';
+      }
+      if (warmedCache.todayStats != null) {
+        postBody['include_stats'] = '0';
+      }
     }
 
-    if (cacheFuture != null) {
+    final locationFuture = _locationForSort();
+    final apiFuture = sv.postData(postBody, context, null);
+
+    if (!loadMore && warmedCache != null) {
       try {
-        warmedCache = await cacheFuture;
-        if (warmedCache != null && warmedCache.items.isNotEmpty) {
+        if (warmedCache.items.isNotEmpty) {
           final today = deviceTodayYmd();
           serverToday = warmedCache.serverToday.isNotEmpty
               ? warmedCache.serverToday
@@ -128,8 +147,7 @@ class HospitalService {
           warmedCache = null;
         }
       } catch (e) {
-        appDebugLog('HospitalListCache warm: $e');
-        warmedCache = null;
+        appDebugLog('HospitalListCache display: $e');
       }
     }
 

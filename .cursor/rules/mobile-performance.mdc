@@ -1,12 +1,13 @@
 ---
 description: แอปมือถือ WTMS ต้องเร็ว — cache-first, ไม่บังจอ, API เบา (ดู docs/MOBILE_PERFORMANCE_POLICY.md)
-globs: mobile_app/**,app/Http/Controllers/Api/**,routes/api.php
+globs: mobile_app/**,app/Http/Controllers/Api/**,routes/api.php,app/Services/Mobile/**
 alwaysApply: false
 ---
 
 # Mobile performance (WTMS)
 
-อ่านเต็ม: [`docs/MOBILE_PERFORMANCE_POLICY.md`](../../docs/MOBILE_PERFORMANCE_POLICY.md)
+อ่านเต็ม: [`docs/MOBILE_PERFORMANCE_POLICY.md`](../../docs/MOBILE_PERFORMANCE_POLICY.md)  
+แผน API ล่าสุด: [`docs/MOBILE_API_CLEANUP_AND_PERF_PLAN.md`](../../docs/MOBILE_API_CLEANUP_AND_PERF_PLAN.md)
 
 ## MUST (ห้ามหลุด)
 
@@ -16,23 +17,42 @@ alwaysApply: false
 - **ปิด loading** ด้วย `appRootNavigatorKey` / `ProgressDialog.dismissAll` เมื่อออกจากหน้า
 - **Mutation**: feedback ทันที (<100ms); API write ใช้ timeout + ข้อความ error ชัด
 
-## API / SQL (เมื่อแตะ `MobileTransactionController` ฯลฯ)
+## API / SQL (เมื่อแตะ `Mobile*Controller`, `routes/api.php`, `app/Services/Mobile`)
 
 - กรอง `doc_date` / สถานะใน **SQL** ไม่ดึง hundreds แถวมากรอง PHP
 - Response **ไม่ส่ง** JSON ใหญ่ที่ไม่ใช้บนจอ (เช่น `collection_schedule` raw)
 - ลด subquery ต่อแถว — พิจารณา aggregate / index (`docs/TRANSACTION_PERFORMANCE_GUIDE.md`)
-- Login: อย่าเพิ่ม payload `allpos`/`qr` ทั้งระบบ — แยก sync endpoint
+- Login: อย่าเพิ่ม payload `allpos`/`qr` ทั้งระบบ — แยก `GET api/mobile/sync/master-data` และ `sync/qr`
+- **ห้าม** `SELECT` ถัง (`tb_tank_qrcde`) ทั้งระบบโดยไม่กรอง — ต้องมี `hospital_id` / `fac_id` (หรือ scope จาก transaction) + `LIMIT` (ดู `MobileTankScanListService`)
+- **`transectionemp/get`**: ใช้ `MobileTransactionEmpEnvelopeCache` (TTL 60s); **bust** cache เมื่อ save/del emp หรือ signature ที่เปลี่ยน envelope
+- **Factory list** (`allfacAndCheckin`): ใช้ server cache — อย่า query ซ้ำทุก request โดยไม่จำเป็น
+- **Master sync**: cache `allpos` / `sync/qr` ตาม key ใน `MobileMasterDataController` — อย่า union 3 ตารางทุกครั้งแบบ cold
+- ใช้ trait `RespondsWithMobileJson` / `MobileAppVersionService` — อย่า query `appver` ซ้ำใน method
 
-## Cache TTL (ค่าเริ่มต้น)
+## Route / controller hygiene (ทุก PR ที่แตะ `routes/api.php`)
 
-| ข้อมูล | TTL |
-|--------|-----|
-| Home stats | 2 นาที |
-| รายการ hos/fac | 3 นาที |
-| allpos | 24 ชม. |
+1. **grep** `mobile_app/lib` ว่า path ใหม่/ที่ลบ ถูกเรียกหรือไม่:  
+   `rg "api/<segment>" mobile_app/lib`
+2. อัปเดต [`MOBILE_API_CONTRACT.md`](../../docs/MOBILE_API_CONTRACT.md) + [`MOBILE_TRANSACTION_CONTROLLER_STUBS.md`](../../docs/MOBILE_TRANSACTION_CONTROLLER_STUBS.md)
+3. อย่าเพิ่ม route ซ้ำสะกด (`mobiletransaction` vs `transectiondtl`) — ใช้ alias `foreach` ที่มีอยู่
+4. ลบ method ใน controller เมื่อลบ route (อย่าทิ้ง dead public method)
+5. Controllers แยกตามโดเมนแล้ว — **อย่า** รวมกลับเป็น god controller / facade
+
+## Cache TTL (ค่าเริ่มต้น — แอป + server)
+
+| ข้อมูล | TTL (แอป) | TTL (server) |
+|--------|-----------|--------------|
+| Home stats | 2 นาที | — |
+| รายการ hos/fac | 3 นาที | hos: built list ต่อ user; fac: `mobile_fac_built` 180s |
+| allpos (master) | 24 ชม. | 600s (`mobile_master_sync_allpos`) |
+| sync/qr | — | 300s ต่อ `hospital_ids` |
+| Tank list (change/check-in) | — | 120s ต่อ hos/fac |
+| Emp envelope | — | 60s ต่อ `transaction_id` |
+| Factory check-in list | — | 600s |
 
 ## ก่อนสรุปงาน
 
 - ทดสอบเปิดหน้ารายการสองครั้ง (ครั้งที่สองต้องเร็วกว่าหลังมี cache)
 - ทดสอบ pull-to-refresh ไม่ค้าง
-- `flutter test` ที่เกี่ยวข้อง
+- `php vendor/bin/phpunit --filter Mobile` เมื่อแตะ backend mobile
+- `flutter test` เมื่อแตะสัญญา/แอป

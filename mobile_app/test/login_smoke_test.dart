@@ -27,5 +27,8 @@ void main() {
     expect(find.textContaining('อีเมล หรือ ไอดีพนักงาน'), findsWidgets);
     expect(find.textContaining('รหัสผ่าน'), findsWidgets);
     expect(find.textContaining('เข้าสู่ระบบ'), findsWidgets);
+
+    // MobileConfigService schedules a 3s log flush timer — drain it before dispose.
+    await tester.pump(const Duration(seconds: 4));
   });
 }

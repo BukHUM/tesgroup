@@ -110,15 +110,32 @@
     <script>
     (function () {
         var master = document.getElementById('mobile-demo-master-toggle');
-        var panel = document.getElementById('mobile-demo-bypass-panel');
-        if (!master || !panel) return;
+        var bypassPanel = document.getElementById('mobile-demo-bypass-panel');
+        var bannerPanel = document.getElementById('mobile-demo-banner-panel');
+        if (!master) return;
 
         function syncDemoPanel() {
             var on = master.checked;
-            panel.classList.toggle('opacity-60', !on);
-            panel.querySelectorAll('.demo-bypass-toggle input[type="checkbox"]').forEach(function (el) {
-                el.disabled = !on;
-            });
+
+            if (bypassPanel) {
+                bypassPanel.classList.toggle('opacity-60', !on);
+                bypassPanel.querySelectorAll('.demo-bypass-toggle input[type="checkbox"]').forEach(function (el) {
+                    el.disabled = !on;
+                });
+            }
+
+            if (bannerPanel) {
+                bannerPanel.classList.toggle('opacity-60', !on);
+                bannerPanel.querySelectorAll('.demo-banner-toggle input[type="checkbox"]').forEach(function (el) {
+                    el.disabled = !on;
+                    if (!on) {
+                        el.checked = false;
+                    }
+                });
+                bannerPanel.querySelectorAll('.demo-banner-text').forEach(function (el) {
+                    el.disabled = !on;
+                });
+            }
         }
 
         master.addEventListener('change', syncDemoPanel);

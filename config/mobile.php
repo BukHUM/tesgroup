@@ -34,6 +34,7 @@ return [
         'mobile_menu_checkin_prepare_enabled' => '1',
         'mobile_menu_tank_change_enabled' => '1',
         'mobile_menu_first_weight_enabled' => '1',
+        'mobile_home_employee_profile_enabled' => '1',
     ],
 
     'limits' => [

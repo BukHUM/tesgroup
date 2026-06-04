@@ -9,6 +9,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use App\Services\UserAvatarProcessor;
+use App\Services\UserEmployeeQrService;
+use App\Services\UserQrPdfExporter;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\User;
 use App\Models\Department;
@@ -24,6 +26,11 @@ use App\Support\UserWorkRoutePolicy;
 class UserController extends Controller
 {
     use RedirectsToListIndex;
+
+    public function __construct(
+        protected UserEmployeeQrService $employeeQrService,
+        protected UserQrPdfExporter $userQrPdfExporter,
+    ) {}
 
     /**
      * Display a listing of the resource.
@@ -127,7 +134,7 @@ class UserController extends Controller
                 'max:10',
                 Rule::exists(Department::class, 'dep_id')->where(fn ($q) => $q->where('inactive', 0)),
             ],
-            'user_code' => ['nullable', 'string', 'max:20', Rule::unique('tb_user', 'user_code')],
+            'user_code' => ['required', 'string', 'max:20', Rule::unique('tb_user', 'user_code')],
             'inactive' => 'boolean',
             'mobile_training_mode' => 'boolean',
             'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
@@ -141,6 +148,7 @@ class UserController extends Controller
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
             'uname.unique' => 'ไม่สามารถใช้ชื่อผู้ใช้นี้ได้',
+            'user_code.required' => 'กรุณากรอกรหัสพนักงาน (ใช้สร้าง QR บัตร EMP-รหัสพนักงาน)',
             'user_code.unique' => 'รหัสพนักงานนี้มีในระบบแล้ว',
             'department_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
             'department_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
@@ -206,16 +214,19 @@ class UserController extends Controller
                 $user->forceFill(['user_img' => $path])->save();
             }
 
+            $qrCode = $this->employeeQrService->assignIfEmpty($user->fresh());
+
             DB::commit();
 
             $user->refresh();
             AuditLogRecorder::recordUserCreate($user);
+            AuditLogRecorder::recordWorkflow('generate_qr', 'users.store', $user, ['qrcode' => $qrCode]);
 
             return $this->redirectAfterFormSave(
                 $request,
                 ['users.index', 'users.edit', 'users.show', 'users.create'],
                 $this->relativeRoute('users.show', $user),
-                'เพิ่มผู้ใช้เรียบร้อยแล้ว'
+                'เพิ่มผู้ใช้เรียบร้อยแล้ว (QR '.$qrCode.')'
             );
         } catch (\Throwable $e) {
             DB::rollback();
@@ -1060,6 +1071,119 @@ class UserController extends Controller
         }
 
         return $params;
+    }
+
+    public function printQrPdf(Request $request)
+    {
+        $validated = $request->validate([
+            'department' => 'nullable|string|max:10|exists:tb_department,dep_id',
+            'status' => 'nullable|in:active,inactive,all',
+            'mobile_only' => 'nullable|boolean',
+        ]);
+
+        $departmentId = isset($validated['department']) && $validated['department'] !== ''
+            ? (string) $validated['department']
+            : null;
+        $status = $validated['status'] ?? 'active';
+        $mobileOnly = $request->boolean('mobile_only', true);
+
+        $users = $this->userQrPdfExporter->usersForPrint($departmentId, $mobileOnly, $status);
+
+        if ($users->isEmpty()) {
+            return redirect()
+                ->to($this->relativeRoute('users.index'))
+                ->with('error', 'ไม่พบพนักงานที่มี QR Code ตามเงื่อนไขที่เลือก');
+        }
+
+        $departmentLabel = $this->userQrPdfExporter->departmentLabel($departmentId);
+        $filterParts = [];
+        if ($mobileOnly) {
+            $filterParts[] = 'เฉพาะบทบาทที่ login มือถือได้';
+        }
+        if ($status !== 'active') {
+            $filterParts[] = 'สถานะ: '.$status;
+        }
+
+        $meta = [
+            'department_label' => $departmentLabel,
+            'filter_label' => $filterParts !== [] ? implode(' · ', $filterParts) : null,
+            'printed_at' => now()->timezone('Asia/Bangkok')->format('d/m/Y H:i'),
+        ];
+
+        try {
+            return $this->userQrPdfExporter->downloadPdf($users, $meta);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()
+                ->to($this->relativeRoute('users.index'))
+                ->with('error', 'สร้างไฟล์ PDF ไม่สำเร็จ: '.$e->getMessage());
+        }
+    }
+
+    public function generateQR(User $user): JsonResponse
+    {
+        $this->authorizeUserQrMutation($user);
+
+        $before = (string) ($user->qrcode ?? '');
+        $code = $this->employeeQrService->assignIfEmpty($user->fresh());
+        $user->refresh();
+
+        AuditLogRecorder::recordWorkflow('generate_qr', 'users.generate-qr', $user, [
+            'qrcode' => $code,
+            'previous_qrcode' => $before !== '' ? $before : null,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'qrcode' => $user->qrcode,
+            'message' => $before === '' ? 'สร้าง QR Code เรียบร้อยแล้ว' : 'มี QR Code อยู่แล้ว',
+        ]);
+    }
+
+    public function rotateQR(User $user): JsonResponse
+    {
+        $this->authorizeUserQrMutation($user);
+
+        $previous = (string) ($user->qrcode ?? '');
+        $code = $this->employeeQrService->rotate($user->fresh());
+        $user->refresh();
+
+        AuditLogRecorder::recordWorkflow('rotate_qr', 'users.rotate-qr', $user, [
+            'qrcode' => $code,
+            'previous_qrcode' => $previous !== '' ? $previous : null,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'qrcode' => $user->qrcode,
+            'message' => 'ออกบัตร QR ใหม่เรียบร้อยแล้ว',
+        ]);
+    }
+
+    public function printQR(User $user): JsonResponse
+    {
+        $this->authorizeUserQrMutation($user);
+
+        $code = $this->employeeQrService->assignIfEmpty($user->fresh());
+        $user->refresh();
+
+        AuditLogRecorder::recordWorkflow('print_qr', 'users.print-qr', $user, ['qrcode' => $code]);
+
+        return response()->json([
+            'success' => true,
+            'qrcode' => $user->qrcode,
+            'full_name' => $user->full_name,
+            'user_code' => $user->user_code,
+            'message' => 'พร้อมพิมพ์ QR Code',
+        ]);
+    }
+
+    private function authorizeUserQrMutation(User $user): void
+    {
+        if (! auth()->user()->canWebManageWebUser($user)) {
+            abort(403, 'คุณไม่มีสิทธิ์จัดการ QR ของบัญชีนี้');
+        }
     }
 
 }
