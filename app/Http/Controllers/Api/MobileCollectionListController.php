@@ -12,6 +12,7 @@ use App\Services\Mobile\MobileHospitalCollectionListBuilder;
 use App\Services\Mobile\MobileListIncludeFlags;
 use App\Services\Mobile\MobileListPagination;
 use App\Services\Mobile\MobileOpenTransactionListQuery;
+use App\Services\Mobile\MobileRemoteConfigService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -83,6 +84,9 @@ class MobileCollectionListController extends Controller
 
             $hoscode = $include->includeHoscode ? $listQuery->fetchHospitalCodes() : [];
             $superUser = $user->bypassesMobileEmployeeScope();
+            $bypassWorkRouteScope = app(MobileRemoteConfigService::class)
+                ->shouldBypassWorkRouteScopeForUser($user);
+            $personnelScoped = MobileOpenTransactionListQuery::appliesEmployeePersonnelScope($user);
             $todayStats = null;
             if ($include->includeStats) {
                 try {
@@ -127,7 +131,8 @@ class MobileCollectionListController extends Controller
                 'message' => $msg,
                 'server_today' => now()->format('Y-m-d'),
                 'user_id' => (int) $user->id,
-                'employee_scoped' => ! $superUser,
+                'employee_scoped' => $personnelScoped,
+                'bypass_work_route_scope' => $bypassWorkRouteScope,
                 'mobile_super_user' => $superUser,
                 'today_stats' => $todayStats ?? (object) [],
                 'pagination' => $pagination->meta($total),

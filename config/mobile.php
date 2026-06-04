@@ -17,7 +17,7 @@ return [
         'mobile_demo_bypass_checkin_gate' => '1',
         'mobile_demo_bypass_backlog_gate' => '0',
         'mobile_demo_bypass_scheduled_due_gate' => '0',
-        'mobile_demo_bypass_work_route_scope' => '1',
+        'mobile_demo_bypass_work_route_scope' => '0',
         'mobile_show_environment_banner' => '0',
         'mobile_environment_banner_text' => 'โหมดทดสอบ',
 

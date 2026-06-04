@@ -361,7 +361,6 @@ class _HospitalsState extends State<Hospitals> {
       isScheduledDueScreen: _isScheduledDueScreen,
       loadingMore: _loadingMore,
       bypassProximity: MobileAppPolicy.bypassProximity(widget.userinfo),
-      onOpenFilteredList: _openFilteredList,
       onStartDeparture: (d) => _actions.startDeparture(d),
       onCheckIn: (d) => _actions.checkIn(d),
       onCheckOut: (d) => _actions.checkOut(d),
@@ -379,19 +378,6 @@ class _HospitalsState extends State<Hospitals> {
       hubTodayStatsPresent: _hubTodayStats != null,
       networkFailed: _networkFailed,
       listUpdatedAt: _listUpdatedAt,
-    );
-  }
-
-  void _openFilteredList(HospitalStatsFilter filter) {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (ctx) => Hospitals(
-          userinfo: widget.userinfo,
-          statsFilter: filter,
-          homeScheduledDueCount: widget.homeScheduledDueCount,
-          homePendingBacklogCount: widget.homePendingBacklogCount,
-        ),
-      ),
     );
   }
 

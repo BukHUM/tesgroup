@@ -33,7 +33,6 @@ class HospitalsPageListBody extends StatelessWidget {
     required this.isScheduledDueScreen,
     required this.loadingMore,
     required this.bypassProximity,
-    required this.onOpenFilteredList,
     required this.onStartDeparture,
     required this.onCheckIn,
     required this.onCheckOut,
@@ -66,7 +65,6 @@ class HospitalsPageListBody extends StatelessWidget {
   final bool isScheduledDueScreen;
   final bool loadingMore;
   final bool bypassProximity;
-  final void Function(HospitalStatsFilter filter) onOpenFilteredList;
   final HospitalCardAction onStartDeparture;
   final HospitalCardAction onCheckIn;
   final HospitalCardAction onCheckOut;
@@ -107,16 +105,6 @@ class HospitalsPageListBody extends StatelessWidget {
       today: _todayItems,
       showTodaySection: !isPendingBacklogScreen && !isScheduledDueScreen,
       cardBuilder: _card,
-    );
-  }
-
-  Widget _collectionGatePanel() {
-    return HospitalsHubListUi.collectionGatePanel(
-      scheduledDueCount: gateScheduledDueCount,
-      pendingBacklogCount: gatePendingBacklogCount,
-      scheduledDueGateActive: scheduledDueGateActive,
-      backlogGateActive: backlogGateActive,
-      onOpenFilter: onOpenFilteredList,
     );
   }
 
@@ -173,9 +161,7 @@ class HospitalsPageListBody extends StatelessWidget {
         ),
       ]);
     } else if (visibleData.isEmpty) {
-      if (todayListBlocked) {
-        _appendBlock(children, _collectionGatePanel());
-      } else if (isCollectionHub) {
+      if (isCollectionHub) {
         _appendBlocks(children, _hubFilteredListChildren());
       } else {
         final filteredEmpty = data.isNotEmpty && statsFilter != null;
@@ -198,9 +184,7 @@ class HospitalsPageListBody extends StatelessWidget {
         ]);
       }
     } else {
-      if (todayListBlocked) {
-        _appendBlock(children, _collectionGatePanel());
-      } else if (isCollectionHub) {
+      if (isCollectionHub) {
         if (hubShowsBacklogGateHint) {
           _appendBlock(
             children,

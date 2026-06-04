@@ -11,6 +11,7 @@ import 'package:flutterapp/utils/map_launch_util.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/hospitals/hospital_employee_list_filter.dart';
 import 'package:flutterapp/hospitals/hospital_list_filter.dart';
 import 'package:flutterapp/hospitals/hospitals_list_snapshot.dart';
@@ -204,10 +205,12 @@ class HospitalService {
                 ' backlog_live=${diag['backlog_live']} fetch_live=${diag['fetch_live']}'
                 ' rev=${diag['query_rev']}';
           }
+          final bypassRoute = MobileAppPolicy.bypassWorkRouteScope(userinfo);
           appDebugLog(
             'HospitalService hos: ok raw=$rawCount after_date=$afterDateFilter '
             'list=${pageItems.length} server_today=$serverToday '
-            'scoped=$trustServerScope stats_backlog=${todayStats?.pendingBacklog}'
+            'scoped=$trustServerScope bypass_route=$bypassRoute '
+            'stats_backlog=${todayStats?.pendingBacklog}'
             '$diagText',
             level: 'I',
           );

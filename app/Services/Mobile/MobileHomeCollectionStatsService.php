@@ -25,13 +25,16 @@ class MobileHomeCollectionStatsService
         $superUser = $user->bypassesMobileEmployeeScope();
         $bypassWorkRouteScope = app(MobileRemoteConfigService::class)
             ->shouldBypassWorkRouteScopeForUser($user);
+        $personnelScoped = MobileOpenTransactionListQuery::appliesEmployeePersonnelScope($user);
 
         $todayBase = DB::table('tb_transaction')
             ->where('inactive', 0)
             ->where('hospital_id', '>', 0)
             ->whereDate('doc_date', $today);
         self::constrainActiveHospital($todayBase);
-        MobileEmployeeTransactionScope::constrainForUser($todayBase, $user);
+        if ($personnelScoped) {
+            MobileEmployeeTransactionScope::constrainForUser($todayBase, $user);
+        }
 
         $row = (clone $todayBase)->selectRaw("
                 COALESCE(SUM(CASE WHEN completed_at IS NOT NULL THEN 1 ELSE 0 END), 0) as completed,
@@ -57,7 +60,9 @@ class MobileHomeCollectionStatsService
             ->whereNull('checked_in_at')
             ->whereNull('time_out');
         self::constrainActiveHospital($overdueBase);
-        MobileEmployeeTransactionScope::constrainForUser($overdueBase, $user);
+        if ($personnelScoped) {
+            MobileEmployeeTransactionScope::constrainForUser($overdueBase, $user);
+        }
 
         $overdue = (int) ((clone $overdueBase)->count());
 
@@ -68,7 +73,9 @@ class MobileHomeCollectionStatsService
             ->whereNull('time_out')
             ->whereNull('completed_at');
         self::constrainActiveHospital($hospitalsBase);
-        MobileEmployeeTransactionScope::constrainForUser($hospitalsBase, $user);
+        if ($personnelScoped) {
+            MobileEmployeeTransactionScope::constrainForUser($hospitalsBase, $user);
+        }
 
         $hospitalsDue = (int) ((clone $hospitalsBase)
             ->distinct()
@@ -86,8 +93,9 @@ class MobileHomeCollectionStatsService
         return [
             'stat_date' => $today,
             'user_id' => $userId,
-            'scoped' => ! $superUser,
+            'scoped' => $personnelScoped,
             'mobile_super_user' => $superUser,
+            'bypass_work_route_scope' => $bypassWorkRouteScope,
             'work_route_ids' => $bypassWorkRouteScope ? [] : $user->workRouteIds(),
             'total' => $total,
             'completed' => $completed,

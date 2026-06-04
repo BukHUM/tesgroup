@@ -12,6 +12,18 @@ use Illuminate\Support\Facades\DB;
  */
 class MobileOpenTransactionListQuery
 {
+    /**
+     * พนักงานทั่วไป: กรองตามคนขับ/ลูกทีม — ยกเว้น Admin และโหมดทดสอบ「เห็น รพ. ทุกสายงาน」
+     */
+    public static function appliesEmployeePersonnelScope(User $user): bool
+    {
+        if ($user->bypassesMobileEmployeeScope()) {
+            return false;
+        }
+
+        return ! app(MobileRemoteConfigService::class)->shouldBypassWorkRouteScopeForUser($user);
+    }
+
     /** ให้สถิติกับ list ใช้ รพ. active เหมือนกัน (list JOIN tb_hospital.inactive=0) */
     public static function constrainActiveHospital(Builder $query, string $txAlias = 'a'): Builder
     {
@@ -119,7 +131,7 @@ class MobileOpenTransactionListQuery
             LIMIT ".self::HOSPITAL_OPEN_LIMIT."
         ";
 
-        if ($user !== null && ! $user->bypassesMobileEmployeeScope()) {
+        if ($user !== null && self::appliesEmployeePersonnelScope($user)) {
             [$sql, $bindings] = $this->appendHospitalEmployeeScope(
                 $sql,
                 [$today],
@@ -253,7 +265,7 @@ class MobileOpenTransactionListQuery
             LIMIT ".self::HOSPITAL_COMPLETED_TODAY_LIMIT."
         ";
 
-        if ($user !== null && ! $user->bypassesMobileEmployeeScope()) {
+        if ($user !== null && self::appliesEmployeePersonnelScope($user)) {
             [$sql, $bindings] = $this->appendHospitalEmployeeScope(
                 $sql,
                 [$today],
@@ -279,7 +291,7 @@ class MobileOpenTransactionListQuery
         if ($user === null) {
             return [];
         }
-        if ($user->bypassesMobileEmployeeScope()) {
+        if (! self::appliesEmployeePersonnelScope($user)) {
             return $rows;
         }
 
@@ -336,7 +348,9 @@ class MobileOpenTransactionListQuery
             ->whereRaw("{$scheduleEnabledSql} IN ('true', '1')")
             ->whereRaw("{$scheduleSlotsSql} > 0");
 
-        MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
+        if (self::appliesEmployeePersonnelScope($user)) {
+            MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
+        }
 
         return (int) $query->count();
     }
@@ -357,7 +371,9 @@ class MobileOpenTransactionListQuery
             ->whereDate('a.doc_date', '<', $today);
 
         self::constrainActiveHospital($query, 'a');
-        MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
+        if (self::appliesEmployeePersonnelScope($user)) {
+            MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
+        }
 
         return (int) $query->count();
     }
