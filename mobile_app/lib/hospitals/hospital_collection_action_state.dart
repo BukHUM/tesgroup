@@ -1,0 +1,222 @@
+import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/services/driver_location_track_service.dart';
+
+/// ระยะปุ่มในการ์ด — สอดคล้อง [docs/MOBILE_HOSPITAL_CARD_ACTIONS.md]
+enum HospitalCardActionPhase {
+  notStarted,
+  enRoute,
+  atHospital,
+  legFinished,
+}
+
+/// สถานะปุ่มต่อการ์ด (แสดง / กดได้)
+class HospitalCollectionActionUi {
+  const HospitalCollectionActionUi({
+    required this.phase,
+    required this.showDepart,
+    required this.enableDepart,
+    required this.showMap,
+    required this.enableMap,
+    required this.showCheckIn,
+    required this.enableCheckIn,
+    required this.showUnload,
+    required this.enableUnload,
+    required this.showCollect,
+    required this.enableCollect,
+    required this.showCheckOut,
+    required this.enableCheckOut,
+    this.checkOutSubtitle,
+    this.departLabel,
+  });
+
+  final HospitalCardActionPhase phase;
+  final bool showDepart;
+  final bool enableDepart;
+  final bool showMap;
+  final bool enableMap;
+  final bool showCheckIn;
+  final bool enableCheckIn;
+  final bool showUnload;
+  final bool enableUnload;
+  final bool showCollect;
+  final bool enableCollect;
+  final bool showCheckOut;
+  final bool enableCheckOut;
+  final String? checkOutSubtitle;
+  final String? departLabel;
+
+  bool get hasAnyAction =>
+      showDepart ||
+      showMap ||
+      showCheckIn ||
+      showUnload ||
+      showCollect ||
+      showCheckOut;
+}
+
+/// รายการที่ยังเปิดขาเดินทาง (ยังไม่เช็คเอาท์จาก รพ.)
+bool isOpenHospitalDepartureLeg(HospitalsModel e) {
+  if (e.isCompleted) {
+    return false;
+  }
+  final s = e.status.trim().toLowerCase();
+  if (s == 'en_route_factory' || s == 'completed') {
+    return false;
+  }
+  if (s == 'departing' || s == 'in_progress') {
+    return true;
+  }
+  if (DriverLocationTrackService.instance.isTrackingTransaction(e.id)) {
+    return true;
+  }
+  return e.hasDeparted && !e.hasCheckedIn;
+}
+
+/// รายการที่เช็คอินแล้วแต่ยังไม่เช็คเอาท์ (ล็อกการ์ดอื่น)
+bool isOpenHospitalAtSiteLeg(HospitalsModel e) {
+  if (e.isCompleted) {
+    return false;
+  }
+  final s = e.status.trim().toLowerCase();
+  if (s == 'en_route_factory' || s == 'completed') {
+    return false;
+  }
+  return e.hasCheckedIn && s == 'in_progress';
+}
+
+/// id รายการที่กำลังดำเนินขาเดินทาง/อยู่ที่ รพ. (ยังไม่เช็คเอาท์)
+String? resolveActiveDepartureTransactionId(List<HospitalsModel> items) {
+  final trackingId =
+      DriverLocationTrackService.instance.activeTransactionId?.trim();
+  if (trackingId != null && trackingId.isNotEmpty) {
+    for (final e in items) {
+      if (e.id == trackingId && (isOpenHospitalDepartureLeg(e) || isOpenHospitalAtSiteLeg(e))) {
+        return e.id;
+      }
+    }
+  }
+
+  for (final e in items) {
+    if (isOpenHospitalAtSiteLeg(e) || isOpenHospitalDepartureLeg(e)) {
+      return e.id;
+    }
+  }
+  return null;
+}
+
+HospitalCardActionPhase phaseFor(HospitalsModel d) {
+  final s = d.status.trim().toLowerCase();
+  if (d.isCompleted || s == 'completed' || s == 'en_route_factory') {
+    return HospitalCardActionPhase.legFinished;
+  }
+  if (d.hasCheckedIn || s == 'in_progress') {
+    return HospitalCardActionPhase.atHospital;
+  }
+  if (d.hasDeparted ||
+      s == 'departing' ||
+      DriverLocationTrackService.instance.isTrackingTransaction(d.id)) {
+    return HospitalCardActionPhase.enRoute;
+  }
+  return HospitalCardActionPhase.notStarted;
+}
+
+/// พร้อมเช็คเอาท์ — เช็คอินแล้วและมีข้อมูลเก็บขน/ถัง
+bool isHospitalWorkReadyForCheckout(HospitalsModel d) {
+  if (!d.hasCheckedIn) {
+    return false;
+  }
+  final sumKg = double.tryParse(d.sumwg.trim()) ?? 0;
+  if (sumKg > 0) {
+    return true;
+  }
+  final tanks = int.tryParse(d.tankhos.trim()) ?? 0;
+  final qty = int.tryParse(d.qty.trim()) ?? 0;
+  return qty > 0 && tanks > 0;
+}
+
+HospitalCollectionActionUi buildHospitalCollectionActionUi({
+  required HospitalsModel d,
+  required String? activeDepartureTransactionId,
+  required bool withinCheckInRadius,
+  required bool checkingProximity,
+  bool bypassProximity = false,
+}) {
+  final phase = phaseFor(d);
+  final tracking =
+      DriverLocationTrackService.instance.isTrackingTransaction(d.id);
+  final departDone = d.hasDeparted || tracking;
+  final otherActive = activeDepartureTransactionId != null &&
+      activeDepartureTransactionId != d.id;
+
+  switch (phase) {
+    case HospitalCardActionPhase.legFinished:
+      return HospitalCollectionActionUi(
+        phase: phase,
+        showDepart: false,
+        enableDepart: false,
+        showMap: false,
+        enableMap: false,
+        showCheckIn: false,
+        enableCheckIn: false,
+        showUnload: false,
+        enableUnload: false,
+        showCollect: false,
+        enableCollect: false,
+        showCheckOut: false,
+        enableCheckOut: false,
+      );
+    case HospitalCardActionPhase.atHospital:
+      final readyCheckout = isHospitalWorkReadyForCheckout(d);
+      return HospitalCollectionActionUi(
+        phase: phase,
+        showDepart: false,
+        enableDepart: false,
+        showMap: false,
+        enableMap: false,
+        showCheckIn: false,
+        enableCheckIn: false,
+        showUnload: true,
+        enableUnload: true,
+        showCollect: true,
+        enableCollect: true,
+        showCheckOut: true,
+        enableCheckOut: readyCheckout,
+        checkOutSubtitle: readyCheckout ? 'แจ้ง LINE ประเมิน' : 'ทำเก็บขนให้ครบก่อน',
+      );
+    case HospitalCardActionPhase.enRoute:
+      return HospitalCollectionActionUi(
+        phase: phase,
+        showDepart: true,
+        enableDepart: false,
+        departLabel: tracking ? 'ส่งตำแหน่ง…' : 'กำลังเดินทาง',
+        showMap: true,
+        enableMap: true,
+        showCheckIn: true,
+        enableCheckIn: !checkingProximity &&
+            (bypassProximity || withinCheckInRadius),
+        showUnload: true,
+        enableUnload: false,
+        showCollect: true,
+        enableCollect: false,
+        showCheckOut: false,
+        enableCheckOut: false,
+      );
+    case HospitalCardActionPhase.notStarted:
+      return HospitalCollectionActionUi(
+        phase: phase,
+        showDepart: true,
+        enableDepart: !otherActive && !departDone,
+        departLabel: 'กำลังเดินทาง',
+        showMap: false,
+        enableMap: false,
+        showCheckIn: false,
+        enableCheckIn: false,
+        showUnload: true,
+        enableUnload: false,
+        showCollect: true,
+        enableCollect: false,
+        showCheckOut: false,
+        enableCheckOut: false,
+      );
+  }
+}

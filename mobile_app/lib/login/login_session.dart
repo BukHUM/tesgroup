@@ -40,6 +40,14 @@ Map<String, dynamic>? loginUserinfoFromAuthBody(Map<String, dynamic> body) {
   return null;
 }
 
+/// โปรไฟล์ล่าสุดจาก cache หลัง [loginRefreshSessionInBackground].
+Future<Map<String, dynamic>?> loginLoadCachedUserinfo() async {
+  final cached = await Services().getGlobalVariable(Services().keyUserProfile);
+  final body = loginParseCachedAuthBody(cached);
+  if (body == null) return null;
+  return loginUserinfoFromAuthBody(body);
+}
+
 Future<void> loginPersistAuthBody(Map<String, dynamic> body) async {
   await MobileMasterSyncService.instance.applyAuthPayload(body);
   final userinfo = loginUserinfoFromAuthBody(body);

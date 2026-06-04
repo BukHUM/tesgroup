@@ -50,7 +50,16 @@ class TesScreenScaffold extends StatelessWidget {
         actions: actions,
         bottom: bottom,
       ),
-      body: body,
+      // กันปุ่มนำทาง Android (3 ปุ่ม / gesture) ทับเนื้อหา — ลูกที่มี SafeArea ล่างเองไม่ซ้ำ (removeBottom)
+      body: SafeArea(
+        top: false,
+        minimum: EdgeInsets.zero,
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: body,
+        ),
+      ),
       floatingActionButton: floatingActionButton,
       bottomNavigationBar: bottomNavigationBar,
     );

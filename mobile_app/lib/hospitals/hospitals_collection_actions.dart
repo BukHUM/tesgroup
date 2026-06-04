@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.page.dart';
 import 'package:flutterapp/empscan/empscan.page.dart';
+import 'package:flutterapp/hospitals/hospital_collection_action_state.dart';
 import 'package:flutterapp/hospitals/hospitals.controller.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/services/collection_status_service.dart';
@@ -24,7 +25,21 @@ class HospitalsCollectionActions {
   final void Function(String transactionId, String status) onStatusChanged;
   final void Function(String transactionId, String sumWg) onSumWgChanged;
 
-  Future<void> startDeparture(HospitalsModel d) async {
+  Future<void> startDeparture(
+    HospitalsModel d, {
+    List<HospitalsModel>? allItems,
+    String? activeDepartureTransactionId,
+  }) async {
+    final active = activeDepartureTransactionId ??
+        resolveActiveDepartureTransactionId(allItems ?? [d]);
+    if (active != null && active != d.id) {
+      await Services().alertOK(
+        context,
+        'ไม่สามารถเริ่มเดินทาง',
+        'มีรายการอื่นกำลังดำเนินการอยู่ — เช็คเอาท์ที่โรงพยาบาลนั้นก่อน',
+      );
+      return;
+    }
     if (d.hasDeparted ||
         DriverLocationTrackService.instance.isTrackingTransaction(d.id)) {
       await Services().alertOK(
@@ -143,6 +158,9 @@ class HospitalsCollectionActions {
       result.title ?? 'สำเร็จ',
       result.message ?? '',
     );
+    if (DriverLocationTrackService.instance.isTrackingTransaction(d.id)) {
+      DriverLocationTrackService.instance.stop();
+    }
     onStatusChanged(d.id, 'en_route_factory');
     await refreshList();
   }

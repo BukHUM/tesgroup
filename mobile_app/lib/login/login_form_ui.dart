@@ -87,6 +87,7 @@ class LoginScreenBody extends StatelessWidget {
     required this.obscurePassword,
     required this.loginAlert,
     this.isRestoringSession = false,
+    this.loginInProgress = false,
     this.maintenanceMode = false,
     required this.onToggleObscure,
     required this.onSubmit,
@@ -99,9 +100,12 @@ class LoginScreenBody extends StatelessWidget {
   final bool obscurePassword;
   final String loginAlert;
   final bool isRestoringSession;
+  final bool loginInProgress;
   final bool maintenanceMode;
   final VoidCallback onToggleObscure;
   final VoidCallback onSubmit;
+
+  bool get _formLocked => isRestoringSession || loginInProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -183,9 +187,9 @@ class LoginScreenBody extends StatelessWidget {
                             ],
                             const SizedBox(height: 28),
                             IgnorePointer(
-                              ignoring: isRestoringSession,
+                              ignoring: _formLocked,
                               child: Opacity(
-                                opacity: isRestoringSession ? 0.55 : 1,
+                                opacity: _formLocked ? 0.55 : 1,
                                 child: Form(
                               key: formKey,
                               child: Column(
@@ -244,7 +248,12 @@ class LoginScreenBody extends StatelessWidget {
                                       }
                                       return null;
                                     },
-                                    onFieldSubmitted: (_) => onSubmit(),
+                                    onFieldSubmitted: (_) {
+                                      if (_formLocked) return;
+                                      FocusManager.instance.primaryFocus
+                                          ?.unfocus();
+                                      onSubmit();
+                                    },
                                   ),
                                   if (loginAlert.isNotEmpty) ...[
                                     const SizedBox(height: 16),
@@ -285,8 +294,13 @@ class LoginScreenBody extends StatelessWidget {
                                   ],
                                   const SizedBox(height: 32),
                                   loginGradientButton(
-                                    onPressed:
-                                        maintenanceMode ? null : onSubmit,
+                                    onPressed: maintenanceMode || _formLocked
+                                        ? null
+                                        : () {
+                                            FocusManager.instance.primaryFocus
+                                                ?.unfocus();
+                                            onSubmit();
+                                          },
                                   ),
                                 ],
                               ),

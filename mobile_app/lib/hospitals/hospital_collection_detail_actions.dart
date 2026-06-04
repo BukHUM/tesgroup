@@ -1,19 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutterapp/hospitals/hospital_collection_action_state.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/hospital_proximity.dart';
 import 'package:flutterapp/utils/services.dart';
-import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:flutterapp/hospitals/hospital_collection_action_button.dart';
 
-/// ปุ่มในการ์ดรายการเก็บขน (เดินทาง / เช็คอิน / แผนที่ / ถัง / เก็บขน)
+/// ปุ่มในการ์ดรายการเก็บขน — สเปก [docs/MOBILE_HOSPITAL_CARD_ACTIONS.md]
 class HospitalCollectionDetailActions extends StatefulWidget {
   const HospitalCollectionDetailActions({
     super.key,
     required this.d,
     this.bypassProximity = false,
+    this.activeDepartureTransactionId,
     required this.onStartDeparture,
     required this.onCheckIn,
     required this.onCheckOut,
@@ -24,6 +26,7 @@ class HospitalCollectionDetailActions extends StatefulWidget {
 
   final HospitalsModel d;
   final bool bypassProximity;
+  final String? activeDepartureTransactionId;
   final Future<void> Function() onStartDeparture;
   final Future<void> Function() onCheckIn;
   final Future<void> Function() onCheckOut;
@@ -59,7 +62,28 @@ class _HospitalCollectionDetailActionsState
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(HospitalCollectionDetailActions oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.d.id != widget.d.id ||
+        oldWidget.d.status != widget.d.status ||
+        oldWidget.d.checkedInAt != widget.d.checkedInAt) {
+      _refreshProximity();
+    }
+  }
+
   Future<void> _refreshProximity() async {
+    final phase = phaseFor(widget.d);
+    if (phase != HospitalCardActionPhase.enRoute) {
+      if (mounted) {
+        setState(() {
+          _checkingProximity = false;
+          _withinCheckInRadius = false;
+        });
+      }
+      return;
+    }
+
     if (widget.bypassProximity) {
       if (mounted) {
         setState(() {
@@ -69,15 +93,7 @@ class _HospitalCollectionDetailActionsState
       }
       return;
     }
-    if (widget.d.hasCheckedIn) {
-      if (mounted) {
-        setState(() {
-          _checkingProximity = false;
-          _withinCheckInRadius = false;
-        });
-      }
-      return;
-    }
+
     final result = await HospitalProximity.checkWithinKm(
       hosLat: widget.d.hosptlat,
       hosLng: widget.d.hostlong,
@@ -90,142 +106,173 @@ class _HospitalCollectionDetailActionsState
     });
   }
 
-  void _onDepartPressed() {
-    final tracking =
-        DriverLocationTrackService.instance.isTrackingTransaction(widget.d.id);
-    if (tracking || widget.d.hasDeparted) {
-      unawaited(
-        Services().alertOK(
-          context,
-          tracking
-              ? 'ติดตามอยู่'
-              : 'แจ้งการเดินไปยัง ${widget.d.hospitalname}',
-          tracking
-              ? 'กำลังส่งตำแหน่งสำหรับรายการนี้อยู่แล้ว'
-              : 'แจ้งการเดินทางไปยังสถานที่นี้แล้ว',
-        ),
+  HospitalCollectionActionUi get _ui => buildHospitalCollectionActionUi(
+        d: widget.d,
+        activeDepartureTransactionId: widget.activeDepartureTransactionId,
+        withinCheckInRadius: _withinCheckInRadius,
+        checkingProximity: _checkingProximity,
+        bypassProximity: widget.bypassProximity,
       );
+
+  void _onDepartPressed() {
+    final ui = _ui;
+    if (!ui.enableDepart) {
+      if (widget.activeDepartureTransactionId != null &&
+          widget.activeDepartureTransactionId != widget.d.id) {
+        unawaited(
+          Services().alertOK(
+            context,
+            'ไม่สามารถเริ่มเดินทาง',
+            'มีรายการอื่นกำลังดำเนินการอยู่ — เช็คเอาท์ที่โรงพยาบาลนั้นก่อน',
+          ),
+        );
+        return;
+      }
+      if (widget.d.hasDeparted ||
+          DriverLocationTrackService.instance
+              .isTrackingTransaction(widget.d.id)) {
+        unawaited(
+          Services().alertOK(
+            context,
+            'ติดตามอยู่',
+            'กำลังส่งตำแหน่งสำหรับรายการนี้อยู่แล้ว',
+          ),
+        );
+      }
       return;
     }
     unawaited(widget.onStartDeparture());
   }
 
   void _onCheckInPressed() {
-    if (!widget.bypassProximity && !_withinCheckInRadius) {
-      final msg = HospitalProximityResult(
-        within: false,
-        distanceKm: _distanceKm,
-        errorMessage: _checkingProximity
-            ? 'กำลังตรวจสอบตำแหน่ง…'
-            : null,
-      ).userMessage;
-      unawaited(Services().alertOK(context, 'ไม่สามารถเช็คอินได้', msg));
-      if (!_checkingProximity) {
-        unawaited(_refreshProximity());
+    if (!_ui.enableCheckIn) {
+      if (!widget.bypassProximity && !_withinCheckInRadius) {
+        final msg = HospitalProximityResult(
+          within: false,
+          distanceKm: _distanceKm,
+          errorMessage: _checkingProximity
+              ? 'กำลังตรวจสอบตำแหน่ง…'
+              : null,
+        ).userMessage;
+        unawaited(Services().alertOK(context, 'ไม่สามารถเช็คอินได้', msg));
+        if (!_checkingProximity) {
+          unawaited(_refreshProximity());
+        }
       }
       return;
     }
     unawaited(widget.onCheckIn());
   }
 
+  void _onCheckOutPressed() {
+    if (!_ui.enableCheckOut) {
+      unawaited(
+        Services().alertOK(
+          context,
+          'ยังเช็คเอาท์ไม่ได้',
+          _ui.checkOutSubtitle ?? 'ทำเก็บขนให้ครบก่อน',
+        ),
+      );
+      return;
+    }
+    unawaited(widget.onCheckOut());
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ui = _ui;
+    if (!ui.hasAnyAction) {
+      return const SizedBox.shrink();
+    }
+
     final d = widget.d;
-    final tracking =
-        DriverLocationTrackService.instance.isTrackingTransaction(d.id);
-    final canDepart = !d.hasCheckedIn;
-    final canCheckIn = !d.hasCheckedIn;
-    final canCheckOut = d.hasCheckedIn && !d.isCompleted;
-    final departDone = d.hasDeparted || tracking;
-    const rowHeight = 52.0;
-    const rowFont = 12.0;
+
+    final topRow = <Widget>[];
+    if (ui.showDepart) {
+      topRow.add(
+        Expanded(
+          child: HospitalCollectionActionButton(
+            label: ui.departLabel ?? 'กำลังเดินทาง',
+            icon: HospitalCollectionActionIcons.depart,
+            gradientColors: AppGradients.departure,
+            enabled: ui.enableDepart,
+            onPressed: _onDepartPressed,
+          ),
+        ),
+      );
+    }
+    if (ui.showCheckIn) {
+      if (topRow.isNotEmpty) {
+        topRow.add(const SizedBox(width: AppTheme.gapSm));
+      }
+      topRow.add(
+        Expanded(
+          child: HospitalCollectionActionButton(
+            label: 'เช็คอิน',
+            icon: HospitalCollectionActionIcons.checkIn,
+            gradientColors: AppGradients.arrived,
+            enabled: ui.enableCheckIn,
+            onPressed: _onCheckInPressed,
+          ),
+        ),
+      );
+    }
+    if (ui.showMap) {
+      if (topRow.isNotEmpty) {
+        topRow.add(const SizedBox(width: AppTheme.gapSm));
+      }
+      topRow.add(
+        Expanded(
+          child: HospitalCollectionActionButton(
+            label: 'แผนที่',
+            icon: HospitalCollectionActionIcons.map,
+            gradientColors: AppGradients.mapNav,
+            enabled: ui.enableMap,
+            onPressed: widget.onOpenMap,
+          ),
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (canDepart || canCheckIn) ...[
-          Row(
-            children: [
-              if (canDepart)
-                Expanded(
-                  child: TesGradientActionButton(
-                    label: tracking
-                        ? 'ส่งตำแหน่ง…'
-                        : 'กำลังเดินทาง',
-                    gradientColors: AppGradients.departure,
-                    height: rowHeight,
-                    labelFontSize: rowFont,
-                    enabled: !departDone,
-                    onPressed: _onDepartPressed,
-                  ),
-                ),
-              if (canDepart && canCheckIn) const SizedBox(width: AppTheme.gapSm),
-              if (canCheckIn)
-                Expanded(
-                  child: TesGradientActionButton(
-                    label: 'ถึงแล้ว',
-                    gradientColors: AppGradients.arrived,
-                    height: rowHeight,
-                    labelFontSize: rowFont,
-                    enabled: _withinCheckInRadius && !_checkingProximity,
-                    onPressed: _onCheckInPressed,
-                  ),
-                ),
-              if (canCheckIn) const SizedBox(width: AppTheme.gapSm),
-              if (canCheckIn)
-                Expanded(
-                  child: TesGradientActionButton(
-                    label: 'แผนที่',
-                    gradientColors: AppGradients.mapNav,
-                    height: rowHeight,
-                    labelFontSize: rowFont,
-                    onPressed: widget.onOpenMap,
-                  ),
-                ),
-            ],
-          ),
+        if (topRow.isNotEmpty) ...[
+          Row(children: topRow),
           const SizedBox(height: AppTheme.gapSm),
         ],
-        if (canCheckOut) ...[
-          TesGradientActionButton(
+        if (ui.showCheckOut) ...[
+          HospitalCollectionActionButton(
             label: 'เสร็จสิ้น — เช็คเอาท์',
-            subtitle: 'แจ้ง LINE ประเมิน',
+            subtitle: ui.checkOutSubtitle,
+            icon: HospitalCollectionActionIcons.checkOut,
             gradientColors: AppGradients.checkout,
-            onPressed: () => unawaited(widget.onCheckOut()),
+            enabled: ui.enableCheckOut,
+            dense: true,
+            onPressed: _onCheckOutPressed,
           ),
           const SizedBox(height: AppTheme.gapSm),
         ],
         Row(
           children: [
-            if (!canCheckIn)
-              Expanded(
-                child: TesGradientActionButton(
-                  label: 'แผนที่',
-                  gradientColors: AppGradients.mapNav,
-                  height: rowHeight,
-                  labelFontSize: rowFont,
-                  onPressed: widget.onOpenMap,
-                ),
-              ),
-            if (!canCheckIn) const SizedBox(width: AppTheme.gapSm),
             Expanded(
-              child: TesGradientActionButton(
+              child: HospitalCollectionActionButton(
                 label: 'นำถังลง',
                 subtitle: '${d.tankhos}/${d.qty} ถัง',
+                icon: HospitalCollectionActionIcons.unload,
                 gradientColors: AppGradients.unload,
-                height: rowHeight,
-                labelFontSize: rowFont,
+                enabled: ui.enableUnload,
                 onPressed: widget.onUnload,
               ),
             ),
             const SizedBox(width: AppTheme.gapSm),
             Expanded(
-              child: TesGradientActionButton(
+              child: HospitalCollectionActionButton(
                 label: 'เก็บขน',
                 subtitle: '${Services().fnnum(d.sumwg, 2)} กก',
+                icon: HospitalCollectionActionIcons.collect,
                 gradientColors: AppGradients.factory,
-                height: rowHeight,
-                labelFontSize: rowFont,
+                enabled: ui.enableCollect,
                 onPressed: widget.onCollect,
               ),
             ),

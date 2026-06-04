@@ -197,7 +197,58 @@ flutter run -d android --dart-define=API_BASE_URL=http://10.0.2.2/tesgroup/publi
 
 หลัง login โปรไฟล์จะมี `mobile_super_user: 1` — ต้อง **hot restart** แอปหลัง deploy Laravel ล่าสุด
 
-## 10. คำสั่งเสริม
+## 10. ติดตั้ง APK บนมือถือจริง (ไม่ใช่ emulator)
+
+### Build
+
+```powershell
+cd c:\xampp\htdocs\tesgroup\mobile_app
+flutter build apk --release
+```
+
+ไฟล์ที่ใช้ติดตั้ง:
+
+`mobile_app\build\app\outputs\flutter-apk\app-release.apk`
+
+(ทดสอบเร็ว: `flutter build apk --debug` → `app-debug.apk` ในโฟลเดอร์เดียวกัน)
+
+### ถ้าแอป crash: `libflutter.so` … looked for arm64-v8a but only found x86_64
+
+แปลว่า APK ที่ติดตั้งมี native lib **เฉพาะ x86_64** (สำหรับ emulator บน PC) แต่มือถือจริง (เช่น Xiaomi) ต้องการ **arm64-v8a**
+
+| สาเหตุที่พบบ่อย | วิธีแก้ |
+|------------------|--------|
+| เอา APK จาก build ที่ระบุ `--target-platform android-x64` | build ใหม่ด้วย `flutter build apk --release` **โดยไม่ใส่** `--target-platform` |
+| คัดลอกผิดไฟล์ / APK เก่าจาก emulator | ใช้ `app-release.apk` หลัง build ใหม่ แล้วถอนแอปเก่าก่อนติดตั้ง |
+
+APK ขนาดเล็กลง (เฉพาะ CPU มือถือ):
+
+```powershell
+flutter build apk --release --split-per-abi
+```
+
+แล้วติดตั้งไฟล์ `build\app\outputs\flutter-apk\app-arm64-v8a-release.apk` (มือถือส่วนใหญ่)
+
+### ไอคอนตอน Play Protect / ติดตั้ง ไม่ตรงกับที่คาด
+
+หน้า **App scan recommended** แสดงไอคอนที่ **ฝังใน APK นั้น** — ไม่ได้สแกนแล้วเปลี่ยนไอคอนให้
+
+| ที่เห็น | ความหมาย |
+|--------|-----------|
+| โลโก้ **TES WTMS** (น้ำเงิน/เขียว) | ตรง `pubspec.yaml` → `flutter_launcher_icons` จาก `images/logo_-_square-removebg-preview.png` |
+| รถขยะสีแดง | ไฟล์เก่า `images/app_icon_wtms.png` — **ไม่ใช่** launcher ปัจจุบัน มักมาจาก APK ที่ build ก่อนเปลี่ยนไอคอน |
+
+หลังแก้ไอคอน:
+
+```powershell
+cd c:\xampp\htdocs\tesgroup\mobile_app
+dart run flutter_launcher_icons
+flutter build apk --release --split-per-abi
+```
+
+ถอนแอปเก่า → ติดตั้ง `app-arm64-v8a-release.apk` ใหม่
+
+## 11. คำสั่งเสริม
 
 | คำสั่ง | ใช้เมื่อ |
 |--------|----------|

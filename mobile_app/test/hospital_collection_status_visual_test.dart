@@ -47,6 +47,7 @@ void main() {
     final v = HospitalCollectionStatusVisual.forModel(d);
     expect(v.label, 'ไปโรงกำจัด');
     expect(v.steps[2].state, HospitalCollectionStepState.current);
+    expect(v.accentColor, HospitalCollectionStatColors.inProgressAccent);
   });
 
   test('scheduled due pending uses red card style', () {

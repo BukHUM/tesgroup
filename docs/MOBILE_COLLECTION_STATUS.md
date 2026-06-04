@@ -109,10 +109,19 @@ stateDiagram-v2
 
 ---
 
+## ปุ่มในการ์ดรายการ (สเปก UI)
+
+Logic การแสดง/กดปุ่ม **กำลังเดินทาง · แผนที่ · เช็คอิน · นำถังลง · เก็บขน · เช็คเอาท์** และการล็อก「เดินทางทีละ รพ.」 — ดูเอกสารแยก:
+
+→ **[`MOBILE_HOSPITAL_CARD_ACTIONS.md`](./MOBILE_HOSPITAL_CARD_ACTIONS.md)**
+
+---
+
 ## สิ่งที่ implement แล้ว vs ยังไม่ทำ
 
 | รายการ | สถานะ |
 |--------|--------|
+| สเปกปุ่มการ์ดตามลำดับงาน + ล็อกข้าม รพ. | ✅ `MOBILE_HOSPITAL_CARD_ACTIONS.md` + `hospital_collection_action_state.dart` |
 | กำลังเดินทาง + LINE + track token | ✅ API + แอป (ปุ่มรายการเก็บขน) |
 | ใกล้ถึง + LINE | ✅ API (report-location) |
 | หน้าเว็บ `/track/{token}` | ✅ |

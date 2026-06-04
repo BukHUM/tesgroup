@@ -244,7 +244,7 @@ class AuthController extends Controller
                     a.full_name,
                     a.user_code,
                     a.user_level,
-                    CONCAT('img', a.id, '/', a.user_img) as user_img,
+                    a.user_img as user_img,
                     b.inactive as permission,
                     b.dep_name as position_name
                 FROM tb_user a
@@ -302,6 +302,13 @@ class AuthController extends Controller
             $avatar = $gateUser->avatarStorageMeta();
             $row->avatar_url = $avatar['mobile_url'] ?? null;
             $row->avatar_auth = ($avatar['mobile_auth'] ?? false) ? 1 : 0;
+            $row->avatar_cache_bust = null;
+            if ($avatar !== null && ! empty($avatar['storage_path'])) {
+                $disk = Storage::disk('public');
+                if ($disk->exists($avatar['storage_path'])) {
+                    $row->avatar_cache_bust = $disk->lastModified($avatar['storage_path']);
+                }
+            }
             $row->mobile_training_mode = $gateUser->mobile_training_mode ? 1 : 0;
         }
 

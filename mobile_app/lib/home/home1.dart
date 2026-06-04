@@ -5,6 +5,7 @@ import 'package:flutterapp/home/home_checkin_gate.dart';
 import 'package:flutterapp/home/home_drawer_ui.dart';
 import 'package:flutterapp/home/home_menu.dart';
 import 'package:flutterapp/home/home_server_clock.dart';
+import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/services/mobile_master_sync_service.dart';
 import 'package:flutterapp/services/mobile_outbox_sync_service.dart';
@@ -30,24 +31,31 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final HomeServerClock _clock = HomeServerClock();
   bool isNeedCheckIN = false;
+  late Map<String, dynamic> _userinfo;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    isNeedCheckIN = homeNeedsCheckIn(widget.userinfo);
+    _userinfo = widget.userinfo is Map
+        ? Map<String, dynamic>.from(widget.userinfo as Map)
+        : <String, dynamic>{};
+    isNeedCheckIN = homeNeedsCheckIn(_userinfo);
     _clock.reset();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await MobileConfigService.instance.loadCached();
       await MobileConfigService.instance.refreshFromServer();
       if (!mounted) return;
-      if (MobileAppPolicy.shouldEnforceGps(widget.userinfo)) {
+      await _refreshEmployeeProfile();
+      if (!mounted) return;
+      if (MobileAppPolicy.shouldEnforceGps(_userinfo)) {
         await GpsRequirement.ensureEnabled(context, reuseRecentOk: true);
       }
       if (!mounted) return;
       setState(() {});
       await _refreshServerClock();
+      if (!mounted) return;
       unawaited(
         MobileMasterSyncService.instance.syncFromServerIfStale(context),
       );
@@ -62,7 +70,19 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       unawaited(_refreshRemoteConfig());
       unawaited(_recheckGpsAfterResume());
+      unawaited(_refreshEmployeeProfile());
     }
+  }
+
+  Future<void> _refreshEmployeeProfile() async {
+    await loginRefreshSessionInBackground(context);
+    if (!mounted) return;
+    final latest = await loginLoadCachedUserinfo();
+    if (latest == null || !mounted) return;
+    setState(() {
+      _userinfo = latest;
+      isNeedCheckIN = homeNeedsCheckIn(_userinfo);
+    });
   }
 
   Future<void> _refreshRemoteConfig() async {
@@ -72,7 +92,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
 
   Future<void> _recheckGpsAfterResume() async {
     if (!mounted) return;
-    if (MobileAppPolicy.shouldEnforceGps(widget.userinfo)) {
+    if (MobileAppPolicy.shouldEnforceGps(_userinfo)) {
       await GpsRequirement.ensureEnabled(context, reuseRecentOk: true);
     }
   }
@@ -106,7 +126,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       backgroundColor: AppTheme.gray50,
       endDrawer: buildHomeEndDrawer(
         context: context,
-        userinfo: widget.userinfo,
+        userinfo: _userinfo,
       ),
       body: SafeArea(
         child: Column(
@@ -131,6 +151,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                 onRefresh: () async {
                   ProgressDialog.dismissAll();
                   await MobileConfigService.instance.refreshFromServer();
+                  await _refreshEmployeeProfile();
                   await _refreshServerClock();
                 },
                 child: CustomScrollView(
@@ -163,7 +184,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                         return SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: EmployeeProfileCard(userinfo: widget.userinfo),
+                            child: EmployeeProfileCard(userinfo: _userinfo),
                           ),
                         );
                       },
@@ -172,7 +193,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                       child: Padding(
                         padding: const EdgeInsets.only(top: 8, bottom: 12),
                         child: HomeMainMenuColumn(
-                          userinfo: widget.userinfo,
+                          userinfo: _userinfo,
                           isNeedCheckIN: isNeedCheckIN,
                           onCheckInResult: _onCheckInResult,
                         ),

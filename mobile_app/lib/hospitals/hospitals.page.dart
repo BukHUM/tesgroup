@@ -18,6 +18,7 @@ import 'hospitals_hub_list_ui.dart';
 import 'hub_today_stats.dart';
 import 'hospital_stats_filter.dart';
 import 'hospitals.controller.dart';
+import 'hospital_collection_action_state.dart';
 
 class Hospitals extends StatefulWidget {
   const Hospitals({
@@ -115,6 +116,9 @@ class _HospitalsState extends State<Hospitals> {
         ),
       )
       .length;
+
+  String? get _activeDepartureTransactionId =>
+      resolveActiveDepartureTransactionId(data);
 
   int get _pendingBacklogOpenCount => data
       .where(
@@ -440,7 +444,12 @@ class _HospitalsState extends State<Hospitals> {
       isScheduledDueScreen: _isScheduledDueScreen,
       loadingMore: _loadingMore,
       bypassProximity: MobileAppPolicy.bypassProximity(widget.userinfo),
-      onStartDeparture: (d) => _actions.startDeparture(d),
+      activeDepartureTransactionId: _activeDepartureTransactionId,
+      onStartDeparture: (d) => _actions.startDeparture(
+            d,
+            allItems: data,
+            activeDepartureTransactionId: _activeDepartureTransactionId,
+          ),
       onCheckIn: (d) => _actions.checkIn(d),
       onCheckOut: (d) => _actions.checkOut(d),
       onOpenMap: (d) async => _actions.openMaps(d),

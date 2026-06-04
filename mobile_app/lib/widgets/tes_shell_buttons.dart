@@ -35,7 +35,7 @@ class TesGradientActionButton extends StatelessWidget {
       shadowColor: Colors.black26,
       borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       child: InkWell(
-        onTap: onPressed,
+        onTap: enabled ? onPressed : null,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: Ink(
           height: height,

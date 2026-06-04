@@ -20,10 +20,12 @@ class HospitalsHospitalCard extends StatelessWidget {
     required this.onOpenMap,
     required this.onUnload,
     required this.onCollect,
+    this.activeDepartureTransactionId,
   });
 
   final HospitalsModel model;
   final bool bypassProximity;
+  final String? activeDepartureTransactionId;
   final HospitalCardAction onStartDeparture;
   final HospitalCardAction onCheckIn;
   final HospitalCardAction onCheckOut;
@@ -102,6 +104,7 @@ class HospitalsHospitalCard extends StatelessWidget {
                 HospitalCollectionDetailActions(
                   d: d,
                   bypassProximity: bypassProximity,
+                  activeDepartureTransactionId: activeDepartureTransactionId,
                   onStartDeparture: () => onStartDeparture(d),
                   onCheckIn: () => onCheckIn(d),
                   onCheckOut: () => onCheckOut(d),

@@ -42,6 +42,7 @@ class HospitalsPageListBody extends StatelessWidget {
     required this.onOpenMap,
     required this.onUnload,
     required this.onCollect,
+    required this.activeDepartureTransactionId,
   });
 
   final ScrollController scrollController;
@@ -77,11 +78,13 @@ class HospitalsPageListBody extends StatelessWidget {
   final HospitalCardAction onOpenMap;
   final HospitalCardAction onUnload;
   final HospitalCardAction onCollect;
+  final String? activeDepartureTransactionId;
 
   Widget _card(HospitalsModel d) {
     return HospitalsHospitalCard(
       model: d,
       bypassProximity: bypassProximity,
+      activeDepartureTransactionId: activeDepartureTransactionId,
       onStartDeparture: onStartDeparture,
       onCheckIn: onCheckIn,
       onCheckOut: onCheckOut,

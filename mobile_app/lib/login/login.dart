@@ -98,6 +98,7 @@ class _LoginState extends State<Login> {
   }
 
   Future<void> _submitLogin() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _loginAlert = '');
     if (_maintenanceMode) {
       setState(() => _loginAlert = _maintenanceMessage.isNotEmpty
@@ -126,6 +127,7 @@ class _LoginState extends State<Login> {
       'password': _passwordController.text,
     };
 
+    var navigatedAway = false;
     try {
       final res = await sv.postData(params, context, null);
       if (!mounted) return;
@@ -133,7 +135,6 @@ class _LoginState extends State<Login> {
       final status = res['statusCode'];
       final okHttp = status == 200 || status == '200';
       if (okHttp) {
-        _passwordController.clear();
         final ok = await loginSaveTokenAndNavigate(
           context,
           res,
@@ -141,13 +142,15 @@ class _LoginState extends State<Login> {
           onPasswordCleared: () => _passwordController.clear(),
         );
         if (!mounted) return;
-        if (!ok) {
-          sv1.loadingService(context).hide();
-          setState(() {
-            _loginAlert =
-                '* เข้าสู่ระบบแล้วแต่เปิดหน้าหลักไม่ได้ กรุณาลองใหม่หรือรีสตาร์ทแอป';
-          });
+        if (ok) {
+          navigatedAway = true;
+          return;
         }
+        sv1.loadingService(context).hide();
+        setState(() {
+          _loginAlert =
+              '* เข้าสู่ระบบแล้วแต่เปิดหน้าหลักไม่ได้ กรุณาลองใหม่หรือรีสตาร์ทแอป';
+        });
       } else if (status.toString() == 'AppVersion') {
         setState(() {
           _loginAlert = loginFailureMessage(res);
@@ -169,7 +172,7 @@ class _LoginState extends State<Login> {
       });
       sv1.loadingService(context).hide();
     } finally {
-      if (mounted) {
+      if (mounted && !navigatedAway) {
         setState(() => _loginInProgress = false);
       }
     }
@@ -185,6 +188,7 @@ class _LoginState extends State<Login> {
       obscurePassword: _obscurePassword,
       loginAlert: _loginAlert,
       isRestoringSession: _isRestoringSession,
+      loginInProgress: _loginInProgress,
       maintenanceMode: _maintenanceMode,
       onToggleObscure: () {
         setState(() => _obscurePassword = !_obscurePassword);
