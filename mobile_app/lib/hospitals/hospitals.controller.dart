@@ -195,10 +195,17 @@ class HospitalService {
             userinfo: userinfo,
             apiEmployeeScoped: trustServerScope,
           );
+          final diag = body['list_diag'];
+          var diagText = '';
+          if (diag is Map) {
+            diagText =
+                ' fetch_sql=${diag['fetch_rows']} built=${diag['built_rows']}';
+          }
           appDebugLog(
             'HospitalService hos: ok raw=$rawCount after_date=$afterDateFilter '
             'list=${pageItems.length} server_today=$serverToday '
-            'scoped=$trustServerScope stats_backlog=${todayStats?.pendingBacklog}',
+            'scoped=$trustServerScope stats_backlog=${todayStats?.pendingBacklog}'
+            '$diagText',
             level: 'I',
           );
           if (rawCount > 0 && pageItems.isEmpty) {

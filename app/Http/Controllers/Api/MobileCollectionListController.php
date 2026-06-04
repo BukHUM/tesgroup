@@ -54,16 +54,29 @@ class MobileCollectionListController extends Controller
                 ], 401);
             }
 
+            $diagFetchRows = 0;
+            $diagBuiltRows = 0;
             [$data, $total] = $builtListCache->paginate(
                 $user,
                 $userLat,
                 $userLng,
                 $pagination,
                 $forceRefresh,
-                function () use ($listQuery, $listBuilder, $user, $userLat, $userLng): array {
+                function () use (
+                    $listQuery,
+                    $listBuilder,
+                    $user,
+                    $userLat,
+                    $userLng,
+                    &$diagFetchRows,
+                    &$diagBuiltRows,
+                ): array {
                     $rows = $listQuery->fetchHospitalRows($user);
+                    $diagFetchRows = count($rows);
+                    $built = $listBuilder->build($rows, $userLat, $userLng);
+                    $diagBuiltRows = count($built);
 
-                    return $listBuilder->build($rows, $userLat, $userLng);
+                    return $built;
                 },
             );
 
@@ -90,6 +103,8 @@ class MobileCollectionListController extends Controller
                         'user_id' => $user->id,
                         'pending_backlog' => $backlog,
                         'total' => $todayTotal,
+                        'fetch_rows' => $diagFetchRows,
+                        'built_rows' => $diagBuiltRows,
                         'force_refresh' => $forceRefresh,
                     ]);
                 }
@@ -106,6 +121,11 @@ class MobileCollectionListController extends Controller
                 'mobile_super_user' => $superUser,
                 'today_stats' => $todayStats ?? (object) [],
                 'pagination' => $pagination->meta($total),
+                'list_diag' => [
+                    'fetch_rows' => $diagFetchRows,
+                    'built_rows' => $diagBuiltRows,
+                    'returned' => count($data),
+                ],
             ]);
 
         } catch (\Throwable $e) {

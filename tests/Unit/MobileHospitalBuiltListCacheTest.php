@@ -46,4 +46,40 @@ class MobileHospitalBuiltListCacheTest extends TestCase
         $this->assertSame(3, $total2);
         $this->assertSame(3, $slice2[0]->id);
     }
+
+    public function test_empty_built_list_is_not_cached(): void
+    {
+        $user = new User;
+        $user->id = 99;
+        $cache = new MobileHospitalBuiltListCache;
+        $buildCount = 0;
+
+        $cache->paginate(
+            $user,
+            null,
+            null,
+            new MobileListPagination(1, 40),
+            false,
+            function () use (&$buildCount): array {
+                $buildCount++;
+
+                return [];
+            },
+        );
+
+        $cache->paginate(
+            $user,
+            null,
+            null,
+            new MobileListPagination(1, 40),
+            false,
+            function () use (&$buildCount): array {
+                $buildCount++;
+
+                return [(object) ['id' => 1]];
+            },
+        );
+
+        $this->assertSame(2, $buildCount);
+    }
 }
