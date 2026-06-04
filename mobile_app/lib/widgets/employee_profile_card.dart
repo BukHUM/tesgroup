@@ -8,9 +8,11 @@ class EmployeeProfileCard extends StatelessWidget {
     super.key,
     required this.userinfo,
     this.outerPadding,
+    this.avatarSyncPending = false,
   });
 
   final dynamic userinfo;
+  final bool avatarSyncPending;
 
   /// ค่าเริ่มต้นมี padding แนวนอน — ส่ง [EdgeInsets.zero] เมื่ออยู่ใน scroll ที่มี padding แล้ว
   final EdgeInsetsGeometry? outerPadding;
@@ -38,6 +40,18 @@ class EmployeeProfileCard extends StatelessWidget {
         .where((part) => part.isNotEmpty)
         .join(' ')
         .trim();
+  }
+
+  String _nameWithEmployeeCode(String fullName, String empCode) {
+    final name = fullName.trim();
+    final code = empCode.trim();
+    if (name.isEmpty) {
+      return code;
+    }
+    if (code.isEmpty) {
+      return name;
+    }
+    return '$name - $code';
   }
 
   List<String> _workRouteLines(String labels) {
@@ -154,6 +168,7 @@ class EmployeeProfileCard extends StatelessWidget {
         ? _gv('user_code')
         : _gv('uname');
     final fullName = _fullName(firstName, lastName);
+    final nameWithCode = _nameWithEmployeeCode(fullName, empCode);
     final position = _gv('position_name');
     final workRoutes = _workRouteLines(_gv('work_route_labels'));
     final initials = _initials(firstName, lastName);
@@ -191,6 +206,7 @@ class EmployeeProfileCard extends StatelessWidget {
                 userinfo: userinfo,
                 size: 68,
                 initials: initials,
+                showSpinnerUntilReady: avatarSyncPending,
               ),
             ),
             const SizedBox(width: 12),
@@ -199,24 +215,17 @@ class EmployeeProfileCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _textLine(
-                    empCode,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.gray600,
-                  ),
-                  _textLine(
-                    fullName,
+                    nameWithCode,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.gray800,
-                    topGap: empCode.isNotEmpty ? 2 : 0,
                   ),
                   _textLine(
                     position,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                     color: AppTheme.gray600,
-                    topGap: fullName.isNotEmpty || empCode.isNotEmpty ? 4 : 0,
+                    topGap: nameWithCode.isNotEmpty ? 4 : 0,
                   ),
                   _workRouteList(workRoutes),
                 ],

@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/api/app_api_client.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/user_avatar_url.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -14,11 +17,13 @@ class UserAvatarImage extends StatefulWidget {
     required this.userinfo,
     this.size = 64,
     this.initials,
+    this.showSpinnerUntilReady = false,
   });
 
   final dynamic userinfo;
   final double size;
   final String? initials;
+  final bool showSpinnerUntilReady;
 
   @override
   State<UserAvatarImage> createState() => _UserAvatarImageState();
@@ -103,7 +108,16 @@ class _UserAvatarImageState extends State<UserAvatarImage> {
         _loading = false;
         _failed = false;
       });
-    } catch (_) {
+    } catch (e, st) {
+      if (kDebugMode) {
+        unawaited(
+          AppFileLogger.instance.log(
+            'avatar load failed: $e url=${meta.url} auth=${meta.requiresAuth}',
+            level: 'W',
+          ),
+        );
+        debugPrint('UserAvatarImage: $e\n$st');
+      }
       if (!mounted) return;
       setState(() {
         _bytes = null;
@@ -129,7 +143,9 @@ class _UserAvatarImageState extends State<UserAvatarImage> {
       );
     }
 
-    return _placeholder(showSpinner: _loading && !_failed);
+    return _placeholder(
+      showSpinner: (_loading && !_failed) || widget.showSpinnerUntilReady,
+    );
   }
 
   Widget _placeholder({bool showSpinner = false}) {

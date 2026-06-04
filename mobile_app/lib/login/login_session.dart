@@ -130,7 +130,12 @@ Future<void> loginRefreshSessionInBackground([BuildContext? context]) async {
     final body = json.decode(res['body'].toString());
     if (body is! Map || body['fnsuccess']?.toString() != 'true') return;
     await loginPersistAuthBody(Map<String, dynamic>.from(body));
-  } catch (_) {}
+  } catch (e, st) {
+    assert(() {
+      debugPrint('loginRefreshSessionInBackground: $e\n$st');
+      return true;
+    }());
+  }
   if (!ctx.mounted) return;
   unawaited(loginSendEnterDataManual(ctx));
 }

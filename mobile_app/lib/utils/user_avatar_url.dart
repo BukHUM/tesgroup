@@ -81,6 +81,10 @@ class UserAvatarUrl {
     if (bust.isEmpty) {
       return url;
     }
+    // Laravel signed URL — ห้ามต่อ query เพิ่มหลัง sign ไม่งั้นได้ 403
+    if (url.contains('signature=')) {
+      return url;
+    }
     final sep = url.contains('?') ? '&' : '?';
     return '$url${sep}v=$bust';
   }

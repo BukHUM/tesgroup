@@ -11,9 +11,10 @@ void main() {
     });
     expect(meta, isNotNull);
     expect(meta!.requiresAuth, isFalse);
+    expect(meta.url, isNot(contains('&v=')));
     expect(
       UserAvatarUrl.requestUri(meta).toString(),
-      contains('user-avatar/670411'),
+      'https://staging.example.com/api/user-avatar/670411?expires=1&signature=abc',
     );
   });
 

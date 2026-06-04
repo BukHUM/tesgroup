@@ -34,5 +34,9 @@ if ($meta !== null && $disk->exists($rel)) {
     echo "test_avatar:\n";
     echo "  curl -sI \"{$signed}\" | head -5\n";
     echo "  (use the full signed_mobile_url above — do not replace expires/signature with ...)\n";
-    echo "login profile must include avatar_url = signed_mobile_url and avatar_auth = 0\n";
+    echo "login profile must include:\n";
+    echo "  avatar_url = signed_mobile_url\n";
+    echo "  avatar_auth = 0\n";
+    echo "  user_img = {$user->user_img}\n";
+    echo "After deploy: logout mobile app -> login again (clears old profile cache)\n";
 }

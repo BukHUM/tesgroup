@@ -107,16 +107,47 @@ class LoginScreenBody extends StatelessWidget {
 
   bool get _formLocked => isRestoringSession || loginInProgress;
 
+  Widget _copyrightFooter(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      child: Tooltip(
+        message: 'กดค้างเพื่อเปิดไฟล์ล็อก',
+        child: GestureDetector(
+          onLongPress: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const DebugLogPage(),
+              ),
+            );
+          },
+          child: Text(
+            '© TES Group',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.prompt(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.gray600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.primary50,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                       const SizedBox(height: 12),
                       TesElevatedCard(
                         padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
@@ -344,30 +375,12 @@ class LoginScreenBody extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 24),
-                      Tooltip(
-                        message: 'กดค้างเพื่อเปิดไฟล์ล็อก',
-                        child: GestureDetector(
-                          onLongPress: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const DebugLogPage(),
-                              ),
-                            );
-                          },
-                          child: Text(
-                            '© TES Group',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.prompt(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: AppTheme.gray600,
-                            ),
-                          ),
-                        ),
-                      ),
-            ],
-          ),
+                  ],
+                ),
+              ),
+            ),
+            _copyrightFooter(context),
+          ],
         ),
       ),
     );

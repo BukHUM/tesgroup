@@ -32,6 +32,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   final HomeServerClock _clock = HomeServerClock();
   bool isNeedCheckIN = false;
   late Map<String, dynamic> _userinfo;
+  bool _profileSynced = false;
 
   @override
   void initState() {
@@ -40,6 +41,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     _userinfo = widget.userinfo is Map
         ? Map<String, dynamic>.from(widget.userinfo as Map)
         : <String, dynamic>{};
+    _profileSynced = _userinfo['avatar_url']?.toString().trim().isNotEmpty == true;
     isNeedCheckIN = homeNeedsCheckIn(_userinfo);
     _clock.reset();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -81,6 +83,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     if (latest == null || !mounted) return;
     setState(() {
       _userinfo = latest;
+      _profileSynced = true;
       isNeedCheckIN = homeNeedsCheckIn(_userinfo);
     });
   }
@@ -184,7 +187,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                         return SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: EmployeeProfileCard(userinfo: _userinfo),
+                            child: EmployeeProfileCard(
+                              userinfo: _userinfo,
+                              avatarSyncPending: !_profileSynced,
+                            ),
                           ),
                         );
                       },
