@@ -1,0 +1,68 @@
+<div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+    <x-settings.maintenance-section
+        title="การซิงก์กับแอป"
+        icon="fa-arrows-rotate"
+        icon-bg="bg-violet-100"
+        icon-color="text-violet-600"
+    >
+        <dl class="space-y-3 text-sm">
+            <div>
+                <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">หลัง login</dt>
+                <dd class="mt-1 font-mono text-xs text-gray-800 break-all rounded-md bg-gray-50 px-2 py-1.5">GET /api/mobile/config</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">ก่อน login</dt>
+                <dd class="mt-1 font-mono text-xs text-gray-800 break-all rounded-md bg-gray-50 px-2 py-1.5">GET /api/mobile/config/public</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium text-gray-500">เมื่อมีผล</dt>
+                <dd class="text-gray-700">หลังบันทึกแต่ละแท็บ + แอป refresh config (logout/login หรือ pull-to-refresh หน้าแรก)</dd>
+            </div>
+        </dl>
+    </x-settings.maintenance-section>
+
+    <x-settings.maintenance-section
+        title="ลำดับ bypass"
+        description="Admin → โหมดฝึกอบรมรายคน → โหมดทดสอบ global"
+        icon="fa-layer-group"
+        icon-bg="bg-slate-100"
+        icon-color="text-slate-600"
+    >
+        <ul class="space-y-2.5 text-sm text-gray-600 leading-relaxed">
+            <li class="flex gap-2"><span class="font-semibold text-primary-600">1.</span> Admin bypass ทุกอย่าง</li>
+            <li class="flex gap-2"><span class="font-semibold text-primary-600">2.</span> โหมดฝึกอบรมรายคน — ตั้งที่หน้าแก้ไขพนักงาน</li>
+            <li class="flex gap-2"><span class="font-semibold text-primary-600">3.</span> โหมดทดสอบ global + ตัวเลือกในแท็บ «โหมดทดสอบ»</li>
+        </ul>
+        @if(Auth::user()->hasWebPermission('users'))
+            <a href="{{ route('users.index') }}"
+               class="mt-4 inline-flex items-center text-sm font-medium text-primary-600 hover:text-primary-700">
+                <i class="fas fa-user-graduate mr-1.5"></i>ไปตั้งโหมดฝึกอบรมรายคน
+            </a>
+        @endif
+    </x-settings.maintenance-section>
+</div>
+
+<div class="mt-5 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">
+    <i class="fas fa-shield-check mr-1.5 text-green-700"></i>
+    การ bypass โหมดทดสอบ enforce ฝั่ง server แล้วสำหรับเช็คอินหน้างาน
+</div>
+
+@if($demoActive ?? false)
+    <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <i class="fas fa-triangle-exclamation mr-1.5"></i>
+        โหมดทดสอบ global เปิดอยู่ — แนะนำใช้บน staging เท่านั้น
+        <a href="{{ route('settings.mobile.index', ['tab' => 'demo']) }}" class="ml-1 font-medium underline">ไปแท็บโหมดทดสอบ</a>
+    </div>
+@endif
+
+@if($maintenanceActive ?? false)
+    <div class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+        <i class="fas fa-mobile-screen mr-1.5"></i>
+        แอปมือถืออยู่ในโหมดปิดปรับปรุง — ผู้ใช้ login ไม่ได้
+        <a href="{{ route('settings.mobile.index', ['tab' => 'maintenance']) }}" class="ml-1 font-medium underline">ไปแท็บปิดปรับปรุง</a>
+    </div>
+@endif
+
+<p class="mt-5 text-xs text-gray-500">
+    Config version <strong>{{ $configVersion ?? 1 }}</strong> — เปลี่ยนเมื่อบันทึกการตั้งค่าใดแท็บหนึ่ง
+</p>

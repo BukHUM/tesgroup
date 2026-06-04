@@ -43,4 +43,40 @@ return [
         'mobile_maintenance_message' => ['max' => 500],
     ],
 
+    /**
+     * Web admin tabs for /settings/mobile (add new tabs here as config grows).
+     */
+    'settings_tabs' => [
+        'overview' => [
+            'label' => 'ภาพรวม',
+            'icon' => 'fa-chart-pie',
+            'icon_color' => 'text-indigo-600',
+            'form' => false,
+        ],
+        'demo' => [
+            'label' => 'โหมดทดสอบ',
+            'icon' => 'fa-flask',
+            'icon_color' => 'text-amber-600',
+            'form' => true,
+        ],
+        'field' => [
+            'label' => 'กฎภาคสนาม',
+            'icon' => 'fa-location-crosshairs',
+            'icon_color' => 'text-emerald-600',
+            'form' => true,
+        ],
+        'maintenance' => [
+            'label' => 'ปิดปรับปรุง',
+            'icon' => 'fa-screwdriver-wrench',
+            'icon_color' => 'text-red-600',
+            'form' => true,
+        ],
+        'menus' => [
+            'label' => 'เมนูหน้าแรก',
+            'icon' => 'fa-table-cells-large',
+            'icon_color' => 'text-sky-600',
+            'form' => true,
+        ],
+    ],
+
 ];

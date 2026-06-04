@@ -1,0 +1,48 @@
+@php
+    $fc = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
+    $fl = 'mb-1.5 block text-sm font-medium text-gray-700';
+    $fh = 'mt-1 text-xs leading-relaxed text-gray-500';
+@endphp
+
+<x-settings.maintenance-section
+    title="กฎการทำงานภาคสนาม"
+    description="ใช้กับพนักงานทั่วไปเมื่อไม่ได้ bypass — ฝั่ง server enforce แล้วสำหรับเช็คอินหน้างาน"
+    icon="fa-location-crosshairs"
+    icon-bg="bg-emerald-100"
+    icon-color="text-emerald-600"
+>
+    <div class="space-y-4">
+        <x-settings.toggle-row
+            name="mobile_require_gps"
+            label="บังคับเปิด GPS ก่อนใช้งาน"
+            hint="แอปจะขอเปิด GPS ก่อนเข้าเมนูหลัก"
+            :checked="$checked('mobile_require_gps')"
+        />
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+                <label for="mobile_hospital_checkin_radius_km" class="{{ $fl }}">รัศมีเช็คอิน รพ. (กม.)</label>
+                <input type="number"
+                       step="0.1"
+                       min="0.1"
+                       max="50"
+                       id="mobile_hospital_checkin_radius_km"
+                       name="mobile_hospital_checkin_radius_km"
+                       value="{{ old('mobile_hospital_checkin_radius_km', $values['mobile_hospital_checkin_radius_km'] ?? '1.0') }}"
+                       class="{{ $fc }}">
+                <p class="{{ $fh }}">0.1 – 50 กม.</p>
+            </div>
+            <div>
+                <label for="mobile_checkin_stale_hours" class="{{ $fl }}">ชั่วโมงไม่เช็คอิน → ล็อกเมนู</label>
+                <input type="number"
+                       min="1"
+                       max="168"
+                       id="mobile_checkin_stale_hours"
+                       name="mobile_checkin_stale_hours"
+                       value="{{ old('mobile_checkin_stale_hours', $values['mobile_checkin_stale_hours'] ?? '15') }}"
+                       class="{{ $fc }}">
+                <p class="{{ $fh }}">1 – 168 ชม. (7 วัน)</p>
+            </div>
+        </div>
+    </div>
+</x-settings.maintenance-section>

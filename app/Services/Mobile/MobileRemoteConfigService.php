@@ -34,6 +34,36 @@ class MobileRemoteConfigService
      */
     public function saveFromForm(array $input): void
     {
+        $this->saveDemoSection($input);
+        $this->saveFieldSection($input);
+        $this->saveMaintenanceSection($input);
+        $this->saveMenusSection($input);
+        $this->bumpConfigVersion();
+    }
+
+    /**
+     * Save only one settings tab (used by /settings/mobile?tab=…).
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function saveFromFormTab(array $input, string $tab): void
+    {
+        match ($tab) {
+            'demo' => $this->saveDemoSection($input),
+            'field' => $this->saveFieldSection($input),
+            'maintenance' => $this->saveMaintenanceSection($input),
+            'menus' => $this->saveMenusSection($input),
+            default => throw new \InvalidArgumentException('Unknown mobile settings tab: '.$tab),
+        };
+
+        $this->bumpConfigVersion();
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    private function saveDemoSection(array $input): void
+    {
         $defaults = (array) config('mobile.defaults', []);
 
         $this->settings->set('mobile_demo_mode_enabled', $this->boolToStored($input['mobile_demo_mode_enabled'] ?? false));
@@ -49,6 +79,14 @@ class MobileRemoteConfigService
             $banner = mb_substr($banner, 0, $maxBanner);
         }
         $this->settings->set('mobile_environment_banner_text', $banner !== '' ? $banner : (string) ($defaults['mobile_environment_banner_text'] ?? 'โหมดทดสอบ'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    private function saveFieldSection(array $input): void
+    {
+        $defaults = (array) config('mobile.defaults', []);
 
         $this->settings->set('mobile_require_gps', $this->boolToStored($input['mobile_require_gps'] ?? true));
 
@@ -64,6 +102,14 @@ class MobileRemoteConfigService
 
         $this->settings->set('mobile_hospital_checkin_radius_km', (string) $radius);
         $this->settings->set('mobile_checkin_stale_hours', (string) $stale);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    private function saveMaintenanceSection(array $input): void
+    {
+        $defaults = (array) config('mobile.defaults', []);
 
         $this->settings->set('mobile_maintenance_enabled', $this->boolToStored($input['mobile_maintenance_enabled'] ?? false));
         $maintenanceMsg = trim((string) ($input['mobile_maintenance_message'] ?? ''));
@@ -75,7 +121,13 @@ class MobileRemoteConfigService
             'mobile_maintenance_message',
             $maintenanceMsg !== '' ? $maintenanceMsg : (string) ($defaults['mobile_maintenance_message'] ?? '')
         );
+    }
 
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    private function saveMenusSection(array $input): void
+    {
         foreach ([
             'mobile_menu_collection_enabled',
             'mobile_menu_factory_enabled',
@@ -85,8 +137,6 @@ class MobileRemoteConfigService
         ] as $menuKey) {
             $this->settings->set($menuKey, $this->boolToStored($input[$menuKey] ?? true));
         }
-
-        $this->bumpConfigVersion();
     }
 
     /**
