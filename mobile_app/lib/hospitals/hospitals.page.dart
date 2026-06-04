@@ -326,16 +326,41 @@ class _HospitalsState extends State<Hospitals> {
     }
   }
 
-  /// รายการค้าง/ตามกำหนดมักอยู่หลัง pagination — โหลดหน้าถัดไปจนครบ
+  int _countForFilter(HospitalStatsFilter f) {
+    switch (f) {
+      case HospitalStatsFilter.scheduledDue:
+        return _scheduledDueOpenCount;
+      case HospitalStatsFilter.pendingBacklog:
+        return _pendingBacklogOpenCount;
+      default:
+        return 0;
+    }
+  }
+
+  /// รายการค้าง/ตามกำหนดมักอยู่หลัง pagination — โหลดเพิ่มจนครบตามสถิติ (ไม่เกิน 12 หน้า)
   Future<void> _prefetchListForActiveFilter([HospitalStatsFilter? filter]) async {
     final f = filter ?? _activeStatsFilter;
-    if (!_filterNeedsListPrefetch(f)) {
+    if (f == null || !_filterNeedsListPrefetch(f)) {
       return;
     }
+    final target = _expectedCountForFilter(f);
     var guard = 0;
-    while (mounted && _hasMore && !_loadingMore && guard < 40) {
+    var prevCount = _countForFilter(f);
+    while (mounted && _hasMore && !_loadingMore && guard < 12) {
+      if (target > 0 && prevCount >= target) {
+        break;
+      }
       guard++;
       await _loadMore();
+      if (!mounted) return;
+      final now = _countForFilter(f);
+      if (target > 0 && now >= target) {
+        break;
+      }
+      if (now <= prevCount) {
+        break;
+      }
+      prevCount = now;
     }
     if (mounted) {
       setState(() {});

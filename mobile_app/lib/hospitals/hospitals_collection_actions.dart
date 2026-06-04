@@ -4,6 +4,7 @@ import 'package:flutterapp/empscan/empscan.page.dart';
 import 'package:flutterapp/hospitals/hospitals.controller.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/services/collection_status_service.dart';
+import 'package:flutterapp/services/mobile_qr_sync_service.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -167,7 +168,7 @@ class HospitalsCollectionActions {
         .then((_) => refreshList());
   }
 
-  void gotoEmpScanPage(HospitalsModel parameters) {
+  Future<void> gotoEmpScanPage(HospitalsModel parameters) async {
     if (int.parse(parameters.tankhos) < int.parse(parameters.qty)) {
       Services().alertOK(
         context,
@@ -176,6 +177,11 @@ class HospitalsCollectionActions {
       );
       return;
     }
+    final hid = int.tryParse(parameters.hospitalid) ?? 0;
+    if (hid > 0) {
+      await MobileQrSyncService.instance.syncForHospital(hid, context: context);
+    }
+    if (!context.mounted) return;
     Navigator.of(context)
         .push<HospitalsModel>(
           MaterialPageRoute<HospitalsModel>(

@@ -231,9 +231,28 @@ class HospitalsPageListBody extends StatelessWidget {
       }
     }
 
-    final enableScroll = !(data.isEmpty && isRefreshing);
+    if (children.isEmpty) {
+      children.add(
+        SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.5,
+          child: Center(
+            child: isRefreshing
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    'ไม่มีรายการ',
+                    style: AppTheme.prompt(color: AppTheme.gray600),
+                  ),
+          ),
+        ),
+      );
+    }
+
     return ListView(
-      controller: enableScroll ? scrollController : null,
+      controller: scrollController,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(
         top: HospitalsHubListUi.belowHeaderGap,

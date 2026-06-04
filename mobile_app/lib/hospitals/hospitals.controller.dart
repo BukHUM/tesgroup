@@ -16,7 +16,6 @@ import 'package:flutterapp/hospitals/hospital_employee_list_filter.dart';
 import 'package:flutterapp/hospitals/hospital_list_filter.dart';
 import 'package:flutterapp/hospitals/hospitals_list_snapshot.dart';
 import 'package:flutterapp/hospitals/hub_today_stats.dart';
-import 'package:flutterapp/services/mobile_qr_sync_service.dart';
 
 export 'hospitals_list_snapshot.dart';
 
@@ -240,12 +239,7 @@ class HospitalService {
               ),
             );
           }
-          unawaited(
-            MobileQrSyncService.instance.syncForHospitals(
-              HospitalListParser.hospitalIdsFrom(listData),
-              context: context,
-            ),
-          );
+          // QR sync ไม่ทำตอนโหลด list — เรียกก่อนเก็บขน/สแกนเท่านั้น (ลด POST sync/qr ซ้ำ)
           if (!loadMore) {
             final bodyForSort = body;
             final baseItems = listData;

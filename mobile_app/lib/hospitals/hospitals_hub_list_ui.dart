@@ -27,15 +27,32 @@ class HospitalsHubListUi {
     );
   }
 
-  static String transactionSubtitle(HospitalsModel d) {
-    final scheduleLine = d.scheduleTimeLabel.trim().isNotEmpty
-        ? 'เวลานัด: ${d.scheduleTimeLabel}\n'
-        : '';
-    final dateTh = ThaiDateFormat.formatDocDate(d.docdate);
-    if (d.isScheduledGroup) {
-      return '$scheduleLineวันที่ในเอกสาร: $dateTh   ${d.orderno}';
+  /// บรรทัดเวลานัด (ถ้ามี) — แยกจากวันที่+เลขที่
+  static String? transactionScheduleLine(HospitalsModel d) {
+    final slot = d.scheduleTimeLabel.trim();
+    if (slot.isEmpty) {
+      return null;
     }
-    return '$scheduleLineวันที่เอกสาร: $dateTh   ${d.orderno}';
+    return 'เวลานัด: $slot';
+  }
+
+  /// วันที่ + เลขที่รายการ บรรทัดเดียว
+  static String transactionDateRefLine(HospitalsModel d) {
+    final dateTh = ThaiDateFormat.formatDocDate(d.docdate);
+    return 'วันที่: $dateTh   ${d.orderno}';
+  }
+
+  static Widget transactionMeta(HospitalsModel d) {
+    final schedule = transactionScheduleLine(d);
+    final metaStyle = AppTheme.prompt(fontSize: 11, color: AppTheme.gray600);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (schedule != null) Text(schedule, style: metaStyle),
+        Text(transactionDateRefLine(d), style: metaStyle),
+      ],
+    );
   }
 
   static Widget? updateBanner({

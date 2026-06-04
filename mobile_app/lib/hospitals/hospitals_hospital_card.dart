@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/hospitals/hospital_collection_detail_actions.dart';
+import 'package:flutterapp/hospitals/hospital_collection_status_visual.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hospitals/hospitals_hub_list_ui.dart';
 import 'package:flutterapp/theme/app_theme.dart';
-import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 typedef HospitalCardAction = Future<void> Function(HospitalsModel d);
@@ -34,57 +34,84 @@ class HospitalsHospitalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = model;
-    return TesListCard(
-      margin: const EdgeInsets.symmetric(
+    final visual = HospitalCollectionStatusVisual.forModel(d);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
         horizontal: AppTheme.screenPaddingH,
-        vertical: AppTheme.gapSm,
+        vertical: 3,
       ),
-      padding: EdgeInsets.zero,
-      child: Theme(
-        data: Theme.of(context).copyWith(
-          dividerColor: Colors.transparent,
+      child: Material(
+        color: Colors.white,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          side: BorderSide(color: visual.borderColor, width: 1),
         ),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.screenPaddingH,
-            vertical: AppTheme.gapSm,
-          ),
-          childrenPadding: const EdgeInsets.fromLTRB(
-            AppTheme.gapMd,
-            0,
-            AppTheme.gapMd,
-            AppTheme.gapMd,
-          ),
-          title: Text(
-            d.hospitalname,
-            style: GoogleFonts.prompt(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.gray800,
+        clipBehavior: Clip.antiAlias,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: visual.accentColor, width: 4),
             ),
           ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              HospitalsHubListUi.transactionSubtitle(d),
-              style: GoogleFonts.prompt(
-                fontSize: 12,
-                color: AppTheme.gray600,
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              dividerColor: Colors.transparent,
+              visualDensity: VisualDensity.compact,
+            ),
+            child: ExpansionTile(
+              tilePadding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+              childrenPadding: const EdgeInsets.fromLTRB(
+                AppTheme.gapSm,
+                0,
+                AppTheme.gapSm,
+                AppTheme.gapSm,
               ),
+              leading: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: HospitalCollectionStatusLeading(visual: visual),
+              ),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    d.hospitalname,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.prompt(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.gray800,
+                      height: 1.2,
+                    ),
+                  ),
+                  if (visual.showStatusChip) ...[
+                    const SizedBox(height: 2),
+                    HospitalCollectionStatusChip(visual: visual),
+                  ],
+                  const SizedBox(height: 2),
+                  HospitalsHubListUi.transactionMeta(d),
+                  if (visual.showStepRow)
+                    HospitalCollectionStatusStepRow(steps: visual.steps),
+                ],
+              ),
+              children: <Widget>[
+                HospitalCollectionDetailActions(
+                  d: d,
+                  bypassProximity: bypassProximity,
+                  onStartDeparture: () => onStartDeparture(d),
+                  onCheckIn: () => onCheckIn(d),
+                  onCheckOut: () => onCheckOut(d),
+                  onOpenMap: () async => onOpenMap(d),
+                  onUnload: () async => onUnload(d),
+                  onCollect: () async => onCollect(d),
+                ),
+              ],
             ),
           ),
-          children: <Widget>[
-            HospitalCollectionDetailActions(
-              d: d,
-              bypassProximity: bypassProximity,
-              onStartDeparture: () => onStartDeparture(d),
-              onCheckIn: () => onCheckIn(d),
-              onCheckOut: () => onCheckOut(d),
-              onOpenMap: () async => onOpenMap(d),
-              onUnload: () async => onUnload(d),
-              onCollect: () async => onCollect(d),
-            ),
-          ],
         ),
       ),
     );
