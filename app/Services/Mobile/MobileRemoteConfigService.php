@@ -204,7 +204,7 @@ class MobileRemoteConfigService
     public function shouldBypassProximityForUser(User $user): bool
     {
         return $this->shouldBypassProximity(
-            $user->bypassesMobileEmployeeScope(),
+            false,
             $this->isDemoModeEnabled(),
             $this->userInTrainingMode($user),
         );
@@ -222,7 +222,7 @@ class MobileRemoteConfigService
     public function shouldBypassWorkRouteScopeForUser(User $user): bool
     {
         return $this->shouldBypassWorkRouteScope(
-            $user->bypassesMobileEmployeeScope(),
+            false,
             $this->isDemoModeEnabled(),
             $this->userInTrainingMode($user),
         );
@@ -316,7 +316,7 @@ class MobileRemoteConfigService
 
     public function shouldBypassProximity(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
     {
-        if ($profileSuperUser || $trainingMode) {
+        if ($trainingMode) {
             return true;
         }
         $demo = $demoGlobal ?? $this->isDemoModeEnabled();
@@ -342,7 +342,7 @@ class MobileRemoteConfigService
 
     public function shouldBypassWorkRouteScope(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
     {
-        if ($profileSuperUser || $trainingMode) {
+        if ($trainingMode) {
             return true;
         }
         $demo = $demoGlobal ?? $this->isDemoModeEnabled();

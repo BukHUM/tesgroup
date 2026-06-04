@@ -7,7 +7,6 @@ import 'package:flutterapp/login/login_auth.dart';
 import 'package:flutterapp/login/login_form_ui.dart';
 import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
-import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 
@@ -28,6 +27,7 @@ class _LoginState extends State<Login> {
   String _loginAlert = '';
   bool _obscurePassword = true;
   bool _isRestoringSession = false;
+  bool _loginInProgress = false;
   bool _maintenanceMode = false;
   String _maintenanceMessage = '';
 
@@ -63,7 +63,7 @@ class _LoginState extends State<Login> {
   }
 
   Future<void> checkToken() async {
-    if (!mounted) return;
+    if (!mounted || _loginInProgress) return;
     setState(() => _isRestoringSession = true);
     try {
       if (await loginTryFastRestore(context)) {
@@ -76,9 +76,7 @@ class _LoginState extends State<Login> {
 
       final token = await Services().getGlobalVariable(Services().keyToken);
       if (token.trim().isEmpty) return;
-      if (!mounted) return;
-      if (!await GpsRequirement.ensureEnabled(context)) return;
-      if (!mounted) return;
+      if (!mounted || _loginInProgress) return;
 
       final sv = Services();
       sv.showLoading = false;
@@ -114,6 +112,8 @@ class _LoginState extends State<Login> {
     }
     if (!mounted) return;
 
+    setState(() => _loginInProgress = true);
+
     final sv1 = Services();
     sv1.showLoading = false;
     sv1.loadingService(context).show();
@@ -143,6 +143,10 @@ class _LoginState extends State<Login> {
         if (!mounted) return;
         if (!ok) {
           sv1.loadingService(context).hide();
+          setState(() {
+            _loginAlert =
+                '* เข้าสู่ระบบแล้วแต่เปิดหน้าหลักไม่ได้ กรุณาลองใหม่หรือรีสตาร์ทแอป';
+          });
         }
       } else if (status.toString() == 'AppVersion') {
         setState(() {
@@ -164,6 +168,10 @@ class _LoginState extends State<Login> {
             '* เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตหรือว่า Laravel เปิดที่ ${ApiConfig.normalizedRoot()}';
       });
       sv1.loadingService(context).hide();
+    } finally {
+      if (mounted) {
+        setState(() => _loginInProgress = false);
+      }
     }
   }
 

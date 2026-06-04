@@ -59,10 +59,12 @@ void main() {
       expect(MobileAppPolicy.bypassProximity(user), isFalse);
     });
 
-    test('admin profile bypasses gates', () {
+    test('admin bypasses gps and checkin gate but not proximity or scope without config', () {
       final user = {'mobile_super_user': 1};
       expect(MobileAppPolicy.shouldEnforceGps(user), isFalse);
-      expect(MobileAppPolicy.bypassProximity(user), isTrue);
+      expect(MobileAppPolicy.bypassCheckinGate(user), isTrue);
+      expect(MobileAppPolicy.bypassProximity(user), isFalse);
+      expect(MobileAppPolicy.bypassWorkRouteScope(user), isFalse);
     });
   });
 }

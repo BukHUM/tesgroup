@@ -1,10 +1,9 @@
 # แผนตั้งค่าแอปมือถือจากหลังบ้าน (Remote Mobile Config)
 
-เอกสารวิเคราะห์และแผนดำเนินการ — **ยังไม่ implement**  
-ใช้เป็น reference ก่อนออกแบบหน้า Settings บนเว็บ, API config และ Flutter client
+เอกสารอ้างอิงการตั้งค่าแอปมือถือจากหลังบ้าน (Remote Mobile Config)
 
 **อัปเดต:** 2026-06-04  
-**สถานะ:** Phase 1 implement แล้ว (Phase 2–4 ยังไม่ทำ)
+**สถานะ:** Phase 1–3 implement แล้ว (Phase 4 บางส่วน / TTL sync ยังไม่ทำ)
 
 ---
 
@@ -25,7 +24,7 @@
 | คำถาม | คำตอบ |
 |--------|--------|
 | **หลังบ้านเว็บตั้งค่า mobile ได้มั้ย?** | **ได้** — มีรากฐาน `tb_app_settings`, หน้า `/settings`, mobile API อยู่แล้ว |
-| **Demo mode กดทดสอบทุกฟังก์ชันได้มั้ย?** | **ได้บางส่วนแล้ว** ผ่านบัญชี Admin (`mobile_super_user`) แต่ยังไม่ใช่ toggle จากหลังบ้าน |
+| **Demo mode กดทดสอบทุกฟังก์ชันได้มั้ย?** | **ได้** — เปิดจาก `/settings/mobile` + โหมดฝึกอบรมรายคน (ไม่ต้องพึ่ง Admin เป็นทางหลัก) |
 | **ต้องทำอะไรเพิ่ม?** | Remote config API + หน้าเว็บ + Flutter client + **enforce ฝั่ง server** |
 
 ---
@@ -39,31 +38,31 @@
 | **Key-value settings** | เก็บใน DB + cache 1 ชม. | `AppSettingService`, ตาราง `tb_app_settings` |
 | **หน้า Settings บนเว็บ** | สิทธิ์ `settings` | `SettingsController`, `/settings` |
 | **เวอร์ชันแอป** | ส่ง `appver` ทุก response หลัก | `AuthController::getAppVersion()`, `tb_appversion` |
-| **Super user มือถือ** | Admin bypass scope / GPS / เช็คอิน | `User::bypassesMobileEmployeeScope()`, ฟิลด์ `mobile_super_user` ใน login |
+| **Super user มือถือ** | Admin bypass GPS / check-in gate / รายการขนส่งทั้งหมด | `mobile_super_user` — proximity & สายงาน ใช้หลังบ้านเท่านั้น |
 | **สิทธิ์ login mobile ต่อ role** | เปิด/ปิดตามบทบาท | `tb_roles.allow_mobile_login` |
 | **Master sync** | ดึงข้อมูล master หลัง login | `GET /api/mobile/sync/master-data` |
 | **Mobile logging** | ส่ง log ไป server | `POST /api/mobile/logs` |
 
-### 2.2 สิ่งที่ยัง hardcode / client-only
+### 2.2 สิ่งที่เคย hardcode — ตอนนี้ดึงจาก remote config แล้ว
 
-| พฤติกรรม | ค่าปัจจุบัน | ที่อยู่ |
-|----------|-------------|---------|
-| บังคับ GPS | เปิดเสมอ (ยกเว้น super user) | `mobile_app/lib/utils/gps_requirement.dart` |
-| รัศมีเช็คอินหน้า รพ. | **1.0 km** | `mobile_app/lib/utils/hospital_proximity.dart` (`hospitalCheckInMaxKm`) |
-| ไม่เช็คอิน → ล็อกเมนู | **> 15 ชม.** | `mobile_app/lib/home/home_checkin_gate.dart` (`checkin_diff_hh`) |
-| Bypass proximity / สายงาน | เฉพาะ Admin | `MobileSuperUser`, `hospital_employee_list_filter.dart` |
+| พฤติกรรม | แหล่งค่า | ที่อยู่ |
+|----------|----------|---------|
+| บังคับ GPS | `mobile_require_gps` + bypass flags | `MobileAppPolicy`, `gps_requirement.dart` |
+| รัศมีเช็คอินหน้า รพ. | `mobile_hospital_checkin_radius_km` | `MobileAppPolicy`, `hospital_proximity.dart` |
+| ไม่เช็คอิน → ล็อกเมนู | `mobile_checkin_stale_hours` + bypass check-in gate | `MobileAppPolicy`, `home_checkin_gate.dart` |
+| Bypass proximity / สายงาน | หลังบ้าน `/settings/mobile` (demo global, training รายคน, bypass toggles) | `MobileAppPolicy`, `GET /api/mobile/config` |
 | Mock QR (debug) | `--dart-define=ALLOW_MOCK_QR` | `Services.runOnMobliePhone` |
 
-### 2.3 Demo mode วันนี้ทำงานอย่างไร
+### 2.3 Demo / bypass วันนี้ทำงานอย่างไร
 
-Login ด้วยบัญชี **Admin / System Admin** → API ส่ง `mobile_super_user: 1` → แอปข้าม:
+ตั้งค่าจาก **หลังบ้าน** (`/settings/mobile`) หรือ **โหมดฝึกอบรมรายคน** (หน้าแก้ไขพนักงาน) → แอปดึง `GET /api/mobile/config` → `MobileAppPolicy` ควบคุม:
 
-- บังคับ GPS ตอน login / resume
-- ล็อกเมนูเมื่อไม่สแกนเข้างาน
-- กรองรายการ รพ. ตามสายงาน / คนขับ
-- ตรวจระยะ proximity ก่อนเช็คอินหน้างาน
+- บังคับ GPS / ข้าม GPS
+- ล็อกเมนูเมื่อไม่สแกนเข้างาน / ข้าม gate
+- กรองรายการ รพ. ตามสายงาน / ข้าม scope
+- ตรวจระยะ proximity ก่อนเช็คอินหน้างาน (client + server enforce)
 
-**ข้อจำกัด:** ผูกกับ **role Admin** ไม่ใช่การตั้งค่าจากหน้าเว็บ และบาง API ฝั่ง server อาจยัง enforce กฎ business แยกจาก UI
+**หมายเหตุ:** บัญชี Admin (`mobile_super_user`) ยัง bypass **GPS, check-in gate และ employee transaction scope** ได้ — แต่ **proximity / สายงาน** ต้องเปิดจาก `/settings/mobile` หรือโหมดฝึกอบรมรายคน
 
 ---
 
@@ -120,7 +119,7 @@ Login ด้วยบัญชี **Admin / System Admin** → API ส่ง `mo
 
 | Key (เสนอ) | ประเภท | คำอธิบาย | ค่าปัจจุบันในโค้ด |
 |------------|--------|----------|-------------------|
-| `mobile_require_gps` | bool | บังคับ GPS | `true` (ยกเว้น super) |
+| `mobile_require_gps` | bool | บังคับ GPS | `true` (ยกเว้นเมื่อ bypass จาก config) |
 | `mobile_hospital_checkin_radius_km` | float | รัศมีเช็คอิน รพ. | `1.0` |
 | `mobile_checkin_stale_hours` | int | ชม. ไม่เช็คอิน → ล็อกเมนู | `15` |
 | `mobile_driver_location_interval_sec` | int | ช่วงส่งพิกัดขณะขับรถ | ~`90` |
@@ -155,7 +154,7 @@ Login ด้วยบัญชี **Admin / System Admin** → API ส่ง `mo
 
 ---
 
-## 5. API ที่เสนอ (ยังไม่ implement)
+## 5. API (`GET /api/mobile/config`)
 
 ### 5.1 `GET /api/mobile/config`
 
@@ -218,7 +217,7 @@ Login ด้วยบัญชี **Admin / System Admin** → API ส่ง `mo
 
 ---
 
-## 6. หน้าเว็บที่เสนอ
+## 6. หน้าเว็บ (`/settings/mobile`)
 
 **ตำแหน่ง:** `/settings/mobile` หรือแท็บใน `/settings`  
 **สิทธิ์:** `settings` (หรือ permission ใหม่ `mobile_settings`)
@@ -234,13 +233,13 @@ Login ด้วยบัญชี **Admin / System Admin** → API ส่ง `mo
 
 ---
 
-## 7. ฝั่ง Flutter ที่ต้องเพิ่ม (ยังไม่ implement)
+## 7. ฝั่ง Flutter (implement แล้ว)
 
 | งาน | รายละเอียด |
 |-----|------------|
 | `MobileConfig` / `MobileConfigService` | โหลด + cache + `config_version` |
 | แทนที่ hardcode | `GpsRequirement`, `HospitalProximity`, `home_checkin_gate` |
-| รวม `MobileSuperUser` | อ่าน `effective_demo` จาก config + profile |
+| รวม policy ฝั่งแอป | อ่าน `effective_demo` + bypass flags จาก config (ไม่พึ่ง Admin เป็นทางหลัก) | `MobileAppPolicy`, `MobileConfigService` |
 | Banner | แสดงเมื่อ demo / staging / maintenance |
 | Feature gates | ซ่อนเมนู home ตาม `features.*` |
 
@@ -295,15 +294,16 @@ Login ด้วยบัญชี **Admin / System Admin** → API ส่ง `mo
 
 ## 10. ความสัมพันธ์กับ `mobile_super_user` (Admin)
 
-| หัวข้อ | Admin วันนี้ | Demo mode ที่เสนอ |
+| หัวข้อ | Admin วันนี้ | Demo mode / หลังบ้าน |
 |--------|--------------|-------------------|
 | ที่มา | role Admin / System Admin | global toggle + per-user training |
-| Bypass GPS / proximity / check-in | ใช่ (client) | ใช่ (client + server) |
-| เห็น รพ. ทุกสาย | ใช่ | ตั้งได้แยก |
-| ตั้งจากเว็บ | ไม่ได้ | ได้ |
+| Bypass GPS / check-in gate | ใช่ (client + server ตาม policy) | ตั้งได้จาก `/settings/mobile` |
+| Bypass proximity / สายงาน | **ไม่** — ใช้หลังบ้านเท่านั้น | demo / training / bypass toggles |
+| เห็นรายการขนส่งทุกคน (employee scope) | ใช่ | ไม่เปลี่ยน — ยังเป็น Admin |
+| ตั้งจากเว็บ | บางส่วน (proximity/scope ครบแล้ว) | ได้ |
 | เหมาะ production | Admin จริง | **ไม่** — ใช้ staging/training |
 
-**แนวทาง:** คง `mobile_super_user` สำหรับ Admin จริง; demo mode เป็นเลเยอร์แยกที่ควบคุมจาก Settings
+**แนวทาง:** คง `mobile_super_user` สำหรับ Admin จริง (GPS, gate, รายการทั้งหมด); proximity & สายงาน ควบคุมจาก Settings เท่านั้น
 
 ---
 
@@ -313,3 +313,5 @@ Login ด้วยบัญชี **Admin / System Admin** → API ส่ง `mo
 |--------|------|
 | 2026-06-04 | Phase 1: `GET /api/mobile/config`, `/settings/mobile`, Flutter `MobileConfigService` + `MobileAppPolicy` |
 | 2026-06-04 | Phase 2–3: `MobileMutationGuard`, `mobile_training_mode`, maintenance + menu flags, public config API |
+| 2026-06-04 | เอกสาร §2.2: bypass proximity/สายงาน ใช้หลังบ้านแทน Admin-only |
+| 2026-06-04 | โค้ด: Admin ไม่ auto-bypass proximity/สายงาน — ใช้ remote config + training |

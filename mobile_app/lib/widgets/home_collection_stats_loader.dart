@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/cache/home_stats_cache.dart';
-import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/mobile_super_user.dart';
 import 'package:flutterapp/utils/services.dart';
 
@@ -39,9 +38,8 @@ HomeCollectionStatsSnapshot homeCollectionStatsSnapshotFromApiRow(
       (pending - inProg).clamp(0, pending);
   final apiUserId = readHomeCollectionStatsInt(m, 'user_id') ?? 0;
   final scoped = m['scoped'] == true || m['scoped']?.toString() == 'true';
-  final profileSuper = MobileSuperUser.isActive(userinfo) ||
-      MobileAppPolicy.bypassWorkRouteScope(userinfo);
-  final superStats = profileSuper ||
+  final isAdmin = MobileSuperUser.isActive(userinfo);
+  final superStats = isAdmin ||
       m['mobile_super_user'] == true ||
       m['mobile_super_user']?.toString() == '1';
   final loginId = homeStatsLoggedInUserId(userinfo);

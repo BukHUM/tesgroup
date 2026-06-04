@@ -158,10 +158,7 @@ class MobileServerLogSink {
         if (!serviceEnabled) {
           block = {'available': false, 'reason': 'service_disabled'};
         } else {
-          var permission = await Geolocator.checkPermission();
-          if (permission == LocationPermission.denied) {
-            permission = await Geolocator.requestPermission();
-          }
+          final permission = await Geolocator.checkPermission();
           if (permission == LocationPermission.denied ||
               permission == LocationPermission.deniedForever) {
             block = {'available': false, 'reason': 'permission_denied'};

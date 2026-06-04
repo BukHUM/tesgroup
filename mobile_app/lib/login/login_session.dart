@@ -8,8 +8,6 @@ import 'package:flutterapp/cache/home_stats_cache.dart';
 import 'package:flutterapp/home/home1.dart';
 import 'package:flutterapp/services/mobile_master_sync_service.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
-import 'package:flutterapp/utils/gps_requirement.dart';
-import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/services.dart';
 
@@ -67,21 +65,14 @@ Future<bool> loginNavigateToHome(
     final cacheKey = MobileCacheUserKey.fromUserinfo(userinfo);
     await HospitalListCache.dropLegacySharedCaches(userKey: cacheKey);
     await HomeStatsCache.instance.clear(userKey: cacheKey);
-    await MobileConfigService.instance.clearCache();
+    await MobileConfigService.instance.clearAuthConfig();
   }
 
   await MobileConfigService.instance.loadCached();
   await MobileConfigService.instance.refreshFromServer();
 
-  if (MobileAppPolicy.shouldEnforceGps(userinfo)) {
-    if (!await GpsRequirement.ensureEnabled(
-      context,
-      reuseRecentOk: reuseGps,
-    )) {
-      return false;
-    }
-  }
-
+  // GPS is enforced on [MyHome] after navigation — blocking here caused a
+  // silent return to the login form when permission sheets conflicted.
   if (!context.mounted) return false;
   final route = MaterialPageRoute(
     builder: (BuildContext context) => MyHome(userinfo: userinfo),
@@ -111,10 +102,6 @@ Future<bool> loginTryFastRestore(BuildContext context) async {
 
   await MobileConfigService.instance.loadCached();
   await MobileConfigService.instance.refreshFromServer();
-
-  if (MobileAppPolicy.shouldEnforceGps(userinfo)) {
-    if (!await GpsRequirement.ensureEnabled(context)) return false;
-  }
   if (!context.mounted) return false;
 
   await MobileMasterSyncService.instance.applyAuthPayload(body);

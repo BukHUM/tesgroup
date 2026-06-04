@@ -110,13 +110,19 @@ class MobileConfigService {
     }
   }
 
-  Future<void> clearCache() async {
+  /// Clears authenticated config only (keeps pre-login public config).
+  Future<void> clearAuthConfig() async {
     _current = MobileRemoteConfig.defaults();
-    _public = MobilePublicConfig.defaults();
     _loadedFromDisk = false;
-    _publicLoadedFromDisk = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefsKey);
+  }
+
+  Future<void> clearCache() async {
+    await clearAuthConfig();
+    _public = MobilePublicConfig.defaults();
+    _publicLoadedFromDisk = false;
+    final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_publicPrefsKey);
   }
 }

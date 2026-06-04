@@ -22,6 +22,8 @@ class MobileHomeCollectionStatsService
 
         $today = now()->format('Y-m-d');
         $superUser = $user->bypassesMobileEmployeeScope();
+        $bypassWorkRouteScope = app(MobileRemoteConfigService::class)
+            ->shouldBypassWorkRouteScopeForUser($user);
 
         $todayBase = DB::table('tb_transaction')
             ->where('inactive', 0)
@@ -82,7 +84,7 @@ class MobileHomeCollectionStatsService
             'user_id' => $userId,
             'scoped' => ! $superUser,
             'mobile_super_user' => $superUser,
-            'work_route_ids' => $superUser ? [] : $user->workRouteIds(),
+            'work_route_ids' => $bypassWorkRouteScope ? [] : $user->workRouteIds(),
             'total' => $total,
             'completed' => $completed,
             'in_progress' => $inProgress,

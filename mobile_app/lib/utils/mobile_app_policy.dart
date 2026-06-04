@@ -18,19 +18,29 @@ class MobileAppPolicy {
     return s == '1' || s == 'true' || s == 'yes';
   }
 
-  static bool _hasFullBypass(dynamic userinfo) =>
-      isProfileSuper(userinfo) || isTrainingMode(userinfo);
-
   static bool _bypassFromConfig(String flagName, dynamic userinfo) {
-    if (_hasFullBypass(userinfo)) {
+    if (isTrainingMode(userinfo)) {
       return true;
     }
+
     final flags = MobileConfigService.instance.config.flags;
+
+    // Proximity / work-route scope: backend config only (not Admin auto-bypass).
+    if (flagName == 'proximity' || flagName == 'work_route_scope') {
+      return switch (flagName) {
+        'proximity' => flags.bypassProximity,
+        'work_route_scope' => flags.bypassWorkRouteScope,
+        _ => false,
+      };
+    }
+
+    if (isProfileSuper(userinfo)) {
+      return true;
+    }
+
     return switch (flagName) {
       'gps' => flags.bypassGps,
-      'proximity' => flags.bypassProximity,
       'checkin_gate' => flags.bypassCheckinGate,
-      'work_route_scope' => flags.bypassWorkRouteScope,
       _ => false,
     };
   }
@@ -61,7 +71,7 @@ class MobileAppPolicy {
       MobileConfigService.instance.config.flags.checkinStaleHours;
 
   static bool effectiveDemo(dynamic userinfo) {
-    if (_hasFullBypass(userinfo)) {
+    if (isProfileSuper(userinfo) || isTrainingMode(userinfo)) {
       return true;
     }
     return MobileConfigService.instance.config.userOverrides.effectiveDemo;

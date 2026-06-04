@@ -61,7 +61,7 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertFalse($service->shouldBypassProximity(false, true));
     }
 
-    public function test_admin_profile_super_bypasses_without_demo(): void
+    public function test_admin_profile_super_bypasses_gps_and_checkin_not_proximity_or_scope(): void
     {
         $service = app(MobileRemoteConfigService::class);
 
@@ -73,8 +73,9 @@ class MobileRemoteConfigServiceTest extends TestCase
         ]);
 
         $this->assertTrue($service->shouldBypassGps(true, false));
-        $this->assertTrue($service->shouldBypassProximity(true, false));
         $this->assertTrue($service->shouldBypassCheckinGate(true, false));
+        $this->assertFalse($service->shouldBypassProximity(true, false));
+        $this->assertFalse($service->shouldBypassWorkRouteScope(true, false));
     }
 
     public function test_api_payload_includes_flags_and_effective_demo(): void

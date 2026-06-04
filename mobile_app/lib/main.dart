@@ -11,8 +11,12 @@ import 'package:flutterapp/app_root_navigator.dart';
 import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
-import 'package:flutterapp/utils/gps_requirement.dart';
+import 'package:flutterapp/login/login_session.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/services/mobile_outbox_sync_service.dart';
+import 'package:flutterapp/utils/gps_requirement.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
+import 'package:flutterapp/utils/services.dart';
 
 /// Releases [AppApiClient] sockets when the engine is torn down.
 class _AppApiLifecycleObserver extends WidgetsBindingObserver {
@@ -78,11 +82,28 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(MobileOutboxSyncService.instance.flushPending());
-      final ctx = appRootNavigatorKey.currentContext;
-      if (ctx != null && ctx.mounted) {
-        unawaited(GpsRequirement.ensureEnabled(ctx));
-      }
+      unawaited(_recheckGpsAfterResumeIfLoggedIn());
     }
+  }
+
+  /// Avoid GPS prompts on the login screen (conflicts with post-login permission flow).
+  Future<void> _recheckGpsAfterResumeIfLoggedIn() async {
+    final ctx = appRootNavigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+
+    final sv = Services();
+    final token = await sv.getGlobalVariable(sv.keyToken);
+    if (token.trim().isEmpty) return;
+
+    await MobileConfigService.instance.loadCached();
+    final cached = await sv.getGlobalVariable(sv.keyUserProfile);
+    final body = loginParseCachedAuthBody(cached);
+    final userinfo = body != null ? loginUserinfoFromAuthBody(body) : null;
+    if (userinfo == null || !MobileAppPolicy.shouldEnforceGps(userinfo)) {
+      return;
+    }
+    if (!ctx.mounted) return;
+    await GpsRequirement.ensureEnabled(ctx, reuseRecentOk: true);
   }
 
   @override
