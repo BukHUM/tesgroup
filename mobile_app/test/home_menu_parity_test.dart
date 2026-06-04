@@ -22,9 +22,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Primary actions (same Thai copy as old_version home, modulo newlines in one label).
-    expect(find.textContaining('รายการเก็บขนมูลฝอย'), findsWidgets);
-    expect(find.textContaining('โรงพยาบาล'), findsWidgets);
+    // Primary actions (hub label updated from legacy "โรงพยาบาล" wording).
+    expect(find.textContaining('รวมรายการเก็บขนมูลฝอย'), findsWidgets);
     expect(find.textContaining('รายการส่งมูลฝอย'), findsWidgets);
     expect(find.textContaining('โรงงานเผา'), findsWidgets);
     expect(
@@ -41,7 +40,6 @@ void main() {
     expect(find.textContaining('ออกจากระบบ'), findsWidgets);
     expect(find.textContaining('โปรไฟล์'), findsWidgets);
 
-    expect(find.textContaining('รายการวันนี้'), findsWidgets);
     expect(find.textContaining('ระบบขนส่งมูลฝอยติดเชื้อ'), findsWidgets);
     expect(find.textContaining('WTMS'), findsWidgets);
   });

@@ -7,13 +7,12 @@ import 'package:flutterapp/hospitals/hospitals_list_loader.dart';
 import 'package:flutterapp/hospitals/hospitals_qr_scan.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
-import 'package:flutterapp/utils/mobile_super_user.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/widgets/home_collection_stats_panel.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'hospital_collection_detail_actions.dart';
+import 'hospitals_page_list_body.dart';
 import 'hospitals_hub_list_ui.dart';
 import 'hub_today_stats.dart';
 import 'hospital_stats_filter.dart';
@@ -283,88 +282,34 @@ class _HospitalsState extends State<Hospitals> {
   }
 
   Widget _buildBody() {
-    final children = <Widget>[
-      if (_isCollectionHub) _hubStatsPanel(),
-      if (_updateBanner() != null) _updateBanner()!,
-    ];
-
-    if (_hubShowListLoadingShell || _hubShowListLoadingWhileStatsReady) {
-      children.addAll(HospitalsHubListUi.hubListLoadingShell(_hubListFilter));
-    } else if (!_isCollectionHub && data.isEmpty && _isRefreshing) {
-      children.addAll([
-        const SizedBox(height: 48),
-        Center(
-          child: Text(
-            'กำลังโหลดรายการ…',
-            style: AppTheme.prompt(color: AppTheme.gray600),
-          ),
-        ),
-      ]);
-    } else if (_visibleData.isEmpty) {
-      if (_todayListBlocked) {
-        children.add(_collectionGatePanel());
-      } else if (_isCollectionHub) {
-        children.addAll(_hubFilteredListChildren());
-      } else {
-        final filteredEmpty =
-            data.isNotEmpty && widget.statsFilter != null;
-        children.addAll([
-          const SizedBox(height: 48),
-          Center(
-            child: Text(
-              _networkFailed
-                  ? 'ไม่สามารถโหลดรายการได้ — ลองออกเข้าระบบใหม่ หรืออัปเดต API ฝั่งเซิร์ฟเวอร์'
-                  : filteredEmpty
-                      ? 'ไม่มีรายการตามตัวกรองนี้'
-                      : 'ไม่มีรายการ',
-              textAlign: TextAlign.center,
-              style: AppTheme.prompt(
-                fontSize: 15,
-                color: _networkFailed ? AppTheme.error : AppTheme.gray600,
-              ),
-            ),
-          ),
-        ]);
-      }
-    } else {
-      if (_todayListBlocked) {
-        children.add(_collectionGatePanel());
-      } else {
-        if (_hubShowsBacklogGateHint ||
-            (_isPendingBacklogScreen && _gateScheduledDueCount > 0)) {
-          children.add(HospitalsHubListUi.overdueGateHintBanner());
-        }
-        if (_isCollectionHub) {
-          children.addAll(_hubFilteredListChildren());
-        } else {
-          children.addAll(_groupedListChildren());
-        }
-      }
-      if (_loadingMore) {
-        children.add(
-          const Padding(
-            padding: EdgeInsets.all(AppTheme.gapMd),
-            child: Center(
-              child: SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          ),
-        );
-      }
-    }
-
-    final enableScroll = !(data.isEmpty && _isRefreshing);
-    return ListView(
-      controller: enableScroll ? _scrollController : null,
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(
-        top: AppTheme.gapMd,
-        bottom: AppTheme.gapXl,
-      ),
-      children: children,
+    return HospitalsPageListBody(
+      scrollController: _scrollController,
+      statsPanel: _isCollectionHub ? _hubStatsPanel() : null,
+      updateBanner: _updateBanner(),
+      isCollectionHub: _isCollectionHub,
+      hubListFilter: _hubListFilter,
+      hubShowListLoadingShell: _hubShowListLoadingShell,
+      hubShowListLoadingWhileStatsReady: _hubShowListLoadingWhileStatsReady,
+      data: data,
+      isRefreshing: _isRefreshing,
+      visibleData: _visibleData,
+      todayListBlocked: _todayListBlocked,
+      networkFailed: _networkFailed,
+      statsFilter: widget.statsFilter,
+      gateScheduledDueCount: _gateScheduledDueCount,
+      gatePendingBacklogCount: _gatePendingBacklogCount,
+      hubShowsBacklogGateHint: _hubShowsBacklogGateHint,
+      isPendingBacklogScreen: _isPendingBacklogScreen,
+      isScheduledDueScreen: _isScheduledDueScreen,
+      loadingMore: _loadingMore,
+      bypassProximity: MobileAppPolicy.bypassProximity(widget.userinfo),
+      onOpenFilteredList: _openFilteredList,
+      onStartDeparture: (d) => _actions.startDeparture(d),
+      onCheckIn: (d) => _actions.checkIn(d),
+      onCheckOut: (d) => _actions.checkOut(d),
+      onOpenMap: (d) async => _actions.openMaps(d),
+      onUnload: (d) async => _actions.gotoChangePage(d),
+      onCollect: (d) async => _actions.gotoEmpScanPage(d),
     );
   }
 
@@ -379,14 +324,6 @@ class _HospitalsState extends State<Hospitals> {
     );
   }
 
-  Widget _collectionGatePanel() {
-    return HospitalsHubListUi.collectionGatePanel(
-      scheduledDueCount: _gateScheduledDueCount,
-      pendingBacklogCount: _gatePendingBacklogCount,
-      onOpenFilter: _openFilteredList,
-    );
-  }
-
   void _openFilteredList(HospitalStatsFilter filter) {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
@@ -395,86 +332,6 @@ class _HospitalsState extends State<Hospitals> {
           statsFilter: filter,
           homeScheduledDueCount: widget.homeScheduledDueCount,
           homePendingBacklogCount: widget.homePendingBacklogCount,
-        ),
-      ),
-    );
-  }
-
-  List<HospitalsModel> get _scheduledItems =>
-      _visibleData.where((d) => d.isScheduledGroup).toList();
-
-  List<HospitalsModel> get _todayItems =>
-      _visibleData.where((d) => d.listGroup == 'today').toList();
-
-  List<Widget> _hubFilteredListChildren() {
-    return HospitalsHubListUi.hubFilteredListChildren(
-      filter: _hubListFilter,
-      items: _visibleData,
-      cardBuilder: _hospitalCard,
-    );
-  }
-
-  List<Widget> _groupedListChildren() {
-    return HospitalsHubListUi.groupedListChildren(
-      scheduled: _scheduledItems,
-      today: _todayItems,
-      showTodaySection: !_isPendingBacklogScreen && !_isScheduledDueScreen,
-      cardBuilder: _hospitalCard,
-    );
-  }
-
-  Widget _hospitalCard(HospitalsModel d) {
-    return TesListCard(
-      margin: const EdgeInsets.symmetric(
-        horizontal: AppTheme.screenPaddingH,
-        vertical: AppTheme.gapSm,
-      ),
-      padding: EdgeInsets.zero,
-      child: Theme(
-        data: Theme.of(context).copyWith(
-          dividerColor: Colors.transparent,
-        ),
-        child: ExpansionTile(
-          tilePadding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.screenPaddingH,
-            vertical: AppTheme.gapSm,
-          ),
-          childrenPadding: const EdgeInsets.fromLTRB(
-            AppTheme.gapMd,
-            0,
-            AppTheme.gapMd,
-            AppTheme.gapMd,
-          ),
-          title: Text(
-            d.hospitalname,
-            style: GoogleFonts.prompt(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.gray800,
-            ),
-          ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              HospitalsHubListUi.transactionSubtitle(d),
-              style: GoogleFonts.prompt(
-                fontSize: 12,
-                color: AppTheme.gray600,
-              ),
-            ),
-          ),
-          children: <Widget>[
-            HospitalCollectionDetailActions(
-              d: d,
-              bypassProximity: MobileSuperUser.isActive(widget.userinfo),
-              onStartDeparture: () => _actions.startDeparture(d),
-              onCheckIn: () => _actions.checkIn(d),
-              onCheckOut: () => _actions.checkOut(d),
-              onOpenMap: () => _actions.openMaps(d),
-              onUnload: () => _actions.gotoChangePage(d),
-              onCollect: () => _actions.gotoEmpScanPage(d),
-            ),
-          ],
         ),
       ),
     );

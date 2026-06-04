@@ -1,29 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutterapp/cache/hospital_list_cache.dart';
-import 'package:flutterapp/cache/home_stats_cache.dart';
-import 'package:flutterapp/checkinprepare/checkinprepare.page.dart';
-import 'package:flutterapp/factory/factory.page.dart';
-import 'package:flutterapp/firstweight/firstweight.page.dart';
-import 'package:flutterapp/home/testshare.dart';
-import 'package:flutterapp/login/login.dart';
-import 'package:flutterapp/reqchangepos/reqchangepos.page.dart';
-import 'package:flutterapp/services/driver_location_track_service.dart';
+import 'package:flutterapp/home/home_checkin_gate.dart';
+import 'package:flutterapp/home/home_drawer_ui.dart';
+import 'package:flutterapp/home/home_menu.dart';
+import 'package:flutterapp/home/home_server_clock.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/services/mobile_master_sync_service.dart';
 import 'package:flutterapp/services/mobile_outbox_sync_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
-import 'package:flutterapp/utils/mobile_cache_user_key.dart';
-import 'package:flutterapp/utils/mobile_super_user.dart';
-import 'package:flutterapp/widgets/employee_profile_card.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
-import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/widgets/employee_profile_card.dart';
+import 'package:flutterapp/widgets/mobile_demo_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
-import 'package:flutterapp/hospitals/hospitals.page.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 
 class MyHome extends StatefulWidget {
   final dynamic userinfo;
@@ -35,48 +26,31 @@ class MyHome extends StatefulWidget {
 
 class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   static const String _homeHeadline = 'ระบบขนส่งมูลฝอยติดเชื้อ';
-  static const String _homeSubtitle = 'WTMS';
 
-  static const List<String> _thaiMonthsShort = [
-    'ม.ค.',
-    'ก.พ.',
-    'มี.ค.',
-    'เม.ย.',
-    'พ.ค.',
-    'มิ.ย.',
-    'ก.ค.',
-    'ส.ค.',
-    'ก.ย.',
-    'ต.ค.',
-    'พ.ย.',
-    'ธ.ค.',
-  ];
-
-  final ValueNotifier<DateTime> _serverClock =
-      ValueNotifier<DateTime>(DateTime(1900, 1, 1));
-  bool isShowError = true;
-  bool isNeedCheckIN = false;
-
-  /// Opens the home drawer (hamburger).
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-
-  /// Local UI clock (1s tick). Cancelled in [dispose] so widget tests do not leak timers.
-  Timer? _localClockTimer;
+  final HomeServerClock _clock = HomeServerClock();
+  bool isNeedCheckIN = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    checkTimeDIFF();
-    _serverClock.value = DateTime(1900, 1, 1);
+    isNeedCheckIN = homeNeedsCheckIn(widget.userinfo);
+    _clock.reset();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      if (!MobileSuperUser.isActive(widget.userinfo)) {
-        await GpsRequirement.ensureEnabled(context);
+      await MobileConfigService.instance.loadCached();
+      await MobileConfigService.instance.refreshFromServer();
+      if (!mounted) return;
+      if (MobileAppPolicy.shouldEnforceGps(widget.userinfo)) {
+        await GpsRequirement.ensureEnabled(context, reuseRecentOk: true);
       }
       if (!mounted) return;
-      fetchGetDateTime();
-      unawaited(MobileMasterSyncService.instance.syncFromServerIfStale(context));
+      setState(() {});
+      await _refreshServerClock();
+      unawaited(
+        MobileMasterSyncService.instance.syncFromServerIfStale(context),
+      );
       unawaited(MobileOutboxSyncService.instance.flushPending());
       _scheduleLocalClockTick();
     });
@@ -92,32 +66,31 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
 
   Future<void> _recheckGpsAfterResume() async {
     if (!mounted) return;
-    if (!MobileSuperUser.isActive(widget.userinfo)) {
-      await GpsRequirement.ensureEnabled(context);
+    if (MobileAppPolicy.shouldEnforceGps(widget.userinfo)) {
+      await GpsRequirement.ensureEnabled(context, reuseRecentOk: true);
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _localClockTimer?.cancel();
-    _serverClock.dispose();
+    _clock.dispose();
     super.dispose();
   }
 
-  void checkTimeDIFF() {
-    if (MobileSuperUser.isActive(widget.userinfo)) {
-      isNeedCheckIN = false;
-      return;
-    }
-    try {
-      final raw = widget.userinfo['checkin_diff_hh'];
-      if (raw == null) return;
-      final diff = int.parse(raw.toString().replaceAll('null', '999'));
-      if (diff > 15) {
-        isNeedCheckIN = true;
-      }
-    } catch (_) {}
+  Future<void> _refreshServerClock() async {
+    await _clock.fetchFromServer(context);
+    if (mounted) setState(() {});
+  }
+
+  void _scheduleLocalClockTick() {
+    if (!mounted) return;
+    _clock.scheduleLocalTick(_scheduleLocalClockTick);
+  }
+
+  void _onCheckInResult(bool needCheckIn) {
+    if (!mounted) return;
+    setState(() => isNeedCheckIN = needCheckIn);
   }
 
   @override
@@ -125,24 +98,41 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: AppTheme.gray50,
-      endDrawer: _buildHomeDrawer(context),
+      endDrawer: buildHomeEndDrawer(
+        context: context,
+        userinfo: widget.userinfo,
+      ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _topHomeBar(),
+            TesHomeTopStrip(
+              compact: true,
+              headline: _homeHeadline,
+              subtitle: kHomeDrawerSubtitle,
+              leading: homeAppIcon(size: 36),
+              trailing: IconButton(
+                icon: const Icon(Icons.menu_rounded),
+                tooltip: 'เมนู',
+                color: AppTheme.primary700,
+                onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+              ),
+            ),
             Expanded(
               child: RefreshIndicator(
                 color: AppTheme.primary600,
                 onRefresh: () async {
                   ProgressDialog.dismissAll();
-                  fetchGetDateTime();
+                  await MobileConfigService.instance.refreshFromServer();
+                  if (mounted) setState(() {});
+                  await _refreshServerClock();
                 },
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
                     const SliverToBoxAdapter(child: SizedBox(height: 6)),
-                    SliverToBoxAdapter(child: _homeCurrentTimeCard()),
+                    const SliverToBoxAdapter(child: MobileDemoBanner()),
+                    SliverToBoxAdapter(child: HomeCurrentTimeCard(clock: _clock)),
                     const SliverToBoxAdapter(child: SizedBox(height: 8)),
                     SliverToBoxAdapter(
                       child: EmployeeProfileCard(userinfo: widget.userinfo),
@@ -167,7 +157,11 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                     ),
                     SliverFillRemaining(
                       hasScrollBody: false,
-                      child: _mainMenuColumn(),
+                      child: HomeMainMenuColumn(
+                        userinfo: widget.userinfo,
+                        isNeedCheckIN: isNeedCheckIN,
+                        onCheckInResult: _onCheckInResult,
+                      ),
                     ),
                   ],
                 ),
@@ -177,553 +171,5 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
         ),
       ),
     );
-  }
-
-  Widget _homeAppIcon({double size = 48}) {
-    final errIconSize = size >= 44 ? 36.0 : 28.0;
-    final logoH = size;
-    final logoW = size * 2.6;
-    return Image.asset(
-      'images/logo-removebg-preview.png',
-      width: logoW,
-      height: logoH,
-      fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) => FaIcon(
-        FontAwesomeIcons.recycle,
-        size: errIconSize,
-        color: AppTheme.primary600,
-      ),
-    );
-  }
-
-  /// Compact strip: same gradient + typography as [TesHomeTopStrip] (no tall [DrawerHeader]).
-  Widget _drawerCompactHeader(String displayName) {
-    return Material(
-      color: AppTheme.primaryContainer,
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              AppTheme.primaryContainer,
-              Colors.white.withValues(alpha: 0.92),
-            ],
-          ),
-          border: const Border(
-            bottom: BorderSide(color: AppTheme.gray200, width: 1),
-          ),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (displayName.isNotEmpty)
-              Text(
-                displayName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.prompt(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.gray800,
-                  height: 1.25,
-                ),
-              ),
-            if (displayName.isNotEmpty) const SizedBox(height: 4),
-            Text(
-              _homeSubtitle,
-              style: GoogleFonts.prompt(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppTheme.gray600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHomeDrawer(BuildContext context) {
-    final u = widget.userinfo;
-    String gv(String k) {
-      if (u is! Map) return '';
-      return u[k]?.toString().trim() ?? '';
-    }
-
-    final displayName = gv('full_name').isNotEmpty ? gv('full_name') : gv('uname');
-
-    return Drawer(
-      backgroundColor: AppTheme.gray50,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _drawerCompactHeader(displayName),
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 2,
-                    ),
-                    leading: const FaIcon(
-                      FontAwesomeIcons.user,
-                      color: AppTheme.primary700,
-                      size: 20,
-                    ),
-                    title: Text(
-                      'โปรไฟล์',
-                      style: GoogleFonts.prompt(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.gray800,
-                      ),
-                    ),
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      _showProfileBottomSheet();
-                    },
-                  ),
-                  const Divider(height: 1, thickness: 1, color: AppTheme.gray200),
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 2,
-                    ),
-                    leading: const FaIcon(
-                      FontAwesomeIcons.rightFromBracket,
-                      color: AppTheme.error,
-                      size: 20,
-                    ),
-                    title: Text(
-                      'ออกจากระบบ',
-                      style: GoogleFonts.prompt(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.error,
-                      ),
-                    ),
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      _performLogout();
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showProfileBottomSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) {
-        final u = widget.userinfo;
-        String gv(String k) {
-          if (u is! Map) return '';
-          return u[k]?.toString().trim() ?? '';
-        }
-
-        Widget row(String label, String value) {
-          if (value.isEmpty) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 88,
-                  child: Text(
-                    label,
-                    style: GoogleFonts.prompt(
-                      fontSize: 13,
-                      color: AppTheme.gray600,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    value,
-                    style: GoogleFonts.prompt(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'โปรไฟล์',
-                style: GoogleFonts.prompt(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 12),
-              row('ชื่อ', gv('first_name').isNotEmpty
-                  ? gv('first_name')
-                  : gv('full_name').split(' ').first),
-              row('นามสกุล', gv('last_name')),
-              row('รหัสพนักงาน',
-                  gv('user_code').isNotEmpty ? gv('user_code') : gv('uname')),
-              row('ตำแหน่ง', gv('position_name')),
-              row('สายงาน', gv('work_route_labels')),
-              row('อีเมล', gv('email')),
-              row('เบอร์', gv('phone')),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _performLogout() async {
-    DriverLocationTrackService.instance.stop();
-    final cacheKey = MobileCacheUserKey.fromUserinfo(widget.userinfo);
-    await HospitalListCache.dropLegacySharedCaches(userKey: cacheKey);
-    await HomeStatsCache.instance.clear(userKey: cacheKey);
-    final sv = Services();
-    sv.showLoading = false;
-    await sv.revokeAuthTokenOnServer();
-    await sv.setGlobalVariable(sv.keyUserProfile, '');
-    await sv.setGlobalVariable(sv.keyToken, '');
-    await sv.setGlobalVariable(sv.keyLogIdentity, '');
-    if (!mounted) return;
-    final materialPageRoute =
-        MaterialPageRoute(builder: (BuildContext context) => const Login());
-    Navigator.of(context).pushAndRemoveUntil(
-      materialPageRoute,
-      (Route<dynamic> route) => false,
-    );
-  }
-
-  Widget _mainMenuColumn() {
-    if (isNeedCheckIN) {
-      return Column(
-        children: [
-          Expanded(child: btnScanQrCheckIN()),
-        ],
-      );
-    }
-    final items = <Widget>[
-      btnHospitalTransection(),
-      btnFactoryTransection(),
-      btnScanQrCheckIN(),
-      btnRequestChangePosition(),
-      btnScanQrSaveFirstWeight(),
-    ];
-    return Column(
-      children: [
-        for (final item in items) Expanded(child: item),
-      ],
-    );
-  }
-
-  Widget _topHomeBar() {
-    return TesHomeTopStrip(
-      compact: true,
-      headline: _homeHeadline,
-      subtitle: _homeSubtitle,
-      leading: _homeAppIcon(size: 36),
-      trailing: IconButton(
-        icon: const Icon(Icons.menu_rounded),
-        tooltip: 'เมนู',
-        color: AppTheme.primary700,
-        onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
-      ),
-    );
-  }
-
-  static String _formatThaiDate(DateTime d) {
-    final m = d.month;
-    final month =
-        (m >= 1 && m <= 12) ? _thaiMonthsShort[m - 1] : '$m';
-    return '${d.day} $month ${d.year + 543}';
-  }
-
-  /// Compact clock + date (Thai BE) for one-screen home.
-  Widget _homeCurrentTimeCard() {
-    return ValueListenableBuilder<DateTime>(
-      valueListenable: _serverClock,
-      builder: (context, value, __) {
-        final timeStr = DateFormat('HH:mm:ss').format(value);
-        final dateStr = _formatThaiDate(value);
-        final waiting = isShowError;
-        return Padding(
-          padding:
-              const EdgeInsets.symmetric(horizontal: AppTheme.screenPaddingH),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              border: Border.all(color: AppTheme.gray200),
-              boxShadow: AppTheme.cardShadow,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.schedule_rounded,
-                  size: 20,
-                  color: AppTheme.primary600,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  waiting ? '--:--:--' : timeStr,
-                  style: AppTheme.prompt(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.gray800,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  waiting ? 'รอเวลาเซิร์ฟเวอร์…' : dateStr,
-                  style: AppTheme.prompt(
-                    fontSize: 13,
-                    color: waiting ? AppTheme.error : AppTheme.gray600,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget btnScanQrCheckIN() {
-    return TesHomeMenuTile(
-      compact: true,
-      gradientColors: AppGradients.homeMenuCheckIn,
-      onPressed: () {
-        isShowError = false;
-        if (isShowError) {
-        } else {
-          final needBeforeRoute = isNeedCheckIN;
-          final materialPageRoute = MaterialPageRoute(
-            builder: (BuildContext context) => CheckInPrepare(
-              userinfo: widget.userinfo,
-            ),
-          );
-          Navigator.of(context).push(materialPageRoute).then((Object? res) {
-            if (!mounted) return;
-            setState(() {
-              if (res == null) {
-                isNeedCheckIN = needBeforeRoute;
-              } else if (res is bool) {
-                isNeedCheckIN = res;
-              }
-            });
-          });
-        }
-      },
-      label: 'สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ',
-      icon: FontAwesomeIcons.idCard,
-    );
-  }
-
-  Widget btnScanQrSaveFirstWeight() {
-    return TesHomeMenuTile(
-      compact: true,
-      gradientColors: AppGradients.homeMenuFirstWeight,
-      onPressed: () {
-        isShowError = false;
-        if (isShowError) {
-        } else {
-          final materialPageRoute = MaterialPageRoute(
-            builder: (BuildContext context) =>
-                FirstWeight(paramsdatatype: ''),
-          );
-          Navigator.of(context).push(materialPageRoute).then((res) {
-          });
-        }
-      },
-      label: 'เก็บน้ำหนักถังครั้งแรก',
-      icon: FontAwesomeIcons.weightScale,
-    );
-  }
-
-  Widget btnScanQrSavePositionToHosFac() {
-    return TesHomeMenuTile(
-      gradientColors: AppGradients.position,
-      onPressed: () {
-        isShowError = false;
-        if (isShowError) {
-        } else {
-          final materialPageRoute = MaterialPageRoute(
-            builder: (BuildContext context) =>
-                FirstWeight(paramsdatatype: 'setposition'),
-          );
-          Navigator.of(context).push(materialPageRoute).then((res) {
-          });
-        }
-      },
-      label: 'ระบุสถานที่เก็บถัง',
-      icon: FontAwesomeIcons.locationDot,
-    );
-  }
-
-  Widget btnScanQrSendDamagedBin() {
-    return TesHomeMenuTile(
-      gradientColors: AppGradients.damage,
-      onPressed: () {
-        isShowError = false;
-        if (isShowError) {
-        } else {
-          final materialPageRoute = MaterialPageRoute(
-            builder: (BuildContext context) => TestShare(),
-          );
-          Navigator.of(context).push(materialPageRoute).then((res) {
-          });
-        }
-      },
-      label: 'แจ้งถังชำรุดเสียหาย / จำหน่ายถัง',
-      icon: FontAwesomeIcons.triangleExclamation,
-    );
-  }
-
-  Widget btnHospitalTransection() {
-    return TesHomeMenuTile(
-      compact: true,
-      gradientColors: AppGradients.homeMenuHospital,
-      onPressed: () {
-        final materialPageRoute =
-            MaterialPageRoute(
-              builder: (BuildContext context) => Hospitals(
-                userinfo: widget.userinfo,
-              ),
-            );
-        Navigator.of(context).push(materialPageRoute);
-      },
-      label: 'รวมรายการเก็บขนมูลฝอย',
-      icon: FontAwesomeIcons.hospital,
-    );
-  }
-
-  Widget btnFactoryTransection() {
-    return TesHomeMenuTile(
-      compact: true,
-      gradientColors: AppGradients.homeMenuFactory,
-      onPressed: () {
-        final materialPageRoute =
-            MaterialPageRoute(builder: (BuildContext context) => FactoryPage());
-        Navigator.of(context).push(materialPageRoute);
-      },
-      label: 'รายการส่งมูลฝอยโรงงานเผา',
-      icon: FontAwesomeIcons.industry,
-    );
-  }
-
-  Widget btnRequestChangePosition() {
-    return TesHomeMenuTile(
-      compact: true,
-      gradientColors: AppGradients.homeMenuChangeRequest,
-      onPressed: () {
-        final materialPageRoute = MaterialPageRoute(
-          builder: (BuildContext context) => ReqChangePosPage(),
-        );
-        Navigator.of(context).push(materialPageRoute);
-      },
-      label: 'ร้องขอเปลี่ยนข้อมูลถัง',
-      icon: FontAwesomeIcons.penToSquare,
-    );
-  }
-
-  void _scheduleLocalClockTick() {
-    _localClockTimer?.cancel();
-    if (!mounted) return;
-    _serverClock.value =
-        _serverClock.value.add(const Duration(seconds: 1));
-    _localClockTimer = Timer(const Duration(seconds: 1), _scheduleLocalClockTick);
-  }
-
-  DateTime? _parseServerDateTime(dynamic data) {
-    if (data == null) return null;
-    String? s;
-    if (data is Map) {
-      s = data['serverDate']?.toString() ?? data['server_datetime']?.toString();
-    } else if (data is List && data.isNotEmpty) {
-      final row = data.first;
-      if (row is Map) {
-        s = row['serverDate']?.toString() ??
-            row['server_datetime']?.toString();
-      }
-    }
-    if (s == null || s.trim().isEmpty) return null;
-    final t = s.trim();
-    return DateTime.tryParse(t) ?? DateTime.tryParse(t.replaceFirst(' ', 'T'));
-  }
-
-  void fetchGetDateTime() {
-    final sv = Services();
-    sv.showLoading = false;
-    final params = <String, dynamic>{};
-    sv.apiUrl = 'api/getdatetime';
-    sv.getData(params, context, null).then((value) {
-      if (!mounted) return;
-      final sc = value['statusCode'];
-      final ok = sc == 200 || sc == '200';
-      if (!ok) {
-        setState(() => isShowError = true);
-        return;
-      }
-      MapHTTP res;
-      try {
-        res = MapHTTP.fromJson(value as Map<String, dynamic>);
-      } catch (e, st) {
-        debugPrint('fetchGetDateTime parse: $e\n$st');
-        if (!mounted) return;
-        setState(() => isShowError = true);
-        return;
-      }
-      if (res.statusCode == '200') {
-        final parsed = _parseServerDateTime(res.body.data);
-        if (parsed != null) {
-          setState(() {
-            isShowError = false;
-            _serverClock.value = parsed;
-          });
-        } else {
-          setState(() => isShowError = true);
-        }
-      }
-    }).catchError((onError) {
-      if (!mounted) return;
-      isShowError = true;
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('ไม่สามารถดึงเวลาจากเซิร์ฟเวอร์'),
-          content: Text(onError.toString()),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      );
-    });
   }
 }

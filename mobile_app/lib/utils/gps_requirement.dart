@@ -22,6 +22,8 @@ class GpsRequirement {
   GpsRequirement._();
 
   static Future<bool> _chain = Future.value(true);
+  static DateTime? _lastOkAt;
+  static const Duration _reuseOkTtl = Duration(minutes: 3);
 
   static const String _mandatoryLine1 =
       'ระบบจัดการขนส่งมูลฝอยติดเชื้อ บังคับใช้งาน GPS เพื่อบันทึกข้อมูลการขนส่ง';
@@ -56,13 +58,28 @@ class GpsRequirement {
   }
 
   /// Blocks with a non-dismissible dialog until location works or [context] is unmounted.
-  static Future<bool> ensureEnabled(BuildContext context) {
+  ///
+  /// When [reuseRecentOk] is true and GPS was OK within [_reuseOkTtl], skips dialogs.
+  static Future<bool> ensureEnabled(
+    BuildContext context, {
+    bool reuseRecentOk = false,
+  }) {
     final ctx = context;
     _chain = _chain.then((_) async {
       if (!ctx.mounted) return false;
-      return _ensureBody(ctx);
+      if (reuseRecentOk && await _isRecentlyOk()) return true;
+      final ok = await _ensureBody(ctx);
+      if (ok) _lastOkAt = DateTime.now();
+      return ok;
     }).catchError((Object? _, StackTrace? __) => false);
     return _chain;
+  }
+
+  static Future<bool> _isRecentlyOk() async {
+    final at = _lastOkAt;
+    if (at == null) return false;
+    if (DateTime.now().difference(at) > _reuseOkTtl) return false;
+    return (await evaluate()) == GpsRequirementStatus.ok;
   }
 
   static Future<bool> _ensureBody(BuildContext context) async {
@@ -70,7 +87,10 @@ class GpsRequirement {
 
     while (context.mounted) {
       final status = await evaluate();
-      if (status == GpsRequirementStatus.ok) return true;
+      if (status == GpsRequirementStatus.ok) {
+        _lastOkAt = DateTime.now();
+        return true;
+      }
       if (!context.mounted) return false;
 
       // Pre-permission notice: only when OS permission not granted yet (not when

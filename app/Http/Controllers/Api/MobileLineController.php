@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Concerns\HandlesMobileIdempotency;
 use App\Models\Transaction;
+use App\Models\User;
 use App\Services\LineCollectionNotificationService;
+use App\Services\Mobile\MobileMutationGuard;
 use App\Services\TransactionCollectionStatusService;
 use App\Support\GeoDistance;
 use Illuminate\Http\Request;
@@ -122,6 +124,16 @@ class MobileLineController extends Controller
         $lat = GeoDistance::parseCoordinate($request->input('latitude'));
         $lng = GeoDistance::parseCoordinate($request->input('longitude'));
 
+        $actor = $request->user();
+        if ($actor instanceof User) {
+            $guard = app(MobileMutationGuard::class);
+            if ($violation = $guard->validateHospitalCheckIn($actor, $transaction, $lat, $lng)) {
+                return response()->json(array_merge($violation, [
+                    'appver' => $this->getAppVersion(),
+                ]), 200);
+            }
+        }
+
         $result = $this->collectionStatus->checkIn(
             $transaction,
             $lat,
@@ -133,6 +145,13 @@ class MobileLineController extends Controller
         $payload = array_merge($result, [
             'appver' => $this->getAppVersion(),
         ]);
+
+        if ($actor instanceof User && ($result['fnsuccess'] ?? '') === 'true') {
+            app(MobileMutationGuard::class)->auditDemoMutation($actor, 'hospital_check_in', [
+                'transaction_id' => (int) $transaction->id,
+            ]);
+        }
+
         $this->mobileIdempotencyStore($request, $payload);
 
         return response()->json($payload, 200);

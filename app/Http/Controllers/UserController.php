@@ -129,6 +129,7 @@ class UserController extends Controller
             ],
             'user_code' => ['nullable', 'string', 'max:20', Rule::unique('tb_user', 'user_code')],
             'inactive' => 'boolean',
+            'mobile_training_mode' => 'boolean',
             'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
             'route_zone_ids' => $requiresWorkRoutes ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
             'route_zone_ids.*' => [
@@ -192,6 +193,7 @@ class UserController extends Controller
                 'user_level' => $primaryDep,
                 'user_code' => $request->user_code,
                 'inactive' => $request->has('inactive') ? 1 : 0,
+                'mobile_training_mode' => $request->boolean('mobile_training_mode'),
                 'update_by' => auth()->id(),
             ]);
 
@@ -304,6 +306,7 @@ class UserController extends Controller
             ],
             'user_code' => ['nullable', 'string', 'max:20', Rule::unique('tb_user', 'user_code')->ignore($user->id)],
             'inactive' => 'boolean',
+            'mobile_training_mode' => 'boolean',
             'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
             'remove_avatar' => 'nullable|boolean',
             'route_zone_ids' => $requiresWorkRoutes ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
@@ -369,6 +372,7 @@ class UserController extends Controller
                 'user_level' => $primaryDep,
                 'user_code' => $request->user_code,
                 'inactive' => $request->has('inactive') ? 1 : 0,
+                'mobile_training_mode' => $request->boolean('mobile_training_mode'),
                 'update_by' => auth()->id(),
             ];
 

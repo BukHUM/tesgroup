@@ -250,12 +250,8 @@ class HosptransectionActions {
     )
         .then((res) {
       if (!isMounted()) return;
-      if (res == '<[callagain]>') {
-        subScanQrCode(qrCode);
-      } else {
-        session.applyList(res as List<HospTransectionModel>);
-        onChanged();
-      }
+      session.applyList(res);
+      onChanged();
     });
   }
 

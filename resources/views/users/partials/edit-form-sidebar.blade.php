@@ -57,6 +57,25 @@
 @endcomponent
 
 @component('hospitals.partials.form-section', [
+    'id' => 'section-mobile',
+    'title' => 'แอปมือถือ',
+    'icon' => 'fas fa-mobile-screen',
+    'iconClass' => 'text-primary-600',
+    'tone' => 'note',
+])
+    <label class="flex cursor-pointer items-start gap-3 rounded-md border border-amber-100 bg-amber-50/60 px-3 py-3 transition hover:bg-amber-50">
+        <input type="hidden" name="mobile_training_mode" value="0">
+        <input type="checkbox" name="mobile_training_mode" value="1"
+               {{ old('mobile_training_mode', $user->mobile_training_mode) ? 'checked' : '' }}
+               class="mt-0.5 rounded border-gray-300 text-amber-600 shadow-sm focus:border-amber-300 focus:ring focus:ring-amber-200 focus:ring-opacity-50">
+        <span>
+            <span class="block text-sm font-medium text-gray-900">โหมดฝึกอบรม (มือถือ)</span>
+            <span class="mt-0.5 block text-xs text-gray-600">ข้าม GPS / ระยะห่าง / ล็อกเช็คอิน / สายงาน — ใช้สำหรับฝึกอบรมพนักงานใหม่</span>
+        </span>
+    </label>
+@endcomponent
+
+@component('hospitals.partials.form-section', [
     'id' => 'section-meta',
     'title' => 'ข้อมูลระบบ',
     'icon' => 'fas fa-clock',

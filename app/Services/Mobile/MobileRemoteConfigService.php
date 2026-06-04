@@ -1,0 +1,357 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use App\Models\User;
+use App\Services\AppSettingService;
+use Illuminate\Support\Facades\DB;
+
+class MobileRemoteConfigService
+{
+    public function __construct(
+        private readonly AppSettingService $settings,
+    ) {}
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function formValues(): array
+    {
+        $defaults = (array) config('mobile.defaults', []);
+        $this->settings->warmUp($defaults);
+
+        $out = [];
+        foreach (array_keys($defaults) as $key) {
+            $out[$key] = $this->settings->get($key, $defaults[$key]);
+        }
+        $out['mobile_config_version'] = $this->configVersion();
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    public function saveFromForm(array $input): void
+    {
+        $defaults = (array) config('mobile.defaults', []);
+
+        $this->settings->set('mobile_demo_mode_enabled', $this->boolToStored($input['mobile_demo_mode_enabled'] ?? false));
+        $this->settings->set('mobile_demo_bypass_gps', $this->boolToStored($input['mobile_demo_bypass_gps'] ?? false));
+        $this->settings->set('mobile_demo_bypass_proximity', $this->boolToStored($input['mobile_demo_bypass_proximity'] ?? false));
+        $this->settings->set('mobile_demo_bypass_checkin_gate', $this->boolToStored($input['mobile_demo_bypass_checkin_gate'] ?? false));
+        $this->settings->set('mobile_demo_bypass_work_route_scope', $this->boolToStored($input['mobile_demo_bypass_work_route_scope'] ?? false));
+        $this->settings->set('mobile_show_environment_banner', $this->boolToStored($input['mobile_show_environment_banner'] ?? false));
+
+        $banner = trim((string) ($input['mobile_environment_banner_text'] ?? ''));
+        $maxBanner = (int) config('mobile.limits.mobile_environment_banner_text.max', 120);
+        if (strlen($banner) > $maxBanner) {
+            $banner = mb_substr($banner, 0, $maxBanner);
+        }
+        $this->settings->set('mobile_environment_banner_text', $banner !== '' ? $banner : (string) ($defaults['mobile_environment_banner_text'] ?? 'โหมดทดสอบ'));
+
+        $this->settings->set('mobile_require_gps', $this->boolToStored($input['mobile_require_gps'] ?? true));
+
+        $radius = (float) ($input['mobile_hospital_checkin_radius_km'] ?? $defaults['mobile_hospital_checkin_radius_km'] ?? 1.0);
+        $radiusMin = (float) config('mobile.limits.mobile_hospital_checkin_radius_km.min', 0.1);
+        $radiusMax = (float) config('mobile.limits.mobile_hospital_checkin_radius_km.max', 50.0);
+        $radius = max($radiusMin, min($radiusMax, $radius));
+
+        $stale = (int) ($input['mobile_checkin_stale_hours'] ?? $defaults['mobile_checkin_stale_hours'] ?? 15);
+        $staleMin = (int) config('mobile.limits.mobile_checkin_stale_hours.min', 1);
+        $staleMax = (int) config('mobile.limits.mobile_checkin_stale_hours.max', 168);
+        $stale = max($staleMin, min($staleMax, $stale));
+
+        $this->settings->set('mobile_hospital_checkin_radius_km', (string) $radius);
+        $this->settings->set('mobile_checkin_stale_hours', (string) $stale);
+
+        $this->settings->set('mobile_maintenance_enabled', $this->boolToStored($input['mobile_maintenance_enabled'] ?? false));
+        $maintenanceMsg = trim((string) ($input['mobile_maintenance_message'] ?? ''));
+        $maxMaint = (int) config('mobile.limits.mobile_maintenance_message.max', 500);
+        if (strlen($maintenanceMsg) > $maxMaint) {
+            $maintenanceMsg = mb_substr($maintenanceMsg, 0, $maxMaint);
+        }
+        $this->settings->set(
+            'mobile_maintenance_message',
+            $maintenanceMsg !== '' ? $maintenanceMsg : (string) ($defaults['mobile_maintenance_message'] ?? '')
+        );
+
+        foreach ([
+            'mobile_menu_collection_enabled',
+            'mobile_menu_factory_enabled',
+            'mobile_menu_checkin_prepare_enabled',
+            'mobile_menu_tank_change_enabled',
+            'mobile_menu_first_weight_enabled',
+        ] as $menuKey) {
+            $this->settings->set($menuKey, $this->boolToStored($input[$menuKey] ?? true));
+        }
+
+        $this->bumpConfigVersion();
+    }
+
+    /**
+     * Public payload before login (maintenance only).
+     *
+     * @return array<string, mixed>
+     */
+    public function publicApiPayload(): array
+    {
+        $defaults = (array) config('mobile.defaults', []);
+
+        return [
+            'fnsuccess' => true,
+            'config_version' => $this->configVersion(),
+            'maintenance' => [
+                'enabled' => $this->isMaintenanceMode(),
+                'message' => $this->maintenanceMessage(),
+            ],
+            'appver' => $this->appVersion(),
+        ];
+    }
+
+    public function isMaintenanceMode(): bool
+    {
+        return $this->getBool('mobile_maintenance_enabled', false);
+    }
+
+    public function maintenanceMessage(): string
+    {
+        $defaults = (array) config('mobile.defaults', []);
+        $msg = trim((string) $this->settings->get(
+            'mobile_maintenance_message',
+            $defaults['mobile_maintenance_message'] ?? ''
+        ));
+
+        return $msg !== '' ? $msg : 'ระบบปิดปรับปรุงชั่วคราว';
+    }
+
+    public function userInTrainingMode(User $user): bool
+    {
+        return (bool) ($user->mobile_training_mode ?? false);
+    }
+
+    public function isDemoModeEnabled(): bool
+    {
+        return $this->getBool('mobile_demo_mode_enabled', false);
+    }
+
+    public function effectiveDemoForUser(User $user): bool
+    {
+        return $user->bypassesMobileEmployeeScope()
+            || $this->userInTrainingMode($user)
+            || $this->isDemoModeEnabled();
+    }
+
+    public function shouldBypassGpsForUser(User $user): bool
+    {
+        return $this->shouldBypassGps(
+            $user->bypassesMobileEmployeeScope(),
+            $this->isDemoModeEnabled(),
+            $this->userInTrainingMode($user),
+        );
+    }
+
+    public function shouldBypassProximityForUser(User $user): bool
+    {
+        return $this->shouldBypassProximity(
+            $user->bypassesMobileEmployeeScope(),
+            $this->isDemoModeEnabled(),
+            $this->userInTrainingMode($user),
+        );
+    }
+
+    public function shouldBypassCheckinGateForUser(User $user): bool
+    {
+        return $this->shouldBypassCheckinGate(
+            $user->bypassesMobileEmployeeScope(),
+            $this->isDemoModeEnabled(),
+            $this->userInTrainingMode($user),
+        );
+    }
+
+    public function shouldBypassWorkRouteScopeForUser(User $user): bool
+    {
+        return $this->shouldBypassWorkRouteScope(
+            $user->bypassesMobileEmployeeScope(),
+            $this->isDemoModeEnabled(),
+            $this->userInTrainingMode($user),
+        );
+    }
+
+    public function hospitalCheckinRadiusKm(): float
+    {
+        return $this->getFloat('mobile_hospital_checkin_radius_km', 1.0);
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    public function featureFlags(): array
+    {
+        $defaults = (array) config('mobile.defaults', []);
+        $this->settings->warmUp($defaults);
+
+        return [
+            'menu_collection' => $this->getBool('mobile_menu_collection_enabled', true),
+            'menu_factory' => $this->getBool('mobile_menu_factory_enabled', true),
+            'menu_checkin_prepare' => $this->getBool('mobile_menu_checkin_prepare_enabled', true),
+            'menu_tank_change' => $this->getBool('mobile_menu_tank_change_enabled', true),
+            'menu_first_weight' => $this->getBool('mobile_menu_first_weight_enabled', true),
+        ];
+    }
+
+    /**
+     * Payload for GET /api/mobile/config.
+     *
+     * @return array<string, mixed>
+     */
+    public function apiPayload(User $user, bool $profileSuperUser): array
+    {
+        $defaults = (array) config('mobile.defaults', []);
+        $this->settings->warmUp($defaults);
+
+        $demoGlobal = $this->isDemoModeEnabled();
+        $training = $this->userInTrainingMode($user);
+        $effectiveDemo = $this->effectiveDemoForUser($user);
+
+        $updatedAt = DB::table('tb_app_settings')
+            ->whereIn('key', array_merge(array_keys($defaults), [(string) config('mobile.config_version_key')]))
+            ->max('updated_at');
+
+        return [
+            'fnsuccess' => true,
+            'config_version' => $this->configVersion(),
+            'updated_at' => $updatedAt ? (string) $updatedAt : now()->toIso8601String(),
+            'appver' => $this->appVersion(),
+            'flags' => [
+                'demo_mode_active' => $demoGlobal,
+                'maintenance_enabled' => $this->isMaintenanceMode(),
+                'require_gps' => $this->getBool('mobile_require_gps', true),
+                'hospital_checkin_radius_km' => $this->hospitalCheckinRadiusKm(),
+                'checkin_stale_hours' => $this->getInt('mobile_checkin_stale_hours', 15),
+                'show_environment_banner' => $this->getBool('mobile_show_environment_banner', false),
+                'bypass_gps' => $this->shouldBypassGpsForUser($user),
+                'bypass_proximity' => $this->shouldBypassProximityForUser($user),
+                'bypass_checkin_gate' => $this->shouldBypassCheckinGateForUser($user),
+                'bypass_work_route_scope' => $this->shouldBypassWorkRouteScopeForUser($user),
+            ],
+            'features' => $this->featureFlags(),
+            'messages' => [
+                'maintenance' => $this->maintenanceMessage(),
+                'environment_banner' => trim((string) $this->settings->get(
+                    'mobile_environment_banner_text',
+                    $defaults['mobile_environment_banner_text'] ?? 'โหมดทดสอบ'
+                )),
+            ],
+            'user_overrides' => [
+                'training_mode' => $training,
+                'effective_demo' => $effectiveDemo,
+                'mobile_super_user' => $profileSuperUser,
+            ],
+        ];
+    }
+
+    public function shouldBypassGps(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        if ($profileSuperUser || $trainingMode) {
+            return true;
+        }
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_bypass_gps', true);
+    }
+
+    public function shouldBypassProximity(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        if ($profileSuperUser || $trainingMode) {
+            return true;
+        }
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_bypass_proximity', true);
+    }
+
+    public function shouldBypassCheckinGate(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        if ($profileSuperUser || $trainingMode) {
+            return true;
+        }
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_bypass_checkin_gate', true);
+    }
+
+    public function shouldBypassWorkRouteScope(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        if ($profileSuperUser || $trainingMode) {
+            return true;
+        }
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_bypass_work_route_scope', true);
+    }
+
+    public function configVersion(): int
+    {
+        return max(1, $this->settings->getInt(
+            (string) config('mobile.config_version_key', 'mobile_config_version'),
+            1
+        ));
+    }
+
+    private function bumpConfigVersion(): void
+    {
+        $key = (string) config('mobile.config_version_key', 'mobile_config_version');
+        $next = $this->configVersion() + 1;
+        $this->settings->set($key, (string) $next);
+    }
+
+    private function getBool(string $key, bool $default): bool
+    {
+        $raw = $this->settings->get($key, $default ? '1' : '0');
+        if ($raw === null) {
+            return $default;
+        }
+
+        return in_array((string) $raw, ['1', 'true', 'yes'], true);
+    }
+
+    private function getInt(string $key, int $default): int
+    {
+        return $this->settings->getInt($key, $default);
+    }
+
+    private function getFloat(string $key, float $default): float
+    {
+        $raw = $this->settings->get($key, (string) $default);
+
+        return is_numeric($raw) ? (float) $raw : $default;
+    }
+
+    private function boolToStored(mixed $value): string
+    {
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+    }
+
+    private function appVersion(): string
+    {
+        $data = DB::select('select version_id from tb_appversion limit 1');
+        if (empty($data)) {
+            return '1.0.0';
+        }
+
+        return (string) ($data[0]->version_id ?? '1.0.0');
+    }
+}

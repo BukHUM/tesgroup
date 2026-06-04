@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use App\Models\AuditLog;
+use App\Models\Transaction;
+use App\Models\User;
+use App\Support\GeoDistance;
+
+/**
+ * Server-side enforcement for mobile mutations (Phase 2 remote config).
+ */
+class MobileMutationGuard
+{
+    public function __construct(
+        private readonly MobileRemoteConfigService $config,
+    ) {}
+
+    /**
+     * @return array{fnsuccess: string, message: string}|null  null = OK
+     */
+    public function validateHospitalCheckIn(
+        User $user,
+        Transaction $transaction,
+        ?float $latitude,
+        ?float $longitude,
+    ): ?array {
+        if (! $this->config->shouldBypassGpsForUser($user)) {
+            if ($latitude === null || $longitude === null) {
+                return $this->fail('ต้องส่งพิกัด GPS ก่อนเช็คอินหน้างาน');
+            }
+        }
+
+        if ($this->config->shouldBypassProximityForUser($user)) {
+            return null;
+        }
+
+        $transaction->loadMissing('hospital');
+        $hospital = $transaction->hospital;
+        if ($hospital === null) {
+            return $this->fail('ไม่พบข้อมูลโรงพยาบาลในรายการ');
+        }
+
+        $hosLat = GeoDistance::parseCoordinate($hospital->latitude);
+        $hosLng = GeoDistance::parseCoordinate($hospital->longitude);
+        if ($hosLat === null || $hosLng === null || ($hosLat == 0.0 && $hosLng == 0.0)) {
+            return $this->fail('ไม่มีพิกัดโรงพยาบาลในระบบ');
+        }
+
+        if ($latitude === null || $longitude === null) {
+            return $this->fail('ต้องส่งพิกัด GPS เพื่อตรวจระยะจากโรงพยาบาล');
+        }
+
+        $maxKm = $this->config->hospitalCheckinRadiusKm();
+        $distanceKm = GeoDistance::haversineKm($latitude, $longitude, $hosLat, $hosLng);
+        if ($distanceKm > $maxKm) {
+            $kmText = $distanceKm >= 10
+                ? number_format($distanceKm, 1, '.', '')
+                : number_format($distanceKm, 2, '.', '');
+
+            return $this->fail(
+                'ต้องอยู่ในระยะไม่เกิน '.number_format($maxKm, $maxKm >= 10 ? 0 : 1, '.', '')
+                .' กม. จากโรงพยาบาล (ปัจจุบันอยู่ห่างประมาำ '.$kmText.' กม.)'
+            );
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    public function auditDemoMutation(User $user, string $action, array $meta = []): void
+    {
+        if (! $this->config->effectiveDemoForUser($user)) {
+            return;
+        }
+
+        try {
+            AuditLog::logActivity(
+                'mobile_demo_mutation',
+                'Mobile demo/training: '.$action,
+                array_merge($meta, [
+                    'demo_global' => $this->config->isDemoModeEnabled(),
+                    'training_mode' => $this->config->userInTrainingMode($user),
+                    'mobile_super_user' => $user->bypassesMobileEmployeeScope(),
+                ]),
+                null,
+                (int) $user->id,
+            );
+        } catch (\Throwable) {
+            // Best-effort audit — mutation already succeeded.
+        }
+    }
+
+    /** @return array{fnsuccess: string, message: string} */
+    private function fail(string $message): array
+    {
+        return [
+            'fnsuccess' => 'false',
+            'message' => $message,
+        ];
+    }
+}

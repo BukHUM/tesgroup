@@ -1,7 +1,8 @@
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:geolocator/geolocator.dart';
 
-/// Check-in radius: driver must be within this distance of the hospital.
+/// Default check-in radius when remote config is not loaded yet.
 const double hospitalCheckInMaxKm = 1.0;
 
 class HospitalProximityResult {
@@ -16,6 +17,7 @@ class HospitalProximityResult {
   final String? errorMessage;
 
   String get userMessage {
+    final maxKm = MobileAppPolicy.hospitalCheckinRadiusKm();
     if (errorMessage != null && errorMessage!.isNotEmpty) {
       return errorMessage!;
     }
@@ -26,10 +28,10 @@ class HospitalProximityResult {
       final km = distanceKm! >= 10
           ? distanceKm!.toStringAsFixed(1)
           : distanceKm!.toStringAsFixed(2);
-      return 'ต้องอยู่ในระยะไม่เกิน ${hospitalCheckInMaxKm.toStringAsFixed(0)} กม. '
+      return 'ต้องอยู่ในระยะไม่เกิน ${maxKm.toStringAsFixed(maxKm >= 10 ? 0 : 1)} กม. '
           'จากโรงพยาบาล (ปัจจุบันอยู่ห่างประมาณ $km กม.)';
     }
-    return 'ต้องอยู่ในระยะไม่เกิน ${hospitalCheckInMaxKm.toStringAsFixed(0)} กม. จากโรงพยาบาล';
+    return 'ต้องอยู่ในระยะไม่เกิน ${maxKm.toStringAsFixed(maxKm >= 10 ? 0 : 1)} กม. จากโรงพยาบาล';
   }
 }
 
@@ -39,8 +41,9 @@ class HospitalProximity {
   static Future<HospitalProximityResult> checkWithinKm({
     required String hosLat,
     required String hosLng,
-    double maxKm = hospitalCheckInMaxKm,
+    double? maxKm,
   }) async {
+    final limit = maxKm ?? MobileAppPolicy.hospitalCheckinRadiusKm();
     final targetLat = double.tryParse(hosLat.trim());
     final targetLng = double.tryParse(hosLng.trim());
     if (targetLat == null ||
@@ -62,7 +65,7 @@ class HospitalProximity {
       );
       final km = meters / 1000;
       return HospitalProximityResult(
-        within: km <= maxKm,
+        within: km <= limit,
         distanceKm: km,
       );
     } catch (e) {

@@ -48,6 +48,7 @@ Route::post('/line/webhook', [LineWebhookController::class, 'handle']);
 
 // Public API routes (no authentication required)
 Route::post('/auth/login', [AuthController::class, 'login']);
+Route::get('/mobile/config/public', [\App\Http\Controllers\Api\MobileConfigController::class, 'publicConfig']);
 Route::get('/getdatetime', [MobileTransactionController::class, 'getDateTimeServer']);
 
 // Legacy path spelling — must match authenticated mobiletransection/hos (no public list).
@@ -337,6 +338,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/getUserLogin', [AuthController::class, 'tokenAuthentication']);
     Route::get('/auth/avatar-image', [AuthController::class, 'avatarImage']);
+    Route::get('/mobile/config', [\App\Http\Controllers\Api\MobileConfigController::class, 'show']);
 
     // Mobile client logs → storage/logs/mobile-app-*.log (see config/logging.php channel `mobile_app`)
     Route::post('/mobile/logs', [MobileAppLogController::class, 'store'])

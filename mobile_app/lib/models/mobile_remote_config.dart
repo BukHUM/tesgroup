@@ -1,0 +1,282 @@
+/// Remote mobile config from `GET /api/mobile/config`.
+class MobileRemoteConfig {
+  const MobileRemoteConfig({
+    required this.configVersion,
+    required this.flags,
+    required this.features,
+    required this.messages,
+    required this.userOverrides,
+  });
+
+  final int configVersion;
+  final MobileRemoteConfigFlags flags;
+  final MobileRemoteConfigFeatures features;
+  final MobileRemoteConfigMessages messages;
+  final MobileRemoteConfigUserOverrides userOverrides;
+
+  factory MobileRemoteConfig.defaults() {
+    return MobileRemoteConfig(
+      configVersion: 0,
+      flags: MobileRemoteConfigFlags.defaults(),
+      features: MobileRemoteConfigFeatures.defaults(),
+      messages: MobileRemoteConfigMessages.defaults(),
+      userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+    );
+  }
+
+  factory MobileRemoteConfig.fromJson(Map<String, dynamic> json) {
+    final flagsRaw = json['flags'];
+    final featuresRaw = json['features'];
+    final messagesRaw = json['messages'];
+    final overridesRaw = json['user_overrides'];
+
+    return MobileRemoteConfig(
+      configVersion: _parseInt(json['config_version'], 0),
+      flags: flagsRaw is Map
+          ? MobileRemoteConfigFlags.fromJson(
+              Map<String, dynamic>.from(flagsRaw),
+            )
+          : MobileRemoteConfigFlags.defaults(),
+      features: featuresRaw is Map
+          ? MobileRemoteConfigFeatures.fromJson(
+              Map<String, dynamic>.from(featuresRaw),
+            )
+          : MobileRemoteConfigFeatures.defaults(),
+      messages: messagesRaw is Map
+          ? MobileRemoteConfigMessages.fromJson(
+              Map<String, dynamic>.from(messagesRaw),
+            )
+          : MobileRemoteConfigMessages.defaults(),
+      userOverrides: overridesRaw is Map
+          ? MobileRemoteConfigUserOverrides.fromJson(
+              Map<String, dynamic>.from(overridesRaw),
+            )
+          : MobileRemoteConfigUserOverrides.defaults(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'config_version': configVersion,
+        'flags': flags.toJson(),
+        'features': features.toJson(),
+        'messages': messages.toJson(),
+        'user_overrides': userOverrides.toJson(),
+      };
+
+  bool get shouldShowBanner {
+    if (flags.showEnvironmentBanner) {
+      return true;
+    }
+    return userOverrides.effectiveDemo &&
+        messages.environmentBanner.trim().isNotEmpty;
+  }
+
+  String get bannerText {
+    final text = messages.environmentBanner.trim();
+    if (text.isNotEmpty) {
+      return text;
+    }
+    if (userOverrides.effectiveDemo) {
+      return 'โหมดทดสอบ';
+    }
+    return '';
+  }
+}
+
+class MobileRemoteConfigFlags {
+  const MobileRemoteConfigFlags({
+    required this.demoModeActive,
+    required this.maintenanceEnabled,
+    required this.requireGps,
+    required this.hospitalCheckinRadiusKm,
+    required this.checkinStaleHours,
+    required this.showEnvironmentBanner,
+    required this.bypassGps,
+    required this.bypassProximity,
+    required this.bypassCheckinGate,
+    required this.bypassWorkRouteScope,
+  });
+
+  final bool demoModeActive;
+  final bool maintenanceEnabled;
+  final bool requireGps;
+  final double hospitalCheckinRadiusKm;
+  final int checkinStaleHours;
+  final bool showEnvironmentBanner;
+  final bool bypassGps;
+  final bool bypassProximity;
+  final bool bypassCheckinGate;
+  final bool bypassWorkRouteScope;
+
+  factory MobileRemoteConfigFlags.defaults() {
+    return const MobileRemoteConfigFlags(
+      demoModeActive: false,
+      maintenanceEnabled: false,
+      requireGps: true,
+      hospitalCheckinRadiusKm: 1.0,
+      checkinStaleHours: 15,
+      showEnvironmentBanner: false,
+      bypassGps: false,
+      bypassProximity: false,
+      bypassCheckinGate: false,
+      bypassWorkRouteScope: false,
+    );
+  }
+
+  factory MobileRemoteConfigFlags.fromJson(Map<String, dynamic> json) {
+    return MobileRemoteConfigFlags(
+      demoModeActive: _parseBool(json['demo_mode_active']),
+      maintenanceEnabled: _parseBool(json['maintenance_enabled']),
+      requireGps: _parseBool(json['require_gps'], defaultValue: true),
+      hospitalCheckinRadiusKm:
+          _parseDouble(json['hospital_checkin_radius_km'], 1.0),
+      checkinStaleHours: _parseInt(json['checkin_stale_hours'], 15),
+      showEnvironmentBanner: _parseBool(json['show_environment_banner']),
+      bypassGps: _parseBool(json['bypass_gps']),
+      bypassProximity: _parseBool(json['bypass_proximity']),
+      bypassCheckinGate: _parseBool(json['bypass_checkin_gate']),
+      bypassWorkRouteScope: _parseBool(json['bypass_work_route_scope']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'demo_mode_active': demoModeActive,
+        'maintenance_enabled': maintenanceEnabled,
+        'require_gps': requireGps,
+        'hospital_checkin_radius_km': hospitalCheckinRadiusKm,
+        'checkin_stale_hours': checkinStaleHours,
+        'show_environment_banner': showEnvironmentBanner,
+        'bypass_gps': bypassGps,
+        'bypass_proximity': bypassProximity,
+        'bypass_checkin_gate': bypassCheckinGate,
+        'bypass_work_route_scope': bypassWorkRouteScope,
+      };
+}
+
+class MobileRemoteConfigMessages {
+  const MobileRemoteConfigMessages({
+    required this.environmentBanner,
+    required this.maintenance,
+  });
+
+  final String environmentBanner;
+  final String maintenance;
+
+  factory MobileRemoteConfigMessages.defaults() {
+    return const MobileRemoteConfigMessages(
+      environmentBanner: '',
+      maintenance: '',
+    );
+  }
+
+  factory MobileRemoteConfigMessages.fromJson(Map<String, dynamic> json) {
+    return MobileRemoteConfigMessages(
+      environmentBanner: json['environment_banner']?.toString() ?? '',
+      maintenance: json['maintenance']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'environment_banner': environmentBanner,
+        'maintenance': maintenance,
+      };
+}
+
+class MobileRemoteConfigFeatures {
+  const MobileRemoteConfigFeatures({
+    required this.menuCollection,
+    required this.menuFactory,
+    required this.menuCheckinPrepare,
+    required this.menuTankChange,
+    required this.menuFirstWeight,
+  });
+
+  final bool menuCollection;
+  final bool menuFactory;
+  final bool menuCheckinPrepare;
+  final bool menuTankChange;
+  final bool menuFirstWeight;
+
+  factory MobileRemoteConfigFeatures.defaults() {
+    return const MobileRemoteConfigFeatures(
+      menuCollection: true,
+      menuFactory: true,
+      menuCheckinPrepare: true,
+      menuTankChange: true,
+      menuFirstWeight: true,
+    );
+  }
+
+  factory MobileRemoteConfigFeatures.fromJson(Map<String, dynamic> json) {
+    return MobileRemoteConfigFeatures(
+      menuCollection: _parseBool(json['menu_collection'], defaultValue: true),
+      menuFactory: _parseBool(json['menu_factory'], defaultValue: true),
+      menuCheckinPrepare:
+          _parseBool(json['menu_checkin_prepare'], defaultValue: true),
+      menuTankChange: _parseBool(json['menu_tank_change'], defaultValue: true),
+      menuFirstWeight:
+          _parseBool(json['menu_first_weight'], defaultValue: true),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'menu_collection': menuCollection,
+        'menu_factory': menuFactory,
+        'menu_checkin_prepare': menuCheckinPrepare,
+        'menu_tank_change': menuTankChange,
+        'menu_first_weight': menuFirstWeight,
+      };
+}
+
+class MobileRemoteConfigUserOverrides {
+  const MobileRemoteConfigUserOverrides({
+    required this.trainingMode,
+    required this.effectiveDemo,
+    required this.mobileSuperUser,
+  });
+
+  final bool trainingMode;
+  final bool effectiveDemo;
+  final bool mobileSuperUser;
+
+  factory MobileRemoteConfigUserOverrides.defaults() {
+    return const MobileRemoteConfigUserOverrides(
+      trainingMode: false,
+      effectiveDemo: false,
+      mobileSuperUser: false,
+    );
+  }
+
+  factory MobileRemoteConfigUserOverrides.fromJson(Map<String, dynamic> json) {
+    return MobileRemoteConfigUserOverrides(
+      trainingMode: _parseBool(json['training_mode']),
+      effectiveDemo: _parseBool(json['effective_demo']),
+      mobileSuperUser: _parseBool(json['mobile_super_user']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'training_mode': trainingMode,
+        'effective_demo': effectiveDemo,
+        'mobile_super_user': mobileSuperUser,
+      };
+}
+
+bool _parseBool(dynamic value, {bool defaultValue = false}) {
+  if (value == null) return defaultValue;
+  if (value is bool) return value;
+  final s = value.toString().trim().toLowerCase();
+  if (s == '1' || s == 'true' || s == 'yes') return true;
+  if (s == '0' || s == 'false' || s == 'no') return false;
+  return defaultValue;
+}
+
+int _parseInt(dynamic value, int defaultValue) {
+  if (value == null) return defaultValue;
+  return int.tryParse(value.toString()) ?? defaultValue;
+}
+
+double _parseDouble(dynamic value, double defaultValue) {
+  if (value == null) return defaultValue;
+  return double.tryParse(value.toString()) ?? defaultValue;
+}

@@ -65,6 +65,7 @@ class User extends Authenticatable
         'gen_lot',
         'seq',
         'old_uid',
+        'mobile_training_mode',
     ];
 
     /**
@@ -92,6 +93,7 @@ class User extends Authenticatable
             'seq' => 'integer',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
+            'mobile_training_mode' => 'boolean',
         ];
     }
 

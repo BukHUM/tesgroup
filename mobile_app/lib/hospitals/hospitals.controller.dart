@@ -13,36 +13,11 @@ import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/hospitals/hospital_employee_list_filter.dart';
 import 'package:flutterapp/hospitals/hospital_list_filter.dart';
-import 'package:flutterapp/hospitals/hospital_list_order.dart';
+import 'package:flutterapp/hospitals/hospitals_list_snapshot.dart';
 import 'package:flutterapp/hospitals/hub_today_stats.dart';
 import 'package:flutterapp/services/mobile_qr_sync_service.dart';
 
-/// Snapshot from [HospitalService.loadTransactions] (network-first; cache offline only).
-class HospitalListSnapshot {
-  HospitalListSnapshot({
-    required this.items,
-    required this.hosCode,
-    required this.updatedAt,
-    required this.fromCache,
-    required this.isRefreshing,
-    this.networkFailed = false,
-    this.hasMore = false,
-    this.isLoadingMore = false,
-    this.serverToday = '',
-    this.todayStats,
-  });
-
-  final List<HospitalsModel> items;
-  final List<dynamic> hosCode;
-  final DateTime? updatedAt;
-  final bool fromCache;
-  final bool isRefreshing;
-  final bool networkFailed;
-  final bool hasMore;
-  final bool isLoadingMore;
-  final String serverToday;
-  final HubTodayStats? todayStats;
-}
+export 'hospitals_list_snapshot.dart';
 
 class HospitalService {
   dynamic hosCode = [];
@@ -65,103 +40,6 @@ class HospitalService {
       appDebugLog('HospitalService GPS: $e');
       return null;
     }
-  }
-
-  List<HospitalsModel> _parseAndOrder(
-    Map<String, dynamic> body,
-    double? userLat,
-    double? userLng,
-  ) {
-    final x = HospitalsModel();
-    var listData = x.toMyLIST(body['data'], null, 'hos');
-    final serverToday = body['server_today']?.toString() ?? '';
-    listData = filterHospitalCollectionByServerToday(listData, serverToday);
-    return orderHospitalCollectionList(
-      listData,
-      userLat: userLat,
-      userLng: userLng,
-    );
-  }
-
-  bool _parseHasMore(Map<String, dynamic> body) {
-    final p = body['pagination'];
-    if (p is Map) {
-      return p['has_more'] == true;
-    }
-    return false;
-  }
-
-  /// Reject unauthenticated legacy payloads (e.g. doc_date years behind server_today).
-  bool _looksLikeLegacyUnscopedDump(Map<String, dynamic> body) {
-    final today = body['server_today']?.toString() ?? deviceTodayYmd();
-    if (today.length < 4) {
-      return false;
-    }
-    final serverYear = int.tryParse(today.substring(0, 4)) ?? 0;
-    final data = body['data'];
-    if (data is! List) {
-      return false;
-    }
-    for (final row in data) {
-      if (row is! Map) {
-        continue;
-      }
-      final doc = row['doc_date']?.toString() ?? '';
-      if (doc.length < 4) {
-        continue;
-      }
-      final docYear = int.tryParse(doc.substring(0, 4)) ?? 0;
-      if (serverYear > 0 && docYear > 0 && serverYear - docYear >= 1) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  bool _responseTrusted(Map<String, dynamic> body, int expectedUserId) {
-    final ok =
-        body['fnsuccess'] == true || body['fnsuccess']?.toString() == 'true';
-    if (!ok) {
-      return false;
-    }
-    if (_looksLikeLegacyUnscopedDump(body)) {
-      appDebugLog(
-        'HospitalService: reject — API returned unscoped legacy rows (update server)',
-      );
-      return false;
-    }
-    final apiUserId = int.tryParse(body['user_id']?.toString() ?? '') ?? 0;
-    final scoped = body['employee_scoped'] == true ||
-        body['employee_scoped']?.toString() == 'true';
-    final superUser = body['mobile_super_user'] == true ||
-        body['mobile_super_user']?.toString() == 'true';
-    if (apiUserId > 0 || scoped || superUser) {
-      return true;
-    }
-    final data = body['data'];
-    if (data is List && data.isEmpty) {
-      return true;
-    }
-    if (data is List &&
-        data.isNotEmpty &&
-        data.first is Map &&
-        (data.first as Map).containsKey('driver_id')) {
-      return true;
-    }
-    if (expectedUserId > 0) {
-      appDebugLog(
-        'HospitalService: reject — missing user_id/employee_scoped on API',
-      );
-    }
-    return expectedUserId <= 0;
-  }
-
-  List<int> _hospitalIdsFrom(List<HospitalsModel> items) {
-    return items
-        .map((e) => int.tryParse(e.hospitalid) ?? 0)
-        .where((id) => id > 0)
-        .toSet()
-        .toList();
   }
 
   /// Stale-while-revalidate: แสดง cache ที่ตรวจ user แล้วทันที แล้วอัปเดตจาก API.
@@ -260,8 +138,8 @@ class HospitalService {
       final status = res['statusCode'];
       if (status == 200) {
         final body = jsonDecode(res['body']) as Map<String, dynamic>;
-        if (_responseTrusted(body, expectedUserId)) {
-          hasMore = _parseHasMore(body);
+        if (HospitalListParser.responseTrusted(body, expectedUserId)) {
+          hasMore = HospitalListParser.parseHasMore(body);
           _currentPage = page;
           hosCode = body['hoscode'] is List
               ? List<dynamic>.from(body['hoscode'] as List)
@@ -275,7 +153,7 @@ class HospitalService {
             serverToday = body['server_today']?.toString() ?? '';
           }
 
-          var pageItems = _parseAndOrder(body, null, null);
+          var pageItems = HospitalListParser.parseAndOrder(body, null, null);
           pageItems = filterHospitalListForLoggedInUser(
             pageItems,
             userinfo: userinfo,
@@ -301,7 +179,7 @@ class HospitalService {
           }
           unawaited(
             MobileQrSyncService.instance.syncForHospitals(
-              _hospitalIdsFrom(listData),
+              HospitalListParser.hospitalIdsFrom(listData),
               context: context,
             ),
           );
@@ -311,7 +189,7 @@ class HospitalService {
             unawaited(() async {
               final pos = await locationFuture;
               if (pos == null) return;
-              var sorted = _parseAndOrder(
+              var sorted = HospitalListParser.parseAndOrder(
                 bodyForSort,
                 pos.latitude,
                 pos.longitude,

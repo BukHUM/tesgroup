@@ -1,0 +1,315 @@
+# แผนตั้งค่าแอปมือถือจากหลังบ้าน (Remote Mobile Config)
+
+เอกสารวิเคราะห์และแผนดำเนินการ — **ยังไม่ implement**  
+ใช้เป็น reference ก่อนออกแบบหน้า Settings บนเว็บ, API config และ Flutter client
+
+**อัปเดต:** 2026-06-04  
+**สถานะ:** Phase 1 implement แล้ว (Phase 2–4 ยังไม่ทำ)
+
+---
+
+## เอกสารที่เกี่ยวข้อง
+
+| เอกสาร | บทบาท |
+|--------|--------|
+| [`MOBILE_API_CONTRACT.md`](./MOBILE_API_CONTRACT.md) | สัญญา endpoint มือถือ |
+| [`MOBILE_CODE_REVIEW_PLAN.md`](./MOBILE_CODE_REVIEW_PLAN.md) | แผนรีวิวและ refactor แอป |
+| [`MOBILE_BASELINE.md`](./MOBILE_BASELINE.md) | baseline ประสิทธิภาพ |
+| [`MOBILE_PERFORMANCE_POLICY.md`](./MOBILE_PERFORMANCE_POLICY.md) | นโยบาย cache / KPI |
+| [`USER_ACCOUNTS.md`](./USER_ACCOUNTS.md) | บัญชีและบทบาท |
+
+---
+
+## 1. คำถามและคำตอบสรุป
+
+| คำถาม | คำตอบ |
+|--------|--------|
+| **หลังบ้านเว็บตั้งค่า mobile ได้มั้ย?** | **ได้** — มีรากฐาน `tb_app_settings`, หน้า `/settings`, mobile API อยู่แล้ว |
+| **Demo mode กดทดสอบทุกฟังก์ชันได้มั้ย?** | **ได้บางส่วนแล้ว** ผ่านบัญชี Admin (`mobile_super_user`) แต่ยังไม่ใช่ toggle จากหลังบ้าน |
+| **ต้องทำอะไรเพิ่ม?** | Remote config API + หน้าเว็บ + Flutter client + **enforce ฝั่ง server** |
+
+---
+
+## 2. สถานะปัจจุบันใน repo
+
+### 2.1 สิ่งที่มีแล้ว (ใช้ต่อได้)
+
+| ส่วน | รายละเอียด | อ้างอิงโค้ด |
+|------|------------|-------------|
+| **Key-value settings** | เก็บใน DB + cache 1 ชม. | `AppSettingService`, ตาราง `tb_app_settings` |
+| **หน้า Settings บนเว็บ** | สิทธิ์ `settings` | `SettingsController`, `/settings` |
+| **เวอร์ชันแอป** | ส่ง `appver` ทุก response หลัก | `AuthController::getAppVersion()`, `tb_appversion` |
+| **Super user มือถือ** | Admin bypass scope / GPS / เช็คอิน | `User::bypassesMobileEmployeeScope()`, ฟิลด์ `mobile_super_user` ใน login |
+| **สิทธิ์ login mobile ต่อ role** | เปิด/ปิดตามบทบาท | `tb_roles.allow_mobile_login` |
+| **Master sync** | ดึงข้อมูล master หลัง login | `GET /api/mobile/sync/master-data` |
+| **Mobile logging** | ส่ง log ไป server | `POST /api/mobile/logs` |
+
+### 2.2 สิ่งที่ยัง hardcode / client-only
+
+| พฤติกรรม | ค่าปัจจุบัน | ที่อยู่ |
+|----------|-------------|---------|
+| บังคับ GPS | เปิดเสมอ (ยกเว้น super user) | `mobile_app/lib/utils/gps_requirement.dart` |
+| รัศมีเช็คอินหน้า รพ. | **1.0 km** | `mobile_app/lib/utils/hospital_proximity.dart` (`hospitalCheckInMaxKm`) |
+| ไม่เช็คอิน → ล็อกเมนู | **> 15 ชม.** | `mobile_app/lib/home/home_checkin_gate.dart` (`checkin_diff_hh`) |
+| Bypass proximity / สายงาน | เฉพาะ Admin | `MobileSuperUser`, `hospital_employee_list_filter.dart` |
+| Mock QR (debug) | `--dart-define=ALLOW_MOCK_QR` | `Services.runOnMobliePhone` |
+
+### 2.3 Demo mode วันนี้ทำงานอย่างไร
+
+Login ด้วยบัญชี **Admin / System Admin** → API ส่ง `mobile_super_user: 1` → แอปข้าม:
+
+- บังคับ GPS ตอน login / resume
+- ล็อกเมนูเมื่อไม่สแกนเข้างาน
+- กรองรายการ รพ. ตามสายงาน / คนขับ
+- ตรวจระยะ proximity ก่อนเช็คอินหน้างาน
+
+**ข้อจำกัด:** ผูกกับ **role Admin** ไม่ใช่การตั้งค่าจากหน้าเว็บ และบาง API ฝั่ง server อาจยัง enforce กฎ business แยกจาก UI
+
+---
+
+## 3. แนวทางที่แนะนำ: Remote Mobile Config
+
+### 3.1 ภาพรวม
+
+```
+[หน้า Settings บนเว็บ]
+        ↓ บันทึก
+[tb_app_settings]  key เช่น mobile_*  หรือ mobile_config (JSON)
+        ↓ อ่าน
+[GET /api/mobile/config]  (+ config_version / updated_at)
+        ↓
+[Flutter MobileConfig]  cache ใน SharedPreferences / memory
+        ↓
+[UI + business rules]     และ  [Laravel controllers enforce กฎเดียวกัน]
+```
+
+### 3.2 หลักการสำคัญ
+
+1. **อย่า trust client อย่างเดียว** — ค่า demo / bypass ต้อง server รู้และ log
+2. **แยก environment** — demo mode บน production ต้องมี guard (whitelist user / ปิด default)
+3. **Cache invalidation** — ส่ง `config_version` หรือ `updated_at` ให้แอป refresh หลัง admin เปลี่ยนค่า
+4. **อย่าใส่ secret ใน config** — ไม่ส่ง API key, token, password ไปแอป
+5. **Demo ≠ Super Admin** — Admin วันนี้เห็นทุกอย่าง; demo ควรจำกัดกว่า (เช่น อ่านได้ทุกที่ แต่บันทึก sandbox)
+
+---
+
+## 4. รายการตั้งค่าที่แนะนำ (Config Catalog)
+
+### 4.1 กลุ่ม A — โหมดทดสอบ / ความปลอดภัย (ลำดับความสำคัญสูง)
+
+| Key (เสนอ) | ประเภท | คำอธิบาย | Default (เสนอ) |
+|------------|--------|----------|----------------|
+| `mobile_demo_mode_enabled` | bool (global) | เปิดโหมดทดสอบระบบ (staging) | `false` |
+| `mobile_demo_bypass_gps` | bool | ข้ามบังคับ GPS | `false` |
+| `mobile_demo_bypass_proximity` | bool | ข้ามระยะ รพ. | `false` |
+| `mobile_demo_bypass_checkin_gate` | bool | ข้ามล็อกเมนูเมื่อไม่เช็คอิน | `false` |
+| `mobile_demo_bypass_work_route_scope` | bool | เห็น รพ. ทุกสาย | `false` |
+| `mobile_maintenance_enabled` | bool | ปิด login mobile + ข้อความ | `false` |
+| `mobile_maintenance_message` | string | ข้อความแจ้งปิดระบบ | — |
+| `mobile_min_app_version` | string | เวอร์ชันขั้นต่ำ (เสริม `appver`) | จาก `tb_appversion` |
+| `mobile_force_update_message` | string | ข้อความบังคับอัปเดต | — |
+| `mobile_client_logging_enabled` | bool | เปิดส่ง log ไป server | `true` |
+
+**Per-user (เสนอเพิ่มคอลัมน์หรือ flag บน `tb_user`):**
+
+| ฟิลด์ | คำอธิบาย |
+|-------|----------|
+| `mobile_training_mode` | ผู้ใช้คนนี้อยู่โหมดฝึกอบรม (รวมกับ global demo) |
+
+### 4.2 กลุ่ม B — กฎการทำงานภาคสนาม
+
+| Key (เสนอ) | ประเภท | คำอธิบาย | ค่าปัจจุบันในโค้ด |
+|------------|--------|----------|-------------------|
+| `mobile_require_gps` | bool | บังคับ GPS | `true` (ยกเว้น super) |
+| `mobile_hospital_checkin_radius_km` | float | รัศมีเช็คอิน รพ. | `1.0` |
+| `mobile_checkin_stale_hours` | int | ชม. ไม่เช็คอิน → ล็อกเมนู | `15` |
+| `mobile_driver_location_interval_sec` | int | ช่วงส่งพิกัดขณะขับรถ | ~`90` |
+| `mobile_line_departure_enabled` | bool | เปิดปุ่ม/flow LINE departure | `true` |
+
+### 4.3 กลุ่ม C — ประสบการณ์ / ประสิทธิภาพ
+
+| Key (เสนอ) | ประเภท | คำอธิบาย |
+|------------|--------|----------|
+| `mobile_master_sync_ttl_hours` | int | TTL ก่อน sync master ใหม่ |
+| `mobile_hos_list_per_page` | int | จำนวนรายการต่อหน้า hos/fac |
+| `mobile_show_environment_banner` | bool | แสดง banner Staging/Demo |
+| `mobile_environment_banner_text` | string | ข้อความ banner |
+
+### 4.4 กลุ่ม D — Feature flags (เมนู / โมดูล)
+
+| Key (เสนอ) | เมนูที่เกี่ยวข้อง |
+|------------|------------------|
+| `mobile_menu_collection_enabled` | รวมรายการเก็บขนมูลฝอย |
+| `mobile_menu_factory_enabled` | รายการส่งมูลฝอยโรงงานเผา |
+| `mobile_menu_checkin_prepare_enabled` | สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ |
+| `mobile_menu_tank_change_enabled` | ร้องขอเปลี่ยนข้อมูลถัง |
+| `mobile_menu_first_weight_enabled` | เก็บน้ำหนักถังครั้งแรก |
+| `mobile_doc_a5_enabled` | เอกสาร A5 / แชร์ PNG |
+| `mobile_bluetooth_print_enabled` | พิมพ์ Bluetooth (ยังปิดในแอป) |
+
+### 4.5 กลุ่ม E — มีจากเว็บอยู่แล้ว (ไม่ต้องทำซ้ำ)
+
+- สิทธิ์ login mobile ต่อ role → `allow_mobile_login`
+- ข้อมูล user / สายงาน / รูปพนักงาน → login profile
+- เวอร์ชันแอป → `tb_appversion` (อาจรวม UI ใน mobile settings)
+
+---
+
+## 5. API ที่เสนอ (ยังไม่ implement)
+
+### 5.1 `GET /api/mobile/config`
+
+| หัวข้อ | การตัดสินใจ (เสนอ) |
+|--------|---------------------|
+| **Auth** | `auth:sanctum` — คืนค่า global + override ต่อ user (training mode) |
+| **เมื่อไหร่เรียก** | หลัง login, เปิดแอบ (ถ้า `config_version` เปลี่ยน), pull-to-refresh หน้า home (optional) |
+| **Response (ย่อ)** | ดู §5.2 |
+
+**ทางเลือก:** endpoint สาธารณะเฉพาะ `maintenance` + `min_app_version` ก่อน login — ใช้ตอน maintenance mode
+
+### 5.2 ตัวอย่าง response (ร่าง)
+
+```json
+{
+  "fnsuccess": true,
+  "config_version": 3,
+  "updated_at": "2026-06-04T10:00:00+07:00",
+  "appver": "1.0.0",
+  "flags": {
+    "demo_mode_active": false,
+    "maintenance_enabled": false,
+    "require_gps": true,
+    "hospital_checkin_radius_km": 1.0,
+    "checkin_stale_hours": 15,
+    "show_environment_banner": false
+  },
+  "features": {
+    "menu_collection": true,
+    "menu_factory": true,
+    "menu_checkin_prepare": true,
+    "menu_tank_change": true,
+    "menu_first_weight": true,
+    "line_departure": true,
+    "doc_a5": true,
+    "bluetooth_print": false
+  },
+  "messages": {
+    "maintenance": "",
+    "environment_banner": "",
+    "force_update": ""
+  },
+  "user_overrides": {
+    "training_mode": false,
+    "effective_demo": false
+  }
+}
+```
+
+**นิยาม `effective_demo`:** `global demo ON` **หรือ** `user training_mode` **หรือ** `mobile_super_user` (Admin) — ลำดับและ precedence ต้องล็อกใน spec ก่อน implement
+
+### 5.3 Server enforcement (ต้องทำคู่กับ client)
+
+| จุด | การ enforce |
+|-----|-------------|
+| Login | maintenance, min version, allow_mobile_login |
+| รายการ รพ. / transaction scope | work route / driver scope (มี `MobileEmployeeTransactionScope`) |
+| Check-in / mutation ใกล้ รพ. | ตรวจระยะฝั่ง server (ยังไม่ครบ — ต้องเพิ่ม) |
+| Demo bypass | log + audit ทุก mutation ขณะ demo |
+
+---
+
+## 6. หน้าเว็บที่เสนอ
+
+**ตำแหน่ง:** `/settings/mobile` หรือแท็บใน `/settings`  
+**สิทธิ์:** `settings` (หรือ permission ใหม่ `mobile_settings`)
+
+### 6.1 ส่วน UI (เสนอ)
+
+1. **โหมดทดสอบ / ฝึกอบรม** — toggle global + คำเตือน staging only  
+2. **กฎภาคสนาม** — GPS, รัศมี km, ชั่วโมงเช็คอิน  
+3. **Feature flags** — เปิด/ปิดเมนูหลัก  
+4. **Maintenance** — ปิดแอปชั่วคราว + ข้อความ  
+5. **เวอร์ชันแอบ** — ลิงก์ไป `tb_appversion` หรือตั้ง min version  
+6. **Per-user training** — checkbox ในหน้าแก้ไขผู้ใช้ (`users/edit`)
+
+---
+
+## 7. ฝั่ง Flutter ที่ต้องเพิ่ม (ยังไม่ implement)
+
+| งาน | รายละเอียด |
+|-----|------------|
+| `MobileConfig` / `MobileConfigService` | โหลด + cache + `config_version` |
+| แทนที่ hardcode | `GpsRequirement`, `HospitalProximity`, `home_checkin_gate` |
+| รวม `MobileSuperUser` | อ่าน `effective_demo` จาก config + profile |
+| Banner | แสดงเมื่อ demo / staging / maintenance |
+| Feature gates | ซ่อนเมนู home ตาม `features.*` |
+
+**จุด inject หลัง login:** `login_auth.dart` / `MyHome.initState` — โหลด config ก่อน GPS gate
+
+---
+
+## 8. แผน implement เป็นขั้น
+
+### Phase 0 — เอกสาร (เสร็จแล้ว)
+
+- [x] วิเคราะห์และสรุปในเอกสารนี้
+
+### Phase 1 — Quick win (1–2 สปรินต์)
+
+- [x] `GET /api/mobile/config` + keys ใน `tb_app_settings`
+- [x] หน้าเว็บ toggle หลัก: demo bypass (4 ข้อ), GPS, radius km, stale hours
+- [x] Flutter `MobileConfigService` + แทนที่ hardcode 3 จุด
+- [x] Banner “โหมดทดสอบ” เมื่อ `effective_demo`
+
+### Phase 2 — ความปลอดภัย
+
+- [x] Server enforce proximity / demo ใน API mutation (`MobileMutationGuard` → check-in)
+- [x] Per-user `mobile_training_mode` ในหน้า user
+- [x] Audit log เมื่อบันทึกข้อมูลขณะ demo (`mobile_demo_mutation`)
+
+### Phase 3 — Feature flags & UX
+
+- [x] เปิด/ปิดเมนูหลักจากเว็บ (`features.menu_*`)
+- [x] Maintenance mode ก่อน login (`GET /api/mobile/config/public` + block login)
+- [ ] TTL sync / pagination จาก config
+
+### Phase 4 — ระยะยาว (optional)
+
+- [ ] Sandbox transaction (ข้อมูลทดสอบแยก production)
+- [ ] A/B rollout ต่อ feature
+- [x] Public config ก่อน login (maintenance only)
+
+---
+
+## 9. ความเสี่ยงและข้อควรระวัง
+
+| ความเสี่ยง | การลดความเสี่ยง |
+|-----------|-----------------|
+| Demo บน production บันทึกข้อมูลจริง | จำกัด environment + whitelist + banner + audit |
+| Client bypass แต่ server reject | enforce สองฝั่งพร้อมกันใน Phase 2 |
+| แอปใช้ config เก่า | `config_version` + refresh หลัง login |
+| Admin สับสน demo vs super user | เอกสาร + UI ชัดเจน + precedence ล็อก |
+| ตั้งค่าเยอะเกินไป | เริ่ม Phase 1 แค่ 8–10 keys |
+
+---
+
+## 10. ความสัมพันธ์กับ `mobile_super_user` (Admin)
+
+| หัวข้อ | Admin วันนี้ | Demo mode ที่เสนอ |
+|--------|--------------|-------------------|
+| ที่มา | role Admin / System Admin | global toggle + per-user training |
+| Bypass GPS / proximity / check-in | ใช่ (client) | ใช่ (client + server) |
+| เห็น รพ. ทุกสาย | ใช่ | ตั้งได้แยก |
+| ตั้งจากเว็บ | ไม่ได้ | ได้ |
+| เหมาะ production | Admin จริง | **ไม่** — ใช้ staging/training |
+
+**แนวทาง:** คง `mobile_super_user` สำหรับ Admin จริง; demo mode เป็นเลเยอร์แยกที่ควบคุมจาก Settings
+
+---
+
+## 11. ประวัติการแก้เอกสาร
+
+| วันที่ | สรุป |
+|--------|------|
+| 2026-06-04 | Phase 1: `GET /api/mobile/config`, `/settings/mobile`, Flutter `MobileConfigService` + `MobileAppPolicy` |
+| 2026-06-04 | Phase 2–3: `MobileMutationGuard`, `mobile_training_mode`, maintenance + menu flags, public config API |

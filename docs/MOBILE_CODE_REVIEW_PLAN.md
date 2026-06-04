@@ -15,6 +15,7 @@
 | [`SECURITY_PERFORMANCE_CHECKLIST.md`](./SECURITY_PERFORMANCE_CHECKLIST.md) | checkbox งานรายสัปดาห์ |
 | [`MOBILE_APP_UX_AND_OFFLINE_PLAN.md`](./MOBILE_APP_UX_AND_OFFLINE_PLAN.md) | UX + outbox ระยะยาว |
 | [`MOBILE_API_CONTRACT.md`](./MOBILE_API_CONTRACT.md) | สัญญา endpoint |
+| [`MOBILE_REMOTE_CONFIG_PLAN.md`](./MOBILE_REMOTE_CONFIG_PLAN.md) | แผนตั้งค่าแอปจากหลังบ้าน / demo mode (วิเคราะห์) |
 | [`MOBILE_COLLECTION_STATUS.md`](./MOBILE_COLLECTION_STATUS.md) | นิยามสถานะงานเก็บขน |
 | [`TRANSACTION_PERFORMANCE_GUIDE.md`](./TRANSACTION_PERFORMANCE_GUIDE.md) | index/SQL ฝั่ง Laravel |
 | [`.cursor/rules/mobile-performance.mdc`](../.cursor/rules/mobile-performance.mdc) | กฎสั้นสำหรับ AI |
@@ -78,7 +79,7 @@ MobileCacheStore (SQLite)     Outbox (write เท่านั้น)
 | โมดูล | ไฟล์หลัก | สถานะโดยประมาณ | ความเสี่ยง / หมายเหตุ |
 |--------|----------|----------------|----------------------|
 | Login / session | `login/login.dart` | ปรับแล้วบางส่วน | payload, prefs, master sync |
-| Home | `home/home1.dart` | ปรับแล้วบางส่วน | timer, หลาย API, debounce stats |
+| Home | `home/home1.dart` + ย่อย | แยกแล้ว | clock, drawer, menu; orchestrator ~166 บรรทัด |
 | รายการเก็บขน (hub) | `hospitals/*` | ปรับมาก | ไฟล์ใหญ่, stats หลายแหล่ง |
 | โรงงาน | `factory/*` | ปรับบาง | ให้เทียบ pattern กับ `hos` |
 | เช็คอิน / รายการ รพ. | `hosptransection/*` | legacy หนัก | dialog, GPS, QR, page ใหญ่ |
@@ -93,11 +94,27 @@ MobileCacheStore (SQLite)     Outbox (write เท่านั้น)
 
 | บรรทัดโดยประมาณ | ไฟล์ | ทิศทางแยก |
 |-----------------|------|-----------|
-| ~1,100+ | `hospitals/hospitals.page.dart` | stats panel / list / filter / navigation |
+| ~~1,100+~~ ~364 | `hospitals/hospitals.page.dart` | orchestrator + list body + card |
+| ~~710~~ 4 | `widgets/tes_shell.dart` | barrel export |
+| ~240 | `tes_shell_home.dart` | top strip + menu tile |
+| ~95 | `tes_shell_scaffold.dart` | screen scaffold + bottom bar |
+| ~180 | `tes_shell_buttons.dart` | gradient CTAs |
+| ~200 | `tes_shell_cards.dart` | elevated / stat / list cards |
+| ~~595~~ ~145 | `login/login.dart` | orchestrator |
+| ~200 | `login_auth.dart` | token + navigate |
+| ~320 | `login_form_ui.dart` | form layout |
+| ~~468~~ ~350 | `hospitals.controller.dart` | loadTransactions + export snapshot |
+| ~130 | `hospitals_list_snapshot.dart` | parse + trust checks |
 | ~~800+~~ ~170 | `hosptransection/hosptransection.page.dart` | **แยกแล้ว** → actions, table, sign, speed dial, loader |
-| ~690+ | `home/home1.dart` | เมนู / stats / clock |
-| ~580+ | `widgets/home_collection_stats_panel.dart` | แยก build + data layer |
-| ~550+ | `utils/services.dart` | แยก ApiRepository + UI helpers |
+| ~166 | `home/home1.dart` | orchestrator |
+| ~175 | `home_server_clock.dart` | เวลาเซิร์ฟเวอร์ + การ์ดนาฬิกา |
+| ~255 | `home_drawer_ui.dart` | drawer / โปรไฟล์ / logout |
+| ~162 | `home_menu.dart` | เมนูหลัก + tiles เสริม |
+| ~265 | `widgets/home_collection_stats_panel.dart` | orchestrator |
+| ~254 | `home_collection_stats_grid.dart` | กริด 6 ช่อง |
+| ~103 | `home_collection_stats_loader.dart` | API + cache |
+| ~84 | `home_collection_stats_display.dart` | derive/merge ตัวเลข |
+| ~~550+~~ ~170 | `utils/services.dart` | **แยกแล้ว** → `app_mobile_http`, `services_dialogs`, … |
 
 ---
 
@@ -267,7 +284,29 @@ Login → Home → รวมรายการเก็บขน (hos) → ร�
 | 16 | `InlineLoadingBanner` widget ร่วม | **เสร็จ** | ใช้ใน damage, checkinprepare, reqchangepos, signature |
 | 17 | `reqchangepos` inline load + clear list ก่อนโหลด | **เสร็จ** | |
 | 18 | แยก `hosptransection.page.dart` | **เสร็จ** | page ~170 บรรทัด + 7 ไฟล์ย่อย |
-| 19 | อัปเดต §11 ตารางโมดูล | ต่อเนื่อง | |
+| 19 | แยก `hosptransectionenterdata.page.dart` | **เสร็จ** | page ~115 บรรทัด + form/table/actions/qr_cache |
+| 20 | แยก `scan_qr_bin.dart` | **เสร็จ** | api + scan flow + dialogs + duplicate + bluetooth |
+| 21 | แยก `services.dart` (HTTP, dialogs, prefs, models) | **เสร็จ** | facade ~170 บรรทัด + 6 ไฟล์ย่อย |
+| 22 | แยก `home1.dart` (clock, drawer, menu, check-in gate) | **เสร็จ** | page ~165 บรรทัด + 4 ไฟล์ย่อย |
+| 23 | แยก `home_collection_stats_panel.dart` | **เสร็จ** | panel ~265 + display/loader/grid |
+| 24 | แยก `bluetooth.controller.dart` | **เสร็จ** | `bluetooth_services` + `bluetooth_page` + export |
+| 25 | แยก `hospitals.page.dart` (list body + card) | **เสร็จ** | page ~364 บรรทัด |
+| 26 | Audit `showLoading` read paths | **เสร็จ** | default `false` ใน `Services`; login ใช้ `loadingService` เท่านั้น |
+| 27 | `flutter test` ผ่านครบ | **เสร็จ** | แก้ `home_menu_parity_test` ให้ตรงป้ายเมนูใหม่ |
+| 28 | อัปเดต §11 + §3.1 ตารางไฟล์ใหญ่ | **เสร็จ** | Phase 2 hot path ปิดรอบ |
+| 29 | แยก `tes_shell.dart` | **เสร็จ** | barrel + home/scaffold/buttons/cards |
+| 30 | แยก `login.dart` | **เสร็จ** | `login_auth` + `login_form_ui` + orchestrator ~145 |
+| 31 | แยก `hospitals.controller.dart` (parse layer) | **เสร็จ** | `hospitals_list_snapshot.dart` + load ใน controller |
+| 32 | Phase 6 backend `getTransactionsHOS` | **ตรวจแล้ว** | ใช้ `MobileOpenTransactionListQuery` + `today_stats` แล้ว |
+| 33 | แยก `checkinprepare` (controller + component) | **เสร็จ** | tank models, apply results, mixins |
+| 34 | แยก `signature.page` (save API) | **เสร็จ** | `signature_save.dart` |
+| 35 | แยก `factorydtl.page` | **เสร็จ** | loader + ui + page ~175 |
+| 36 | แยก `manual.page` | **เสร็จ** | `manual_ui_search` + `manual_ui_tanks`; page ~195 |
+| 37 | แยก `signature.page` (preview + speed dial) | **เสร็จ** | `signature_preview` + `signature_speed_dial`; page ~290 |
+| 38 | แยก `firstweight.component` | **เสร็จ** | `firstweight_gradient_button` + `firstweight_qr_table`; component ~195 |
+| 39 | แยก `printdetail.controller` | **เสร็จ** | layout + styles/headers/table/footer/page mixins; controller ~70 |
+| — | Phase 5 legacy split | **ปิดรอบโค้ด** | — |
+| 0 | กรอก [`MOBILE_BASELINE.md`](./MOBILE_BASELINE.md) KPI จริง | **ค้าง** | ต้องวัดมือบนอุปกรณ์ |
 
 ---
 
@@ -275,9 +314,11 @@ Login → Home → รวมรายการเก็บขน (hos) → ร�
 
 | โมดูล | วันที่รีวิว | สถานะ | หมายเหตุ |
 |--------|------------|--------|----------|
-| hospitals (hub) | 2026-06-03 | **เสร็จรอบ 1** | แยก UI + loader + actions |
+| hospitals (hub) | 2026-06-03 | **เสร็จรอบ 3** | page ~364 + list body + hospital card |
+| bluetooth | 2026-06-03 | **เสร็จรอบ 1** | services + page แยกจาก controller |
+| home_collection_stats | 2026-06-03 | **เสร็จรอบ 1** | hub ใช้ today_stats ไม่ยิง cache แยก |
 | factory | 2026-06-03 | **เสร็จรอบ 1** | cache SWR + inline load |
-| home1 | 2026-06-03 | **เสร็จรอบ 1** | stats/datetime ไม่บังจอ |
+| home1 | 2026-06-03 | **เสร็จรอบ 2** | แยก clock/drawer/menu; page ~165 บรรทัด |
 | hosptransection | 2026-06-03 | **เสร็จรอบ 1** | ไม่ใช้ ProgressDialog โหลด list |
 | empscan / change | 2026-06-03 | **เสร็จรอบ 1** | inline โหลด/บันทึก |
 | checkinprepare | 2026-06-03 | **เสร็จรอบ 1** | ลบ `loadingService` ใน `getdtFac` |
@@ -285,11 +326,14 @@ Login → Home → รวมรายการเก็บขน (hos) → ร�
 | manual | 2026-06-03 | **เสร็จรอบ 1** | ไม่มี API dialog ใน controller |
 | damage / signature / documents | 2026-06-03 | **เสร็จรอบ 1** | inline + default showLoading |
 | reqchangepos | 2026-06-03 | **เสร็จรอบ 1** | showLoading=false |
-| services.dart | 2026-06-03 | **บางส่วน** | default showLoading=false; ยัง god-object ~600 บรรทัด |
-| hosptransection | 2026-06-03 | **เสร็จรอบ 2** | แยก page/actions/UI/loader; ลบ dead code GPS/print เก่า |
-| hosptransection (enterdata) | 2026-06-03 | **บางส่วน** | ลบ comment block เก่า |
+| services.dart | 2026-06-03 | **เสร็จรอบ 2** | แยก http/dialogs/prefs/models/format; facade เดิม |
+| hosptransection | 2026-06-03 | **เสร็จรอบ 3** | page + enterdata + scan_qr_bin แยกครบโมดูล |
+| hosptransection (enterdata) | 2026-06-03 | **เสร็จรอบ 2** | แยก form/actions/table; ลบ radio/comment ที่ไม่ใช้ |
 | reqchangepos | 2026-06-03 | **เสร็จรอบ 2** | inline banner + โหลด async |
-| login | | บางส่วน | master sync แยกแล้ว |
+| login | 2026-06-03 | **เสร็จรอบ 2** | แยก auth + form UI |
+| tes_shell | 2026-06-03 | **เสร็จรอบ 1** | 4 ไฟล์ย่อย + barrel |
+| hospitals.controller | 2026-06-03 | **เสร็จรอบ 2** | parser/snapshot แยก |
+| backend hos API | 2026-06-03 | **ตรวจแล้ว** | Query builder + pagination + today_stats |
 
 ---
 

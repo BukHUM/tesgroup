@@ -3,7 +3,8 @@
 เอกสารนี้เป็น **ตารางอ้างอิงก่อน/หลัง** การปรับประสิทธิภาพและรีวิวโค้ด  
 ใช้คู่กับ [`MOBILE_PERFORMANCE_POLICY.md`](./MOBILE_PERFORMANCE_POLICY.md) (เป้า KPI) และ [`MOBILE_CODE_REVIEW_PLAN.md`](./MOBILE_CODE_REVIEW_PLAN.md) (ลำดับงาน)
 
-**สถานะ:** รอบ baseline แรก — *ยังไม่กรอกตัวเลข*  
+**สถานะ:** รอบ baseline แรก — *ยังไม่กรอกตัวเลข KPI* (ต้องวัดมือบนอุปกรณ์)  
+**Refactor Phase 2–5 (โค้ด):** เสร็จ 2026-06-03 — hot path + legacy split รวม `printdetail`; `flutter test` 23 ผ่าน  
 **อัปเดตล่าสุด:** 2026-06-03
 
 ---

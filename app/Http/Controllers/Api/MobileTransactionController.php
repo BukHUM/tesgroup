@@ -16,6 +16,7 @@ use App\Models\TankQrcode;
 use App\Http\Controllers\NotificationController;
 use App\Services\LineCollectionNotificationService;
 use App\Services\Mobile\MobileAuthUserResolver;
+use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobileHomeCollectionStatsService;
 use App\Services\Mobile\MobileHospitalCollectionListBuilder;
 use App\Services\Mobile\MobileListPagination;
@@ -531,6 +532,19 @@ class MobileTransactionController extends Controller
         $lat = $request->latitude !== null ? (float) $request->latitude : null;
         $lng = $request->longitude !== null ? (float) $request->longitude : null;
 
+        $actor = $request->user();
+        if ($actor instanceof User) {
+            $guard = app(MobileMutationGuard::class);
+            if ($violation = $guard->validateHospitalCheckIn($actor, $transaction, $lat, $lng)) {
+                return response()->json([
+                    'fnsuccess' => $violation['fnsuccess'],
+                    'data' => [],
+                    'message' => $violation['message'],
+                    'appver' => $this->getAppVersion(),
+                ], 200);
+            }
+        }
+
         $result = app(\App\Services\TransactionCollectionStatusService::class)->checkIn(
             $transaction,
             $lat,
@@ -538,6 +552,12 @@ class MobileTransactionController extends Controller
             $request->input('chk_address'),
             $request->user()?->id ?? 1,
         );
+
+        if ($actor instanceof User && ($result['fnsuccess'] ?? '') === 'true') {
+            app(MobileMutationGuard::class)->auditDemoMutation($actor, 'hospital_check_in', [
+                'transaction_id' => (int) $transaction->id,
+            ]);
+        }
 
         return response()->json([
             'fnsuccess' => $result['fnsuccess'],

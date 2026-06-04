@@ -4,7 +4,7 @@ import 'package:flutterapp/services/line_departure_api.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/hospital_proximity.dart';
-import 'package:flutterapp/utils/mobile_super_user.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 
 /// เช็คอิน / เช็คเอาท์ ตาม docs/MOBILE_COLLECTION_STATUS.md
 class CollectionStatusService {
@@ -19,14 +19,14 @@ class CollectionStatusService {
     required String hospitalLng,
     dynamic userinfo,
   }) async {
-    final superUser = MobileSuperUser.isActive(userinfo);
-
-    if (!superUser) {
+    if (MobileAppPolicy.shouldEnforceGps(userinfo)) {
       final gpsOk = await GpsRequirement.ensureEnabled(context);
       if (!gpsOk) {
         return StatusActionResult.failed('ต้องเปิด GPS ก่อนเช็คอิน');
       }
+    }
 
+    if (!MobileAppPolicy.bypassProximity(userinfo)) {
       final proximity = await HospitalProximity.checkWithinKm(
         hosLat: hospitalLat,
         hosLng: hospitalLng,
@@ -45,7 +45,7 @@ class CollectionStatusService {
       lat = pos.latitude;
       lng = pos.longitude;
     } catch (_) {
-      if (superUser &&
+      if (MobileAppPolicy.bypassGps(userinfo) &&
           fallbackLat != null &&
           fallbackLng != null &&
           !(fallbackLat == 0 && fallbackLng == 0)) {

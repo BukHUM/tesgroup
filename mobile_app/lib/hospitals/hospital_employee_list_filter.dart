@@ -1,12 +1,12 @@
 import 'package:flutterapp/hospitals/hospitals.model.dart';
-import 'package:flutterapp/utils/mobile_super_user.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 
 /// Client-side safety net when API omits scope flags (legacy deploy).
 List<HospitalsModel> filterHospitalListForLoggedInUser(
   List<HospitalsModel> items, {
   required dynamic userinfo,
 }) {
-  if (MobileSuperUser.isActive(userinfo)) {
+  if (MobileAppPolicy.bypassWorkRouteScope(userinfo)) {
     return items;
   }
   final userId = _userId(userinfo);

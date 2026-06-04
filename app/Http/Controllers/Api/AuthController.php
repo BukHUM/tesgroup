@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MyUser;
 use App\Models\ParentZone;
 use App\Models\User;
+use App\Services\Mobile\MobileRemoteConfigService;
 use App\Support\OnlineUserStats;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +17,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private readonly MobileRemoteConfigService $mobileConfig,
+    ) {}
+
     /**
      * Add CORS headers to response
      */
@@ -64,6 +69,13 @@ class AuthController extends Controller
         }
 
         $gateUser = null;
+        if ($message == '' && $userModel) {
+            if ($this->mobileConfig->isMaintenanceMode()) {
+                $message = $this->mobileConfig->maintenanceMessage();
+                $fnsuccess = false;
+            }
+        }
+
         if ($message == '' && $userModel) {
             $gateUser = User::query()->with(['workRoutes', 'roles'])->find($userModel->id);
             if (! $gateUser || ! $gateUser->canLoginMobile()) {
@@ -290,6 +302,7 @@ class AuthController extends Controller
             $avatar = $gateUser->avatarStorageMeta();
             $row->avatar_url = $avatar['mobile_url'] ?? null;
             $row->avatar_auth = ($avatar['mobile_auth'] ?? false) ? 1 : 0;
+            $row->mobile_training_mode = $gateUser->mobile_training_mode ? 1 : 0;
         }
 
         return $rows;

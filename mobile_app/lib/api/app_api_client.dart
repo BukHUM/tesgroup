@@ -29,6 +29,9 @@ class AppApiClient {
   /// Default for GET (list / small payloads).
   static const Duration defaultGetTimeout = Duration(seconds: 45);
 
+  /// Boot / session refresh — fail fast so login UI is not stuck on logo.
+  static const Duration authGetTimeout = Duration(seconds: 12);
+
   /// Default for POST (uploads / saves may be slower).
   static const Duration defaultPostTimeout = Duration(seconds: 90);
 

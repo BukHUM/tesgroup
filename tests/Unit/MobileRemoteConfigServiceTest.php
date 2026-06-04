@@ -1,0 +1,142 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Models\User;
+use App\Services\Mobile\MobileRemoteConfigService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class MobileRemoteConfigServiceTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Schema::dropIfExists('tb_user_roles');
+        Schema::dropIfExists('tb_roles');
+        Schema::dropIfExists('tb_app_settings');
+        Schema::dropIfExists('tb_appversion');
+
+        Schema::create('tb_roles', function (Blueprint $table) {
+            $table->id();
+            $table->string('name', 100)->nullable();
+            $table->integer('inactive')->default(0);
+        });
+
+        Schema::create('tb_user_roles', function (Blueprint $table) {
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('role_id');
+        });
+
+        Schema::create('tb_app_settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('key', 100)->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('tb_appversion', function (Blueprint $table) {
+            $table->id();
+            $table->string('version_id', 50)->nullable();
+        });
+
+        \DB::table('tb_appversion')->insert([
+            'version_id' => '1.0.0',
+        ]);
+    }
+
+    public function test_demo_bypass_flags_apply_when_global_demo_enabled(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_demo_bypass_gps', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_demo_bypass_proximity', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->assertTrue($service->shouldBypassGps(false, true));
+        $this->assertFalse($service->shouldBypassProximity(false, true));
+    }
+
+    public function test_admin_profile_super_bypasses_without_demo(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            'key' => 'mobile_demo_mode_enabled',
+            'value' => '0',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->assertTrue($service->shouldBypassGps(true, false));
+        $this->assertTrue($service->shouldBypassProximity(true, false));
+        $this->assertTrue($service->shouldBypassCheckinGate(true, false));
+    }
+
+    public function test_api_payload_includes_flags_and_effective_demo(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_hospital_checkin_radius_km', 'value' => '2.5', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_checkin_stale_hours', 'value' => '20', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_config_version', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 5;
+
+        $payload = $service->apiPayload($user, false);
+
+        $this->assertTrue($payload['fnsuccess']);
+        $this->assertTrue($payload['flags']['demo_mode_active']);
+        $this->assertSame(2.5, $payload['flags']['hospital_checkin_radius_km']);
+        $this->assertSame(20, $payload['flags']['checkin_stale_hours']);
+        $this->assertTrue($payload['user_overrides']['effective_demo']);
+    }
+
+    public function test_training_mode_bypasses_without_global_demo(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            'key' => 'mobile_demo_mode_enabled',
+            'value' => '0',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $user = new User;
+        $user->id = 7;
+        $user->mobile_training_mode = true;
+
+        $this->assertTrue($service->shouldBypassGpsForUser($user));
+        $this->assertTrue($service->effectiveDemoForUser($user));
+    }
+
+    public function test_api_payload_includes_features_and_maintenance(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_maintenance_enabled', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_menu_factory_enabled', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_config_version', 'value' => '2', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 8;
+
+        $payload = $service->apiPayload($user, false);
+        $public = $service->publicApiPayload();
+
+        $this->assertTrue($payload['flags']['maintenance_enabled']);
+        $this->assertFalse($payload['features']['menu_factory']);
+        $this->assertTrue($public['maintenance']['enabled']);
+    }
+}
