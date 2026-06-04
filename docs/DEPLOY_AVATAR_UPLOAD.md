@@ -90,7 +90,22 @@ tail -n 80 storage/logs/laravel.log
 - `เขียนไฟล์รูปไม่สำเร็จ` — สิทธิ์ `storage/app/public`
 - `POST Content-Length exceeds` — เพิ่ม `post_max_size`
 
-## 6. หลัง deploy โค้ดล่าสุด
+## 6. ทดสอบรูปบนแอปมือถือ (signed URL)
+
+```bash
+php tools/check_avatar_user.php chrysoberyl.me
+# คัดลอก signed_mobile_url ทั้งบรรทัด แล้ว:
+curl -sI "https://staging.wtms.thaien.co.th/api/user-avatar/670411?expires=...&signature=..."
+```
+
+ต้องได้ **HTTP 200** และ `content-type: image/jpeg`
+
+| ผล curl | แก้ |
+|---------|-----|
+| **401** JSON `Unauthorized` | deploy ล่าสุด: route อยู่ `routes/web.php` + `HandleApiAuthentication` ข้าม `api/user-avatar/` แล้ว `php artisan route:clear` |
+| **403** Invalid signature | ใช้ URL เต็มจาก script (อย่าใส่ `...`) หรือ `php artisan config:clear` หลังแก้ `APP_URL` |
+
+## 7. หลัง deploy โค้ดล่าสุด
 
 ```bash
 git pull
@@ -101,7 +116,7 @@ php artisan route:cache
 php artisan view:cache
 ```
 
-## 7. หมายเหตุ
+## 8. หมายเหตุ
 
 - รูปพนักงานเก็บที่ `storage/app/public/user_avatars/{user_id}/avatar.jpg`
 - แสดงผ่าน route `users/{id}/avatar-image` ไม่จำเป็นต้องมี symlink `public/storage` แต่ symlink ยังแนะนำสำหรับไฟล์อื่น

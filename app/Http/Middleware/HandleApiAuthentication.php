@@ -14,6 +14,7 @@ class HandleApiAuthentication
      * @var list<string>
      */
     private const PUBLIC_PATH_PATTERNS = [
+        'api/user-avatar/*',
         'api/auth/login',
         'api/mobile/config/public',
         'api/getdatetime',
@@ -50,6 +51,11 @@ class HandleApiAuthentication
 
     private function isPublicApiPath(Request $request): bool
     {
+        $path = trim($request->path(), '/');
+        if (str_starts_with($path, 'api/user-avatar/')) {
+            return true;
+        }
+
         foreach (self::PUBLIC_PATH_PATTERNS as $pattern) {
             if ($request->is($pattern)) {
                 return true;

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AuthController as ApiAuthController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CarController;
 use App\Http\Controllers\DashboardController;
@@ -46,6 +47,11 @@ Route::get('/tiles/{z}/{x}/{y}.png', [MapTileController::class, 'show'])
 Route::get('/survey/{token}', [PublicSurveyController::class, 'show'])
     ->where('token', '[A-Za-z0-9]+')
     ->name('survey.show');
+
+// รูปพนักงานสำหรับแอปมือถือ (signed URL — ไม่ใช้ Sanctum, ไม่ผ่าน api middleware)
+Route::get('/api/user-avatar/{user}', [ApiAuthController::class, 'signedUserAvatar'])
+    ->middleware('signed')
+    ->name('api.user.avatar');
 
 require __DIR__.'/portal.php';
 

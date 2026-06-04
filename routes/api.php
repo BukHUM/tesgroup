@@ -52,9 +52,7 @@ Route::post('/public/survey/{token}', [PublicSurveyController::class, 'store'])
 Route::post('/line/webhook', [LineWebhookController::class, 'handle']);
 
 // Public API routes (no authentication required)
-Route::get('/user-avatar/{user}', [AuthController::class, 'signedUserAvatar'])
-    ->middleware('signed')
-    ->name('api.user.avatar');
+// รูปโปรไฟล์ mobile: อยู่ routes/web.php (signed URL) — ไม่ผ่าน HandleApiAuthentication
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::get('/mobile/config/public', [\App\Http\Controllers\Api\MobileConfigController::class, 'publicConfig']);
 Route::get('/getdatetime', [MobileCollectionListController::class, 'getDateTimeServer']);

@@ -31,4 +31,8 @@ if ($meta !== null && $disk->exists($rel)) {
         absolute: true,
     );
     echo "signed_mobile_url={$signed}\n";
+    echo "test_avatar:\n";
+    echo "  curl -sI \"{$signed}\" | head -5\n";
+    echo "  (use the full signed_mobile_url above — do not replace expires/signature with ...)\n";
+    echo "login profile must include avatar_url = signed_mobile_url and avatar_auth = 0\n";
 }
