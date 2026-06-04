@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileRemoteConfigService;
 use Illuminate\Http\Request;
 
@@ -15,8 +15,8 @@ class MobileConfigController extends Controller
 
     public function show(Request $request)
     {
-        $user = $request->user();
-        if (! $user instanceof User) {
+        $user = MobileAuthUserResolver::toUser($request->user());
+        if ($user === null) {
             return response()->json([
                 'fnsuccess' => false,
                 'message' => 'Unauthorized',

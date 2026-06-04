@@ -101,6 +101,25 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertTrue($payload['user_overrides']['effective_demo']);
     }
 
+    public function test_api_payload_includes_environment_banner_when_enabled(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_show_environment_banner', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_environment_banner_text', 'value' => 'โหมดทดสอบ', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_config_version', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 6;
+
+        $payload = $service->apiPayload($user, false);
+
+        $this->assertTrue($payload['flags']['show_environment_banner']);
+        $this->assertSame('โหมดทดสอบ', $payload['messages']['environment_banner']);
+    }
+
     public function test_training_mode_bypasses_without_global_demo(): void
     {
         $service = app(MobileRemoteConfigService::class);
