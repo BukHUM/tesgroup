@@ -15,7 +15,8 @@ return [
         'mobile_demo_bypass_gps' => '1',
         'mobile_demo_bypass_proximity' => '1',
         'mobile_demo_bypass_checkin_gate' => '1',
-        'mobile_demo_bypass_backlog_gate' => '1',
+        'mobile_demo_bypass_backlog_gate' => '0',
+        'mobile_demo_bypass_scheduled_due_gate' => '0',
         'mobile_demo_bypass_work_route_scope' => '1',
         'mobile_show_environment_banner' => '0',
         'mobile_environment_banner_text' => 'โหมดทดสอบ',
@@ -25,6 +26,7 @@ return [
         'mobile_hospital_checkin_radius_km' => '1.0',
         'mobile_checkin_stale_hours' => '15',
         'mobile_block_today_when_backlog_pending' => '1',
+        'mobile_block_today_when_scheduled_due_pending' => '1',
 
         // Maintenance
         'mobile_maintenance_enabled' => '0',

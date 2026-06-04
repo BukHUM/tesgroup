@@ -1,0 +1,69 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutterapp/models/mobile_remote_config.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
+
+void main() {
+  setUp(() {
+    MobileConfigService.instance.replaceConfigForTesting(
+      MobileRemoteConfig(
+        configVersion: 1,
+        flags: const MobileRemoteConfigFlags(
+          demoModeActive: true,
+          maintenanceEnabled: false,
+          requireGps: true,
+          hospitalCheckinRadiusKm: 1,
+          checkinStaleHours: 15,
+          showEnvironmentBanner: false,
+          bypassGps: true,
+          bypassProximity: true,
+          bypassCheckinGate: true,
+          bypassBacklogGate: false,
+          bypassScheduledDueGate: false,
+          bypassWorkRouteScope: true,
+          blockTodayWhenBacklogPending: true,
+          blockTodayWhenScheduledDuePending: true,
+        ),
+        features: MobileRemoteConfigFeatures.defaults(),
+        messages: MobileRemoteConfigMessages.defaults(),
+        userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+      ),
+    );
+  });
+
+  test('field backlog gate enforced when demo bypass backlog is off', () {
+    const user = {'mobile_super_user': 0};
+    expect(MobileAppPolicy.enforceBacklogGate(user), isTrue);
+    expect(MobileAppPolicy.enforceScheduledDueGate(user), isTrue);
+  });
+
+  test('demo bypass backlog disables only backlog gate', () {
+    MobileConfigService.instance.replaceConfigForTesting(
+      MobileRemoteConfig(
+        configVersion: 2,
+        flags: const MobileRemoteConfigFlags(
+          demoModeActive: true,
+          maintenanceEnabled: false,
+          requireGps: true,
+          hospitalCheckinRadiusKm: 1,
+          checkinStaleHours: 15,
+          showEnvironmentBanner: false,
+          bypassGps: true,
+          bypassProximity: true,
+          bypassCheckinGate: true,
+          bypassBacklogGate: true,
+          bypassScheduledDueGate: false,
+          bypassWorkRouteScope: true,
+          blockTodayWhenBacklogPending: true,
+          blockTodayWhenScheduledDuePending: true,
+        ),
+        features: MobileRemoteConfigFeatures.defaults(),
+        messages: MobileRemoteConfigMessages.defaults(),
+        userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+      ),
+    );
+    const user = {'mobile_super_user': 0};
+    expect(MobileAppPolicy.enforceBacklogGate(user), isFalse);
+    expect(MobileAppPolicy.enforceScheduledDueGate(user), isTrue);
+  });
+}

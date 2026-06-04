@@ -25,6 +25,13 @@ class MobileConfigService extends ChangeNotifier {
   MobileRemoteConfig get config => _current;
   MobilePublicConfig get publicConfig => _public;
 
+  /// ใช้ใน unit test เท่านั้น
+  @visibleForTesting
+  void replaceConfigForTesting(MobileRemoteConfig config) {
+    _current = config;
+    notifyListeners();
+  }
+
   Future<void> loadCached() async {
     if (_loadedFromDisk) return;
     _loadedFromDisk = true;

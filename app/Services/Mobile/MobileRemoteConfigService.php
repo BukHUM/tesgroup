@@ -73,6 +73,7 @@ class MobileRemoteConfigService
         $this->settings->set('mobile_demo_bypass_proximity', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_proximity'] ?? false, FILTER_VALIDATE_BOOLEAN)));
         $this->settings->set('mobile_demo_bypass_checkin_gate', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_checkin_gate'] ?? false, FILTER_VALIDATE_BOOLEAN)));
         $this->settings->set('mobile_demo_bypass_backlog_gate', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_backlog_gate'] ?? false, FILTER_VALIDATE_BOOLEAN)));
+        $this->settings->set('mobile_demo_bypass_scheduled_due_gate', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_scheduled_due_gate'] ?? false, FILTER_VALIDATE_BOOLEAN)));
         $this->settings->set('mobile_demo_bypass_work_route_scope', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_work_route_scope'] ?? false, FILTER_VALIDATE_BOOLEAN)));
 
         $showBanner = $demoEnabled && filter_var($input['mobile_show_environment_banner'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -110,6 +111,10 @@ class MobileRemoteConfigService
         $this->settings->set(
             'mobile_block_today_when_backlog_pending',
             $this->boolToStored($input['mobile_block_today_when_backlog_pending'] ?? true),
+        );
+        $this->settings->set(
+            'mobile_block_today_when_scheduled_due_pending',
+            $this->boolToStored($input['mobile_block_today_when_scheduled_due_pending'] ?? true),
         );
     }
 
@@ -247,9 +252,23 @@ class MobileRemoteConfigService
         );
     }
 
+    public function shouldBypassScheduledDueGateForUser(User $user): bool
+    {
+        return $this->shouldBypassScheduledDueGate(
+            $user->bypassesMobileEmployeeScope(),
+            $this->isDemoModeEnabled(),
+            $this->userInTrainingMode($user),
+        );
+    }
+
     public function blockTodayWhenBacklogPending(): bool
     {
         return $this->getBool('mobile_block_today_when_backlog_pending', true);
+    }
+
+    public function blockTodayWhenScheduledDuePending(): bool
+    {
+        return $this->getBool('mobile_block_today_when_scheduled_due_pending', true);
     }
 
     public function hospitalCheckinRadiusKm(): float
@@ -310,8 +329,10 @@ class MobileRemoteConfigService
                 'bypass_proximity' => $this->shouldBypassProximityForUser($user),
                 'bypass_checkin_gate' => $this->shouldBypassCheckinGateForUser($user),
                 'bypass_backlog_gate' => $this->shouldBypassBacklogGateForUser($user),
+                'bypass_scheduled_due_gate' => $this->shouldBypassScheduledDueGateForUser($user),
                 'bypass_work_route_scope' => $this->shouldBypassWorkRouteScopeForUser($user),
                 'block_today_when_backlog_pending' => $this->blockTodayWhenBacklogPending(),
+                'block_today_when_scheduled_due_pending' => $this->blockTodayWhenScheduledDuePending(),
             ],
             'features' => $this->featureFlags(),
             'messages' => [
@@ -378,7 +399,20 @@ class MobileRemoteConfigService
             return false;
         }
 
-        return $this->getBool('mobile_demo_bypass_backlog_gate', true);
+        return $this->getBool('mobile_demo_bypass_backlog_gate', false);
+    }
+
+    public function shouldBypassScheduledDueGate(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        if ($profileSuperUser || $trainingMode) {
+            return true;
+        }
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_bypass_scheduled_due_gate', false);
     }
 
     public function shouldBypassWorkRouteScope(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool

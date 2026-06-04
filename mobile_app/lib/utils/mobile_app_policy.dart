@@ -42,6 +42,7 @@ class MobileAppPolicy {
       'gps' => flags.bypassGps,
       'checkin_gate' => flags.bypassCheckinGate,
       'backlog_gate' => flags.bypassBacklogGate,
+      'scheduled_due_gate' => flags.bypassScheduledDueGate,
       _ => false,
     };
   }
@@ -57,12 +58,27 @@ class MobileAppPolicy {
   static bool bypassBacklogGate(dynamic userinfo) =>
       _bypassFromConfig('backlog_gate', userinfo);
 
+  static bool bypassScheduledDueGate(dynamic userinfo) =>
+      _bypassFromConfig('scheduled_due_gate', userinfo);
+
   /// บังคับเคลียร์งานเก็บขนค้างก่อนเห็นรายการวันนี้ (ตามตั้งค่าหลังบ้าน)
   static bool enforceBacklogGate(dynamic userinfo) {
     if (bypassBacklogGate(userinfo)) {
       return false;
     }
     return MobileConfigService.instance.config.flags.blockTodayWhenBacklogPending;
+  }
+
+  /// บังคับเคลียร์งานต้องเข้าตามกำหนดก่อนเห็นรายการวันนี้
+  static bool enforceScheduledDueGate(dynamic userinfo) {
+    if (bypassScheduledDueGate(userinfo)) {
+      return false;
+    }
+    return MobileConfigService
+        .instance
+        .config
+        .flags
+        .blockTodayWhenScheduledDuePending;
   }
 
   static bool bypassWorkRouteScope(dynamic userinfo) =>

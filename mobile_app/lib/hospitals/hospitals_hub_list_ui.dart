@@ -93,6 +93,7 @@ class HospitalsHubListUi {
   static Widget collectionGatePanel({
     required int scheduledDueCount,
     required int pendingBacklogCount,
+    required bool scheduledDueGateActive,
     required bool backlogGateActive,
     required void Function(HospitalStatsFilter filter) onOpenFilter,
   }) {
@@ -126,7 +127,7 @@ class HospitalsHubListUi {
           ),
           const SizedBox(height: AppTheme.gapSm),
           collectionGateHintBanner(
-            scheduledDueBlocked: scheduledDueCount > 0,
+            scheduledDueBlocked: scheduledDueGateActive,
             backlogBlocked: backlogGateActive,
           ),
         ],
@@ -246,7 +247,48 @@ class HospitalsHubListUi {
     );
   }
 
-  /// แบนเนอร์เตือนเมื่อมีงานค้าง (แสดงบนหน้า hub ก่อนเปิดฟิลเตอร์ค้าง)
+  /// แบนเนอร์เตือนเมื่อมีงานต้องเข้าตามกำหนด (ฟิลเตอร์รายการวันนี้)
+  static Widget scheduledDueReminderBanner({required int scheduledCount}) {
+    return Padding(
+      padding: hubHorizontalInset(bottom: blockGap),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.warningContainer,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          border: Border.all(
+            color: AppTheme.warning.withValues(alpha: 0.45),
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.calendar_today_outlined,
+              size: 20,
+              color: AppTheme.warningDark,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'มีงานต้องเข้าตามกำหนด $scheduledCount รายการ — '
+                'ต้องปิดให้ครบก่อนทำรายการวันนี้ '
+                '(กดการ์ด「ต้องเข้าตามกำหนด」เพื่อดูรายการ)',
+                style: AppTheme.prompt(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.warningDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// แบนเนอร์เตือนเมื่อมีงานค้าง (แสดงบนหน้า hub ฟิลเตอร์รายการวันนี้)
   static Widget backlogReminderBanner({required int pendingCount}) {
     return Padding(
       padding: hubHorizontalInset(bottom: blockGap),

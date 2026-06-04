@@ -96,8 +96,10 @@ class MobileRemoteConfigFlags {
     required this.bypassProximity,
     required this.bypassCheckinGate,
     required this.bypassBacklogGate,
+    required this.bypassScheduledDueGate,
     required this.bypassWorkRouteScope,
     required this.blockTodayWhenBacklogPending,
+    required this.blockTodayWhenScheduledDuePending,
   });
 
   final bool demoModeActive;
@@ -110,8 +112,10 @@ class MobileRemoteConfigFlags {
   final bool bypassProximity;
   final bool bypassCheckinGate;
   final bool bypassBacklogGate;
+  final bool bypassScheduledDueGate;
   final bool bypassWorkRouteScope;
   final bool blockTodayWhenBacklogPending;
+  final bool blockTodayWhenScheduledDuePending;
 
   factory MobileRemoteConfigFlags.defaults() {
     return const MobileRemoteConfigFlags(
@@ -125,8 +129,10 @@ class MobileRemoteConfigFlags {
       bypassProximity: false,
       bypassCheckinGate: false,
       bypassBacklogGate: false,
+      bypassScheduledDueGate: false,
       bypassWorkRouteScope: false,
       blockTodayWhenBacklogPending: true,
+      blockTodayWhenScheduledDuePending: true,
     );
   }
 
@@ -143,9 +149,14 @@ class MobileRemoteConfigFlags {
       bypassProximity: _parseBool(json['bypass_proximity']),
       bypassCheckinGate: _parseBool(json['bypass_checkin_gate']),
       bypassBacklogGate: _parseBool(json['bypass_backlog_gate']),
+      bypassScheduledDueGate: _parseBool(json['bypass_scheduled_due_gate']),
       bypassWorkRouteScope: _parseBool(json['bypass_work_route_scope']),
       blockTodayWhenBacklogPending: _parseBool(
         json['block_today_when_backlog_pending'],
+        defaultValue: true,
+      ),
+      blockTodayWhenScheduledDuePending: _parseBool(
+        json['block_today_when_scheduled_due_pending'],
         defaultValue: true,
       ),
     );
@@ -162,8 +173,10 @@ class MobileRemoteConfigFlags {
         'bypass_proximity': bypassProximity,
         'bypass_checkin_gate': bypassCheckinGate,
         'bypass_backlog_gate': bypassBacklogGate,
+        'bypass_scheduled_due_gate': bypassScheduledDueGate,
         'bypass_work_route_scope': bypassWorkRouteScope,
         'block_today_when_backlog_pending': blockTodayWhenBacklogPending,
+        'block_today_when_scheduled_due_pending': blockTodayWhenScheduledDuePending,
       };
 }
 

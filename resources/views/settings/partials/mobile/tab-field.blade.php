@@ -26,6 +26,13 @@
             :checked="$checked('mobile_block_today_when_backlog_pending')"
         />
 
+        <x-settings.toggle-row
+            name="mobile_block_today_when_scheduled_due_pending"
+            label="บังคับเคลียร์งานต้องเข้าตามกำหนดก่อนทำรายการอื่น"
+            hint="เมื่อเปิด — แอปจะซ่อนรายการวันนี้จนกว่าจะปิดงาน「ต้องเข้าตามกำหนด」(งานค้างที่มีตารางเก็บวันนี้) ให้ครบ"
+            :checked="$checked('mobile_block_today_when_scheduled_due_pending')"
+        />
+
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
                 <label for="mobile_hospital_checkin_radius_km" class="{{ $fl }}">รัศมีเช็คอิน รพ. (กม.)</label>

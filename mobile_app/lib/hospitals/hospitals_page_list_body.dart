@@ -26,7 +26,9 @@ class HospitalsPageListBody extends StatelessWidget {
     required this.gatePendingBacklogCount,
     required this.hubShowsBacklogGateHint,
     required this.hubShowsBacklogReminder,
+    required this.hubShowsScheduledReminder,
     required this.backlogGateActive,
+    required this.scheduledDueGateActive,
     required this.isPendingBacklogScreen,
     required this.isScheduledDueScreen,
     required this.loadingMore,
@@ -57,7 +59,9 @@ class HospitalsPageListBody extends StatelessWidget {
   final int gatePendingBacklogCount;
   final bool hubShowsBacklogGateHint;
   final bool hubShowsBacklogReminder;
+  final bool hubShowsScheduledReminder;
   final bool backlogGateActive;
+  final bool scheduledDueGateActive;
   final bool isPendingBacklogScreen;
   final bool isScheduledDueScreen;
   final bool loadingMore;
@@ -110,6 +114,7 @@ class HospitalsPageListBody extends StatelessWidget {
     return HospitalsHubListUi.collectionGatePanel(
       scheduledDueCount: gateScheduledDueCount,
       pendingBacklogCount: gatePendingBacklogCount,
+      scheduledDueGateActive: scheduledDueGateActive,
       backlogGateActive: backlogGateActive,
       onOpenFilter: onOpenFilteredList,
     );
@@ -138,6 +143,14 @@ class HospitalsPageListBody extends StatelessWidget {
       _appendBlock(children, updateBanner!);
     }
 
+    if (hubShowsScheduledReminder) {
+      _appendBlock(
+        children,
+        HospitalsHubListUi.scheduledDueReminderBanner(
+          scheduledCount: gateScheduledDueCount,
+        ),
+      );
+    }
     if (hubShowsBacklogReminder) {
       _appendBlock(
         children,
@@ -187,22 +200,19 @@ class HospitalsPageListBody extends StatelessWidget {
     } else {
       if (todayListBlocked) {
         _appendBlock(children, _collectionGatePanel());
-      } else {
-        if (hubShowsBacklogGateHint ||
-            (isPendingBacklogScreen && gateScheduledDueCount > 0)) {
+      } else if (isCollectionHub) {
+        if (hubShowsBacklogGateHint) {
           _appendBlock(
             children,
             HospitalsHubListUi.collectionGateHintBanner(
-              scheduledDueBlocked: gateScheduledDueCount > 0,
+              scheduledDueBlocked: scheduledDueGateActive,
               backlogBlocked: false,
             ),
           );
         }
-        if (isCollectionHub) {
-          _appendBlocks(children, _hubFilteredListChildren());
-        } else {
-          _appendBlocks(children, _groupedListChildren());
-        }
+        _appendBlocks(children, _hubFilteredListChildren());
+      } else {
+        _appendBlocks(children, _groupedListChildren());
       }
       if (loadingMore) {
         children.add(

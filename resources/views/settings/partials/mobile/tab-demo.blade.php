@@ -30,6 +30,7 @@
                 'mobile_demo_bypass_proximity' => ['ข้ามตรวจระยะห่างจาก รพ.', 'เช็คอินได้แม้อยู่นอกรัศมี'],
                 'mobile_demo_bypass_checkin_gate' => ['ข้ามล็อกเมนูเมื่อไม่เช็คอิน', 'เข้าเมนูหลักได้โดยไม่สแกนบัตรเข้างาน'],
                 'mobile_demo_bypass_backlog_gate' => ['ข้ามบังคับเคลียร์งานค้าง', 'ทำรายการวันนี้ได้แม้ยังมีงานเก็บขนค้าง'],
+                'mobile_demo_bypass_scheduled_due_gate' => ['ข้ามบังคับเคลียร์ตามกำหนด', 'ทำรายการวันนี้ได้แม้ยังมีงานต้องเข้าตามกำหนด'],
                 'mobile_demo_bypass_work_route_scope' => ['เห็นรายการ รพ. ทุกสายงาน', 'ไม่กรองตามสายงานของพนักงาน'],
             ] as $field => [$label, $hint])
                 <x-settings.toggle-row

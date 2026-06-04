@@ -6,6 +6,7 @@ import 'package:flutterapp/hospitals/hospitals_collection_actions.dart';
 import 'package:flutterapp/hospitals/hospitals_list_loader.dart';
 import 'package:flutterapp/hospitals/hospitals_qr_scan.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
@@ -141,6 +142,10 @@ class _HospitalsState extends State<Hospitals> {
   bool get _isScheduledDueScreen =>
       widget.statsFilter == HospitalStatsFilter.scheduledDue;
 
+  bool get _scheduledDueGateActive =>
+      MobileAppPolicy.enforceScheduledDueGate(widget.userinfo) &&
+      _gateScheduledDueCount > 0;
+
   bool get _backlogGateActive =>
       MobileAppPolicy.enforceBacklogGate(widget.userinfo) &&
       _gatePendingBacklogCount > 0;
@@ -149,7 +154,7 @@ class _HospitalsState extends State<Hospitals> {
     if (!isTodayStatsFilter(_activeStatsFilter)) {
       return false;
     }
-    if (_gateScheduledDueCount > 0) {
+    if (_scheduledDueGateActive) {
       return true;
     }
     return _backlogGateActive;
@@ -158,12 +163,20 @@ class _HospitalsState extends State<Hospitals> {
   bool get _hubShowsBacklogGateHint =>
       _isCollectionHub &&
       _hubListFilter == HospitalStatsFilter.pendingBacklog &&
-      _gateScheduledDueCount > 0;
+      _scheduledDueGateActive;
+
+  bool get _hubOnTodayFilter =>
+      _isCollectionHub && isTodayStatsFilter(_hubListFilter);
 
   bool get _hubShowsBacklogReminder =>
-      _isCollectionHub &&
+      _hubOnTodayFilter &&
       _backlogGateActive &&
       _hubListFilter != HospitalStatsFilter.pendingBacklog;
+
+  bool get _hubShowsScheduledReminder =>
+      _hubOnTodayFilter &&
+      _scheduledDueGateActive &&
+      _hubListFilter != HospitalStatsFilter.scheduledDue;
 
   bool get _hubListStatsReady =>
       _hubTodayStats != null ||
@@ -234,6 +247,7 @@ class _HospitalsState extends State<Hospitals> {
       _hubTodayStats = null;
     }
     _scrollController.addListener(_onScroll);
+    unawaited(MobileConfigService.instance.refreshFromServer());
     unawaited(getData());
     DriverLocationTrackService.instance.resumeIfStored();
   }
@@ -320,7 +334,9 @@ class _HospitalsState extends State<Hospitals> {
       gatePendingBacklogCount: _gatePendingBacklogCount,
       hubShowsBacklogGateHint: _hubShowsBacklogGateHint,
       hubShowsBacklogReminder: _hubShowsBacklogReminder,
+      hubShowsScheduledReminder: _hubShowsScheduledReminder,
       backlogGateActive: _backlogGateActive,
+      scheduledDueGateActive: _scheduledDueGateActive,
       isPendingBacklogScreen: _isPendingBacklogScreen,
       isScheduledDueScreen: _isScheduledDueScreen,
       loadingMore: _loadingMore,
