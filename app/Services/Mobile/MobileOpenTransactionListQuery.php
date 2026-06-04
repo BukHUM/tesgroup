@@ -12,6 +12,17 @@ use Illuminate\Support\Facades\DB;
  */
 class MobileOpenTransactionListQuery
 {
+    /** ให้สถิติกับ list ใช้ รพ. active เหมือนกัน (list JOIN tb_hospital.inactive=0) */
+    public static function constrainActiveHospital(Builder $query, string $txAlias = 'a'): Builder
+    {
+        return $query->whereExists(function (Builder $sub) use ($txAlias): void {
+            $sub->selectRaw('1')
+                ->from('tb_hospital as h')
+                ->whereColumn('h.id', $txAlias.'.hospital_id')
+                ->where('h.inactive', 0);
+        });
+    }
+
     /** Open rows cap (employee scope + schedule SQL reduce rows before PHP). */
     private const HOSPITAL_OPEN_LIMIT = 350;
 
@@ -332,6 +343,7 @@ class MobileOpenTransactionListQuery
             ->where('a.hospital_id', '>', 0)
             ->whereDate('a.doc_date', '<', $today);
 
+        self::constrainActiveHospital($query, 'a');
         MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
 
         return (int) $query->count();

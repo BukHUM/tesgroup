@@ -115,15 +115,32 @@ class HospitalsPageListBody extends StatelessWidget {
     );
   }
 
+  void _appendBlock(List<Widget> list, Widget block) {
+    if (list.isNotEmpty) {
+      list.add(const SizedBox(height: HospitalsHubListUi.blockGap));
+    }
+    list.add(block);
+  }
+
+  void _appendBlocks(List<Widget> list, List<Widget> blocks) {
+    for (final block in blocks) {
+      _appendBlock(list, block);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final children = <Widget>[
-      if (statsPanel != null) statsPanel!,
-      if (updateBanner != null) updateBanner!,
-    ];
+    final children = <Widget>[];
+    if (statsPanel != null) {
+      children.add(statsPanel!);
+    }
+    if (updateBanner != null) {
+      _appendBlock(children, updateBanner!);
+    }
 
     if (hubShowsBacklogReminder) {
-      children.add(
+      _appendBlock(
+        children,
         HospitalsHubListUi.backlogReminderBanner(
           pendingCount: gatePendingBacklogCount,
         ),
@@ -131,7 +148,7 @@ class HospitalsPageListBody extends StatelessWidget {
     }
 
     if (hubShowListLoadingShell || hubShowListLoadingWhileStatsReady) {
-      children.addAll(HospitalsHubListUi.hubListLoadingShell(hubListFilter));
+      _appendBlocks(children, HospitalsHubListUi.hubListLoadingShell(hubListFilter));
     } else if (!isCollectionHub && data.isEmpty && isRefreshing) {
       children.addAll([
         const SizedBox(height: 48),
@@ -144,9 +161,9 @@ class HospitalsPageListBody extends StatelessWidget {
       ]);
     } else if (visibleData.isEmpty) {
       if (todayListBlocked) {
-        children.add(_collectionGatePanel());
+        _appendBlock(children, _collectionGatePanel());
       } else if (isCollectionHub) {
-        children.addAll(_hubFilteredListChildren());
+        _appendBlocks(children, _hubFilteredListChildren());
       } else {
         final filteredEmpty = data.isNotEmpty && statsFilter != null;
         children.addAll([
@@ -169,11 +186,12 @@ class HospitalsPageListBody extends StatelessWidget {
       }
     } else {
       if (todayListBlocked) {
-        children.add(_collectionGatePanel());
+        _appendBlock(children, _collectionGatePanel());
       } else {
         if (hubShowsBacklogGateHint ||
             (isPendingBacklogScreen && gateScheduledDueCount > 0)) {
-          children.add(
+          _appendBlock(
+            children,
             HospitalsHubListUi.collectionGateHintBanner(
               scheduledDueBlocked: gateScheduledDueCount > 0,
               backlogBlocked: false,
@@ -181,9 +199,9 @@ class HospitalsPageListBody extends StatelessWidget {
           );
         }
         if (isCollectionHub) {
-          children.addAll(_hubFilteredListChildren());
+          _appendBlocks(children, _hubFilteredListChildren());
         } else {
-          children.addAll(_groupedListChildren());
+          _appendBlocks(children, _groupedListChildren());
         }
       }
       if (loadingMore) {
@@ -207,7 +225,7 @@ class HospitalsPageListBody extends StatelessWidget {
       controller: enableScroll ? scrollController : null,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(
-        top: AppTheme.gapMd,
+        top: HospitalsHubListUi.belowHeaderGap,
         bottom: AppTheme.gapXl,
       ),
       children: children,

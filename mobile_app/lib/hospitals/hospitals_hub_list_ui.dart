@@ -9,6 +9,24 @@ import 'package:google_fonts/google_fonts.dart';
 class HospitalsHubListUi {
   HospitalsHubListUi._();
 
+  /// ช่องว่างใต้ AppBar ก่อนบล็อกแรก (สถิติ / แบนเนอร์)
+  static const double belowHeaderGap = AppTheme.screenPaddingV;
+
+  /// ระยะระหว่างบล็อกเนื้อหา (แบนเนอร์, gate, หัวข้อรายการ)
+  static const double blockGap = AppTheme.gapSm;
+
+  static EdgeInsets hubHorizontalInset({
+    double top = 0,
+    double bottom = 0,
+  }) {
+    return EdgeInsets.fromLTRB(
+      AppTheme.screenPaddingH,
+      top,
+      AppTheme.screenPaddingH,
+      bottom,
+    );
+  }
+
   static String transactionSubtitle(HospitalsModel d) {
     final scheduleLine = d.scheduleTimeLabel.trim().isNotEmpty
         ? 'เวลานัด: ${d.scheduleTimeLabel}\n'
@@ -33,10 +51,7 @@ class HospitalsHubListUi {
         return null;
       }
       return Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTheme.screenPaddingH,
-          vertical: AppTheme.gapSm,
-        ),
+        padding: hubHorizontalInset(bottom: blockGap),
         child: Row(
           children: [
             const SizedBox(
@@ -55,10 +70,7 @@ class HospitalsHubListUi {
     }
     if (networkFailed) {
       return Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTheme.screenPaddingH,
-          vertical: AppTheme.gapSm,
-        ),
+        padding: hubHorizontalInset(bottom: blockGap),
         child: Text(
           'อัปเดตไม่สำเร็จ — แสดงข้อมูลล่าสุดในเครื่อง',
           style: AppTheme.prompt(fontSize: 12, color: AppTheme.warning),
@@ -68,12 +80,7 @@ class HospitalsHubListUi {
     if (listUpdatedAt != null) {
       final t = ThaiDateFormat.formatLastUpdated(listUpdatedAt);
       return Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppTheme.screenPaddingH,
-          0,
-          AppTheme.screenPaddingH,
-          AppTheme.gapSm,
-        ),
+        padding: hubHorizontalInset(bottom: blockGap),
         child: Text(
           'อัปเดตล่าสุด: $t',
           style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
@@ -90,12 +97,7 @@ class HospitalsHubListUi {
     required void Function(HospitalStatsFilter filter) onOpenFilter,
   }) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTheme.screenPaddingH,
-        0,
-        AppTheme.screenPaddingH,
-        AppTheme.gapMd,
-      ),
+      padding: hubHorizontalInset(bottom: AppTheme.gapMd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -210,12 +212,7 @@ class HospitalsHubListUi {
         'ถึงจะเห็นรายการเก็บขนวันปัจจุบัน';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTheme.screenPaddingH,
-        0,
-        AppTheme.screenPaddingH,
-        AppTheme.gapSm,
-      ),
+      padding: hubHorizontalInset(bottom: blockGap),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -252,12 +249,7 @@ class HospitalsHubListUi {
   /// แบนเนอร์เตือนเมื่อมีงานค้าง (แสดงบนหน้า hub ก่อนเปิดฟิลเตอร์ค้าง)
   static Widget backlogReminderBanner({required int pendingCount}) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTheme.screenPaddingH,
-        0,
-        AppTheme.screenPaddingH,
-        AppTheme.gapSm,
-      ),
+      padding: hubHorizontalInset(bottom: blockGap),
       child: Material(
         color: AppTheme.errorContainer,
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),

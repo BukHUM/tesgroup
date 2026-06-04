@@ -24,9 +24,9 @@ class MobileDemoBanner extends StatelessWidget {
           width: double.infinity,
           margin: const EdgeInsets.fromLTRB(
             AppTheme.screenPaddingH,
-            0,
+            AppTheme.screenPaddingV,
             AppTheme.screenPaddingH,
-            6,
+            AppTheme.screenPaddingV,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(

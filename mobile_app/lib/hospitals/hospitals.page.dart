@@ -126,10 +126,14 @@ class _HospitalsState extends State<Hospitals> {
       .length;
 
   int get _gateScheduledDueCount =>
-      widget.homeScheduledDueCount ?? _scheduledDueOpenCount;
+      _hubTodayStats?.scheduledDue ??
+      widget.homeScheduledDueCount ??
+      _scheduledDueOpenCount;
 
   int get _gatePendingBacklogCount =>
-      widget.homePendingBacklogCount ?? _pendingBacklogOpenCount;
+      _hubTodayStats?.pendingBacklog ??
+      widget.homePendingBacklogCount ??
+      _pendingBacklogOpenCount;
 
   bool get _isPendingBacklogScreen =>
       widget.statsFilter == HospitalStatsFilter.pendingBacklog;

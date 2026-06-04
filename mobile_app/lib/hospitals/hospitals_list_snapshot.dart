@@ -1,6 +1,7 @@
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hospitals/hospital_list_filter.dart';
 import 'package:flutterapp/hospitals/hospital_list_order.dart';
+import 'package:flutterapp/hospitals/hospital_stats_filter.dart';
 import 'package:flutterapp/hospitals/hub_today_stats.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 
@@ -77,12 +78,23 @@ class HospitalListParser {
       if (doc.length < 4) {
         continue;
       }
-      final docYear = int.tryParse(doc.substring(0, 4)) ?? 0;
-      if (serverYear > 0 && docYear > 0 && serverYear - docYear >= 1) {
+      final docYear = int.tryParse(normalizeDocYmd(doc).substring(0, 4)) ?? 0;
+      // งานค้างปีที่แล้ว (diff=1) เป็นปกติ — ปฏิเสธเฉพาะ dump เก่าหลายปี
+      if (serverYear > 0 && docYear > 0 && serverYear - docYear >= 2) {
         return true;
       }
     }
     return false;
+  }
+
+  /// API รุ่นใหม่ส่ง [user_id] / [employee_scoped] — ไม่ใช้ legacy dump heuristic
+  static bool hasServerEmployeeScope(Map<String, dynamic> body) {
+    final apiUserId = int.tryParse(body['user_id']?.toString() ?? '') ?? 0;
+    final scoped = body['employee_scoped'] == true ||
+        body['employee_scoped']?.toString() == 'true';
+    final superUser = body['mobile_super_user'] == true ||
+        body['mobile_super_user']?.toString() == 'true';
+    return apiUserId > 0 || scoped || superUser;
   }
 
   static bool responseTrusted(Map<String, dynamic> body, int expectedUserId) {
@@ -91,19 +103,14 @@ class HospitalListParser {
     if (!ok) {
       return false;
     }
+    if (hasServerEmployeeScope(body)) {
+      return true;
+    }
     if (looksLikeLegacyUnscopedDump(body)) {
       appDebugLog(
         'HospitalService: reject — API returned unscoped legacy rows (update server)',
       );
       return false;
-    }
-    final apiUserId = int.tryParse(body['user_id']?.toString() ?? '') ?? 0;
-    final scoped = body['employee_scoped'] == true ||
-        body['employee_scoped']?.toString() == 'true';
-    final superUser = body['mobile_super_user'] == true ||
-        body['mobile_super_user']?.toString() == 'true';
-    if (apiUserId > 0 || scoped || superUser) {
-      return true;
     }
     final data = body['data'];
     if (data is List && data.isEmpty) {

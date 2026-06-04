@@ -37,7 +37,10 @@ final class MobileHospitalBuiltListCache
         if ($cached === null) {
             $built = $buildFullList();
             $cached = array_map(static fn ($row) => (array) $row, $built);
-            Cache::put($key, $cached, self::TTL_SECONDS);
+            // อย่าแคช [] — เคยทำให้ stats มีตัวเลขแต่ data ว่าง 3 นาที
+            if ($cached !== []) {
+                Cache::put($key, $cached, self::TTL_SECONDS);
+            }
         }
 
         $total = count($cached);
@@ -66,6 +69,6 @@ final class MobileHospitalBuiltListCache
 
     private function keyFor(int $userId, string $today, string $gpsKey): string
     {
-        return 'mobile_hos_built:v2:'.$userId.':'.$today.':'.$gpsKey;
+        return 'mobile_hos_built:v3:'.$userId.':'.$today.':'.$gpsKey;
     }
 }

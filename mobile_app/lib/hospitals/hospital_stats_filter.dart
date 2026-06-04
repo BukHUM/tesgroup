@@ -67,12 +67,20 @@ extension HospitalStatsFilterLabels on HospitalStatsFilter {
   }
 }
 
+/// คืน `YYYY-MM-DD` แบบ ค.ศ. สำหรับเทียบกับ [serverToday]
 String normalizeDocYmd(String raw) {
   final s = raw.trim();
-  if (s.length >= 10) {
-    return s.substring(0, 10);
+  if (s.length < 10) {
+    return '';
   }
-  return '';
+  var ymd = s.substring(0, 10);
+  final y = int.tryParse(ymd.substring(0, 4)) ?? 0;
+  // บางระบบเก็บปี พ.ศ. ใน doc_date (เช่น 2569-06-04)
+  if (y >= 2400) {
+    final g = y - 543;
+    ymd = '${g.toString().padLeft(4, '0')}${ymd.substring(4)}';
+  }
+  return ymd;
 }
 
 String effectiveServerToday(String serverToday) {

@@ -82,6 +82,19 @@ class MobileCollectionListController extends Controller
                 }
             }
 
+            if ($total === 0 && is_array($todayStats)) {
+                $backlog = (int) ($todayStats['pending_backlog'] ?? 0);
+                $todayTotal = (int) ($todayStats['total'] ?? 0);
+                if ($backlog > 0 || $todayTotal > 0) {
+                    \Log::warning('mobile hos list empty but stats present', [
+                        'user_id' => $user->id,
+                        'pending_backlog' => $backlog,
+                        'total' => $todayTotal,
+                        'force_refresh' => $forceRefresh,
+                    ]);
+                }
+            }
+
             return $this->mobileJsonResponse([
                 'fnsuccess' => $success,
                 'data' => $data,

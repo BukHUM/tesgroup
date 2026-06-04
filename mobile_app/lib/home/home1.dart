@@ -136,8 +136,24 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
-                    const SliverToBoxAdapter(child: SizedBox(height: 6)),
-                    SliverToBoxAdapter(child: HomeCurrentTimeCard(clock: _clock)),
+                    SliverToBoxAdapter(
+                      child: ListenableBuilder(
+                        listenable: MobileConfigService.instance,
+                        builder: (context, _) {
+                          final cfg = MobileConfigService.instance.config;
+                          if (cfg.shouldShowBanner &&
+                              cfg.bannerText.trim().isNotEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return const SizedBox(
+                            height: AppTheme.screenPaddingV,
+                          );
+                        },
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: HomeCurrentTimeCard(clock: _clock),
+                    ),
                     ListenableBuilder(
                       listenable: MobileConfigService.instance,
                       builder: (context, _) {

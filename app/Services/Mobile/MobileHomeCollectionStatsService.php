@@ -3,6 +3,7 @@
 namespace App\Services\Mobile;
 
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,6 +30,7 @@ class MobileHomeCollectionStatsService
             ->where('inactive', 0)
             ->where('hospital_id', '>', 0)
             ->whereDate('doc_date', $today);
+        self::constrainActiveHospital($todayBase);
         MobileEmployeeTransactionScope::constrainForUser($todayBase, $user);
 
         $row = (clone $todayBase)->selectRaw("
@@ -54,6 +56,7 @@ class MobileHomeCollectionStatsService
             ->whereNull('completed_at')
             ->whereNull('checked_in_at')
             ->whereNull('time_out');
+        self::constrainActiveHospital($overdueBase);
         MobileEmployeeTransactionScope::constrainForUser($overdueBase, $user);
 
         $overdue = (int) ((clone $overdueBase)->count());
@@ -64,6 +67,7 @@ class MobileHomeCollectionStatsService
             ->whereDate('doc_date', $today)
             ->whereNull('time_out')
             ->whereNull('completed_at');
+        self::constrainActiveHospital($hospitalsBase);
         MobileEmployeeTransactionScope::constrainForUser($hospitalsBase, $user);
 
         $hospitalsDue = (int) ((clone $hospitalsBase)
@@ -100,6 +104,11 @@ class MobileHomeCollectionStatsService
     /**
      * @return array<string, int|string|bool|array<int, int>>
      */
+    private static function constrainActiveHospital(Builder $query): Builder
+    {
+        return MobileOpenTransactionListQuery::constrainActiveHospital($query, 'tb_transaction');
+    }
+
     private function emptyStats(string $today, int $userId): array
     {
         return [

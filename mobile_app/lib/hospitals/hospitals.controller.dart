@@ -132,7 +132,8 @@ class HospitalService {
           final cachedItems = filterHospitalListForLoggedInUser(
             warmedCache.items,
             userinfo: userinfo,
-            apiEmployeeScoped: warmedCache.employeeScoped,
+            apiEmployeeScoped:
+                warmedCache.employeeScoped || warmedCache.userId > 0,
           );
           onUpdate(
             HospitalListSnapshot(
@@ -157,7 +158,17 @@ class HospitalService {
       final status = res['statusCode'];
       if (status == 200) {
         final body = jsonDecode(res['body']) as Map<String, dynamic>;
-        if (HospitalListParser.responseTrusted(body, expectedUserId)) {
+        final trusted =
+            HospitalListParser.responseTrusted(body, expectedUserId);
+        if (!trusted) {
+          final raw = body['data'] is List ? (body['data'] as List).length : -1;
+          appDebugLog(
+            'HospitalService hos: NOT trusted raw=$raw '
+            'user_id=${body['user_id']} scoped=${body['employee_scoped']}',
+            level: 'W',
+          );
+        }
+        if (trusted) {
           hasMore = HospitalListParser.parseHasMore(body);
           _currentPage = page;
           hosCode = body['hoscode'] is List
@@ -167,17 +178,36 @@ class HospitalService {
           final apiUserId = int.tryParse(body['user_id']?.toString() ?? '') ?? 0;
           final employeeScoped = body['employee_scoped'] == true ||
               body['employee_scoped']?.toString() == 'true';
+          final trustServerScope =
+              HospitalListParser.hasServerEmployeeScope(body);
           todayStats = HubTodayStats.fromJson(body['today_stats']);
           if (!loadMore) {
             serverToday = body['server_today']?.toString() ?? '';
           }
 
+          final rawCount = body['data'] is List
+              ? (body['data'] as List).length
+              : 0;
           var pageItems = HospitalListParser.parseAndOrder(body, null, null);
+          final afterDateFilter = pageItems.length;
           pageItems = filterHospitalListForLoggedInUser(
             pageItems,
             userinfo: userinfo,
-            apiEmployeeScoped: employeeScoped,
+            apiEmployeeScoped: trustServerScope,
           );
+          appDebugLog(
+            'HospitalService hos: ok raw=$rawCount after_date=$afterDateFilter '
+            'list=${pageItems.length} server_today=$serverToday '
+            'scoped=$trustServerScope stats_backlog=${todayStats?.pendingBacklog}',
+            level: 'I',
+          );
+          if (rawCount > 0 && pageItems.isEmpty) {
+            appDebugLog(
+              'HospitalService hos: rows dropped by client filters — '
+              'check doc_date / list_group / employee filter',
+              level: 'W',
+            );
+          }
           listData = loadMore
               ? [...existingItems, ...pageItems]
               : pageItems;
@@ -217,7 +247,7 @@ class HospitalService {
               sorted = filterHospitalListForLoggedInUser(
                 sorted,
                 userinfo: userinfo,
-                apiEmployeeScoped: employeeScoped,
+                apiEmployeeScoped: trustServerScope,
               );
               if (sorted.length == baseItems.length) {
                 onUpdate(
@@ -237,8 +267,6 @@ class HospitalService {
               }
             }());
           }
-        } else {
-          appDebugLog('HospitalService: untrusted body ${res['body']}');
         }
       } else if (status == 401) {
         appDebugLog('HospitalService: 401 — re-login required');

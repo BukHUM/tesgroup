@@ -137,6 +137,18 @@ void main() {
     expect(out.map((e) => e.id).toList(), ['2', '4']);
   });
 
+  test('normalizeDocYmd converts Buddhist era year to gregorian', () {
+    expect(normalizeDocYmd('2569-06-04'), '2026-06-04');
+    expect(
+      matchesHospitalStatsFilter(
+        row(id: '1', docdate: '2569-06-04'),
+        '2026-06-04',
+        HospitalStatsFilter.allToday,
+      ),
+      isTrue,
+    );
+  });
+
   test('pendingBacklog excludes time_out rows', () {
     final items = [
       row(
