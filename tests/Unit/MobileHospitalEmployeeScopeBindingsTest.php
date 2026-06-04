@@ -11,10 +11,10 @@ class MobileHospitalEmployeeScopeBindingsTest extends TestCase
         $today = '2026-06-04';
         $beforeIn = [$today];
         $scope = [$today, 160, 160];
-        $afterIn = [$today];
+        $afterIn = [$today, $today];
 
         $correct = array_merge($beforeIn, $scope, $afterIn);
-        $this->assertSame([$today, $today, 160, 160, $today], $correct);
+        $this->assertSame([$today, $today, 160, 160, $today, $today], $correct);
         $this->assertSame(160, $correct[2]);
 
         // Previous bug: suffix merged before scope — driver_id bound to ORDER BY date.

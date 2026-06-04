@@ -38,6 +38,21 @@ class MobileOpenTransactionListQuery
     /** Open rows cap (employee scope + schedule SQL reduce rows before PHP). */
     private const HOSPITAL_OPEN_LIMIT = 350;
 
+    /**
+     * งานค้างที่มีตารางเก็บวันนี้ — ใช้เรียงให้เข้า LIMIT ก่อนงานค้างทั่วไป (สอดคล้อง countHospitalScheduledDueForUser).
+     */
+    private function sqlHospitalScheduledDuePriority(string $txAlias = 'a', string $hospitalAlias = 'b'): string
+    {
+        $isoDay = (int) now()->isoWeekday();
+        $dayPath = '$.days."'.$isoDay.'"';
+        $enabledPath = $dayPath.'.enabled';
+        $slotsPath = $dayPath.'.slots';
+        $enabledSql = "LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT({$hospitalAlias}.collection_schedule, '{$enabledPath}')), 'false'))";
+        $slotsSql = "COALESCE(JSON_LENGTH(JSON_EXTRACT({$hospitalAlias}.collection_schedule, '{$slotsPath}')), 0)";
+
+        return '(DATE('.$txAlias.'.doc_date) < ? AND '.$enabledSql." IN ('true', '1') AND ".$slotsSql.' > 0)';
+    }
+
     /** Completed-today rows cap for hub filter UI. */
     private const HOSPITAL_COMPLETED_TODAY_LIMIT = 100;
 
@@ -127,20 +142,22 @@ class MobileOpenTransactionListQuery
             AND a.completed_at IS NULL
             AND a.hospital_id > 0
             AND DATE(a.doc_date) <= ?
-            ORDER BY (DATE(a.doc_date) = ?) DESC, a.doc_date ASC
-            LIMIT ".self::HOSPITAL_OPEN_LIMIT."
-        ";
+            ORDER BY ".$this->sqlHospitalScheduledDuePriority().' DESC,
+                (DATE(a.doc_date) = ?) DESC,
+                a.doc_date ASC
+            LIMIT '.self::HOSPITAL_OPEN_LIMIT.'
+        ';
 
         if ($user !== null && self::appliesEmployeePersonnelScope($user)) {
             [$sql, $bindings] = $this->appendHospitalEmployeeScope(
                 $sql,
                 [$today],
-                [$today],
+                [$today, $today],
                 $user,
                 'ORDER BY (DATE(a.doc_date)',
             );
         } else {
-            $bindings = [$today, $today];
+            $bindings = [$today, $today, $today];
         }
 
         $openRows = DB::select($sql, $bindings);

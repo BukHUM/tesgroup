@@ -57,6 +57,7 @@ class MobileCollectionListController extends Controller
 
             $diagFetchRows = 0;
             $diagBuiltRows = 0;
+            $diagScheduledDueBuilt = 0;
             $listCacheHit = false;
             [$data, $total, $listCacheHit] = $builtListCache->paginate(
                 $user,
@@ -72,11 +73,17 @@ class MobileCollectionListController extends Controller
                     $userLng,
                     &$diagFetchRows,
                     &$diagBuiltRows,
+                    &$diagScheduledDueBuilt,
                 ): array {
                     $rows = $listQuery->fetchHospitalRows($user);
                     $diagFetchRows = count($rows);
                     $built = $listBuilder->build($rows, $userLat, $userLng);
                     $diagBuiltRows = count($built);
+                    foreach ($built as $item) {
+                        if (! empty($item->scheduled_due)) {
+                            $diagScheduledDueBuilt++;
+                        }
+                    }
 
                     return $built;
                 },
@@ -143,7 +150,8 @@ class MobileCollectionListController extends Controller
                     'cache_hit' => $listCacheHit,
                     'backlog_live' => $diagBacklogLive,
                     'fetch_live' => $diagFetchLive,
-                    'query_rev' => 'hos_open_v5',
+                    'scheduled_due_built' => $diagScheduledDueBuilt,
+                    'query_rev' => 'hos_open_v6',
                 ],
             ]);
 

@@ -273,12 +273,32 @@ class HospitalsHubListUi {
     required HospitalStatsFilter filter,
     required List<HospitalsModel> items,
     required Widget Function(HospitalsModel item) cardBuilder,
+    int? statsExpectedCount,
+    int? statsLoadedCount,
   }) {
+    final partial = statsExpectedCount != null &&
+        statsLoadedCount != null &&
+        statsExpectedCount > 0 &&
+        statsLoadedCount < statsExpectedCount;
+
     return <Widget>[
       sectionHeader(
         filter.listTitle,
         icon: filter.hubSectionIcon,
       ),
+      if (partial)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.screenPaddingH,
+            0,
+            AppTheme.screenPaddingH,
+            AppTheme.gapSm,
+          ),
+          child: Text(
+            'แสดง $statsLoadedCount จาก $statsExpectedCount รายการ — ดึงลงเพื่อโหลดเพิ่มหรือกด refresh',
+            style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+          ),
+        ),
       if (items.isEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(

@@ -197,6 +197,28 @@ class _HospitalsState extends State<Hospitals> {
       _isRefreshing &&
       _hubTodayStats != null;
 
+  int get _hubStatsExpectedForFilter {
+    final f = _activeStatsFilter;
+    if (f == HospitalStatsFilter.scheduledDue) {
+      return _gateScheduledDueCount;
+    }
+    if (f == HospitalStatsFilter.pendingBacklog) {
+      return _gatePendingBacklogCount;
+    }
+    return 0;
+  }
+
+  int get _hubStatsLoadedForFilter {
+    final f = _activeStatsFilter;
+    if (f == HospitalStatsFilter.scheduledDue) {
+      return _scheduledDueOpenCount;
+    }
+    if (f == HospitalStatsFilter.pendingBacklog) {
+      return _pendingBacklogOpenCount;
+    }
+    return _visibleData.length;
+  }
+
   Widget _hubStatsPanel() {
     return HomeCollectionStatsPanel(
       key: _statsPanelKey,
@@ -399,6 +421,8 @@ class _HospitalsState extends State<Hospitals> {
       hubShowListLoadingShell: _hubShowListLoadingShell,
       hubShowListLoadingWhileStatsReady: _hubShowListLoadingWhileStatsReady,
       hubPrefetchingFilteredList: _prefetchingFilteredList,
+      hubStatsExpectedCount: _hubStatsExpectedForFilter,
+      hubStatsLoadedCount: _hubStatsLoadedForFilter,
       data: data,
       isRefreshing: _isRefreshing,
       visibleData: _visibleData,

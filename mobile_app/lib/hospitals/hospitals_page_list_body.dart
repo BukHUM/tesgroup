@@ -17,6 +17,8 @@ class HospitalsPageListBody extends StatelessWidget {
     required this.hubShowListLoadingShell,
     required this.hubShowListLoadingWhileStatsReady,
     required this.hubPrefetchingFilteredList,
+    required this.hubStatsExpectedCount,
+    required this.hubStatsLoadedCount,
     required this.data,
     required this.isRefreshing,
     required this.visibleData,
@@ -50,6 +52,8 @@ class HospitalsPageListBody extends StatelessWidget {
   final bool hubShowListLoadingShell;
   final bool hubShowListLoadingWhileStatsReady;
   final bool hubPrefetchingFilteredList;
+  final int hubStatsExpectedCount;
+  final int hubStatsLoadedCount;
   final List<HospitalsModel> data;
   final bool isRefreshing;
   final List<HospitalsModel> visibleData;
@@ -98,6 +102,8 @@ class HospitalsPageListBody extends StatelessWidget {
       filter: hubListFilter,
       items: visibleData,
       cardBuilder: _card,
+      statsExpectedCount: hubStatsExpectedCount > 0 ? hubStatsExpectedCount : null,
+      statsLoadedCount: hubStatsLoadedCount,
     );
   }
 
