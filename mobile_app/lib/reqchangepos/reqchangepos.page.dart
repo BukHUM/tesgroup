@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos.controller.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -14,6 +15,7 @@ class ReqChangePosPage extends StatefulWidget {
 
 class _ReqChangePosPageState extends State<ReqChangePosPage> {
   ReqChangePosController contrl = ReqChangePosController();
+  bool _isLoading = true;
 
   @override
   void initState() {
@@ -124,6 +126,7 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        if (_isLoading) const InlineLoadingBanner(message: 'กำลังโหลดรายการ…'),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppTheme.screenPaddingH,
@@ -147,7 +150,9 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
           ),
         ),
         Expanded(
-          child: ListView.builder(
+          child: _isLoading && contrl.host.isEmpty
+              ? const SizedBox.shrink()
+              : ListView.builder(
             padding: const EdgeInsets.only(bottom: 88),
             itemCount: contrl.host.length,
             itemBuilder: (context, index) {
@@ -291,13 +296,19 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
     );
   }
 
-  void getDATA() {
-    contrl.getDataByUser(context, setState).then((value) {
+  Future<void> getDATA() async {
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      await contrl.getDataByUser(context, setState);
       if (!mounted) return;
-      Future.delayed(const Duration(milliseconds: 100), () {
-        if (!mounted) return;
-        contrl.getALLName(context, setState);
-      });
-    });
+      contrl.host.clear();
+      contrl.duplicatehost.clear();
+      await contrl.getALLName(context, setState);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 }

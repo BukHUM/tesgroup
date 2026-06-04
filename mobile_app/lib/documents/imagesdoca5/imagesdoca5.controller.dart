@@ -9,8 +9,8 @@ class ImageDocA5Controller {
   List<DocA5URL> doca5 = <DocA5URL>[];
 
   Future<void> getData(context, setState) async {
-    Services().loadingService(context).show();
-    final Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
 
     try {
       sv.apiUrl =
@@ -43,8 +43,6 @@ class ImageDocA5Controller {
         'เอกสารผิดพลาด!!!',
         'เอกสารเกิดผิดพลาด !!!$e',
       );
-    } finally {
-      Services().loadingService(context).hide();
     }
   }
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
+import 'package:flutterapp/hosptransection/hosptransection_tank_change_host.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 
@@ -46,10 +47,10 @@ class HospTransctionCtrl {
   }
 
   Future<List<HospTransectionModel>?> saveTankChangeToCAR(
-      context, widget, HospTransectionModel data) async {
+      context, HosptransectionTankChangeHost host, HospTransectionModel data) async {
     List<HospTransectionModel>? dataRES = <HospTransectionModel>[];
-    final ResultTransectionEMP resEMP = widget.resultTransectionEMP;
-    final HospitalsModel parameters = widget.parameters;
+    final ResultTransectionEMP resEMP = host.resultTransectionEMP;
+    final HospitalsModel parameters = host.parameters;
     String groupid = '';
     late String dtgroup;
 

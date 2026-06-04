@@ -27,6 +27,7 @@ class ImagesDocA5Page extends StatefulWidget {
 
 class _ImagesDocA5PageState extends State<ImagesDocA5Page> {
   ImageDocA5Controller contrl = ImageDocA5Controller();
+  bool _isLoading = true;
 
 @override
   void initState() {
@@ -34,12 +35,20 @@ class _ImagesDocA5PageState extends State<ImagesDocA5Page> {
   contrl.docno = widget.docno;
   contrl.docname = widget.docname;
   contrl.doca5 = <DocA5URL>[];
-  Future.delayed(const Duration(milliseconds: 100),(){
-    if (!mounted) return;
-    contrl.getData(context, setState);
-
-  });
+  Future.delayed(const Duration(milliseconds: 100), _loadDocs);
 }
+
+  Future<void> _loadDocs() async {
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      await contrl.getData(context, setState);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
 
 
 
@@ -48,7 +57,14 @@ class _ImagesDocA5PageState extends State<ImagesDocA5Page> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'รายการพิมพ์เอกสาร',
-      body: ListView.builder(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_isLoading) _loadingBanner(),
+          Expanded(
+            child: _isLoading && contrl.doca5.isEmpty
+                ? const SizedBox.shrink()
+                : ListView.builder(
               shrinkWrap: true,
               itemCount: contrl.doca5.length,
               itemBuilder: (context, index) {
@@ -66,6 +82,9 @@ class _ImagesDocA5PageState extends State<ImagesDocA5Page> {
                 );
               },
             ),
+          ),
+        ],
+      ),
       bottomNavigationBar: TesBottomBar(child: btnPrintReceipt()),
     );
   }
@@ -123,6 +142,32 @@ class _ImagesDocA5PageState extends State<ImagesDocA5Page> {
           ),
         );
       },
+    );
+  }
+
+  Widget _loadingBanner() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        AppTheme.gapMd,
+        AppTheme.screenPaddingH,
+        0,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            'กำลังโหลดเอกสาร…',
+            style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
+          ),
+        ],
+      ),
     );
   }
 

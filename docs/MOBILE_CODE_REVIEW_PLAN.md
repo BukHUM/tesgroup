@@ -94,7 +94,7 @@ MobileCacheStore (SQLite)     Outbox (write เท่านั้น)
 | บรรทัดโดยประมาณ | ไฟล์ | ทิศทางแยก |
 |-----------------|------|-----------|
 | ~1,100+ | `hospitals/hospitals.page.dart` | stats panel / list / filter / navigation |
-| ~800+ | `hosptransection/hosptransection.page.dart` | scan / form / API |
+| ~~800+~~ ~170 | `hosptransection/hosptransection.page.dart` | **แยกแล้ว** → actions, table, sign, speed dial, loader |
 | ~690+ | `home/home1.dart` | เมนู / stats / clock |
 | ~580+ | `widgets/home_collection_stats_panel.dart` | แยก build + data layer |
 | ~550+ | `utils/services.dart` | แยก ApiRepository + UI helpers |
@@ -208,7 +208,7 @@ Login → Home → รวมรายการเก็บขน (hos) → ร�
 3. เก็บ `today_stats` ใน `HospitalListCache` — แสดงเมื่อออฟไลน์; ไม่ flash ตอน warm SWR
 4. JSON > 100KB → `compute()` (หลังมี profile)
 5. ลบ legacy cache keys ทีละเฟส (v1–v4)
-6. พิจารณา default `showLoading = false` — opt-in dialog เฉพาะ mutation
+6. ~~พิจารณา default `showLoading = false`~~ — **ทำแล้ว** ใน `utils/services.dart`
 
 ---
 
@@ -260,7 +260,14 @@ Login → Home → รวมรายการเก็บขน (hos) → ร�
 | 9 | `checkinprepare` inline load + ไม่ใช้ `loadingService` | **เสร็จ** | banner โหลด + `saveDATA` `showLoading=false` |
 | 10 | `firstweight` / `firstweight.hospital` inline load | **เสร็จ** | controller `showLoading=false` + banner รายการโรงพยาบาล |
 | 11 | `manual` — ตรวจแล้ว | **เสร็จ** | ไม่มี `postData`/ProgressDialog ใน controller |
-| 12 | อัปเดต §11 ตารางโมดูล | ต่อเนื่อง | |
+| 12 | Default `Services.showLoading = false` (ทุก API ที่ไม่ตั้งเอง) | **เสร็จ** | login ยังใช้ `loadingService` เฉพาะปุ่ม login |
+| 13 | `damage` / `signature` / `documents` inline load | **เสร็จ** | ไม่ใช้ ProgressDialog โหลด list/เอกสาร |
+| 14 | `reqchangepos` showLoading=false | **เสร็จ** | |
+| 15 | ลบ dead code (manual, enterdata, scan_qr, geolocate) | **เสร็จ** | ~60+ บรรทัด comment/API เก่า |
+| 16 | `InlineLoadingBanner` widget ร่วม | **เสร็จ** | ใช้ใน damage, checkinprepare, reqchangepos, signature |
+| 17 | `reqchangepos` inline load + clear list ก่อนโหลด | **เสร็จ** | |
+| 18 | แยก `hosptransection.page.dart` | **เสร็จ** | page ~170 บรรทัด + 7 ไฟล์ย่อย |
+| 19 | อัปเดต §11 ตารางโมดูล | ต่อเนื่อง | |
 
 ---
 
@@ -276,7 +283,12 @@ Login → Home → รวมรายการเก็บขน (hos) → ร�
 | checkinprepare | 2026-06-03 | **เสร็จรอบ 1** | ลบ `loadingService` ใน `getdtFac` |
 | firstweight | 2026-06-03 | **เสร็จรอบ 1** | hospital list banner; API ไม่บังจอ |
 | manual | 2026-06-03 | **เสร็จรอบ 1** | ไม่มี API dialog ใน controller |
-| services.dart | | ค้าง | |
+| damage / signature / documents | 2026-06-03 | **เสร็จรอบ 1** | inline + default showLoading |
+| reqchangepos | 2026-06-03 | **เสร็จรอบ 1** | showLoading=false |
+| services.dart | 2026-06-03 | **บางส่วน** | default showLoading=false; ยัง god-object ~600 บรรทัด |
+| hosptransection | 2026-06-03 | **เสร็จรอบ 2** | แยก page/actions/UI/loader; ลบ dead code GPS/print เก่า |
+| hosptransection (enterdata) | 2026-06-03 | **บางส่วน** | ลบ comment block เก่า |
+| reqchangepos | 2026-06-03 | **เสร็จรอบ 2** | inline banner + โหลด async |
 | login | | บางส่วน | master sync แยกแล้ว |
 
 ---

@@ -139,7 +139,8 @@ class CheckInPrepareController {
     //   dataBin.group1 = List();
     //   dataBin.group2 = List();
     // });
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     TankChangeServiceResultGroupData datasGroup = TankChangeServiceResultGroupData();
       final params = {"group1": "fac", "gid1": facID, "group2": "car", "gid2": carID};
       // appDebugLog(params);

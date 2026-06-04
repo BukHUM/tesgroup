@@ -1,7 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 
 class GeoLocateServices {
@@ -11,25 +9,6 @@ class GeoLocateServices {
         accuracy: LocationAccuracy.high,
       ),
     );
-  }
-
-  Future<Position> getUserLocationAndLoading(BuildContext context) async {
-    final pr = ProgressDialog(
-      context,
-      type: ProgressDialogType.plain,
-      isDismissible: true,
-      showLogs: true,
-    );
-    await pr.show();
-
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-      ),
-    );
-
-    pr.hide();
-    return position;
   }
 
   Future<Placemark> getUserLocationName(double latitude, double longitude) async {

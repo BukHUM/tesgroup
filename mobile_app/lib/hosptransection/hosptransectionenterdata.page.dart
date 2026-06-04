@@ -422,43 +422,9 @@ saveData(){
   return res;
 }
 
-  void getData() async{
-    // pr = new ProgressDialog(context);
-    // pr = ProgressDialog(context,
-    //     type: ProgressDialogType.plain, isDismissible: true, showLogs: true);
-    // await pr.show();
-
-    // Services sv = Services();
-    // var param = {"transection_id":widget.parameters.id};
-    // appDebugLog('param: '+param.toString());
-    // sv.apiUrl = 'api/gettransectiondtl';
-    // sv.postData(param)
-    // .then((res){
-    //   datas = List();
-    //   pr.hide();
-    //   if(res['statusCode'].toString()=='200'){
-    //     var body = json.decode(res['body']);
-    //     appDebugLog(body);
-    //     if(body['fnsuccess'].toString()=='true'){
-    //       var jsn = json.decode(json.encode(body['data']));
-    //       setState(() {
-    //         datas = HospTransectionModel().toMyLIST(jsn, null);
-    //       });
-    //     } else {
-    //       appDebugLog('Error!!! msg: '+body['fnsuccess'].toString());
-    //     }
-    //   } else {
-    //     appDebugLog('Error!!! statusCode: '+res['statusCode'].toString());
-    //   }
-    // })
-    // .catchError((onError){
-    //   datas = List();
-    //   pr.hide();
-    //   appDebugLog('Error!!! getData(): '+onError.toString());
-    // });
+  void getData() {
     datas = widget.datas;
-  }  
-
+  }
 
   Future<String>  scanQrCODE() async {
     String qrcode = '';

@@ -53,7 +53,9 @@ class Services {
     return !allowMock;
   }
 
-  bool showLoading = true;
+  /// Default off — list/stats reads must not block the screen (see MOBILE_PERFORMANCE_POLICY).
+  /// Set `showLoading = true` only when a full-screen dialog is intentional.
+  bool showLoading = false;
 
   String apiUrl = ''; //'http://www.tes-systems.co.th/EQM/assets/php/transection/select_where_new.php';
   //String apiUrl = 'http://www.tes-systems.co.th/EQM/assets/php/transection/select_where_new.php';

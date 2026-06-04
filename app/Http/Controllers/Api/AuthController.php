@@ -268,13 +268,13 @@ class AuthController extends Controller
         }
         $positionName = $deptNames->implode(', ');
 
-        $workRouteLabels = $gateUser->workRoutes
+        $workRouteList = $gateUser->workRoutes
             ->map(fn (ParentZone $z) => $z->routeHospitalDisplayLabel())
             ->map(fn ($s) => trim((string) $s))
             ->filter(fn ($s) => $s !== '' && $s !== '—')
             ->unique()
-            ->values()
-            ->implode(', ');
+            ->values();
+        $workRouteLabels = $workRouteList->implode(', ');
 
         foreach ($rows as $row) {
             $row->mobile_super_user = $super ? 1 : 0;
@@ -286,6 +286,7 @@ class AuthController extends Controller
                 $row->position_name = $positionName;
             }
             $row->work_route_labels = $workRouteLabels;
+            $row->work_route_list = $workRouteList->all();
             $avatar = $gateUser->avatarStorageMeta();
             $row->avatar_url = $avatar['mobile_url'] ?? null;
             $row->avatar_auth = ($avatar['mobile_auth'] ?? false) ? 1 : 0;

@@ -7,6 +7,7 @@ import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/employee_profile_card.dart';
+import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -90,7 +91,10 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        if (_isLoading) _loadingBanner(),
+                        if (_isLoading)
+                          const InlineLoadingBanner(
+                            message: 'กำลังโหลดข้อมูล…',
+                          ),
                         if (widget.userinfo != null)
                           EmployeeProfileCard(
                             userinfo: widget.userinfo,
@@ -166,27 +170,6 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _loadingBanner() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTheme.gapMd),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            'กำลังโหลดข้อมูล…',
-            style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
-          ),
-        ],
       ),
     );
   }

@@ -265,16 +265,11 @@ class ScanQrBin {
     final sv = Services();
     sv.showLoading = false;
     sv.apiUrl = 'api/transectiondtl/save';
-    // await GeoLocateServices().getUserLocationAndLoading(context)
-    // var pr1 = sv.loadingService(context);
-    // pr1.show();
             String lat = gps.latitude.toString();
             String lng = gps.longitude.toString();
             var param = {"qrcode": qrcode,"transection_id":widgetParameter.id,"weight":qtyWeight,"waste_type_id":widgetParameter.wastetypeid,"move_to": moveTo,"is_scan":isscan,"lat":lat,"lng":lng};
             await sv.postData(param,context,null)
             .then((res){
-              // pr1.hide();
-              //  appDebugLog(res);
               if(res['statusCode'].toString()=='200'){
                 var body = json.decode(res['body']);
                 //appDebugLog(body);

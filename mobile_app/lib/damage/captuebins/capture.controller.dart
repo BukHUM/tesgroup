@@ -92,7 +92,8 @@ class CaptureBinController {
 
   void getImageServer(context, setState) {
     urlIMG = <String>[];
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     final String host = ApiConfig.normalizedRoot();
     final params = {'qrcode': qrcode};
     sv.apiUrl = 'api/damage/binswaitapprove/image/get';
@@ -144,7 +145,8 @@ class CaptureBinController {
 
   Future<bool> seveIMAGE(context, File file, int no) async {
     bool success = false;
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     final bytes = file.readAsBytesSync();
     String strIMG64 = base64Encode(bytes);
     final params = {'qrcode': qrcode, 'no': no.toString(), 'img': strIMG64};

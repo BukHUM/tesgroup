@@ -9,8 +9,9 @@ import 'package:flutterapp/utils/app_debug_log.dart';
 class DamageController{
 List<DamageModel> datas = <DamageModel>[];
 
-  getBinsWaitApprove(context,setState) async{
-  Services sv = Services();
+  Future<void> getBinsWaitApprove(context,setState) async{
+  final sv = Services();
+  sv.showLoading = false;
   final params = {"id": ""};
     sv.apiUrl = 'api/damage/binswaitapprove/get';
     await sv.postData(params,context,null).then((res) {
@@ -39,7 +40,8 @@ List<DamageModel> datas = <DamageModel>[];
       return;
     }
 
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     sv.alertYesNo(context, "ลบรายการถังชำรุด", "ลบถังชำรุด #${data.qrcode} ยืนยันลบหรือไม่?")
     .then((conf) async{
       if(conf==true){
@@ -100,7 +102,8 @@ List<DamageModel> datas = <DamageModel>[];
 
 
   saveStatus(context,setState,qrcode) async{
-  Services sv = Services();
+  final sv = Services();
+  sv.showLoading = false;
   final params = {"qrcode": qrcode, "status":"1"};
     sv.apiUrl = 'api/damage/binswaitapprove/save';
     await sv.postData(params,context,null).then((res) {

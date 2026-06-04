@@ -45,7 +45,8 @@ void filterSearchResults(BuildContext context, setState, String query) {
 
 Future<bool> getALLName(BuildContext context, setState) async {
   bool succ = false;
-  Services sv = Services();
+  final sv = Services();
+  sv.showLoading = false;
   final params = {"name": editingController.text.trim()};
     sv.apiUrl = 'api/requestchange/allname/get';
     return await sv.postData(params,context,null).then((res) {
@@ -78,7 +79,8 @@ Future<bool> getALLName(BuildContext context, setState) async {
 Future<bool>  getDataByUser(BuildContext context, setState) async {
   bool succ = false;
   reqData = <ReqChangePosReqDataModel>[];
-  Services sv = Services();
+  final sv = Services();
+  sv.showLoading = false;
   final params = {"id": ""};
     sv.apiUrl = 'api/requestchange/data/get';
     return await sv.postData(params,context,null).then((res) {
@@ -135,7 +137,8 @@ void saveDATA(BuildContext context, setState,String qr) async{
 
   if(dataType=='zon'){dataid=dataName;}
  
-  Services sv = Services();
+  final sv = Services();
+  sv.showLoading = false;
   final params = {"id":rowid, "data_id": dataid,"data_type": dataType,"qrcode": qr,"inactive": inactive};
   // appDebugLog(params);
   sv.apiUrl = 'api/requestchange/data/save';

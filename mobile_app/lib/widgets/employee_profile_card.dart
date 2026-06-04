@@ -33,18 +33,31 @@ class EmployeeProfileCard extends StatelessWidget {
     return (parts.first, parts.sublist(1).join(' '));
   }
 
-  String _identityLine(String empCode, String firstName, String lastName) {
-    final name = [firstName, lastName]
+  String _fullName(String firstName, String lastName) {
+    return [firstName, lastName]
         .where((part) => part.isNotEmpty)
         .join(' ')
         .trim();
-    if (empCode.isNotEmpty && name.isNotEmpty) {
-      return '$empCode - $name';
+  }
+
+  List<String> _workRouteLines(String labels) {
+    final list = userinfo is Map ? userinfo['work_route_list'] : null;
+    if (list is List) {
+      return list
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty && item != '—')
+          .toList();
     }
-    if (empCode.isNotEmpty) {
-      return empCode;
+
+    if (labels.isEmpty) {
+      return const [];
     }
-    return name;
+
+    return labels
+        .split(RegExp(r',\s*(?=สาย\s)'))
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty && item != '—')
+        .toList();
   }
 
   String _initials(String firstName, String lastName) {
@@ -54,6 +67,78 @@ class EmployeeProfileCard extends StatelessWidget {
         .take(2)
         .join();
     return parts.toUpperCase();
+  }
+
+  Widget _textLine(
+    String value, {
+    required double fontSize,
+    required FontWeight fontWeight,
+    required Color color,
+    double topGap = 0,
+  }) {
+    if (value.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: EdgeInsets.only(top: topGap),
+      child: Text(
+        value,
+        style: AppTheme.prompt(
+          fontSize: fontSize,
+          fontWeight: fontWeight,
+          color: color,
+          height: 1.35,
+        ),
+      ),
+    );
+  }
+
+  Widget _workRouteList(List<String> routes) {
+    if (routes.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < routes.length; i++)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '•',
+                      style: AppTheme.prompt(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.primary600,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      routes[i],
+                      style: AppTheme.prompt(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.gray500,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -68,9 +153,9 @@ class EmployeeProfileCard extends StatelessWidget {
     final empCode = _gv('user_code').isNotEmpty
         ? _gv('user_code')
         : _gv('uname');
+    final fullName = _fullName(firstName, lastName);
     final position = _gv('position_name');
-    final workRoutes = _gv('work_route_labels');
-    final identity = _identityLine(empCode, firstName, lastName);
+    final workRoutes = _workRouteLines(_gv('work_route_labels'));
     final initials = _initials(firstName, lastName);
 
     return Padding(
@@ -110,41 +195,27 @@ class EmployeeProfileCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (identity.isNotEmpty)
-                    Text(
-                      identity,
-                      style: AppTheme.prompt(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.gray800,
-                        height: 1.3,
-                      ),
-                    ),
-                  if (position.isNotEmpty) ...[
-                    if (identity.isNotEmpty) const SizedBox(height: 4),
-                    Text(
-                      position,
-                      style: AppTheme.prompt(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: AppTheme.gray600,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                  if (workRoutes.isNotEmpty) ...[
-                    if (identity.isNotEmpty || position.isNotEmpty)
-                      const SizedBox(height: 6),
-                    Text(
-                      workRoutes,
-                      style: AppTheme.prompt(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w400,
-                        color: AppTheme.gray500,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
+                  _textLine(
+                    empCode,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.gray600,
+                  ),
+                  _textLine(
+                    fullName,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.gray800,
+                    topGap: empCode.isNotEmpty ? 2 : 0,
+                  ),
+                  _textLine(
+                    position,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.gray600,
+                    topGap: fullName.isNotEmpty || empCode.isNotEmpty ? 4 : 0,
+                  ),
+                  _workRouteList(workRoutes),
                 ],
               ),
             ),

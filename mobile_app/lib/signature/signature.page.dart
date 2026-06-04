@@ -11,6 +11,7 @@ import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:signature/signature.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -34,6 +35,7 @@ class SignaturePage extends StatefulWidget {
 class _SignaturePageState extends State<SignaturePage> {
   TextEditingController fieldSignName = TextEditingController();
   int _sign = 0;
+  bool _isSaving = false;
 
   final SignatureController _controller = SignatureController(
       penStrokeWidth: 5,
@@ -78,6 +80,8 @@ double totalWasteWeight = 0;
         title: 'ลงลายเซ็นต์ ${signatueTypeName()}',
         body: ListView(
           children: <Widget>[
+            if (_isSaving)
+              const InlineLoadingBanner(message: 'กำลังบันทึกลายเซ็น…'),
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: Text(
@@ -287,15 +291,9 @@ double totalWasteWeight = 0;
             if (!mounted) return;
             appDebugLog(widget.signatueType);
             if(widget.signatueType=='fac'){
-              // new Future.delayed(const Duration(milliseconds: 250), (){
-              //   Services().loadingService(context).hide().then((value) {
-              //     gotoPrintImageDocA5Page();
-              //   });
-              // });
               Navigator.of(context).pop(widget);
             } else{
               Navigator.of(context).pop(widget);
-              // Navigator.of(context).pop(widget);              
             }
           }
         })
@@ -305,36 +303,27 @@ double totalWasteWeight = 0;
   }
 
   Future<bool> saveSignature(Uint8List dataImage) async { 
+    if (!mounted) return false;
+    setState(() => _isSaving = true);
     bool success = false;
+    try {
     String png64 =  base64Encode(dataImage);
-    // "data:image/png;base64, " + ...
-    // Uint8List bytes = base64.decode(png64);
 
-    // PositionAndAddress pos = await GeoLocateServices().getPositionAndAddress();
-    // String _latitude = pos.position.latitude.toString();
-    // String _longitude = pos.position.longitude.toString();
-    // String _chkaddress = pos.fullAddress;
-
-    // var fsh = new Services().flushBarAlert(context, 'ค้นหาตำแหน่ง...', 'โปรดรอสักครู่ กำลังค้นหาตำแหน่ง...', 30, false);
-    
-    Services().loadingService(context).show();
     await GeoLocateServices().getPositionAndAddress().then((pos) async{
     if (!mounted) return;
-    // fsh.dismiss(true);
     final p = pos.position;
     String latitude = (p?.latitude ?? 0).toString();
     String longitude = (p?.longitude ?? 0).toString();
     String chkaddress = pos.fullAddress;
 
     String transectionid = widget.parameters.id;
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     var param = {"transection_id":transectionid,"sign_type":widget.signatueType,"base64":png64,"latitude":latitude,"longitude":longitude,"chk_address":chkaddress,"sign_name":fieldSignName.text};
-    // appDebugLog('param: '+param.toString());
     sv.apiUrl = 'api/transectiondtl/signature/save';
     await sv.postData(param,context,null)
     .then((res) async{
       if (!mounted) return;
-      Services().loadingService(context).hide();
       // appDebugLog('-----------------------------');
       // appDebugLog(res);
       if(res['statusCode'].toString()=='200'){
@@ -360,6 +349,7 @@ double totalWasteWeight = 0;
             final docParam = tmp == 2
                 ? 'doc011,doc012'
                 : 'doc02,doc03,doc04,doc05';
+            sv.showLoading = false;
             sv.apiUrl =
                 'api/mobile/documents/a5?no=${Uri.encodeQueryComponent(transectionid)}&doc=${Uri.encodeQueryComponent(docParam)}';
             await sv.getData(null, context, null);
@@ -378,15 +368,19 @@ double totalWasteWeight = 0;
     })
     .catchError((onError){
       if (!mounted) return;
-      Services().loadingService(context).hide();
       appDebugLog('Error1!!! saveSignature():  $onError');
     });
 
 
     }).catchError((onError){
         if (!mounted) return;
-        Services().loadingService(context).hide();
+        appDebugLog('Error GPS saveSignature():  $onError');
     });
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
+    }
 
     return success;
   }
@@ -434,9 +428,9 @@ double totalWasteWeight = 0;
 
 
     String transectionid = widget.parameters.id;
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     var param = {"transection_id":transectionid};
-    // appDebugLog('param: '+param.toString());
     sv.apiUrl = 'api/transectiondtl/signature/get';
     await sv.postData(param,context,null)
     .then((res){
