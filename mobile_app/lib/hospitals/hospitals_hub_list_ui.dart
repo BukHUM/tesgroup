@@ -86,6 +86,7 @@ class HospitalsHubListUi {
   static Widget collectionGatePanel({
     required int scheduledDueCount,
     required int pendingBacklogCount,
+    required bool backlogGateActive,
     required void Function(HospitalStatsFilter filter) onOpenFilter,
   }) {
     return Padding(
@@ -122,7 +123,10 @@ class HospitalsHubListUi {
             ],
           ),
           const SizedBox(height: AppTheme.gapSm),
-          overdueGateHintBanner(),
+          collectionGateHintBanner(
+            scheduledDueBlocked: scheduledDueCount > 0,
+            backlogBlocked: backlogGateActive,
+          ),
         ],
       ),
     );
@@ -187,7 +191,24 @@ class HospitalsHubListUi {
     );
   }
 
-  static Widget overdueGateHintBanner() {
+  static Widget collectionGateHintBanner({
+    required bool scheduledDueBlocked,
+    required bool backlogBlocked,
+  }) {
+    final parts = <String>[];
+    if (scheduledDueBlocked) {
+      parts.add('「ต้องเข้าตามกำหนด」');
+    }
+    if (backlogBlocked) {
+      parts.add('「รายการเก็บขนค้าง」');
+    }
+    if (parts.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final message = 'ต้องดำเนินการ${parts.join(' และ ')}ให้เสร็จทั้งหมดก่อน '
+        'ถึงจะเห็นรายการเก็บขนวันปัจจุบัน';
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppTheme.screenPaddingH,
@@ -214,8 +235,7 @@ class HospitalsHubListUi {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'ต้องดำเนินการรายการที่「ต้องเข้าตามกำหนด」ให้เสร็จทั้งหมดก่อน '
-                'ถึงจะเห็นรายการเก็บขนวันปัจจุบัน',
+                message,
                 style: AppTheme.prompt(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -228,6 +248,65 @@ class HospitalsHubListUi {
       ),
     );
   }
+
+  /// แบนเนอร์เตือนเมื่อมีงานค้าง (แสดงบนหน้า hub ก่อนเปิดฟิลเตอร์ค้าง)
+  static Widget backlogReminderBanner({required int pendingCount}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        0,
+        AppTheme.screenPaddingH,
+        AppTheme.gapSm,
+      ),
+      child: Material(
+        color: AppTheme.errorContainer,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        child: InkWell(
+          onTap: null,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              border: Border.all(
+                color: AppTheme.error.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  size: 20,
+                  color: AppTheme.error,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'มีงานเก็บขนค้าง $pendingCount รายการ — '
+                    'ต้องปิดงานค้างให้ครบก่อนทำรายการวันนี้ '
+                    '(กดการ์ด「เก็บขนค้าง」เพื่อดูรายการ)',
+                    style: AppTheme.prompt(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.error,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @Deprecated('Use collectionGateHintBanner')
+  static Widget overdueGateHintBanner() => collectionGateHintBanner(
+        scheduledDueBlocked: true,
+        backlogBlocked: false,
+      );
 
   static List<Widget> hubListLoadingShell(HospitalStatsFilter filter) {
     return <Widget>[

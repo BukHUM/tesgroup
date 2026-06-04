@@ -72,6 +72,7 @@ class MobileRemoteConfigService
         $this->settings->set('mobile_demo_bypass_gps', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_gps'] ?? false, FILTER_VALIDATE_BOOLEAN)));
         $this->settings->set('mobile_demo_bypass_proximity', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_proximity'] ?? false, FILTER_VALIDATE_BOOLEAN)));
         $this->settings->set('mobile_demo_bypass_checkin_gate', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_checkin_gate'] ?? false, FILTER_VALIDATE_BOOLEAN)));
+        $this->settings->set('mobile_demo_bypass_backlog_gate', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_backlog_gate'] ?? false, FILTER_VALIDATE_BOOLEAN)));
         $this->settings->set('mobile_demo_bypass_work_route_scope', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_work_route_scope'] ?? false, FILTER_VALIDATE_BOOLEAN)));
 
         $showBanner = $demoEnabled && filter_var($input['mobile_show_environment_banner'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -106,6 +107,10 @@ class MobileRemoteConfigService
 
         $this->settings->set('mobile_hospital_checkin_radius_km', (string) $radius);
         $this->settings->set('mobile_checkin_stale_hours', (string) $stale);
+        $this->settings->set(
+            'mobile_block_today_when_backlog_pending',
+            $this->boolToStored($input['mobile_block_today_when_backlog_pending'] ?? true),
+        );
     }
 
     /**
@@ -233,6 +238,20 @@ class MobileRemoteConfigService
         );
     }
 
+    public function shouldBypassBacklogGateForUser(User $user): bool
+    {
+        return $this->shouldBypassBacklogGate(
+            $user->bypassesMobileEmployeeScope(),
+            $this->isDemoModeEnabled(),
+            $this->userInTrainingMode($user),
+        );
+    }
+
+    public function blockTodayWhenBacklogPending(): bool
+    {
+        return $this->getBool('mobile_block_today_when_backlog_pending', true);
+    }
+
     public function hospitalCheckinRadiusKm(): float
     {
         return $this->getFloat('mobile_hospital_checkin_radius_km', 1.0);
@@ -290,7 +309,9 @@ class MobileRemoteConfigService
                 'bypass_gps' => $this->shouldBypassGpsForUser($user),
                 'bypass_proximity' => $this->shouldBypassProximityForUser($user),
                 'bypass_checkin_gate' => $this->shouldBypassCheckinGateForUser($user),
+                'bypass_backlog_gate' => $this->shouldBypassBacklogGateForUser($user),
                 'bypass_work_route_scope' => $this->shouldBypassWorkRouteScopeForUser($user),
+                'block_today_when_backlog_pending' => $this->blockTodayWhenBacklogPending(),
             ],
             'features' => $this->featureFlags(),
             'messages' => [
@@ -345,6 +366,19 @@ class MobileRemoteConfigService
         }
 
         return $this->getBool('mobile_demo_bypass_checkin_gate', true);
+    }
+
+    public function shouldBypassBacklogGate(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        if ($profileSuperUser || $trainingMode) {
+            return true;
+        }
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_bypass_backlog_gate', true);
     }
 
     public function shouldBypassWorkRouteScope(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool

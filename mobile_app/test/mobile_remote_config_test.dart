@@ -86,6 +86,8 @@ void main() {
       final user = {'mobile_super_user': 1};
       expect(MobileAppPolicy.shouldEnforceGps(user), isFalse);
       expect(MobileAppPolicy.bypassCheckinGate(user), isTrue);
+      expect(MobileAppPolicy.bypassBacklogGate(user), isTrue);
+      expect(MobileAppPolicy.enforceBacklogGate(user), isFalse);
       expect(MobileAppPolicy.bypassProximity(user), isFalse);
       expect(MobileAppPolicy.bypassWorkRouteScope(user), isFalse);
     });

@@ -154,28 +154,12 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                     ),
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppTheme.screenPaddingH,
-                          6,
-                          AppTheme.screenPaddingH,
-                          4,
+                        padding: const EdgeInsets.only(top: 8, bottom: 12),
+                        child: HomeMainMenuColumn(
+                          userinfo: widget.userinfo,
+                          isNeedCheckIN: isNeedCheckIN,
+                          onCheckInResult: _onCheckInResult,
                         ),
-                        child: Text(
-                          'เมนูหลัก',
-                          style: AppTheme.prompt(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.gray600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: HomeMainMenuColumn(
-                        userinfo: widget.userinfo,
-                        isNeedCheckIN: isNeedCheckIN,
-                        onCheckInResult: _onCheckInResult,
                       ),
                     ),
                   ],

@@ -84,15 +84,17 @@ void main() {
     expect(isTodayStatsFilter(HospitalStatsFilter.overdue), isFalse);
   });
 
-  test('scheduledDue only scheduled open before today', () {
+  test('scheduledDue only scheduled open before today with slot today', () {
+    final withSlot = row(
+      id: '2',
+      docdate: '2026-05-22',
+      status: 'pending',
+      listGroup: 'scheduled',
+    );
+    withSlot.scheduleTimeLabel = '08:00';
     final items = [
       row(id: '1', docdate: today, status: 'pending'),
-      row(
-        id: '2',
-        docdate: '2026-05-22',
-        status: 'pending',
-        listGroup: 'scheduled',
-      ),
+      withSlot,
       row(
         id: '4',
         docdate: '2026-05-20',
@@ -133,5 +135,24 @@ void main() {
     );
     expect(out.length, 2);
     expect(out.map((e) => e.id).toList(), ['2', '4']);
+  });
+
+  test('pendingBacklog excludes time_out rows', () {
+    final items = [
+      row(
+        id: '1',
+        docdate: '2026-05-20',
+        status: 'pending',
+        timeout: '10:00',
+      ),
+      row(id: '2', docdate: '2026-05-20', status: 'pending'),
+    ];
+    final out = applyHospitalStatsFilter(
+      items,
+      today,
+      HospitalStatsFilter.pendingBacklog,
+    );
+    expect(out.length, 1);
+    expect(out.first.id, '2');
   });
 }

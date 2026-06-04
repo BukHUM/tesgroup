@@ -137,13 +137,29 @@ class _HospitalsState extends State<Hospitals> {
   bool get _isScheduledDueScreen =>
       widget.statsFilter == HospitalStatsFilter.scheduledDue;
 
-  bool get _todayListBlocked =>
-      isTodayStatsFilter(_activeStatsFilter) && _gateScheduledDueCount > 0;
+  bool get _backlogGateActive =>
+      MobileAppPolicy.enforceBacklogGate(widget.userinfo) &&
+      _gatePendingBacklogCount > 0;
+
+  bool get _todayListBlocked {
+    if (!isTodayStatsFilter(_activeStatsFilter)) {
+      return false;
+    }
+    if (_gateScheduledDueCount > 0) {
+      return true;
+    }
+    return _backlogGateActive;
+  }
 
   bool get _hubShowsBacklogGateHint =>
       _isCollectionHub &&
       _hubListFilter == HospitalStatsFilter.pendingBacklog &&
       _gateScheduledDueCount > 0;
+
+  bool get _hubShowsBacklogReminder =>
+      _isCollectionHub &&
+      _backlogGateActive &&
+      _hubListFilter != HospitalStatsFilter.pendingBacklog;
 
   bool get _hubListStatsReady =>
       _hubTodayStats != null ||
@@ -299,6 +315,8 @@ class _HospitalsState extends State<Hospitals> {
       gateScheduledDueCount: _gateScheduledDueCount,
       gatePendingBacklogCount: _gatePendingBacklogCount,
       hubShowsBacklogGateHint: _hubShowsBacklogGateHint,
+      hubShowsBacklogReminder: _hubShowsBacklogReminder,
+      backlogGateActive: _backlogGateActive,
       isPendingBacklogScreen: _isPendingBacklogScreen,
       isScheduledDueScreen: _isScheduledDueScreen,
       loadingMore: _loadingMore,

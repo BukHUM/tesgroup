@@ -95,7 +95,9 @@ class MobileRemoteConfigFlags {
     required this.bypassGps,
     required this.bypassProximity,
     required this.bypassCheckinGate,
+    required this.bypassBacklogGate,
     required this.bypassWorkRouteScope,
+    required this.blockTodayWhenBacklogPending,
   });
 
   final bool demoModeActive;
@@ -107,7 +109,9 @@ class MobileRemoteConfigFlags {
   final bool bypassGps;
   final bool bypassProximity;
   final bool bypassCheckinGate;
+  final bool bypassBacklogGate;
   final bool bypassWorkRouteScope;
+  final bool blockTodayWhenBacklogPending;
 
   factory MobileRemoteConfigFlags.defaults() {
     return const MobileRemoteConfigFlags(
@@ -120,7 +124,9 @@ class MobileRemoteConfigFlags {
       bypassGps: false,
       bypassProximity: false,
       bypassCheckinGate: false,
+      bypassBacklogGate: false,
       bypassWorkRouteScope: false,
+      blockTodayWhenBacklogPending: true,
     );
   }
 
@@ -136,7 +142,12 @@ class MobileRemoteConfigFlags {
       bypassGps: _parseBool(json['bypass_gps']),
       bypassProximity: _parseBool(json['bypass_proximity']),
       bypassCheckinGate: _parseBool(json['bypass_checkin_gate']),
+      bypassBacklogGate: _parseBool(json['bypass_backlog_gate']),
       bypassWorkRouteScope: _parseBool(json['bypass_work_route_scope']),
+      blockTodayWhenBacklogPending: _parseBool(
+        json['block_today_when_backlog_pending'],
+        defaultValue: true,
+      ),
     );
   }
 
@@ -150,7 +161,9 @@ class MobileRemoteConfigFlags {
         'bypass_gps': bypassGps,
         'bypass_proximity': bypassProximity,
         'bypass_checkin_gate': bypassCheckinGate,
+        'bypass_backlog_gate': bypassBacklogGate,
         'bypass_work_route_scope': bypassWorkRouteScope,
+        'block_today_when_backlog_pending': blockTodayWhenBacklogPending,
       };
 }
 

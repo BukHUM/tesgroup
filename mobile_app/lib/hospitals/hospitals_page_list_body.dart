@@ -25,6 +25,8 @@ class HospitalsPageListBody extends StatelessWidget {
     required this.gateScheduledDueCount,
     required this.gatePendingBacklogCount,
     required this.hubShowsBacklogGateHint,
+    required this.hubShowsBacklogReminder,
+    required this.backlogGateActive,
     required this.isPendingBacklogScreen,
     required this.isScheduledDueScreen,
     required this.loadingMore,
@@ -54,6 +56,8 @@ class HospitalsPageListBody extends StatelessWidget {
   final int gateScheduledDueCount;
   final int gatePendingBacklogCount;
   final bool hubShowsBacklogGateHint;
+  final bool hubShowsBacklogReminder;
+  final bool backlogGateActive;
   final bool isPendingBacklogScreen;
   final bool isScheduledDueScreen;
   final bool loadingMore;
@@ -106,6 +110,7 @@ class HospitalsPageListBody extends StatelessWidget {
     return HospitalsHubListUi.collectionGatePanel(
       scheduledDueCount: gateScheduledDueCount,
       pendingBacklogCount: gatePendingBacklogCount,
+      backlogGateActive: backlogGateActive,
       onOpenFilter: onOpenFilteredList,
     );
   }
@@ -116,6 +121,14 @@ class HospitalsPageListBody extends StatelessWidget {
       if (statsPanel != null) statsPanel!,
       if (updateBanner != null) updateBanner!,
     ];
+
+    if (hubShowsBacklogReminder) {
+      children.add(
+        HospitalsHubListUi.backlogReminderBanner(
+          pendingCount: gatePendingBacklogCount,
+        ),
+      );
+    }
 
     if (hubShowListLoadingShell || hubShowListLoadingWhileStatsReady) {
       children.addAll(HospitalsHubListUi.hubListLoadingShell(hubListFilter));
@@ -160,7 +173,12 @@ class HospitalsPageListBody extends StatelessWidget {
       } else {
         if (hubShowsBacklogGateHint ||
             (isPendingBacklogScreen && gateScheduledDueCount > 0)) {
-          children.add(HospitalsHubListUi.overdueGateHintBanner());
+          children.add(
+            HospitalsHubListUi.collectionGateHintBanner(
+              scheduledDueBlocked: gateScheduledDueCount > 0,
+              backlogBlocked: false,
+            ),
+          );
         }
         if (isCollectionHub) {
           children.addAll(_hubFilteredListChildren());

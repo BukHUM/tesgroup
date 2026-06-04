@@ -37,6 +37,8 @@ class AppTheme {
   static const Color gray800 = Color(0xFF303030);
   static const Color gray900 = Color(0xFF212121);
   static const Color error = Color(0xFFEF4444);
+  static const Color errorDark = Color(0xFFB91C1C);
+  static const Color errorContainer = Color(0xFFFEE2E2);
 
   // —— Layout (aligned with home / CMS cards) ——
   static const double radiusSm = 8;
@@ -94,7 +96,7 @@ class AppTheme {
       outline: gray300,
       error: error,
       onError: Colors.white,
-      errorContainer: Color(0xFFFEE2E2),
+      errorContainer: errorContainer,
       onErrorContainer: Color(0xFF991B1B),
     );
 

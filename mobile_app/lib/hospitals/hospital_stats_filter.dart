@@ -88,6 +88,11 @@ bool isOpenCollectionJob(HospitalsModel e) {
   return !e.isCompleted;
 }
 
+bool hasCollectionTimeout(HospitalsModel e) {
+  final t = e.timeout.trim();
+  return t.isNotEmpty && t != 'null';
+}
+
 bool matchesHospitalStatsFilter(
   HospitalsModel e,
   String serverToday,
@@ -111,12 +116,15 @@ bool matchesHospitalStatsFilter(
       }
       return isOpenCollectionJob(e) && !e.hasDeparted;
     case HospitalStatsFilter.scheduledDue:
-      if (!isOpenCollectionJob(e)) {
+      if (!isOpenCollectionJob(e) || hasCollectionTimeout(e)) {
         return false;
       }
-      return e.isScheduledGroup && doc.isNotEmpty && doc.compareTo(today) < 0;
+      return e.isScheduledGroup &&
+          e.scheduleTimeLabel.trim().isNotEmpty &&
+          doc.isNotEmpty &&
+          doc.compareTo(today) < 0;
     case HospitalStatsFilter.pendingBacklog:
-      if (!isOpenCollectionJob(e)) {
+      if (!isOpenCollectionJob(e) || hasCollectionTimeout(e)) {
         return false;
       }
       return doc.isNotEmpty && doc.compareTo(today) < 0;

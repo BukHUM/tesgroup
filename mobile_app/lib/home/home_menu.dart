@@ -38,11 +38,7 @@ class HomeMainMenuColumn extends StatelessWidget {
           ),
         );
       }
-      return Column(
-        children: [
-          Expanded(child: _checkInTile(context)),
-        ],
-      );
+      return _checkInTile(context);
     }
 
     final items = <Widget>[];
@@ -75,9 +71,9 @@ class HomeMainMenuColumn extends StatelessWidget {
     }
 
     return Column(
-      children: [
-        for (final item in items) Expanded(child: item),
-      ],
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: items,
     );
   }
 

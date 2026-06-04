@@ -19,6 +19,13 @@
             :checked="$checked('mobile_require_gps')"
         />
 
+        <x-settings.toggle-row
+            name="mobile_block_today_when_backlog_pending"
+            label="บังคับเคลียร์งานเก็บขนค้างก่อนทำรายการวันนี้"
+            hint="เมื่อเปิด — แอปจะซ่อนรายการวันนี้และแสดงคำเตือนจนกว่าจะปิดงานค้าง (doc_date ก่อนวันนี้) ให้ครบ"
+            :checked="$checked('mobile_block_today_when_backlog_pending')"
+        />
+
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
                 <label for="mobile_hospital_checkin_radius_km" class="{{ $fl }}">รัศมีเช็คอิน รพ. (กม.)</label>

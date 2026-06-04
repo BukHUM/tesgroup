@@ -48,11 +48,6 @@ class MobileOpenTransactionListQuery
         $today = now()->format('Y-m-d');
         $isoDay = (int) now()->isoWeekday();
         $dayPath = '$.days."'.$isoDay.'"';
-        $enabledPath = $dayPath.'.enabled';
-        $slotsPath = $dayPath.'.slots';
-
-        $scheduleEnabledSql = "LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(b.collection_schedule, '{$enabledPath}')), 'false'))";
-        $scheduleSlotsSql = 'COALESCE(JSON_LENGTH(JSON_EXTRACT(b.collection_schedule, \''.$slotsPath.'\')), 0)';
 
         $tankIdsSelect = self::tankIdsSelect();
 
@@ -109,19 +104,11 @@ class MobileOpenTransactionListQuery
             AND a.completed_at IS NULL
             AND a.hospital_id > 0
             AND DATE(a.doc_date) <= ?
-            AND (
-                DATE(a.doc_date) = ?
-                OR (
-                    DATE(a.doc_date) < ?
-                    AND {$scheduleEnabledSql} IN ('true', '1')
-                    AND {$scheduleSlotsSql} > 0
-                )
-            )
             ORDER BY (DATE(a.doc_date) = ?) DESC, a.doc_date ASC
             LIMIT ".self::HOSPITAL_OPEN_LIMIT."
         ";
 
-        $bindings = [$today, $today, $today, $today];
+        $bindings = [$today, $today];
         if ($user !== null && ! $user->bypassesMobileEmployeeScope()) {
             [$sql, $bindings] = $this->appendHospitalEmployeeScope(
                 $sql,
