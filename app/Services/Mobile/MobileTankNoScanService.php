@@ -144,6 +144,16 @@ class MobileTankNoScanService
     }
 
     /**
+     * Bins for mobiletankforchange (group1 / group2 lists).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function binListForChange(int $tnId, string $dtGroup, int $groupId): array
+    {
+        return $this->binList($tnId, $dtGroup, $groupId);
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     private function binList(int $tnId, string $dtGroup, int $groupId): array

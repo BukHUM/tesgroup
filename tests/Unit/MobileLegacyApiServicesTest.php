@@ -3,8 +3,8 @@
 namespace Tests\Unit;
 
 use App\Services\Mobile\MobileAuxiliaryWriteService;
+use App\Services\Mobile\MobileTankForChangeService;
 use App\Services\Mobile\MobileTankQrResolver;
-use App\Services\Mobile\MobileTankScanListService;
 use App\Services\Mobile\MobileTransactionDtlWriteService;
 use App\Services\Mobile\MobileTransactionEmpEnvelopeCache;
 use App\Services\Mobile\MobileTransactionEmpService;
@@ -58,9 +58,20 @@ class MobileLegacyApiServicesTest extends TestCase
         $this->assertInstanceOf(MobileAuxiliaryWriteService::class, app(MobileAuxiliaryWriteService::class));
     }
 
-    public function test_tank_scan_list_service_is_registered(): void
+    public function test_tank_for_change_returns_legacy_envelope_shape(): void
     {
-        $this->assertInstanceOf(MobileTankScanListService::class, app(MobileTankScanListService::class));
+        $payload = app(MobileTankForChangeService::class)->build([
+            'group1' => 'fac',
+            'gid1' => 0,
+            'group2' => 'car',
+            'gid2' => 0,
+        ]);
+
+        $this->assertArrayHasKey('group1', $payload);
+        $this->assertArrayHasKey('group2', $payload);
+        $this->assertArrayHasKey('qty_scan', $payload);
+        $this->assertIsArray($payload['group1']);
+        $this->assertIsArray($payload['group2']);
     }
 
     public function test_emp_envelope_cache_remembers_by_transaction_id(): void

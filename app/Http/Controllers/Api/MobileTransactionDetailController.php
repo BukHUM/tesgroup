@@ -6,7 +6,7 @@ use App\Http\Controllers\Api\Concerns\MobileSimpleApiResult;
 use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Services\Mobile\MobileTankNoScanService;
-use App\Services\Mobile\MobileTankScanListService;
+use App\Services\Mobile\MobileTankForChangeService;
 use App\Services\Mobile\MobileTransactionDtlWriteService;
 use App\Services\Mobile\MobileTransactionEmpService;
 use Illuminate\Http\Request;
@@ -18,7 +18,7 @@ class MobileTransactionDetailController extends Controller
 
     public function __construct(
         private readonly MobileTankNoScanService $tankNoScan,
-        private readonly MobileTankScanListService $tankScanList,
+        private readonly MobileTankForChangeService $tankForChange,
         private readonly MobileTransactionDtlWriteService $dtlWrite,
         private readonly MobileTransactionEmpService $emp,
     ) {}
@@ -26,13 +26,26 @@ class MobileTransactionDetailController extends Controller
     public function getTankScanForChange(Request $request)
     {
         try {
-            $data = $this->tankScanList->listForMobile($request->all());
+            $payload = $this->tankForChange->build($request->all());
 
-            return $this->mobileSimpleResult('true', $data, '');
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'true',
+                'data' => [
+                    'group1' => $payload['group1'],
+                    'group2' => $payload['group2'],
+                ],
+                'qty_scan' => $payload['qty_scan'],
+                'message' => '',
+            ]);
         } catch (\Throwable $e) {
             report($e);
 
-            return $this->mobileSimpleResult('false', [], 'ไม่สามารถโหลดข้อมูลถังได้');
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => ['group1' => [], 'group2' => []],
+                'qty_scan' => 0,
+                'message' => 'ไม่สามารถโหลดข้อมูลถังได้',
+            ]);
         }
     }
 

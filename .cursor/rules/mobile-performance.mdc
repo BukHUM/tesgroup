@@ -23,7 +23,7 @@ alwaysApply: false
 - Response **ไม่ส่ง** JSON ใหญ่ที่ไม่ใช้บนจอ (เช่น `collection_schedule` raw)
 - ลด subquery ต่อแถว — พิจารณา aggregate / index (`docs/TRANSACTION_PERFORMANCE_GUIDE.md`)
 - Login: อย่าเพิ่ม payload `allpos`/`qr` ทั้งระบบ — แยก `GET api/mobile/sync/master-data` และ `sync/qr`
-- **ห้าม** `SELECT` ถัง (`tb_tank_qrcde`) ทั้งระบบโดยไม่กรอง — ต้องมี `hospital_id` / `fac_id` (หรือ scope จาก transaction) + `LIMIT` (ดู `MobileTankScanListService`)
+- **ห้าม** `SELECT` ถัง (`tb_tank_qrcde`) ทั้งระบบโดยไม่กรอง — `mobiletankforchange` ใช้ `MobileTankForChangeService` (group1/group2 จาก `tb_tank_no_scan`)
 - **`transectionemp/get`**: ใช้ `MobileTransactionEmpEnvelopeCache` (TTL 60s); **bust** cache เมื่อ save/del emp หรือ signature ที่เปลี่ยน envelope
 - **Factory list** (`allfacAndCheckin`): ใช้ server cache — อย่า query ซ้ำทุก request โดยไม่จำเป็น
 - **Master sync**: cache `allpos` / `sync/qr` ตาม key ใน `MobileMasterDataController` — อย่า union 3 ตารางทุกครั้งแบบ cold

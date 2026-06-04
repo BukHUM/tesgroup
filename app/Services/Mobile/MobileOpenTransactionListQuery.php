@@ -118,12 +118,17 @@ class MobileOpenTransactionListQuery
                 )
             )
             ORDER BY (DATE(a.doc_date) = ?) DESC, a.doc_date ASC
-            LIMIT '.self::HOSPITAL_OPEN_LIMIT.'
+            LIMIT ".self::HOSPITAL_OPEN_LIMIT."
         ";
 
         $bindings = [$today, $today, $today, $today];
         if ($user !== null && ! $user->bypassesMobileEmployeeScope()) {
-            [$sql, $bindings] = $this->appendHospitalEmployeeScope($sql, $bindings, $user);
+            [$sql, $bindings] = $this->appendHospitalEmployeeScope(
+                $sql,
+                $bindings,
+                $user,
+                'ORDER BY (DATE(a.doc_date)',
+            );
         }
 
         $openRows = DB::select($sql, $bindings);
@@ -141,8 +146,12 @@ class MobileOpenTransactionListQuery
      * @param  array<int, mixed>  $bindings
      * @return array{0: string, 1: array<int, mixed>}
      */
-    private function appendHospitalEmployeeScope(string $sql, array $bindings, User $user): array
-    {
+    private function appendHospitalEmployeeScope(
+        string $sql,
+        array $bindings,
+        User $user,
+        string $insertBeforeOrderBy,
+    ): array {
         $today = now()->format('Y-m-d');
 
         /** @var Builder $allowed */
@@ -159,8 +168,16 @@ class MobileOpenTransactionListQuery
             });
         MobileEmployeeTransactionScope::constrainForUser($allowed, $user, 'scope_tx');
 
+        $scopeSql = ' AND a.id IN ('.$allowed->toSql().')';
+        $insertAt = stripos($sql, $insertBeforeOrderBy);
+        if ($insertAt === false) {
+            $sql .= $scopeSql;
+        } else {
+            $sql = substr($sql, 0, $insertAt).$scopeSql."\n            ".substr($sql, $insertAt);
+        }
+
         return [
-            $sql.' AND a.id IN ('.$allowed->toSql().')',
+            $sql,
             array_merge($bindings, $allowed->getBindings()),
         ];
     }
@@ -224,12 +241,17 @@ class MobileOpenTransactionListQuery
             AND DATE(a.doc_date) = ?
             AND a.completed_at IS NOT NULL
             ORDER BY a.completed_at DESC
-            LIMIT '.self::HOSPITAL_COMPLETED_TODAY_LIMIT.'
+            LIMIT ".self::HOSPITAL_COMPLETED_TODAY_LIMIT."
         ";
 
         $bindings = [$today];
         if ($user !== null && ! $user->bypassesMobileEmployeeScope()) {
-            [$sql, $bindings] = $this->appendHospitalEmployeeScope($sql, $bindings, $user);
+            [$sql, $bindings] = $this->appendHospitalEmployeeScope(
+                $sql,
+                $bindings,
+                $user,
+                'ORDER BY a.completed_at',
+            );
         }
 
         return DB::select($sql, $bindings);

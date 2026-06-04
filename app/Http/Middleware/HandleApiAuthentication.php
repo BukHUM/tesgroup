@@ -9,59 +9,53 @@ use Illuminate\Support\Facades\Auth;
 class HandleApiAuthentication
 {
     /**
-     * Handle an incoming request.
+     * Paths under `api/*` that do not require Sanctum (must match routes/api.php).
      *
-     * @param  \Illuminate\Http\Request  $request
+     * @var list<string>
+     */
+    private const PUBLIC_PATH_PATTERNS = [
+        'api/auth/login',
+        'api/mobile/config/public',
+        'api/getdatetime',
+        'api/line/webhook',
+        'api/public/survey/*',
+        'api/transactions',
+        'api/transactions/test',
+        'api/test-user/*',
+        'api/test-password',
+    ];
+
+    /**
      * @param  \Closure(\Illuminate\Http\Request): (\Illuminate\Http\Response|\Illuminate\Http\RedirectResponse)  $next
      * @return \Illuminate\Http\Response|\Illuminate\Http\RedirectResponse
      */
     public function handle(Request $request, Closure $next)
     {
-        // Check if this is an API request
-        if ($request->is('api/*')) {
-            // Skip authentication for public endpoints
-            $publicEndpoints = [
-                'api/auth/login',
-                'api/test-user/*',
-                'api/test-password',
-                'api/transactions',
-                'api/transactions/test',
-                'api/mobiletransaction/hos',
-                'api/mobiletransaction/hos/test',
-                'api/line/webhook',
-                'api/public/survey/*',
-            ];
-            
-            $isPublicEndpoint = false;
-            $requestPath = $request->path();
-            
-            // Debug logging
-            \Log::info('API Request Path: ' . $requestPath);
-            
-            foreach ($publicEndpoints as $endpoint) {
-                if ($request->is($endpoint)) {
-                    $isPublicEndpoint = true;
-                    \Log::info('Public endpoint matched: ' . $endpoint);
-                    break;
-                }
-            }
-            
-            // If not authenticated and not a public endpoint, return JSON response instead of redirect
-            if (!$isPublicEndpoint && !Auth::guard('sanctum')->check()) {
-                return response()->json([
-                    'fnsuccess' => false,
-                    'message' => 'Unauthorized. Please login first.',
-                    'data' => [],
-                    'redirect_to_login' => true
-                ], 401)
+        if ($request->is('api/*') && ! $this->isPublicApiPath($request) && ! Auth::guard('sanctum')->check()) {
+            return response()->json([
+                'fnsuccess' => false,
+                'message' => 'Unauthorized. Please login first.',
+                'data' => [],
+                'redirect_to_login' => true,
+            ], 401)
                 ->header('Access-Control-Allow-Origin', '*')
                 ->header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
                 ->header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, Accept, Origin')
                 ->header('Access-Control-Allow-Credentials', 'true')
                 ->header('Access-Control-Max-Age', '86400');
-            }
         }
 
         return $next($request);
+    }
+
+    private function isPublicApiPath(Request $request): bool
+    {
+        foreach (self::PUBLIC_PATH_PATTERNS as $pattern) {
+            if ($request->is($pattern)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
