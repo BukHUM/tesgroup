@@ -34,13 +34,15 @@ class MobileHospitalBuiltListCacheTest extends TestCase
         };
 
         $p1 = new MobileListPagination(1, 2);
-        [$slice1, $total1] = $cache->paginate($user, null, null, $p1, false, $build);
+        [$slice1, $total1, $hit1] = $cache->paginate($user, null, null, $p1, false, $build);
+        $this->assertFalse($hit1);
         $this->assertSame(1, $buildCount);
         $this->assertCount(2, $slice1);
         $this->assertSame(3, $total1);
 
         $p2 = new MobileListPagination(2, 2);
-        [$slice2, $total2] = $cache->paginate($user, null, null, $p2, false, $build);
+        [$slice2, $total2, $hit2] = $cache->paginate($user, null, null, $p2, false, $build);
+        $this->assertTrue($hit2);
         $this->assertSame(1, $buildCount);
         $this->assertCount(1, $slice2);
         $this->assertSame(3, $total2);

@@ -33,6 +33,7 @@ final class MobileHospitalBuiltListCache
 
         /** @var array<int, array<string, mixed>>|null $cached */
         $cached = Cache::get($key);
+        $cacheHit = $cached !== null;
 
         if ($cached === null) {
             $built = $buildFullList();
@@ -47,7 +48,7 @@ final class MobileHospitalBuiltListCache
         $slice = array_slice($cached, $pagination->offset(), $pagination->perPage);
         $objects = array_map(static fn (array $row) => (object) $row, $slice);
 
-        return [$objects, $total];
+        return [$objects, $total, $cacheHit];
     }
 
     public function forgetForUser(int $userId): void

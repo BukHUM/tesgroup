@@ -56,7 +56,8 @@ class MobileCollectionListController extends Controller
 
             $diagFetchRows = 0;
             $diagBuiltRows = 0;
-            [$data, $total] = $builtListCache->paginate(
+            $listCacheHit = false;
+            [$data, $total, $listCacheHit] = $builtListCache->paginate(
                 $user,
                 $userLat,
                 $userLng,
@@ -95,16 +96,25 @@ class MobileCollectionListController extends Controller
                 }
             }
 
+            $diagBacklogLive = null;
+            $diagFetchLive = null;
             if ($total === 0 && is_array($todayStats)) {
                 $backlog = (int) ($todayStats['pending_backlog'] ?? 0);
                 $todayTotal = (int) ($todayStats['total'] ?? 0);
                 if ($backlog > 0 || $todayTotal > 0) {
+                    $diagBacklogLive = $listQuery->countHospitalPastPendingForUser($user);
+                    if ($listCacheHit || $diagFetchRows === 0) {
+                        $diagFetchLive = count($listQuery->fetchHospitalRows($user));
+                    }
                     \Log::warning('mobile hos list empty but stats present', [
                         'user_id' => $user->id,
                         'pending_backlog' => $backlog,
+                        'pending_backlog_live' => $diagBacklogLive,
                         'total' => $todayTotal,
                         'fetch_rows' => $diagFetchRows,
+                        'fetch_rows_live' => $diagFetchLive,
                         'built_rows' => $diagBuiltRows,
+                        'list_cache_hit' => $listCacheHit,
                         'force_refresh' => $forceRefresh,
                     ]);
                 }
@@ -125,6 +135,10 @@ class MobileCollectionListController extends Controller
                     'fetch_rows' => $diagFetchRows,
                     'built_rows' => $diagBuiltRows,
                     'returned' => count($data),
+                    'cache_hit' => $listCacheHit,
+                    'backlog_live' => $diagBacklogLive,
+                    'fetch_live' => $diagFetchLive,
+                    'query_rev' => 'hos_open_v4',
                 ],
             ]);
 
