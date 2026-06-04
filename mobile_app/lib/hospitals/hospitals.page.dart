@@ -247,9 +247,26 @@ class _HospitalsState extends State<Hospitals> {
       _hubTodayStats = null;
     }
     _scrollController.addListener(_onScroll);
-    unawaited(MobileConfigService.instance.refreshFromServer());
-    unawaited(getData());
+    unawaited(_bootstrap());
     DriverLocationTrackService.instance.resumeIfStored();
+  }
+
+  /// โหลด remote config ก่อน — gate งานค้าง/ตามกำหนดอ่านจาก flags หลัง refresh
+  Future<void> _bootstrap() async {
+    await MobileConfigService.instance.loadCached();
+    await MobileConfigService.instance.refreshFromServer();
+    if (!mounted) return;
+    setState(() {});
+    await getData();
+  }
+
+  Future<void> _reloadConfigAndList({bool forceList = true}) async {
+    await MobileConfigService.instance.refreshFromServer();
+    if (!mounted) return;
+    setState(() {});
+    if (forceList) {
+      await getData(force: true);
+    }
   }
 
   void _onScroll() {
@@ -301,16 +318,19 @@ class _HospitalsState extends State<Hospitals> {
         IconButton(
           tooltip: 'โหลดใหม่',
           icon: const Icon(Icons.refresh),
-          onPressed: () => getData(force: true),
+          onPressed: () => _reloadConfigAndList(),
         ),
       ],
       body: RefreshIndicator(
         color: AppTheme.primary600,
         onRefresh: () async {
-          await getData(force: true);
+          await _reloadConfigAndList();
           await _statsPanelKey.currentState?.refreshStats();
         },
-        child: _buildBody(),
+        child: ListenableBuilder(
+          listenable: MobileConfigService.instance,
+          builder: (context, _) => _buildBody(),
+        ),
       ),
     );
   }

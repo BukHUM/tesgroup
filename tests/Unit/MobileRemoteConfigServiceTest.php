@@ -139,6 +139,42 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertFalse($payload['flags']['show_environment_banner']);
     }
 
+    public function test_demo_bypass_backlog_flags_in_api_payload(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_demo_bypass_backlog_gate', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_demo_bypass_scheduled_due_gate', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_block_today_when_backlog_pending', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_config_version', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 160;
+
+        $payload = $service->apiPayload($user, false);
+
+        $this->assertTrue($payload['flags']['bypass_backlog_gate']);
+        $this->assertTrue($payload['flags']['bypass_scheduled_due_gate']);
+        $this->assertTrue($payload['flags']['block_today_when_backlog_pending']);
+    }
+
+    public function test_save_demo_tab_persists_backlog_bypass_flags(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        $service->saveFromFormTab([
+            'mobile_demo_mode_enabled' => '1',
+            'mobile_demo_bypass_backlog_gate' => '1',
+            'mobile_demo_bypass_scheduled_due_gate' => '1',
+        ], 'demo');
+
+        $this->assertSame('1', \DB::table('tb_app_settings')->where('key', 'mobile_demo_bypass_backlog_gate')->value('value'));
+        $this->assertSame('1', \DB::table('tb_app_settings')->where('key', 'mobile_demo_bypass_scheduled_due_gate')->value('value'));
+    }
+
     public function test_save_demo_tab_clears_banner_when_demo_disabled(): void
     {
         $service = app(MobileRemoteConfigService::class);
