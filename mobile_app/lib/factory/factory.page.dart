@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.page.dart';
 import 'package:flutterapp/empscan/empscan.controller.dart';
-import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/factory/factory.controller.dart';
 import 'package:flutterapp/factory/factorydtl/factorydtl.page.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
@@ -26,6 +25,7 @@ class _FactoryPageState extends State<FactoryPage> {
   bool _networkFailed = false;
   bool _hasMore = false;
   bool _loadingMore = false;
+  bool _isPreparingDtl = false;
   final ScrollController _scrollController = ScrollController();
   final FactoryServices _facServ = FactoryServices();
 
@@ -136,10 +136,10 @@ class _FactoryPageState extends State<FactoryPage> {
       ),
       itemCount: data.length + (_bannerExtraItems()) + (_loadingMore ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index == 0 && _updateBanner() != null) {
-          return _updateBanner()!;
+        if (index == 0 && _statusBanner() != null) {
+          return _statusBanner()!;
         }
-        final bannerOffset = _updateBanner() != null ? 1 : 0;
+        final bannerOffset = _statusBanner() != null ? 1 : 0;
         if (_loadingMore && index == data.length + bannerOffset) {
           return const Padding(
             padding: EdgeInsets.all(AppTheme.gapMd),
@@ -222,10 +222,36 @@ class _FactoryPageState extends State<FactoryPage> {
     );
   }
 
-  int _bannerExtraItems() => _updateBanner() != null ? 1 : 0;
+  int _bannerExtraItems() => _statusBanner() != null ? 1 : 0;
+
+  Widget? _statusBanner() {
+    if (_isPreparingDtl) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.screenPaddingH,
+          vertical: AppTheme.gapSm,
+        ),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'กำลังเปิดรายการน้ำหนัก…',
+              style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+            ),
+          ],
+        ),
+      );
+    }
+    return _updateBanner();
+  }
 
   Widget? _updateBanner() {
-    if (_isRefreshing) {
+    if (_isRefreshing && data.isNotEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppTheme.screenPaddingH,
@@ -324,37 +350,29 @@ class _FactoryPageState extends State<FactoryPage> {
   }
 
   Future<void> gotoFacoryDTLPage(HospitalsModel parameters) async {
-    var pr = ProgressDialog(context);
-    pr = ProgressDialog(
-      context,
-      type: ProgressDialogType.plain,
-      isDismissible: true,
-      showLogs: true,
-    );
-    await pr.show();
-    if (!mounted) return;
-
-    final emp = EmpSacnController();
-    final transectionid = parameters.id.toString();
-    emp.getData(transectionid, context).then((res) {
+    if (_isPreparingDtl) return;
+    setState(() => _isPreparingDtl = true);
+    try {
+      final res = await EmpSacnController()
+          .getData(parameters.id.toString(), context);
       if (!mounted) return;
-      pr.hide();
-      final ResultTransectionEMP resultTransectionEMP = res;
-      final materialPageRoute = MaterialPageRoute<void>(
-        builder: (BuildContext context) => FactoryDTLPage(
-          parameters: parameters,
-          resultTransectionEMP: resultTransectionEMP,
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (BuildContext ctx) => FactoryDTLPage(
+            parameters: parameters,
+            resultTransectionEMP: res,
+          ),
         ),
       );
-      Navigator.of(context).push(materialPageRoute).then((value) {
-        if (!mounted) return;
-        getData(force: true);
-      });
-    }).catchError((err) {
       if (!mounted) return;
-      pr.hide();
-      debugPrint('error4!!! getData(): $err');
-    });
+      await getData(force: true);
+    } catch (err) {
+      debugPrint('gotoFacoryDTLPage: $err');
+    } finally {
+      if (mounted) {
+        setState(() => _isPreparingDtl = false);
+      }
+    }
   }
 
   Future<void> getData({bool force = false}) async {

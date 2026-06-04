@@ -262,8 +262,8 @@ class ScanQrBin {
 
     SaveTransectionDTLModel? result = SaveTransectionDTLModel();
     HospTransectionModel tmp = HospTransectionModel();
-    Services sv = Services();
-    // appDebugLog('param: '+param.toString());
+    final sv = Services();
+    sv.showLoading = false;
     sv.apiUrl = 'api/transectiondtl/save';
     // await GeoLocateServices().getUserLocationAndLoading(context)
     // var pr1 = sv.loadingService(context);

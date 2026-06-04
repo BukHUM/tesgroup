@@ -8,6 +8,8 @@
 | เอกสาร | บทบาท |
 |--------|--------|
 | [`MOBILE_APP_UX_AND_OFFLINE_PLAN.md`](./MOBILE_APP_UX_AND_OFFLINE_PLAN.md) | แผน UX + ออฟไลน์/outbox (ระยะยาว) |
+| [`MOBILE_CODE_REVIEW_PLAN.md`](./MOBILE_CODE_REVIEW_PLAN.md) | แผนรีวิวโค้ดทั้งแอป + ลำดับ refactor |
+| [`MOBILE_BASELINE.md`](./MOBILE_BASELINE.md) | ตารางวัดประสิทธิภาพก่อน/หลัง (P0.3) |
 | [`MOBILE_API_CONTRACT.md`](./MOBILE_API_CONTRACT.md) | สัญญา endpoint |
 | [`TRANSACTION_PERFORMANCE_GUIDE.md`](./TRANSACTION_PERFORMANCE_GUIDE.md) | index/cache ฝั่ง Laravel รายการขนส่ง |
 | [`SECURITY_PERFORMANCE_CHECKLIST.md`](./SECURITY_PERFORMANCE_CHECKLIST.md) | checklist งานที่ทำแล้ว/ค้าง |
@@ -169,7 +171,7 @@
 | Login response | < 100KB (หลังแยก master) |
 | API `hos` server | p95 < 800ms |
 
-บันทึก baseline ใน `mobile_app/tool/` หรือ `docs/` หลัง P0.3 ใน `SECURITY_PERFORMANCE_CHECKLIST.md`
+บันทึก baseline ใน [`MOBILE_BASELINE.md`](./MOBILE_BASELINE.md) (P0.3 ใน `SECURITY_PERFORMANCE_CHECKLIST.md`)
 
 ---
 

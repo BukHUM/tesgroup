@@ -4,6 +4,8 @@
 ใช้เป็นแผนงานจริงได้: เรียงตามลำดับที่แนะนำ + checkbox
 
 **นโยบายประสิทธิภาพแอปมือถือ (เป้าเร็วที่สุด, cache, TTL):** [`MOBILE_PERFORMANCE_POLICY.md`](./MOBILE_PERFORMANCE_POLICY.md)  
+**แผนรีวิวโค้ดทั้งแอป:** [`MOBILE_CODE_REVIEW_PLAN.md`](./MOBILE_CODE_REVIEW_PLAN.md)  
+**Baseline ก่อน/หลัง:** [`MOBILE_BASELINE.md`](./MOBILE_BASELINE.md)  
 **กฎ Cursor สำหรับ AI:** [`.cursor/rules/mobile-performance.mdc`](../.cursor/rules/mobile-performance.mdc)
 
 **อัปเดตล่าสุด:** ดำเนินการครบตามขอบเขตที่ทำได้ใน repo — รายการที่เหลือเป็นงานต่อเนื่อง / ขึ้นกับธุรกิจหรือการวัดจริง
@@ -16,6 +18,7 @@
 - [x] **P0.2** รัน `dart run dependency_validator` หรืออย่างน้อย `flutter pub outdated` แล้วบันทึกแพ็กเกจที่ lag / มี CVE  
   - บันทึกไว้ที่ `mobile_app/tool/pub_outdated_snapshot.txt` (รันใหม่เมื่ออัปเดตแพ็กเกจ)  
 - [ ] **P0.3** บันทึก profile การใช้งานจริง: หน้าที่ช้า (DevTools Performance / CPU profiler), ขนาด APK/IPA, เวลา cold start  
+  - กรอกตารางใน [`MOBILE_BASELINE.md`](./MOBILE_BASELINE.md) รอบ `baseline-001` (§5–§7)  
   - *ยังทำบนเครื่องพัฒนาได้เท่านั้น — release APK ผ่าน build แล้ว (~70MB ก่อน store optimization)*  
 
 ---

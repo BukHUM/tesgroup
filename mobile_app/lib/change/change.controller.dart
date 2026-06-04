@@ -23,6 +23,7 @@ class TankChangeService {
     List<TankChangeModel> listDataGroup2 = <TankChangeModel>[];
 
     final sv = Services();
+    sv.showLoading = false;
     ResultGroupData? listData;
     String carID = '';
     String qtyscan = '0';
@@ -102,8 +103,8 @@ class TankChangeService {
               if(dtGroup=='hos'){groupid = transection.hospitalid;}
               if(dtGroup=='fac'){groupid = transection.factoryid;}
             }
-            var pr = Services().loadingService(context);
-            await pr.show();
+            final svSave = Services();
+            svSave.showLoading = false;
             final params = {
               'id':'',
               'inactive':'0',
@@ -115,10 +116,9 @@ class TankChangeService {
               "lng":pos.longitude.toString()
             }; 
             appDebugLog('params: $params');
-            sv.apiUrl = 'api/savetanknoscanqrcode';
-            await sv.postData(params,context,null)
+            svSave.apiUrl = 'api/savetanknoscanqrcode';
+            await svSave.postData(params,context,null)
             .then((res){
-              pr.hide();
               var body = json.decode(res['body']);
               String fnsuccess = body['fnsuccess'];
               if(fnsuccess=='true'){
@@ -134,7 +134,6 @@ class TankChangeService {
               }
             })
             .catchError((onError){
-              pr.hide();
               appDebugLog('err-3!!! scanQr(): $onError');
               newData = null;
             });

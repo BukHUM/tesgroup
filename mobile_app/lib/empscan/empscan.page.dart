@@ -5,7 +5,6 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection.page.dart';
 import 'package:flutterapp/utils/services.dart';
-import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -21,9 +20,8 @@ class EmpScan extends StatefulWidget {
 class _EmpScanState extends State<EmpScan> {
   List<EmpScanModel> datas = <EmpScanModel>[];
   ResultTransectionEMP resultTransectionEMP = ResultTransectionEMP();
-
-
-  late ProgressDialog pr;
+  bool _isLoading = true;
+  bool _isDeleting = false;
 
   @override
   void initState() {
@@ -69,6 +67,7 @@ class _EmpScanState extends State<EmpScan> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
+                      if (_isLoading || _isDeleting) _statusBanner(),
                       Text('สแกนบัตรพนักงาน', style: AppTheme.prompt(fontSize: 24, color: AppTheme.gray800)),
                       const SizedBox(height: 8),
                       Text('สำหรับเข้าเก็บขน-มูลฝอย', style: AppTheme.prompt(fontSize: 14, color: AppTheme.gray600)),
@@ -249,24 +248,44 @@ class _EmpScanState extends State<EmpScan> {
     });
   }
 
-  Future getData() async {
-    pr = ProgressDialog(context);
-    pr = ProgressDialog(context,
-        type: ProgressDialogType.plain, isDismissible: true, showLogs: true);
-    await pr.show();
-    if (!mounted) return;
+  Widget _statusBanner() {
+    final text = _isDeleting ? 'กำลังลบรายการ…' : 'กำลังโหลดข้อมูล…';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+          Text(text, style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600)),
+        ],
+      ),
+    );
+  }
 
-    EmpSacnController emp = EmpSacnController();
-    String transectionid = widget.parameters.id.toString();
-    emp.getData(transectionid, context).then((res) {
-      if (!mounted) return;
-      pr.hide();
-      setValue(res);
-    }).catchError((err) {
-      if (!mounted) return;
-      pr.hide();
-      appDebugLog('error4!!! getData(): $err');
+  Future<void> getData() async {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = true;
+      _isDeleting = false;
     });
+    try {
+      final emp = EmpSacnController();
+      final transectionid = widget.parameters.id.toString();
+      final res = await emp.getData(transectionid, context);
+      if (!mounted) return;
+      setValue(res);
+    } catch (err) {
+      appDebugLog('error4!!! getData(): $err');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   void setValue(ResultTransectionEMP res) {
@@ -288,22 +307,24 @@ class _EmpScanState extends State<EmpScan> {
     });
   }
 
-  Future deleteData(EmpScanModel data) async {
-    pr = ProgressDialog(context);
-    pr = ProgressDialog(context,type: ProgressDialogType.plain, isDismissible: true, showLogs: true);
-    await pr.show();
-    if (!mounted) return;
-    EmpSacnController emp = EmpSacnController();
-    String rowid = data.rowid;
-    emp.deleteData(rowid, context).then((res) {
-      if (!mounted) return;
-      pr.hide();
-      setValue(res);
-    }).catchError((err) {
-      if (!mounted) return;
-      pr.hide();
-      appDebugLog('error!!! deleteData():  $err');
+  Future<void> deleteData(EmpScanModel data) async {
+    if (_isDeleting || _isLoading) return;
+    setState(() {
+      _isDeleting = true;
+      _isLoading = false;
     });
+    try {
+      final emp = EmpSacnController();
+      final res = await emp.deleteData(data.rowid, context);
+      if (!mounted) return;
+      setValue(res);
+    } catch (err) {
+      appDebugLog('error!!! deleteData(): $err');
+    } finally {
+      if (mounted) {
+        setState(() => _isDeleting = false);
+      }
+    }
   }
 
   void gotoHospTransectionPage(){

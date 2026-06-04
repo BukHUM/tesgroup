@@ -39,8 +39,9 @@ class FirstWeightHospitalController{
 
 
 
-void getHospitalALL(context, setState, String hosid,String zoneid) async {
-  Services sv = Services();
+Future<void> getHospitalALL(context, setState, String hosid,String zoneid) async {
+  final sv = Services();
+  sv.showLoading = false;
   final params = {"hosid": hosid, "datatype":"hos"};
     sv.apiUrl = 'api/firstweight/hostpitals/get';
     await sv.postData(params,context,null).then((res) {
@@ -68,8 +69,9 @@ void getHospitalALL(context, setState, String hosid,String zoneid) async {
 }
 
 
-void getDataOnSite(context, setState, String hosid,String zoneid) async {
-  Services sv = Services();
+Future<void> getDataOnSite(context, setState, String hosid,String zoneid) async {
+  final sv = Services();
+  sv.showLoading = false;
   final params = {"hosid": hosid, "datatype":"onsite"};
     sv.apiUrl = 'api/firstweight/hostpitals/get';
     await sv.postData(params,context,null).then((res) {

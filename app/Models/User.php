@@ -550,19 +550,43 @@ class User extends Authenticatable
      */
     public function webAvatarUrl(): ?string
     {
+        $meta = $this->avatarStorageMeta();
+
+        return $meta !== null ? $meta['web_url'] : null;
+    }
+
+    /**
+     * Avatar metadata for mobile login profile.
+     *
+     * @return array{storage_path: string, web_url: string, mobile_url: string, mobile_auth: bool}|null
+     */
+    public function avatarStorageMeta(): ?array
+    {
         $img = $this->user_img;
         if (! is_string($img) || trim($img) === '') {
             return null;
         }
         $img = trim($img);
+        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
         $disk = Storage::disk('public');
-        if (str_starts_with($img, 'user_avatars/') && $disk->exists($img)) {
-            // ใช้ route แทน asset('storage/...') เพื่อไม่พึ่ง symlink public/storage บน production
-            return route('users.avatar.show', $this, absolute: false);
+
+        if (str_starts_with($img, 'user_avatars/'.$this->id.'/') && $disk->exists($img)) {
+            return [
+                'storage_path' => $img,
+                'web_url' => route('users.avatar.show', $this, absolute: false),
+                'mobile_url' => url('/api/auth/avatar-image'),
+                'mobile_auth' => true,
+            ];
         }
+
         $legacy = 'img'.$this->id.'/'.ltrim($img, '/');
         if ($disk->exists($legacy)) {
-            return asset('storage/'.$legacy);
+            return [
+                'storage_path' => $legacy,
+                'web_url' => asset('storage/'.$legacy),
+                'mobile_url' => asset('storage/'.$legacy),
+                'mobile_auth' => false,
+            ];
         }
 
         return null;

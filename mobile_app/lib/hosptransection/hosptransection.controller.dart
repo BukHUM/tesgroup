@@ -14,6 +14,7 @@ class HospTransctionCtrl {
       String qrcode) async {
     List<HospTransectionModel>? result = <HospTransectionModel>[];
     final sv = Services();
+    sv.showLoading = false;
     final param = {
       "transection_id": transectionid,
       "seq": seq,
@@ -75,6 +76,7 @@ class HospTransctionCtrl {
     final qrcode = data.qrcode;
 
     final sv = Services();
+    sv.showLoading = false;
     final param = {
       "tn_id": transectionid,
       "tndtl_id": tndtlid,
@@ -110,6 +112,7 @@ class HospTransctionCtrl {
     dynamic tankcar = [];
 
     final sv = Services();
+    sv.showLoading = false;
     final param = {
       "transection_id": parameters.id,
       "hospital_id": parameters.hospitalid,

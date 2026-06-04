@@ -9,7 +9,6 @@ import 'package:flutterapp/manual/manual.model.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'bluetooth.controller.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -41,8 +40,7 @@ class _HospTransectionEnterDataState extends State<HospTransectionEnterData> {
   TextEditingController fieldWeight = TextEditingController();
   TextEditingController fieldMoveTo = TextEditingController();
   List<HospTransectionModel> datas = <HospTransectionModel>[];
-
-  ProgressDialog? pr;
+  bool _isSaving = false;
 
   late BluetoothServices btSevices;
   List<ManualQrCodeModel> qrCODE = <ManualQrCodeModel>[];
@@ -357,34 +355,40 @@ saveData(){
 
       ScanQrBin().showDialogConfirmEnterDATA(context, 'ยืนยันบันทึก', 'ยืนยันบันทึกข้อมูล กดปุ่ม ตกลง')
       .then((value) async{
-        if(value==true){
+        if(value!=true || !mounted || _isSaving) return;
+        setState(() => _isSaving = true);
+        try {
+          final res = await ScanQrBin().saveTransectionDTL(
+            context,
+            fieldQrcode.text,
+            fieldWeight.text,
+            fieldMoveTo.text,
+            false,
+            widget.parameters,
+            widget.posGPS,
+          );
           if (!mounted) return;
-          final prDialog = ProgressDialog(context,
-              type: ProgressDialogType.plain, isDismissible: true, showLogs: true);
-          await prDialog.show();
-          if (!mounted) {
-            prDialog.hide();
-            return;
+          if (res == null) {
+            Services().flushBarAlert(
+              context,
+              'ผิดพลาด!!!',
+              'โปรดตรวจสอบข้อมูลและลองใหม่อีกครั้ง',
+              15,
+              true,
+            );
+          } else {
+            setState(() {
+              datas = HospTransectionModel().toMyLIST(res.jsonData, null);
+              fieldMoveTo.text = '';
+              fieldWeight.text = '';
+            });
           }
-          ScanQrBin().saveTransectionDTL(context, fieldQrcode.text, fieldWeight.text,fieldMoveTo.text,false, widget.parameters,widget.posGPS)
-          .then((res){
-            if (!mounted) return;
-            prDialog.hide();
-            // appDebugLog('saved: '+res.toString());
-            if(res==null){
-              Services().flushBarAlert(context, 'ผิดพลาด!!!', 'โปรดตรวจสอบข้อมูลและลองใหม่อีกครั้ง', 15,true);
-            } else {
-                setState(() {
-                  datas = HospTransectionModel().toMyLIST(res.jsonData, null);
-                  // fieldQrcode.text = '';
-                  fieldMoveTo.text = '';
-                  fieldWeight.text = '';
-                });
-            }
-          }).catchError((onError){
-            if (!mounted) return;
-            prDialog.hide();
-          });
+        } catch (onError) {
+          appDebugLog('save enter data: $onError');
+        } finally {
+          if (mounted) {
+            setState(() => _isSaving = false);
+          }
         }
       });
 }

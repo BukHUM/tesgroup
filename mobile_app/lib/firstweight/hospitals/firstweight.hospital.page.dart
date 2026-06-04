@@ -22,6 +22,7 @@ class _FirstWeightHospitalState extends State<FirstWeightHospital> {
   FirstWeightHospitalController contrl = FirstWeightHospitalController();
   late String dataType;
   String txtTitleAppBar = 'เลือกหน่วยงาน-เจ้าของถังมูลฝอย';
+  bool _isLoading = true;
 
   @override
   void initState() {
@@ -30,26 +31,35 @@ class _FirstWeightHospitalState extends State<FirstWeightHospital> {
     if (dataType == 'onsite') {
       txtTitleAppBar = 'เลือกสายงานที่ใช้ถัง';
     }
-    Future.delayed(const Duration(milliseconds: 10), getDATA);
+    Future.delayed(const Duration(milliseconds: 10), () => getDATA());
   }
 
-  void getDATA() {
-    if (dataType == 'hos') {
-      getHospitals();
+  Future<void> getDATA() async {
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      if (dataType == 'hos') {
+        await getHospitals();
+      } else if (dataType == 'onsite') {
+        await getDataOnSite();
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
-    if (dataType == 'onsite') {
-      getDataOnSite();
-    }
   }
 
-  void getHospitals() {
+  Future<void> getHospitals() async {
     contrl.host = <FirstWeightHospitalModel>[];
-    contrl.getHospitalALL(context, setState, '', widget.zoneid);
+    contrl.duplicatehost = <FirstWeightHospitalModel>[];
+    await contrl.getHospitalALL(context, setState, '', widget.zoneid);
   }
 
-  void getDataOnSite() {
+  Future<void> getDataOnSite() async {
     contrl.host = <FirstWeightHospitalModel>[];
-    contrl.getDataOnSite(context, setState, '', widget.zoneid);
+    contrl.duplicatehost = <FirstWeightHospitalModel>[];
+    await contrl.getDataOnSite(context, setState, '', widget.zoneid);
   }
 
   @override
@@ -63,6 +73,7 @@ class _FirstWeightHospitalState extends State<FirstWeightHospital> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          if (_isLoading) _loadingBanner(),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppTheme.screenPaddingH,
@@ -86,7 +97,9 @@ class _FirstWeightHospitalState extends State<FirstWeightHospital> {
             ),
           ),
           Expanded(
-            child: ListView.builder(
+            child: _isLoading && contrl.host.isEmpty
+                ? const SizedBox.shrink()
+                : ListView.builder(
               padding: const EdgeInsets.only(bottom: 24),
               itemCount: contrl.host.length,
               itemBuilder: (context, index) {
@@ -110,6 +123,32 @@ class _FirstWeightHospitalState extends State<FirstWeightHospital> {
                 );
               },
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _loadingBanner() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        AppTheme.gapMd,
+        AppTheme.screenPaddingH,
+        0,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            'กำลังโหลดรายการ…',
+            style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
           ),
         ],
       ),

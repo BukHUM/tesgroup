@@ -11,6 +11,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\Response;
 
 class AuthController extends Controller
 {
@@ -284,9 +286,40 @@ class AuthController extends Controller
                 $row->position_name = $positionName;
             }
             $row->work_route_labels = $workRouteLabels;
+            $avatar = $gateUser->avatarStorageMeta();
+            $row->avatar_url = $avatar['mobile_url'] ?? null;
+            $row->avatar_auth = ($avatar['mobile_auth'] ?? false) ? 1 : 0;
         }
 
         return $rows;
+    }
+
+    /**
+     * Serve authenticated user's avatar for mobile (Sanctum).
+     */
+    public function avatarImage(Request $request): Response
+    {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            abort(404);
+        }
+
+        $meta = $user->avatarStorageMeta();
+        if ($meta === null || ! ($meta['mobile_auth'] ?? false)) {
+            abort(404);
+        }
+
+        /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
+        $disk = Storage::disk('public');
+        $rel = $meta['storage_path'];
+        if (! $disk->exists($rel)) {
+            abort(404);
+        }
+
+        return $disk->response($rel, 'avatar.jpg', [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'private, max-age=86400',
+        ]);
     }
 
     private function randomString($length_)

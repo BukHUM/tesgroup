@@ -91,7 +91,8 @@ class EmpSacnController {
   }
 
   Future<ResultTransectionEMP> getData(String transectionid, dynamic context) async {
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     var param = {"transection_id": transectionid};
     ResultTransectionEMP result = ResultTransectionEMP();
     sv.apiUrl = 'api/transectionemp/get';
@@ -107,7 +108,8 @@ class EmpSacnController {
 
   Future<ResultTransectionEMP> deleteData(String rowid, dynamic context) async {
     ResultTransectionEMP result = ResultTransectionEMP();
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     var param = {"row_id": rowid};
     sv.apiUrl = 'api/transectionemp/del';
     await sv.postData(param,context,null).then((res) {

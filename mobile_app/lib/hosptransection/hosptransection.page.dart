@@ -12,7 +12,6 @@ import 'package:flutterapp/signature/signature.page.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -36,6 +35,8 @@ class HospTransction extends StatefulWidget {
 class _HospTransctionState extends State<HospTransction> {
   ScrollController scrollController = ScrollController();
   List<HospTransectionModel> datas = <HospTransectionModel>[];
+  bool _isLoading = true;
+  bool _isSavingNoData = false;
   bool dialVisible = true;
   double heightBottom = 0.0;
   int _sign = 0;
@@ -113,8 +114,9 @@ class _HospTransctionState extends State<HospTransction> {
           controller: scrollController,
           //reverse: true,
           children: <Widget>[
-            //SizedBox(height: heightBottom,),
-            SizedBox(height: 20,),
+            if (_isLoading) _loadingBanner(),
+            if (_isSavingNoData) _savingBanner(),
+            const SizedBox(height: 20),
             Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
@@ -761,55 +763,110 @@ class _HospTransctionState extends State<HospTransction> {
     );
   }
 
-  saveNoData() async {
-    final pr = ProgressDialog(
-      context,
-      type: ProgressDialogType.plain,
-      isDismissible: true,
-      showLogs: true,
+  Widget _loadingBanner() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        AppTheme.gapSm,
+        AppTheme.screenPaddingH,
+        0,
+      ),
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'กำลังโหลดรายการ…',
+            style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+          ),
+        ],
+      ),
     );
-    await pr.show();
-    if (!mounted) return;
-    _scanQrBin
-        .saveTransectionDTL(context, 'no-data-continue-save', '0.00', '',
-            false, widget.parameters, posGPS!)
-        .then((res) {
-      if (!mounted) return;
-      pr.hide();
-      getData();
-    }).catchError((onError) {
-      if (!mounted) return;
-      pr.hide();
-    });
   }
 
-  getData(){
-    HospTransctionCtrl().getData(context, widget.parameters)
-    .then((res){
+  Widget _savingBanner() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        AppTheme.gapSm,
+        AppTheme.screenPaddingH,
+        0,
+      ),
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'กำลังบันทึก…',
+            style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> saveNoData() async {
+    if (_isSavingNoData || posGPS == null) return;
+    setState(() => _isSavingNoData = true);
+    try {
+      await _scanQrBin.saveTransectionDTL(
+        context,
+        'no-data-continue-save',
+        '0.00',
+        '',
+        false,
+        widget.parameters,
+        posGPS!,
+      );
       if (!mounted) return;
-      // appDebugLog(res);
-      if(res==null){
+      await getData();
+    } catch (e) {
+      appDebugLog('saveNoData: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isSavingNoData = false);
+      }
+    }
+  }
+
+  Future<void> getData() async {
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      final res = await HospTransctionCtrl().getData(context, widget.parameters);
+      if (!mounted) return;
+      if (res == null) {
         Navigator.of(context).pop();
         return;
       }
-      // _tankcar = res['tank_car'];
       _tankhos = res['tank_hos'];
-      // appDebugLog(tank_hos);
       totalTankWeight = 0;
       totalWasteWeight = 0;
+      final list = res['data'] as List<HospTransectionModel>;
+      for (final item in list) {
+        totalTankWeight += double.parse(item.tankweight);
+        totalWasteWeight += double.parse(item.wasteweight);
+      }
       setState(() {
-        datas = res['data'];
-        _sign = res['sign'];
-        _qrcodecanover=res['qrcode_can_over'];
-        for(int i=0;i<datas.length;i++){
-          totalTankWeight += double.parse(datas[i].tankweight);
-          totalWasteWeight += double.parse(datas[i].wasteweight);
-        }
+        datas = list;
+        _sign = res['sign'] as int;
+        _qrcodecanover = res['qrcode_can_over'];
+        _isLoading = false;
       });
-    })
-    .catchError((onError){
-      appDebugLog('Error!!! getData():  $onError');
-    });
+    } catch (onError) {
+      appDebugLog('Error!!! getData(): $onError');
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   deleteTransection(HospTransectionModel data){

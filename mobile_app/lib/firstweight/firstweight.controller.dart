@@ -134,7 +134,8 @@ class FirstWeightController{
   }
 
   void saveBinFirstWeightByHospital(context,setState,String qrcode, String tankweight) async{
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     final params = {"hosid": host.id,"qrcode": qrcode,"tankweight": tankweight,"onsite":host.onsiteid,"number":fieldBinNumber.text};
     // appDebugLog(params);
     sv.apiUrl = 'api/firstweight/binsbyhospital/save';
@@ -163,7 +164,8 @@ class FirstWeightController{
 
 
   void saveBinPositionHosFac(context,setState,String qrcode, String tankweight) async{
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     final params = {"hosid": host.id,"qrcode": qrcode,"onsite":host.onsiteid,"lat":gps.latitude.toString(),"lng":gps.longitude.toString()};
     // appDebugLog(params);
     sv.apiUrl = 'api/firstweight/binsbyhospital/position_hos_fac/save';
@@ -191,7 +193,8 @@ class FirstWeightController{
   }  
 
   void getBinFirstWeightByHospital(context,setState) async{
-  Services sv = Services();
+  final sv = Services();
+  sv.showLoading = false;
   String onsiteid = host.onsiteid;
   if(paramsdatatype=='setposition'){
     onsiteid = paramsdatatype;
@@ -220,7 +223,8 @@ class FirstWeightController{
   }
 
   void deleteQrCodeScan(context, FirstWeightModel data, setState) async{
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     if(paramsdatatype=='setposition'){
       sv.alertOK(context, 'ผิดพลาด!!!', 'ไม่อนุญาตให้ลบข้อมูล!!!');
       return;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.controller.dart';
 import 'package:flutterapp/change/change.model.dart';
@@ -5,7 +7,6 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -21,13 +22,14 @@ class Change extends StatefulWidget {
 }
 
 class _ChangeState extends State<Change> {
-  ProgressDialog? pr;
   List<TankChangeModel> dataGroup1 = <TankChangeModel>[];
   List<TankChangeModel> dataGroup2 = <TankChangeModel>[];
+  bool _isLoading = true;
+  bool _isScanning = false;
 
   String titleAppbar = 'ลงถัง(???)';
   String titleBody = '???';
-  late Position pos;
+  Position? pos;
   String qty = '0';
 
   @override
@@ -55,6 +57,7 @@ class _ChangeState extends State<Change> {
       body: ListView(
         children: <Widget>[
           const SizedBox(height: 12.0,),
+          if (_isLoading || _isScanning) _statusBanner(),
           Text(
             titleBody,
             textAlign: TextAlign.center,
@@ -165,68 +168,95 @@ class _ChangeState extends State<Change> {
       height: 50,
       gradientColors: const [Color(0xFFF57F17), Color(0xFFFDD835)],
       onPressed: () {
-        
-        TankChangeService().scanQr(context,'hos_fac',widget.parameters,dataGroup2,pos)
-        .then((res) {
-          if (res == null) return;
-          List<TankChangeModel> tmpDataGroup = <TankChangeModel>[];
-          String qr = res.qr;
-          for(TankChangeModel tmp in dataGroup2){
-            if(tmp.qr!=qr){
-              tmpDataGroup.add(tmp);
-            }
-          }
-          setState(() {
-            qty = res.qtyscan;
-            dataGroup1.add(res);
-            dataGroup2 = tmpDataGroup;
-          });
-                });
+        if (_isLoading || _isScanning) return;
+        unawaited(_onScanTank());
       },
     );
   }
   
-  void getData() async {
-    // pr = new ProgressDialog(context);
-    // pr = ProgressDialog(context,
-    //     type: ProgressDialogType.plain, isDismissible: true, showLogs: true);
-    var pr = Services().loadingService(context);
-    await pr.show();
+  Widget _statusBanner() {
+    final text = _isScanning ? 'กำลังบันทึกถัง…' : 'กำลังโหลดรายการถัง…';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+          Text(text, style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _onScanTank() async {
+    final gps = pos;
+    if (gps == null) {
+      Services().alertOK(context, 'GPS', 'กำลังหาตำแหน่ง — ลองอีกครั้งในไม่กี่วินาที');
+      return;
+    }
+    setState(() => _isScanning = true);
+    try {
+      final res = await TankChangeService().scanQr(
+        context,
+        'hos_fac',
+        widget.parameters,
+        dataGroup2,
+        gps,
+      );
+      if (!mounted || res == null) return;
+      final qr = res.qr;
+      final tmpDataGroup = dataGroup2.where((tmp) => tmp.qr != qr).toList();
+      setState(() {
+        qty = res.qtyscan;
+        dataGroup1.add(res);
+        dataGroup2 = tmpDataGroup;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isScanning = false);
+      }
+    }
+  }
+
+  Future<void> getData() async {
+    if (!mounted) return;
     setState(() {
+      _isLoading = true;
+      _isScanning = false;
       dataGroup1 = <TankChangeModel>[];
       dataGroup2 = <TankChangeModel>[];
     });
-    
-    GeoLocateServices gps = GeoLocateServices();
-    gps.getUserLocation().then((p){
-        if (!mounted) return;
-        pos = p;
-        final tnid = widget.parameters.id;
-        final dtgroup = widget.parameters.dtgroup;
-        final groupID = widget.parameters.groupid();
-        TankChangeService().getTankChange(dtgroup, groupID, context,tnid).then((value) {
-          if (!mounted) return;
-          pr.hide();
-          // appDebugLog('group1: ' + value.group1.length.toString());
-          // appDebugLog('group2: ' + value.group2.length.toString());
-          setState(() {
-            qty = value.qtyscan;
-            dataGroup1 = value.group1;
-            dataGroup2 = value.group2;
-          });
-        }).catchError((onError) {
-          if (!mounted) return;
-          pr.hide();
-          appDebugLog(onError);
-        });
-    }).catchError((onError){
+    try {
+      final p = await GeoLocateServices().getUserLocation();
       if (!mounted) return;
-      pr.hide();
-      Services().alertOK(context, 'GPS Error!!!', 'GPS ผิดพลาด!!!').then((value){
-        if (!mounted) return;
-        Navigator.of(context).pop();
+      pos = p;
+      final value = await TankChangeService().getTankChange(
+        widget.parameters.dtgroup,
+        widget.parameters.groupid(),
+        context,
+        widget.parameters.id,
+      );
+      if (!mounted) return;
+      setState(() {
+        qty = value.qtyscan;
+        dataGroup1 = value.group1;
+        dataGroup2 = value.group2;
       });
-    });
-
+    } catch (onError) {
+      appDebugLog('Change.getData: $onError');
+      if (!mounted) return;
+      await Services().alertOK(context, 'GPS Error!!!', 'GPS ผิดพลาด!!!');
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 }

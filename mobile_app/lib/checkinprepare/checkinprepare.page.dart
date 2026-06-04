@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.component.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
@@ -20,6 +22,7 @@ class CheckInPrepare extends StatefulWidget {
 class _CheckInPrepareState extends State<CheckInPrepare> {
   CheckInPrepareComponent compnt = CheckInPrepareComponent();
   CheckInPrepareController contrl = CheckInPrepareController();
+  bool _isLoading = true;
 
   /// ส่งค่า [CheckInPrepareController.isNeedCheckIN] กลับหน้าแรกเฉพาะเมื่อมีข้อมูล check-in
   /// หรือสถานะเปลี่ยนจากค่าเริ่มต้น — ถ้าแค่กดย้อนกลับโดยไม่สแกน ส่ง null เพื่อไม่ให้เมนูหน้าแรกถูกซ่อน
@@ -42,8 +45,16 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
     Future.delayed(const Duration(milliseconds: 10), getData);
   }
 
-  void getData() {
-    contrl.getdtFac(context, setState);
+  Future<void> getData() async {
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      await contrl.getdtFac(context, setState);
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   @override
@@ -79,6 +90,7 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
+                        if (_isLoading) _loadingBanner(),
                         if (widget.userinfo != null)
                           EmployeeProfileCard(
                             userinfo: widget.userinfo,
@@ -154,6 +166,27 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _loadingBanner() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTheme.gapMd),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            'กำลังโหลดข้อมูล…',
+            style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
+          ),
+        ],
       ),
     );
   }

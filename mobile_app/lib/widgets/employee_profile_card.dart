@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/theme/app_theme.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:flutterapp/widgets/user_avatar_image.dart';
 
 /// กล่องรายละเอียดพนักงานบนหน้าแรก
 class EmployeeProfileCard extends StatelessWidget {
@@ -33,6 +33,29 @@ class EmployeeProfileCard extends StatelessWidget {
     return (parts.first, parts.sublist(1).join(' '));
   }
 
+  String _identityLine(String empCode, String firstName, String lastName) {
+    final name = [firstName, lastName]
+        .where((part) => part.isNotEmpty)
+        .join(' ')
+        .trim();
+    if (empCode.isNotEmpty && name.isNotEmpty) {
+      return '$empCode - $name';
+    }
+    if (empCode.isNotEmpty) {
+      return empCode;
+    }
+    return name;
+  }
+
+  String _initials(String firstName, String lastName) {
+    final parts = [firstName, lastName]
+        .where((part) => part.isNotEmpty)
+        .map((part) => part.characters.first)
+        .take(2)
+        .join();
+    return parts.toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final firstFromApi = _gv('first_name');
@@ -47,79 +70,86 @@ class EmployeeProfileCard extends StatelessWidget {
         : _gv('uname');
     final position = _gv('position_name');
     final workRoutes = _gv('work_route_labels');
+    final identity = _identityLine(empCode, firstName, lastName);
+    final initials = _initials(firstName, lastName);
 
     return Padding(
       padding: outerPadding ??
           const EdgeInsets.symmetric(horizontal: AppTheme.screenPaddingH),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           border: Border.all(color: AppTheme.gray200),
           boxShadow: AppTheme.cardShadow,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const FaIcon(
-                  FontAwesomeIcons.idCard,
-                  size: 18,
-                  color: AppTheme.primary700,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'รายละเอียดพนักงาน',
-                  style: AppTheme.prompt(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.gray700,
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd + 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.primary500.withValues(alpha: 0.12),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _row('ชื่อ', firstName),
-            _row('นามสกุล', lastName),
-            _row('รหัสพนักงาน', empCode),
-            _row('ตำแหน่ง', position),
-            _row('สายงาน', workRoutes),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _row(String label, String value) {
-    if (value.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 92,
-            child: Text(
-              label,
-              style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray500),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: AppTheme.prompt(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.gray800,
+                ],
+              ),
+              child: UserAvatarImage(
+                userinfo: userinfo,
+                size: 68,
+                initials: initials,
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (identity.isNotEmpty)
+                    Text(
+                      identity,
+                      style: AppTheme.prompt(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.gray800,
+                        height: 1.3,
+                      ),
+                    ),
+                  if (position.isNotEmpty) ...[
+                    if (identity.isNotEmpty) const SizedBox(height: 4),
+                    Text(
+                      position,
+                      style: AppTheme.prompt(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.gray600,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                  if (workRoutes.isNotEmpty) ...[
+                    if (identity.isNotEmpty || position.isNotEmpty)
+                      const SizedBox(height: 6),
+                    Text(
+                      workRoutes,
+                      style: AppTheme.prompt(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w400,
+                        color: AppTheme.gray500,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -23,7 +23,7 @@ class CheckInPrepareController {
   String newscan = '';
 
   // Future<List<SelectFactory>> 
-  void getdtFac(context,setState) async {
+  Future<void> getdtFac(context,setState) async {
     List<SelectFactory> dt = <SelectFactory>[];
     late SelectFactory d;
 
@@ -37,7 +37,6 @@ class CheckInPrepareController {
     final params = {"id": ""};
     sv.apiUrl = 'api/mobiletransection/allfacAndCheckin';
     sv.showLoading = false;
-    sv.loadingService(context).show();
     await sv.postData(params,context,null)
     .then((res) async {
       // appDebugLog(res); 
@@ -97,8 +96,6 @@ class CheckInPrepareController {
       //   getTransection(context);
       // });
     }
-    sv.loadingService(context).hide();
-    // return dt;
   }
 
   getTransection(context) async{
@@ -281,7 +278,8 @@ class CheckInPrepareController {
     String longitude = pos.position!.longitude.toString();
     String chkaddress = pos.fullAddress;
     
-    Services sv = Services();
+    final sv = Services();
+    sv.showLoading = false;
     var param = {};
     
     if(typeProcess=='checkin'){

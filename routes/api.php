@@ -336,6 +336,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/saveNewPassword', [AuthController::class, 'saveNewPassword']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/getUserLogin', [AuthController::class, 'tokenAuthentication']);
+    Route::get('/auth/avatar-image', [AuthController::class, 'avatarImage']);
 
     // Mobile client logs → storage/logs/mobile-app-*.log (see config/logging.php channel `mobile_app`)
     Route::post('/mobile/logs', [MobileAppLogController::class, 'store'])

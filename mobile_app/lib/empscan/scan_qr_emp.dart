@@ -4,7 +4,6 @@ import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 
 import 'package:flutterapp/utils/services.dart';
-import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -20,7 +19,8 @@ class ScanQrEmp extends StatefulWidget {
 }
 
 class _ScanQrEmpState extends State<ScanQrEmp> {
-  String scanResult = "...";
+  String scanResult = 'กำลังเปิดสแกนเนอร์…';
+  bool _isSubmitting = false;
   // String _fullName = '';
   // String _checkin = '';
   // String _qrcode = '';
@@ -50,55 +50,63 @@ class _ScanQrEmpState extends State<ScanQrEmp> {
     }
   }
 
-  void checkQrCode(String qrcode) async {
-    ProgressDialog pr; // = new ProgressDialog();
-    pr = ProgressDialog(context, type: ProgressDialogType.plain, isDismissible: true, showLogs: true);
+  Future<void> checkQrCode(String qrcode) async {
+    if (_isSubmitting) return;
+    setState(() {
+      _isSubmitting = true;
+      scanResult = 'กำลังตรวจสอบ: $qrcode';
+    });
     try {
-      await pr.show();
-    } catch (_) {
-      // ProgressDialog may fail if context invalid.
-    }
-    if (!mounted) return;
-    PositionAndAddress pos = await GeoLocateServices().getPositionAndAddress();
-    if (!mounted) return;
-    String latitude = pos.position!.latitude.toString();
-    String longitude = pos.position!.longitude.toString();
-    String chkaddress = pos.fullAddress;
+      final pos = await GeoLocateServices().getPositionAndAddress();
+      if (!mounted) return;
+      final latitude = pos.position!.latitude.toString();
+      final longitude = pos.position!.longitude.toString();
+      final chkaddress = pos.fullAddress;
 
-    Services sv = Services();
-    String dtgroup = widget.parameters2['dt_group'].toString();
-    String transectionid =  widget.parameters2['transection_id'].toString();
-    if(Services().runOnMobliePhone==false){
-      if(dtgroup=='car_no'){qrcode='03-0000001';}
-      if(dtgroup=='driver'){qrcode='02-0000001';}
-      if(dtgroup=='worker'){qrcode='02-0000001';}
-    }
-    var param = {"qrcode": qrcode, "dt_group": dtgroup, "transection_id": transectionid,"latitude":latitude,"longitude":longitude,"chk_address":chkaddress};
-    sv.apiUrl = 'api/addEmployeeToTransection';
-    sv.postData(param,context,null)
-    .then((res) {
+      final sv = Services();
+      sv.showLoading = false;
+      var dtgroup = widget.parameters2['dt_group'].toString();
+      final transectionid = widget.parameters2['transection_id'].toString();
+      if (Services().runOnMobliePhone == false) {
+        if (dtgroup == 'car_no') {
+          qrcode = '03-0000001';
+        }
+        if (dtgroup == 'driver' || dtgroup == 'worker') {
+          qrcode = '02-0000001';
+        }
+      }
+      final param = {
+        'qrcode': qrcode,
+        'dt_group': dtgroup,
+        'transection_id': transectionid,
+        'latitude': latitude,
+        'longitude': longitude,
+        'chk_address': chkaddress,
+      };
+      sv.apiUrl = 'api/addEmployeeToTransection';
+      final res = await sv.postData(param, context, null);
       if (!mounted) return;
-      pr.hide();
-      //appDebugLog('checkQrcode: '+ res.toString());
-      Navigator.pop(context,res);
-    })
-    .catchError((onError) {
+      Navigator.pop(context, res);
+    } catch (onError) {
       if (!mounted) return;
-      pr.hide();
-      showDialog(
+      setState(() {
+        _isSubmitting = false;
+        scanResult = 'เกิดข้อผิดพลาด — กดกลับเพื่อลองใหม่';
+      });
+      await showDialog<void>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: Text('Error in DateTime Server!!!'),
+        builder: (ctx) => AlertDialog(
+          title: const Text('Error in DateTime Server!!!'),
           content: Text(onError.toString()),
-          actions: <Widget>[
+          actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text('OK'),
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK'),
             ),
           ],
         ),
       );
-    });
+    }
   }
 
   @override
@@ -112,6 +120,14 @@ class _ScanQrEmpState extends State<ScanQrEmp> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                if (_isSubmitting) ...[
+                  const SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 Text(
                   scanResult,
                   textAlign: TextAlign.center,

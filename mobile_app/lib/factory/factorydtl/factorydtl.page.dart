@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutterapp/empscan/empscan.controller.dart';
 import 'package:flutterapp/empscan/empscan.model.dart';
@@ -30,6 +32,7 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
   late ResultTransectionEMP resultTransectionEMP;
   double totalTankWeight = 0;
   double totalWasteWeight = 0;
+  bool _isLoading = true;
 
 
 
@@ -66,7 +69,7 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
           IconButton(
             tooltip: 'โหลดใหม่',
             icon: const Icon(Icons.refresh),
-            onPressed: subgetData,
+            onPressed: () => unawaited(getData()),
           ),
         ],
         body: ListView(
@@ -74,8 +77,8 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
           controller: scrollController,
           //reverse: true,
           children: <Widget>[
-            //SizedBox(height: heightBottom,),
-            SizedBox(height: 20,),
+            if (_isLoading) _loadingBanner(),
+            const SizedBox(height: 20),
             Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
@@ -150,46 +153,68 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
 
 
 
-  getData(){
-    String transectionid = widget.parameters.id.toString();
-    // appDebugLog(transectionid);
-    EmpSacnController().getData(transectionid, context).then((res) {
+  Widget _loadingBanner() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'กำลังโหลดรายการ…',
+            style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> getData() async {
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      final transectionid = widget.parameters.id.toString();
+      final res = await EmpSacnController().getData(transectionid, context);
       if (!mounted) return;
-      // appDebugLog(res.tessignname);
-      setState(() {
-        resultTransectionEMP = res;
-      });
-      Future.delayed(const Duration(milliseconds: 100), subgetData);
-    }).catchError((err) {
+      setState(() => resultTransectionEMP = res);
+      await subgetData();
+    } catch (err) {
       appDebugLog('error4!!! getData(): $err');
-    });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   int tankcarError = 0;
-  subgetData(){
-    HospTransctionCtrl().getData(context, widget.parameters)
-    .then((res){
+
+  Future<void> subgetData() async {
+    try {
+      final res = await HospTransctionCtrl().getData(context, widget.parameters);
       if (!mounted) return;
-      // appDebugLog('--------------------------------------------');
-      // appDebugLog(res);
-      if(res==null){
+      if (res == null) {
         Navigator.of(context).pop();
+        return;
       }
       totalTankWeight = 0;
       totalWasteWeight = 0;
       tankcarError = 0;
-      setState(() {
-        datas = res['data'];
-        for(int i=0;i<datas.length;i++){
-          tankcarError += int.parse(datas[i].tankcar);
-          totalTankWeight += double.parse(datas[i].tankweight);
-          totalWasteWeight += double.parse(datas[i].wasteweight);
-        }
-      });
-    })
-    .catchError((onError){
-      appDebugLog('Error!!! getData():  $onError');
-    });    
+      final list = res['data'] as List<HospTransectionModel>;
+      for (final item in list) {
+        tankcarError += int.parse(item.tankcar);
+        totalTankWeight += double.parse(item.tankweight);
+        totalWasteWeight += double.parse(item.wasteweight);
+      }
+      setState(() => datas = list);
+    } catch (onError) {
+      appDebugLog('Error!!! getData(): $onError');
+    }
   }
 
 
