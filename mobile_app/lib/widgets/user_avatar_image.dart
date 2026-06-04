@@ -7,7 +7,7 @@ import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/user_avatar_url.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
-/// รูปพนักงานจากโปรไฟล์ login — รองรับ legacy storage และ avatar ใหม่ (Sanctum).
+/// รูปพนักงานจากโปรไฟล์ login — signed URL หรือ Sanctum fallback
 class UserAvatarImage extends StatefulWidget {
   const UserAvatarImage({
     super.key,
@@ -29,6 +29,18 @@ class _UserAvatarImageState extends State<UserAvatarImage> {
   bool _failed = false;
   bool _loading = false;
 
+  static String _profileAvatarKey(dynamic userinfo) {
+    if (userinfo is! Map) {
+      return '';
+    }
+    return [
+      userinfo['avatar_url'],
+      userinfo['avatar_cache_bust'],
+      userinfo['user_img'],
+      userinfo['avatar_auth'],
+    ].join('|');
+  }
+
   @override
   void initState() {
     super.initState();
@@ -38,7 +50,8 @@ class _UserAvatarImageState extends State<UserAvatarImage> {
   @override
   void didUpdateWidget(UserAvatarImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.userinfo != widget.userinfo) {
+    if (_profileAvatarKey(oldWidget.userinfo) !=
+        _profileAvatarKey(widget.userinfo)) {
       _bytes = null;
       _failed = false;
       _load();
@@ -66,7 +79,7 @@ class _UserAvatarImageState extends State<UserAvatarImage> {
     }
 
     try {
-      final path = meta.relativeRequestPath;
+      final uri = UserAvatarUrl.requestUri(meta);
       Map<String, String>? headers;
       if (meta.requiresAuth) {
         final token = await Services().getToken();
@@ -76,8 +89,8 @@ class _UserAvatarImageState extends State<UserAvatarImage> {
         headers = {'Authorization': 'Bearer $token'};
       }
 
-      final res = await AppApiClient.instance.get(
-        path,
+      final res = await AppApiClient.instance.getUri(
+        uri,
         headers: headers,
         timeout: const Duration(seconds: 15),
       );

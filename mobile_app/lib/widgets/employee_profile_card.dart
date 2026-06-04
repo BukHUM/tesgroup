@@ -185,6 +185,9 @@ class EmployeeProfileCard extends StatelessWidget {
                 ],
               ),
               child: UserAvatarImage(
+                key: ValueKey(
+                  'avatar-${_gv('avatar_cache_bust')}-${_gv('avatar_url')}-${_gv('user_img')}',
+                ),
                 userinfo: userinfo,
                 size: 68,
                 initials: initials,

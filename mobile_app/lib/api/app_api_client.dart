@@ -47,8 +47,21 @@ class AppApiClient {
     Map<String, String>? headers,
     Duration? timeout,
   }) {
+    return getUri(
+      _uri(relativePath),
+      headers: headers,
+      timeout: timeout,
+    );
+  }
+
+  /// GET absolute or relative [uri] (use for signed avatar URLs from API).
+  Future<http.Response> getUri(
+    Uri uri, {
+    Map<String, String>? headers,
+    Duration? timeout,
+  }) {
     return _ensureClient()
-        .get(_uri(relativePath), headers: headers ?? const {})
+        .get(uri, headers: headers ?? const {})
         .timeout(timeout ?? defaultGetTimeout);
   }
 

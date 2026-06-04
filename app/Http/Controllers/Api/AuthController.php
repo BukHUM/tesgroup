@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\Response;
 
 class AuthController extends Controller
@@ -300,13 +301,20 @@ class AuthController extends Controller
             $row->work_route_labels = $workRouteLabels;
             $row->work_route_list = $workRouteList->all();
             $avatar = $gateUser->avatarStorageMeta();
-            $row->avatar_url = $avatar['mobile_url'] ?? null;
-            $row->avatar_auth = ($avatar['mobile_auth'] ?? false) ? 1 : 0;
+            $row->avatar_url = null;
+            $row->avatar_auth = 0;
             $row->avatar_cache_bust = null;
             if ($avatar !== null && ! empty($avatar['storage_path'])) {
                 $disk = Storage::disk('public');
                 if ($disk->exists($avatar['storage_path'])) {
                     $row->avatar_cache_bust = $disk->lastModified($avatar['storage_path']);
+                    // Signed URL — แอปโหลดได้โดยไม่พึ่ง Bearer (ลดปัญหา host/token บนมือถือ)
+                    $row->avatar_url = URL::temporarySignedRoute(
+                        'api.user.avatar',
+                        now()->addHours(48),
+                        ['user' => $gateUser->id],
+                        absolute: true,
+                    );
                 }
             }
             $row->mobile_training_mode = $gateUser->mobile_training_mode ? 1 : 0;
@@ -316,7 +324,15 @@ class AuthController extends Controller
     }
 
     /**
-     * Serve authenticated user's avatar for mobile (Sanctum).
+     * Serve user avatar via signed URL (mobile profile card).
+     */
+    public function signedUserAvatar(Request $request, User $user): Response
+    {
+        return $this->respondUserAvatarFile($user);
+    }
+
+    /**
+     * Serve authenticated user's avatar for mobile (Sanctum fallback).
      */
     public function avatarImage(Request $request): Response
     {
@@ -325,8 +341,13 @@ class AuthController extends Controller
             abort(404);
         }
 
+        return $this->respondUserAvatarFile($user);
+    }
+
+    private function respondUserAvatarFile(User $user): Response
+    {
         $meta = $user->avatarStorageMeta();
-        if ($meta === null || ! ($meta['mobile_auth'] ?? false)) {
+        if ($meta === null) {
             abort(404);
         }
 

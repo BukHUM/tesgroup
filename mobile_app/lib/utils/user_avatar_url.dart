@@ -87,16 +87,24 @@ class UserAvatarUrl {
 
   /// Path + query relative to API root for HTTP GET.
   String get relativeRequestPath {
-    final root = ApiConfig.normalizedRoot();
-    if (url.startsWith(root)) {
-      return url.substring(root.length);
-    }
-    final uri = Uri.tryParse(url);
-    if (uri != null && uri.path.isNotEmpty) {
-      final q = uri.hasQuery ? '?${uri.query}' : '';
-      final path = uri.path.startsWith('/') ? uri.path.substring(1) : uri.path;
+    final parsed = Uri.tryParse(url);
+    if (parsed != null && parsed.path.isNotEmpty) {
+      final path =
+          parsed.path.startsWith('/') ? parsed.path.substring(1) : parsed.path;
+      final q = parsed.hasQuery ? '?${parsed.query}' : '';
       return '$path$q';
     }
     return url;
+  }
+
+  /// URI สำหรับโหลดรูป — ใช้ URL เต็มจาก API (signed URL) โดยตรง
+  static Uri requestUri(UserAvatarUrl meta) {
+    final parsed = Uri.tryParse(meta.url);
+    if (parsed != null &&
+        parsed.hasScheme &&
+        (parsed.scheme == 'http' || parsed.scheme == 'https')) {
+      return parsed;
+    }
+    return Uri.parse('${ApiConfig.normalizedRoot()}${meta.relativeRequestPath}');
   }
 }
