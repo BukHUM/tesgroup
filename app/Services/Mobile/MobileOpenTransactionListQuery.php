@@ -119,14 +119,16 @@ class MobileOpenTransactionListQuery
             LIMIT ".self::HOSPITAL_OPEN_LIMIT."
         ";
 
-        $bindings = [$today, $today];
         if ($user !== null && ! $user->bypassesMobileEmployeeScope()) {
             [$sql, $bindings] = $this->appendHospitalEmployeeScope(
                 $sql,
-                $bindings,
+                [$today],
+                [$today],
                 $user,
                 'ORDER BY (DATE(a.doc_date)',
             );
+        } else {
+            $bindings = [$today, $today];
         }
 
         $openRows = DB::select($sql, $bindings);
@@ -144,9 +146,18 @@ class MobileOpenTransactionListQuery
      * @param  array<int, mixed>  $bindings
      * @return array{0: string, 1: array<int, mixed>}
      */
+    /**
+     * Inject employee scope before ORDER BY. Bindings must be split: placeholders in the
+     * main SQL before the IN clause first, then scope subquery, then any after (e.g. ORDER BY).
+     *
+     * @param  array<int, mixed>  $bindingsBeforeIn
+     * @param  array<int, mixed>  $bindingsAfterIn
+     * @return array{0: string, 1: array<int, mixed>}
+     */
     private function appendHospitalEmployeeScope(
         string $sql,
-        array $bindings,
+        array $bindingsBeforeIn,
+        array $bindingsAfterIn,
         User $user,
         string $insertBeforeOrderBy,
     ): array {
@@ -176,7 +187,7 @@ class MobileOpenTransactionListQuery
 
         return [
             $sql,
-            array_merge($bindings, $allowed->getBindings()),
+            array_merge($bindingsBeforeIn, $allowed->getBindings(), $bindingsAfterIn),
         ];
     }
 
@@ -242,14 +253,16 @@ class MobileOpenTransactionListQuery
             LIMIT ".self::HOSPITAL_COMPLETED_TODAY_LIMIT."
         ";
 
-        $bindings = [$today];
         if ($user !== null && ! $user->bypassesMobileEmployeeScope()) {
             [$sql, $bindings] = $this->appendHospitalEmployeeScope(
                 $sql,
-                $bindings,
+                [$today],
+                [],
                 $user,
                 'ORDER BY a.completed_at',
             );
+        } else {
+            $bindings = [$today];
         }
 
         return DB::select($sql, $bindings);

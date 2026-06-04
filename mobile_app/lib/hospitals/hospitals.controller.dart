@@ -201,8 +201,7 @@ class HospitalService {
             diagText =
                 ' fetch_sql=${diag['fetch_rows']} built=${diag['built_rows']}'
                 ' cache_hit=${diag['cache_hit']}'
-                ' backlog_live=${diag['backlog_live']}'
-                ' fetch_live=${diag['fetch_live']}'
+                ' backlog_live=${diag['backlog_live']} fetch_live=${diag['fetch_live']}'
                 ' rev=${diag['query_rev']}';
           }
           appDebugLog(

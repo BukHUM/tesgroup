@@ -138,7 +138,7 @@ class MobileCollectionListController extends Controller
                     'cache_hit' => $listCacheHit,
                     'backlog_live' => $diagBacklogLive,
                     'fetch_live' => $diagFetchLive,
-                    'query_rev' => 'hos_open_v4',
+                    'query_rev' => 'hos_open_v5',
                 ],
             ]);
 
