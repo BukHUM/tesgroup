@@ -114,6 +114,7 @@
         </div>
 
         <!-- Mobile app settings -->
+        @if(Auth::user()->hasAnyWebPermission(['mobile_settings', 'maintenance', 'settings']))
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
             <div class="flex items-center justify-between mb-4">
                 <div class="w-12 h-12 bg-sky-100 rounded-lg flex items-center justify-center">
@@ -128,6 +129,7 @@
                 <i class="fas fa-arrow-right ml-2"></i>
             </a>
         </div>
+        @endif
 
         <!-- Maintenance -->
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">

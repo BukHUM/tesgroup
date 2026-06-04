@@ -310,10 +310,13 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/settings/audit-log/app-log-retention', [SettingsController::class, 'updateApplicationLogRetention'])->name('settings.audit-log.app-log-retention');
     });
 
-    Route::middleware(['web.permission.any:maintenance,settings'])->group(function () {
-        Route::get('/settings/maintenance', [SettingsController::class, 'maintenance'])->name('settings.maintenance');
+    Route::middleware(['web.permission.any:mobile_settings,maintenance,settings'])->group(function () {
         Route::get('/settings/mobile', [\App\Http\Controllers\SettingsMobileController::class, 'index'])->name('settings.mobile.index');
         Route::post('/settings/mobile', [\App\Http\Controllers\SettingsMobileController::class, 'update'])->name('settings.mobile.update');
+    });
+
+    Route::middleware(['web.permission.any:maintenance,settings'])->group(function () {
+        Route::get('/settings/maintenance', [SettingsController::class, 'maintenance'])->name('settings.maintenance');
         Route::post('/settings/clear-cache', [SettingsController::class, 'clearCache'])->name('settings.clear-cache');
         Route::post('/settings/maintenance/optimize-clear', [SettingsController::class, 'optimizeClear'])->name('settings.maintenance.optimize-clear');
         Route::post('/settings/maintenance/queue-restart', [SettingsController::class, 'queueRestart'])->name('settings.maintenance.queue-restart');

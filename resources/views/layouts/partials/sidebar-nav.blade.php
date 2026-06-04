@@ -16,6 +16,7 @@
         'settings.backup',
         'settings.backup.*',
         'settings.index',
+        'settings.mobile*',
         'settings.display',
         'settings.security',
         'settings.clear-cache',
@@ -27,12 +28,13 @@
         'settings.audit-log.*',
         'settings.maintenance',
         'settings.maintenance.*',
+        'settings.mobile*',
         'settings.scripts*',
         'system-health.*'
     );
     $isFeedbackSection = request()->routeIs('feedback.*');
     $showSystemToolsMenu = $navUser->hasAnyWebPermission([
-        'system_health', 'audit_log', 'maintenance', 'scripts', 'settings',
+        'system_health', 'audit_log', 'maintenance', 'scripts', 'settings', 'mobile_settings',
     ]);
 
     $showWorkSection = $navUser->hasWebPermission('dashboard') || $navUser->hasWebPermission('transactions');
@@ -47,9 +49,12 @@
         || $navUser->hasWebPermission('inverters');
     $showReportsSection = $navUser->hasWebPermission('reports');
     $showSystemSection = $navUser->hasWebPermission('settings')
+        || $navUser->hasWebPermission('mobile_settings')
         || $navUser->hasWebPermission('system_health')
+        || $navUser->hasWebPermission('maintenance')
         || $navUser->hasWebPermission('feedback')
         || $navUser->canManageFeedbackTickets();
+    $showSettingsMenu = $navUser->hasAnyWebPermission(['settings', 'mobile_settings']);
 @endphp
 
 <nav class="tes-sidebar__nav" aria-label="เมนูหลัก">
@@ -301,18 +306,19 @@
         <p class="tes-nav-section-label">ระบบ</p>
         @endif
 
-        @if($navUser->hasWebPermission('settings'))
+        @if($showSettingsMenu)
         <div class="space-y-1">
             <button type="button"
                     onclick="toggleSettingsMenu()"
                     class="tes-nav-link sidebar-nav-parent {{ $isSettingsSection ? 'tes-nav-link--section' : '' }}"
-                    data-tooltip="การแจ้งเตือนและสำรองข้อมูล">
+                    data-tooltip="การแจ้งเตือน สำรองข้อมูล และแอปมือถือ">
                 <i class="fas fa-cog flex-shrink-0 {{ $isSettingsSection ? 'text-purple-600' : 'text-purple-500' }}"></i>
                 <span class="sidebar-text min-w-0 flex-1 text-left">ตั้งค่าระบบ</span>
                 <i id="settingsMenuIcon"
                    class="fas {{ $isSettingsSection ? 'fa-chevron-up' : 'fa-chevron-down' }} tes-nav-chevron"></i>
             </button>
             <div id="settingsSubmenu" class="tes-nav-submenu {{ $isSettingsSection ? '' : 'hidden' }}">
+                @if($navUser->hasWebPermission('settings'))
                 <a href="{{ route('settings.notifications.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.notifications*') ? 'tes-nav-link--active' : '' }}"
                    data-tooltip="LINE, อีเมล และกฎเหตุการณ์">
@@ -325,6 +331,15 @@
                     <i class="fas fa-database {{ request()->routeIs('settings.backup*') ? '' : 'text-green-500' }}"></i>
                     <span class="sidebar-text">สำรองข้อมูล</span>
                 </a>
+                @endif
+                @if($navUser->hasAnyWebPermission(['mobile_settings', 'maintenance', 'settings']))
+                <a href="{{ route('settings.mobile.index') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.mobile*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="โหมดทดสอบ, GPS, ปิดปรับปรุงแอป, เมนูหน้าแรก">
+                    <i class="fas fa-mobile-screen-button {{ request()->routeIs('settings.mobile*') ? '' : 'text-sky-500' }}"></i>
+                    <span class="sidebar-text">ตั้งค่าแอปมือถือ</span>
+                </a>
+                @endif
             </div>
         </div>
         @endif
