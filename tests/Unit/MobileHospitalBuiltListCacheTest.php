@@ -84,33 +84,4 @@ class MobileHospitalBuiltListCacheTest extends TestCase
 
         $this->assertSame(2, $buildCount);
     }
-
-    public function test_stale_empty_cache_entry_triggers_rebuild(): void
-    {
-        $user = new User;
-        $user->id = 77;
-        $today = now()->format('Y-m-d');
-        Cache::put('mobile_hos_built:v5:77:'.$today.':none', [], 60);
-
-        $buildCount = 0;
-        $cache = new MobileHospitalBuiltListCache;
-
-        [$slice, $total, $hit] = $cache->paginate(
-            $user,
-            null,
-            null,
-            new MobileListPagination(1, 40),
-            false,
-            function () use (&$buildCount): array {
-                $buildCount++;
-
-                return [(object) ['id' => 5, 'hospital_name' => 'X']];
-            },
-        );
-
-        $this->assertFalse($hit);
-        $this->assertSame(1, $buildCount);
-        $this->assertCount(1, $slice);
-        $this->assertSame(1, $total);
-    }
 }

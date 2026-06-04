@@ -12,8 +12,6 @@ class MobileMasterDataController extends Controller
 {
     use RespondsWithMobileJson;
 
-    private const MAX_QR_HOSPITAL_IDS = 30;
-
     public function sync(Request $request)
     {
         $payload = Cache::remember('mobile_master_sync_allpos:v1', 600, static fn () => [
@@ -54,11 +52,7 @@ class MobileMasterDataController extends Controller
                 'message' => 'hospital_ids required',
                 'qr' => [],
                 'hospital_ids' => [],
-            ], 422);
-        }
-
-        if (count($ids) > self::MAX_QR_HOSPITAL_IDS) {
-            $ids = array_slice($ids, 0, self::MAX_QR_HOSPITAL_IDS);
+            ]);
         }
 
         sort($ids);

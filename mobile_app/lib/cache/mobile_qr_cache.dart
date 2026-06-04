@@ -54,32 +54,12 @@ class MobileQrCache {
   }
 
   Future<List<int>> hospitalsNeedingSync(List<int> ids) async {
-    final unique = ids.where((id) => id > 0).toSet().toList();
-    if (unique.isEmpty) {
-      return [];
-    }
-
-    final db = await MobileCacheDb.instance.database;
-    final cutoff = DateTime.now().subtract(ttl).millisecondsSinceEpoch;
-    final placeholders = List.filled(unique.length, '?').join(',');
-    final rows = await db.rawQuery(
-      '''
-      SELECT hospital_id, updated_at_ms
-      FROM qr_by_hospital
-      WHERE hospital_id IN ($placeholders)
-      ''',
-      unique,
-    );
-
-    final fresh = <int>{};
-    for (final row in rows) {
-      final id = row['hospital_id'] as int? ?? 0;
-      final ms = row['updated_at_ms'] as int? ?? 0;
-      if (id > 0 && ms >= cutoff) {
-        fresh.add(id);
+    final need = <int>[];
+    for (final id in ids) {
+      if (id > 0 && await isStale(id)) {
+        need.add(id);
       }
     }
-
-    return unique.where((id) => !fresh.contains(id)).toList();
+    return need;
   }
 }

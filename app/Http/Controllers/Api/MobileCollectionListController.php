@@ -151,7 +151,7 @@ class MobileCollectionListController extends Controller
                     'backlog_live' => $diagBacklogLive,
                     'fetch_live' => $diagFetchLive,
                     'scheduled_due_built' => $diagScheduledDueBuilt,
-                    'query_rev' => 'hos_open_v7',
+                    'query_rev' => 'hos_open_v6',
                 ],
             ]);
 

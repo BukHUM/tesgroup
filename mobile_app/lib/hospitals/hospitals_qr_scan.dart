@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutterapp/hospitals/hospitals.controller.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
@@ -35,7 +33,7 @@ void handleHospitalQrScan({
         if (int.parse(hos.tankhos) < int.parse(hos.qty)) {
           actions.gotoChangePage(hos);
         } else {
-          unawaited(actions.gotoEmpScanPage(hos));
+          actions.gotoEmpScanPage(hos);
         }
       } else if (foundHos == 0) {
         Services().alertOK(context, qr, 'ไม่พบรายการสำหรับโรงพยาบาลนี้!!!');

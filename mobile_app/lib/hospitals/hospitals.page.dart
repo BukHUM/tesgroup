@@ -49,7 +49,6 @@ class _HospitalsState extends State<Hospitals> {
   String _serverToday = '';
   HubTodayStats? _hubTodayStats;
   HospitalStatsFilter _hubListFilter = HospitalStatsFilter.allToday;
-  bool _prefetchInProgress = false;
   final ScrollController _scrollController = ScrollController();
   final GlobalKey<HomeCollectionStatsPanelState> _statsPanelKey =
       GlobalKey<HomeCollectionStatsPanelState>();
@@ -327,59 +326,19 @@ class _HospitalsState extends State<Hospitals> {
     }
   }
 
-  int _countForFilter(HospitalStatsFilter f) {
-    switch (f) {
-      case HospitalStatsFilter.scheduledDue:
-        return _scheduledDueOpenCount;
-      case HospitalStatsFilter.pendingBacklog:
-        return _pendingBacklogOpenCount;
-      default:
-        return 0;
-    }
-  }
-
-  /// รายการค้าง/ตามกำหนดมักอยู่หลัง pagination — โหลดเพิ่มจนครบตามสถิติ (ไม่เกิน 12 หน้า)
+  /// รายการค้าง/ตามกำหนดมักอยู่หลัง pagination — โหลดหน้าถัดไปจนครบ
   Future<void> _prefetchListForActiveFilter([HospitalStatsFilter? filter]) async {
     final f = filter ?? _activeStatsFilter;
-    if (f == null || !_filterNeedsListPrefetch(f) || _prefetchInProgress) {
+    if (!_filterNeedsListPrefetch(f)) {
       return;
     }
-
-    _prefetchInProgress = true;
+    var guard = 0;
+    while (mounted && _hasMore && !_loadingMore && guard < 40) {
+      guard++;
+      await _loadMore();
+    }
     if (mounted) {
       setState(() {});
-    }
-
-    try {
-      final target = _expectedCountForFilter(f);
-      if (_countForFilter(f) == 0 && target > 0 && !_isRefreshing) {
-        await getData(force: true);
-        if (!mounted) return;
-      }
-
-      var guard = 0;
-      var prevCount = _countForFilter(f);
-      while (mounted && _hasMore && !_loadingMore && guard < 12) {
-        if (target > 0 && prevCount >= target) {
-          break;
-        }
-        guard++;
-        await _loadMore();
-        if (!mounted) return;
-        final now = _countForFilter(f);
-        if (target > 0 && now >= target) {
-          break;
-        }
-        if (now <= prevCount && guard >= 2) {
-          break;
-        }
-        prevCount = now;
-      }
-    } finally {
-      _prefetchInProgress = false;
-      if (mounted) {
-        setState(() {});
-      }
     }
   }
 
@@ -391,7 +350,13 @@ class _HospitalsState extends State<Hospitals> {
     if (_visibleData.isNotEmpty) {
       return false;
     }
-    return _prefetchInProgress || _loadingMore;
+    if (_loadingMore) {
+      return true;
+    }
+    if (!_hasMore) {
+      return false;
+    }
+    return _expectedCountForFilter(f) > 0;
   }
 
   Future<void> _loadMore() async {
