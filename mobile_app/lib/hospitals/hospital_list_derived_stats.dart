@@ -47,10 +47,12 @@ HospitalListDerivedStats deriveHospitalCollectionStats(
         remaining++;
       }
     }
-    if (matchesHospitalStatsFilter(e, serverToday, HospitalStatsFilter.scheduledDue)) {
+    if (e.scheduledDueStat ||
+        matchesHospitalStatsFilter(e, serverToday, HospitalStatsFilter.scheduledDue)) {
       scheduledDue++;
     }
-    if (matchesHospitalStatsFilter(e, serverToday, HospitalStatsFilter.pendingBacklog)) {
+    if (e.pendingBacklogStat ||
+        matchesHospitalStatsFilter(e, serverToday, HospitalStatsFilter.pendingBacklog)) {
       pendingBacklog++;
     }
   }

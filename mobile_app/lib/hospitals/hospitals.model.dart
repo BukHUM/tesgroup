@@ -35,6 +35,10 @@ class HospitalsModel {
     String scheduleTimeLabel;
     String checkedInAt;
     String driverId;
+    /// ตรงสถิติ「ต้องเข้าตามกำหนด」จาก API (งานค้าง + มีตารางเก็บวันนี้)
+    bool scheduledDueStat;
+    /// งานค้าง doc_date ก่อนวันนี้ (ตรง pending_backlog)
+    bool pendingBacklogStat;
 
     HospitalsModel({
       this.id = '',
@@ -69,6 +73,8 @@ class HospitalsModel {
       this.scheduleTimeLabel = '',
       this.checkedInAt = '',
       this.driverId = '',
+      this.scheduledDueStat = false,
+      this.pendingBacklogStat = false,
     });
 
     bool isAssignedToUser(int userId) {
@@ -136,6 +142,8 @@ class HospitalsModel {
       scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
       checkedInAt: json['checked_in_at']?.toString() ?? '',
       driverId: json['driver_id']?.toString() ?? '',
+      scheduledDueStat: _parseBool(json['scheduled_due']),
+      pendingBacklogStat: _parseBool(json['pending_backlog']),
     );
   }
 
@@ -190,7 +198,16 @@ class HospitalsModel {
       data['schedule_time_label']=scheduleTimeLabel;
       data['checked_in_at']=checkedInAt;
       data['driver_id']=driverId;
+      data['scheduled_due']=scheduledDueStat;
+      data['pending_backlog']=pendingBacklogStat;
     return data;
+  }
+
+  static bool _parseBool(dynamic value) {
+    if (value == true) return true;
+    if (value == false) return false;
+    final s = value?.toString().trim().toLowerCase() ?? '';
+    return s == '1' || s == 'true' || s == 'yes';
   }
 
   factory HospitalsModel.fromCacheMap(Map<String, dynamic> json) {
@@ -232,6 +249,8 @@ class HospitalsModel {
       scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
       checkedInAt: json['checked_in_at']?.toString() ?? '',
       driverId: json['driver_id']?.toString() ?? '',
+      scheduledDueStat: _parseBool(json['scheduled_due']),
+      pendingBacklogStat: _parseBool(json['pending_backlog']),
     );
   }
 

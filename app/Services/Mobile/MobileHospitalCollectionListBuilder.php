@@ -35,10 +35,14 @@ class MobileHospitalCollectionListBuilder
             $scheduleLabel = HospitalCollectionSchedule::slotsLabelFromDayRow($dayRow);
 
             $listGroup = $docDate === $today ? 'today' : 'scheduled';
+            $isBacklog = $docDate < $today;
 
             unset($item['collection_schedule'], $item['collection_day_json']);
             $item['schedule_time_label'] = $hasScheduleToday ? $scheduleLabel : '';
             $item['list_group'] = $listGroup;
+            // สอดคล้อง countHospitalScheduledDueForUser / pending_backlog บน API
+            $item['scheduled_due'] = $isBacklog && $hasScheduleToday;
+            $item['pending_backlog'] = $isBacklog;
             $item['_sort_distance'] = $this->distanceKm(
                 $userLat,
                 $userLng,

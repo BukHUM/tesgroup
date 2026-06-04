@@ -16,6 +16,7 @@ class HospitalsPageListBody extends StatelessWidget {
     required this.hubListFilter,
     required this.hubShowListLoadingShell,
     required this.hubShowListLoadingWhileStatsReady,
+    required this.hubPrefetchingFilteredList,
     required this.data,
     required this.isRefreshing,
     required this.visibleData,
@@ -48,6 +49,7 @@ class HospitalsPageListBody extends StatelessWidget {
   final HospitalStatsFilter hubListFilter;
   final bool hubShowListLoadingShell;
   final bool hubShowListLoadingWhileStatsReady;
+  final bool hubPrefetchingFilteredList;
   final List<HospitalsModel> data;
   final bool isRefreshing;
   final List<HospitalsModel> visibleData;
@@ -121,6 +123,9 @@ class HospitalsPageListBody extends StatelessWidget {
     }
   }
 
+  HospitalStatsFilter get _listSectionFilter =>
+      isCollectionHub ? hubListFilter : (statsFilter ?? hubListFilter);
+
   @override
   Widget build(BuildContext context) {
     final children = <Widget>[];
@@ -148,9 +153,15 @@ class HospitalsPageListBody extends StatelessWidget {
       );
     }
 
-    if (hubShowListLoadingShell || hubShowListLoadingWhileStatsReady) {
-      _appendBlocks(children, HospitalsHubListUi.hubListLoadingShell(hubListFilter));
-    } else if (!isCollectionHub && data.isEmpty && isRefreshing) {
+    if (hubShowListLoadingShell ||
+        hubShowListLoadingWhileStatsReady ||
+        (isCollectionHub && hubPrefetchingFilteredList)) {
+      _appendBlocks(
+        children,
+        HospitalsHubListUi.hubListLoadingShell(_listSectionFilter),
+      );
+    } else if (!isCollectionHub &&
+        (data.isEmpty && isRefreshing || hubPrefetchingFilteredList)) {
       children.addAll([
         const SizedBox(height: 48),
         Center(
@@ -160,7 +171,7 @@ class HospitalsPageListBody extends StatelessWidget {
           ),
         ),
       ]);
-    } else if (visibleData.isEmpty) {
+    } else if (visibleData.isEmpty && !hubPrefetchingFilteredList) {
       if (isCollectionHub) {
         _appendBlocks(children, _hubFilteredListChildren());
       } else {

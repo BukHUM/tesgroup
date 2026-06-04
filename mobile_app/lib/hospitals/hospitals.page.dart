@@ -212,6 +212,7 @@ class _HospitalsState extends State<Hospitals> {
 
   void _onHubStatsFilterSelected(HospitalStatsFilter filter) {
     setState(() => _hubListFilter = filter);
+    unawaited(_prefetchListForActiveFilter(filter));
     if (_scrollController.hasClients) {
       unawaited(
         _scrollController.animateTo(
@@ -258,6 +259,10 @@ class _HospitalsState extends State<Hospitals> {
     if (!mounted) return;
     setState(() {});
     await getData();
+    if (!mounted) return;
+    if (_filterNeedsListPrefetch(_activeStatsFilter)) {
+      await _prefetchListForActiveFilter();
+    }
   }
 
   Future<void> _reloadConfigAndList({bool forceList = true}) async {
@@ -282,6 +287,55 @@ class _HospitalsState extends State<Hospitals> {
 
   int get _loggedInUserId =>
       MobileCacheUserKey.userIdFromUserinfo(widget.userinfo);
+
+  bool _filterNeedsListPrefetch(HospitalStatsFilter? filter) {
+    return filter == HospitalStatsFilter.scheduledDue ||
+        filter == HospitalStatsFilter.pendingBacklog;
+  }
+
+  int _expectedCountForFilter(HospitalStatsFilter filter) {
+    switch (filter) {
+      case HospitalStatsFilter.scheduledDue:
+        return _gateScheduledDueCount;
+      case HospitalStatsFilter.pendingBacklog:
+        return _gatePendingBacklogCount;
+      default:
+        return 0;
+    }
+  }
+
+  /// รายการค้าง/ตามกำหนดมักอยู่หลัง pagination — โหลดหน้าถัดไปจนครบ
+  Future<void> _prefetchListForActiveFilter([HospitalStatsFilter? filter]) async {
+    final f = filter ?? _activeStatsFilter;
+    if (!_filterNeedsListPrefetch(f)) {
+      return;
+    }
+    var guard = 0;
+    while (mounted && _hasMore && !_loadingMore && guard < 40) {
+      guard++;
+      await _loadMore();
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  bool get _prefetchingFilteredList {
+    final f = _activeStatsFilter;
+    if (!_filterNeedsListPrefetch(f) || f == null) {
+      return false;
+    }
+    if (_visibleData.isNotEmpty) {
+      return false;
+    }
+    if (_loadingMore) {
+      return true;
+    }
+    if (!_hasMore) {
+      return false;
+    }
+    return _expectedCountForFilter(f) > 0;
+  }
 
   Future<void> _loadMore() async {
     await _hosServ.loadTransactions(
@@ -344,6 +398,7 @@ class _HospitalsState extends State<Hospitals> {
       hubListFilter: _hubListFilter,
       hubShowListLoadingShell: _hubShowListLoadingShell,
       hubShowListLoadingWhileStatsReady: _hubShowListLoadingWhileStatsReady,
+      hubPrefetchingFilteredList: _prefetchingFilteredList,
       data: data,
       isRefreshing: _isRefreshing,
       visibleData: _visibleData,
@@ -395,6 +450,10 @@ class _HospitalsState extends State<Hospitals> {
   Future<void> getData({bool force = false}) async {
     if (!mounted) return;
     await _listLoader.load(context: context, force: force);
+    if (!mounted) return;
+    if (_filterNeedsListPrefetch(_activeStatsFilter)) {
+      unawaited(_prefetchListForActiveFilter());
+    }
   }
 
   void scanQRCODE() {

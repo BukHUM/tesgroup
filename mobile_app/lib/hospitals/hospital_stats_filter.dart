@@ -127,6 +127,9 @@ bool matchesHospitalStatsFilter(
       if (!isOpenCollectionJob(e) || hasCollectionTimeout(e)) {
         return false;
       }
+      if (e.scheduledDueStat) {
+        return true;
+      }
       return e.isScheduledGroup &&
           e.scheduleTimeLabel.trim().isNotEmpty &&
           doc.isNotEmpty &&
@@ -134,6 +137,9 @@ bool matchesHospitalStatsFilter(
     case HospitalStatsFilter.pendingBacklog:
       if (!isOpenCollectionJob(e) || hasCollectionTimeout(e)) {
         return false;
+      }
+      if (e.pendingBacklogStat) {
+        return true;
       }
       return doc.isNotEmpty && doc.compareTo(today) < 0;
   }

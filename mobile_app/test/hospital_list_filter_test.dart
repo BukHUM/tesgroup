@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/hospitals/hospital_list_filter.dart';
+import 'package:flutterapp/hospitals/hospital_stats_filter.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 
 void main() {
@@ -53,5 +54,32 @@ void main() {
     expect(out.length, 2);
     expect(out.map((e) => e.id).toList(), ['4', '5']);
     expect(out.every((e) => e.listGroup == 'scheduled'), isTrue);
+  });
+
+  test('scheduledDue filter uses scheduled_due flag from API', () {
+    final items = [
+      HospitalsModel(
+        id: '10',
+        docdate: '2026-06-01',
+        listGroup: 'scheduled',
+        scheduleTimeLabel: '',
+        scheduledDueStat: true,
+      ),
+      HospitalsModel(
+        id: '11',
+        docdate: '2026-06-01',
+        listGroup: 'scheduled',
+        scheduleTimeLabel: '',
+        scheduledDueStat: false,
+      ),
+    ];
+
+    final due = applyHospitalStatsFilter(
+      items,
+      '2026-06-04',
+      HospitalStatsFilter.scheduledDue,
+    );
+
+    expect(due.map((e) => e.id).toList(), ['10']);
   });
 }

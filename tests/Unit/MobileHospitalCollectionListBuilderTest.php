@@ -51,6 +51,10 @@ class MobileHospitalCollectionListBuilderTest extends TestCase
         $this->assertSame('scheduled', $out[1]->list_group);
         $this->assertSame('2', (string) $out[1]->id);
         $this->assertStringContainsString('09:00', $out[1]->schedule_time_label);
+        $this->assertTrue($out[1]->scheduled_due);
+        $this->assertTrue($out[1]->pending_backlog);
+        $this->assertFalse($out[0]->scheduled_due ?? false);
+        $this->assertFalse($out[0]->pending_backlog ?? false);
     }
 
     public function test_excludes_future_doc_date(): void
@@ -118,5 +122,7 @@ class MobileHospitalCollectionListBuilderTest extends TestCase
 
         $this->assertCount(1, $out);
         $this->assertSame('scheduled', $out[0]->list_group);
+        $this->assertFalse($out[0]->scheduled_due);
+        $this->assertTrue($out[0]->pending_backlog);
     }
 }
