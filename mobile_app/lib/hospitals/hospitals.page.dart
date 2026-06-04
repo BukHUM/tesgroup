@@ -370,7 +370,7 @@ class _HospitalsState extends State<Hospitals> {
         if (target > 0 && now >= target) {
           break;
         }
-        if (now <= prevCount) {
+        if (now <= prevCount && guard >= 2) {
           break;
         }
         prevCount = now;

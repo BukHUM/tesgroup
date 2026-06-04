@@ -18,7 +18,8 @@ class MobileHospitalCollectionListBuilder
         $today = now()->format('Y-m-d');
         $isoDay = (int) now()->isoWeekday();
 
-        $scheduled = [];
+        $scheduledDue = [];
+        $scheduledOther = [];
         $todayRows = [];
 
         foreach ($rows as $row) {
@@ -51,7 +52,11 @@ class MobileHospitalCollectionListBuilder
             );
 
             if ($listGroup === 'scheduled') {
-                $scheduled[] = $item;
+                if ($item['scheduled_due']) {
+                    $scheduledDue[] = $item;
+                } else {
+                    $scheduledOther[] = $item;
+                }
             } else {
                 $todayRows[] = $item;
             }
@@ -72,12 +77,13 @@ class MobileHospitalCollectionListBuilder
                 return strcmp((string) ($a['doc_date'] ?? ''), (string) ($b['doc_date'] ?? ''));
             };
 
-        usort($scheduled, $sortFn);
+        usort($scheduledDue, $sortFn);
+        usort($scheduledOther, $sortFn);
         usort($todayRows, $sortFn);
 
         $out = [];
-        // รายการวันนี้มาก่อน — ให้ตรงสถิติหน้าแรกและไม่ถูกตัดโดย pagination
-        foreach (array_merge($todayRows, $scheduled) as $item) {
+        // ตามกำหนดมาก่อน — หน้าแรกของ pagination ตรงฟิลเตอร์「ต้องเข้าตามกำหนด」
+        foreach (array_merge($scheduledDue, $todayRows, $scheduledOther) as $item) {
             unset($item['_sort_distance']);
             $out[] = (object) $item;
         }

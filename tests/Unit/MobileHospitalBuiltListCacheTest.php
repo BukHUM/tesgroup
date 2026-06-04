@@ -90,7 +90,7 @@ class MobileHospitalBuiltListCacheTest extends TestCase
         $user = new User;
         $user->id = 77;
         $today = now()->format('Y-m-d');
-        Cache::put('mobile_hos_built:v4:77:'.$today.':none', [], 60);
+        Cache::put('mobile_hos_built:v5:77:'.$today.':none', [], 60);
 
         $buildCount = 0;
         $cache = new MobileHospitalBuiltListCache;
