@@ -32,7 +32,7 @@ void main() {
     expect(out.first.listGroup, 'today');
   });
 
-  test('scheduled only when API says scheduled or has schedule label', () {
+  test('scheduled includes all backlog before server today', () {
     final items = [
       HospitalsModel(
         id: '4',
@@ -50,8 +50,8 @@ void main() {
 
     final out = filterHospitalCollectionByServerToday(items, '2026-06-03');
 
-    expect(out.length, 1);
-    expect(out.first.id, '4');
-    expect(out.first.listGroup, 'scheduled');
+    expect(out.length, 2);
+    expect(out.map((e) => e.id).toList(), ['4', '5']);
+    expect(out.every((e) => e.listGroup == 'scheduled'), isTrue);
   });
 }

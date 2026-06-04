@@ -3,7 +3,7 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 /// จัดกลุ่มรายการเก็บขนตาม [serverToday] (`YYYY-MM-DD` จาก API).
 ///
 /// - `today` — เฉพาะ `doc_date` เท่ากับวันที่เซิร์ฟเวอร์
-/// - `scheduled` — งานค้าง (`doc_date` ก่อนวันนี้) ที่ API ระบุว่ามีตารางเก็บวันนี้
+/// - `scheduled` — งานค้าง (`doc_date` ก่อนวันนี้) สอดคล้องสถิติ `pending_backlog`
 /// - ไม่แสดง `doc_date` หลังวันนี้
 List<HospitalsModel> filterHospitalCollectionByServerToday(
   List<HospitalsModel> items,
@@ -44,12 +44,11 @@ List<HospitalsModel> filterHospitalCollectionByServerToday(
       continue;
     }
 
-    // cache เก่า / ไม่มี list_group — เดาเฉพาะวันนี้ หรือค้างที่มีเวลานัดจาก API
+    // cache เก่า / ไม่มี list_group
     if (doc == today) {
       e.listGroup = 'today';
       out.add(e);
-    } else if (doc.compareTo(today) < 0 &&
-        e.scheduleTimeLabel.trim().isNotEmpty) {
+    } else if (doc.compareTo(today) < 0) {
       e.listGroup = 'scheduled';
       out.add(e);
     }

@@ -66,6 +66,6 @@ final class MobileHospitalBuiltListCache
 
     private function keyFor(int $userId, string $today, string $gpsKey): string
     {
-        return 'mobile_hos_built:v1:'.$userId.':'.$today.':'.$gpsKey;
+        return 'mobile_hos_built:v2:'.$userId.':'.$today.':'.$gpsKey;
     }
 }

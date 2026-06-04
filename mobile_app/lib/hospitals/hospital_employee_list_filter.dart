@@ -5,8 +5,9 @@ import 'package:flutterapp/utils/mobile_app_policy.dart';
 List<HospitalsModel> filterHospitalListForLoggedInUser(
   List<HospitalsModel> items, {
   required dynamic userinfo,
+  bool apiEmployeeScoped = false,
 }) {
-  if (MobileAppPolicy.bypassWorkRouteScope(userinfo)) {
+  if (apiEmployeeScoped || MobileAppPolicy.bypassWorkRouteScope(userinfo)) {
     return items;
   }
   final userId = _userId(userinfo);

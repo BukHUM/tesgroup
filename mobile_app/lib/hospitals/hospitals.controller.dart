@@ -132,6 +132,7 @@ class HospitalService {
           final cachedItems = filterHospitalListForLoggedInUser(
             warmedCache.items,
             userinfo: userinfo,
+            apiEmployeeScoped: warmedCache.employeeScoped,
           );
           onUpdate(
             HospitalListSnapshot(
@@ -175,6 +176,7 @@ class HospitalService {
           pageItems = filterHospitalListForLoggedInUser(
             pageItems,
             userinfo: userinfo,
+            apiEmployeeScoped: employeeScoped,
           );
           listData = loadMore
               ? [...existingItems, ...pageItems]
@@ -215,6 +217,7 @@ class HospitalService {
               sorted = filterHospitalListForLoggedInUser(
                 sorted,
                 userinfo: userinfo,
+                apiEmployeeScoped: employeeScoped,
               );
               if (sorted.length == baseItems.length) {
                 onUpdate(
