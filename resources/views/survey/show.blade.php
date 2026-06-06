@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>ประเมินบริการเก็บขน — TES</title>
     <style>
         * { box-sizing: border-box; }
@@ -262,7 +263,8 @@
                 <script>
                 (function () {
                     const token = @json($token);
-                    const submitUrl = @json(url('/api/public/survey/'.$token));
+                    const submitUrl = @json(route('survey.submit', $token, false));
+                    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
                     const maxItems = {{ (int) ($maxMedia ?? 6) }};
                     const maxImageBytes = 1024 * 1024;
                     const maxVideoBytes = 12 * 1024 * 1024;
@@ -437,9 +439,24 @@
                             const res = await fetch(submitUrl, {
                                 method: 'POST',
                                 body: fd,
-                                headers: { 'Accept': 'application/json' },
+                                redirect: 'manual',
+                                credentials: 'same-origin',
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                    'X-CSRF-TOKEN': csrfToken,
+                                },
                             });
-                            const data = await res.json();
+                            if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {
+                                errEl.textContent = 'เซิร์ฟเวอร์เปลี่ยนเส้นทางคำขอ — กรุณารีเฟรชหน้าแล้วลองใหม่';
+                                errEl.hidden = false;
+                                btn.disabled = false;
+                                btn.textContent = 'ส่งแบบประเมิน';
+                                return;
+                            }
+                            const data = await res.json().catch(function () {
+                                return {};
+                            });
                             if (!res.ok || !data.ok) {
                                 if (res.status === 409) {
                                     showSubmitted();

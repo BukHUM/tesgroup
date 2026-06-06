@@ -47,6 +47,10 @@ Route::get('/tiles/{z}/{x}/{y}.png', [MapTileController::class, 'show'])
 Route::get('/survey/{token}', [PublicSurveyController::class, 'show'])
     ->where('token', '[A-Za-z0-9]+')
     ->name('survey.show');
+// POST ไป path เดียวกับหน้า show — ลดปัญหา proxy/CDN redirect POST /api/... → GET
+Route::post('/survey/{token}', [PublicSurveyController::class, 'store'])
+    ->where('token', '[A-Za-z0-9]+')
+    ->name('survey.submit');
 
 // รูปพนักงานสำหรับแอปมือถือ (signed URL — ไม่ใช้ Sanctum, ไม่ผ่าน api middleware)
 Route::get('/api/user-avatar/{user}', [ApiAuthController::class, 'signedUserAvatar'])
