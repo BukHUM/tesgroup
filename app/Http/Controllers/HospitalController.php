@@ -21,6 +21,7 @@ use App\Services\HospitalTypeSyncService;
 use App\Support\HospitalEmailPayload;
 use App\Services\LineCollectionNotificationService;
 use App\Services\LineMessagingService;
+use App\Services\HospitalCollectionStatsService;
 use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ParentZone;
@@ -711,7 +712,7 @@ class HospitalController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Hospital $hospital)
+    public function show(Hospital $hospital, Request $request, HospitalCollectionStatsService $collectionStats)
     {
         $hospital->load([
             'parentZone.parentZone',
@@ -720,7 +721,18 @@ class HospitalController extends Controller
             'lineRecipients' => fn ($q) => $q->orderByDesc('is_active')->orderBy('id'),
         ]);
 
-        return view('hospitals.show', compact('hospital'));
+        $statsFilter = $collectionStats->resolveFilter($request);
+        $collectionReport = $collectionStats->aggregateReport($hospital->id, $statsFilter);
+        $collectionJobs = $collectionStats->jobsForHospital($hospital->id, $statsFilter);
+        $linkedTanks = $collectionStats->linkedTanksSummary($hospital->id);
+
+        return view('hospitals.show', compact(
+            'hospital',
+            'statsFilter',
+            'collectionReport',
+            'collectionJobs',
+            'linkedTanks',
+        ));
     }
 
     /**

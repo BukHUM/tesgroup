@@ -33,18 +33,17 @@
 @endphp
 
 <div class="space-y-6 xl:sticky xl:top-4">
-    @component('hospitals.partials.form-section', [
+    @component('partials.show-section', [
         'id' => 'show-location',
         'title' => 'พิกัดและเวลาเปิด–ปิด',
         'icon' => 'fas fa-map-marker-alt',
-        'iconClass' => 'text-emerald-600',
-        'tone' => 'location',
+        'accent' => 'emerald',
     ])
         <dl class="{{ $fg }} space-y-5">
             @if(filled($hospital->address))
                 <div>
                     <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">ที่อยู่</dt>
-                    <dd class="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-gray-900">{{ $hospital->address }}</dd>
+                    <dd class="mt-1 whitespace-pre-wrap rounded-lg border border-gray-100 bg-gray-50/60 px-3 py-2.5 text-sm leading-relaxed text-gray-900">{{ $hospital->address }}</dd>
                 </div>
             @endif
             <div>
@@ -70,18 +69,17 @@
         </dl>
     @endcomponent
 
-    @component('hospitals.partials.form-section', [
+    @component('partials.show-section', [
         'id' => 'show-line',
         'title' => 'แจ้งเตือน LINE',
         'icon' => 'fab fa-line',
-        'iconClass' => 'text-green-600',
-        'tone' => 'line',
+        'accent' => 'sky',
     ])
         <dl class="space-y-4">
             <div>
                 <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">สถานะแจ้งเตือน</dt>
                 <dd class="mt-1">
-                    <span class="inline-flex rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-semibold text-green-800">เปิดใช้งาน</span>
+                    <span class="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">เปิดใช้งาน</span>
                     <span class="mt-1 block text-xs text-gray-500">แจ้งเตือนอัตโนมัติเมื่อมีผู้รับ LINE</span>
                 </dd>
             </div>
@@ -98,18 +96,18 @@
         </dl>
 
         @if(! $hasCoords)
-            <div class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+            <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
                 <i class="fas fa-exclamation-triangle mr-1"></i>
                 เปิดแจ้ง LINE แต่ยังไม่มีพิกัด — ระบบจะข้ามแจ้ง &quot;ใกล้จะถึง&quot;
             </div>
         @endif
 
-        <div class="mt-5 rounded-lg border border-gray-200 bg-white p-4">
+        <div class="mt-5 rounded-xl border border-gray-200 bg-gray-50/50 p-4">
             <p class="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">ผู้รับแจ้งเตือน LINE</p>
             @if($lineRecipients->isNotEmpty())
-                <ul class="space-y-3">
+                <ul class="space-y-2">
                     @foreach($lineRecipients as $recipient)
-                        <li class="flex items-center gap-3 rounded-md border border-gray-100 bg-gray-50/80 px-3 py-2.5">
+                        <li class="flex items-center gap-3 rounded-lg border border-gray-200 bg-white px-3 py-2.5">
                             @include('hospitals.partials.line-profile-avatar', [
                                 'src' => $recipient->line_picture_url,
                                 'title' => $recipient->display_name ?: $recipient->line_user_id,
@@ -120,7 +118,7 @@
                                 <code class="block truncate text-[11px] text-gray-500">{{ $recipient->line_user_id }}</code>
                             </div>
                             @if($recipient->role)
-                                <span class="shrink-0 rounded bg-gray-200 px-1.5 py-0.5 text-xs text-gray-700">{{ $recipient->role }}</span>
+                                <span class="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-700">{{ $recipient->role }}</span>
                             @endif
                         </li>
                     @endforeach
@@ -131,15 +129,14 @@
         </div>
     @endcomponent
 
-    @component('hospitals.partials.form-section', [
+    @component('partials.show-section', [
         'id' => 'show-note',
         'title' => 'หมายเหตุ',
         'icon' => 'fas fa-sticky-note',
-        'iconClass' => 'text-gray-500',
-        'tone' => 'note',
+        'accent' => 'primary',
     ])
         @if(filled($hospital->note))
-            <p class="whitespace-pre-wrap text-sm leading-relaxed text-gray-900">{{ $hospital->note }}</p>
+            <p class="whitespace-pre-wrap rounded-lg border border-gray-100 bg-gray-50/60 px-3 py-2.5 text-sm leading-relaxed text-gray-900">{{ $hospital->note }}</p>
         @else
             <p class="text-sm text-gray-500">ไม่มีหมายเหตุ</p>
         @endif

@@ -17,11 +17,11 @@
     }
 @endphp
 
-@component('hospitals.partials.form-section', [
+@component('partials.show-section', [
     'id' => 'show-general',
     'title' => 'ข้อมูลทั่วไป',
     'icon' => 'fas fa-id-card',
-    'tone' => 'default',
+    'accent' => 'primary',
 ])
     <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2 lg:grid-cols-3">
         <div class="sm:col-span-2 lg:col-span-3">
@@ -29,7 +29,7 @@
             <dd class="mt-1 text-base font-semibold text-gray-900">{{ $hospital->hospital_name }}</dd>
         </div>
         @component('hospitals.partials.show-detail-field', ['label' => 'สถานะ'])
-            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $hospital->inactive == 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
+            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 {{ $hospital->inactive == 0 ? 'bg-emerald-100 text-emerald-800 ring-emerald-200' : 'bg-red-100 text-red-800 ring-red-200' }}">
                 {{ $hospital->inactive == 0 ? 'ใช้งาน' : 'ระงับ' }}
             </span>
         @endcomponent
@@ -56,12 +56,11 @@
     </dl>
 @endcomponent
 
-@component('hospitals.partials.form-section', [
+@component('partials.show-section', [
     'id' => 'show-zone',
     'title' => 'ภูมิภาคและสายงาน',
     'icon' => 'fas fa-map-marked-alt',
-    'iconClass' => 'text-amber-600',
-    'tone' => 'zone',
+    'accent' => 'amber',
 ])
     <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
         @component('hospitals.partials.show-detail-field', ['label' => 'ภูมิภาค', 'value' => $regionName])
@@ -71,12 +70,11 @@
     </dl>
 @endcomponent
 
-@component('hospitals.partials.form-section', [
+@component('partials.show-section', [
     'id' => 'show-contract',
     'title' => 'สัญญาและเวลาเข้าเก็บขน',
     'icon' => 'fas fa-file-contract',
-    'iconClass' => 'text-violet-600',
-    'tone' => 'contract',
+    'accent' => 'violet',
 ])
     <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
         @component('hospitals.partials.show-detail-field', ['label' => 'วันเริ่มสัญญา'])
