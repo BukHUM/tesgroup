@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends(request()->boolean('embed') ? 'layouts.embed' : 'layouts.app')
 
 @section('title', 'แก้ไขรายการ - TES Group')
 
@@ -7,27 +7,38 @@
     extract(\App\Support\FormFieldTokens::vars(), EXTR_SKIP);
     $txv = \App\Support\TransactionFormValues::resolver($transaction);
     $refNo = $transaction->display_ref_no;
+    $embed = request()->boolean('embed');
     $formVars = compact(
         'fc', 'fl', 'flSm', 'fh', 'fe', 'fg', 'flSlot', 'flInSlot',
         'parentZoneRoutes', 'wasteTypes', 'txv', 'transaction', 'formRouteId'
     );
     $seriesSummary = $seriesSummary ?? null;
+    $cancelUrl = $embed ? '#' : route('transactions.show', $transaction);
 @endphp
-<div class="p-6">
+<div class="{{ $embed ? 'p-4 sm:p-5' : 'p-6' }}">
     <div class="mb-8 tes-page-header">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div class="min-w-0">
-                <a href="{{ route('transactions.show', $transaction) }}" class="mb-3 inline-flex items-center text-sm text-gray-600 hover:text-gray-900">
-                    <i class="fas fa-arrow-left mr-2"></i>กลับรายละเอียดรายการ
-                </a>
+                @unless($embed)
+                    <a href="{{ route('transactions.show', $transaction) }}" class="mb-3 inline-flex items-center text-sm text-gray-600 hover:text-gray-900">
+                        <i class="fas fa-arrow-left mr-2"></i>กลับรายละเอียดรายการ
+                    </a>
+                @endunless
                 <h2 class="mb-1 text-2xl font-bold text-gray-900">แก้ไขรายการขนส่ง</h2>
                 <p class="text-gray-600">รหัสรายการ: <span class="font-medium text-gray-900">{{ $refNo }}</span></p>
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-2">
-                <a href="{{ route('transactions.show', $transaction) }}"
-                   class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50">
-                    <i class="fas fa-times mr-2 text-gray-500"></i>ยกเลิก
-                </a>
+                @if($embed)
+                    <button type="button" data-tes-embed-close
+                            class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50">
+                        <i class="fas fa-times mr-2 text-gray-500"></i>ยกเลิก
+                    </button>
+                @else
+                    <a href="{{ $cancelUrl }}"
+                       class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50">
+                        <i class="fas fa-times mr-2 text-gray-500"></i>ยกเลิก
+                    </a>
+                @endif
                 <button type="submit" form="tx-edit-form"
                         class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-700">
                     <i class="fas fa-save mr-2"></i>บันทึกการแก้ไข
@@ -39,6 +50,9 @@
     <form id="tx-edit-form" action="{{ route('transactions.update', $transaction) }}" method="POST">
             @csrf
             @method('PUT')
+            @if($embed)
+                <input type="hidden" name="embed" value="1">
+            @endif
             @include('partials.form-return-to')
             <input type="hidden" name="edit_scope" id="edit_scope" value="{{ old('edit_scope', 'single') }}">
 
@@ -58,7 +72,7 @@
 
         <div class="mb-6 flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/80 px-4 py-3 text-sm text-blue-950">
             <i class="fas fa-info-circle mt-0.5 shrink-0 text-blue-600"></i>
-            <span>ช่องที่มี <span class="font-semibold text-red-600">*</span> ต้องกรอก — เลือก<strong>สายงาน</strong>ก่อน แล้วเลือกโรงพยาบาล / โรงกำจัด / บุคลากรในสายนั้น</span>
+            <span>ช่องที่มี <span class="font-semibold text-red-600">*</span> ต้องกรอก — <strong>โรงพยาบาลเปลี่ยนไม่ได้</strong> เลือกสายงาน โรงกำจัด และบุคลากรในสายที่เกี่ยวข้อง</span>
         </div>
 
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -68,7 +82,7 @@
                 </x-transaction-show-section>
 
                 <x-transaction-show-section title="สายงาน" icon="fa-route" tone="amber">
-                    <p class="{{ $fh }} mb-4">เลือกสายงานก่อน แล้วเลือกโรงพยาบาลในสายนั้น</p>
+                    <p class="{{ $fh }} mb-4">เลือกสายงานได้ — โรงพยาบาลของรายการนี้ล็อกไว้ ไม่สามารถเปลี่ยนได้</p>
                     @include('transactions.partials.create-section-route', $formVars)
                 </x-transaction-show-section>
 
@@ -101,10 +115,12 @@
                             </div>
                         @endif
                     </dl>
-                    <a href="{{ route('transactions.show', $transaction) }}"
-                       class="mt-4 inline-flex w-full items-center justify-center rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                        <i class="fas fa-eye mr-2 text-gray-500"></i>ดูรายละเอียดเต็ม
-                    </a>
+                    @unless($embed)
+                        <a href="{{ route('transactions.show', $transaction) }}"
+                           class="mt-4 inline-flex w-full items-center justify-center rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                            <i class="fas fa-eye mr-2 text-gray-500"></i>ดูรายละเอียดเต็ม
+                        </a>
+                    @endunless
                 </x-transaction-show-section>
 
                 <x-transaction-show-section title="ลำดับการแก้ไข" icon="fa-list-ol" tone="blue" badge="แนะนำ">
@@ -124,10 +140,17 @@
             </div>
 
         <div class="mt-6 flex flex-col-reverse gap-3 border-t border-gray-200 pt-6 sm:flex-row sm:justify-end">
-            <a href="{{ route('transactions.show', $transaction) }}"
-               class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            @if($embed)
+                <button type="button" data-tes-embed-close
+                        class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    ยกเลิก
+                </button>
+            @else
+                <a href="{{ $cancelUrl }}"
+                   class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
                     ยกเลิก
                 </a>
+            @endif
             <button type="submit"
                     class="inline-flex items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-primary-700">
                 <i class="fas fa-save mr-2"></i>บันทึกการแก้ไข

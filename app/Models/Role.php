@@ -57,6 +57,13 @@ class Role extends Model
         return $this->belongsToMany(User::class, 'tb_user_roles', 'role_id', 'user_id');
     }
 
+    public function dashboards()
+    {
+        return $this->belongsToMany(Dashboard::class, 'tb_role_dashboard', 'role_id', 'dashboard_id')
+            ->withPivot('is_default')
+            ->withTimestamps();
+    }
+
     /**
      * ข้อความจาก preset ที่ตรงกับ hierarchy_level (ถ้ามี)
      */

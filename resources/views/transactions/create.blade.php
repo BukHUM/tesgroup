@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends(request()->boolean('embed') ? 'layouts.embed' : 'layouts.app')
 
 @section('title', 'เพิ่มรายการใหม่ - TES Group')
 
@@ -6,9 +6,13 @@
 @php
     extract(\App\Support\FormFieldTokens::vars(), EXTR_SKIP);
     $txv = \App\Support\TransactionFormValues::resolver(null);
-    $formVars = compact('fc', 'fl', 'flSm', 'fh', 'fe', 'fg', 'flSlot', 'flInSlot', 'parentZoneRoutes', 'wasteTypes', 'txv');
+    $embed = request()->boolean('embed');
+    $formVars = compact('fc', 'fl', 'flSm', 'fh', 'fe', 'fg', 'flSlot', 'flInSlot', 'parentZoneRoutes', 'wasteTypes', 'txv', 'formRouteId');
+    $cancelUrl = $embed
+        ? '#'
+        : route('transactions.index', session('transactions.index.last_query', []));
 @endphp
-<div class="p-6">
+<div class="{{ $embed ? 'p-4 sm:p-5' : 'p-6' }}">
     <div class="mb-8 tes-page-header">
         <div class="min-w-0">
             <h2 class="mb-1 text-2xl font-bold text-gray-900">เพิ่มรายการขนส่ง</h2>
@@ -18,6 +22,9 @@
 
     <form id="tx-create-form" action="{{ route('transactions.store') }}" method="POST">
         @csrf
+        @if($embed)
+            <input type="hidden" name="embed" value="1">
+        @endif
         @include('partials.form-return-to', ['fallback' => route('transactions.index', session('transactions.index.last_query', []))])
 
         <div class="mb-6 flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/80 px-4 py-3 text-sm text-blue-950">
@@ -57,16 +64,18 @@
                     </x-transaction-show-section>
 
                     @include('transactions.partials.create-form-actions', [
-                        'cancelUrl' => route('transactions.index', session('transactions.index.last_query', [])),
+                        'cancelUrl' => $cancelUrl,
                         'layout' => 'sidebar',
+                        'embed' => $embed,
                     ])
                 </div>
             </div>
         </div>
 
         @include('transactions.partials.create-form-actions', [
-            'cancelUrl' => route('transactions.index', session('transactions.index.last_query', [])),
+            'cancelUrl' => $cancelUrl,
             'layout' => 'mobile-bar',
+            'embed' => $embed,
         ])
     </form>
 </div>

@@ -107,3 +107,5 @@
 
     @include('hospitals.partials.show-collection-schedule', compact('hospital'))
 @endcomponent
+
+@include('hospitals.partials.show-billing', compact('hospital'))

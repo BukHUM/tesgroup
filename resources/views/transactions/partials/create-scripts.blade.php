@@ -152,6 +152,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const routeHidden = document.getElementById('route_parent_zone_id');
     const routeSearchInput = document.getElementById('route_search');
     const regionDisp = document.getElementById('route_region_display');
+    const TX_HOSPITAL_LOCKED = !!document.getElementById('tx-edit-form');
     const hospitalSearch = document.getElementById('hospital_search');
     const hospitalHint = document.getElementById('hospital_route_hint');
     const factorySearch = document.getElementById('factory_search');
@@ -1003,14 +1004,16 @@ document.addEventListener('DOMContentLoaded', function() {
     if (docDateHidden) docDateHidden.addEventListener('change', countRecurrencePreview);
 
     function syncRouteUi() {
-        if (!routeHidden || !regionDisp || !hospitalSearch) return;
+        if (!routeHidden || !regionDisp) return;
         const { routeId, regionName } = getSelectedRouteContext();
         const hasRoute = routeId > 0;
         const hasHospital = getSelectedHospitalId() > 0;
         regionDisp.textContent = hasRoute ? (regionName || '—') : '—';
-        hospitalSearch.disabled = !hasRoute;
+        if (hospitalSearch && !TX_HOSPITAL_LOCKED) {
+            hospitalSearch.disabled = !hasRoute;
+        }
         if (factorySearch) factorySearch.disabled = !hasHospital;
-        if (hospitalHint) hospitalHint.classList.toggle('hidden', hasRoute);
+        if (hospitalHint) hospitalHint.classList.toggle('hidden', hasRoute || TX_HOSPITAL_LOCKED);
         if (factoryHint) factoryHint.classList.toggle('hidden', hasHospital);
         if (personnelHint) personnelHint.classList.toggle('hidden', hasRoute);
         if (driverSearch) driverSearch.disabled = !hasRoute;
@@ -1019,8 +1022,8 @@ document.addEventListener('DOMContentLoaded', function() {
             const ws = document.getElementById('worker_search' + i);
             if (ws) ws.disabled = !hasRoute;
         }
-        if (!hasRoute) {
-            hospitalSearch.value = '';
+        if (!hasRoute && !TX_HOSPITAL_LOCKED) {
+            if (hospitalSearch) hospitalSearch.value = '';
             const hid = document.getElementById('hospital_id');
             if (hid) hid.value = '';
             window.__lastPickedHospital = null;
@@ -1045,15 +1048,17 @@ document.addEventListener('DOMContentLoaded', function() {
         syncRouteUi();
         const { routeId, regionId } = getSelectedRouteContext();
 
-        const hid = document.getElementById('hospital_id');
-        if (hid && hid.value) {
-            const h = allHospitals.find(x => String(x.id) === String(hid.value));
-            if (!h || !hospitalMatchesRoute(h)) {
-                hid.value = '';
-                hospitalSearch.value = '';
-                window.__lastPickedHospital = null;
-                updateHospitalContractPanel(null);
-                setHospitalWorkflowEnabled(false);
+        if (!TX_HOSPITAL_LOCKED) {
+            const hid = document.getElementById('hospital_id');
+            if (hid && hid.value) {
+                const h = allHospitals.find(x => String(x.id) === String(hid.value));
+                if (!h || !hospitalMatchesRoute(h)) {
+                    hid.value = '';
+                    if (hospitalSearch) hospitalSearch.value = '';
+                    window.__lastPickedHospital = null;
+                    updateHospitalContractPanel(null);
+                    setHospitalWorkflowEnabled(false);
+                }
             }
         }
 
@@ -1667,7 +1672,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Initialize all searchable dropdowns
     initSearchableDropdown('route_search', 'route_dropdown', 'route_parent_zone_id', 'route_suggestions', allRoutes, 'route');
-    initSearchableDropdown('hospital_search', 'hospital_dropdown', 'hospital_id', 'hospital_suggestions', allHospitals, 'hospital');
+    if (!TX_HOSPITAL_LOCKED) {
+        initSearchableDropdown('hospital_search', 'hospital_dropdown', 'hospital_id', 'hospital_suggestions', allHospitals, 'hospital');
+    }
     initSearchableDropdown('factory_search', 'factory_dropdown', 'factory_id', 'factory_suggestions', allFactories, 'factory');
     initSearchableDropdown('driver_search', 'driver_dropdown', 'driver_id', 'driver_suggestions', allDrivers, 'driver');
     initSearchableDropdown('car_search', 'car_dropdown', 'car_id', 'car_suggestions', allCars, 'car');
@@ -1704,7 +1711,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const hospitalClearBtn = document.getElementById('hospital_clear_choice');
-    if (hospitalClearBtn) {
+    if (!TX_HOSPITAL_LOCKED && hospitalClearBtn) {
         hospitalClearBtn.addEventListener('click', function(e) {
             e.preventDefault();
             e.stopPropagation();

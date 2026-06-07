@@ -21,7 +21,8 @@
         'settings.security',
         'settings.clear-cache',
         'settings.clear-data',
-        'settings.export-data'
+        'settings.export-data',
+        'settings.billing-rules*'
     );
     $isSystemToolsSection = request()->routeIs(
         'settings.audit-log',
@@ -330,6 +331,12 @@
                    data-tooltip="สร้างและจัดการไฟล์สำรอง">
                     <i class="fas fa-database {{ request()->routeIs('settings.backup*') ? '' : 'text-green-500' }}"></i>
                     <span class="sidebar-text">สำรองข้อมูล</span>
+                </a>
+                <a href="{{ route('settings.billing-rules.index') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.billing-rules*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="อัตราและเงื่อนไขหักเงิน">
+                    <i class="fas fa-coins {{ request()->routeIs('settings.billing-rules*') ? '' : 'text-teal-500' }}"></i>
+                    <span class="sidebar-text">กฎคิดเงิน</span>
                 </a>
                 @endif
                 @if($navUser->hasAnyWebPermission(['mobile_settings', 'maintenance', 'settings']))

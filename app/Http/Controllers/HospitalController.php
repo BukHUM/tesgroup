@@ -8,12 +8,21 @@ use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Http\Controllers\Concerns\ValidatesHospitalTypeName;
 use App\Support\AuditLogRecorder;
+use App\Support\HospitalBillingRateType;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\HospitalCoordinates;
+use App\Models\CollectionSatisfaction;
 use App\Models\Hospital;
 use App\Models\HospitalLineRecipient;
 use App\Models\HospitalType;
 use App\Models\LinePendingLink;
+use App\Models\Transaction;
+use App\Models\TransactionWorker;
+use App\Models\User;
+use App\Models\WasteType;
+use App\Services\TransactionRecurrenceSeriesService;
+use App\Services\TransactionUnifiedQueryService;
+use App\Support\TransactionRefNo;
 use App\Services\GooglePlacesSearchService;
 use App\Services\HospitalRegionAssignerService;
 use App\Services\HospitalEmailSyncService;
@@ -643,6 +652,10 @@ class HospitalController extends Controller
             'line_recipients_json' => ['nullable', 'string', 'max:32000'],
             'map_coords' => ['required', 'string', 'max:500'],
             'address' => ['nullable', 'string', 'max:500'],
+            'billing_rate_type' => ['nullable', 'string', Rule::in(array_keys(HospitalBillingRateType::options()))],
+            'billing_rate_amount' => ['nullable', 'numeric', 'min:0'],
+            'billing_monthly_cap_kg' => ['nullable', 'numeric', 'min:0'],
+            'billing_note' => ['nullable', 'string', 'max:2000'],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
         ]);
@@ -651,6 +664,7 @@ class HospitalController extends Controller
             $parentZoneId = $this->validateAndResolveParentZoneId($request);
             $collectionSchedule = $this->resolveCollectionScheduleFromRequest($request);
             $coordinates = $this->resolveCoordinatesFromRequest($request);
+            $billing = $this->resolveBillingFromRequest($request);
 
             DB::beginTransaction();
 
@@ -658,9 +672,12 @@ class HospitalController extends Controller
                 'hospital_name' => $request->hospital_name,
                 'tel' => $request->tel,
                 'hospital_code' => $request->hospital_code,
-                'payment_type1' => $request->payment_type1,
+                'payment_type1' => $billing['payment_type1'],
                 'payment_type2' => $request->payment_type2,
                 'payment_type3' => $request->payment_type3,
+                'billing_rate_amount' => $billing['billing_rate_amount'],
+                'billing_monthly_cap_kg' => $billing['billing_monthly_cap_kg'],
+                'billing_note' => $billing['billing_note'],
                 'latitude' => $coordinates['latitude'],
                 'longitude' => $coordinates['longitude'],
                 'address' => $request->filled('address') ? trim((string) $request->address) : null,
@@ -723,16 +740,165 @@ class HospitalController extends Controller
 
         $statsFilter = $collectionStats->resolveFilter($request);
         $collectionReport = $collectionStats->aggregateReport($hospital->id, $statsFilter);
-        $collectionJobs = $collectionStats->jobsForHospital($hospital->id, $statsFilter);
+        $dashboardMetrics = $collectionStats->dashboardMetrics(
+            $hospital->id,
+            $statsFilter,
+            $collectionReport['totals'],
+        );
         $linkedTanks = $collectionStats->linkedTanksSummary($hospital->id);
 
         return view('hospitals.show', compact(
             'hospital',
             'statsFilter',
             'collectionReport',
-            'collectionJobs',
+            'dashboardMetrics',
             'linkedTanks',
         ));
+    }
+
+    /**
+     * รายการเก็บขนของโรงพยาบาล — ค้นจาก รพ. แล้วเลือกแก้ไขรายการล่วงหน้าได้
+     */
+    public function collectionJobs(
+        Request $request,
+        Hospital $hospital,
+        TransactionUnifiedQueryService $unified,
+        TransactionRecurrenceSeriesService $seriesService,
+    ) {
+        $request->merge(['hospital_id' => (string) $hospital->id]);
+
+        $seriesId = $request->input('series_id');
+        $seriesMode = is_string($seriesId) && $seriesId !== '';
+        $anchor = null;
+        $seriesContext = null;
+
+        if ($seriesMode) {
+            $anchor = Transaction::query()
+                ->with('hospital:id,hospital_name')
+                ->where('recurrence_series_id', $seriesId)
+                ->where('hospital_id', $hospital->id)
+                ->orderBy('recurrence_index')
+                ->first();
+
+            if ($anchor === null) {
+                abort(404, 'ไม่พบชุดรายการล่วงหน้าของโรงพยาบาลนี้');
+            }
+
+            $anchorId = $request->integer('anchor');
+            if ($anchorId > 0) {
+                $anchorCandidate = Transaction::query()
+                    ->where('recurrence_series_id', $seriesId)
+                    ->where('hospital_id', $hospital->id)
+                    ->where('id', $anchorId)
+                    ->first();
+                if ($anchorCandidate !== null) {
+                    $anchor = $anchorCandidate;
+                }
+            }
+
+            $seriesContext = $seriesService->contextForTransaction($anchor);
+            $seriesContext['series']?->loadMissing(['hospital:id,hospital_name', 'creator:id,full_name']);
+        }
+
+        $startDate = $request->get('start_date');
+        $endDate = $request->get('end_date');
+
+        if (! $startDate) {
+            $startDate = ($seriesMode && ($seriesContext['series'] ?? null))
+                ? $seriesContext['series']->doc_date_start->format('Y-m-d')
+                : now()->subMonth()->format('Y-m-d');
+        }
+        if (! $endDate) {
+            $endDate = ($seriesMode && ($seriesContext['series'] ?? null))
+                ? $seriesContext['series']->repeat_until->format('Y-m-d')
+                : now()->addYear()->format('Y-m-d');
+        }
+
+        $query = $unified->indexTableAlias($request, $startDate, $endDate, 't')
+            ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
+            ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
+            ->where('t.hospital_id', $hospital->id)
+            ->selectRaw('t.*, h.hospital_name, f.full_name as factory_name');
+
+        if ($seriesMode) {
+            $query->where('t.recurrence_series_id', $seriesId);
+        }
+
+        $unified->applyIndexFilters($query, $request, $startDate, $endDate, 't');
+
+        if ($seriesMode) {
+            $query->orderBy('t.recurrence_index')->orderBy('t.doc_date')->orderBy('t.time_in');
+        } else {
+            $query->orderBy('t.doc_date')->orderBy('t.time_in');
+        }
+
+        $transactions = $query
+            ->paginate($seriesMode ? 500 : 20)
+            ->withQueryString();
+
+        $this->hydrateTransactionIndexRows($transactions);
+
+        $returnTo = route('hospitals.collection-jobs', array_filter(array_merge(
+            ['hospital' => $hospital->id],
+            $request->only(['start_date', 'end_date', 'status', 'search', 'page', 'series_id', 'anchor'])
+        ), static fn ($value) => $value !== null && $value !== ''));
+
+        return view('hospitals.collection-jobs', compact(
+            'hospital',
+            'transactions',
+            'startDate',
+            'endDate',
+            'request',
+            'returnTo',
+            'seriesMode',
+            'seriesId',
+            'seriesContext',
+            'anchor',
+        ));
+    }
+
+    /**
+     * @param  LengthAwarePaginator<int, object>  $transactions
+     */
+    private function hydrateTransactionIndexRows(LengthAwarePaginator $transactions): void
+    {
+        $wasteTypeIds = collect($transactions->items())->pluck('waste_type_id')->unique()->filter()->values();
+        $wasteTypesById = WasteType::whereIn('id', $wasteTypeIds)->get()->keyBy('id');
+        $liveIdSet = Transaction::whereIn('id', collect($transactions->items())->pluck('id'))->pluck('id')->flip();
+
+        $workersByTx = TransactionWorker::query()
+            ->whereIn('transaction_id', collect($transactions->items())->pluck('id'))
+            ->where('inactive', 0)
+            ->get()
+            ->groupBy('transaction_id');
+
+        $satisfactionsByTx = CollectionSatisfaction::query()
+            ->whereIn('transaction_id', collect($transactions->items())->pluck('id'))
+            ->get()
+            ->keyBy('transaction_id');
+
+        $userIds = collect($transactions->items())->pluck('driver_id')
+            ->merge($workersByTx->flatten()->pluck('user_id'))
+            ->unique()
+            ->filter();
+        $usersById = User::whereIn('id', $userIds)->get(['id', 'full_name', 'uname'])->keyBy('id');
+
+        foreach ($transactions as $row) {
+            $row->hospital = (object) ['hospital_name' => $row->hospital_name ?? null];
+            $row->factory = (object) ['full_name' => $row->factory_name ?? null];
+            $row->wasteType = $wasteTypesById[$row->waste_type_id] ?? null;
+            $row->driver = $row->driver_id ? ($usersById[$row->driver_id] ?? null) : null;
+            $row->display_ref_no = TransactionRefNo::display($row->ref_no ?? null, $row->id);
+            $txWorkers = $workersByTx->get($row->id) ?? collect();
+            $row->collection_workers = $txWorkers
+                ->where('role', TransactionWorker::ROLE_WORKER)
+                ->sortBy('seq')
+                ->map(fn (TransactionWorker $w) => $usersById[$w->user_id] ?? null)
+                ->filter()
+                ->values();
+            $row->is_archived = ! $liveIdSet->has($row->id);
+            $row->collectionSatisfaction = $satisfactionsByTx->get($row->id);
+        }
     }
 
     /**
@@ -814,6 +980,10 @@ class HospitalController extends Controller
             'line_near_distance_km' => ['nullable', 'numeric', 'min:0.5', 'max:50'],
             'map_coords' => ['required', 'string', 'max:500'],
             'address' => ['nullable', 'string', 'max:500'],
+            'billing_rate_type' => ['nullable', 'string', Rule::in(array_keys(HospitalBillingRateType::options()))],
+            'billing_rate_amount' => ['nullable', 'numeric', 'min:0'],
+            'billing_monthly_cap_kg' => ['nullable', 'numeric', 'min:0'],
+            'billing_note' => ['nullable', 'string', 'max:2000'],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
         ]);
@@ -822,6 +992,7 @@ class HospitalController extends Controller
             $parentZoneId = $this->validateAndResolveParentZoneId($request);
             $collectionSchedule = $this->resolveCollectionScheduleFromRequest($request);
             $coordinates = $this->resolveCoordinatesFromRequest($request);
+            $billing = $this->resolveBillingFromRequest($request);
 
             DB::beginTransaction();
 
@@ -829,9 +1000,12 @@ class HospitalController extends Controller
                 'hospital_name' => $request->hospital_name,
                 'tel' => $request->tel,
                 'hospital_code' => $request->hospital_code,
-                'payment_type1' => $request->payment_type1,
+                'payment_type1' => $billing['payment_type1'],
                 'payment_type2' => $request->payment_type2,
                 'payment_type3' => $request->payment_type3,
+                'billing_rate_amount' => $billing['billing_rate_amount'],
+                'billing_monthly_cap_kg' => $billing['billing_monthly_cap_kg'],
+                'billing_note' => $billing['billing_note'],
                 'latitude' => $coordinates['latitude'],
                 'longitude' => $coordinates['longitude'],
                 'address' => $request->filled('address') ? trim((string) $request->address) : null,
@@ -1593,6 +1767,43 @@ class HospitalController extends Controller
         return [
             'collection_schedule' => $schedule,
             'collection_schedule_note' => $note !== '' ? $note : null,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     payment_type1: string|null,
+     *     billing_rate_amount: float|null,
+     *     billing_monthly_cap_kg: float|null,
+     *     billing_note: string|null
+     * }
+     */
+    private function resolveBillingFromRequest(Request $request): array
+    {
+        $rateKey = $request->filled('billing_rate_type')
+            ? (string) $request->input('billing_rate_type')
+            : null;
+
+        $paymentType1 = HospitalBillingRateType::legacyLabelFromKey($rateKey);
+
+        $amount = $request->filled('billing_rate_amount')
+            ? (float) $request->input('billing_rate_amount')
+            : null;
+
+        $monthlyCap = null;
+        if ($rateKey === HospitalBillingRateType::PER_KG && $request->filled('billing_monthly_cap_kg')) {
+            $monthlyCap = (float) $request->input('billing_monthly_cap_kg');
+        }
+
+        $note = $request->filled('billing_note')
+            ? trim((string) $request->input('billing_note'))
+            : null;
+
+        return [
+            'payment_type1' => $paymentType1,
+            'billing_rate_amount' => $amount,
+            'billing_monthly_cap_kg' => $monthlyCap,
+            'billing_note' => $note !== '' ? $note : null,
         ];
     }
 }

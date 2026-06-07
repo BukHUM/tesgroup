@@ -121,6 +121,45 @@
     </label>
 </div>
 
+@php
+    $dashboardOptions = $dashboardOptions ?? [];
+    $selectedDashboardIds = old('dashboard_ids', $selectedDashboardIds ?? []);
+    $defaultDashboardId = (int) old('dashboard_default_id', $defaultDashboardId ?? 0);
+@endphp
+<div class="mt-8 border-t border-gray-200 pt-6">
+    <h3 class="text-lg font-semibold text-gray-900 mb-3">แดชบอร์ด</h3>
+    <p class="text-sm text-gray-600 mb-4">เลือกชุดแดชบอร์ดที่บทบาทนี้เข้าถึงได้ และกำหนดชุดหลักเมื่อเปิดเมนูแดชบอร์ด</p>
+    @if($dashboardOptions === [])
+        <p class="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">รัน <code class="bg-amber-100 px-1 rounded">php artisan db:seed --class=DashboardSeeder</code> เพื่อสร้างชุดแดชบอร์ด</p>
+    @else
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            @foreach($dashboardOptions as $dash)
+                @php $checked = in_array($dash->id, $selectedDashboardIds, true); @endphp
+                <label class="flex items-start gap-3 rounded-lg border border-gray-200 p-3 hover:bg-gray-50 cursor-pointer">
+                    <input type="checkbox" name="dashboard_ids[]" value="{{ $dash->id }}" class="mt-1 rounded border-gray-300 text-primary-600 dashboard-id-checkbox" @checked($checked)>
+                    <span>
+                        <span class="text-sm font-medium text-gray-900">{{ $dash->name }}</span>
+                        @if($dash->description)
+                            <span class="block text-xs text-gray-500 mt-0.5">{{ $dash->description }}</span>
+                        @endif
+                        <span class="block text-xs text-gray-400 font-mono mt-1">{{ $dash->code }}</span>
+                    </span>
+                </label>
+            @endforeach
+        </div>
+        <div class="max-w-md">
+            <label class="block text-sm font-medium text-gray-700 mb-1">แดชบอร์ดหลัก (default)</label>
+            <select name="dashboard_default_id" id="dashboard-default-select" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                @foreach($dashboardOptions as $dash)
+                    <option value="{{ $dash->id }}" @selected($defaultDashboardId === (int) $dash->id)>{{ $dash->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        @error('dashboard_ids')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+        @error('dashboard_default_id')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+    @endif
+</div>
+
 <div class="mt-8 border-t border-gray-200 pt-6">
     <h3 class="text-lg font-semibold text-gray-900 mb-3">สิทธิ์เมนูเว็บ</h3>
     <p class="text-sm text-gray-600 mb-6">เลือกโมดูลที่บทบาทนี้ใช้งานได้ (ผู้ใช้ที่มีหลายบทบาทจะได้สิทธิ์รวมแบบ OR) — จัดกลุ่มตามเมนู sidebar</p>

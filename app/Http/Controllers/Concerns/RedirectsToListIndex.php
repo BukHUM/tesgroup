@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Concerns;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Route;
 
@@ -162,13 +163,21 @@ trait RedirectsToListIndex
         string $fallbackUrl,
         string $message,
         string $flashKey = 'success'
-    ): RedirectResponse {
+    ): RedirectResponse|Response {
         $returnTo = $request->input('return_to');
-        if (is_string($returnTo) && $returnTo !== '' && $this->isSafeModuleReturnUrl($returnTo, $moduleRouteNames)) {
-            return redirect()->to($this->relativeApplicationUrl($returnTo))->with($flashKey, $message);
+        $targetUrl = (is_string($returnTo) && $returnTo !== '' && $this->isSafeModuleReturnUrl($returnTo, $moduleRouteNames))
+            ? $this->relativeApplicationUrl($returnTo)
+            : $this->relativeApplicationUrl($fallbackUrl);
+
+        if ($request->boolean('embed')) {
+            return response()->view('partials.embed-form-saved', [
+                'redirectUrl' => $targetUrl,
+                'message' => $message,
+                'flashKey' => $flashKey,
+            ]);
         }
 
-        return redirect()->to($this->relativeApplicationUrl($fallbackUrl))->with($flashKey, $message);
+        return redirect()->to($targetUrl)->with($flashKey, $message);
     }
 
     /**

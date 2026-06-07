@@ -47,6 +47,14 @@ return [
             'options_view' => 'assign-hospital-regions',
             'cli_hint' => 'php scripts/assign-hospital-regions.php',
         ],
+        'sync-hospital-legacy-routes' => [
+            'group' => 'maintenance',
+            'title' => 'ผูกสายงานจาก zone_id เดิม (TES)',
+            'description' => 'แมป zone_id ใน tb_hospital (เช่น 02, 13.1, คลินิก) ไปยังสายงานในระบบปัจจุบัน — รัน Dry run ก่อนบันทึก',
+            'command' => 'hospitals:sync-legacy-routes',
+            'danger_level' => 'medium',
+            'cli_hint' => 'php artisan hospitals:sync-legacy-routes --execute',
+        ],
         'assign-factory-regions' => [
             'group' => 'maintenance',
             'title' => 'ระบุภูมิภาคโรงกำจัดมูลฝอยอัตโนมัติ',

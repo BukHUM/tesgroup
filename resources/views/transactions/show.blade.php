@@ -29,8 +29,29 @@
                 </div>
             </x-transaction-show-section>
 
+            @php
+                $routeZone = $transaction->routeParentZone;
+                $transactionRegionLabel = $routeZone?->routeRegionLabel();
+                if (! $transactionRegionLabel || $transactionRegionLabel === '—') {
+                    $hospitalRoute = $transaction->hospital?->parentZone;
+                    if ($hospitalRoute?->isRoute()) {
+                        $transactionRegionLabel = $hospitalRoute->routeRegionLabel();
+                    }
+                }
+                $transactionRouteLabel = $routeZone?->routeHospitalDisplayLabel();
+                if (! $transactionRouteLabel || $transactionRouteLabel === '—') {
+                    $hospitalRoute = $transaction->hospital?->parentZone;
+                    if ($hospitalRoute?->isRoute()) {
+                        $transactionRouteLabel = $hospitalRoute->routeHospitalDisplayLabel();
+                    }
+                }
+            @endphp
+
             <x-transaction-show-section title="ข้อมูลสถานที่และเวลา" icon="fa-map-marker-alt" tone="emerald">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <x-transaction-show-field label="ภูมิภาค" icon="fa-globe-asia">
+                        <p class="font-medium">{{ $transactionRegionLabel && $transactionRegionLabel !== '—' ? $transactionRegionLabel : 'ไม่ระบุ' }}</p>
+                    </x-transaction-show-field>
                     <x-transaction-show-field label="โรงพยาบาล" icon="fa-hospital">
                         <p class="font-medium">{{ $transaction->hospital->hospital_name ?? 'ไม่ระบุ' }}</p>
                     </x-transaction-show-field>
@@ -94,6 +115,11 @@
             </x-transaction-show-section>
 
             <x-transaction-show-section title="ข้อมูลบุคลากร" icon="fa-users" tone="violet">
+                <div class="mb-6">
+                    <x-transaction-show-field label="สายงาน" icon="fa-route">
+                        <p class="font-medium">{{ $transactionRouteLabel && $transactionRouteLabel !== '—' ? $transactionRouteLabel : 'ไม่ระบุ' }}</p>
+                    </x-transaction-show-field>
+                </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <p class="flex items-center gap-1.5 text-sm font-medium text-violet-700 mb-3">

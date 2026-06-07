@@ -19,7 +19,7 @@
                 แก้ไขเฉพาะรายการแล้ว
             </span>
         @endif
-        <a href="{{ route('transactions.recurrence-series', $seriesId) }}"
+        <a href="{{ route('hospitals.collection-jobs', ['hospital' => $transaction->hospital_id, 'series_id' => $seriesId, 'anchor' => $transaction->id]) }}"
            class="text-xs font-medium text-primary-600 hover:underline">
             จัดการชุดทั้งหมด
         </a>
@@ -109,7 +109,7 @@
     @if($siblings->count() > $previewLimit)
         <p class="mt-2 text-xs text-gray-500">
             แสดง {{ $previewLimit }} จาก {{ $siblings->count() }} รายการ —
-            <a href="{{ route('transactions.recurrence-series', $seriesId) }}" class="text-primary-600 hover:underline">ดูทั้งหมด</a>
+            <a href="{{ route('hospitals.collection-jobs', ['hospital' => $transaction->hospital_id, 'series_id' => $seriesId, 'anchor' => $transaction->id]) }}" class="text-primary-600 hover:underline">ดูทั้งหมด</a>
         </p>
     @endif
 
@@ -118,6 +118,7 @@
             <form method="POST" action="{{ route('transactions.recurrence-series.extend', $seriesId) }}" class="mt-4"
                   onsubmit="return confirm('ขยายชุดล่วงหน้าโดยสร้างรายการเพิ่มตามความถี่เดิม?')">
                 @csrf
+                <input type="hidden" name="return_to" value="{{ route('hospitals.collection-jobs', ['hospital' => $transaction->hospital_id, 'series_id' => $seriesId, 'anchor' => $transaction->id]) }}">
                 <button type="submit"
                         class="inline-flex items-center rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-medium text-violet-900 hover:bg-violet-100">
                     <i class="fas fa-plus-circle mr-2"></i>ขยายชุดล่วงหน้า

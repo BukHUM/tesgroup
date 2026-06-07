@@ -2,51 +2,102 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Transaction;
+use App\Models\Dashboard;
 use App\Models\User;
+use App\Services\Dashboard\DashboardAccessResolver;
+use App\Services\Dashboard\DashboardExecutiveService;
+use App\Services\Dashboard\DashboardOperationsService;
+use App\Services\Dashboard\DashboardStatsService;
 use App\Support\OnlineUserStats;
 use App\Support\PortalOnlineStats;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    /**
-     * Display the dashboard.
-     */
-    public function index()
+    public function __construct(
+        private readonly DashboardAccessResolver $access,
+        private readonly DashboardStatsService $stats,
+        private readonly DashboardOperationsService $operations,
+        private readonly DashboardExecutiveService $executive,
+    ) {}
+
+    public function index(Request $request): View|RedirectResponse
     {
-        // Cache dashboard data to reduce repeated heavy aggregates.
-        // Keyed by date because many widgets are "today/week/month" based.
-        $cacheKey = 'dashboard_stats_'.now()->format('Y-m-d');
-        $stats = cache()->remember($cacheKey, 300, fn () => $this->calculateDashboardStats());
+        /** @var User $user */
+        $user = $request->user();
+        $allowed = $this->access->allowedFor($user);
+        $active = $this->access->resolveActive($user, $request);
 
-        $live_stats = self::mergeLiveUserSnapshots();
+        if (! $active) {
+            abort(403, 'บัญชีนี้ยังไม่ได้รับมอบแดชบอร์ด — ติดต่อผู้ดูแลระบบ');
+        }
 
-        // Get recent activities (cache for 2 minutes)
-        $recent_activities = cache()->remember('dashboard_activities', 120, fn () => $this->getRecentActivities());
+        $period = $this->normalizePeriod($request->query('period', 'today'));
+        $liveStats = self::mergeLiveUserSnapshots();
+        $stats = $this->loadStats($active, $user, $period);
+        $recentActivities = cache()->remember('dashboard_activities_'.$active->code, 120, fn () => $this->getRecentActivities());
+        $alerts = cache()->remember('dashboard_alerts_'.$active->code, 60, fn () => $this->getAlerts());
 
-        // Get alerts (cache for 1 minute)
-        $alerts = cache()->remember('dashboard_alerts', 60, fn () => $this->getAlerts());
+        $viewData = [
+            'dashboard' => $active,
+            'allowed_dashboards' => $allowed,
+            'can_switch' => $allowed->count() > 1 || $user->isAdmin(),
+            'period' => $period,
+            'stats' => $stats,
+            'live_stats' => $liveStats,
+            'recent_activities' => $recentActivities,
+            'alerts' => $alerts,
+        ];
 
-        return view('dashboard.index', compact('stats', 'recent_activities', 'alerts', 'live_stats'));
+        if ($active->code === Dashboard::CODE_OPERATIONS) {
+            $previewAll = $user->isAdmin();
+            $viewData['operations'] = $this->operations->build($user, $previewAll);
+        }
+
+        if ($active->code === Dashboard::CODE_EXECUTIVE) {
+            $viewData['executive'] = $this->executive->build($period);
+        }
+
+        if ($active->code === Dashboard::CODE_ADMIN) {
+            $viewData['admin_routes'] = $this->operations->build($user, true)['routes'];
+        }
+
+        return view('dashboard.index', $viewData);
     }
 
-    /**
-     * ข้อมูลผู้ใช้ออนไลน์สำหรับรีเฟรชบนแดชบอร์ด (polling)
-     */
+    public function setView(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'dashboard' => ['required', 'string', 'max:50'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+        $code = (string) $request->input('dashboard');
+
+        if (! $this->access->canAccess($user, $code)) {
+            abort(403);
+        }
+
+        $this->access->persistPreview($user, $code);
+
+        return redirect()->route('dashboard', array_filter([
+            'period' => $request->input('period'),
+        ]));
+    }
+
     public function onlineUsers(): JsonResponse
     {
         return response()->json(self::mergeLiveUserSnapshots());
     }
 
-    /**
-     * รายละเอียดผู้ใช้ออนไลน์ (เซสชันเว็บ / โทเคนมือถือ)
-     */
-    public function onlineUsersDetail(Request $request)
+    public function onlineUsersDetail(Request $request): View
     {
         $detail = OnlineUserStats::detail();
         $portalDetail = PortalOnlineStats::detail();
@@ -71,154 +122,61 @@ class DashboardController extends Controller
     /**
      * @return array<string, mixed>
      */
+    private function loadStats(Dashboard $dashboard, User $user, string $period): array
+    {
+        $routeIds = null;
+        if ($dashboard->code === Dashboard::CODE_OPERATIONS && ! $user->isAdmin()) {
+            $ids = $user->workRouteIds();
+            $routeIds = $ids !== [] ? $ids : null;
+        }
+
+        $cacheKey = 'dashboard_stats_'.$dashboard->code.'_'.$period.'_'.now()->format('Y-m-d').'_'.md5(json_encode($routeIds));
+        $all = cache()->remember($cacheKey, 300, fn () => $this->stats->allPeriods($routeIds));
+
+        return array_merge($all, $this->stats->forPeriod($period, $routeIds));
+    }
+
+    private function normalizePeriod(string $period): string
+    {
+        return in_array($period, ['today', 'week', 'month', 'year', 'all'], true) ? $period : 'today';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private static function mergeLiveUserSnapshots(): array
     {
-        $staff = OnlineUserStats::snapshot();
-        $portal = PortalOnlineStats::snapshot();
-
-        return array_merge($staff, $portal);
+        return array_merge(OnlineUserStats::snapshot(), PortalOnlineStats::snapshot());
     }
 
     /**
-     * Calculate dashboard statistics efficiently
+     * @return list<array<string, string>>
      */
-    private function calculateDashboardStats()
-    {
-        $today = now()->format('Y-m-d');
-        $yesterday = now()->subDay()->format('Y-m-d');
-        $weekStart = now()->startOfWeek()->format('Y-m-d');
-        $monthStart = now()->startOfMonth()->format('Y-m-d');
-        $yearStart = now()->startOfYear()->format('Y-m-d');
-
-        // Use single query with conditional aggregation for better performance
-        $todayStats = DB::table('tb_transaction')
-            ->selectRaw('
-                SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_today,
-                SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed,
-                SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress
-            ')
-            ->where('doc_date', $today)
-            ->where('inactive', 0)
-            ->first();
-
-        $weekStats = DB::table('tb_transaction')
-            ->selectRaw('
-                SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed_week,
-                SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_week,
-                SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_week,
-                SUM(CASE WHEN doc_date < ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_week
-            ', [$weekStart])
-            ->where('doc_date', '>=', $weekStart)
-            ->where('doc_date', '<=', $today)
-            ->where('inactive', 0)
-            ->first();
-
-        $monthStats = DB::table('tb_transaction')
-            ->selectRaw('
-                SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed_month,
-                SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_month,
-                SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_month,
-                SUM(CASE WHEN doc_date < ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_month
-            ', [$monthStart])
-            ->where('doc_date', '>=', $monthStart)
-            ->where('doc_date', '<=', $today)
-            ->where('inactive', 0)
-            ->first();
-
-        $yearStats = DB::table('tb_transaction')
-            ->selectRaw('
-                SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed_year,
-                SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_year,
-                SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_year,
-                SUM(CASE WHEN doc_date < ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_year
-            ', [$yearStart])
-            ->where('doc_date', '>=', $yearStart)
-            ->where('doc_date', '<=', $today)
-            ->where('inactive', 0)
-            ->first();
-
-        $txAll = TransactionTables::allTransactions();
-        $allStats = DB::table($txAll)
-            ->selectRaw('
-                SUM(CASE WHEN time_out IS NOT NULL THEN 1 ELSE 0 END) as completed_all,
-                SUM(CASE WHEN checked_in_at IS NOT NULL AND time_out IS NULL THEN 1 ELSE 0 END) as in_progress_all,
-                SUM(CASE WHEN checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_all,
-                SUM(CASE WHEN doc_date < ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_all
-            ', [$today])
-            ->where('inactive', 0)
-            ->first();
-
-        // Combine all stats
-        $stats = [
-            // Today's stats
-            'pending_today' => $todayStats->pending_today ?? 0,
-            'completed' => $todayStats->completed ?? 0,
-            'in_progress' => $todayStats->in_progress ?? 0,
-            'overdue' => 0, // วันนี้ไม่มีคงค้าง
-
-            // Week's stats
-            'completed_week' => $weekStats->completed_week ?? 0,
-            'in_progress_week' => $weekStats->in_progress_week ?? 0,
-            'pending_week' => $weekStats->pending_week ?? 0,
-            'overdue_week' => $weekStats->overdue_week ?? 0,
-
-            // Month's stats
-            'completed_month' => $monthStats->completed_month ?? 0,
-            'in_progress_month' => $monthStats->in_progress_month ?? 0,
-            'pending_month' => $monthStats->pending_month ?? 0,
-            'overdue_month' => $monthStats->overdue_month ?? 0,
-
-            // Year's stats
-            'completed_year' => $yearStats->completed_year ?? 0,
-            'in_progress_year' => $yearStats->in_progress_year ?? 0,
-            'pending_year' => $yearStats->pending_year ?? 0,
-            'overdue_year' => $yearStats->overdue_year ?? 0,
-
-            // All time stats
-            'completed_all' => $allStats->completed_all ?? 0,
-            'in_progress_all' => $allStats->in_progress_all ?? 0,
-            'pending_all' => $allStats->pending_all ?? 0,
-            'overdue_all' => $allStats->overdue_all ?? 0,
-        ];
-
-        // Calculate completion rate for today
-        $totalToday = $stats['pending_today'] + $stats['completed'] + $stats['in_progress'];
-        $stats['completion_rate'] = $totalToday > 0 ? round(($stats['completed'] / $totalToday) * 100) : 0;
-
-        return $stats;
-    }
-
-    /**
-     * Get recent activities
-     */
-    private function getRecentActivities()
+    private function getRecentActivities(): array
     {
         $activities = [];
-
-        // Get recent activities with optimized query
-        $recentTransactions = DB::table('tb_transaction as t')
+        $recentTransactions = DB::table(TransactionTables::allTransactions().' as t')
             ->select([
-                't.id', 't.qty', 't.doc_date', 't.time_in', 't.time_out', 't.updated_at',
-                'h.hospital_name', 'f.full_name as factory_name', 'w.waste_name',
+                't.id', 't.qty', 't.doc_date', 't.completed_at', 't.checked_in_at',
+                't.hospital_checked_out_at', 't.departure_started_at', 't.updated_at',
+                'h.hospital_name', 'w.waste_name',
             ])
             ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
-            ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
             ->leftJoin('tb_waste_type as w', 't.waste_type_id', '=', 'w.id')
             ->where('t.inactive', 0)
             ->where('t.updated_at', '>=', now()->subDays(7))
-            ->orderBy('t.updated_at', 'desc')
+            ->orderByDesc('t.updated_at')
             ->limit(10)
             ->get();
 
         foreach ($recentTransactions as $transaction) {
             $status = $this->getTransactionStatus($transaction);
-
             $activities[] = [
                 'description' => $status['description'],
                 'details' => "น้ำหนัก: {$transaction->qty} กก. • ".
-                           ($status['type'] === 'completed' ?
-                            Carbon::parse($transaction->updated_at)->diffForHumans() :
-                            $transaction->doc_date),
+                    ($status['type'] === 'completed'
+                        ? Carbon::parse($transaction->updated_at)->diffForHumans()
+                        : $transaction->doc_date),
                 'icon' => $status['icon'],
                 'color' => $status['color'],
             ];
@@ -228,89 +186,93 @@ class DashboardController extends Controller
     }
 
     /**
-     * Get transaction status and description
+     * @return array{type: string, description: string, icon: string, color: string}
      */
-    private function getTransactionStatus($transaction)
+    private function getTransactionStatus(object $transaction): array
     {
-        if ($transaction->time_out) {
+        if ($transaction->completed_at) {
             return [
                 'type' => 'completed',
-                'description' => "ขนส่ง{$transaction->waste_name}จาก {$transaction->hospital_name} สำเร็จ",
+                'description' => "ขนส่ง{$transaction->waste_name}จาก {$transaction->hospital_name} เสร็จสิ้น (ศูนย์กำจัด)",
                 'icon' => 'check-circle',
                 'color' => 'green',
             ];
-        } elseif (! empty($transaction->checked_in_at)) {
+        }
+        if ($transaction->hospital_checked_out_at) {
+            return [
+                'type' => 'en_route_factory',
+                'description' => "กำลังส่ง{$transaction->waste_name}จาก {$transaction->hospital_name} ไปศูนย์กำจัด",
+                'icon' => 'truck',
+                'color' => 'orange',
+            ];
+        }
+        if ($transaction->checked_in_at || $transaction->departure_started_at) {
             return [
                 'type' => 'in_progress',
-                'description' => "กำลังขนส่ง{$transaction->waste_name}จาก {$transaction->hospital_name}",
+                'description' => "กำลังดำเนินการ{$transaction->waste_name}ที่ {$transaction->hospital_name}",
                 'icon' => 'truck',
                 'color' => 'blue',
             ];
-        } elseif ($transaction->doc_date < now()->format('Y-m-d')) {
+        }
+        if ($transaction->doc_date < now()->format('Y-m-d')) {
             return [
                 'type' => 'overdue',
-                'description' => "แจ้งเตือน: {$transaction->waste_name}จาก {$transaction->hospital_name} รอการขนส่ง",
+                'description' => "คงค้าง: {$transaction->waste_name}จาก {$transaction->hospital_name}",
                 'icon' => 'exclamation-triangle',
                 'color' => 'yellow',
             ];
-        } else {
-            return [
-                'type' => 'pending',
-                'description' => "รอการขนส่ง{$transaction->waste_name}จาก {$transaction->hospital_name}",
-                'icon' => 'clock',
-                'color' => 'gray',
-            ];
         }
+
+        return [
+            'type' => 'pending',
+            'description' => "รอดำเนินการ{$transaction->waste_name}จาก {$transaction->hospital_name}",
+            'icon' => 'clock',
+            'color' => 'gray',
+        ];
     }
 
     /**
-     * Get system alerts
+     * @return list<string>
      */
-    private function getAlerts()
+    private function getAlerts(): array
     {
         $alerts = [];
         $today = now()->format('Y-m-d');
+        $table = TransactionTables::allTransactions();
 
-        // Use single query for all alert checks
-        $alertStats = DB::table('tb_transaction')
-            ->selectRaw('
-                SUM(CASE WHEN doc_date < ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as overdue_count,
-                SUM(CASE WHEN doc_date = ? AND checked_in_at IS NULL AND time_out IS NULL THEN 1 ELSE 0 END) as pending_count,
+        $alertStats = DB::table($table)
+            ->selectRaw("
+                SUM(CASE WHEN doc_date < ? AND completed_at IS NULL THEN 1 ELSE 0 END) as overdue_count,
+                SUM(CASE WHEN doc_date = ? AND completed_at IS NULL AND hospital_checked_out_at IS NULL
+                    AND departure_started_at IS NULL AND checked_in_at IS NULL THEN 1 ELSE 0 END) as pending_count,
                 SUM(CASE WHEN doc_date = ? THEN 1 ELSE 0 END) as today_total,
-                SUM(CASE WHEN doc_date = ? AND time_out IS NOT NULL THEN 1 ELSE 0 END) as today_completed
-            ', [$today, $today, $today, $today])
+                SUM(CASE WHEN doc_date = ? AND completed_at IS NOT NULL THEN 1 ELSE 0 END) as today_completed
+            ", [$today, $today, $today, $today])
             ->where('inactive', 0)
             ->first();
 
-        // Check for overdue transactions
-        if ($alertStats->overdue_count > 0) {
-            $alerts[] = "มีรายการขนส่งที่เกินกำหนด {$alertStats->overdue_count} รายการ ต้องเร่งดำเนินการ";
+        if (($alertStats->overdue_count ?? 0) > 0) {
+            $alerts[] = "มีรายการขนส่งคงค้าง {$alertStats->overdue_count} รายการ ต้องเร่งดำเนินการ";
         }
-
-        // Check for high pending count
-        if ($alertStats->pending_count > 20) {
-            $alerts[] = "มีรายการขนส่งที่รอการดำเนินการจำนวนมาก ({$alertStats->pending_count} รายการ)";
+        if (($alertStats->pending_count ?? 0) > 20) {
+            $alerts[] = "มีรายการรอดำเนินการวันนี้จำนวนมาก ({$alertStats->pending_count} รายการ)";
         }
-
-        // Check for low completion rate
-        if ($alertStats->today_total > 0) {
+        if (($alertStats->today_total ?? 0) > 0) {
             $completionRate = ($alertStats->today_completed / $alertStats->today_total) * 100;
             if ($completionRate < 50) {
-                $alerts[] = 'อัตราการเสร็จสิ้นวันนี้ต่ำ ('.round($completionRate).'%) ต้องเพิ่มประสิทธิภาพ';
+                $alerts[] = 'อัตราเสร็จสิ้นวันนี้ต่ำ ('.round($completionRate).'%)';
             }
         }
 
         return $alerts;
     }
 
-    /**
-     * Clear dashboard cache
-     */
-    public function clearCache()
+    public function clearCache(): JsonResponse
     {
-        cache()->forget('dashboard_stats_'.now()->format('Y-m-d'));
-        cache()->forget('dashboard_activities');
-        cache()->forget('dashboard_alerts');
+        $prefixes = ['dashboard_stats_', 'dashboard_activities_', 'dashboard_alerts_'];
+        foreach ($prefixes as $prefix) {
+            cache()->forget($prefix.now()->format('Y-m-d'));
+        }
 
         return response()->json(['success' => true, 'message' => 'Dashboard cache cleared successfully']);
     }

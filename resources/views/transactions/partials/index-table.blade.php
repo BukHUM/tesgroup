@@ -1,0 +1,179 @@
+@php
+    $hideHospitalColumn = $hideHospitalColumn ?? false;
+    $useFormModal = $useFormModal ?? false;
+    $highlightTransactionId = $highlightTransactionId ?? null;
+@endphp
+<div class="overflow-x-auto">
+    <table class="w-full">
+        <thead class="bg-gray-50">
+            <tr>
+                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">รหัสรายการ</th>
+                @unless($hideHospitalColumn)
+                    <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">โรงพยาบาล</th>
+                @endunless
+                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">เจ้าหน้าที่เก็บขน</th>
+                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">วันที่</th>
+                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">สถานะ</th>
+                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">ประเมิน</th>
+                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">การดำเนินการ</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-200 bg-white">
+            @forelse($transactions ?? [] as $transaction)
+                <x-list-row :href="route('transactions.show', $transaction->id)"
+                            @class([
+                                'transaction-row',
+                                'bg-violet-50/50' => $highlightTransactionId && (int) $highlightTransactionId === (int) $transaction->id,
+                            ])>
+                    <td class="whitespace-nowrap px-6 py-4">
+                        <div class="text-sm font-medium text-gray-900">{{ $transaction->display_ref_no }}</div>
+                        <div class="text-sm text-gray-500">ID: {{ $transaction->id }}
+                            @if(!empty($transaction->is_archived))
+                                <span class="ml-1 text-xs text-slate-500">(Archive)</span>
+                            @endif
+                        </div>
+                    </td>
+                    @unless($hideHospitalColumn)
+                        <td class="whitespace-nowrap px-6 py-4">
+                            <div class="text-sm text-gray-900">{{ $transaction->hospital->hospital_name ?? 'ไม่ระบุโรงพยาบาล' }}</div>
+                            <div class="text-sm text-gray-500">{{ $transaction->factory->full_name ?? 'ไม่ระบุโรงงาน' }}</div>
+                        </td>
+                    @endunless
+                    <td class="px-6 py-4">
+                        @php
+                            $driverName = $transaction->driver
+                                ? ($transaction->driver->full_name ?: $transaction->driver->uname)
+                                : null;
+                            $workerNames = ($transaction->collection_workers ?? collect())
+                                ->map(fn ($w) => $w->full_name ?: $w->uname)
+                                ->filter()
+                                ->values();
+                        @endphp
+                        <div class="text-sm text-gray-900">
+                            <span class="text-gray-500">ขับรถ:</span>
+                            {{ $driverName ?? 'ไม่ระบุ' }}
+                        </div>
+                        <div class="text-sm text-gray-500">
+                            <span class="text-gray-400">เก็บขน:</span>
+                            @if($workerNames->isNotEmpty())
+                                {{ $workerNames->join(', ') }}
+                            @else
+                                <span class="text-gray-400">ไม่ระบุ</span>
+                            @endif
+                        </div>
+                    </td>
+                    <td class="whitespace-nowrap px-6 py-4">
+                        <div class="text-sm text-gray-900">{{ \Carbon\Carbon::parse($transaction->doc_date)->format('d/m/Y') }}</div>
+                        <div class="text-sm text-gray-500">
+                            @if($transaction->time_in)
+                                เข้า: {{ $transaction->time_in }}
+                            @endif
+                            @if($transaction->time_out)
+                                ออก: {{ $transaction->time_out }}
+                            @endif
+                        </div>
+                    </td>
+                    <td class="whitespace-nowrap px-6 py-4">
+                        @php
+                            $listStatus = \App\Support\TransactionListStatus::resolve($transaction);
+                            $seriesNote = \App\Support\TransactionListStatus::seriesBadge(
+                                $transaction->recurrence_series_id ?? null,
+                                (int) ($transaction->recurrence_index ?? 0)
+                            );
+                        @endphp
+                        <span class="{{ $listStatus['badge_class'] }}">{{ $listStatus['label'] }}</span>
+                        @if($seriesNote)
+                            <div class="mt-1 text-xs text-violet-700" title="ชุดรายการล่วงหน้า">
+                                <i class="fas fa-layer-group mr-0.5"></i>{{ $seriesNote }}
+                            </div>
+                        @endif
+                    </td>
+                    <td class="whitespace-nowrap px-6 py-4">
+                        @php
+                            $surveyStatus = \App\Support\TransactionSurveyStatus::resolve(
+                                $transaction,
+                                $transaction->collectionSatisfaction ?? null
+                            );
+                        @endphp
+                        <span class="{{ $surveyStatus['badge_class'] }}" title="ความพึงพอใจจากลูกค้า">
+                            {{ $surveyStatus['label'] }}
+                        </span>
+                    </td>
+                    <td class="whitespace-nowrap px-6 py-4 text-sm font-medium">
+                        <div class="tes-list-row-actions flex flex-wrap items-center gap-x-2 gap-y-1">
+                            @php
+                                $canEditRow = \App\Support\TransactionEditEligibility::canEdit($transaction, false);
+                                $canDeleteRow = \App\Support\TransactionEditEligibility::canDelete($transaction, false);
+                            @endphp
+                            <a href="{{ route('transactions.show', $transaction->id) }}" class="text-primary-600 hover:text-primary-900">ดู</a>
+                            @if(empty($transaction->is_archived))
+                                @if($canEditRow)
+                                    @if($useFormModal)
+                                        <button type="button"
+                                                data-open-collection-job-form
+                                                data-title="แก้ไขรายการเก็บขน"
+                                                data-url="{{ route('transactions.edit', array_merge(['transaction' => $transaction->id, 'embed' => 1], isset($returnTo) ? ['return_to' => $returnTo] : [])) }}"
+                                                class="text-success-600 hover:text-success-900">แก้ไข</button>
+                                    @else
+                                        <a href="{{ route('transactions.edit', array_merge(['transaction' => $transaction->id], isset($returnTo) ? ['return_to' => $returnTo] : [])) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
+                                    @endif
+                                @endif
+                                @if(\App\Support\TransactionListStatus::canCheckOutHospital($transaction))
+                                    <form method="POST" action="{{ route('transactions.hospital-check-out', ['transaction' => $transaction->id], false) }}" class="inline"
+                                          onsubmit="return confirm('เช็คเอาท์จากโรงพยาบาล?')">
+                                        @csrf
+                                        @if(isset($returnTo))
+                                            <input type="hidden" name="return_to" value="{{ $returnTo }}">
+                                        @else
+                                            @include('partials.form-return-to')
+                                        @endif
+                                        <button type="submit" class="font-medium text-amber-700 hover:text-amber-900">เช็คเอาท์ รพ.</button>
+                                    </form>
+                                @endif
+                                @if(\App\Support\TransactionListStatus::canFinishAtFactory($transaction))
+                                    <form method="POST" action="{{ route('transactions.factory-complete', ['transaction' => $transaction->id], false) }}" class="inline"
+                                          onsubmit="return confirm('รับมอบที่ศูนย์กำจัด?')">
+                                        @csrf
+                                        @if(isset($returnTo))
+                                            <input type="hidden" name="return_to" value="{{ $returnTo }}">
+                                        @else
+                                            @include('partials.form-return-to')
+                                        @endif
+                                        <button type="submit" class="text-green-700 hover:text-green-900 font-medium">รับที่ศูนย์</button>
+                                    </form>
+                                @endif
+                                @if($canDeleteRow)
+                                    <button type="button"
+                                            onclick="deleteTransaction({{ $transaction->id }}, {{ ! empty($transaction->recurrence_series_id) ? 'true' : 'false' }})"
+                                            class="text-error-600 hover:text-error-900">ลบ</button>
+                                @endif
+                            @else
+                                <span class="text-xs text-gray-400">Archive</span>
+                            @endif
+                        </div>
+                    </td>
+                </x-list-row>
+            @empty
+                <tr>
+                    <td colspan="{{ $hideHospitalColumn ? 6 : 7 }}" class="px-6 py-4 text-center text-gray-500">
+                        {{ $emptyMessage ?? 'ไม่มีข้อมูลรายการขนส่ง' }}
+                    </td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
+</div>
+
+@if(($transactions ?? null) && $transactions->hasPages())
+    <div class="border-t border-gray-200 px-6 py-4">
+        <div class="flex items-center justify-between">
+            <div class="text-sm text-gray-700">
+                แสดง <span class="font-medium">{{ $transactions->firstItem() }}</span> ถึง <span class="font-medium">{{ $transactions->lastItem() }}</span>
+                จากทั้งหมด <span class="font-medium">{{ $transactions->total() }}</span> รายการ
+            </div>
+            <div class="flex items-center space-x-2">
+                {{ $transactions->appends(request()->query())->links() }}
+            </div>
+        </div>
+    </div>
+@endif

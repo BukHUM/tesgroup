@@ -146,7 +146,7 @@ class TransactionController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(Request $request)
     {
         $form = $this->transactionsFormLookups();
 
@@ -158,7 +158,27 @@ class TransactionController extends Controller
 
         $cars = $this->carsForTransactionForm();
 
-        return view('transactions.create', array_merge($form, compact('factories', 'wasteTypes', 'users', 'cars')));
+        $prefillHospitalId = null;
+        $formRouteId = null;
+        if ($request->filled('hospital_id')) {
+            $hospital = Hospital::with('parentZone')->find($request->input('hospital_id'));
+            if ($hospital) {
+                $prefillHospitalId = $hospital->id;
+                $parentZone = $hospital->parentZone;
+                if ($parentZone && $parentZone->parent_id !== null) {
+                    $formRouteId = $parentZone->id;
+                }
+            }
+        }
+
+        return view('transactions.create', array_merge($form, compact(
+            'factories',
+            'wasteTypes',
+            'users',
+            'cars',
+            'prefillHospitalId',
+            'formRouteId',
+        )));
     }
 
     /**
@@ -372,10 +392,30 @@ class TransactionController extends Controller
 
         return $this->redirectAfterFormSave(
             $request,
-            ['transactions.index', 'transactions.show', 'transactions.edit', 'transactions.create'],
+            $this->transactionFormReturnRoutes(),
             $this->relativeRoute('transactions.show', $transaction),
             $message
         );
+    }
+
+    private function lockTransactionHospitalOnEdit(Request $request, Transaction $transaction): void
+    {
+        $request->merge(['hospital_id' => $transaction->hospital_id]);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function transactionFormReturnRoutes(): array
+    {
+        return [
+            'transactions.index',
+            'transactions.show',
+            'transactions.edit',
+            'transactions.create',
+            'hospitals.collection-jobs',
+            'hospitals.show',
+        ];
     }
 
     /**
@@ -431,7 +471,11 @@ class TransactionController extends Controller
         $id = (int) $transaction;
 
         $relations = [
-            'hospital:id,hospital_name',
+            'hospital:id,hospital_name,parent_zone_id',
+            'hospital.parentZone:id,parent_id,parent_zone_code,parent_zone_name,applies_all_regions',
+            'hospital.parentZone.parentZone:id,parent_zone_name,parent_zone_code',
+            'routeParentZone:id,parent_id,parent_zone_code,parent_zone_name,applies_all_regions',
+            'routeParentZone.parentZone:id,parent_zone_name,parent_zone_code',
             'factory:id,full_name',
             'wasteType:id,waste_name',
             'driver:id,full_name',
@@ -477,22 +521,18 @@ class TransactionController extends Controller
     /**
      * หน้าจัดการชุดรายการล่วงหน้า
      */
-    public function recurrenceSeries(string $seriesId, TransactionRecurrenceSeriesService $seriesService)
+    public function recurrenceSeries(string $seriesId)
     {
         $anchor = Transaction::query()
-            ->with('hospital:id,hospital_name')
             ->where('recurrence_series_id', $seriesId)
             ->orderBy('recurrence_index')
             ->firstOrFail();
 
-        $seriesContext = $seriesService->contextForTransaction($anchor);
-        $seriesContext['series']?->loadMissing(['hospital:id,hospital_name', 'creator:id,full_name']);
-
-        return view('transactions.recurrence-series', [
-            'seriesId' => $seriesId,
-            'anchor' => $anchor,
-            'seriesContext' => $seriesContext,
-        ]);
+        return redirect()->route('hospitals.collection-jobs', array_filter([
+            'hospital' => $anchor->hospital_id,
+            'series_id' => $seriesId,
+            'anchor' => request()->integer('anchor') ?: $anchor->id,
+        ]));
     }
 
     /**
@@ -506,9 +546,22 @@ class TransactionController extends Controller
     ): RedirectResponse {
         $result = $seriesService->extend($seriesId, $recurrence);
 
-        return redirect()
-            ->route('transactions.recurrence-series', $seriesId)
-            ->with($result['created_count'] > 0 ? 'success' : 'info', $result['message']);
+        $anchor = Transaction::query()
+            ->where('recurrence_series_id', $seriesId)
+            ->orderBy('recurrence_index')
+            ->first();
+
+        $returnTo = $request->input('return_to');
+        if (is_string($returnTo) && $returnTo !== '' && $this->isSafeModuleReturnUrl($returnTo, 'hospitals.collection-jobs')) {
+            return redirect()->to($this->relativeApplicationUrl($returnTo))
+                ->with($result['created_count'] > 0 ? 'success' : 'info', $result['message']);
+        }
+
+        return redirect()->route('hospitals.collection-jobs', array_filter([
+            'hospital' => $anchor?->hospital_id,
+            'series_id' => $seriesId,
+            'anchor' => $anchor?->id,
+        ]))->with($result['created_count'] > 0 ? 'success' : 'info', $result['message']);
     }
 
     /**
@@ -585,6 +638,8 @@ class TransactionController extends Controller
             ]);
         }
 
+        $this->lockTransactionHospitalOnEdit($request, $transaction);
+
         $request->validate([
             'doc_date' => 'required|date|after_or_equal:today',
             'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',
@@ -658,7 +713,7 @@ class TransactionController extends Controller
 
         return $this->redirectAfterFormSave(
             $request,
-            ['transactions.index', 'transactions.show', 'transactions.edit', 'transactions.create'],
+            $this->transactionFormReturnRoutes(),
             $this->relativeRoute('transactions.show', $transaction->fresh()),
             $message
         );
@@ -930,6 +985,8 @@ class TransactionController extends Controller
      */
     public function completeEdit(Request $request, Transaction $transaction)
     {
+        $this->lockTransactionHospitalOnEdit($request, $transaction);
+
         $request->validate([
             'doc_date' => 'required|date|after_or_equal:today',
             'route_parent_zone_id' => 'required|exists:tb_parent_zone,id',

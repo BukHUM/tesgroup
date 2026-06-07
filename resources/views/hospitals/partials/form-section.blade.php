@@ -11,6 +11,7 @@
         'line' => 'border border-sky-300 bg-sky-50 shadow-sm',
         'note' => 'border border-slate-300 bg-slate-100 shadow-sm',
         'personnel' => 'border border-indigo-300 bg-indigo-50 shadow-sm',
+        'billing' => 'border border-teal-300 bg-teal-50 shadow-sm',
         default => 'border border-slate-300 bg-slate-50 shadow-sm',
     };
 
@@ -21,6 +22,7 @@
         'line' => 'text-sky-700',
         'note' => 'text-slate-600',
         'personnel' => 'text-indigo-700',
+        'billing' => 'text-teal-700',
         default => 'text-primary-700',
     };
 

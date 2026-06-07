@@ -1,24 +1,23 @@
+@php
+    $lockedHospitalName = $transaction->hospital->hospital_name ?? 'ไม่ระบุโรงพยาบาล';
+@endphp
 <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
     <x-transaction-form-field label="โรงพยาบาล" icon="fa-hospital" :required="true" for="hospital_search">
         <div class="relative">
-            <input type="text" id="hospital_search" name="hospital_search"
-                   class="{{ $fc }} pr-9 @error('hospital_id') border-red-500 @enderror"
-                   placeholder="พิมพ์ค้นหาหรือคลิกเลือกโรงพยาบาลในสาย..." autocomplete="off" disabled>
+            <input type="text" id="hospital_search"
+                   value="{{ $lockedHospitalName }}"
+                   readonly
+                   tabindex="-1"
+                   aria-readonly="true"
+                   class="{{ $fc }} cursor-not-allowed border-gray-200 bg-gray-50 pr-9 text-gray-800"
+                   autocomplete="off">
             <input type="hidden" id="hospital_id" name="hospital_id" value="{{ $txv('hospital_id') }}" required>
             <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
-                <i class="fas fa-search text-sm"></i>
+                <i class="fas fa-lock text-sm" title="ไม่สามารถเปลี่ยนโรงพยาบาลได้"></i>
             </span>
-            <div id="hospital_dropdown" class="absolute z-50 mt-1 hidden max-h-80 w-full overflow-x-hidden overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg">
-                <div class="sticky top-0 z-10 border-b border-gray-100 bg-gray-50 p-2 text-sm text-gray-600">
-                    <button type="button" id="hospital_clear_choice" class="w-full rounded p-1 text-left transition-colors hover:bg-primary-50">
-                        <i class="fas fa-times-circle mr-1 text-gray-500"></i>ล้างการเลือกโรงพยาบาล
-                    </button>
-                </div>
-                <div id="hospital_suggestions"></div>
-            </div>
         </div>
-        <p id="hospital_route_hint" class="{{ $fh }} mt-1.5 hidden rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-950">
-            <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกสายงานก่อน
+        <p class="{{ $fh }} mt-1.5 text-gray-500">
+            <i class="fas fa-info-circle mr-1"></i>ไม่สามารถเปลี่ยนโรงพยาบาลได้เมื่อแก้ไขรายการ
         </p>
         @error('hospital_id')
             <p class="{{ $fe }}">{{ $message }}</p>

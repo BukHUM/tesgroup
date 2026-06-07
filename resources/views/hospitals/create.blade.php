@@ -66,6 +66,16 @@
                     ])
                         @include('hospitals.partials.contract-documents-fields', ['fc' => $fc])
                     @endcomponent
+
+                    @component('hospitals.partials.form-section', [
+                        'id' => 'section-billing',
+                        'title' => 'กฎการคิดเงิน',
+                        'icon' => 'fas fa-coins',
+                        'iconClass' => 'text-teal-600',
+                        'tone' => 'billing',
+                    ])
+                        @include('hospitals.partials.form-billing-fields', ['fc' => $fc])
+                    @endcomponent
                 </div>
 
                 <div class="space-y-6 xl:col-span-4">

@@ -6,6 +6,7 @@ use App\Exports\SpreadsheetExporter;
 use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Role;
+use App\Services\Dashboard\DashboardRoleAssignmentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -18,6 +19,10 @@ class RoleController extends Controller
 {
     use HandlesListExportAndBulk;
     use RedirectsToListIndex;
+
+    public function __construct(
+        private readonly DashboardRoleAssignmentService $dashboardRoles,
+    ) {}
 
     private const LIST_QUERY_KEYS = ['page', 'per_page'];
 
@@ -127,13 +132,15 @@ class RoleController extends Controller
             'allow_mobile_login' => $request->boolean('allow_mobile_login'),
         ]);
 
+        $this->dashboardRoles->syncFromRequest($role, $request);
+
         return redirect()->to(route('roles.index', [], false))
             ->with('success', 'สร้างบทบาท "'.$role->name.'" เรียบร้อยแล้ว');
     }
 
     public function edit(Role $role): View
     {
-        return view('roles.edit', array_merge(['role' => $role], $this->webPermissionFormData()));
+        return view('roles.edit', array_merge(['role' => $role], $this->webPermissionFormData($role)));
     }
 
     public function update(Request $request, Role $role): RedirectResponse
@@ -150,6 +157,8 @@ class RoleController extends Controller
             'allow_web_login' => $request->boolean('allow_web_login'),
             'allow_mobile_login' => $request->boolean('allow_mobile_login'),
         ]);
+
+        $this->dashboardRoles->syncFromRequest($role, $request);
 
         return redirect()->to(route('roles.index', [], false))
             ->with('success', 'อัปเดตบทบาท "'.$role->name.'" เรียบร้อยแล้ว');
@@ -206,11 +215,14 @@ class RoleController extends Controller
     /**
      * @return array{definitions: array<string, array<string, string>>, permissionGroups: array<string, array<string, mixed>>}
      */
-    private function webPermissionFormData(): array
+    private function webPermissionFormData(?Role $role = null): array
     {
         return [
             'definitions' => config('web_permissions.definitions', []),
             'permissionGroups' => config('web_permissions.groups', []),
+            'dashboardOptions' => $this->dashboardRoles->dashboardsForForm(),
+            'selectedDashboardIds' => $role ? $this->dashboardRoles->selectedIds($role) : [],
+            'defaultDashboardId' => $role ? $this->dashboardRoles->defaultId($role) : null,
         ];
     }
 

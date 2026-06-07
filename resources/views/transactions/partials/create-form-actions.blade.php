@@ -4,6 +4,7 @@
     'submitLabel' => 'บันทึกรายการ',
     'cancelLabel' => 'ยกเลิก',
     'layout' => 'sidebar',
+    'embed' => false,
 ])
 
 @php
@@ -19,8 +20,15 @@
             class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-primary-700 {{ $btnBase }}">
         <i class="fas fa-save mr-2"></i>{{ $submitLabel }}
     </button>
-    <a href="{{ $cancelUrl }}"
-       class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 {{ $btnBase }}">
-        <i class="fas fa-times mr-2 text-gray-500"></i>{{ $cancelLabel }}
-    </a>
+    @if($embed)
+        <button type="button" data-tes-embed-close
+                class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 {{ $btnBase }}">
+            <i class="fas fa-times mr-2 text-gray-500"></i>{{ $cancelLabel }}
+        </button>
+    @else
+        <a href="{{ $cancelUrl }}"
+           class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 {{ $btnBase }}">
+            <i class="fas fa-times mr-2 text-gray-500"></i>{{ $cancelLabel }}
+        </a>
+    @endif
 </div>

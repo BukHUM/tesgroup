@@ -4,7 +4,7 @@
             <input type="text" id="hospital_search" name="hospital_search"
                    class="{{ $fc }} pr-9 @error('hospital_id') border-red-500 @enderror"
                    placeholder="พิมพ์ค้นหาหรือคลิกเลือกโรงพยาบาลในสาย..." autocomplete="off" disabled>
-            <input type="hidden" id="hospital_id" name="hospital_id" value="{{ old('hospital_id') }}" required>
+            <input type="hidden" id="hospital_id" name="hospital_id" value="{{ old('hospital_id', $prefillHospitalId ?? '') }}" required>
             <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
                 <i class="fas fa-search text-sm"></i>
             </span>

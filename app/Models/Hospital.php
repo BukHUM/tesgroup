@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\HospitalBillingRateType;
 use App\Support\HospitalCollectionSchedule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +27,9 @@ class Hospital extends Model
         'payment_type1',
         'payment_type2',
         'payment_type3',
+        'billing_rate_amount',
+        'billing_monthly_cap_kg',
+        'billing_note',
         'note',
         'collection_schedule_note',
         'collection_schedule',
@@ -56,6 +60,8 @@ class Hospital extends Model
         'created_by' => 'integer',
         'updated_by' => 'integer',
         'hospital_type_id' => 'integer',
+        'billing_rate_amount' => 'decimal:2',
+        'billing_monthly_cap_kg' => 'decimal:2',
     ];
 
     // Relationships
@@ -417,6 +423,29 @@ class Hospital extends Model
     public function resolvedPrimaryEmail(): ?string
     {
         return app(\App\Services\HospitalEmailSyncService::class)->resolvePrimaryEmail($this);
+    }
+
+    /** คีย์ประเภทคิดเงิน (per_trip / per_kg / monthly_flat) จาก payment_type1 เดิม */
+    public function billingRateTypeKey(): ?string
+    {
+        return HospitalBillingRateType::keyFromLegacyLabel($this->payment_type1);
+    }
+
+    /** ชื่อประเภทคิดเงินภาษาไทย */
+    public function billingRateTypeLabel(): string
+    {
+        $key = $this->billingRateTypeKey();
+        if ($key !== null) {
+            return HospitalBillingRateType::labelForKey($key) ?? '—';
+        }
+
+        return filled($this->payment_type1) ? (string) $this->payment_type1 : '—';
+    }
+
+    /** หน่วยอัตรา เช่น บาท/กก. */
+    public function billingAmountUnitLabel(): ?string
+    {
+        return HospitalBillingRateType::amountUnitLabel($this->billingRateTypeKey());
     }
 
     /** ค่าเดิมของฟอร์ม/API (email011 … email05) จาก junction */

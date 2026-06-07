@@ -86,6 +86,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['web.permission:dashboard'])->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+        Route::post('/dashboard/view', [DashboardController::class, 'setView'])->name('dashboard.set-view');
         Route::get('/dashboard/online-users/detail', [DashboardController::class, 'onlineUsersDetail'])->name('dashboard.online-users.detail');
         Route::get('/dashboard/online-users', [DashboardController::class, 'onlineUsers'])->name('dashboard.online-users');
         Route::post('/dashboard/clear-cache', [DashboardController::class, 'clearCache'])->name('dashboard.clear-cache');
@@ -133,6 +134,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('hospitals/{hospital}/portal-access/{portalAccess}/toggle', [\App\Http\Controllers\Portal\HospitalPortalAccessController::class, 'toggle'])->name('hospitals.portal-access.toggle');
         Route::post('hospitals/{hospital}/line-test-push', [HospitalController::class, 'testLinePush'])->name('hospitals.line-test-push');
         Route::get('hospitals/{hospital}/contract-document', [HospitalController::class, 'downloadContractDocument'])->name('hospitals.contract-document');
+        Route::get('hospitals/{hospital}/collection-jobs', [HospitalController::class, 'collectionJobs'])->name('hospitals.collection-jobs');
         Route::get('hospitals/geocode/search', [HospitalController::class, 'geocodeSearch'])->name('hospitals.geocode-search');
         Route::get('hospitals/map-url/resolve', [HospitalController::class, 'resolveMapUrl'])->name('hospitals.resolve-map-url');
         Route::get('hospitals/coordinates/resolve-region', [HospitalController::class, 'resolveRegionFromCoordinates'])->name('hospitals.resolve-region-from-coords');
@@ -310,6 +312,12 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/settings/backup/{filename}/file', [SettingsController::class, 'backupFilePreview'])->name('settings.backup.file')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
         Route::delete('/settings/backup/{filename}', [SettingsController::class, 'deleteBackup'])->name('settings.backup.delete')->where('filename', 'backup_(database|files|all)_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}\.zip');
         Route::redirect('/settings/system-info', '/system-health#environment')->name('settings.system-info');
+        Route::get('/settings/billing-rules', [\App\Http\Controllers\Settings\BillingRuleController::class, 'index'])->name('settings.billing-rules.index');
+        Route::get('/settings/billing-rules/create', [\App\Http\Controllers\Settings\BillingRuleController::class, 'create'])->name('settings.billing-rules.create');
+        Route::post('/settings/billing-rules', [\App\Http\Controllers\Settings\BillingRuleController::class, 'store'])->name('settings.billing-rules.store');
+        Route::get('/settings/billing-rules/{billing_rule}/edit', [\App\Http\Controllers\Settings\BillingRuleController::class, 'edit'])->name('settings.billing-rules.edit');
+        Route::put('/settings/billing-rules/{billing_rule}', [\App\Http\Controllers\Settings\BillingRuleController::class, 'update'])->name('settings.billing-rules.update');
+        Route::delete('/settings/billing-rules/{billing_rule}', [\App\Http\Controllers\Settings\BillingRuleController::class, 'destroy'])->name('settings.billing-rules.destroy');
     });
 
     Route::middleware(['web.permission.any:audit_log,settings'])->group(function () {

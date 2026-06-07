@@ -235,6 +235,60 @@ class HospitalCollectionStatsService
     }
 
     /**
+     * @param  array{start: Carbon, end: Carbon, range_label: string}  $filter
+     * @param  array{total_jobs: int, completed_jobs: int, tank_weight: float, waste_weight: float, total_weight: float}  $totals
+     * @return array{
+     *   completion_rate: float|null,
+     *   open_jobs: int,
+     *   overdue_open: int,
+     *   scheduled_future: int,
+     *   avg_score: float|null,
+     *   rated_count: int
+     * }
+     */
+    public function dashboardMetrics(int $hospitalId, array $filter, array $totals): array
+    {
+        $startDate = $filter['start']->toDateString();
+        $endDate = $filter['end']->toDateString();
+        $today = now()->startOfDay()->toDateString();
+
+        $overdueOpen = (int) DB::table('tb_transaction')
+            ->where('hospital_id', $hospitalId)
+            ->where('inactive', 0)
+            ->whereNull('completed_at')
+            ->where('doc_date', '<', $today)
+            ->count();
+
+        $scheduledFuture = (int) DB::table('tb_transaction')
+            ->where('hospital_id', $hospitalId)
+            ->where('inactive', 0)
+            ->whereNull('completed_at')
+            ->where('doc_date', '>', $today)
+            ->count();
+
+        $rated = DB::table('tb_collection_satisfaction as cs')
+            ->join('tb_transaction as t', 't.id', '=', 'cs.transaction_id')
+            ->where('t.hospital_id', $hospitalId)
+            ->where('t.inactive', 0)
+            ->whereBetween('t.doc_date', [$startDate, $endDate]);
+
+        $ratedCount = (int) (clone $rated)->count();
+        $avgScore = $ratedCount > 0 ? round((float) (clone $rated)->avg('cs.score'), 2) : null;
+
+        $totalJobs = (int) ($totals['total_jobs'] ?? 0);
+        $completedJobs = (int) ($totals['completed_jobs'] ?? 0);
+
+        return [
+            'completion_rate' => $totalJobs > 0 ? round(($completedJobs / $totalJobs) * 100, 1) : null,
+            'open_jobs' => max(0, $totalJobs - $completedJobs),
+            'overdue_open' => $overdueOpen,
+            'scheduled_future' => $scheduledFuture,
+            'avg_score' => $avgScore,
+            'rated_count' => $ratedCount,
+        ];
+    }
+
+    /**
      * @param  array{start: Carbon, end: Carbon}  $filter
      */
     public function jobsForHospital(int $hospitalId, array $filter): Collection
