@@ -55,6 +55,14 @@ return [
             'danger_level' => 'medium',
             'cli_hint' => 'php artisan hospitals:sync-legacy-routes --execute',
         ],
+        'import-hospital-legacy-sql' => [
+            'group' => 'maintenance',
+            'title' => 'อัปเดต รพ. จาก SQL dump (TES)',
+            'description' => 'อัปเดตรหัสโรงพยาบาล ประเภท และกฎคิดเงิน (payment_type1) จากไฟล์ tb_hospital_*.sql',
+            'command' => 'hospitals:import-legacy-sql',
+            'danger_level' => 'medium',
+            'cli_hint' => 'php artisan hospitals:import-legacy-sql --execute',
+        ],
         'assign-factory-regions' => [
             'group' => 'maintenance',
             'title' => 'ระบุภูมิภาคโรงกำจัดมูลฝอยอัตโนมัติ',

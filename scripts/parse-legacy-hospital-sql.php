@@ -1,5 +1,7 @@
 <?php
 
+if (! function_exists('parseLegacyHospitalSql')) {
+
 /**
  * @return list<array<string, mixed>>
  */
@@ -158,4 +160,6 @@ function unquoteSql(?string $value): ?string
     }
 
     return $value;
+}
+
 }
