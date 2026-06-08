@@ -11,6 +11,7 @@ use App\Support\OnlineUserStats;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
@@ -115,9 +116,17 @@ class MobileAuthService
     /**
      * @return array{fnsuccess: bool|string, message: string, user: array|object, work_route_ids: array, tes_token: string, original_token: string, secret: string, allpos: array, qr: array, master_data_deferred: bool, appver: string}
      */
-    public function buildLoginPayload(MyUser $userModel, User $gateUser, string $loginMethod = 'password'): array
-    {
-        $token = $userModel->createToken(OnlineUserStats::MOBILE_TOKEN_NAME)->plainTextToken;
+    public function buildLoginPayload(
+        MyUser $userModel,
+        User $gateUser,
+        string $loginMethod = 'password',
+        ?float $latitude = null,
+        ?float $longitude = null,
+    ): array {
+        $tokenResult = $userModel->createToken(OnlineUserStats::MOBILE_TOKEN_NAME);
+        $token = $tokenResult->plainTextToken;
+        $this->storeLoginMetaOnToken($tokenResult->accessToken, $loginMethod, $latitude, $longitude);
+
         $workRouteIds = $gateUser->workRouteIds();
         $userRows = $this->mobileLoginProfileRows((int) $userModel->id, $gateUser);
 
@@ -127,6 +136,8 @@ class MobileAuthService
             'method' => $loginMethod,
             'user_id' => $userModel->id,
             'uname' => $userModel->uname,
+            'latitude' => $latitude,
+            'longitude' => $longitude,
         ]);
 
         return [
@@ -142,6 +153,55 @@ class MobileAuthService
             'master_data_deferred' => true,
             'appver' => $this->getAppVersion(),
         ];
+    }
+
+    /**
+     * @return array{0: ?float, 1: ?float}
+     */
+    public static function parseLoginCoordinates(mixed $latitude, mixed $longitude): array
+    {
+        if ($latitude === null || $longitude === '' || $longitude === null || $latitude === '') {
+            return [null, null];
+        }
+        if (! is_numeric($latitude) || ! is_numeric($longitude)) {
+            return [null, null];
+        }
+
+        $lat = (float) $latitude;
+        $lng = (float) $longitude;
+        if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
+            return [null, null];
+        }
+
+        return [$lat, $lng];
+    }
+
+    public static function loginMethodLabel(?string $method): string
+    {
+        return match ($method) {
+            'imei' => 'IMEI',
+            'password' => 'ชื่อผู้ใช้',
+            default => '—',
+        };
+    }
+
+    private function storeLoginMetaOnToken(
+        mixed $tokenRecord,
+        string $loginMethod,
+        ?float $latitude,
+        ?float $longitude,
+    ): void {
+        if ($tokenRecord === null || ! Schema::hasColumn('personal_access_tokens', 'login_method')) {
+            return;
+        }
+
+        $hasCoords = $latitude !== null && $longitude !== null;
+        $tokenRecord->forceFill([
+            'login_method' => $loginMethod === 'imei' ? 'imei' : 'password',
+            'login_latitude' => $latitude,
+            'login_longitude' => $longitude,
+            'login_location_at' => $hasCoords ? now() : null,
+        ])->save();
     }
 
     /**

@@ -6,6 +6,7 @@ import 'package:flutterapp/config/api_config.dart';
 import 'package:flutterapp/login/login_auth.dart';
 import 'package:flutterapp/login/login_form_ui.dart';
 import 'package:flutterapp/login/login_imei.dart';
+import 'package:flutterapp/login/login_location.dart';
 import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
@@ -187,6 +188,7 @@ class _LoginState extends State<Login> {
     final params = <String, String>{
       'device_id': identity.deviceId,
       'device_platform': identity.platform,
+      ...await loginLocationParams(),
     };
 
     var navigatedAway = false;
@@ -269,6 +271,7 @@ class _LoginState extends State<Login> {
     final params = <String, String>{
       'uname': _unameController.text.trim(),
       'password': _passwordController.text,
+      ...await loginLocationParams(),
     };
 
     var navigatedAway = false;

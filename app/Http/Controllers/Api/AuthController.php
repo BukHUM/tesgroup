@@ -60,10 +60,16 @@ class AuthController extends Controller
             ], 401));
         }
 
+        [$lat, $lng] = MobileAuthService::parseLoginCoordinates(
+            $request->input('latitude'),
+            $request->input('longitude'),
+        );
         $payload = $this->mobileAuth->buildLoginPayload(
             $result['userModel'],
             $result['gateUser'],
             'password',
+            $lat,
+            $lng,
         );
         $payload['fnsuccess'] = true;
 
@@ -96,10 +102,16 @@ class AuthController extends Controller
             ], 401));
         }
 
+        [$lat, $lng] = MobileAuthService::parseLoginCoordinates(
+            $request->input('latitude'),
+            $request->input('longitude'),
+        );
         $payload = $this->mobileAuth->buildLoginPayload(
             $result['userModel'],
             $result['gateUser'],
             'imei',
+            $lat,
+            $lng,
         );
         $payload['fnsuccess'] = true;
 

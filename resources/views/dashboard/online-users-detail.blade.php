@@ -214,7 +214,7 @@
             <div>
                 <h3 class="text-lg font-semibold text-gray-900">รายการโทเคนแอปมือถือ (API)</h3>
                 <p class="text-xs text-gray-500 mt-1">
-                    พิกัดล่าสุดจากการเช็คอิน QR (พนักงาน) — คลิกพิกัดเพื่อเปิด Google Maps
+                    แสดงช่องทางเข้าสู่ระบบ (IMEI / ชื่อผู้ใช้) และพิกัดตอน login หรือจากเช็คอิน QR ล่าสุด — คลิกพิกัดเพื่อเปิด Google Maps
                 </p>
             </div>
             <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-success-100 text-success-800">
@@ -265,6 +265,13 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-success-100 text-success-800">{{ $row['channel_label'] }}</span>
+                                @if(!empty($row['login_method_label']) && $row['login_method_label'] !== '—')
+                                    <div class="mt-1">
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium {{ ($row['login_method'] ?? '') === 'imei' ? 'bg-indigo-100 text-indigo-800' : 'bg-sky-100 text-sky-800' }}">
+                                            เข้าสู่ระบบ: {{ $row['login_method_label'] }}
+                                        </span>
+                                    </div>
+                                @endif
                             </td>
                             <td class="px-6 py-4 text-sm text-gray-700">
                                 @if(!empty($row['maps_url']) && $row['latest_lat'] !== null && $row['latest_lng'] !== null)
@@ -276,11 +283,18 @@
                                         <p class="text-xs text-gray-600 mt-1 max-w-xs" title="{{ $row['latest_geo_label'] }}">{{ \Illuminate\Support\Str::limit($row['latest_geo_label'], 80) }}</p>
                                     @endif
                                     @if(!empty($row['latest_geo_at']))
-                                        <p class="text-xs text-gray-400 mt-0.5">บันทึกพิกัด: {{ $row['latest_geo_at']->format('d/m/Y H:i:s') }}</p>
+                                        <p class="text-xs text-gray-400 mt-0.5">
+                                            บันทึกพิกัด: {{ $row['latest_geo_at']->format('d/m/Y H:i:s') }}
+                                            @if(($row['latest_geo_source'] ?? '') === 'login')
+                                                · ตอนเข้าสู่ระบบ
+                                            @elseif(($row['latest_geo_source'] ?? '') === 'checkin')
+                                                · เช็คอิน QR
+                                            @endif
+                                        </p>
                                     @endif
                                 @else
                                     <span class="text-gray-400">—</span>
-                                    <p class="text-xs text-gray-400 mt-1">ยังไม่มีเช็คอินพร้อมพิกัด</p>
+                                    <p class="text-xs text-gray-400 mt-1">ยังไม่มีพิกัดตอนเข้าสู่ระบบหรือเช็คอิน QR</p>
                                 @endif
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">

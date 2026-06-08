@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\MyUser;
+use App\Services\Mobile\MobileAuthService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -134,24 +135,35 @@ class OnlineUserStats
             return collect();
         }
 
+        $hasLoginMeta = Schema::hasColumn('personal_access_tokens', 'login_method');
+        $select = [
+            't.id as token_id',
+            't.tokenable_id as user_id',
+            'u.uname',
+            'u.full_name',
+            'u.email',
+            't.last_used_at',
+            't.updated_at',
+            't.created_at',
+        ];
+        if ($hasLoginMeta) {
+            $select = array_merge($select, [
+                't.login_method',
+                't.login_latitude',
+                't.login_longitude',
+                't.login_location_at',
+            ]);
+        }
+
         $tokens = self::mobileTokensBase($cutoff)
             ->orderByRaw('COALESCE(t.last_used_at, t.updated_at) DESC')
-            ->select([
-                't.id as token_id',
-                't.tokenable_id as user_id',
-                'u.uname',
-                'u.full_name',
-                'u.email',
-                't.last_used_at',
-                't.updated_at',
-                't.created_at',
-            ])
+            ->select($select)
             ->get();
 
         $userIds = $tokens->pluck('user_id')->unique()->map(fn ($id) => (int) $id)->values()->all();
         $geoByUser = self::latestEmpCheckinLocationsForUserIds($userIds);
 
-        return $tokens->map(function ($row) use ($geoByUser) {
+        return $tokens->map(function ($row) use ($geoByUser, $hasLoginMeta) {
             $lastUsed = $row->last_used_at ? self::parseDbTime($row->last_used_at) : null;
             $updated = $row->updated_at ? self::parseDbTime($row->updated_at) : null;
             $created = $row->created_at ? self::parseDbTime($row->created_at) : null;
@@ -161,7 +173,33 @@ class OnlineUserStats
                 : null;
 
             $uid = (int) $row->user_id;
-            $geo = $geoByUser[$uid] ?? null;
+            $checkinGeo = $geoByUser[$uid] ?? null;
+            $loginMethod = $hasLoginMeta ? ($row->login_method ?? null) : null;
+            $loginLat = $hasLoginMeta ? self::toFloatCoord($row->login_latitude ?? null) : null;
+            $loginLng = $hasLoginMeta ? self::toFloatCoord($row->login_longitude ?? null) : null;
+            $loginGeoAt = ($hasLoginMeta && ! empty($row->login_location_at))
+                ? self::parseDbTime($row->login_location_at)
+                : null;
+
+            $latestLat = null;
+            $latestLng = null;
+            $latestGeoAt = null;
+            $latestGeoLabel = null;
+            $latestGeoSource = null;
+
+            if (self::isValidLatLng($loginLat, $loginLng)) {
+                $latestLat = $loginLat;
+                $latestLng = $loginLng;
+                $latestGeoAt = $loginGeoAt;
+                $latestGeoLabel = 'พิกัดตอนเข้าสู่ระบบ';
+                $latestGeoSource = 'login';
+            } elseif ($checkinGeo !== null) {
+                $latestLat = $checkinGeo['lat'];
+                $latestLng = $checkinGeo['lng'];
+                $latestGeoAt = $checkinGeo['recorded_at'];
+                $latestGeoLabel = $checkinGeo['label'];
+                $latestGeoSource = 'checkin';
+            }
 
             return [
                 'token_id' => (int) $row->token_id,
@@ -175,12 +213,17 @@ class OnlineUserStats
                 'last_active_at' => $lastActive,
                 'channel' => 'mobile',
                 'channel_label' => 'แอปมือถือ (API)',
-                'location_note' => 'พิกัดจากการเช็คอิน QR (พนักงาน) ล่าสุด — คลิกพิกัดเพื่อเปิด Google Maps',
-                'latest_lat' => $geo['lat'] ?? null,
-                'latest_lng' => $geo['lng'] ?? null,
-                'latest_geo_label' => $geo['label'] ?? null,
-                'latest_geo_at' => $geo['recorded_at'] ?? null,
-                'maps_url' => $geo['maps_url'] ?? null,
+                'login_method' => $loginMethod,
+                'login_method_label' => MobileAuthService::loginMethodLabel($loginMethod),
+                'location_note' => 'พิกัดตอนเข้าสู่ระบบหรือจากการเช็คอิน QR ล่าสุด — คลิกพิกัดเพื่อเปิด Google Maps',
+                'latest_lat' => $latestLat,
+                'latest_lng' => $latestLng,
+                'latest_geo_label' => $latestGeoLabel,
+                'latest_geo_at' => $latestGeoAt,
+                'latest_geo_source' => $latestGeoSource,
+                'maps_url' => ($latestLat !== null && $latestLng !== null)
+                    ? self::googleMapsUrl($latestLat, $latestLng)
+                    : null,
             ];
         });
     }

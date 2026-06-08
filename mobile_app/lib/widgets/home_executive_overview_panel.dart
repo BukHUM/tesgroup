@@ -303,7 +303,7 @@ class _HomeExecutiveOverviewPanelState extends State<HomeExecutiveOverviewPanel>
                   ),
                   const SizedBox(height: 8),
                   _MetricTile(
-                    label: 'ร้องเรียน (CSAT ≤2)',
+                    label: 'ร้องเรียน (คะแนน ≤2)',
                     value: '${summary.complaintCount}',
                     subtitle: summary.hasComplaints
                         ? 'มีรายการในช่วงนี้'
