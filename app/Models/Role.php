@@ -60,7 +60,7 @@ class Role extends Model
     public function dashboards()
     {
         return $this->belongsToMany(Dashboard::class, 'tb_role_dashboard', 'role_id', 'dashboard_id')
-            ->withPivot('is_default')
+            ->withPivot('is_default', 'mobile_layout_json')
             ->withTimestamps();
     }
 

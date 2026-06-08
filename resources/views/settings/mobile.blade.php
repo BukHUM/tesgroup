@@ -95,7 +95,20 @@
         </div>
     @elseif(! empty($tabMeta['form']) && view()->exists($tabPartial))
         <x-settings.mobile-tab-form :tab="$tab" :tab-label="$tabLabel">
-            @include($tabPartial, compact('values', 'checked'))
+            @include($tabPartial, array_merge(
+                compact('values', 'checked'),
+                $tab === 'home_roles' ? compact(
+                    'homeRoles',
+                    'selectedRoleId',
+                    'selectedRole',
+                    'mobileLayout',
+                    'mobileDashboard',
+                    'mobileMenuKeys',
+                    'mobileWidgetKeys',
+                    'mobileMenuLabels',
+                    'mobileWidgetLabels',
+                ) : []
+            ))
         </x-settings.mobile-tab-form>
     @else
         <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

@@ -157,6 +157,10 @@
         </div>
         @error('dashboard_ids')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
         @error('dashboard_default_id')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+        <p class="mt-3 text-xs text-gray-500">
+            หน้า Home แอป (widget / เมนูต่อบทบาท):
+            <a href="{{ $role?->id ? route('settings.mobile.index', ['tab' => 'home_roles', 'role_id' => $role->id]) : route('settings.mobile.index', ['tab' => 'home_roles']) }}" class="text-primary-600 hover:underline">ตั้งค่าแอปมือถือ → Home ตามบทบาท</a>
+        </p>
     @endif
 </div>
 

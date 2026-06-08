@@ -13,7 +13,13 @@ import 'package:flutterapp/utils/services.dart';
 
 /// Visual parity with Laravel `resources/views/welcome.blade.php` (staff API still uses `uname`).
 class Login extends StatefulWidget {
-  const Login({super.key});
+  const Login({
+    super.key,
+    this.skipAutoImeiLogin = false,
+  });
+
+  /// After explicit logout, stay on login until the user taps enter (no silent re-login).
+  final bool skipAutoImeiLogin;
 
   @override
   State<Login> createState() => _LoginState();
@@ -101,7 +107,9 @@ class _LoginState extends State<Login> {
 
       final token = await Services().getGlobalVariable(Services().keyToken);
       if (token.trim().isEmpty) {
-        if (!_useUsernameLogin) {
+        if (!_useUsernameLogin &&
+            !widget.skipAutoImeiLogin &&
+            mounted) {
           await _submitImeiLogin(autoAttempt: true);
         }
         return;

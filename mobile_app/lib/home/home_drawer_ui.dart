@@ -170,7 +170,7 @@ Future<void> performHomeLogout(BuildContext context, dynamic userinfo) async {
   await sv.setGlobalVariable(sv.keyLogIdentity, '');
   if (!context.mounted) return;
   Navigator.of(context).pushAndRemoveUntil(
-    MaterialPageRoute(builder: (_) => const Login()),
+    MaterialPageRoute(builder: (_) => const Login(skipAutoImeiLogin: true)),
     (Route<dynamic> route) => false,
   );
 }

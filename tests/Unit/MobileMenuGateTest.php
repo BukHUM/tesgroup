@@ -1,0 +1,217 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Models\Dashboard;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\Mobile\MobileHomeCollectionStatsService;
+use App\Services\Mobile\MobileMenuGate;
+use App\Support\MobileHomeLayoutDefinition;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class MobileMenuGateTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->ensureSchema();
+        $this->seedDashboards();
+    }
+
+    public function test_denies_collection_api_menu_when_role_disables_it(): void
+    {
+        $ops = Dashboard::query()->where('code', Dashboard::CODE_OPERATIONS)->firstOrFail();
+
+        $role = Role::query()->create([
+            'name' => 'Limited Driver',
+            'description' => 'test',
+            'hierarchy_level' => 1000,
+            'inactive' => 0,
+            'permissions' => json_encode([]),
+            'web_permissions' => json_encode([]),
+            'allow_web_login' => 0,
+            'allow_mobile_login' => 1,
+        ]);
+
+        $layout = MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_OPERATIONS);
+        $layout['menus']['collection'] = false;
+        $layout['menus']['checkin_prepare'] = true;
+
+        $role->dashboards()->sync([
+            $ops->id => [
+                'is_default' => true,
+                'mobile_layout_json' => json_encode($layout, JSON_UNESCAPED_UNICODE),
+            ],
+        ]);
+
+        $user = User::query()->create([
+            'email' => 'limited@test.local',
+            'password' => 'password',
+            'uname' => 'limited1',
+            'full_name' => 'Limited',
+            'inactive' => 0,
+        ]);
+        $user->roles()->attach($role->id);
+
+        $gate = app(MobileMenuGate::class);
+
+        $this->assertFalse($gate->allows($user->fresh(['roles']), 'collection'));
+        $this->assertTrue($gate->allows($user, 'checkin_prepare'));
+    }
+
+    public function test_denies_collection_stats_widget_when_not_in_layout(): void
+    {
+        $default = Dashboard::query()->where('code', Dashboard::CODE_DEFAULT)->firstOrFail();
+
+        $role = Role::query()->create([
+            'name' => 'No Stats',
+            'description' => 'test',
+            'hierarchy_level' => 1000,
+            'inactive' => 0,
+            'permissions' => json_encode([]),
+            'web_permissions' => json_encode([]),
+            'allow_web_login' => 0,
+            'allow_mobile_login' => 1,
+        ]);
+
+        $layout = MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_DEFAULT);
+        $layout['widgets'] = array_values(array_filter(
+            $layout['widgets'],
+            fn (string $w) => $w !== 'collection_stats'
+        ));
+
+        $role->dashboards()->sync([
+            $default->id => [
+                'is_default' => true,
+                'mobile_layout_json' => json_encode($layout, JSON_UNESCAPED_UNICODE),
+            ],
+        ]);
+
+        $user = User::query()->create([
+            'email' => 'nostats@test.local',
+            'password' => 'password',
+            'uname' => 'nostats1',
+            'full_name' => 'No Stats',
+            'inactive' => 0,
+        ]);
+        $user->roles()->attach($role->id);
+
+        $this->assertFalse(app(MobileMenuGate::class)->allowsWidget($user->fresh(['roles']), 'collection_stats'));
+    }
+
+    public function test_executive_layout_uses_work_routes_stats_scope(): void
+    {
+        $executive = Dashboard::query()->where('code', Dashboard::CODE_EXECUTIVE)->firstOrFail();
+
+        $role = Role::query()->create([
+            'name' => 'Mobile Manager',
+            'description' => 'test',
+            'hierarchy_level' => 500,
+            'inactive' => 0,
+            'permissions' => json_encode([]),
+            'web_permissions' => json_encode([]),
+            'allow_web_login' => 1,
+            'allow_mobile_login' => 1,
+        ]);
+
+        $role->dashboards()->sync([
+            $executive->id => ['is_default' => true],
+        ]);
+
+        $user = User::query()->create([
+            'email' => 'manager@test.local',
+            'password' => 'password',
+            'uname' => 'manager1',
+            'full_name' => 'Manager',
+            'inactive' => 0,
+        ]);
+        $user->roles()->attach($role->id);
+
+        $scope = app(MobileHomeCollectionStatsService::class)
+            ->resolveStatsScope($user->fresh(['roles']));
+
+        $this->assertSame(MobileHomeCollectionStatsService::SCOPE_WORK_ROUTES, $scope);
+    }
+
+    private function ensureSchema(): void
+    {
+        Schema::dropIfExists('tb_role_dashboard');
+        Schema::dropIfExists('tb_dashboards');
+        Schema::dropIfExists('tb_user_roles');
+        Schema::dropIfExists('tb_roles');
+        Schema::dropIfExists('tb_user');
+        Schema::dropIfExists('tb_app_settings');
+
+        Schema::create('tb_user', function (Blueprint $table) {
+            $table->id();
+            $table->string('email')->nullable();
+            $table->string('password')->nullable();
+            $table->string('uname')->nullable();
+            $table->string('full_name')->nullable();
+            $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('tb_roles', function (Blueprint $table) {
+            $table->id();
+            $table->string('name', 100)->nullable();
+            $table->string('description')->nullable();
+            $table->integer('hierarchy_level')->default(0);
+            $table->integer('inactive')->default(0);
+            $table->json('permissions')->nullable();
+            $table->json('web_permissions')->nullable();
+            $table->boolean('allow_web_login')->default(true);
+            $table->boolean('allow_mobile_login')->default(true);
+            $table->timestamps();
+        });
+
+        Schema::create('tb_user_roles', function (Blueprint $table) {
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('role_id');
+        });
+
+        Schema::create('tb_dashboards', function (Blueprint $table) {
+            $table->id();
+            $table->string('code', 50)->unique();
+            $table->string('name', 100);
+            $table->string('description')->nullable();
+            $table->json('mobile_layout_json')->nullable();
+            $table->unsignedSmallInteger('sort_order')->default(0);
+            $table->smallInteger('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('tb_role_dashboard', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('role_id');
+            $table->unsignedBigInteger('dashboard_id');
+            $table->boolean('is_default')->default(false);
+            $table->json('mobile_layout_json')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('tb_app_settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('key', 100)->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    private function seedDashboards(): void
+    {
+        foreach ([Dashboard::CODE_OPERATIONS, Dashboard::CODE_DEFAULT, Dashboard::CODE_EXECUTIVE] as $code) {
+            Dashboard::query()->create([
+                'code' => $code,
+                'name' => $code,
+                'description' => $code,
+                'mobile_layout_json' => MobileHomeLayoutDefinition::presetForCode($code),
+                'sort_order' => 10,
+                'inactive' => 0,
+            ]);
+        }
+    }
+}

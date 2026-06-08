@@ -77,10 +77,66 @@ return [
             'form' => true,
         ],
         'menus' => [
-            'label' => 'เมนูหน้าแรก',
+            'label' => 'เมนู (ทั้งระบบ)',
             'icon' => 'fa-table-cells-large',
             'icon_color' => 'text-sky-600',
             'form' => true,
+        ],
+        'home_roles' => [
+            'label' => 'Home ตามบทบาท',
+            'icon' => 'fa-users-gear',
+            'icon_color' => 'text-violet-600',
+            'form' => true,
+        ],
+    ],
+
+    'home_layout' => [
+        'menu_labels' => [
+            'collection' => 'รวมรายการเก็บขนมูลฝอย',
+            'factory' => 'รายการส่งมูลฝoxyโroงงานเผา',
+            'checkin_prepare' => 'สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ',
+            'tank_change' => 'ร้องขอเปลี่ยนข้อมูลถัง',
+            'first_weight' => 'เก็บน้ำหนักถังครั้งแรก',
+        ],
+        'widget_labels' => [
+            'server_clock' => 'นาฬิกา / วันที่ server',
+            'employee_profile' => 'การ์ดโปรไฟล์พนักงาน',
+            'collection_stats' => 'สถิติเก็บขน (KPI)',
+            'menu_tiles' => 'ปุ่มเมนูหลัก',
+        ],
+    ],
+
+    /**
+     * Map API path patterns (Laravel $request->is) → mobile menu key for M4 enforcement.
+     *
+     * @see App\Http\Middleware\EnsureMobileMenuAccess
+     */
+    'menu_api_patterns' => [
+        'checkin_prepare' => [
+            'api/checkin',
+            'api/data/prepare',
+            'api/localstorage/data/save',
+            'api/mobiletransaction/allfacAndCheckin',
+            'api/mobiletransection/allfacAndCheckin',
+        ],
+        'collection' => [
+            'api/mobiletransaction/hos',
+            'api/mobiletransection/hos',
+            'api/mobile/transaction/*',
+            'api/mobiletransaction/start-departure',
+            'api/mobiletransaction/report-location',
+            'api/mobiletransaction/check-in',
+            'api/mobiletransaction/check-out',
+        ],
+        'factory' => [
+            'api/mobiletransaction/fac',
+            'api/mobiletransection/fac',
+        ],
+        'first_weight' => [
+            'api/firstweight/*',
+        ],
+        'tank_change' => [
+            'api/requestchange/*',
         ],
     ],
 

@@ -25,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'portal.pdpa' => \App\Http\Middleware\EnsurePortalPdpaConsented::class,
             'portal.hospital' => \App\Http\Middleware\EnsurePortalHospitalSelected::class,
             'portal.access.log' => \App\Http\Middleware\LogPortalAccess::class,
+            'mobile.menu' => \App\Http\Middleware\EnsureMobileMenuAccess::class,
         ]);
 
 

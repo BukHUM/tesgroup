@@ -163,7 +163,8 @@
 | พ.ค. 2026 | ทีม repo | DocA5: เพิ่งโหลด `details` + `tb_transaction_sign` วาดลายเซ็นลง PNG + แสดง `sum(tank_waste_weight)` |
 | พ.ค. 2026 | ทีม repo | ใบเสร็จ: `ImagesDocA5Page` → `PrintReceipt` จาก Laravel; ปุ่มแชร์ PNG ใบเสร็จ |
 | พ.ค. 2026 | ทีม repo | `GET /api/mobile/documents/a5` คืน `appver`; Flutter `_skipAppVersionForUrl` รวม prefix `api/mobile/documents/` |
-| มิ.ย. 2026 | ทีม repo | §4.6 + แถว mapping `login-imei` — requirement login ด้วย IMEI ([`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md)) ยังไม่ implement |
+| มิ.ย. 2026 | ทีม repo | §4.6 + แถว mapping `login-imei` — login ด้วย IMEI |
+| มิ.ย. 2026 | ทีม repo | `GET /api/mobile/config` → `home_layout` (widget + menus ต่อ role) · API enforce 403 ผ่าน `mobile.menu` middleware — ดู [`MOBILE_ROLE_DASHBOARD_PLAN.md`](./MOBILE_ROLE_DASHBOARD_PLAN.md) |
 
 ---
 

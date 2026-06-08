@@ -11,6 +11,7 @@ use App\Services\Mobile\MobileHospitalBuiltListCache;
 use App\Services\Mobile\MobileHospitalCollectionListBuilder;
 use App\Services\Mobile\MobileListIncludeFlags;
 use App\Services\Mobile\MobileListPagination;
+use App\Services\Mobile\MobileMenuGate;
 use App\Services\Mobile\MobileOpenTransactionListQuery;
 use App\Services\Mobile\MobileRemoteConfigService;
 use Illuminate\Http\Request;
@@ -287,6 +288,11 @@ class MobileCollectionListController extends Controller
                     'message' => 'ไม่พบข้อมูลผู้ใช้',
                     'appver' => $this->mobileApiAppVersion(),
                 ], 200);
+            }
+
+            $menuGate = app(MobileMenuGate::class);
+            if (! $menuGate->allowsWidget($gateUser, 'collection_stats')) {
+                return $menuGate->denyWidgetResponse('collection_stats');
             }
 
             $stats = app(MobileHomeCollectionStatsCache::class)->statsForUser((int) $gateUser->id);

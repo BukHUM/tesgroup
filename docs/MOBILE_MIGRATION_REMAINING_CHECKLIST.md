@@ -71,6 +71,13 @@
   - [x] P3 Web: section มือถือใน `/users`
   - [x] P4 Flutter: โหมด IMEI + ปุ่มสลับ username
   - [ ] P5 UAT คนขับ
+- [x] **Home ตาม role + เมนูต่อ role** — [`MOBILE_ROLE_DASHBOARD_PLAN.md`](./MOBILE_ROLE_DASHBOARD_PLAN.md)
+  - [x] M1 DB + Resolver + `home_layout` ใน API
+  - [x] M2 UI `/settings/mobile` → แท็บ Home ตามบทบาท
+  - [x] M3 Flutter filter widget + เมนู
+  - [x] M4 API enforce โมดูล (`MobileMenuGate` + middleware)
+  - [x] M5 Executive stats scope (`stats_scope: work_routes`)
+  - [ ] UAT คนขับ / หลังบ้าน (manual)
 - [ ] ทดสอบ manual: login / logout / token หมดอายุ
 - [~] `getdatetime` + `gethomecollectionstats` — ต่อ API แล้ว; ยืนยันบน production-like URL
 

@@ -195,7 +195,7 @@ Route::post('/test-password', function(\Illuminate\Http\Request $request) {
 });
 
 // Protected API routes (require authentication)
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'mobile.menu'])->group(function () {
     // Authentication routes
     Route::post('/auth/saveNewPassword', [AuthController::class, 'saveNewPassword']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);

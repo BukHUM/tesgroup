@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Role;
+use App\Services\Dashboard\DashboardRoleAssignmentService;
 use App\Services\Mobile\MobileRemoteConfigService;
+use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -11,6 +14,7 @@ class SettingsMobileController extends Controller
 {
     public function __construct(
         private readonly MobileRemoteConfigService $config,
+        private readonly DashboardRoleAssignmentService $roleLayouts,
     ) {}
 
     public function index(Request $request)
@@ -21,11 +25,50 @@ class SettingsMobileController extends Controller
             ? (string) $request->query('tab')
             : 'overview';
 
-        return view('settings.mobile', [
+        $viewData = [
             'values' => $this->config->formValues(),
             'tabs' => $tabs,
             'tab' => $tab,
-        ]);
+        ];
+
+        if ($tab === 'home_roles') {
+            $roles = Role::query()
+                ->where('inactive', 0)
+                ->orderByDesc('hierarchy_level')
+                ->orderBy('name')
+                ->get();
+
+            $roleId = (int) $request->query('role_id', 0);
+            if ($roleId < 1 && $roles->isNotEmpty()) {
+                $roleId = (int) $roles->first()->id;
+            }
+
+            $selectedRole = $roles->firstWhere('id', $roleId);
+            $layoutContext = $selectedRole
+                ? $this->roleLayouts->mobileLayoutContextForRole($selectedRole)
+                : [
+                    'widgets' => MobileHomeLayoutDefinition::fallback()['widgets'],
+                    'menus' => MobileHomeLayoutDefinition::fallback()['menus'],
+                    'dashboard' => null,
+                ];
+
+            $viewData = array_merge($viewData, [
+                'homeRoles' => $roles,
+                'selectedRoleId' => $selectedRole ? (int) $selectedRole->id : 0,
+                'selectedRole' => $selectedRole,
+                'mobileLayout' => [
+                    'widgets' => $layoutContext['widgets'],
+                    'menus' => $layoutContext['menus'],
+                ],
+                'mobileDashboard' => $layoutContext['dashboard'],
+                'mobileMenuKeys' => MobileHomeLayoutDefinition::MENU_KEYS,
+                'mobileWidgetKeys' => MobileHomeLayoutDefinition::WIDGET_KEYS,
+                'mobileMenuLabels' => (array) config('mobile.home_layout.menu_labels', []),
+                'mobileWidgetLabels' => (array) config('mobile.home_layout.widget_labels', []),
+            ]);
+        }
+
+        return view('settings.mobile', $viewData);
     }
 
     public function update(Request $request)
@@ -36,6 +79,10 @@ class SettingsMobileController extends Controller
 
         if (! in_array($tab, $tabKeys, true)) {
             abort(422, 'แท็บตั้งค่าไม่ถูกต้อง');
+        }
+
+        if ($tab === 'home_roles') {
+            return $this->updateHomeRolesTab($request, $tabs);
         }
 
         $limits = (array) config('mobile.limits', []);
@@ -81,5 +128,25 @@ class SettingsMobileController extends Controller
         return redirect()
             ->route('settings.mobile.index', ['tab' => $tab])
             ->with('success', 'บันทึกแท็บ «'.$tabLabel.'» เรียบร้อยแล้ว');
+    }
+
+    private function updateHomeRolesTab(Request $request, array $tabs)
+    {
+        $validated = Validator::make($request->all(), [
+            'role_id' => ['required', 'integer', 'min:1', Rule::exists('tb_roles', 'id')->where('inactive', 0)],
+        ])->validate();
+
+        $role = Role::query()->findOrFail((int) $validated['role_id']);
+        $this->roleLayouts->saveMobileLayoutForRole($role, $request->all());
+        $this->config->touchConfigVersion();
+
+        $tabLabel = $tabs['home_roles']['label'] ?? 'Home ตามบทบาท';
+
+        return redirect()
+            ->route('settings.mobile.index', [
+                'tab' => 'home_roles',
+                'role_id' => $role->id,
+            ])
+            ->with('success', 'บันทึกหน้า Home สำหรับบทบาท «'.$role->name.'» เรียบร้อยแล้ว');
     }
 }

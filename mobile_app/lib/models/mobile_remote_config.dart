@@ -6,6 +6,7 @@ class MobileRemoteConfig {
     required this.features,
     required this.messages,
     required this.userOverrides,
+    required this.homeLayout,
   });
 
   final int configVersion;
@@ -13,6 +14,7 @@ class MobileRemoteConfig {
   final MobileRemoteConfigFeatures features;
   final MobileRemoteConfigMessages messages;
   final MobileRemoteConfigUserOverrides userOverrides;
+  final MobileHomeLayout homeLayout;
 
   factory MobileRemoteConfig.defaults() {
     return MobileRemoteConfig(
@@ -21,6 +23,7 @@ class MobileRemoteConfig {
       features: MobileRemoteConfigFeatures.defaults(),
       messages: MobileRemoteConfigMessages.defaults(),
       userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+      homeLayout: MobileHomeLayout.defaults(),
     );
   }
 
@@ -29,6 +32,7 @@ class MobileRemoteConfig {
     final featuresRaw = json['features'];
     final messagesRaw = json['messages'];
     final overridesRaw = json['user_overrides'];
+    final homeLayoutRaw = json['home_layout'];
 
     return MobileRemoteConfig(
       configVersion: _parseInt(json['config_version'], 0),
@@ -52,6 +56,11 @@ class MobileRemoteConfig {
               Map<String, dynamic>.from(overridesRaw),
             )
           : MobileRemoteConfigUserOverrides.defaults(),
+      homeLayout: homeLayoutRaw is Map
+          ? MobileHomeLayout.fromJson(
+              Map<String, dynamic>.from(homeLayoutRaw),
+            )
+          : MobileHomeLayout.defaults(),
     );
   }
 
@@ -61,6 +70,7 @@ class MobileRemoteConfig {
         'features': features.toJson(),
         'messages': messages.toJson(),
         'user_overrides': userOverrides.toJson(),
+        'home_layout': homeLayout.toJson(),
       };
 
   /// Banner visibility follows backend `show_environment_banner` only.
@@ -259,6 +269,78 @@ class MobileRemoteConfigFeatures {
         'menu_first_weight': menuFirstWeight,
         'home_employee_profile': homeEmployeeProfile,
       };
+}
+
+class MobileHomeLayout {
+  const MobileHomeLayout({
+    required this.code,
+    required this.name,
+    required this.widgets,
+    required this.menus,
+  });
+
+  final String code;
+  final String name;
+  final List<String> widgets;
+  final Map<String, bool> menus;
+
+  factory MobileHomeLayout.defaults() {
+    return MobileHomeLayout(
+      code: 'default',
+      name: 'แดชบอร์ดทั่วไป',
+      widgets: const [
+        'server_clock',
+        'employee_profile',
+        'menu_tiles',
+      ],
+      menus: const {
+        'collection': true,
+        'factory': true,
+        'checkin_prepare': true,
+        'tank_change': true,
+        'first_weight': true,
+      },
+    );
+  }
+
+  factory MobileHomeLayout.fromJson(Map<String, dynamic> json) {
+    final widgetsRaw = json['widgets'];
+    final widgets = <String>[];
+    if (widgetsRaw is List) {
+      for (final item in widgetsRaw) {
+        final key = item?.toString().trim() ?? '';
+        if (key.isNotEmpty) {
+          widgets.add(key);
+        }
+      }
+    }
+
+    final menusRaw = json['menus'];
+    final menus = <String, bool>{};
+    if (menusRaw is Map) {
+      for (final entry in menusRaw.entries) {
+        menus[entry.key.toString()] = _parseBool(entry.value, defaultValue: true);
+      }
+    }
+
+    return MobileHomeLayout(
+      code: json['code']?.toString() ?? 'default',
+      name: json['name']?.toString() ?? '',
+      widgets: widgets.isNotEmpty ? widgets : MobileHomeLayout.defaults().widgets,
+      menus: menus.isNotEmpty ? menus : MobileHomeLayout.defaults().menus,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'name': name,
+        'widgets': widgets,
+        'menus': menus,
+      };
+
+  bool hasWidget(String widgetKey) => widgets.contains(widgetKey);
+
+  bool isMenuAllowed(String menuKey) => menus[menuKey] ?? true;
 }
 
 class MobileRemoteConfigUserOverrides {

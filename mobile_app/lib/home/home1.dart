@@ -14,6 +14,7 @@ import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/widgets/employee_profile_card.dart';
+import 'package:flutterapp/widgets/home_collection_stats_panel.dart';
 import 'package:flutterapp/widgets/mobile_demo_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
@@ -176,7 +177,29 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                       ),
                     ),
                     SliverToBoxAdapter(
-                      child: HomeCurrentTimeCard(clock: _clock),
+                      child: ListenableBuilder(
+                        listenable: MobileConfigService.instance,
+                        builder: (context, _) {
+                          if (!MobileAppPolicy.showHomeWidget('server_clock')) {
+                            return const SizedBox.shrink();
+                          }
+                          return HomeCurrentTimeCard(clock: _clock);
+                        },
+                      ),
+                    ),
+                    ListenableBuilder(
+                      listenable: MobileConfigService.instance,
+                      builder: (context, _) {
+                        if (!MobileAppPolicy.showHomeWidget('collection_stats')) {
+                          return const SliverToBoxAdapter(child: SizedBox.shrink());
+                        }
+                        return SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: HomeCollectionStatsPanel(userinfo: _userinfo),
+                          ),
+                        );
+                      },
                     ),
                     ListenableBuilder(
                       listenable: MobileConfigService.instance,
@@ -195,15 +218,23 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                         );
                       },
                     ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 8, bottom: 12),
-                        child: HomeMainMenuColumn(
-                          userinfo: _userinfo,
-                          isNeedCheckIN: isNeedCheckIN,
-                          onCheckInResult: _onCheckInResult,
-                        ),
-                      ),
+                    ListenableBuilder(
+                      listenable: MobileConfigService.instance,
+                      builder: (context, _) {
+                        if (!MobileAppPolicy.showHomeWidget('menu_tiles')) {
+                          return const SliverToBoxAdapter(child: SizedBox.shrink());
+                        }
+                        return SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 8, bottom: 12),
+                            child: HomeMainMenuColumn(
+                              userinfo: _userinfo,
+                              isNeedCheckIN: isNeedCheckIN,
+                              onCheckInResult: _onCheckInResult,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),

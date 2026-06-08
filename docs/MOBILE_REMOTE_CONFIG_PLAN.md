@@ -19,6 +19,7 @@
 | [`MOBILE_QUICK_LOGIN_PLAN.md`](./MOBILE_QUICK_LOGIN_PLAN.md) | แผน quick login — ตัดสินใจใช้ IMEI (ดู [`MOBILE_IMEI_LOGIN_PLAN.md`](./MOBILE_IMEI_LOGIN_PLAN.md)) |
 | [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md) | Requirement login ด้วย IMEI |
 | [`MOBILE_IMEI_LOGIN_PLAN.md`](./MOBILE_IMEI_LOGIN_PLAN.md) | แผนพัฒนา implement ตามลำดับ |
+| [`MOBILE_ROLE_DASHBOARD_PLAN.md`](./MOBILE_ROLE_DASHBOARD_PLAN.md) | แผน Home/Dashboard มือถือตาม role + เมนูต่อ role |
 
 ---
 
@@ -146,6 +147,7 @@
 | `mobile_menu_checkin_prepare_enabled` | สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ |
 | `mobile_menu_tank_change_enabled` | ร้องขอเปลี่ยนข้อมูลถัง |
 | `mobile_menu_first_weight_enabled` | เก็บน้ำหนักถังครั้งแรก |
+| *(role layer)* | ดู [`MOBILE_ROLE_DASHBOARD_PLAN.md`](./MOBILE_ROLE_DASHBOARD_PLAN.md) — เปิด/ปิด **ต่อ role** (AND กับ global) |
 | `mobile_doc_a5_enabled` | เอกสาร A5 / แชร์ PNG |
 | `mobile_bluetooth_print_enabled` | พิมพ์ Bluetooth (ยังปิดในแอป) |
 

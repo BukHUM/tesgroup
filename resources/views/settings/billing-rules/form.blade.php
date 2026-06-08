@@ -22,7 +22,7 @@
         <h2 class="text-xl font-bold text-gray-900">{{ $isEdit ? 'แก้ไขกฎคิดเงิน' : 'เพิ่มกฎคิดเงิน' }}</h2>
     </div>
 
-    <form method="POST" action="{{ $isEdit ? route('settings.billing-rules.update', $rule) : route('settings.billing-rules.store') }}" class="space-y-6">
+    <form method="POST" action="{{ $isEdit ? route('hospitals.billing-rules.update', $rule) : route('hospitals.billing-rules.store') }}" class="space-y-6">
         @csrf
         @if($isEdit) @method('PUT') @endif
 
@@ -120,7 +120,7 @@
 
         <div class="flex gap-2">
             <button type="submit" class="rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">บันทึก</button>
-            <a href="{{ route('settings.billing-rules.index') }}" class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">ยกเลิก</a>
+            <a href="{{ route('hospitals.billing-rules.index') }}" class="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">ยกเลิก</a>
         </div>
     </form>
 </div>

@@ -21,6 +21,7 @@ class Dashboard extends Model
         'code',
         'name',
         'description',
+        'mobile_layout_json',
         'sort_order',
         'inactive',
     ];
@@ -30,13 +31,14 @@ class Dashboard extends Model
         return [
             'sort_order' => 'integer',
             'inactive' => 'integer',
+            'mobile_layout_json' => 'array',
         ];
     }
 
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class, 'tb_role_dashboard', 'dashboard_id', 'role_id')
-            ->withPivot('is_default')
+            ->withPivot('is_default', 'mobile_layout_json')
             ->withTimestamps();
     }
 

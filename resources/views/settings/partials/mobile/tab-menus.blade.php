@@ -1,6 +1,6 @@
 <x-settings.maintenance-section
-    title="เมนูหน้าแรกแอป"
-    description="ซ่อนเมนูที่ไม่ต้องการให้พนักงานเห็น — มีผลหลังแอป refresh config"
+    title="เมนูและองค์ประกอบ (ทั้งระบบ)"
+    description="สวิตช์ master — ปิดที่นี่แล้วทุกบทบาทจะไม่เห็น · ปรับรายละเอียดต่อบทบาทที่แท็บ «Home ตามบทบาท»"
     icon="fa-table-cells-large"
     icon-bg="bg-sky-100"
     icon-color="text-sky-600"
@@ -46,4 +46,9 @@
                    @checked($checked('mobile_home_employee_profile_enabled'))>
         </label>
     </div>
+
+    <p class="mt-4 text-xs text-gray-500">
+        ตั้งค่า widget / เมนูแยกต่อบทบาท:
+        <a href="{{ route('settings.mobile.index', ['tab' => 'home_roles']) }}" class="font-medium text-primary-600 hover:underline">แท็บ Home ตามบทบาท</a>
+    </p>
 </x-settings.maintenance-section>

@@ -51,7 +51,7 @@ class BillingRuleController extends Controller
         $this->syncConditions($rule, $request);
 
         return redirect()
-            ->route('settings.billing-rules.index')
+            ->route('hospitals.billing-rules.index')
             ->with('success', 'เพิ่มกฎคิดเงินเรียบร้อยแล้ว');
     }
 
@@ -77,7 +77,7 @@ class BillingRuleController extends Controller
         $this->syncConditions($billingRule, $request);
 
         return redirect()
-            ->route('settings.billing-rules.index')
+            ->route('hospitals.billing-rules.index')
             ->with('success', 'บันทึกกฎคิดเงินเรียบร้อยแล้ว');
     }
 
@@ -87,7 +87,7 @@ class BillingRuleController extends Controller
         $billingRule->delete();
 
         return redirect()
-            ->route('settings.billing-rules.index')
+            ->route('hospitals.billing-rules.index')
             ->with('success', 'ลบกฎคิดเงินแล้ว');
     }
 

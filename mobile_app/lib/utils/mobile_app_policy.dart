@@ -124,7 +124,8 @@ class MobileAppPolicy {
 
   static bool isMenuEnabled(String menuKey) {
     final features = MobileConfigService.instance.config.features;
-    return switch (menuKey) {
+    final layout = MobileConfigService.instance.config.homeLayout;
+    final global = switch (menuKey) {
       'collection' => features.menuCollection,
       'factory' => features.menuFactory,
       'checkin_prepare' => features.menuCheckinPrepare,
@@ -132,8 +133,20 @@ class MobileAppPolicy {
       'first_weight' => features.menuFirstWeight,
       _ => true,
     };
+    if (!global) {
+      return false;
+    }
+    return layout.isMenuAllowed(menuKey);
   }
 
-  static bool showHomeEmployeeProfile() =>
-      MobileConfigService.instance.config.features.homeEmployeeProfile;
+  static bool showHomeEmployeeProfile() {
+    if (!MobileConfigService.instance.config.features.homeEmployeeProfile) {
+      return false;
+    }
+    return MobileConfigService.instance.config.homeLayout
+        .hasWidget('employee_profile');
+  }
+
+  static bool showHomeWidget(String widgetKey) =>
+      MobileConfigService.instance.config.homeLayout.hasWidget(widgetKey);
 }

@@ -33,22 +33,6 @@
             </a>
         </div>
 
-        <!-- Billing Rules -->
-        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
-            <div class="flex items-center justify-between mb-4">
-                <div class="w-12 h-12 bg-teal-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-coins text-teal-600 text-xl"></i>
-                </div>
-                <span class="text-sm text-gray-500">การเงิน</span>
-            </div>
-            <h3 class="text-lg font-semibold text-gray-900 mb-2">กฎคิดเงิน</h3>
-            <p class="text-gray-600 text-sm mb-4">อัตราและเงื่อนไขหักเงินสำหรับรายได้แดชบอร์ดผู้บริหาร</p>
-            <a href="{{ route('settings.billing-rules.index') }}" class="inline-flex items-center text-teal-600 hover:text-teal-700 font-medium">
-                ไปจัดการ
-                <i class="fas fa-arrow-right ml-2"></i>
-            </a>
-        </div>
-
         <!-- Audit Log -->
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
             <div class="flex items-center justify-between mb-4">

@@ -3,7 +3,7 @@
     $canStaffAdminMenu = $navUser->hasWebPermission('users') || $navUser->canManageRoles();
     $isUserAdminSection = request()->routeIs('users.*') || request()->routeIs('roles.*');
     $isTransactionsSection = request()->routeIs('transactions.*', 'collection-satisfaction.*');
-    $isHospitalsSection = request()->routeIs('hospitals.*', 'hospital-types.*');
+    $isHospitalsSection = request()->routeIs('hospitals.*', 'hospital-types.*', 'hospitals.billing-rules*');
     $isParentZonesSection = request()->routeIs('parent-zones.regions.*')
         || request()->routeIs('parent-zones.routes.*')
         || request()->routeIs('parent-zones.provinces.*')
@@ -21,8 +21,7 @@
         'settings.security',
         'settings.clear-cache',
         'settings.clear-data',
-        'settings.export-data',
-        'settings.billing-rules*'
+        'settings.export-data'
     );
     $isSystemToolsSection = request()->routeIs(
         'settings.audit-log',
@@ -165,9 +164,9 @@
             </button>
             <div id="hospitalSubmenu" class="tes-nav-submenu {{ $isHospitalsSection ? '' : 'hidden' }}">
                 <a href="{{ route('hospitals.index') }}"
-                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('hospitals.*') && !request()->routeIs('hospital-types.*') ? 'tes-nav-link--active' : '' }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('hospitals.*') && !request()->routeIs('hospital-types.*', 'hospitals.billing-rules*') ? 'tes-nav-link--active' : '' }}"
                    data-tooltip="รายการโรงพยาบาล">
-                    <i class="fas fa-list {{ request()->routeIs('hospitals.*') && !request()->routeIs('hospital-types.*') ? '' : 'text-pink-500' }}"></i>
+                    <i class="fas fa-list {{ request()->routeIs('hospitals.*') && !request()->routeIs('hospital-types.*', 'hospitals.billing-rules*') ? '' : 'text-pink-500' }}"></i>
                     <span class="sidebar-text">รายการโรงพยาบาล</span>
                 </a>
                 <a href="{{ route('hospital-types.index') }}"
@@ -175,6 +174,12 @@
                    data-tooltip="ประเภทโรงพยาบาล">
                     <i class="fas fa-tags {{ request()->routeIs('hospital-types.*') ? '' : 'text-pink-400' }}"></i>
                     <span class="sidebar-text">ประเภทโรงพยาบาล</span>
+                </a>
+                <a href="{{ route('hospitals.billing-rules.index') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('hospitals.billing-rules*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="อัตราและเงื่อนไขหักเงิน">
+                    <i class="fas fa-coins {{ request()->routeIs('hospitals.billing-rules*') ? '' : 'text-teal-500' }}"></i>
+                    <span class="sidebar-text">กฎคิดเงิน</span>
                 </a>
             </div>
         </div>
@@ -331,12 +336,6 @@
                    data-tooltip="สร้างและจัดการไฟล์สำรอง">
                     <i class="fas fa-database {{ request()->routeIs('settings.backup*') ? '' : 'text-green-500' }}"></i>
                     <span class="sidebar-text">สำรองข้อมูล</span>
-                </a>
-                <a href="{{ route('settings.billing-rules.index') }}"
-                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('settings.billing-rules*') ? 'tes-nav-link--active' : '' }}"
-                   data-tooltip="อัตราและเงื่อนไขหักเงิน">
-                    <i class="fas fa-coins {{ request()->routeIs('settings.billing-rules*') ? '' : 'text-teal-500' }}"></i>
-                    <span class="sidebar-text">กฎคิดเงิน</span>
                 </a>
                 @endif
                 @if($navUser->hasAnyWebPermission(['mobile_settings', 'maintenance', 'settings']))

@@ -31,7 +31,8 @@
 
 ### 3. 📱 Mobile App — การปฏิบัติงานภาคสนาม
 
-- **ล็อกอินด้วย IMEI (หลัก)**: เปิดแอปบนมือถือที่ลงทะเบียนแล้วเข้าใช้งานด้วย IMEI/รหัสเครื่อง — Admin ผูก IMEI กับพนักงานและกำหนดช่องทาง login (IMEI / username / ทั้งสอง) จากเมนู **ผู้ใช้และสิทธิ์** → ดูรายละเอียด [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md) ⏳ วาง requirement แล้ว — ยังไม่ implement
+- **ล็อกอินด้วย IMEI (หลัก)**: เปิดแอปบนมือถือที่ลงทะเบียนแล้ว — ดู [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md)
+- **Home แอปตาม role + เมนูปรับได้**: หน้า Home แสดง widget/ปุ่มตามบทบาท — ดู [`MOBILE_ROLE_DASHBOARD_PLAN.md`](./MOBILE_ROLE_DASHBOARD_PLAN.md) ✅ M1–M5 (UAT manual ยังค้าง)
 - **หน้า Login มือถือ**: โหมดเริ่มต้น IMEI; มีปุ่มสลับ **ล็อกอินด้วยชื่อผู้ใช้ + รหัสผ่าน** เมื่อ user อนุญาต
 - **หน้า Status งาน**: แสดงลำดับงานตามความสำคัญ (มีนัดเวลา → ก่อน / ไม่ระบุเวลา → ถัดไป)
 - **Check-in / Check-out**: พนักงานต้อง check-in ที่หน้างาน พร้อมถ่ายรูปพนักงาน ก่อนเริ่มขั้นตอนถัดไป

@@ -4,6 +4,7 @@ namespace App\Services\Dashboard;
 
 use App\Models\Dashboard;
 use App\Models\Role;
+use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -70,11 +71,84 @@ class DashboardRoleAssignmentService
             $defaultId = $validIds[0];
         }
 
+        $existing = $role->dashboards()->get()->keyBy('id');
+
         $sync = [];
         foreach ($validIds as $id) {
-            $sync[$id] = ['is_default' => $id === $defaultId];
+            $entry = ['is_default' => $id === $defaultId];
+            if ($existing->has($id) && ! empty($existing[$id]->pivot->mobile_layout_json)) {
+                $entry['mobile_layout_json'] = $existing[$id]->pivot->mobile_layout_json;
+            }
+            $sync[$id] = $entry;
         }
 
         $role->dashboards()->sync($sync);
+    }
+
+    /**
+     * @return array{widgets: list<string>, menus: array<string, bool>, dashboard: ?Dashboard}
+     */
+    public function mobileLayoutContextForRole(Role $role): array
+    {
+        $defaultDashboard = $role->dashboards()->wherePivot('is_default', true)->first()
+            ?? $role->dashboards()->orderBy('tb_dashboards.sort_order')->first();
+
+        return [
+            'widgets' => $this->mobileLayoutForForm($role)['widgets'],
+            'menus' => $this->mobileLayoutForForm($role)['menus'],
+            'dashboard' => $defaultDashboard,
+        ];
+    }
+
+    public function saveMobileLayoutForRole(Role $role, array $input): void
+    {
+        $defaultId = $this->defaultId($role);
+        if ($defaultId === null) {
+            $first = $role->dashboards()->orderBy('tb_dashboards.sort_order')->first();
+            $defaultId = $first ? (int) $first->id : null;
+        }
+
+        if ($defaultId === null) {
+            throw ValidationException::withMessages([
+                'role_id' => 'บทบาทนี้ยังไม่ได้มอบแดชบอร์ด — กำหนดที่เมนู ผู้ใช้และสิทธิ์ → บทบาท',
+            ]);
+        }
+
+        $layout = MobileHomeLayoutDefinition::fromFormInput($input);
+        $encoded = json_encode($layout, JSON_UNESCAPED_UNICODE);
+
+        if (! $role->dashboards()->where('tb_dashboards.id', $defaultId)->exists()) {
+            throw ValidationException::withMessages([
+                'role_id' => 'แดชบอร์ดหลักของบทบาทไม่ถูกต้อง',
+            ]);
+        }
+
+        $role->dashboards()->updateExistingPivot($defaultId, [
+            'mobile_layout_json' => $encoded,
+        ]);
+    }
+
+    /**
+     * @return array{widgets: list<string>, menus: array<string, bool>}
+     */
+    public function mobileLayoutForForm(Role $role): array
+    {
+        $defaultDashboard = $role->dashboards()->wherePivot('is_default', true)->first()
+            ?? $role->dashboards()->orderBy('tb_dashboards.sort_order')->first();
+
+        if ($defaultDashboard === null) {
+            return MobileHomeLayoutDefinition::fallback();
+        }
+
+        $pivotJson = $defaultDashboard->pivot->mobile_layout_json ?? null;
+        if (! empty($pivotJson)) {
+            $decoded = is_string($pivotJson) ? json_decode($pivotJson, true) : $pivotJson;
+
+            return MobileHomeLayoutDefinition::normalize($decoded, $defaultDashboard->code);
+        }
+
+        $resolver = app(\App\Services\Mobile\MobileHomeLayoutResolver::class);
+
+        return $resolver->layoutFromDashboard($defaultDashboard);
     }
 }

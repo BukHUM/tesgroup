@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Dashboard;
 use App\Models\Role;
+use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Schema;
 
@@ -25,11 +26,18 @@ class DashboardSeeder extends Seeder
 
         $byCode = [];
         foreach ($definitions as $def) {
+            $code = $def['code'];
+            $layout = MobileHomeLayoutDefinition::presetForCode($code);
             $dashboard = Dashboard::query()->updateOrCreate(
-                ['code' => $def['code']],
-                array_merge($def, ['inactive' => 0, 'updated_at' => $now, 'created_at' => $now])
+                ['code' => $code],
+                array_merge($def, [
+                    'inactive' => 0,
+                    'mobile_layout_json' => $layout,
+                    'updated_at' => $now,
+                    'created_at' => $now,
+                ])
             );
-            $byCode[$def['code']] = $dashboard;
+            $byCode[$code] = $dashboard;
         }
 
         if (! Schema::hasTable('tb_role_dashboard')) {

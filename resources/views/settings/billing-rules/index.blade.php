@@ -10,10 +10,10 @@
             <p class="text-sm text-gray-600">กำหนดอัตราและเงื่อนไขหักเงิน — ลำดับความสำคัญ: สัญญา &gt; รพ. &gt; สายงาน &gt; ทั้งระบบ</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('settings.index') }}" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                <i class="fas fa-arrow-left mr-1.5"></i>ตั้งค่าระบบ
+            <a href="{{ route('hospitals.index') }}" class="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                <i class="fas fa-arrow-left mr-1.5"></i>โรงพยาบาล
             </a>
-            <a href="{{ route('settings.billing-rules.create') }}" class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700">
+            <a href="{{ route('hospitals.billing-rules.create') }}" class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700">
                 <i class="fas fa-plus mr-1.5"></i>เพิ่มกฎ
             </a>
         </div>
@@ -67,8 +67,8 @@
                             @endforelse
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">
-                            <a href="{{ route('settings.billing-rules.edit', $rule) }}" class="text-primary-600 hover:underline">แก้ไข</a>
-                            <form action="{{ route('settings.billing-rules.destroy', $rule) }}" method="POST" class="inline ml-2" onsubmit="return confirm('ลบกฎนี้?')">
+                            <a href="{{ route('hospitals.billing-rules.edit', $rule) }}" class="text-primary-600 hover:underline">แก้ไข</a>
+                            <form action="{{ route('hospitals.billing-rules.destroy', $rule) }}" method="POST" class="inline ml-2" onsubmit="return confirm('ลบกฎนี้?')">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="text-red-600 hover:underline">ลบ</button>

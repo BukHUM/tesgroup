@@ -4,12 +4,14 @@ namespace App\Services\Mobile;
 
 use App\Models\User;
 use App\Services\AppSettingService;
+use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Support\Facades\DB;
 
 class MobileRemoteConfigService
 {
     public function __construct(
         private readonly AppSettingService $settings,
+        private readonly MobileHomeLayoutResolver $homeLayout,
     ) {}
 
     /**
@@ -312,11 +314,21 @@ class MobileRemoteConfigService
             ->whereIn('key', array_merge(array_keys($defaults), [(string) config('mobile.config_version_key')]))
             ->max('updated_at');
 
+        $layoutRaw = $this->homeLayout->resolveForUser($user);
+        $globalFeatures = $this->featureFlags();
+        $homeLayout = MobileHomeLayoutDefinition::toApiPayload(
+            $layoutRaw['code'],
+            $layoutRaw['name'],
+            $layoutRaw,
+            $globalFeatures,
+        );
+
         return [
             'fnsuccess' => true,
             'config_version' => $this->configVersion(),
             'updated_at' => $updatedAt ? (string) $updatedAt : now()->toIso8601String(),
             'appver' => $this->appVersion(),
+            'home_layout' => $homeLayout,
             'flags' => [
                 'demo_mode_active' => $demoGlobal,
                 'maintenance_enabled' => $this->isMaintenanceMode(),
@@ -434,6 +446,11 @@ class MobileRemoteConfigService
             (string) config('mobile.config_version_key', 'mobile_config_version'),
             1
         ));
+    }
+
+    public function touchConfigVersion(): void
+    {
+        $this->bumpConfigVersion();
     }
 
     private function bumpConfigVersion(): void
