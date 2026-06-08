@@ -16,6 +16,7 @@ class HandleApiAuthentication
     private const PUBLIC_PATH_PATTERNS = [
         'api/user-avatar/*',
         'api/auth/login',
+        'api/auth/login-imei',
         'api/mobile/config/public',
         'api/getdatetime',
         'api/line/webhook',

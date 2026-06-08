@@ -1220,7 +1220,13 @@ class UserController extends Controller
         }
 
         return [
-            'mobile_device_id' => ['nullable', 'string', 'max:32', 'regex:/^[0-9A-Za-z\-]+$/', $uniqueDevice],
+            'mobile_device_id' => [
+                'nullable',
+                'string',
+                'max:'.MobileDeviceId::MAX_LENGTH,
+                'regex:'.MobileDeviceId::VALIDATION_PATTERN,
+                $uniqueDevice,
+            ],
             'mobile_login_mode' => ['required', Rule::in(MobileLoginMode::all())],
             'mobile_device_note' => ['nullable', 'string', 'max:255'],
         ];

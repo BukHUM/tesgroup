@@ -20,6 +20,17 @@ class HandleApiAuthenticationTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_auth_login_imei_is_accessible_without_token(): void
+    {
+        $response = $this->postJson('/api/auth/login-imei', [
+            'device_id' => 'BE4B.251210.005',
+            'device_platform' => 'android',
+        ]);
+
+        $this->assertNotSame(401, $response->getStatusCode());
+        $response->assertJsonMissing(['message' => 'Unauthorized. Please login first.']);
+    }
+
     public function test_protected_mobile_route_returns_401_without_token(): void
     {
         $response = $this->postJson('/api/mobiletransection/hos', []);

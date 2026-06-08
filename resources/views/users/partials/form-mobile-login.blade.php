@@ -27,7 +27,7 @@
                    class="{{ $fc ?? 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm' }} @error('mobile_device_id') border-red-500 @enderror"
                    placeholder="เช่น 353456789012345">
             <p class="{{ $fh ?? 'mt-2 text-xs text-gray-500' }}">
-                รหัสที่แอปมือถือส่งขึ้น server — Android ใช้ IMEI หรือรหัสเครื่อง, iOS ใช้รหัสที่แอปแสดงให้ copy
+                รหัสที่แอปมือถือส่งขึ้น server — Android ใช้ serial/รหัสเครื่อง (เช่น BE4B.251210.005), iOS ใช้รหัสที่แอปแสดงให้ copy
             </p>
             @error('mobile_device_id')
                 <p class="{{ $fe ?? 'mt-1 text-sm text-red-600' }}">{{ $message }}</p>
