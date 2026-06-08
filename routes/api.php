@@ -332,6 +332,7 @@ Route::middleware(['auth:sanctum', 'mobile.menu'])->group(function () {
     Route::post('/mobiletransaction/check-out', [MobileLineController::class, 'checkOut']);
 
     Route::get('/gethomecollectionstats', [MobileCollectionListController::class, 'getHomeCollectionStats']);
+    Route::get('/mobile/dashboard/executive', [\App\Http\Controllers\Api\MobileExecutiveDashboardController::class, 'overview']);
     Route::get('/mobile/sync/master-data', [\App\Http\Controllers\Api\MobileMasterDataController::class, 'sync']);
     Route::post('/mobile/sync/qr', [\App\Http\Controllers\Api\MobileMasterDataController::class, 'syncQr']);
 });

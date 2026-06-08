@@ -87,7 +87,8 @@
 | 20–24 | `api/damage/binswaitapprove/...` | POST | `POST /damage/binswaitapprove/...` | Sanctum | ชื่อตรงกับชุด `get` / `delete` / `save` / `image/get` / `image/save` |
 | 25–29 | `api/firstweight/...` | POST | `POST /firstweight/...` | Sanctum | ชื่อตรง (รวมสะกด `hostpitals` ตามของเดิม) |
 | 30–32 | `api/requestchange/...` | POST | `POST /requestchange/...` | Sanctum | ชื่อตรง |
-| 33 | `api/gethomecollectionstats` | GET | `GET /gethomecollectionstats` | Sanctum | สถิติเฉพาะพนักงานที่ล็อกอิน (คนขับ/worker บนรายการ) |
+| 33 | `api/gethomecollectionstats` | GET | `GET /gethomecollectionstats` | Sanctum | KPI เก็บขน (employee / work_routes scope) — widget `collection_stats` |
+| 33b | `api/mobile/dashboard/executive` | GET | `GET /mobile/dashboard/executive` | Sanctum | BI ผู้บริหาร — widget `executive_overview` (สรุป + กราฟสถานะ + น้ำหนัก 7 วัน + Top รพ.) |
 | 34 | `api/mobile/sync/master-data` | GET | `GET /mobile/sync/master-data` | Sanctum | `allpos` เท่านั้น (`qr_deferred: true`) |
 | 34b | `api/mobile/sync/qr` | POST | `POST /mobile/sync/qr` | Sanctum | `hospital_ids` (JSON array) → `qr` เฉพาะ รพ. |
 | 34c | `api/mobiletransection/hos` / `fac` | POST | เหมือนเดิม | Sanctum | รองรับ `page`, `per_page` → `pagination.has_more`; **hos** เพิ่ม `include_hoscode` (`0`=ไม่ส่ง), `include_stats` (`0`=ไม่คำนวณ), `refresh` (`1`=ล้าง server list cache); built list cache 180s ต่อ user/วัน |
@@ -165,6 +166,7 @@
 | พ.ค. 2026 | ทีม repo | `GET /api/mobile/documents/a5` คืน `appver`; Flutter `_skipAppVersionForUrl` รวม prefix `api/mobile/documents/` |
 | มิ.ย. 2026 | ทีม repo | §4.6 + แถว mapping `login-imei` — login ด้วย IMEI |
 | มิ.ย. 2026 | ทีม repo | `GET /api/mobile/config` → `home_layout` (widget + menus ต่อ role) · API enforce 403 ผ่าน `mobile.menu` middleware — ดู [`MOBILE_ROLE_DASHBOARD_PLAN.md`](./MOBILE_ROLE_DASHBOARD_PLAN.md) |
+| มิ.ย. 2026 | ทีม repo | M6: `GET /api/mobile/dashboard/executive` + widget `executive_overview` (กราฟ BI บน Home ผู้บริหาร) |
 
 ---
 

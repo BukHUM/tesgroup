@@ -102,6 +102,7 @@ return [
             'server_clock' => 'นาฬิกา / วันที่ server',
             'employee_profile' => 'การ์ดโปรไฟล์พนักงาน',
             'collection_stats' => 'สถิติเก็บขน (KPI)',
+            'executive_overview' => 'ภาพรวมผู้บริหาร (กราฟ / BI)',
             'menu_tiles' => 'ปุ่มเมนูหลัก',
         ],
     ],

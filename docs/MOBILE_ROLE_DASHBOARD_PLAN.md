@@ -123,7 +123,8 @@
 |--------------|----------|---------------------|
 | `server_clock` | นาฬิกา / วันที่ server | ทุกชุด |
 | `employee_profile` | การ์ดโปรไฟล์ | operations, default |
-| `collection_stats` | KPI เก็บขน (วันนี้ / ค้าง / กำลังทำ) | operations, executive |
+| `collection_stats` | KPI เก็บขน (วันนี้ / ค้าง / กำลังทำ) | operations |
+| `executive_overview` | BI ผู้บริหาร (สรุป + กราฟ) | executive |
 | `menu_tiles` | คอลัมน์ปุ่มเมนู | ทุกชุดที่มีเมนู |
 | `environment_banner` | แบนเนอร์ staging/demo | ตาม remote config |
 | `work_route_summary` | สรุปสายงานที่รับผิดชอบ (ข้อความ) | operations |
@@ -131,7 +132,7 @@
 **KPI `collection_stats`:**
 
 - **operations / default driver:** ใช้ `MobileHomeCollectionStatsService` + `GET api/gethomecollectionstats` (มีแล้ว — employee scope)
-- **executive:** endpoint ใหม่หรือ parameter `scope=org` — aggregate ตามสิทธิ์ role (ไม่ใช่แค่รายการของตัวเอง) — **เฟส 2**
+- **executive:** `MobileExecutiveOverviewService` + `GET api/mobile/dashboard/executive` — scope `work_routes` / `organization` (M6 ☑)
 
 **UI:** ย้าย / duplicate `HomeCollectionStatsPanel` ขึ้น `home1.dart` เมื่อ layout เปิด widget นี้
 

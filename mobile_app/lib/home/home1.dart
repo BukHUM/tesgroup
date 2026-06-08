@@ -15,6 +15,7 @@ import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/widgets/employee_profile_card.dart';
 import 'package:flutterapp/widgets/home_collection_stats_panel.dart';
+import 'package:flutterapp/widgets/home_executive_overview_panel.dart';
 import 'package:flutterapp/widgets/mobile_demo_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
@@ -34,6 +35,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   bool isNeedCheckIN = false;
   late Map<String, dynamic> _userinfo;
   bool _profileSynced = false;
+  int _homeRefreshToken = 0;
 
   @override
   void initState() {
@@ -157,6 +159,9 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                   await MobileConfigService.instance.refreshFromServer();
                   await _refreshEmployeeProfile();
                   await _refreshServerClock();
+                  if (mounted) {
+                    setState(() => _homeRefreshToken++);
+                  }
                 },
                 child: CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -197,6 +202,22 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                           child: Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: HomeCollectionStatsPanel(userinfo: _userinfo),
+                          ),
+                        );
+                      },
+                    ),
+                    ListenableBuilder(
+                      listenable: MobileConfigService.instance,
+                      builder: (context, _) {
+                        if (!MobileAppPolicy.showHomeWidget('executive_overview')) {
+                          return const SliverToBoxAdapter(child: SizedBox.shrink());
+                        }
+                        return SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: HomeExecutiveOverviewPanel(
+                              refreshToken: _homeRefreshToken,
+                            ),
                           ),
                         );
                       },

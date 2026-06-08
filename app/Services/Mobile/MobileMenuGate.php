@@ -97,6 +97,7 @@ class MobileMenuGate
     {
         return match ($widgetKey) {
             'collection_stats' => 'ไม่มีสิทธิ์ดูสถิติเก็บขนบนหน้า Home — ติดต่อผู้ดูแลระบบ',
+            'executive_overview' => 'ไม่มีสิทธิ์ดูภาพรวมผู้บริหารบนหน้า Home — ติดต่อผู้ดูแลระบบ',
             default => 'ไม่มีสิทธิ์แสดงส่วนนี้บนหน้า Home — ติดต่อผู้ดูแลระบบ',
         };
     }

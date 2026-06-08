@@ -136,6 +136,41 @@ class MobileMenuGateTest extends TestCase
         $this->assertSame(MobileHomeCollectionStatsService::SCOPE_WORK_ROUTES, $scope);
     }
 
+    public function test_executive_layout_allows_executive_overview_widget(): void
+    {
+        $executive = Dashboard::query()->where('code', Dashboard::CODE_EXECUTIVE)->firstOrFail();
+
+        $role = Role::query()->create([
+            'name' => 'Exec Mobile',
+            'description' => 'test',
+            'hierarchy_level' => 500,
+            'inactive' => 0,
+            'permissions' => json_encode([]),
+            'web_permissions' => json_encode([]),
+            'allow_web_login' => 1,
+            'allow_mobile_login' => 1,
+        ]);
+
+        $role->dashboards()->sync([
+            $executive->id => ['is_default' => true],
+        ]);
+
+        $user = User::query()->create([
+            'email' => 'exec@test.local',
+            'password' => 'password',
+            'uname' => 'exec1',
+            'full_name' => 'Executive',
+            'inactive' => 0,
+        ]);
+        $user->roles()->attach($role->id);
+
+        $gate = app(MobileMenuGate::class);
+        $fresh = $user->fresh(['roles']);
+
+        $this->assertTrue($gate->allowsWidget($fresh, 'executive_overview'));
+        $this->assertFalse($gate->allowsWidget($fresh, 'collection_stats'));
+    }
+
     private function ensureSchema(): void
     {
         Schema::dropIfExists('tb_role_dashboard');
