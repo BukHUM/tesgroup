@@ -48,11 +48,23 @@ class _LoginState extends State<Login> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        unawaited(_loadPublicConfig());
-        unawaited(_prepareDeviceIdentity());
-        unawaited(checkToken());
+        unawaited(_bootstrapLoginScreen());
       }
     });
+  }
+
+  Future<void> _bootstrapLoginScreen() async {
+    await _loadPublicConfig();
+    if (!mounted) return;
+    await loginEnsureGpsEnabled(context);
+    if (!mounted) return;
+    await _prepareDeviceIdentity();
+    if (!mounted) return;
+    await checkToken();
+  }
+
+  Future<bool> _ensureGpsBeforeLogin() async {
+    return loginEnsureGpsEnabled(context, reuseRecentOk: true);
   }
 
   Future<void> _loadPublicConfig() async {
@@ -168,6 +180,17 @@ class _LoginState extends State<Login> {
       return;
     }
 
+    if (!await _ensureGpsBeforeLogin()) {
+      if (!mounted) return;
+      if (!autoAttempt) {
+        setState(() {
+          _loginAlert = '* ต้องเปิด GPS / อนุญาตตำแหน่งก่อนเข้าสู่ระบบ';
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+
     setState(() {
       _loginInProgress = true;
       _loginAlert = '';
@@ -255,6 +278,15 @@ class _LoginState extends State<Login> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_passwordController.text.isEmpty) {
       setState(() => _loginAlert = '* กรุณากรอกรหัสผ่าน');
+      return;
+    }
+    if (!mounted) return;
+
+    if (!await _ensureGpsBeforeLogin()) {
+      if (!mounted) return;
+      setState(() {
+        _loginAlert = '* ต้องเปิด GPS / อนุญาตตำแหน่งก่อนเข้าสู่ระบบ';
+      });
       return;
     }
     if (!mounted) return;

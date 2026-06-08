@@ -27,6 +27,7 @@ void main() {
         features: MobileRemoteConfigFeatures.defaults(),
         messages: MobileRemoteConfigMessages.defaults(),
         userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+        homeLayout: MobileHomeLayout.defaults(),
       ),
     );
   });
@@ -60,6 +61,7 @@ void main() {
         features: MobileRemoteConfigFeatures.defaults(),
         messages: MobileRemoteConfigMessages.defaults(),
         userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+        homeLayout: MobileHomeLayout.defaults(),
       ),
     );
     const user = {'mobile_super_user': 0};
