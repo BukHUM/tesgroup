@@ -83,7 +83,8 @@
 
 | Path สัมพัทธ์ (ระบบเก่า) | โมดูล / การใช้งาน |
 |---------------------------|-------------------|
-| `api/auth/login` | Login |
+| `api/auth/login` | Login (username + password) |
+| `api/auth/login-imei` | **planned** — Login ด้วย IMEI/รหัสเครื่อง (ดู [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md)) |
 | `api/auth/getUserLogin` | ตรวจ token ตอนเปิดแอป |
 | `api/localstorage/data/save` | sync manual |
 | `api/getdatetime` | Home |

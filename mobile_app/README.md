@@ -34,7 +34,8 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_release_ready.ps1
   `flutter run -d android --dart-define=API_BASE_URL=http://10.0.2.2/tesgroup/public/`
 - **Production (ภายหลัง):** ส่ง `API_BASE_URL` ตอน build release ให้ตรงโฮสต์จริง
 - **โหมดอุปกรณ์ vs จำลอง:** ใน `lib/utils/services.dart` ฟิลด์ `runOnMobliePhone` (ใช้ควบคุมพฤติกรรมเช่น QR / mock บางจุด) ให้ตรงกับสภาพที่ทดสอบ
-- **ล็อกอิน:** ต้องมี backend ตามสัญญา API และบัญชีทดสอบที่ถูกต้อง — ดู `../docs/MOBILE_API_CONTRACT.md`
+- **ล็อกอิน:** ต้องมี backend ตามสัญญา API และบัญชีทดสอบที่ถูกต้อง — ดู `../docs/MOBILE_API_CONTRACT.md`  
+  - **Planned:** login หลักด้วย IMEI + ปุ่มสลับ username/password — requirement [`../docs/MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](../docs/MOBILE_IMEI_LOGIN_REQUIREMENTS.md)
 
 ## ล็อกในแอป (ดูได้จากหน้า Login)
 

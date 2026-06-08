@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use App\Support\AuditLogRecorder;
+use App\Support\MobileDeviceId;
+use App\Support\MobileLoginMode;
 use App\Support\UserWorkRoutePolicy;
 
 class UserController extends Controller
@@ -137,6 +139,7 @@ class UserController extends Controller
             'user_code' => ['required', 'string', 'max:20', Rule::unique('tb_user', 'user_code')],
             'inactive' => 'boolean',
             'mobile_training_mode' => 'boolean',
+            ...$this->mobileLoginFieldRules(),
             'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
             'route_zone_ids' => $requiresWorkRoutes ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
             'route_zone_ids.*' => [
@@ -202,6 +205,9 @@ class UserController extends Controller
                 'user_code' => $request->user_code,
                 'inactive' => $request->has('inactive') ? 1 : 0,
                 'mobile_training_mode' => $request->boolean('mobile_training_mode'),
+                'mobile_device_id' => MobileDeviceId::normalize($request->input('mobile_device_id')),
+                'mobile_login_mode' => MobileLoginMode::normalize($request->input('mobile_login_mode')),
+                'mobile_device_note' => $request->input('mobile_device_note'),
                 'update_by' => auth()->id(),
             ]);
 
@@ -318,6 +324,7 @@ class UserController extends Controller
             'user_code' => ['nullable', 'string', 'max:20', Rule::unique('tb_user', 'user_code')->ignore($user->id)],
             'inactive' => 'boolean',
             'mobile_training_mode' => 'boolean',
+            ...$this->mobileLoginFieldRules($user),
             'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
             'remove_avatar' => 'nullable|boolean',
             'route_zone_ids' => $requiresWorkRoutes ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
@@ -384,6 +391,9 @@ class UserController extends Controller
                 'user_code' => $request->user_code,
                 'inactive' => $request->has('inactive') ? 1 : 0,
                 'mobile_training_mode' => $request->boolean('mobile_training_mode'),
+                'mobile_device_id' => MobileDeviceId::normalize($request->input('mobile_device_id')),
+                'mobile_login_mode' => MobileLoginMode::normalize($request->input('mobile_login_mode')),
+                'mobile_device_note' => $request->input('mobile_device_note'),
                 'update_by' => auth()->id(),
             ];
 
@@ -1177,6 +1187,43 @@ class UserController extends Controller
             'user_code' => $user->user_code,
             'message' => 'พร้อมพิมพ์ QR Code',
         ]);
+    }
+
+    /**
+     * Clear registered mobile device binding for a user.
+     */
+    public function clearMobileDevice(Request $request, User $user): RedirectResponse
+    {
+        $user->loadMissing('roles');
+
+        if (! auth()->user()->canWebManageWebUser($user)) {
+            abort(403, 'คุณไม่มีสิทธิ์แก้ไขบัญชีนี้');
+        }
+
+        $user->tokens()->delete();
+        $user->update([
+            'mobile_device_id' => null,
+            'update_by' => auth()->id(),
+        ]);
+
+        return redirect()
+            ->route('users.show', $user)
+            ->with('success', 'ล้างการผูกเครื่องมือถือเรียบร้อยแล้ว');
+    }
+
+    /** @return array<string, mixed> */
+    protected function mobileLoginFieldRules(?User $ignoreUser = null): array
+    {
+        $uniqueDevice = Rule::unique('tb_user', 'mobile_device_id');
+        if ($ignoreUser !== null) {
+            $uniqueDevice = $uniqueDevice->ignore($ignoreUser->id);
+        }
+
+        return [
+            'mobile_device_id' => ['nullable', 'string', 'max:32', 'regex:/^[0-9A-Za-z\-]+$/', $uniqueDevice],
+            'mobile_login_mode' => ['required', Rule::in(MobileLoginMode::all())],
+            'mobile_device_note' => ['nullable', 'string', 'max:255'],
+        ];
     }
 
     private function authorizeUserQrMutation(User $user): void

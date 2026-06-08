@@ -31,6 +31,10 @@ class MyUser extends Model implements AuthenticatableContract
         'gen_lot',
         'seq',
         'old_uid',
+        'mobile_training_mode',
+        'mobile_device_id',
+        'mobile_login_mode',
+        'mobile_device_note',
     ];
 
     protected $casts = [

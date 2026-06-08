@@ -65,6 +65,12 @@
 ### B. Auth / session / home
 
 - [~] Login + restore session (`getUserLogin`) — ใช้งานได้; ยังไม่ E2E ครบ role
+- [ ] **IMEI login (ตามเฟส)** — ดู [`MOBILE_IMEI_LOGIN_PLAN.md`](./MOBILE_IMEI_LOGIN_PLAN.md)
+  - [x] P1 DB: `mobile_device_id`, `mobile_login_mode`
+  - [x] P2 API: `POST /auth/login-imei` + enforce mode + tests
+  - [x] P3 Web: section มือถือใน `/users`
+  - [x] P4 Flutter: โหมด IMEI + ปุ่มสลับ username
+  - [ ] P5 UAT คนขับ
 - [ ] ทดสอบ manual: login / logout / token หมดอายุ
 - [~] `getdatetime` + `gethomecollectionstats` — ต่อ API แล้ว; ยืนยันบน production-like URL
 

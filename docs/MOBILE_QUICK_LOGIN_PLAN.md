@@ -2,8 +2,8 @@
 
 เอกสารสรุปแนวทางและคำถามธุรกิจสำหรับ **ลดขั้นตอน login บนมือถือ** โดยยังคงความปลอดภัย — ใช้ตัดสินใจก่อน implement
 
-**อัปเดต:** 2026-06-04  
-**สถานะ:** ร่างวางแผน — **ยังไม่ implement** (รอคำตอบธุรกิจ + เลือกเฟส)
+**อัปเดต:** 2026-06-08  
+**สถานะ:** ธุรกิจตัดสินใจแล้ว — **ใช้ IMEI binding เป็นหลัก** (ดู [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md)) — **ยังไม่ implement**
 
 ---
 
@@ -15,6 +15,8 @@
 | [`MOBILE_REMOTE_CONFIG_PLAN.md`](./MOBILE_REMOTE_CONFIG_PLAN.md) | Remote config / feature flag จากหลังบ้าน |
 | [`SECURITY_PERFORMANCE_CHECKLIST.md`](./SECURITY_PERFORMANCE_CHECKLIST.md) | S4.2 re-auth (PIN / biometrics) |
 | [`USER_ACCOUNTS.md`](./USER_ACCOUNTS.md) | บัญชี บทบาท `allow_mobile_login` |
+| [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md) | Requirement ล็อกแล้ว — login หลักด้วย IMEI |
+| [`MOBILE_IMEI_LOGIN_PLAN.md`](./MOBILE_IMEI_LOGIN_PLAN.md) | **แผนพัฒนาเฟส 0–6** — ลำดับ PR และ checklist |
 | [`MOBILE_CODE_REVIEW_PLAN.md`](./MOBILE_CODE_REVIEW_PLAN.md) | แผนรีวิวแอป |
 
 ---
@@ -26,7 +28,9 @@
 | **ผู้ใช้หลัก** | พนักงานขับรถ / ภาคสนาม |
 | **ความต้องการ** | เข้าแอปเร็วที่สุด — อยาก **กรอกแค่รหัสพนักงาน** แล้วใช้งานได้ |
 | **ข้อจำกัดด้านความปลอดภัย** | คนอื่นที่ **รู้แค่รหัสพนักงาน** ต้อง **login ไม่ได้** (โดยเฉพาะจากมือถือส่วนตัว) |
-| **สถานะโค้ดวันนี้** | Login มาตรฐาน `uname` + password → Sanctum token; มี fast restore session; ยัง **ไม่มี** device binding / PIN / quick login API |
+| **สถานะโค้ดวันนี้** | Login มาตรฐาน `uname` + password → Sanctum token; มี fast restore session; ยัง **ไม่มี** IMEI login / device binding / PIN / quick login API |
+
+> **การตัดสินใจ 2026-06-08:** ใช้แนว **IMEI binding + ตั้งค่าจากหน้าพนักงาน** แทนแผน device binding แบบ generic ใน §4.2 — รายละเอียดครบใน [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md). แผน PIN (§4.1) และสแกนบัตร (§4.3) ยังเป็นทางเลือกเสริมภายหลัง.
 
 ---
 
@@ -177,7 +181,7 @@
 
 | วันที่ | ผู้ตัดสินใจ | สรุปที่เลือก | หมายเหตุ |
 |--------|-------------|--------------|----------|
-| | | | |
+| 2026-06-08 | ลูกค้า / ทีม | **Login หลักด้วย IMEI** + admin ตั้ง IMEI/โหมด login จาก **ผู้ใช้และสิทธิ์** + ปุ่มสลับ username บนแอป | Spec: [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md) |
 
 ---
 
@@ -186,3 +190,4 @@
 | วันที่ | รายการ |
 |--------|--------|
 | 2026-06-04 | ร่างแรก — สรุปจากการวิเคราะห์ quick login สำหรับคนขับ (ยังไม่ implement) |
+| 2026-06-08 | อ้างอิง requirement IMEI login ที่ล็อกแล้ว — แทน device binding แบบ generic |

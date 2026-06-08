@@ -98,6 +98,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('users/bulk-action', [UserController::class, 'bulkAction'])->name('users.bulk-action');
         Route::get('users/{user}/avatar-image', [UserAvatarController::class, 'show'])->name('users.avatar.show');
         Route::post('users/{user}/generate-qr', [UserController::class, 'generateQR'])->name('users.generate-qr');
+        Route::post('users/{user}/clear-mobile-device', [UserController::class, 'clearMobileDevice'])->name('users.clear-mobile-device');
         Route::post('users/{user}/rotate-qr', [UserController::class, 'rotateQR'])->name('users.rotate-qr');
         Route::post('users/{user}/print-qr', [UserController::class, 'printQR'])->name('users.print-qr');
         Route::resource('users', UserController::class);

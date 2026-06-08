@@ -47,6 +47,19 @@
 - ระบบ validation
 - เปลี่ยนรหัสผ่าน (optional)
 
+### 📱 **มือถือ / ล็อกอินแอป (planned — ยังไม่ implement)**
+
+> Requirement ล็อกแล้ว: [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](../docs/MOBILE_IMEI_LOGIN_REQUIREMENTS.md)  
+> อยู่ภายใต้เมนู **ผู้ใช้และสิทธิ์** → **พนักงาน** (`/users`)
+
+| ฟิลด์ | คำอธิบาย |
+|-------|----------|
+| **IMEI มือถือ** (`mobile_device_id`) | รหัส IMEI (Android) หรือรหัสเครื่องที่ admin ลงทะเบียน (iOS) — หนึ่งค่าต่อ user, unique ทั้งระบบ |
+| **ช่องทางล็อกอินแอป** (`mobile_login_mode`) | `imei` = IMEI เท่านั้น · `username` = ชื่อผู้ใช้+รหัสผ่านเท่านั้น · `both` = ได้ทั้งสอง (ค่าเริ่มต้นแนะนำ) |
+| **หมายเหตุเครื่อง** (optional) | ช่วย admin จำรุ่น/รถที่ใช้เครื่อง |
+
+หน้า **show** จะแสดง IMEI (mask) และปุ่ม **ล้างการผูก IMEI** เมื่อมือถือหายหรือเปลี่ยนเครื่อง
+
 ## 🔐 **ระบบ Authentication & Authorization**
 
 ### 🛡️ **Middleware**
@@ -146,6 +159,7 @@
 
 ## 🔮 **การพัฒนาต่อ**
 
+- **ล็อกอินแอปด้วย IMEI** — ตั้งค่า IMEI และโหมด login จากหน้าพนักงาน (ดู [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](../docs/MOBILE_IMEI_LOGIN_REQUIREMENTS.md))
 - เพิ่มระบบ permissions แบบละเอียด
 - เพิ่มประวัติการใช้งานจริง
 - เพิ่มระบบ notification

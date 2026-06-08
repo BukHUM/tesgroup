@@ -1,3 +1,5 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:flutter/material.dart';
 import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/manual/manual.page.dart';
@@ -89,8 +91,14 @@ class LoginScreenBody extends StatelessWidget {
     this.isRestoringSession = false,
     this.loginInProgress = false,
     this.maintenanceMode = false,
+    this.useUsernameLogin = false,
+    this.deviceIdDisplay = '',
+    this.deviceIdFull = '',
     required this.onToggleObscure,
     required this.onSubmit,
+    this.onSubmitImei,
+    this.onSwitchToUsernameLogin,
+    this.onSwitchToImeiLogin,
   });
 
   final GlobalKey<FormState> formKey;
@@ -102,8 +110,14 @@ class LoginScreenBody extends StatelessWidget {
   final bool isRestoringSession;
   final bool loginInProgress;
   final bool maintenanceMode;
+  final bool useUsernameLogin;
+  final String deviceIdDisplay;
+  final String deviceIdFull;
   final VoidCallback onToggleObscure;
   final VoidCallback onSubmit;
+  final VoidCallback? onSubmitImei;
+  final VoidCallback? onSwitchToUsernameLogin;
+  final VoidCallback? onSwitchToImeiLogin;
 
   bool get _formLocked => isRestoringSession || loginInProgress;
 
@@ -210,134 +224,19 @@ class LoginScreenBody extends StatelessWidget {
                                 height: 1.35,
                               ),
                             ),
-                            if (isRestoringSession) ...[
+                            if (isRestoringSession || (loginInProgress && !useUsernameLogin)) ...[
                               const SizedBox(height: 16),
-                              const InlineLoadingBanner(
-                                message: 'กำลังเข้าสู่ระบบ…',
+                              InlineLoadingBanner(
+                                message: isRestoringSession
+                                    ? 'กำลังเข้าสู่ระบบ…'
+                                    : 'กำลังเข้าสู่ระบบด้วยเครื่อง…',
                               ),
                             ],
                             const SizedBox(height: 28),
-                            IgnorePointer(
-                              ignoring: _formLocked,
-                              child: Opacity(
-                                opacity: _formLocked ? 0.55 : 1,
-                                child: Form(
-                              key: formKey,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  TextFormField(
-                                    controller: unameController,
-                                    textInputAction: TextInputAction.next,
-                                    autofillHints: const [
-                                      AutofillHints.username,
-                                    ],
-                                    style: GoogleFonts.prompt(fontSize: 16),
-                                    decoration: loginFieldDecoration(
-                                      label: 'อีเมล หรือ ไอดีพนักงาน',
-                                      prefix: FontAwesomeIcons.user,
-                                    ),
-                                    validator: (v) {
-                                      if (v == null || v.trim().isEmpty) {
-                                        return 'กรุณากรอกอีเมลหรือไอดีพนักงาน';
-                                      }
-                                      return null;
-                                    },
-                                    onFieldSubmitted: (_) =>
-                                        passwordFocus.requestFocus(),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  TextFormField(
-                                    controller: passwordController,
-                                    focusNode: passwordFocus,
-                                    obscureText: obscurePassword,
-                                    textInputAction: TextInputAction.done,
-                                    autofillHints: const [
-                                      AutofillHints.password,
-                                    ],
-                                    style: GoogleFonts.prompt(fontSize: 16),
-                                    decoration: loginFieldDecoration(
-                                      label: 'รหัสผ่าน',
-                                      prefix: FontAwesomeIcons.lock,
-                                      suffix: IconButton(
-                                        tooltip: obscurePassword
-                                            ? 'แสดงรหัสผ่าน'
-                                            : 'ซ่อนรหัสผ่าน',
-                                        onPressed: onToggleObscure,
-                                        icon: FaIcon(
-                                          obscurePassword
-                                              ? FontAwesomeIcons.eye
-                                              : FontAwesomeIcons.eyeSlash,
-                                          size: 18,
-                                          color: AppTheme.gray600,
-                                        ),
-                                      ),
-                                    ),
-                                    validator: (v) {
-                                      if (v == null || v.isEmpty) {
-                                        return 'กรุณากรอกรหัสผ่าน';
-                                      }
-                                      return null;
-                                    },
-                                    onFieldSubmitted: (_) {
-                                      if (_formLocked) return;
-                                      FocusManager.instance.primaryFocus
-                                          ?.unfocus();
-                                      onSubmit();
-                                    },
-                                  ),
-                                  if (loginAlert.isNotEmpty) ...[
-                                    const SizedBox(height: 16),
-                                    Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: AppTheme.error
-                                            .withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: AppTheme.error
-                                              .withValues(alpha: 0.35),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          const FaIcon(
-                                            FontAwesomeIcons.triangleExclamation,
-                                            size: 18,
-                                            color: AppTheme.error,
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              loginAlert,
-                                              style: GoogleFonts.prompt(
-                                                fontSize: 13,
-                                                color: const Color(0xFF991B1B),
-                                                height: 1.35,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 32),
-                                  loginGradientButton(
-                                    onPressed: maintenanceMode || _formLocked
-                                        ? null
-                                        : () {
-                                            FocusManager.instance.primaryFocus
-                                                ?.unfocus();
-                                            onSubmit();
-                                          },
-                                  ),
-                                ],
-                              ),
-                            ),
-                              ),
-                            ),
+                            if (!useUsernameLogin)
+                              _imeiLoginPanel(context)
+                            else
+                              _usernameLoginPanel(context),
                           ],
                         ),
                       ),
@@ -381,6 +280,248 @@ class LoginScreenBody extends StatelessWidget {
             ),
             _copyrightFooter(context),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _loginAlertBox() {
+    if (loginAlert.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppTheme.error.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: AppTheme.error.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const FaIcon(
+                FontAwesomeIcons.triangleExclamation,
+                size: 18,
+                color: AppTheme.error,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  loginAlert,
+                  style: GoogleFonts.prompt(
+                    fontSize: 13,
+                    color: const Color(0xFF991B1B),
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _imeiLoginPanel(BuildContext context) {
+    return IgnorePointer(
+      ignoring: _formLocked,
+      child: Opacity(
+        opacity: _formLocked ? 0.55 : 1,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppTheme.primary50,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                border: Border.all(color: AppTheme.primary100),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const FaIcon(
+                        FontAwesomeIcons.mobileScreen,
+                        size: 20,
+                        color: AppTheme.primary600,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'เข้าสู่ระบบด้วยเครื่องที่ลงทะเบียน',
+                          style: GoogleFonts.prompt(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.gray800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (deviceIdFull.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'รหัสสำหรับลงทะเบียน (แจ้งผู้ดูแลระบบ):',
+                      style: GoogleFonts.prompt(
+                        fontSize: 11,
+                        color: AppTheme.gray600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      deviceIdFull,
+                      style: GoogleFonts.prompt(
+                        fontSize: 12,
+                        color: AppTheme.gray800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ).copyWith(fontFamily: 'monospace'),
+                    ),
+                  ] else if (deviceIdDisplay.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'รหัสเครื่อง: $deviceIdDisplay',
+                      style: GoogleFonts.prompt(
+                        fontSize: 12,
+                        color: AppTheme.gray600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Text(
+                    'ระบบจะใช้รหัสเครื่องนี้ตรวจสอบกับที่ผู้ดูแลระบบลงทะเบียนไว้',
+                    style: GoogleFonts.prompt(
+                      fontSize: 12,
+                      color: AppTheme.gray600,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            _loginAlertBox(),
+            const SizedBox(height: 24),
+            loginGradientButton(
+              onPressed: maintenanceMode || _formLocked
+                  ? null
+                  : () {
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      onSubmitImei?.call();
+                    },
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: _formLocked ? null : onSwitchToUsernameLogin,
+              child: Text(
+                'ล็อกอินด้วยชื่อผู้ใช้',
+                style: GoogleFonts.prompt(
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.primary700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _usernameLoginPanel(BuildContext context) {
+    return IgnorePointer(
+      ignoring: _formLocked,
+      child: Opacity(
+        opacity: _formLocked ? 0.55 : 1,
+        child: Form(
+          key: formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: unameController,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.username],
+                style: GoogleFonts.prompt(fontSize: 16),
+                decoration: loginFieldDecoration(
+                  label: 'อีเมล หรือ ไอดีพนักงาน',
+                  prefix: FontAwesomeIcons.user,
+                ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return 'กรุณากรอกอีเมลหรือไอดีพนักงาน';
+                  }
+                  return null;
+                },
+                onFieldSubmitted: (_) => passwordFocus.requestFocus(),
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: passwordController,
+                focusNode: passwordFocus,
+                obscureText: obscurePassword,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.password],
+                style: GoogleFonts.prompt(fontSize: 16),
+                decoration: loginFieldDecoration(
+                  label: 'รหัสผ่าน',
+                  prefix: FontAwesomeIcons.lock,
+                  suffix: IconButton(
+                    tooltip: obscurePassword
+                        ? 'แสดงรหัสผ่าน'
+                        : 'ซ่อนรหัสผ่าน',
+                    onPressed: onToggleObscure,
+                    icon: FaIcon(
+                      obscurePassword
+                          ? FontAwesomeIcons.eye
+                          : FontAwesomeIcons.eyeSlash,
+                      size: 18,
+                      color: AppTheme.gray600,
+                    ),
+                  ),
+                ),
+                validator: (v) {
+                  if (v == null || v.isEmpty) {
+                    return 'กรุณากรอกรหัสผ่าน';
+                  }
+                  return null;
+                },
+                onFieldSubmitted: (_) {
+                  if (_formLocked) return;
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  onSubmit();
+                },
+              ),
+              _loginAlertBox(),
+              const SizedBox(height: 32),
+              loginGradientButton(
+                onPressed: maintenanceMode || _formLocked
+                    ? null
+                    : () {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        onSubmit();
+                      },
+              ),
+              if (onSwitchToImeiLogin != null) ...[
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: _formLocked ? null : onSwitchToImeiLogin,
+                  child: Text(
+                    'กลับไปล็อกอินด้วยเครื่อง',
+                    style: GoogleFonts.prompt(
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.primary700,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

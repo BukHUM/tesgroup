@@ -49,6 +49,7 @@
 
 - [x] **S4.1** **session / logout** — `POST api/auth/logout` (Sanctum revoke) + แอปเรียก `Services.revokeAuthTokenOnServer()` ก่อนล้าง token ใน `_performLogout`  
 - [ ] **S4.2** **re-auth** (PIN / biometrics) สำหรับ flow อ่อนไหว — *ดูแผน [`MOBILE_QUICK_LOGIN_PLAN.md`](./MOBILE_QUICK_LOGIN_PLAN.md)*  
+- [ ] **S4.2b** **IMEI / device-bound login** — enforce ฝั่ง server, 1 IMEI ต่อ user, ล้าง binding จาก `/users` — *requirement [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md)*
 - [x] **S4.3** **dependency** — บันทึกความเสี่ยง `scoped_model` + `flutter_bluetooth_serial` ใน `pubspec.yaml` + snapshot outdated  
 - [ ] **S4.4** (ถ้ามี store) **Play App Signing / obfuscation** — ใช้ `scripts/build_release_apk.ps1` (`--obfuscate` + split debug info); นโยบายลงนาม Google ทำตาม Play Console  
 

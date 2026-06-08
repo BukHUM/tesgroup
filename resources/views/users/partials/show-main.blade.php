@@ -44,6 +44,44 @@
     </dl>
 @endcomponent
 
+@php
+    use App\Support\MobileLoginMode;
+@endphp
+@component('hospitals.partials.form-section', [
+    'id' => 'show-mobile-login',
+    'title' => 'มือถือ / ล็อกอินแอป',
+    'icon' => 'fas fa-mobile-screen-button',
+    'iconClass' => 'text-primary-600',
+    'tone' => 'line',
+])
+    <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
+        <div>
+            <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">IMEI / รหัสเครื่อง</dt>
+            <dd class="mt-1 font-mono text-sm text-gray-900">{{ $user->maskedMobileDeviceId() ?: '— ยังไม่ผูกเครื่อง —' }}</dd>
+        </div>
+        <div>
+            <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">ช่องทางล็อกอิน</dt>
+            <dd class="mt-1 text-sm text-gray-900">{{ MobileLoginMode::labels()[$user->resolvedMobileLoginMode()] ?? $user->resolvedMobileLoginMode() }}</dd>
+        </div>
+        @if($user->mobile_device_note)
+            <div class="sm:col-span-2">
+                <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">หมายเหตุเครื่อง</dt>
+                <dd class="mt-1 text-sm text-gray-900">{{ $user->mobile_device_note }}</dd>
+            </div>
+        @endif
+    </dl>
+    @if($canManage && filled($user->mobile_device_id))
+        <form method="POST" action="{{ route('users.clear-mobile-device', $user) }}" class="mt-4"
+              onsubmit="return confirm('ล้างการผูกเครื่องและ revoke token ทั้งหมดของผู้ใช้นี้?');">
+            @csrf
+            <button type="submit"
+                    class="inline-flex items-center rounded-md border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
+                <i class="fas fa-unlink mr-1.5"></i>ล้างการผูก IMEI
+            </button>
+        </form>
+    @endif
+@endcomponent
+
 @component('hospitals.partials.form-section', [
     'id' => 'show-role',
     'title' => 'บทบาทและตำแหน่ง',

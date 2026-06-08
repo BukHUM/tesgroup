@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/config/api_config.dart';
 import 'package:flutterapp/login/login_auth.dart';
 import 'package:flutterapp/login/login_form_ui.dart';
+import 'package:flutterapp/login/login_imei.dart';
 import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
@@ -30,6 +31,10 @@ class _LoginState extends State<Login> {
   bool _loginInProgress = false;
   bool _maintenanceMode = false;
   String _maintenanceMessage = '';
+  bool _useUsernameLogin = false;
+  String _deviceIdDisplay = '';
+  String _deviceIdFull = '';
+  MobileDeviceIdentity? _deviceIdentity;
 
   @override
   void initState() {
@@ -37,6 +42,7 @@ class _LoginState extends State<Login> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(_loadPublicConfig());
+        unawaited(_prepareDeviceIdentity());
         unawaited(checkToken());
       }
     });
@@ -52,6 +58,25 @@ class _LoginState extends State<Login> {
         _loginAlert = _maintenanceMessage;
       }
     });
+  }
+
+  Future<void> _prepareDeviceIdentity() async {
+    try {
+      final identity = await readMobileDeviceIdentity();
+      if (!mounted) return;
+      setState(() {
+        _deviceIdentity = identity;
+        if (identity == null) {
+          _deviceIdFull = '';
+          _deviceIdDisplay = '';
+        } else {
+          _deviceIdFull = identity.deviceId;
+          _deviceIdDisplay = formatDeviceIdForDisplay(identity.deviceId);
+        }
+      });
+    } catch (_) {
+      // Device id optional — user can switch to username login.
+    }
   }
 
   @override
@@ -75,7 +100,12 @@ class _LoginState extends State<Login> {
       if (!mounted) return;
 
       final token = await Services().getGlobalVariable(Services().keyToken);
-      if (token.trim().isEmpty) return;
+      if (token.trim().isEmpty) {
+        if (!_useUsernameLogin) {
+          await _submitImeiLogin(autoAttempt: true);
+        }
+        return;
+      }
       if (!mounted || _loginInProgress) return;
 
       final sv = Services();
@@ -93,6 +123,112 @@ class _LoginState extends State<Login> {
     } finally {
       if (mounted) {
         setState(() => _isRestoringSession = false);
+      }
+    }
+  }
+
+  void _switchToUsernameLogin() {
+    setState(() {
+      _useUsernameLogin = true;
+      _loginAlert = '';
+    });
+  }
+
+  void _switchToImeiLogin() {
+    setState(() {
+      _useUsernameLogin = false;
+      _loginAlert = '';
+    });
+    unawaited(_submitImeiLogin(autoAttempt: false));
+  }
+
+  Future<void> _submitImeiLogin({required bool autoAttempt}) async {
+    if (!mounted || _loginInProgress || _useUsernameLogin || _maintenanceMode) {
+      return;
+    }
+
+    final identity = _deviceIdentity ?? await readMobileDeviceIdentity();
+    if (!mounted) return;
+    if (identity == null) {
+      if (!autoAttempt) {
+        setState(() {
+          _loginAlert =
+              '* ไม่พบรหัสเครื่อง กรุณาใช้ล็อกอินด้วยชื่อผู้ใช้ หรือติดต่อผู้ดูแลระบบ';
+        });
+      }
+      return;
+    }
+
+    setState(() {
+      _loginInProgress = true;
+      _loginAlert = '';
+      _deviceIdentity = identity;
+      _deviceIdFull = identity.deviceId;
+      _deviceIdDisplay = formatDeviceIdForDisplay(identity.deviceId);
+    });
+
+    final sv1 = Services();
+    sv1.showLoading = false;
+    if (!autoAttempt) {
+      sv1.loadingService(context).show();
+    }
+
+    final sv = Services();
+    sv.showLoading = false;
+    sv.apiUrl = 'api/auth/login-imei';
+    final params = <String, String>{
+      'device_id': identity.deviceId,
+      'device_platform': identity.platform,
+    };
+
+    var navigatedAway = false;
+    try {
+      final res = await sv.postData(params, context, null);
+      if (!mounted) return;
+
+      final status = res['statusCode'];
+      final okHttp = status == 200 || status == '200';
+      if (okHttp) {
+        final ok = await loginSaveTokenAndNavigate(
+          context,
+          res,
+          onAlert: (msg) => setState(() => _loginAlert = msg),
+          onPasswordCleared: () {},
+        );
+        if (!mounted) return;
+        if (ok) {
+          navigatedAway = true;
+          return;
+        }
+        if (!autoAttempt) {
+          sv1.loadingService(context).hide();
+        }
+        setState(() {
+          _loginAlert =
+              '* เข้าสู่ระบบแล้วแต่เปิดหน้าหลักไม่ได้ กรุณาลองใหม่หรือรีสตาร์ทแอป';
+        });
+      } else {
+        final message = loginFailureMessage(res);
+        if (!autoAttempt || message.isNotEmpty) {
+          setState(() => _loginAlert = message);
+        }
+        if (!autoAttempt) {
+          sv1.loadingService(context).hide();
+        }
+      }
+    } catch (e, st) {
+      debugPrint('login-imei: $e\n$st');
+      if (!mounted) return;
+      if (!autoAttempt) {
+        setState(() {
+          _loginAlert =
+              '* เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตหรือว่า Laravel เปิดที่ ${ApiConfig.normalizedRoot()}';
+        });
+        sv1.loadingService(context).hide();
+      }
+    } finally {
+      if (mounted && !navigatedAway) {
+        setState(() => _loginInProgress = false);
       }
     }
   }
@@ -190,10 +326,16 @@ class _LoginState extends State<Login> {
       isRestoringSession: _isRestoringSession,
       loginInProgress: _loginInProgress,
       maintenanceMode: _maintenanceMode,
+      useUsernameLogin: _useUsernameLogin,
+      deviceIdDisplay: _deviceIdDisplay,
+      deviceIdFull: _deviceIdFull,
       onToggleObscure: () {
         setState(() => _obscurePassword = !_obscurePassword);
       },
       onSubmit: () => unawaited(_submitLogin()),
+      onSubmitImei: () => unawaited(_submitImeiLogin(autoAttempt: false)),
+      onSwitchToUsernameLogin: _switchToUsernameLogin,
+      onSwitchToImeiLogin: _switchToImeiLogin,
     );
   }
 }

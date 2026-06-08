@@ -67,7 +67,8 @@
 
 - รหัสผ่านทั้งหมดคือ `password123` (สำหรับการทดสอบ)
 - ข้อมูลทั้งหมดถูกสร้างผ่าน Laravel Seeders
-- สามารถแก้ไขข้อมูลได้ผ่านหน้า Users Management
+- สามารถแก้ไขข้อมูลได้ผ่านหน้า Users Management (เมนู **ผู้ใช้และสิทธิ์** → **พนักงาน**)
+- **Planned:** ตั้งค่า IMEI มือถือและช่องทางล็อกอินแอป (`imei` / `username` / `both`) ต่อ user — ดู [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md)
 - ระบบรองรับการเพิ่ม/แก้ไข/ลบผู้ใช้งาน
 
 ## 🔧 ข้อมูลเทคนิค Admin User

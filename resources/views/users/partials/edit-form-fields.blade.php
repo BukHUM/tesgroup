@@ -53,6 +53,8 @@
     @include('users.partials.form-qr-fields', ['user' => $user, 'fc' => $fc, 'fl' => $fl, 'fe' => $fe, 'fh' => $fh])
 @endcomponent
 
+@include('users.partials.form-mobile-login', compact('user', 'fc', 'fl', 'fe', 'fh', 'fg'))
+
 @component('hospitals.partials.form-section', [
     'id' => 'section-personal',
     'title' => 'ข้อมูลส่วนตัวและติดต่อ',

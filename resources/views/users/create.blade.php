@@ -238,6 +238,13 @@
                 'fe' => $fe,
             ])
 
+            @php
+                $fl = 'mb-2 block text-sm font-medium text-gray-700';
+                $fh = 'mt-2 text-xs text-gray-500';
+                $fg = 'gap-5';
+            @endphp
+            @include('users.partials.form-mobile-login', compact('fc', 'fl', 'fe', 'fh', 'fg'))
+
             <!-- Status -->
             <div>
                 <label class="flex items-center">

@@ -3,6 +3,8 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\MobileDeviceId;
+use App\Support\MobileLoginMode;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -66,6 +68,9 @@ class User extends Authenticatable
         'seq',
         'old_uid',
         'mobile_training_mode',
+        'mobile_device_id',
+        'mobile_login_mode',
+        'mobile_device_note',
     ];
 
     /**
@@ -427,6 +432,26 @@ class User extends Authenticatable
         }
 
         return false;
+    }
+
+    public function resolvedMobileLoginMode(): string
+    {
+        return MobileLoginMode::normalize($this->mobile_login_mode ?? MobileLoginMode::BOTH);
+    }
+
+    public function allowsMobileImeiLogin(): bool
+    {
+        return MobileLoginMode::allowsImei($this->resolvedMobileLoginMode());
+    }
+
+    public function allowsMobilePasswordLogin(): bool
+    {
+        return MobileLoginMode::allowsPassword($this->resolvedMobileLoginMode());
+    }
+
+    public function maskedMobileDeviceId(): ?string
+    {
+        return MobileDeviceId::mask($this->mobile_device_id);
     }
 
     public function canManageRoles(): bool
