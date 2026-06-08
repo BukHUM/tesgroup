@@ -8,6 +8,8 @@ class ExecutiveOverviewSummary {
     required this.totalJobs,
     required this.totalWeightKg,
     required this.hospitalCount,
+    required this.complaintCount,
+    required this.hasComplaints,
   });
 
   final int completionRate;
@@ -18,12 +20,20 @@ class ExecutiveOverviewSummary {
   final int totalJobs;
   final double totalWeightKg;
   final int hospitalCount;
+  final int complaintCount;
+  final bool hasComplaints;
 
   factory ExecutiveOverviewSummary.fromJson(Map<dynamic, dynamic> json) {
     double readDouble(dynamic v) =>
         double.tryParse(v?.toString() ?? '') ?? 0;
 
     int readInt(dynamic v) => int.tryParse(v?.toString() ?? '') ?? 0;
+
+    bool readBool(dynamic v) {
+      if (v is bool) return v;
+      final s = v?.toString().trim().toLowerCase();
+      return s == '1' || s == 'true' || s == 'yes';
+    }
 
     return ExecutiveOverviewSummary(
       completionRate: readInt(json['completion_rate']),
@@ -34,6 +44,34 @@ class ExecutiveOverviewSummary {
       totalJobs: readInt(json['total_jobs']),
       totalWeightKg: readDouble(json['total_weight_kg']),
       hospitalCount: readInt(json['hospital_count']),
+      complaintCount: readInt(json['complaint_count']),
+      hasComplaints: readBool(json['has_complaints']),
+    );
+  }
+}
+
+class ExecutiveOverviewRevenue {
+  const ExecutiveOverviewRevenue({
+    required this.gross,
+    required this.deductions,
+    required this.lowCsatDeductions,
+    required this.net,
+  });
+
+  final double gross;
+  final double deductions;
+  final double lowCsatDeductions;
+  final double net;
+
+  factory ExecutiveOverviewRevenue.fromJson(Map<dynamic, dynamic> json) {
+    double readDouble(dynamic v) =>
+        double.tryParse(v?.toString() ?? '') ?? 0;
+
+    return ExecutiveOverviewRevenue(
+      gross: readDouble(json['gross']),
+      deductions: readDouble(json['deductions']),
+      lowCsatDeductions: readDouble(json['low_csat_deductions']),
+      net: readDouble(json['net']),
     );
   }
 }
@@ -75,6 +113,29 @@ class ExecutiveWeightTrendPoint {
   }
 }
 
+class ExecutiveRevenueTrendPoint {
+  const ExecutiveRevenueTrendPoint({
+    required this.date,
+    required this.net,
+    required this.gross,
+  });
+
+  final String date;
+  final double net;
+  final double gross;
+
+  factory ExecutiveRevenueTrendPoint.fromJson(Map<dynamic, dynamic> json) {
+    double readDouble(dynamic v) =>
+        double.tryParse(v?.toString() ?? '') ?? 0;
+
+    return ExecutiveRevenueTrendPoint(
+      date: json['date']?.toString() ?? '',
+      net: readDouble(json['net']),
+      gross: readDouble(json['gross']),
+    );
+  }
+}
+
 class ExecutiveTopHospital {
   const ExecutiveTopHospital({
     required this.hospitalId,
@@ -99,28 +160,49 @@ class ExecutiveOverviewSnapshot {
   const ExecutiveOverviewSnapshot({
     required this.statDate,
     required this.statsScope,
+    required this.period,
+    required this.periodLabel,
+    required this.startDate,
+    required this.endDate,
+    required this.trendGranularity,
     required this.summary,
+    required this.revenue,
     required this.statusBreakdown,
     required this.weightTrend,
+    required this.revenueTrend,
     required this.topHospitals,
   });
 
   final String statDate;
   final String statsScope;
+  final String period;
+  final String periodLabel;
+  final String startDate;
+  final String endDate;
+  final String trendGranularity;
   final ExecutiveOverviewSummary summary;
+  final ExecutiveOverviewRevenue revenue;
   final List<ExecutiveStatusSegment> statusBreakdown;
   final List<ExecutiveWeightTrendPoint> weightTrend;
+  final List<ExecutiveRevenueTrendPoint> revenueTrend;
   final List<ExecutiveTopHospital> topHospitals;
 
   factory ExecutiveOverviewSnapshot.fromApiRow(Map<dynamic, dynamic> json) {
     final summaryRaw = json['summary'];
+    final revenueRaw = json['revenue'];
     final breakdownRaw = json['status_breakdown'];
     final trendRaw = json['weight_trend'];
+    final revenueTrendRaw = json['revenue_trend'];
     final topRaw = json['top_hospitals'];
 
     return ExecutiveOverviewSnapshot(
       statDate: json['stat_date']?.toString() ?? '',
       statsScope: json['stats_scope']?.toString() ?? '',
+      period: json['period']?.toString() ?? 'today',
+      periodLabel: json['period_label']?.toString() ?? 'วันนี้',
+      startDate: json['start_date']?.toString() ?? '',
+      endDate: json['end_date']?.toString() ?? '',
+      trendGranularity: json['trend_granularity']?.toString() ?? 'daily',
       summary: summaryRaw is Map
           ? ExecutiveOverviewSummary.fromJson(summaryRaw)
           : const ExecutiveOverviewSummary(
@@ -132,6 +214,16 @@ class ExecutiveOverviewSnapshot {
               totalJobs: 0,
               totalWeightKg: 0,
               hospitalCount: 0,
+              complaintCount: 0,
+              hasComplaints: false,
+            ),
+      revenue: revenueRaw is Map
+          ? ExecutiveOverviewRevenue.fromJson(revenueRaw)
+          : const ExecutiveOverviewRevenue(
+              gross: 0,
+              deductions: 0,
+              lowCsatDeductions: 0,
+              net: 0,
             ),
       statusBreakdown: breakdownRaw is List
           ? breakdownRaw
@@ -143,6 +235,12 @@ class ExecutiveOverviewSnapshot {
           ? trendRaw
               .whereType<Map>()
               .map((row) => ExecutiveWeightTrendPoint.fromJson(row))
+              .toList()
+          : const [],
+      revenueTrend: revenueTrendRaw is List
+          ? revenueTrendRaw
+              .whereType<Map>()
+              .map((row) => ExecutiveRevenueTrendPoint.fromJson(row))
               .toList()
           : const [],
       topHospitals: topRaw is List

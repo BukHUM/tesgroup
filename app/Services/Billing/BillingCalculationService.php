@@ -99,16 +99,22 @@ class BillingCalculationService
      *     monthly_flat_hospitals: int
      * }
      */
-    public function summarizePeriod(string $start, string $end): array
+    public function summarizePeriod(string $start, string $end, ?array $routeIds = null): array
     {
         $rules = $this->activeRules();
         $table = TransactionTables::allTransactions();
 
-        $rows = DB::table($table.' as t')
+        $query = DB::table($table.' as t')
             ->join('tb_hospital as h', 'h.id', '=', 't.hospital_id')
             ->where('t.inactive', 0)
             ->whereNotNull('t.completed_at')
-            ->whereBetween('t.doc_date', [$start, $end])
+            ->whereBetween('t.doc_date', [$start, $end]);
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('t.route_parent_zone_id', $routeIds);
+        }
+
+        $rows = $query
             ->select([
                 't.id', 't.hospital_id', 't.contract_id', 't.route_parent_zone_id',
                 't.qty', 't.completed_at', 't.doc_date',

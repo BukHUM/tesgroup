@@ -88,7 +88,7 @@
 | 25–29 | `api/firstweight/...` | POST | `POST /firstweight/...` | Sanctum | ชื่อตรง (รวมสะกด `hostpitals` ตามของเดิม) |
 | 30–32 | `api/requestchange/...` | POST | `POST /requestchange/...` | Sanctum | ชื่อตรง |
 | 33 | `api/gethomecollectionstats` | GET | `GET /gethomecollectionstats` | Sanctum | KPI เก็บขน (employee / work_routes scope) — widget `collection_stats` |
-| 33b | `api/mobile/dashboard/executive` | GET | `GET /mobile/dashboard/executive` | Sanctum | BI ผู้บริหาร — widget `executive_overview` (สรุป + กราฟสถานะ + น้ำหนัก 7 วัน + Top รพ.) |
+| 33b | `api/mobile/dashboard/executive` | GET | `GET /mobile/dashboard/executive` | Sanctum | BI ผู้บริหาร — widget `executive_overview`; query `period=today\|week\|month\|year` หรือ `start_date`+`end_date` · คืน revenue, complaint_count, weight/revenue trend |
 | 34 | `api/mobile/sync/master-data` | GET | `GET /mobile/sync/master-data` | Sanctum | `allpos` เท่านั้น (`qr_deferred: true`) |
 | 34b | `api/mobile/sync/qr` | POST | `POST /mobile/sync/qr` | Sanctum | `hospital_ids` (JSON array) → `qr` เฉพาะ รพ. |
 | 34c | `api/mobiletransection/hos` / `fac` | POST | เหมือนเดิม | Sanctum | รองรับ `page`, `per_page` → `pagination.has_more`; **hos** เพิ่ม `include_hoscode` (`0`=ไม่ส่ง), `include_stats` (`0`=ไม่คำนวณ), `refresh` (`1`=ล้าง server list cache); built list cache 180s ต่อ user/วัน |

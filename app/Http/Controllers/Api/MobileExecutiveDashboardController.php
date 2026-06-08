@@ -39,7 +39,12 @@ class MobileExecutiveDashboardController extends Controller
             }
 
             $payload = app(MobileExecutiveOverviewService::class)
-                ->overviewForUser((int) $gateUser->id);
+                ->overviewForUser(
+                    (int) $gateUser->id,
+                    (string) $request->input('period', MobileExecutiveOverviewService::PERIOD_TODAY),
+                    $request->input('start_date'),
+                    $request->input('end_date'),
+                );
             $data = [(object) $payload];
         } catch (\Throwable $e) {
             $msg = $e->getMessage();

@@ -13,10 +13,9 @@ class DashboardStatsService
      * @param  list<int>|null  $routeIds  null = ทั้งระบบ
      * @return array<string, int|float>
      */
-    public function forPeriod(string $period, ?array $routeIds = null): array
+    public function forDateRange(string $start, string $end, ?array $routeIds = null): array
     {
         $today = now()->format('Y-m-d');
-        [$start, $end] = $this->periodBounds($period, $today);
         $row = $this->aggregateBetween($start, $end, $today, $routeIds);
 
         $total = (int) $row->pending + (int) $row->in_transit + (int) $row->en_route_factory + (int) $row->completed;
@@ -33,6 +32,18 @@ class DashboardStatsService
             'pending_today' => (int) $row->pending,
             'in_progress' => (int) $row->in_transit + (int) $row->en_route_factory,
         ];
+    }
+
+    /**
+     * @param  list<int>|null  $routeIds  null = ทั้งระบบ
+     * @return array<string, int|float>
+     */
+    public function forPeriod(string $period, ?array $routeIds = null): array
+    {
+        $today = now()->format('Y-m-d');
+        [$start, $end] = $this->periodBounds($period, $today);
+
+        return $this->forDateRange($start, $end, $routeIds);
     }
 
     /**
