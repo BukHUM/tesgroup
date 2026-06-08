@@ -50,17 +50,20 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await MobileConfigService.instance.loadCached();
-      await MobileConfigService.instance.refreshFromServer();
       if (!mounted) return;
-      await _refreshEmployeeProfile();
-      if (!mounted) return;
-      if (MobileAppPolicy.shouldEnforceGps(_userinfo)) {
-        await GpsRequirement.ensureEnabled(context, reuseRecentOk: true);
-      }
+
+      final gpsFuture = MobileAppPolicy.shouldEnforceGps(_userinfo)
+          ? GpsRequirement.ensureEnabled(context, reuseRecentOk: true)
+          : Future<void>.value();
+
+      await Future.wait<void>([
+        MobileConfigService.instance.refreshFromServer(),
+        _refreshEmployeeProfileOnOpen(),
+        gpsFuture,
+        _clock.fetchFromServer(context),
+      ]);
       if (!mounted) return;
       setState(() {});
-      await _refreshServerClock();
-      if (!mounted) return;
       unawaited(
         MobileMasterSyncService.instance.syncFromServerIfStale(context),
       );
@@ -77,6 +80,15 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       unawaited(_recheckGpsAfterResume());
       unawaited(_refreshEmployeeProfile());
     }
+  }
+
+  /// After fresh login the payload already has profile — defer API round-trip.
+  Future<void> _refreshEmployeeProfileOnOpen() async {
+    if (_profileSynced) {
+      unawaited(_refreshEmployeeProfile());
+      return;
+    }
+    await _refreshEmployeeProfile();
   }
 
   Future<void> _refreshEmployeeProfile() async {
@@ -108,11 +120,6 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _clock.dispose();
     super.dispose();
-  }
-
-  Future<void> _refreshServerClock() async {
-    await _clock.fetchFromServer(context);
-    if (mounted) setState(() {});
   }
 
   void _scheduleLocalClockTick() {
@@ -156,9 +163,9 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                 color: AppTheme.primary600,
                 onRefresh: () async {
                   ProgressDialog.dismissAll();
-                  await MobileConfigService.instance.refreshFromServer();
+                  await MobileConfigService.instance.refreshFromServer(force: true);
                   await _refreshEmployeeProfile();
-                  await _refreshServerClock();
+                  await _clock.fetchFromServer(context);
                   if (mounted) {
                     setState(() => _homeRefreshToken++);
                   }

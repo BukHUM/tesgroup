@@ -123,6 +123,10 @@ class MobileAuthService
         ?float $latitude = null,
         ?float $longitude = null,
     ): array {
+        $userModel->tokens()
+            ->where('name', OnlineUserStats::MOBILE_TOKEN_NAME)
+            ->delete();
+
         $tokenResult = $userModel->createToken(OnlineUserStats::MOBILE_TOKEN_NAME);
         $token = $tokenResult->plainTextToken;
         $this->storeLoginMetaOnToken($tokenResult->accessToken, $loginMethod, $latitude, $longitude);

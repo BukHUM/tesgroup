@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -23,7 +24,10 @@ class GpsRequirement {
 
   static Future<bool> _chain = Future.value(true);
   static DateTime? _lastOkAt;
+
   static const Duration _reuseOkTtl = Duration(minutes: 3);
+  /// Skip re-probing for a short window after a pass (system Location still on).
+  static const Duration _quickTrustTtl = Duration(seconds: 90);
 
   static const String _mandatoryLine1 =
       'ระบบจัดการขนส่งมูลฝอยติดเชื้อ บังคับใช้งาน GPS เพื่อบันทึกข้อมูลการขนส่ง';
@@ -38,8 +42,24 @@ class GpsRequirement {
       'ในขั้นถัดไป โปรดเลือก "While using the app" หรือ "อนุญาตขณะใช้แอป"\n'
       'ไม่เลือก "Don\'t allow" / "ไม่อนุญาต"';
 
-  /// Returns [GpsRequirementStatus.ok] when location services are on and permission allows fixes.
-  /// Does not call [Geolocator.requestPermission] — use [_requestPermissionAfterNotice].
+  /// Best-effort position for login payload after the GPS gate passed.
+  static Future<Position?> bestEffortPosition() async {
+    if (kIsWeb) return null;
+
+    final live = await _tryCurrentPosition(
+      const Duration(seconds: 3),
+      LocationAccuracy.lowest,
+    );
+    if (live != null) return live;
+
+    return _tryUsableLastKnownPosition();
+  }
+
+  /// Gate for using the app: **Settings → Location** on + app permission granted.
+  ///
+  /// Reading a live coordinate is handled separately by [bestEffortPosition] (login
+  /// payload, check-in). Emulator often has permission + Location on but returns
+  /// no fix until Extended Controls **SET LOCATION** — that must not block login.
   static Future<GpsRequirementStatus> evaluate() async {
     if (kIsWeb) return GpsRequirementStatus.ok;
 
@@ -55,6 +75,62 @@ class GpsRequirement {
     }
 
     return GpsRequirementStatus.ok;
+  }
+
+  static void _clearFixCache() {
+    _lastOkAt = null;
+  }
+
+  static LocationSettings _positionSettings(
+    Duration timeLimit,
+    LocationAccuracy accuracy,
+  ) {
+    if (!kIsWeb && Platform.isAndroid) {
+      return AndroidSettings(
+        accuracy: accuracy,
+        timeLimit: timeLimit,
+      );
+    }
+    return LocationSettings(
+      accuracy: accuracy,
+      timeLimit: timeLimit,
+    );
+  }
+
+  static Future<Position?> _tryCurrentPosition(
+    Duration timeLimit,
+    LocationAccuracy accuracy,
+  ) async {
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: _positionSettings(timeLimit, accuracy),
+      );
+    } on LocationServiceDisabledException {
+      return null;
+    } on TimeoutException {
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Stored fix with real coordinates (emulator may not return one until SET LOCATION).
+  static Future<Position?> _tryUsableLastKnownPosition() async {
+    try {
+      final last = await Geolocator.getLastKnownPosition();
+      if (last == null || !_isUsableCoordinate(last)) return null;
+      return last;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _isUsableCoordinate(Position position) {
+    return position.latitude >= -90 &&
+        position.latitude <= 90 &&
+        position.longitude >= -180 &&
+        position.longitude <= 180 &&
+        (position.latitude.abs() > 0.0001 || position.longitude.abs() > 0.0001);
   }
 
   /// Blocks with a non-dismissible dialog until location works or [context] is unmounted.
@@ -79,7 +155,27 @@ class GpsRequirement {
     final at = _lastOkAt;
     if (at == null) return false;
     if (DateTime.now().difference(at) > _reuseOkTtl) return false;
-    return (await evaluate()) == GpsRequirementStatus.ok;
+    if (kIsWeb) return true;
+
+    final serviceOn = await Geolocator.isLocationServiceEnabled();
+    if (!serviceOn) {
+      _clearFixCache();
+      return false;
+    }
+    final permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      _clearFixCache();
+      return false;
+    }
+
+    if (DateTime.now().difference(at) < _quickTrustTtl) {
+      return true;
+    }
+
+    if ((await evaluate()) == GpsRequirementStatus.ok) return true;
+    _clearFixCache();
+    return false;
   }
 
   static Future<bool> _ensureBody(BuildContext context) async {
@@ -91,10 +187,9 @@ class GpsRequirement {
         _lastOkAt = DateTime.now();
         return true;
       }
+      _clearFixCache();
       if (!context.mounted) return false;
 
-      // Pre-permission notice: only when OS permission not granted yet (not when
-      // location service is off — that uses the settings dialog below).
       if (status == GpsRequirementStatus.permissionDenied &&
           !prePermissionNoticeShown) {
         prePermissionNoticeShown = true;
@@ -164,9 +259,6 @@ class GpsRequirement {
     return false;
   }
 
-  /// Shown once per [ensureEnabled] pass when app location permission is still
-  /// denied — immediately before the OS permission sheet. Not shown when GPS is
-  /// already allowed or when only the device location service is disabled.
   static Future<bool> _showPrePermissionNotice(BuildContext context) async {
     final result = await showDialog<bool>(
       context: context,
@@ -282,19 +374,19 @@ class GpsRequirement {
     const cannotContinue = 'ไม่สามารถใช้งานแอปต่อได้จนกว่าจะเปิดตำแหน่ง\n\n';
     switch (status) {
       case GpsRequirementStatus.locationServiceOff:
-        return cannotContinue +
-            _mandatoryNotice +
-            '\n\nโปรดเปิด GPS / บริการตำแหน่งในเครื่อง แล้วกด "ลองอีกครั้ง" '
+        return '$cannotContinue'
+            '$_mandatoryNotice\n\n'
+            'โปรดเปิด GPS / บริการตำแหน่งในเครื่อง แล้วกด "ลองอีกครั้ง" '
             'หรือกด "เปิดการตั้งค่า"';
       case GpsRequirementStatus.permissionDenied:
-        return cannotContinue +
+        return '$cannotContinue'
             'คุณไม่อนุญาตให้แอปเข้าถึงตำแหน่ง\n\n'
             'กด "ลองอีกครั้ง" เพื่อแสดงคำขออนุญาตอีกครั้ง '
             'หรือเปิดสิทธิ์จากการตั้งค่าแอป';
       case GpsRequirementStatus.permissionDeniedForever:
-        return cannotContinue +
-            _mandatoryNotice +
-            '\n\nการอนุญาตตำแหน่งถูกปิดถาวรสำหรับแอปนี้ '
+        return '$cannotContinue'
+            '$_mandatoryNotice\n\n'
+            'การอนุญาตตำแหน่งถูกปิดถาวรสำหรับแอปนี้ '
             'โปรดเปิดสิทธิ์ตำแหน่งใน Settings → TES - WTMS';
       case GpsRequirementStatus.ok:
         return '';

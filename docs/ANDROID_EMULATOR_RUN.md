@@ -184,7 +184,46 @@ flutter run -d android --dart-define=API_BASE_URL=http://10.0.2.2/tesgroup/publi
 
 ถ้า `flutter run` ค้างที่ "Waiting for connection" ให้กด `R` (hot restart) หรือ `Ctrl+C` แล้วรันคำสั่งใหม่หลัง emulator boot เสร็จ
 
-## 9. ทดสอบด้วย Super Admin (เห็นข้อมูลทั้งหมด)
+## 9. ทดสอบ GPS บน Emulator
+
+แอปบล็อกเมื่อ **Settings → Location → Use location** ปิด หรือแอปยังไม่อนุญาตตำแหน่ง — **ไม่รอ**พิกัดสดก่อน login (emulator มักยังไม่มี fix จนกด SET LOCATION)
+
+### เปิด / ปิด GPS (วิธีที่แนะนำ)
+
+1. เปิด **Settings** ใน emulator (แอปเฟือง)
+2. ไป **Location** → เปิด **Use location**
+3. ตรวจว่าแอป **TES - WTMS** อนุญาตตำแหน่งแล้ว (While using the app)
+4. กลับแอป → กด **ลองอีกครั้ง** บน dialog (หรือ hot restart `R`)
+
+### ปิด GPS เพื่อทดสอบว่าบล็อก login
+
+1. **Settings → Location** → ปิด **Use location**
+2. กลับแอป → ควรขึ้น dialog **ต้องเปิด GPS / ตำแหน่ง** และ login ไม่ได้
+
+### Extended Controls → Location (ใช้เมื่อต้องการพิกัดจำลอง)
+
+ใช้สำหรับ **ใส่พิกัดปลอม** (เช็คอิน รพ. ฯลฯ) ไม่ใช่สวิตช์หลักเปิด-ปิด GPS:
+
+| รายการ | ใช้ทำอะไร |
+|--------|-----------|
+| **Enable GPS signal** | จำลองสัญญาณดาวเทียม (เสริม) — **ไม่ต้องพึ่งตัวนี้เป็นหลัก** |
+| **Saved points + SET LOCATION** | ส่งพิกัดจำลองเข้า emulator (เช่น 13.7907, 100.6101) |
+
+ลำดับที่มักได้ผล:
+
+1. เปิด **Use location** ใน Settings
+2. Extended Controls → เลือก saved point → **SET LOCATION**
+3. Hot restart แอป หรือกด **ลองอีกครั้ง**
+
+### อาการที่พบบ่อย
+
+| อาการ | แก้ |
+|------|-----|
+| Settings เปิด Location แล้ว แต่แอปยังเตือน | ตรวจสิทธิ์แอป **TES - WTMS** = While using the app แล้ว hot restart |
+| หลังบ้านไม่มีพิกัดตอน login | Extended Controls → saved point → **SET LOCATION** (พิกัดส่งแบบ best-effort) |
+| ปิด Extended Controls แล้วยัง login ได้ | ต้องปิด **Settings → Location → Use location** (ไม่ใช่แค่ Extended Controls) |
+
+## 10. ทดสอบด้วย Super Admin (เห็นข้อมูลทั้งหมด)
 
 ใช้บัญชีที่มีบทบาท **Admin** หรือ **System Admin** (ตั้งในเมนูบทบาทบนเว็บ)
 
@@ -197,7 +236,7 @@ flutter run -d android --dart-define=API_BASE_URL=http://10.0.2.2/tesgroup/publi
 
 หลัง login โปรไฟล์จะมี `mobile_super_user: 1` — ต้อง **hot restart** แอปหลัง deploy Laravel ล่าสุด
 
-## 10. ติดตั้ง APK บนมือถือจริง (ไม่ใช่ emulator)
+## 11. ติดตั้ง APK บนมือถือจริง (ไม่ใช่ emulator)
 
 ### Build
 
@@ -248,7 +287,7 @@ flutter build apk --release --split-per-abi
 
 ถอนแอปเก่า → ติดตั้ง `app-arm64-v8a-release.apk` ใหม่
 
-## 11. คำสั่งเสริม
+## 12. คำสั่งเสริม
 
 | คำสั่ง | ใช้เมื่อ |
 |--------|----------|

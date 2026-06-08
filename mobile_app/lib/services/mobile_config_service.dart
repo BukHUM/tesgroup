@@ -21,6 +21,8 @@ class MobileConfigService extends ChangeNotifier {
   MobilePublicConfig _public = MobilePublicConfig.defaults();
   bool _loadedFromDisk = false;
   bool _publicLoadedFromDisk = false;
+  DateTime? _lastAuthRefreshAt;
+  static const Duration _authRefreshDebounce = Duration(seconds: 5);
 
   MobileRemoteConfig get config => _current;
   MobilePublicConfig get publicConfig => _public;
@@ -94,12 +96,20 @@ class MobileConfigService extends ChangeNotifier {
     }
   }
 
-  Future<bool> refreshFromServer() async {
+  Future<bool> refreshFromServer({bool force = false}) async {
     await loadCached();
     final token = await Services().getToken();
     if (token.trim().isEmpty) {
       await _logConfigFetch('GET api/mobile/config', 0, error: 'no token');
       return false;
+    }
+
+    if (!force) {
+      final at = _lastAuthRefreshAt;
+      if (at != null &&
+          DateTime.now().difference(at) < _authRefreshDebounce) {
+        return true;
+      }
     }
 
     try {
@@ -123,6 +133,7 @@ class MobileConfigService extends ChangeNotifier {
       }
       _current = MobileRemoteConfig.fromJson(Map<String, dynamic>.from(body));
       _loadedFromDisk = true;
+      _lastAuthRefreshAt = DateTime.now();
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_prefsKey, json.encode(_current.toJson()));
       notifyListeners();
@@ -137,6 +148,7 @@ class MobileConfigService extends ChangeNotifier {
   Future<void> clearAuthConfig() async {
     _current = MobileRemoteConfig.defaults();
     _loadedFromDisk = false;
+    _lastAuthRefreshAt = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefsKey);
     notifyListeners();

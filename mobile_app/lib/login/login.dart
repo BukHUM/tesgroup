@@ -54,29 +54,48 @@ class _LoginState extends State<Login> {
   }
 
   Future<void> _bootstrapLoginScreen() async {
-    await _loadPublicConfig();
+    await _loadPublicConfigFromCache();
     if (!mounted) return;
-    await loginEnsureGpsEnabled(context);
-    if (!mounted) return;
+    final gpsOk = await loginEnsureGpsEnabled(context);
+    if (!mounted || !gpsOk) return;
     await _prepareDeviceIdentity();
     if (!mounted) return;
     await checkToken();
+    if (mounted) {
+      unawaited(_refreshPublicConfigInBackground());
+    }
   }
 
   Future<bool> _ensureGpsBeforeLogin() async {
     return loginEnsureGpsEnabled(context, reuseRecentOk: true);
   }
 
-  Future<void> _loadPublicConfig() async {
+  void _showGpsPermissionAlert({bool autoAttempt = false}) {
+    if (autoAttempt) return;
+    setState(() {
+      _loginAlert = '* ต้องเปิด GPS / อนุญาตตำแหน่งก่อนเข้าสู่ระบบ';
+    });
+  }
+
+  void _applyPublicConfigState() {
+    _maintenanceMode = MobileAppPolicy.isMaintenanceMode();
+    _maintenanceMessage = MobileAppPolicy.maintenanceMessage();
+    if (_maintenanceMode && _maintenanceMessage.isNotEmpty) {
+      _loginAlert = _maintenanceMessage;
+    }
+  }
+
+  /// Disk cache first — opening login must not wait on the network (up to 12s).
+  Future<void> _loadPublicConfigFromCache() async {
+    await MobileConfigService.instance.loadPublicCached();
+    if (!mounted) return;
+    setState(_applyPublicConfigState);
+  }
+
+  Future<void> _refreshPublicConfigInBackground() async {
     await MobileConfigService.instance.refreshPublicFromServer();
     if (!mounted) return;
-    setState(() {
-      _maintenanceMode = MobileAppPolicy.isMaintenanceMode();
-      _maintenanceMessage = MobileAppPolicy.maintenanceMessage();
-      if (_maintenanceMode && _maintenanceMessage.isNotEmpty) {
-        _loginAlert = _maintenanceMessage;
-      }
-    });
+    setState(_applyPublicConfigState);
   }
 
   Future<void> _prepareDeviceIdentity() async {
@@ -104,6 +123,28 @@ class _LoginState extends State<Login> {
     _passwordController.dispose();
     _passwordFocus.dispose();
     super.dispose();
+  }
+
+  /// If a prior login saved a token but navigation failed, restore instead of
+  /// posting another login (which would stack mobile API sessions server-side).
+  Future<bool> _tryRestoreWithExistingToken() async {
+    final token = await Services().getGlobalVariable(Services().keyToken);
+    if (token.trim().isEmpty || !mounted) return false;
+
+    if (await loginTryFastRestore(context)) return true;
+    if (!mounted) return false;
+
+    final sv = Services();
+    sv.showLoading = false;
+    final res = await sv.accessAuthToken(context);
+    if (!mounted) return false;
+    if (res == null || res['statusCode'].toString() != '200') return false;
+
+    final body = json.decode(res['body'].toString());
+    if (body['fnsuccess'].toString() != 'true') return false;
+
+    await loginFinishTokenRestore(context, body);
+    return true;
   }
 
   Future<void> checkToken() async {
@@ -182,14 +223,13 @@ class _LoginState extends State<Login> {
 
     if (!await _ensureGpsBeforeLogin()) {
       if (!mounted) return;
-      if (!autoAttempt) {
-        setState(() {
-          _loginAlert = '* ต้องเปิด GPS / อนุญาตตำแหน่งก่อนเข้าสู่ระบบ';
-        });
-      }
+      _showGpsPermissionAlert(autoAttempt: autoAttempt);
       return;
     }
     if (!mounted) return;
+
+    if (await _tryRestoreWithExistingToken()) return;
+    if (!mounted || _loginInProgress) return;
 
     setState(() {
       _loginInProgress = true;
@@ -267,6 +307,7 @@ class _LoginState extends State<Login> {
   }
 
   Future<void> _submitLogin() async {
+    if (_loginInProgress) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _loginAlert = '');
     if (_maintenanceMode) {
@@ -284,11 +325,12 @@ class _LoginState extends State<Login> {
 
     if (!await _ensureGpsBeforeLogin()) {
       if (!mounted) return;
-      setState(() {
-        _loginAlert = '* ต้องเปิด GPS / อนุญาตตำแหน่งก่อนเข้าสู่ระบบ';
-      });
+      _showGpsPermissionAlert();
       return;
     }
+    if (!mounted) return;
+
+    if (await _tryRestoreWithExistingToken()) return;
     if (!mounted) return;
 
     setState(() => _loginInProgress = true);

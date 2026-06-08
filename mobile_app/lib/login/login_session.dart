@@ -77,7 +77,7 @@ Future<bool> loginNavigateToHome(
   }
 
   await MobileConfigService.instance.loadCached();
-  await MobileConfigService.instance.refreshFromServer();
+  // [MyHome] refreshes config on mount — skip duplicate blocking fetch here.
 
   // GPS is enforced on [MyHome] after navigation — blocking here caused a
   // silent return to the login form when permission sheets conflicted.
@@ -109,7 +109,6 @@ Future<bool> loginTryFastRestore(BuildContext context) async {
   if (userinfo == null) return false;
 
   await MobileConfigService.instance.loadCached();
-  await MobileConfigService.instance.refreshFromServer();
   if (!context.mounted) return false;
 
   await MobileMasterSyncService.instance.applyAuthPayload(body);

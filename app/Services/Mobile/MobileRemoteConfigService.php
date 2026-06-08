@@ -172,6 +172,9 @@ class MobileRemoteConfigService
                 'enabled' => $this->isMaintenanceMode(),
                 'message' => $this->maintenanceMessage(),
             ],
+            'field_rules' => [
+                'require_gps' => $this->getBool('mobile_require_gps', true),
+            ],
             'appver' => $this->appVersion(),
         ];
     }

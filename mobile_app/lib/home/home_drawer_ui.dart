@@ -3,6 +3,7 @@ import 'package:flutterapp/cache/hospital_list_cache.dart';
 import 'package:flutterapp/cache/home_stats_cache.dart';
 import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -165,6 +166,7 @@ Future<void> performHomeLogout(BuildContext context, dynamic userinfo) async {
   final sv = Services();
   sv.showLoading = false;
   await sv.revokeAuthTokenOnServer();
+  await MobileConfigService.instance.clearAuthConfig();
   await sv.setGlobalVariable(sv.keyUserProfile, '');
   await sv.setGlobalVariable(sv.keyToken, '');
   await sv.setGlobalVariable(sv.keyLogIdentity, '');
