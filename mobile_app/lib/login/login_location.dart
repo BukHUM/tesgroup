@@ -19,9 +19,11 @@ Future<bool> loginEnsureGpsEnabled(
   return GpsRequirement.ensureEnabled(context, reuseRecentOk: reuseRecentOk);
 }
 
-/// พิกัดตอน login (best-effort) — ส่งเมื่ออ่านได้หลังผ่านการเช็ค GPS แล้ว
+/// พิกัดตอน login (best-effort) — ไม่บล็อกการส่ง login นานเกิน 1.5 วินาที
 Future<Map<String, String>> loginLocationParams() async {
-  final pos = await GpsRequirement.bestEffortPosition();
+  final pos = await GpsRequirement.bestEffortPosition(
+    maxWait: const Duration(milliseconds: 1500),
+  );
   if (pos == null) return {};
   return {
     'latitude': pos.latitude.toString(),

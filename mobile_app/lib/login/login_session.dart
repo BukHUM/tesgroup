@@ -60,27 +60,30 @@ Future<void> loginPersistAuthBody(Map<String, dynamic> body) async {
   await sv.setGlobalVariable(sv.keyUserProfile, json.encode(body));
 }
 
+Future<void> loginClearPerUserCaches(Map<String, dynamic> userinfo) async {
+  final cacheKey = MobileCacheUserKey.fromUserinfo(userinfo);
+  await HospitalListCache.dropLegacySharedCaches(userKey: cacheKey);
+  await HomeStatsCache.instance.clear(userKey: cacheKey);
+  await MobileConfigService.instance.clearAuthConfig();
+  await MobileConfigService.instance.loadCached();
+}
+
 /// Navigates to [MyHome]. When [reuseGps] is true, skips dialog if GPS was OK moments ago.
 Future<bool> loginNavigateToHome(
   BuildContext context,
   Map<String, dynamic> userinfo, {
   bool reuseGps = false,
   bool clearPerUserCaches = false,
+  bool deferHeavyPrep = false,
 }) async {
   if (!context.mounted) return false;
 
-  if (clearPerUserCaches) {
-    final cacheKey = MobileCacheUserKey.fromUserinfo(userinfo);
-    await HospitalListCache.dropLegacySharedCaches(userKey: cacheKey);
-    await HomeStatsCache.instance.clear(userKey: cacheKey);
-    await MobileConfigService.instance.clearAuthConfig();
+  if (clearPerUserCaches && !deferHeavyPrep) {
+    await loginClearPerUserCaches(userinfo);
   }
 
   await MobileConfigService.instance.loadCached();
-  // [MyHome] refreshes config on mount — skip duplicate blocking fetch here.
 
-  // GPS is enforced on [MyHome] after navigation — blocking here caused a
-  // silent return to the login form when permission sheets conflicted.
   if (!context.mounted) return false;
   final route = MaterialPageRoute(
     builder: (BuildContext context) => MyHome(userinfo: userinfo),

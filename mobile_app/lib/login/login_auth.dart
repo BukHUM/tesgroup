@@ -2,9 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutterapp/app_root_navigator.dart';
 import 'package:flutterapp/config/api_config.dart';
 import 'package:flutterapp/login/login_session.dart';
-import 'package:flutterapp/services/mobile_master_sync_service.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/utils/services.dart';
 
 /// Maps API login errors to Thai messages for the login form.
@@ -80,7 +81,7 @@ Future<bool> loginSaveTokenAndNavigate(
   final sv = Services();
   sv.showLoading = false;
   final bodyMap = Map<String, dynamic>.from(body as Map);
-  await MobileMasterSyncService.instance.applyAuthPayload(bodyMap);
+  final userinfo = Map<String, dynamic>.from(users[0] as Map);
   final tokenMap = <String, dynamic>{
     'tes_token': body['tes_token'],
     'secret': body['secret'],
@@ -90,20 +91,43 @@ Future<bool> loginSaveTokenAndNavigate(
     tokenMap['original_token'] = orig.toString();
   }
   await sv.setGlobalVariable(sv.keyToken, json.encode(tokenMap));
+  await _awaitBearerTokenReady(sv);
 
   if (!context.mounted) return false;
   Services().loadingService(context).hide();
 
-  final userinfo = Map<String, dynamic>.from(users[0] as Map);
-  await loginPersistAuthBody(bodyMap);
-  if (!context.mounted) return false;
-
-  unawaited(loginSendEnterDataManual(context));
-  return loginNavigateToHome(
+  final navigated = await loginNavigateToHome(
     context,
     userinfo,
     clearPerUserCaches: true,
+    deferHeavyPrep: true,
   );
+  if (!navigated) return false;
+
+  unawaited(_finishLoginSessionInBackground(bodyMap, userinfo));
+  return true;
+}
+
+/// Encrypted storage may lag one frame behind write on some devices.
+Future<void> _awaitBearerTokenReady(Services sv) async {
+  for (var attempt = 0; attempt < 8; attempt++) {
+    final bearer = await sv.getToken();
+    if (bearer.trim().isNotEmpty) return;
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+  }
+}
+
+Future<void> _finishLoginSessionInBackground(
+  Map<String, dynamic> bodyMap,
+  Map<String, dynamic> userinfo,
+) async {
+  await loginPersistAuthBody(bodyMap);
+  await loginClearPerUserCaches(userinfo);
+  await MobileConfigService.instance.refreshFromServer(force: true);
+  final ctx = appRootNavigatorKey.currentContext;
+  if (ctx != null && ctx.mounted) {
+    unawaited(loginSendEnterDataManual(ctx));
+  }
 }
 
 Future<void> loginFinishTokenRestore(

@@ -47,28 +47,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     _profileSynced = _userinfo['avatar_url']?.toString().trim().isNotEmpty == true;
     isNeedCheckIN = homeNeedsCheckIn(_userinfo);
     _clock.reset();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      await MobileConfigService.instance.loadCached();
-      if (!mounted) return;
-
-      final gpsFuture = MobileAppPolicy.shouldEnforceGps(_userinfo)
-          ? GpsRequirement.ensureEnabled(context, reuseRecentOk: true)
-          : Future<void>.value();
-
-      await Future.wait<void>([
-        MobileConfigService.instance.refreshFromServer(),
-        _refreshEmployeeProfileOnOpen(),
-        gpsFuture,
-        _clock.fetchFromServer(context),
-      ]);
-      if (!mounted) return;
-      setState(() {});
-      unawaited(
-        MobileMasterSyncService.instance.syncFromServerIfStale(context),
-      );
-      unawaited(MobileOutboxSyncService.instance.flushPending());
-      _scheduleLocalClockTick();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_warmUpHomeAfterMount());
+      }
     });
   }
 
@@ -80,6 +62,38 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
       unawaited(_recheckGpsAfterResume());
       unawaited(_refreshEmployeeProfile());
     }
+  }
+
+  /// Paint home first with login [userinfo], then refresh APIs in background.
+  Future<void> _warmUpHomeAfterMount() async {
+    await MobileConfigService.instance.loadCached();
+    if (!mounted) return;
+    _clock.notifier.value = DateTime.now();
+    _clock.hasError = false;
+    setState(() {});
+    _scheduleLocalClockTick();
+
+    final gpsFuture = MobileAppPolicy.shouldEnforceGps(_userinfo)
+        ? GpsRequirement.ensureEnabled(context, reuseRecentOk: true)
+        : Future<void>.value();
+
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 150), () async {
+        if (!mounted) return;
+        await Future.wait<void>([
+          MobileConfigService.instance.refreshFromServer(),
+          _refreshEmployeeProfileOnOpen(),
+          gpsFuture,
+          _clock.fetchFromServer(context),
+        ]);
+        if (mounted) setState(() {});
+      }),
+    );
+
+    unawaited(
+      MobileMasterSyncService.instance.syncFromServerIfStale(context),
+    );
+    unawaited(MobileOutboxSyncService.instance.flushPending());
   }
 
   /// After fresh login the payload already has profile — defer API round-trip.

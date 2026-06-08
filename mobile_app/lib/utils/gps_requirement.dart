@@ -43,11 +43,13 @@ class GpsRequirement {
       'ไม่เลือก "Don\'t allow" / "ไม่อนุญาต"';
 
   /// Best-effort position for login payload after the GPS gate passed.
-  static Future<Position?> bestEffortPosition() async {
+  static Future<Position?> bestEffortPosition({
+    Duration maxWait = const Duration(seconds: 3),
+  }) async {
     if (kIsWeb) return null;
 
     final live = await _tryCurrentPosition(
-      const Duration(seconds: 3),
+      maxWait,
       LocationAccuracy.lowest,
     );
     if (live != null) return live;
