@@ -158,6 +158,10 @@ class TransactionUnifiedQueryService
             $query->where($alias.'.factory_id', $request->factory_id);
         }
 
+        if ($request->filled('route_parent_zone_id')) {
+            $query->where($alias.'.route_parent_zone_id', (int) $request->route_parent_zone_id);
+        }
+
         if ($request->filled('driver_id')) {
             $query->where($alias.'.driver_id', $request->driver_id);
         }

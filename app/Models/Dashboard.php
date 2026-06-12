@@ -9,8 +9,6 @@ class Dashboard extends Model
 {
     public const CODE_EXECUTIVE = 'executive';
 
-    public const CODE_OPERATIONS = 'operations';
-
     public const CODE_ADMIN = 'admin';
 
     public const CODE_DEFAULT = 'default';
@@ -51,7 +49,6 @@ class Dashboard extends Model
     {
         return match ($this->code) {
             self::CODE_EXECUTIVE => 'dashboard.partials.executive',
-            self::CODE_OPERATIONS => 'dashboard.partials.operations',
             self::CODE_ADMIN => 'dashboard.partials.admin',
             default => 'dashboard.partials.default',
         };

@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Services\Factory;
+
+use App\Models\FactoryVisit;
+use App\Support\FactoryVisitStatus;
+use App\Support\TransactionRefNo;
+
+class FactoryVisitPresenter
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function listItem(FactoryVisit $visit): array
+    {
+        $visit->loadCount([
+            'visitTransactions as transactions_total',
+            'visitTransactions as transactions_approved' => fn ($q) => $q->where('approval_status', FactoryVisitStatus::APPROVAL_APPROVED),
+            'visitTransactions as transactions_pending' => fn ($q) => $q->where('approval_status', FactoryVisitStatus::APPROVAL_PENDING),
+        ]);
+
+        return [
+            'id' => (int) $visit->id,
+            'visit_date' => $visit->visit_date?->format('Y-m-d'),
+            'status' => (string) $visit->status,
+            'status_label' => $visit->statusLabel(),
+            'factory_id' => (int) $visit->factory_id,
+            'factory_name' => $visit->factory?->full_name ?? $visit->factory?->shot_name ?? '',
+            'car_id' => (int) $visit->car_id,
+            'car_no' => $visit->car?->car_no ?? '',
+            'route_parent_zone_id' => (int) $visit->route_parent_zone_id,
+            'route_label' => $visit->routeParentZone?->routeListLabel() ?? '',
+            'route_code_label' => $visit->routeParentZone?->routeCodeLabel() ?? '—',
+            'gross_weight_kg' => $visit->gross_weight_kg !== null ? (float) $visit->gross_weight_kg : null,
+            'tare_weight_kg' => $visit->tare_weight_kg !== null ? (float) $visit->tare_weight_kg : null,
+            'net_weight_kg' => $visit->net_weight_kg !== null ? (float) $visit->net_weight_kg : null,
+            'sum_tank_weight_kg' => $visit->sum_tank_weight_kg !== null ? (float) $visit->sum_tank_weight_kg : null,
+            'sum_waste_weight_kg' => $visit->sum_waste_weight_kg !== null ? (float) $visit->sum_waste_weight_kg : null,
+            'weight_delta_kg' => $visit->weight_delta_kg !== null ? (float) $visit->weight_delta_kg : null,
+            'transactions_total' => (int) ($visit->transactions_total ?? 0),
+            'transactions_approved' => (int) ($visit->transactions_approved ?? 0),
+            'transactions_pending' => (int) ($visit->transactions_pending ?? 0),
+            'arrived_at' => $visit->arrived_at?->toIso8601String(),
+            'closed_at' => $visit->closed_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function detail(FactoryVisit $visit): array
+    {
+        $base = $this->listItem($visit);
+
+        $transactions = [];
+        foreach ($visit->visitTransactions as $pivot) {
+            $tx = $pivot->transaction;
+            if (! $tx) {
+                continue;
+            }
+
+            $transactions[] = [
+                'transaction_id' => (int) $tx->id,
+                'ref_no' => TransactionRefNo::display($tx->ref_no, $tx->id),
+                'hospital_name' => $tx->hospital?->hospital_name ?? '',
+                'approval_status' => (string) $pivot->approval_status,
+                'approved_at' => $pivot->approved_at?->toIso8601String(),
+                'sum_tank_weight_kg' => round((float) $tx->details->where('inactive', 0)->sum('tank_weight'), 2),
+                'sum_waste_weight_kg' => round((float) $tx->details->where('inactive', 0)->sum('waste_weight'), 2),
+            ];
+        }
+
+        $base['transactions'] = $transactions;
+
+        return $base;
+    }
+}

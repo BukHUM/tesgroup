@@ -23,18 +23,18 @@ class MobileHomeLayoutResolverTest extends TestCase
         $this->resolver = app(MobileHomeLayoutResolver::class);
     }
 
-    public function test_operations_dashboard_preset_includes_collection_stats(): void
+    public function test_default_dashboard_preset_includes_menu_tiles(): void
     {
-        $dashboard = Dashboard::query()->where('code', Dashboard::CODE_OPERATIONS)->firstOrFail();
+        $dashboard = Dashboard::query()->where('code', Dashboard::CODE_DEFAULT)->firstOrFail();
         $layout = $this->resolver->layoutFromDashboard($dashboard);
 
-        $this->assertContains('collection_stats', $layout['widgets']);
+        $this->assertContains('menu_tiles', $layout['widgets']);
         $this->assertTrue($layout['menus']['collection']);
     }
 
     public function test_role_override_limits_menus_for_user(): void
     {
-        $ops = Dashboard::query()->where('code', Dashboard::CODE_OPERATIONS)->firstOrFail();
+        $default = Dashboard::query()->where('code', Dashboard::CODE_DEFAULT)->firstOrFail();
 
         $role = Role::query()->create([
             'name' => 'Field Driver',
@@ -59,7 +59,7 @@ class MobileHomeLayoutResolverTest extends TestCase
         ];
 
         $role->dashboards()->sync([
-            $ops->id => [
+            $default->id => [
                 'is_default' => true,
                 'mobile_layout_json' => json_encode($override, JSON_UNESCAPED_UNICODE),
             ],
@@ -76,7 +76,7 @@ class MobileHomeLayoutResolverTest extends TestCase
 
         $layout = $this->resolver->resolveForUser($user->fresh(['roles']));
 
-        $this->assertSame(Dashboard::CODE_OPERATIONS, $layout['code']);
+        $this->assertSame(Dashboard::CODE_DEFAULT, $layout['code']);
         $this->assertTrue($layout['menus']['collection']);
         $this->assertFalse($layout['menus']['factory']);
         $this->assertFalse($layout['menus']['first_weight']);
@@ -85,11 +85,11 @@ class MobileHomeLayoutResolverTest extends TestCase
 
     public function test_to_api_payload_applies_global_kill_switch(): void
     {
-        $layout = MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_OPERATIONS);
+        $layout = MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_DEFAULT);
         $payload = MobileHomeLayoutDefinition::toApiPayload(
-            Dashboard::CODE_OPERATIONS,
-            'Ops',
-            array_merge($layout, ['code' => Dashboard::CODE_OPERATIONS, 'name' => 'Ops']),
+            Dashboard::CODE_DEFAULT,
+            'Default',
+            array_merge($layout, ['code' => Dashboard::CODE_DEFAULT, 'name' => 'Default']),
             [
                 'menu_collection' => true,
                 'menu_factory' => false,
@@ -164,7 +164,6 @@ class MobileHomeLayoutResolverTest extends TestCase
     private function seedDashboards(): void
     {
         foreach ([
-            Dashboard::CODE_OPERATIONS,
             Dashboard::CODE_DEFAULT,
         ] as $code) {
             Dashboard::query()->create([

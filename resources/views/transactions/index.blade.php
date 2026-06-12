@@ -377,7 +377,8 @@
                 @endif
             </div>
         </div>
-        @include('transactions.partials.index-table', compact('transactions'))
+        @include('transactions.partials.bulk-status-bar')
+        @include('transactions.partials.index-table', ['transactions' => $transactions, 'showBulkSelect' => true])
     </div>
 </div>
 
@@ -511,6 +512,7 @@
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('transactions.partials.bulk-status-scripts')
 
 <script>
 // Global variables for better performance

@@ -90,6 +90,18 @@ class ParentZone extends Model
         return $code.' - '.$provinces;
     }
 
+    /** รหัสสายอย่างเดียว เช่น สาย 01 (สำหรับตารางแดชบอร์ด) */
+    public function routeCodeLabel(): string
+    {
+        if (! $this->isRoute()) {
+            return '—';
+        }
+
+        $code = $this->routeCodeDisplayLabel();
+
+        return $code !== '' ? $code : '—';
+    }
+
     /** รหัสสาย - ชื่อจังหวัด (สำหรับหน้าโรงพยาบาล / dropdown สายงาน) */
     public function routeHospitalDisplayLabel(): string
     {

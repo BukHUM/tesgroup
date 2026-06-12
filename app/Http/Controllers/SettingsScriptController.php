@@ -393,6 +393,52 @@ class SettingsScriptController extends Controller
             return $options;
         }
 
+        if ($view === 'clear-collection-transactions') {
+            $request->validate([
+                'include_inactive' => 'nullable|boolean',
+                'skip_archive' => 'nullable|boolean',
+                'execute' => 'nullable|boolean',
+            ]);
+
+            $options = [];
+
+            if ($request->boolean('execute')) {
+                $options['--execute'] = true;
+            }
+            if ($request->boolean('include_inactive')) {
+                $options['--include-inactive'] = true;
+            }
+            if ($request->boolean('skip_archive')) {
+                $options['--skip-archive'] = true;
+            }
+
+            return $options;
+        }
+
+        if ($view === 'clear-factory-visit-workflow') {
+            $request->validate([
+                'date' => 'nullable|date_format:Y-m-d',
+                'scope' => 'nullable|in:demo,date',
+                'all_dates' => 'nullable|boolean',
+                'execute' => 'nullable|boolean',
+            ]);
+
+            $options = [
+                '--scope' => $request->input('scope', 'demo'),
+            ];
+
+            if ($request->boolean('execute')) {
+                $options['--execute'] = true;
+            }
+            if ($request->boolean('all_dates')) {
+                $options['--all-dates'] = true;
+            } elseif ($request->filled('date')) {
+                $options['--date'] = (string) $request->input('date');
+            }
+
+            return $options;
+        }
+
         if (in_array($view, ['assign-hospital-regions', 'assign-factory-regions'], true)) {
             $request->validate([
                 'source' => 'nullable|in:both,text,coords',

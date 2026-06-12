@@ -50,7 +50,7 @@ class MobileMenuAccessMiddlewareTest extends TestCase
 
     private function userWithoutCollectionMenu(): User
     {
-        $ops = Dashboard::query()->where('code', Dashboard::CODE_OPERATIONS)->firstOrFail();
+        $default = Dashboard::query()->where('code', Dashboard::CODE_DEFAULT)->firstOrFail();
 
         $role = Role::query()->create([
             'name' => 'Checkin Only',
@@ -63,13 +63,13 @@ class MobileMenuAccessMiddlewareTest extends TestCase
             'allow_mobile_login' => 1,
         ]);
 
-        $layout = MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_OPERATIONS);
+        $layout = MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_DEFAULT);
         foreach (MobileHomeLayoutDefinition::MENU_KEYS as $key) {
             $layout['menus'][$key] = $key === 'checkin_prepare';
         }
 
         $role->dashboards()->sync([
-            $ops->id => [
+            $default->id => [
                 'is_default' => true,
                 'mobile_layout_json' => json_encode($layout, JSON_UNESCAPED_UNICODE),
             ],
@@ -167,10 +167,10 @@ class MobileMenuAccessMiddlewareTest extends TestCase
     private function seedDashboards(): void
     {
         Dashboard::query()->create([
-            'code' => Dashboard::CODE_OPERATIONS,
-            'name' => 'Ops',
-            'description' => 'Ops',
-            'mobile_layout_json' => MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_OPERATIONS),
+            'code' => Dashboard::CODE_DEFAULT,
+            'name' => 'Default',
+            'description' => 'Default',
+            'mobile_layout_json' => MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_DEFAULT),
             'sort_order' => 10,
             'inactive' => 0,
         ]);

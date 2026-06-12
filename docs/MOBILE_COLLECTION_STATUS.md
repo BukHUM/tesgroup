@@ -107,6 +107,8 @@ stateDiagram-v2
 
 ใช้ helper: `App\Support\TransactionListStatus::resolveOperationalPhase()`
 
+**Bulk เปลี่ยนสถานะหลายรายการ** (เคลียร์งานค้างบนเว็บ ไม่ส่ง LINE): ดู [`TRANSACTION_BULK_STATUS.md`](./TRANSACTION_BULK_STATUS.md)
+
 ---
 
 ## ปุ่มในการ์ดรายการ (สเปก UI)

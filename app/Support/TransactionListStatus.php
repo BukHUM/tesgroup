@@ -33,9 +33,15 @@ final class TransactionListStatus
         return ! empty($row->hospital_checked_out_at) || self::hasCompleted($row);
     }
 
+    public static function hasFactoryCheckedIn(object $row): bool
+    {
+        return ! empty($row->factory_checked_in_at) && ! self::hasCompleted($row);
+    }
+
     public static function isEnRouteToFactory(object $row): bool
     {
         return ! empty($row->hospital_checked_out_at)
+            && empty($row->factory_checked_in_at)
             && ! self::hasCompleted($row);
     }
 
@@ -52,6 +58,10 @@ final class TransactionListStatus
 
         if (self::hasCompleted($row)) {
             return ['key' => 'factory_completed', 'label' => 'เสร็จสิ้น (ศูนย์กำจัด)', 'detail' => null];
+        }
+
+        if (self::hasFactoryCheckedIn($row)) {
+            return ['key' => 'factory_checked_in', 'label' => 'เช็คอินที่โรงกำจัด', 'detail' => null];
         }
 
         if (self::isEnRouteToFactory($row)) {
@@ -82,7 +92,8 @@ final class TransactionListStatus
     {
         return self::hasCheckedIn($row)
             || ! empty($row->departure_started_at)
-            || self::isEnRouteToFactory($row);
+            || self::isEnRouteToFactory($row)
+            || self::hasFactoryCheckedIn($row);
     }
 
     /**
@@ -177,7 +188,7 @@ final class TransactionListStatus
         if ($isArchived || (int) ($row->inactive ?? 0) === 1) {
             return false;
         }
-        if (self::hasCompleted($row) || ! self::hasHospitalCheckedOut($row)) {
+        if (self::hasCompleted($row) || ! self::hasFactoryCheckedIn($row)) {
             return false;
         }
 
@@ -226,6 +237,14 @@ final class TransactionListStatus
                 'key' => 'completed',
                 'label' => 'เสร็จสิ้น',
                 'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-success-100 text-success-800',
+            ];
+        }
+
+        if (self::hasFactoryCheckedIn($row)) {
+            return [
+                'key' => 'factory_checked_in',
+                'label' => 'เช็คอินที่โรงกำจัด',
+                'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800',
             ];
         }
 

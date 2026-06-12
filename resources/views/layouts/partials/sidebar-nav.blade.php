@@ -2,7 +2,7 @@
     $navUser = Auth::user();
     $canStaffAdminMenu = $navUser->hasWebPermission('users') || $navUser->canManageRoles();
     $isUserAdminSection = request()->routeIs('users.*') || request()->routeIs('roles.*');
-    $isTransactionsSection = request()->routeIs('transactions.*', 'collection-satisfaction.*');
+    $isTransactionsSection = request()->routeIs('transactions.*', 'collection-satisfaction.*', 'factory-visits.*');
     $isHospitalsSection = request()->routeIs('hospitals.*', 'hospital-types.*', 'hospitals.billing-rules*');
     $isParentZonesSection = request()->routeIs('parent-zones.regions.*')
         || request()->routeIs('parent-zones.routes.*')
@@ -90,17 +90,17 @@
                     <i class="fas fa-list {{ request()->routeIs('transactions.index', 'transactions.show', 'transactions.edit') ? '' : 'text-gray-500' }}"></i>
                     <span class="sidebar-text">รายการทั้งหมด</span>
                 </a>
-                <a href="{{ route('transactions.create') }}"
-                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('transactions.create') ? 'tes-nav-link--active' : '' }}"
-                   data-tooltip="เพิ่มรายการ">
-                    <i class="fas fa-plus-circle {{ request()->routeIs('transactions.create') ? '' : 'text-emerald-500' }}"></i>
-                    <span class="sidebar-text">เพิ่มรายการ</span>
-                </a>
                 <a href="{{ route('collection-satisfaction.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('collection-satisfaction.*') ? 'tes-nav-link--active' : '' }}"
                    data-tooltip="ความพึงพอใจการเก็บขน">
                     <i class="fas fa-star {{ request()->routeIs('collection-satisfaction.*') ? '' : 'text-amber-500' }}"></i>
                     <span class="sidebar-text">ความพึงพอใจ</span>
+                </a>
+                <a href="{{ route('factory-visits.index') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('factory-visits.*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="รายการที่โรงกำจัด">
+                    <i class="fas fa-weight {{ request()->routeIs('factory-visits.*') ? '' : 'text-indigo-500' }}"></i>
+                    <span class="sidebar-text">รายการที่โรงกำจัด</span>
                 </a>
             </div>
         </div>

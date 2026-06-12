@@ -12,7 +12,7 @@ use App\Http\Controllers\Api\TankQrcodeController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\BuyItemController;
 use App\Http\Controllers\Api\MobileAuxiliaryDataController;
-use App\Http\Controllers\Api\MobileCollectionListController;
+use App\Http\Controllers\Api\MobileFactoryVisitController;
 use App\Http\Controllers\Api\MobileDamageController;
 use App\Http\Controllers\Api\MobileFirstWeightController;
 use App\Http\Controllers\Api\MobileTransactionDetailController;
@@ -335,6 +335,15 @@ Route::middleware(['auth:sanctum', 'mobile.menu'])->group(function () {
     Route::get('/mobile/dashboard/executive', [\App\Http\Controllers\Api\MobileExecutiveDashboardController::class, 'overview']);
     Route::get('/mobile/sync/master-data', [\App\Http\Controllers\Api\MobileMasterDataController::class, 'sync']);
     Route::post('/mobile/sync/qr', [\App\Http\Controllers\Api\MobileMasterDataController::class, 'syncQr']);
+
+    Route::get('/mobile/factory-visit/list', [MobileFactoryVisitController::class, 'list']);
+    Route::post('/mobile/factory-visit/eligible', [MobileFactoryVisitController::class, 'eligible']);
+    Route::post('/mobile/factory-visit/open', [MobileFactoryVisitController::class, 'open']);
+    Route::get('/mobile/factory-visit/{id}', [MobileFactoryVisitController::class, 'show'])->whereNumber('id');
+    Route::post('/mobile/factory-visit/{id}/weigh-gross', [MobileFactoryVisitController::class, 'weighGross'])->whereNumber('id');
+    Route::post('/mobile/factory-visit/{id}/mark-unloaded', [MobileFactoryVisitController::class, 'markUnloaded'])->whereNumber('id');
+    Route::post('/mobile/factory-visit/{id}/weigh-tare', [MobileFactoryVisitController::class, 'weighTare'])->whereNumber('id');
+    Route::post('/mobile/factory-visit/{id}/approve', [MobileFactoryVisitController::class, 'approve'])->whereNumber('id');
 });
 
 // Routes without authentication (for file uploads)

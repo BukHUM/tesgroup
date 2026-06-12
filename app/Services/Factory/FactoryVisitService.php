@@ -1,0 +1,369 @@
+<?php
+
+namespace App\Services\Factory;
+
+use App\Models\FactoryVisit;
+use App\Models\FactoryVisitTransaction;
+use App\Models\Transaction;
+use App\Support\FactoryVisitStatus;
+use App\Support\TransactionListStatus;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class FactoryVisitService
+{
+    public function __construct(
+        private readonly FactoryVisitWeightAggregator $weights,
+        private readonly FactoryVisitPresenter $presenter,
+    ) {}
+
+    /**
+     * @param  list<int>|null  $routeIds
+     * @return list<array<string, mixed>>
+     */
+    public function listForDate(string $date, ?array $routeIds = null): array
+    {
+        $query = FactoryVisit::query()
+            ->with(['factory:id,full_name,shot_name', 'car:id,car_no', 'routeParentZone:id,parent_zone_name,parent_zone_code'])
+            ->where('inactive', 0)
+            ->whereDate('visit_date', $date)
+            ->orderByDesc('arrived_at')
+            ->orderByDesc('id');
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        return $query->get()
+            ->map(fn (FactoryVisit $visit) => $this->presenter->listItem($visit))
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function show(int $visitId): array
+    {
+        $visit = $this->findVisitOrFail($visitId);
+        $visit->load([
+            'factory:id,full_name,shot_name',
+            'car:id,car_no',
+            'driver:id,full_name,uname',
+            'routeParentZone:id,parent_id,applies_all_regions,parent_zone_name,parent_zone_code',
+            'visitTransactions.transaction.hospital:id,hospital_name',
+            'visitTransactions.transaction.details',
+        ]);
+
+        return $this->presenter->detail($visit);
+    }
+
+    /**
+     * @param  list<int>  $transactionIds
+     * @return array{ok: bool, message: string, visit?: array<string, mixed>}
+     */
+    public function openVisit(
+        int $carId,
+        int $factoryId,
+        array $transactionIds,
+        int $userId,
+        ?string $visitDate = null,
+    ): array {
+        $visitDate = $visitDate ?? now()->format('Y-m-d');
+
+        $transactions = $this->loadEligibleTransactions($carId, $factoryId, $visitDate, $transactionIds);
+        if ($transactions->isEmpty()) {
+            return ['ok' => false, 'message' => 'ไม่พบรายการที่พร้อมรับเข้าโรงกำจัด'];
+        }
+
+        $routeIds = $transactions->pluck('route_parent_zone_id')->map(fn ($id) => (int) $id)->unique()->values();
+        if ($routeIds->count() > 1) {
+            return ['ok' => false, 'message' => 'รายการที่เลือกอยู่คนละสายงาน — หนึ่ง visit ต่อหนึ่งสาย'];
+        }
+
+        $routeId = (int) $routeIds->first();
+        $driverId = (int) ($transactions->first()->driver_id ?: $transactions->first()->resolvedDriverId() ?: 0);
+
+        $existingOpen = FactoryVisit::query()
+            ->where('inactive', 0)
+            ->where('car_id', $carId)
+            ->where('factory_id', $factoryId)
+            ->whereDate('visit_date', $visitDate)
+            ->whereIn('status', FactoryVisitStatus::openStatuses())
+            ->first();
+
+        if ($existingOpen) {
+            return [
+                'ok' => false,
+                'message' => 'มีรอบรับรถเปิดอยู่แล้วสำหรับคันนี้วันนี้',
+                'visit' => $this->presenter->listItem($existingOpen),
+            ];
+        }
+
+        $visit = DB::transaction(function () use ($carId, $factoryId, $routeId, $driverId, $visitDate, $transactions, $userId) {
+            $now = now();
+            $visit = FactoryVisit::create([
+                'visit_date' => $visitDate,
+                'factory_id' => $factoryId,
+                'car_id' => $carId,
+                'driver_id' => $driverId > 0 ? $driverId : null,
+                'route_parent_zone_id' => $routeId,
+                'status' => FactoryVisitStatus::ARRIVED,
+                'arrived_at' => $now,
+                'update_by' => $userId,
+            ]);
+
+            foreach ($transactions as $transaction) {
+                FactoryVisitTransaction::create([
+                    'factory_visit_id' => $visit->id,
+                    'transaction_id' => $transaction->id,
+                    'approval_status' => FactoryVisitStatus::APPROVAL_PENDING,
+                ]);
+            }
+
+            $this->weights->refreshVisitTotals($visit)->save();
+
+            return $visit->fresh();
+        });
+
+        return [
+            'ok' => true,
+            'message' => 'เปิดรอบรับรถเรียบร้อย',
+            'visit' => $this->presenter->listItem($visit),
+        ];
+    }
+
+    /**
+     * สร้างหรือคืน visit สำหรับชั่งน้ำหนัก — ไม่ต้อง「เปิดรอบ」ด้วยมือ
+     *
+     * @return array{ok: bool, message: string, visit?: array<string, mixed>}
+     */
+    public function ensureVisitForWeighing(int $carId, int $factoryId, string $visitDate, int $userId): array
+    {
+        $existing = FactoryVisit::query()
+            ->where('inactive', 0)
+            ->where('car_id', $carId)
+            ->where('factory_id', $factoryId)
+            ->whereDate('visit_date', $visitDate)
+            ->whereIn('status', FactoryVisitStatus::openStatuses())
+            ->first();
+
+        if ($existing) {
+            $this->syncEligibleTransactions($existing, $carId, $factoryId, $visitDate);
+
+            return [
+                'ok' => true,
+                'message' => 'พร้อมชั่งน้ำหนัก',
+                'visit' => $this->presenter->listItem($existing->fresh()),
+            ];
+        }
+
+        $eligible = $this->findEligibleForCar($carId, $factoryId, $visitDate, null);
+        if ($eligible->isEmpty()) {
+            return ['ok' => false, 'message' => 'ยังไม่มีรายการที่เก็บเสร็จและพร้อมชั่ง'];
+        }
+
+        return $this->openVisit(
+            $carId,
+            $factoryId,
+            $eligible->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            $userId,
+            $visitDate,
+        );
+    }
+
+    private function syncEligibleTransactions(FactoryVisit $visit, int $carId, int $factoryId, string $visitDate): void
+    {
+        $attachedIds = $visit->visitTransactions()->pluck('transaction_id')->map(fn ($id) => (int) $id)->all();
+        $eligible = $this->findEligibleForCar($carId, $factoryId, $visitDate, null)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $missing = array_values(array_diff($eligible, $attachedIds));
+        if ($missing === []) {
+            return;
+        }
+
+        foreach ($missing as $txId) {
+            FactoryVisitTransaction::create([
+                'factory_visit_id' => $visit->id,
+                'transaction_id' => $txId,
+                'approval_status' => FactoryVisitStatus::APPROVAL_PENDING,
+            ]);
+        }
+
+        $this->weights->refreshVisitTotals($visit)->save();
+    }
+
+    /**
+     * รายการรถที่มี transaction พร้อมรับเข้าโรง (จัดกลุ่มตาม car_id)
+     *
+     * @param  list<int>|null  $routeIds
+     * @return list<array<string, mixed>>
+     */
+    public function findEligibleGrouped(int $factoryId, string $visitDate, ?array $routeIds = null): array
+    {
+        $query = Transaction::query()
+            ->where('inactive', 0)
+            ->where('factory_id', $factoryId)
+            ->whereDate('doc_date', $visitDate)
+            ->whereNotNull('hospital_checked_out_at')
+            ->whereNull('completed_at');
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        $busyIds = FactoryVisitTransaction::query()
+            ->whereHas('visit', fn ($q) => $q->where('inactive', 0)->whereIn('status', FactoryVisitStatus::openStatuses()))
+            ->pluck('transaction_id')
+            ->all();
+
+        if ($busyIds !== []) {
+            $query->whereNotIn('id', $busyIds);
+        }
+
+        $rows = $query
+            ->with(['hospital:id,hospital_name', 'car:id,car_no'])
+            ->orderBy('car_id')
+            ->orderBy('id')
+            ->get();
+
+        $groups = [];
+        foreach ($rows->groupBy('car_id') as $carId => $txs) {
+            $carId = (int) $carId;
+            $openVisit = FactoryVisit::query()
+                ->where('inactive', 0)
+                ->where('car_id', $carId)
+                ->where('factory_id', $factoryId)
+                ->whereDate('visit_date', $visitDate)
+                ->whereIn('status', FactoryVisitStatus::openStatuses())
+                ->first();
+
+            if ($openVisit) {
+                continue;
+            }
+
+            $groups[] = [
+                'car_id' => $carId,
+                'car_no' => $txs->first()->car?->car_no ?? '—',
+                'transaction_count' => $txs->count(),
+                'transactions' => $txs->map(fn (Transaction $tx) => [
+                    'transaction_id' => (int) $tx->id,
+                    'ref_no' => $tx->ref_no,
+                    'hospital_name' => $tx->hospital?->hospital_name ?? '—',
+                    'route_parent_zone_id' => (int) $tx->route_parent_zone_id,
+                ])->values()->all(),
+            ];
+        }
+
+        usort($groups, fn ($a, $b) => strcmp($a['car_no'], $b['car_no']));
+
+        return $groups;
+    }
+
+    /**
+     * @param  list<int>|null  $routeIds
+     * @return Collection<int, Transaction>
+     */
+    public function findEligibleForCar(int $carId, int $factoryId, string $visitDate, ?array $routeIds = null): Collection
+    {
+        $query = Transaction::query()
+            ->where('inactive', 0)
+            ->where('car_id', $carId)
+            ->where('factory_id', $factoryId)
+            ->whereDate('doc_date', $visitDate)
+            ->whereNotNull('hospital_checked_out_at')
+            ->whereNull('completed_at');
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        $busyIds = FactoryVisitTransaction::query()
+            ->whereHas('visit', fn ($q) => $q->where('inactive', 0)->whereIn('status', FactoryVisitStatus::openStatuses()))
+            ->pluck('transaction_id')
+            ->all();
+
+        if ($busyIds !== []) {
+            $query->whereNotIn('id', $busyIds);
+        }
+
+        return $query->with('hospital:id,hospital_name')->orderBy('id')->get();
+    }
+
+    public function markUnloaded(FactoryVisit $visit, int $userId): FactoryVisit
+    {
+        if (! in_array($visit->status, [FactoryVisitStatus::GROSS_WEIGHED, FactoryVisitStatus::UNLOADED], true)) {
+            throw new \InvalidArgumentException('ต้องชั่งรถมีของก่อนลงถัง');
+        }
+
+        $visit->status = FactoryVisitStatus::UNLOADED;
+        $visit->update_by = $userId;
+        $this->weights->refreshVisitTotals($visit)->save();
+
+        return $visit->fresh();
+    }
+
+    public function findVisitOrFail(int $id): FactoryVisit
+    {
+        $visit = FactoryVisit::query()->where('inactive', 0)->find($id);
+        if (! $visit) {
+            throw new \InvalidArgumentException('ไม่พบรอบรับรถ');
+        }
+
+        return $visit;
+    }
+
+    /**
+     * @param  list<int>  $transactionIds
+     * @return Collection<int, Transaction>
+     */
+    private function loadEligibleTransactions(int $carId, int $factoryId, string $visitDate, array $transactionIds): Collection
+    {
+        $ids = array_values(array_unique(array_map('intval', $transactionIds)));
+        if ($ids === []) {
+            return collect();
+        }
+
+        $transactions = Transaction::query()
+            ->whereIn('id', $ids)
+            ->get();
+
+        foreach ($transactions as $transaction) {
+            if ((int) $transaction->inactive === 1) {
+                throw new \InvalidArgumentException('มีรายการที่ถูกยกเลิก');
+            }
+            if ((int) $transaction->car_id !== $carId) {
+                throw new \InvalidArgumentException('รายการไม่ตรงกับรถที่เลือก');
+            }
+            if ((int) $transaction->factory_id !== $factoryId) {
+                throw new \InvalidArgumentException('รายการไม่ตรงกับโรงกำจัด');
+            }
+            if (Carbon::parse($transaction->doc_date)->format('Y-m-d') !== $visitDate) {
+                throw new \InvalidArgumentException('รายการไม่ตรงกับวันที่รับรถ');
+            }
+            if (! $transaction->hospital_checked_out_at) {
+                throw new \InvalidArgumentException('รายการ #'.$transaction->id.' ยังไม่เช็คเอาท์จาก รพ.');
+            }
+            if ($transaction->completed_at) {
+                throw new \InvalidArgumentException('รายการ #'.$transaction->id.' รับมอบแล้ว');
+            }
+            if (TransactionListStatus::hasCompleted($transaction)) {
+                throw new \InvalidArgumentException('รายการ #'.$transaction->id.' เสร็จสิ้นแล้ว');
+            }
+        }
+
+        $busy = FactoryVisitTransaction::query()
+            ->whereIn('transaction_id', $ids)
+            ->whereHas('visit', fn ($q) => $q->where('inactive', 0)->whereIn('status', FactoryVisitStatus::openStatuses()))
+            ->exists();
+
+        if ($busy) {
+            throw new \InvalidArgumentException('มีรายการอยู่ในรอบรับรถที่เปิดอยู่แล้ว');
+        }
+
+        return $transactions;
+    }
+}

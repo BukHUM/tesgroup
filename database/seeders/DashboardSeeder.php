@@ -19,7 +19,6 @@ class DashboardSeeder extends Seeder
         $now = now();
         $definitions = [
             ['code' => Dashboard::CODE_EXECUTIVE, 'name' => 'แดชบอร์ดผู้บริหาร', 'description' => 'KPI องค์กร กราฟ น้ำหนัก CSAT ต่ำ', 'sort_order' => 10],
-            ['code' => Dashboard::CODE_OPERATIONS, 'name' => 'แดชบอร์ดปฏิบัติการ', 'description' => 'สถานะแยกตามสายงาน', 'sort_order' => 20],
             ['code' => Dashboard::CODE_ADMIN, 'name' => 'แดชบอร์ดระบบ', 'description' => 'ผู้ใช้ออนไลน์ ภาพรวมทุกสาย', 'sort_order' => 30],
             ['code' => Dashboard::CODE_DEFAULT, 'name' => 'แดชบอร์ดทั่วไป', 'description' => 'KPI วันนี้แบบย่อ', 'sort_order' => 40],
         ];
@@ -46,11 +45,11 @@ class DashboardSeeder extends Seeder
 
         $assignments = [
             'Admin' => [
-                'codes' => [Dashboard::CODE_ADMIN, Dashboard::CODE_EXECUTIVE, Dashboard::CODE_OPERATIONS, Dashboard::CODE_DEFAULT],
+                'codes' => [Dashboard::CODE_ADMIN, Dashboard::CODE_EXECUTIVE, Dashboard::CODE_DEFAULT],
                 'default' => Dashboard::CODE_ADMIN,
             ],
             'System Admin' => [
-                'codes' => [Dashboard::CODE_ADMIN, Dashboard::CODE_EXECUTIVE, Dashboard::CODE_OPERATIONS, Dashboard::CODE_DEFAULT],
+                'codes' => [Dashboard::CODE_ADMIN, Dashboard::CODE_EXECUTIVE, Dashboard::CODE_DEFAULT],
                 'default' => Dashboard::CODE_ADMIN,
             ],
             'Manager' => [
@@ -62,8 +61,8 @@ class DashboardSeeder extends Seeder
                 'default' => Dashboard::CODE_EXECUTIVE,
             ],
             'Staff' => [
-                'codes' => [Dashboard::CODE_OPERATIONS, Dashboard::CODE_DEFAULT],
-                'default' => Dashboard::CODE_OPERATIONS,
+                'codes' => [Dashboard::CODE_DEFAULT],
+                'default' => Dashboard::CODE_DEFAULT,
             ],
         ];
 
@@ -87,6 +86,8 @@ class DashboardSeeder extends Seeder
                 $role->dashboards()->sync($sync);
             }
         }
+
+        Dashboard::query()->where('code', 'operations')->update(['inactive' => 1]);
 
         Role::query()->where('inactive', 0)->each(function (Role $role) use ($byCode) {
             if ($role->dashboards()->exists()) {

@@ -1,0 +1,716 @@
+<?php
+
+namespace App\Services\Factory;
+
+use App\Models\FactoryVisit;
+use App\Models\Transaction;
+use App\Models\TransactionWorker;
+use App\Services\TransactionBulkStatusService;
+use App\Support\FactoryVisitStatus;
+use App\Support\TransactionListStatus;
+use App\Support\TransactionRefNo;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * มุมมอง「รถที่กำลังปฏิบัติงาน」 — จากรายการเก็บขน + เช็คอินที่โรงกำจัด (ไม่ต้องเปิดรอบ)
+ */
+class FactoryTruckOperationsService
+{
+    public function __construct(
+        private readonly TransactionBulkStatusService $bulkStatus,
+        private readonly FactoryVisitService $visits,
+    ) {}
+
+    /**
+     * รายการที่เก็บแล้ว (หรือมีน้ำหนักขยะ) และยังไม่เช็คเอาท์จาก รพ.
+     */
+    public function eligibleForFactoryBulkCheckout(Transaction $tx): bool
+    {
+        if ((int) $tx->inactive === 1) {
+            return false;
+        }
+
+        if (TransactionListStatus::hasCompleted($tx)) {
+            return false;
+        }
+
+        if (TransactionListStatus::hasFactoryCheckedIn($tx)) {
+            return false;
+        }
+
+        if (TransactionListStatus::hasHospitalCheckedOut($tx)) {
+            return true;
+        }
+
+        if (TransactionListStatus::hasCheckedIn($tx)) {
+            return true;
+        }
+
+        $tx->loadMissing('details');
+
+        return (float) $tx->details->where('inactive', 0)->sum('waste_weight') > 0;
+    }
+
+    /**
+     * เช็คอินที่ศูนย์กำจัด — บันทึกเช็คเอาท์จาก รพ. ทุกรายการที่เก็บแล้วในครั้งเดียว
+     *
+     * @param  list<int>|null  $routeIds
+     * @return array{ok: bool, message: string, processed: int, skipped: list<array<string, mixed>>}
+     */
+    public function bulkCheckInAtFactory(
+        int $carId,
+        int $factoryId,
+        string $date,
+        ?array $routeIds,
+        int $userId,
+    ): array {
+        $txs = $this->transactionsForTruck($carId, $factoryId, $date, $routeIds);
+        $ids = $txs
+            ->filter(fn (Transaction $tx) => $this->eligibleForFactoryBulkCheckout($tx))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+
+        if ($ids === []) {
+            return [
+                'ok' => false,
+                'message' => 'ไม่มีรายการที่พร้อมเช็คอินที่ศูนย์กำจัด (ต้องเก็บขยะแล้วและยังไม่เช็คเอาท์)',
+                'processed' => 0,
+                'skipped' => [],
+            ];
+        }
+
+        $result = $this->bulkStatus->applyFactoryCheckInAtFactory($ids, $userId);
+
+        if ($result['processed'] === 0) {
+            $firstReason = $result['skipped'][0]['reason'] ?? 'ไม่สามารถบันทึกได้';
+
+            return [
+                'ok' => false,
+                'message' => $firstReason,
+                'processed' => 0,
+                'skipped' => $result['skipped'],
+            ];
+        }
+
+        try {
+            $this->visits->ensureVisitForWeighing($carId, $factoryId, $date, $userId);
+        } catch (\Throwable) {
+            // visit อาจมีอยู่แล้ว — ไม่บล็อกการเช็คอินรายการ
+        }
+
+        $message = "บันทึกเช็คอินที่ศูนย์กำจัดแล้ว {$result['processed']} รายการ";
+        if ($result['skipped'] !== []) {
+            $message .= ' (ข้าม '.count($result['skipped']).' รายการ)';
+        }
+
+        return [
+            'ok' => true,
+            'message' => $message,
+            'processed' => $result['processed'],
+            'skipped' => $result['skipped'],
+        ];
+    }
+
+    /**
+     * @param  list<int>|null  $routeIds
+     * @return list<array<string, mixed>>
+     */
+    public function listActiveTrucks(string $date, ?array $routeIds = null): array
+    {
+        $query = Transaction::query()
+            ->where('inactive', 0)
+            ->whereDate('doc_date', $date);
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        $rows = $query
+            ->with([
+                'car:id,car_no',
+                'factory:id,full_name,shot_name',
+                'routeParentZone:id,parent_id,applies_all_regions,parent_zone_name,parent_zone_code',
+                'driver:id,full_name',
+                'details',
+            ])
+            ->orderBy('car_id')
+            ->orderBy('id')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $checkins = $this->factoryCheckinsForDate($date);
+        $visitsByCar = $this->openVisitsByCar($date, $routeIds);
+        $personnelByTx = $this->personnelByTransaction($rows->pluck('id')->map(fn ($id) => (int) $id)->all());
+
+        $groups = [];
+        foreach ($rows->groupBy(fn (Transaction $tx) => $this->groupKey($tx)) as $key => $txs) {
+            /** @var Transaction $first */
+            $first = $txs->first();
+            $carId = (int) $first->car_id;
+            $factoryId = (int) $first->factory_id;
+
+            $stats = $this->summarizeTransactions($txs);
+            if ($stats['stops_total'] === 0) {
+                continue;
+            }
+
+            $visit = $visitsByCar[$carId.'|'.$factoryId] ?? null;
+            $checkin = $checkins[$carId] ?? $checkins['driver:'.(int) ($first->driver_id ?? 0)] ?? null;
+
+            if (! $this->isActiveTruck($stats, $visit, $checkin)) {
+                continue;
+            }
+
+            $phase = $this->resolveTruckPhase($stats, $visit, $checkin);
+            $dashboardStatus = $this->resolveDashboardStatus($stats, $visit);
+            $personnel = $this->aggregatePersonnel($txs, $personnelByTx);
+
+            $groups[] = [
+                'group_key' => $key,
+                'work_date' => $date,
+                'car_id' => $carId,
+                'car_no' => $first->car?->car_no ?? '—',
+                'factory_id' => $factoryId,
+                'factory_name' => $first->factory?->full_name ?? $first->factory?->shot_name ?? '—',
+                'route_parent_zone_id' => (int) $first->route_parent_zone_id,
+                'route_label' => $first->routeParentZone?->routeListLabel() ?? '—',
+                'route_code_label' => $first->routeParentZone?->routeCodeLabel() ?? '—',
+                'driver_name' => $personnel['driver_name'],
+                'workers_label' => $personnel['workers_label'],
+                'worker_names' => $personnel['worker_names'],
+                'factory_checkin_at' => $checkin['at'] ?? null,
+                'phase' => $phase['key'],
+                'phase_label' => $phase['label'],
+                'dashboard_status_key' => $dashboardStatus['key'],
+                'dashboard_status_label' => $dashboardStatus['label'],
+                'stops_total' => $stats['stops_total'],
+                'stops_done_factory' => $stats['stops_done_factory'],
+                'stops_collected' => $stats['stops_collected'],
+                'stops_in_progress' => $stats['stops_in_progress'],
+                'stops_pending' => $stats['stops_pending'],
+                'stops_remaining' => $stats['stops_total'] - $stats['stops_collected'],
+                'sum_waste_weight_kg' => round($stats['sum_waste_kg'], 2),
+                'visit_id' => $visit ? (int) $visit->id : null,
+                'visit_status' => $visit?->status,
+                'visit_status_label' => $visit ? $visit->statusLabel() : null,
+                'net_weight_kg' => $visit?->net_weight_kg !== null ? (float) $visit->net_weight_kg : null,
+                'weight_delta_kg' => $visit?->weight_delta_kg !== null ? (float) $visit->weight_delta_kg : null,
+                'can_weigh' => $stats['stops_collected'] > 0 && $stats['stops_done_factory'] < $stats['stops_total'],
+            ];
+        }
+
+        usort($groups, fn ($a, $b) => strcmp($a['car_no'], $b['car_no']));
+
+        return $groups;
+    }
+
+    /**
+     * @param  list<int>|null  $routeIds
+     * @return array<string, mixed>
+     */
+    public function truckDetail(int $carId, int $factoryId, string $date, ?array $routeIds = null): array
+    {
+        $txs = $this->transactionsForTruck($carId, $factoryId, $date, $routeIds);
+        if ($txs->isEmpty()) {
+            throw new \InvalidArgumentException('ไม่พบรายการเก็บขนของรถคันนี้ในวันที่เลือก');
+        }
+
+        $first = $txs->first();
+        $checkins = $this->factoryCheckinsForDate($date);
+        $checkin = $checkins[$carId] ?? $checkins['driver:'.(int) ($first->driver_id ?? 0)] ?? null;
+        $visit = $this->findOpenVisit($carId, $factoryId, $date);
+        if ($visit !== null) {
+            $visit->load(['visitTransactions:id,factory_visit_id,transaction_id,approval_status']);
+        }
+        if ($checkin === null && $visit?->arrived_at) {
+            $checkin = ['at' => $visit->arrived_at->toDateTimeString(), 'type' => 'visit'];
+        }
+        if ($checkin === null) {
+            $factoryCheckedInAt = $txs
+                ->pluck('factory_checked_in_at')
+                ->filter()
+                ->sort()
+                ->first();
+            if ($factoryCheckedInAt) {
+                $checkin = ['at' => (string) $factoryCheckedInAt, 'type' => 'transaction'];
+            }
+        }
+        $stats = $this->summarizeTransactions($txs);
+        $phase = $this->resolveTruckPhase($stats, $visit, $checkin);
+        $dashboardStatus = $this->resolveDashboardStatus($stats, $visit);
+
+        $approvalByTx = [];
+        if ($visit !== null) {
+            foreach ($visit->visitTransactions as $pivot) {
+                $approvalByTx[(int) $pivot->transaction_id] = (string) $pivot->approval_status;
+            }
+        }
+
+        $stops = $txs->map(function (Transaction $tx) use ($visit, $approvalByTx) {
+            $txId = (int) $tx->id;
+            $phase = $this->resolveStopPhaseForTruckPage(
+                $tx,
+                $visit,
+                $approvalByTx[$txId] ?? null,
+            );
+
+            return [
+                'transaction_id' => $txId,
+                'ref_no' => TransactionRefNo::display($tx->ref_no, $tx->id),
+                'hospital_name' => $tx->hospital?->hospital_name ?? '—',
+                'phase_key' => $phase['key'],
+                'phase_label' => $phase['label'],
+                'sum_waste_weight_kg' => round((float) $tx->details->where('inactive', 0)->sum('waste_weight'), 2),
+                'in_visit' => array_key_exists($txId, $approvalByTx),
+                'approval_status' => $approvalByTx[$txId] ?? null,
+            ];
+        })->values()->all();
+
+        $stopsPendingCheckout = $txs->filter(fn (Transaction $tx) => $this->eligibleForFactoryBulkCheckout($tx))->count();
+        $hasWeighSummary = $visit !== null
+            && $visit->gross_weight_kg !== null
+            && $visit->tare_weight_kg !== null;
+
+        $transactionsPending = 0;
+        $transactionsApproved = 0;
+        foreach ($approvalByTx as $status) {
+            if ($status === FactoryVisitStatus::APPROVAL_PENDING) {
+                $transactionsPending++;
+            } elseif ($status === FactoryVisitStatus::APPROVAL_APPROVED) {
+                $transactionsApproved++;
+            }
+        }
+        $transactionsTotal = count($approvalByTx);
+        $canApprove = $visit !== null
+            && in_array($visit->status, [
+                FactoryVisitStatus::PENDING_APPROVAL,
+                FactoryVisitStatus::TARE_WEIGHED,
+                FactoryVisitStatus::APPROVED,
+            ], true);
+
+        return [
+            'car_id' => $carId,
+            'car_no' => $first->car?->car_no ?? '—',
+            'factory_id' => $factoryId,
+            'factory_name' => $first->factory?->full_name ?? $first->factory?->shot_name ?? '—',
+            'route_label' => $first->routeParentZone?->routeListLabel() ?? '—',
+            'route_code_label' => $first->routeParentZone?->routeCodeLabel() ?? '—',
+            'driver_name' => $first->driver?->full_name ?? '—',
+            'work_date' => $date,
+            'factory_checkin_at' => $checkin['at'] ?? null,
+            'phase' => $phase['key'],
+            'phase_label' => $phase['label'],
+            'dashboard_status_key' => $dashboardStatus['key'],
+            'dashboard_status_label' => $dashboardStatus['label'],
+            'stops_total' => $stats['stops_total'],
+            'stops_collected' => $stats['stops_collected'],
+            'stops_done_factory' => $stats['stops_done_factory'],
+            'stops_remaining' => $stats['stops_total'] - $stats['stops_collected'],
+            'sum_waste_weight_kg' => round($stats['sum_waste_kg'], 2),
+            'sum_tank_weight_kg' => round($stats['sum_tank_kg'], 2),
+            'visit_id' => $visit ? (int) $visit->id : null,
+            'visit_gross_weight_kg' => $visit?->gross_weight_kg !== null ? (float) $visit->gross_weight_kg : null,
+            'visit_tare_weight_kg' => $visit?->tare_weight_kg !== null ? (float) $visit->tare_weight_kg : null,
+            'visit_net_weight_kg' => $visit?->net_weight_kg !== null ? (float) $visit->net_weight_kg : null,
+            'visit_weight_delta_kg' => $visit?->weight_delta_kg !== null ? (float) $visit->weight_delta_kg : null,
+            'visit_status' => $visit?->status,
+            'has_weigh_summary' => $hasWeighSummary,
+            'can_approve' => $canApprove,
+            'transactions_pending' => $transactionsPending,
+            'transactions_approved' => $transactionsApproved,
+            'transactions_total' => $transactionsTotal,
+            'can_weigh' => ! $hasWeighSummary && (
+                ($stopsPendingCheckout === 0
+                    && $stats['stops_collected'] > 0
+                    && $stats['stops_done_factory'] < $stats['stops_total'])
+                || ($visit !== null
+                    && $visit->gross_weight_kg !== null
+                    && $visit->tare_weight_kg === null
+                    && in_array($visit->status, [
+                        FactoryVisitStatus::GROSS_WEIGHED,
+                        FactoryVisitStatus::UNLOADED,
+                    ], true))
+            ),
+            'can_check_in_at_factory' => $stopsPendingCheckout > 0,
+            'stops_pending_checkout' => $stopsPendingCheckout,
+            'stops' => $stops,
+        ];
+    }
+
+    /**
+     * @param  list<int>|null  $routeIds
+     * @return Collection<int, Transaction>
+     */
+    private function transactionsForTruck(int $carId, int $factoryId, string $date, ?array $routeIds = null): Collection
+    {
+        $query = Transaction::query()
+            ->where('inactive', 0)
+            ->where('car_id', $carId)
+            ->where('factory_id', $factoryId)
+            ->whereDate('doc_date', $date)
+            ->with(['hospital:id,hospital_name', 'car:id,car_no', 'factory:id,full_name,shot_name', 'routeParentZone:id,parent_id,applies_all_regions,parent_zone_name,parent_zone_code', 'driver:id,full_name', 'details'])
+            ->orderBy('id');
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        return $query->get();
+    }
+
+    private function groupKey(Transaction $tx): string
+    {
+        return (int) $tx->car_id.'|'.(int) $tx->factory_id.'|'.(int) $tx->route_parent_zone_id;
+    }
+
+    /**
+     * @param  Collection<int, Transaction>  $txs
+     * @return array{
+     *   stops_total: int,
+     *   stops_done_factory: int,
+     *   stops_collected: int,
+     *   stops_in_progress: int,
+     *   stops_pending: int,
+     *   sum_waste_kg: float,
+     *   sum_tank_kg: float
+     * }
+     */
+    private function summarizeTransactions(Collection $txs): array
+    {
+        $stats = [
+            'stops_total' => 0,
+            'stops_done_factory' => 0,
+            'stops_collected' => 0,
+            'stops_in_progress' => 0,
+            'stops_pending' => 0,
+            'sum_waste_kg' => 0.0,
+            'sum_tank_kg' => 0.0,
+        ];
+
+        foreach ($txs as $tx) {
+            $stats['stops_total']++;
+            if (TransactionListStatus::hasCompleted($tx)) {
+                $stats['stops_done_factory']++;
+            }
+            if (TransactionListStatus::hasHospitalCheckedOut($tx) && ! TransactionListStatus::hasCompleted($tx)) {
+                $stats['stops_collected']++;
+            } elseif (TransactionListStatus::hasOperationalActivity($tx) && ! TransactionListStatus::hasHospitalCheckedOut($tx)) {
+                $stats['stops_in_progress']++;
+            } elseif (! TransactionListStatus::hasCompleted($tx)) {
+                $stats['stops_pending']++;
+            }
+            $activeDetails = $tx->details->where('inactive', 0);
+            $stats['sum_waste_kg'] += (float) $activeDetails->sum('waste_weight');
+            $stats['sum_tank_kg'] += (float) $activeDetails->sum('tank_weight');
+        }
+
+        return $stats;
+    }
+
+    /**
+     * @param  array<string, mixed>  $stats
+     * @param  array{at: string}|null  $checkin
+     * @return array{key: string, label: string}
+     */
+    private function resolveTruckPhase(array $stats, ?FactoryVisit $visit, ?array $checkin): array
+    {
+        if ($visit) {
+            if (in_array($visit->status, [FactoryVisitStatus::PENDING_APPROVAL, FactoryVisitStatus::TARE_WEIGHED], true)) {
+                return ['key' => 'pending_approval', 'label' => 'รออนุมัติชั่ง'];
+            }
+            if (in_array($visit->status, [FactoryVisitStatus::GROSS_WEIGHED, FactoryVisitStatus::UNLOADED], true)) {
+                return ['key' => 'weighing', 'label' => 'กำลังชั่งน้ำหนัก'];
+            }
+            if ($visit->status === FactoryVisitStatus::APPROVED) {
+                return ['key' => 'partial_approved', 'label' => 'อนุมัติบางรายการ'];
+            }
+            if ($visit->status === FactoryVisitStatus::CLOSED) {
+                return ['key' => 'weighing_done', 'label' => 'ชั่งและอนุมัติแล้ว'];
+            }
+        }
+
+        if ($stats['stops_done_factory'] >= $stats['stops_total'] && $stats['stops_total'] > 0) {
+            return ['key' => 'done', 'label' => 'เสร็จสิ้นทุกจุด'];
+        }
+
+        if ($stats['stops_collected'] > 0 && $stats['stops_collected'] >= ($stats['stops_total'] - $stats['stops_done_factory'])) {
+            return ['key' => 'at_factory', 'label' => 'พร้อมชั่ง / กลับถึงโรงกำจัด'];
+        }
+
+        if ($stats['stops_in_progress'] > 0) {
+            return ['key' => 'collecting', 'label' => 'กำลังเก็บขน'];
+        }
+
+        if ($checkin !== null) {
+            return ['key' => 'started', 'label' => 'เริ่มงานแล้ว (เช็คอินโรงกำจัด)'];
+        }
+
+        if ($stats['stops_pending'] > 0) {
+            return ['key' => 'planned', 'label' => 'มีแผนเก็บขน'];
+        }
+
+        return ['key' => 'unknown', 'label' => '—'];
+    }
+
+    /**
+     * สถานะสำหรับแดชบอร์ด / ตารางรถปฏิบัติงาน
+     *
+     * @param  array<string, mixed>  $stats
+     * @return array{key: string, label: string}
+     */
+    private function resolveDashboardStatus(array $stats, ?FactoryVisit $visit): array
+    {
+        if ($stats['stops_done_factory'] >= $stats['stops_total'] && $stats['stops_total'] > 0) {
+            return ['key' => 'approved', 'label' => 'อนุมัติแล้ว'];
+        }
+
+        if ($visit !== null) {
+            if ($visit->status === FactoryVisitStatus::CLOSED) {
+                return ['key' => 'approved', 'label' => 'อนุมัติแล้ว'];
+            }
+
+            if (in_array($visit->status, [
+                FactoryVisitStatus::PENDING_APPROVAL,
+                FactoryVisitStatus::TARE_WEIGHED,
+                FactoryVisitStatus::APPROVED,
+            ], true)) {
+                return ['key' => 'pending_approval', 'label' => 'รออนุมัติ'];
+            }
+
+            if ($visit->tare_weight_kg !== null) {
+                return ['key' => 'pending_approval', 'label' => 'รออนุมัติ'];
+            }
+
+            if (in_array($visit->status, [
+                FactoryVisitStatus::ARRIVED,
+                FactoryVisitStatus::GROSS_WEIGHED,
+                FactoryVisitStatus::UNLOADED,
+            ], true)) {
+                return ['key' => 'at_factory', 'label' => 'ถึงโรงกำจัด'];
+            }
+        }
+
+        $stillCollecting = ($stats['stops_collected'] + $stats['stops_done_factory']) < $stats['stops_total'];
+        if ($stillCollecting) {
+            return ['key' => 'collecting', 'label' => 'กำลังเก็บขน'];
+        }
+
+        return ['key' => 'at_factory', 'label' => 'ถึงโรงกำจัด'];
+    }
+
+    /**
+     * @param  list<int>  $transactionIds
+     * @return array<int, array{driver_name: ?string, worker_names: list<string>}>
+     */
+    private function personnelByTransaction(array $transactionIds): array
+    {
+        if ($transactionIds === []) {
+            return [];
+        }
+
+        $map = [];
+        foreach ($transactionIds as $txId) {
+            $map[$txId] = ['driver_name' => null, 'worker_names' => []];
+        }
+
+        if (Schema::hasTable('tb_transaction_worker')) {
+            $junctionRows = TransactionWorker::query()
+                ->whereIn('transaction_id', $transactionIds)
+                ->where('inactive', 0)
+                ->with('user:id,full_name')
+                ->orderBy('transaction_id')
+                ->orderBy('seq')
+                ->get();
+
+            foreach ($junctionRows as $row) {
+                $txId = (int) $row->transaction_id;
+                $name = trim((string) ($row->user?->full_name ?? ''));
+                if ($name === '') {
+                    continue;
+                }
+                if ($row->role === TransactionWorker::ROLE_DRIVER) {
+                    $map[$txId]['driver_name'] = $name;
+                } else {
+                    $map[$txId]['worker_names'][] = $name;
+                }
+            }
+        }
+
+        $drivers = Transaction::query()
+            ->whereIn('id', $transactionIds)
+            ->with('driver:id,full_name')
+            ->get(['id', 'driver_id']);
+
+        foreach ($drivers as $tx) {
+            $name = trim((string) ($tx->driver?->full_name ?? ''));
+            if ($name !== '' && empty($map[(int) $tx->id]['driver_name'])) {
+                $map[(int) $tx->id]['driver_name'] = $name;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  Collection<int, Transaction>  $txs
+     * @param  array<int, array{driver_name: ?string, worker_names: list<string>}>  $personnelByTx
+     * @return array{driver_name: string, workers_label: string, worker_names: list<string>}
+     */
+    private function aggregatePersonnel(Collection $txs, array $personnelByTx): array
+    {
+        $drivers = [];
+        $workers = [];
+
+        foreach ($txs as $tx) {
+            $row = $personnelByTx[(int) $tx->id] ?? null;
+            if (! $row) {
+                continue;
+            }
+            if ($row['driver_name']) {
+                $drivers[$row['driver_name']] = true;
+            }
+            foreach ($row['worker_names'] as $name) {
+                $workers[$name] = true;
+            }
+        }
+
+        if ($drivers === [] && $txs->first()?->driver?->full_name) {
+            $drivers[trim((string) $txs->first()->driver->full_name)] = true;
+        }
+
+        return [
+            'driver_name' => $drivers !== [] ? array_key_first($drivers) : '—',
+            'workers_label' => $workers !== [] ? implode(', ', array_keys($workers)) : '—',
+            'worker_names' => $workers !== [] ? array_keys($workers) : [],
+        ];
+    }
+
+    /**
+     * แสดงรถที่มีแผนเก็บขนวันนี้และยังไม่รับมอบครบทุกจุด (ไม่บังคับเช็คอินก่อน)
+     *
+     * @param  array<string, mixed>  $stats
+     */
+    private function isActiveTruck(array $stats, ?FactoryVisit $visit, ?array $checkin): bool
+    {
+        if ($stats['stops_total'] === 0) {
+            return false;
+        }
+
+        return $stats['stops_done_factory'] < $stats['stops_total'];
+    }
+
+    /**
+     * @return array<int|string, array{at: string, type: string}>
+     */
+    private function factoryCheckinsForDate(string $date): array
+    {
+        if (! Schema::hasTable('tb_checkin')) {
+            return [];
+        }
+
+        $timeCol = Schema::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
+
+        $rows = DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->whereDate($timeCol, $date)
+            ->orderBy('id')
+            ->get(['checkin_type', 'user_id', $timeCol]);
+
+        $map = [];
+        foreach ($rows as $row) {
+            $at = (string) ($row->{$timeCol} ?? '');
+            if ($row->checkin_type === 'car') {
+                $map[(int) $row->user_id] = ['at' => $at, 'type' => 'car'];
+            } elseif ($row->checkin_type === 'emp') {
+                $map['driver:'.(int) $row->user_id] = ['at' => $at, 'type' => 'emp'];
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  list<int>|null  $routeIds
+     * @return array<string, FactoryVisit>
+     */
+    private function openVisitsByCar(string $date, ?array $routeIds): array
+    {
+        $query = FactoryVisit::query()
+            ->where('inactive', 0)
+            ->whereDate('visit_date', $date)
+            ->whereIn('status', FactoryVisitStatus::openStatuses());
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        $map = [];
+        foreach ($query->get() as $visit) {
+            $map[(int) $visit->car_id.'|'.(int) $visit->factory_id] = $visit;
+        }
+
+        return $map;
+    }
+
+    /**
+     * สถานะรายการบนหน้ารถ — หลังเช็คอินโรงกำจัดใช้สถานะ workflow โรงกำจัด
+     *
+     * @return array{key: string, label: string}
+     */
+    public function resolveStopPhaseForTruckPage(
+        Transaction $tx,
+        ?FactoryVisit $visit,
+        ?string $approvalStatus,
+    ): array {
+        if (TransactionListStatus::hasCompleted($tx)) {
+            return ['key' => 'factory_completed', 'label' => 'เสร็จสิ้น (ศูนย์กำจัด)'];
+        }
+
+        if (! TransactionListStatus::hasFactoryCheckedIn($tx)) {
+            return TransactionListStatus::resolveOperationalPhase($tx);
+        }
+
+        if ($approvalStatus === FactoryVisitStatus::APPROVAL_APPROVED) {
+            return ['key' => 'factory_approved', 'label' => 'อนุมัติแล้ว'];
+        }
+
+        if ($visit !== null) {
+            $hasFullWeigh = $visit->gross_weight_kg !== null && $visit->tare_weight_kg !== null;
+
+            if ($hasFullWeigh || in_array($visit->status, [
+                FactoryVisitStatus::PENDING_APPROVAL,
+                FactoryVisitStatus::TARE_WEIGHED,
+                FactoryVisitStatus::APPROVED,
+            ], true)) {
+                return ['key' => 'pending_approval', 'label' => 'รออนุมัติ'];
+            }
+
+            if (in_array($visit->status, [
+                FactoryVisitStatus::GROSS_WEIGHED,
+                FactoryVisitStatus::UNLOADED,
+            ], true)) {
+                return ['key' => 'weighing', 'label' => 'กำลังชั่งน้ำหนัก'];
+            }
+        }
+
+        return ['key' => 'factory_checked_in', 'label' => 'เช็คอินที่โรงกำจัด'];
+    }
+
+    private function findOpenVisit(int $carId, int $factoryId, string $date): ?FactoryVisit
+    {
+        return FactoryVisit::query()
+            ->where('inactive', 0)
+            ->where('car_id', $carId)
+            ->where('factory_id', $factoryId)
+            ->whereDate('visit_date', $date)
+            ->whereIn('status', FactoryVisitStatus::openStatuses())
+            ->first();
+    }
+}

@@ -89,8 +89,45 @@ class TransactionListStatusTest extends TestCase
         $this->assertSame('en_route_factory', $status['key']);
         $this->assertSame('กำลังส่งไปยังศูนย์กำจัด', $status['label']);
         $this->assertSame('en_route_factory', $phase['key']);
-        $this->assertTrue(TransactionListStatus::canFinishAtFactory($row));
+        $this->assertFalse(TransactionListStatus::canFinishAtFactory($row));
         $this->assertFalse(TransactionListStatus::canCheckOutHospital($row));
+    }
+
+    public function test_factory_checked_in_after_factory_checkin(): void
+    {
+        $row = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->format('Y-m-d'),
+            'departure_started_at' => now()->subHours(3)->toDateTimeString(),
+            'checked_in_at' => now()->subHours(2)->toDateTimeString(),
+            'hospital_checked_out_at' => now()->subHour()->toDateTimeString(),
+            'factory_checked_in_at' => now()->subMinutes(30)->toDateTimeString(),
+            'completed_at' => null,
+        ];
+
+        $status = TransactionListStatus::resolve($row);
+        $phase = TransactionListStatus::resolveOperationalPhase($row);
+
+        $this->assertSame('factory_checked_in', $status['key']);
+        $this->assertSame('เช็คอินที่โรงกำจัด', $status['label']);
+        $this->assertSame('factory_checked_in', $phase['key']);
+        $this->assertTrue(TransactionListStatus::canFinishAtFactory($row));
+        $this->assertFalse(TransactionListStatus::isEnRouteToFactory($row));
+    }
+
+    public function test_en_route_cannot_finish_until_factory_checkin(): void
+    {
+        $row = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->format('Y-m-d'),
+            'departure_started_at' => now()->subHours(3)->toDateTimeString(),
+            'checked_in_at' => now()->subHours(2)->toDateTimeString(),
+            'hospital_checked_out_at' => now()->subHour()->toDateTimeString(),
+            'factory_checked_in_at' => null,
+            'completed_at' => null,
+        ];
+
+        $this->assertFalse(TransactionListStatus::canFinishAtFactory($row));
     }
 
     public function test_mobile_stats_in_progress_when_departing(): void

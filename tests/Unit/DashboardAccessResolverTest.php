@@ -35,8 +35,8 @@ class DashboardAccessResolverTest extends TestCase
             'allow_mobile_login' => 0,
         ]);
 
-        $ops = Dashboard::query()->where('code', Dashboard::CODE_OPERATIONS)->firstOrFail();
-        $role->dashboards()->sync([$ops->id => ['is_default' => true]]);
+        $default = Dashboard::query()->where('code', Dashboard::CODE_DEFAULT)->firstOrFail();
+        $role->dashboards()->sync([$default->id => ['is_default' => true]]);
 
         $user = User::query()->create([
             'email' => 'ops@test.local',
@@ -50,7 +50,7 @@ class DashboardAccessResolverTest extends TestCase
         $allowed = $this->resolver->allowedFor($user->fresh(['roles']));
 
         $this->assertCount(1, $allowed);
-        $this->assertSame(Dashboard::CODE_OPERATIONS, $allowed->first()->code);
+        $this->assertSame(Dashboard::CODE_DEFAULT, $allowed->first()->code);
     }
 
     public function test_admin_can_access_all_dashboard_codes(): void
@@ -77,8 +77,8 @@ class DashboardAccessResolverTest extends TestCase
         $fresh = $user->fresh(['roles']);
 
         $this->assertTrue($this->resolver->canAccess($fresh, Dashboard::CODE_EXECUTIVE));
-        $this->assertTrue($this->resolver->canAccess($fresh, Dashboard::CODE_OPERATIONS));
-        $this->assertGreaterThanOrEqual(4, $this->resolver->allowedFor($fresh)->count());
+        $this->assertTrue($this->resolver->canAccess($fresh, Dashboard::CODE_DEFAULT));
+        $this->assertGreaterThanOrEqual(3, $this->resolver->allowedFor($fresh)->count());
     }
 
     private function ensureMinimalSchema(): void
@@ -147,7 +147,6 @@ class DashboardAccessResolverTest extends TestCase
     {
         foreach ([
             ['executive', 'แดชบอร์ดผู้บริหาร', 10],
-            ['operations', 'แดชบอร์ดปฏิบัติการ', 20],
             ['admin', 'แดชบอร์ดระบบ', 30],
             ['default', 'แดชบอร์ดทั่วไป', 40],
         ] as [$code, $name, $sort]) {

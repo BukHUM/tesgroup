@@ -30,10 +30,6 @@ class MobileHomeLayoutDefinition
     public static function presetForCode(string $code): array
     {
         return match ($code) {
-            Dashboard::CODE_OPERATIONS => [
-                'widgets' => ['server_clock', 'employee_profile', 'collection_stats', 'menu_tiles'],
-                'menus' => self::allMenus(true),
-            ],
             Dashboard::CODE_EXECUTIVE => [
                 'widgets' => ['server_clock', 'executive_overview', 'menu_tiles'],
                 'menus' => [

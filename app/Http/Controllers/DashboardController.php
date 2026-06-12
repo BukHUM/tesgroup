@@ -55,11 +55,6 @@ class DashboardController extends Controller
             'alerts' => $alerts,
         ];
 
-        if ($active->code === Dashboard::CODE_OPERATIONS) {
-            $previewAll = $user->isAdmin();
-            $viewData['operations'] = $this->operations->build($user, $previewAll);
-        }
-
         if ($active->code === Dashboard::CODE_EXECUTIVE) {
             $viewData['executive'] = $this->executive->build($period);
         }
@@ -125,10 +120,6 @@ class DashboardController extends Controller
     private function loadStats(Dashboard $dashboard, User $user, string $period): array
     {
         $routeIds = null;
-        if ($dashboard->code === Dashboard::CODE_OPERATIONS && ! $user->isAdmin()) {
-            $ids = $user->workRouteIds();
-            $routeIds = $ids !== [] ? $ids : null;
-        }
 
         $cacheKey = 'dashboard_stats_'.$dashboard->code.'_'.$period.'_'.now()->format('Y-m-d').'_'.md5(json_encode($routeIds));
         $all = cache()->remember($cacheKey, 300, fn () => $this->stats->allPeriods($routeIds));

@@ -24,8 +24,10 @@ use App\Services\TransactionSeriesUpdateService;
 use App\Services\TransactionPersonnelService;
 use App\Support\TransactionPersonnelPayload;
 use App\Models\TransactionWorker;
+use App\Services\TransactionBulkStatusService;
 use App\Services\TransactionTankService;
 use App\Services\TransactionUnifiedQueryService;
+use App\Support\TransactionBulkStatus;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\TransactionEditEligibility;
 use App\Support\TransactionRefNo;
@@ -42,7 +44,7 @@ class TransactionController extends Controller
 
     private const LIST_QUERY_KEYS = [
         'page', 'search', 'status', 'start_date', 'end_date',
-        'hospital_id', 'factory_id', 'waste_type',
+        'hospital_id', 'factory_id', 'waste_type', 'route_parent_zone_id',
     ];
 
     private const LIST_SESSION_KEY = 'transactions.index.last_query';
@@ -934,6 +936,59 @@ class TransactionController extends Controller
     public function markComplete(Request $request, Transaction $transaction): RedirectResponse
     {
         return $this->hospitalCheckOut($request, $transaction);
+    }
+
+    /**
+     * Bulk เปลี่ยนสถานะรายการขนส่ง (เคลียร์งานค้าง)
+     */
+    public function bulkStatusAction(Request $request, TransactionBulkStatusService $bulkStatus): JsonResponse|RedirectResponse
+    {
+        $request->validate([
+            'status' => 'required|in:'.implode(',', array_keys(TransactionBulkStatus::OPTIONS)),
+            'ids' => 'required|array|min:1|max:500',
+            'ids.*' => 'integer',
+        ]);
+
+        $targetStatus = $request->input('status');
+        $ids = array_values(array_unique(array_map('intval', $request->input('ids', []))));
+
+        $result = $bulkStatus->apply($ids, $targetStatus, auth()->id());
+
+        $label = TransactionBulkStatus::label($targetStatus);
+        if ($result['processed'] === 0) {
+            return $this->respondAfterListMutation(
+                $request,
+                'transactions.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                'error',
+                "ไม่สามารถเปลี่ยนสถานะเป็น「{$label}」ได้".($result['skipped'] !== [] ? ' (ข้าม '.count($result['skipped']).' รายการ)' : '')
+            );
+        }
+
+        $message = "เปลี่ยนสถานะเป็น「{$label}」สำเร็จ {$result['processed']} รายการ";
+        if ($result['skipped'] !== []) {
+            $message .= ' · ข้าม '.count($result['skipped']).' รายการ';
+        }
+
+        $response = $this->respondAfterListMutation(
+            $request,
+            'transactions.index',
+            self::LIST_SESSION_KEY,
+            self::LIST_QUERY_KEYS,
+            'success',
+            $message
+        );
+
+        if ($response instanceof JsonResponse) {
+            $data = $response->getData(true);
+            $data['processed'] = $result['processed'];
+            $data['skipped'] = $result['skipped'];
+
+            return response()->json($data, 200);
+        }
+
+        return $response;
     }
 
     /**

@@ -2,11 +2,18 @@
     $hideHospitalColumn = $hideHospitalColumn ?? false;
     $useFormModal = $useFormModal ?? false;
     $highlightTransactionId = $highlightTransactionId ?? null;
+    $showBulkSelect = $showBulkSelect ?? false;
+    $colspan = ($hideHospitalColumn ? 6 : 7) + ($showBulkSelect ? 1 : 0);
 @endphp
 <div class="overflow-x-auto">
     <table class="w-full">
         <thead class="bg-gray-50">
             <tr>
+                @if($showBulkSelect)
+                    <th class="px-4 py-3 text-center w-12">
+                        <input type="checkbox" id="selectAllTransactions" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500" title="เลือกทั้งหมดในหน้านี้">
+                    </th>
+                @endif
                 <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">รหัสรายการ</th>
                 @unless($hideHospitalColumn)
                     <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">โรงพยาบาล</th>
@@ -25,6 +32,20 @@
                                 'transaction-row',
                                 'bg-violet-50/50' => $highlightTransactionId && (int) $highlightTransactionId === (int) $transaction->id,
                             ])>
+                    @if($showBulkSelect)
+                        @php
+                            $canBulkSelect = \App\Support\TransactionBulkStatus::canSelectForBulk($transaction, ! empty($transaction->is_archived));
+                            $bulkSkipReason = \App\Support\TransactionBulkStatus::skipReason($transaction, ! empty($transaction->is_archived));
+                        @endphp
+                        <x-list-row-select
+                            :value="$transaction->id"
+                            checkbox-class="transaction-bulk-checkbox"
+                            :disabled="! $canBulkSelect"
+                            :title="$canBulkSelect ? null : $bulkSkipReason"
+                            :subject="$transaction->display_ref_no"
+                            :aria-label="'เลือก '.$transaction->display_ref_no"
+                        />
+                    @endif
                     <td class="whitespace-nowrap px-6 py-4">
                         <div class="text-sm font-medium text-gray-900">{{ $transaction->display_ref_no }}</div>
                         <div class="text-sm text-gray-500">ID: {{ $transaction->id }}
@@ -155,7 +176,7 @@
                 </x-list-row>
             @empty
                 <tr>
-                    <td colspan="{{ $hideHospitalColumn ? 6 : 7 }}" class="px-6 py-4 text-center text-gray-500">
+                    <td colspan="{{ $colspan }}" class="px-6 py-4 text-center text-gray-500">
                         {{ $emptyMessage ?? 'ไม่มีข้อมูลรายการขนส่ง' }}
                     </td>
                 </tr>

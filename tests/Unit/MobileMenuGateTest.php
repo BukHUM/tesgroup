@@ -23,7 +23,7 @@ class MobileMenuGateTest extends TestCase
 
     public function test_denies_collection_api_menu_when_role_disables_it(): void
     {
-        $ops = Dashboard::query()->where('code', Dashboard::CODE_OPERATIONS)->firstOrFail();
+        $default = Dashboard::query()->where('code', Dashboard::CODE_DEFAULT)->firstOrFail();
 
         $role = Role::query()->create([
             'name' => 'Limited Driver',
@@ -36,12 +36,12 @@ class MobileMenuGateTest extends TestCase
             'allow_mobile_login' => 1,
         ]);
 
-        $layout = MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_OPERATIONS);
+        $layout = MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_DEFAULT);
         $layout['menus']['collection'] = false;
         $layout['menus']['checkin_prepare'] = true;
 
         $role->dashboards()->sync([
-            $ops->id => [
+            $default->id => [
                 'is_default' => true,
                 'mobile_layout_json' => json_encode($layout, JSON_UNESCAPED_UNICODE),
             ],
@@ -238,7 +238,7 @@ class MobileMenuGateTest extends TestCase
 
     private function seedDashboards(): void
     {
-        foreach ([Dashboard::CODE_OPERATIONS, Dashboard::CODE_DEFAULT, Dashboard::CODE_EXECUTIVE] as $code) {
+        foreach ([Dashboard::CODE_DEFAULT, Dashboard::CODE_EXECUTIVE] as $code) {
             Dashboard::query()->create([
                 'code' => $code,
                 'name' => $code,

@@ -56,6 +56,8 @@ class DashboardAccessResolver
             if ($dashboard) {
                 return $dashboard;
             }
+        } elseif ($previewCode && session(self::SESSION_KEY) === $previewCode) {
+            session()->forget(self::SESSION_KEY);
         }
 
         if ($allowed->count() === 1) {

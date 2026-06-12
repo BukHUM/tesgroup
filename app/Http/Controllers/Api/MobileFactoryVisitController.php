@@ -1,0 +1,206 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
+use App\Http\Controllers\Controller;
+use App\Services\Factory\FactoryApprovalService;
+use App\Services\Factory\FactoryVisitService;
+use App\Services\Factory\FactoryWeighingService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class MobileFactoryVisitController extends Controller
+{
+    use RespondsWithMobileJson;
+
+    public function __construct(
+        private readonly FactoryVisitService $visits,
+        private readonly FactoryWeighingService $weighing,
+        private readonly FactoryApprovalService $approval,
+    ) {}
+
+    public function list(Request $request): JsonResponse
+    {
+        $date = $request->input('date', now()->format('Y-m-d'));
+        $user = $request->user();
+        $routeIds = $user ? $user->workRouteIds() : null;
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'data' => $this->visits->listForDate((string) $date, $routeIds),
+            'message' => '',
+        ]);
+    }
+
+    public function eligible(Request $request): JsonResponse
+    {
+        $request->validate([
+            'car_id' => 'required|integer|min:1',
+            'factory_id' => 'required|integer|min:1',
+            'date' => 'nullable|date_format:Y-m-d',
+        ]);
+
+        $date = $request->input('date', now()->format('Y-m-d'));
+        $user = $request->user();
+        $routeIds = $user ? $user->workRouteIds() : null;
+
+        $rows = $this->visits->findEligibleForCar(
+            (int) $request->car_id,
+            (int) $request->factory_id,
+            (string) $date,
+            $routeIds,
+        );
+
+        $data = $rows->map(fn ($tx) => [
+            'transaction_id' => (int) $tx->id,
+            'hospital_name' => $tx->hospital?->hospital_name ?? '',
+            'route_parent_zone_id' => (int) $tx->route_parent_zone_id,
+        ])->values()->all();
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'data' => $data,
+            'message' => '',
+        ]);
+    }
+
+    public function open(Request $request): JsonResponse
+    {
+        $request->validate([
+            'car_id' => 'required|integer|min:1',
+            'factory_id' => 'required|integer|min:1',
+            'transaction_ids' => 'required|array|min:1',
+            'transaction_ids.*' => 'integer|min:1',
+            'date' => 'nullable|date_format:Y-m-d',
+        ]);
+
+        $result = $this->visits->openVisit(
+            (int) $request->car_id,
+            (int) $request->factory_id,
+            array_map('intval', $request->input('transaction_ids', [])),
+            (int) ($request->user()?->id ?? 0),
+            $request->input('date'),
+        );
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => $result['ok'] ? 'true' : 'false',
+            'data' => $result['visit'] ?? [],
+            'message' => $result['message'],
+        ], $result['ok'] ? 200 : 422);
+    }
+
+    public function show(Request $request, int $id): JsonResponse
+    {
+        try {
+            $data = $this->visits->show($id);
+        } catch (\InvalidArgumentException $e) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => $e->getMessage(),
+            ], 404);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'data' => $data,
+            'message' => '',
+        ]);
+    }
+
+    public function weighGross(Request $request, int $id): JsonResponse
+    {
+        $request->validate(['weight_kg' => 'required|numeric|min:0.01']);
+
+        try {
+            $visit = $this->visits->findVisitOrFail($id);
+            $visit = $this->weighing->recordGross($visit, (float) $request->weight_kg, (int) ($request->user()?->id ?? 0));
+        } catch (\InvalidArgumentException $e) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'data' => app(\App\Services\Factory\FactoryVisitPresenter::class)->listItem($visit),
+            'message' => 'บันทึกชั่งรถมีของแล้ว',
+        ]);
+    }
+
+    public function markUnloaded(Request $request, int $id): JsonResponse
+    {
+        try {
+            $visit = $this->visits->findVisitOrFail($id);
+            $visit = $this->visits->markUnloaded($visit, (int) ($request->user()?->id ?? 0));
+        } catch (\InvalidArgumentException $e) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'data' => app(\App\Services\Factory\FactoryVisitPresenter::class)->listItem($visit),
+            'message' => 'บันทึกลงถังแล้ว',
+        ]);
+    }
+
+    public function weighTare(Request $request, int $id): JsonResponse
+    {
+        $request->validate(['weight_kg' => 'required|numeric|min:0.01']);
+
+        try {
+            $visit = $this->visits->findVisitOrFail($id);
+            $visit = $this->weighing->recordTare($visit, (float) $request->weight_kg, (int) ($request->user()?->id ?? 0));
+        } catch (\InvalidArgumentException $e) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'data' => app(\App\Services\Factory\FactoryVisitPresenter::class)->listItem($visit),
+            'message' => 'บันทึกชั่งรถเปล่าแล้ว — พร้อมอนุมัติ',
+        ]);
+    }
+
+    public function approve(Request $request, int $id): JsonResponse
+    {
+        $request->validate([
+            'transaction_ids' => 'nullable|array',
+            'transaction_ids.*' => 'integer|min:1',
+        ]);
+
+        try {
+            $visit = $this->visits->findVisitOrFail($id);
+            $ids = $request->has('transaction_ids')
+                ? array_map('intval', $request->input('transaction_ids', []))
+                : null;
+            $result = $this->approval->approve($visit, $ids, (int) ($request->user()?->id ?? 0));
+        } catch (\Throwable $e) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => $result['ok'] ? 'true' : 'false',
+            'data' => $result['ok']
+                ? $this->visits->show($id)
+                : [],
+            'message' => $result['message'],
+            'approved_count' => $result['approved_count'],
+        ], $result['ok'] ? 200 : 422);
+    }
+}

@@ -13,46 +13,101 @@ class DashboardOperationsService
 {
     public function __construct(
         private readonly DashboardStatsService $stats,
+        private readonly FactoryVisitDashboardQuery $factoryVisits,
     ) {}
 
     /**
      * @return array{
      *   summary: array<string, int|float>,
      *   routes: list<array<string, mixed>>,
-     *   urgent: list<object>
+     *   route_options: list<array<string, mixed>>,
+     *   selected_route_id: int|null,
+     *   selected_route: array<string, mixed>|null,
+     *   factory_visits: array<string, mixed>
      * }
      */
-    public function build(User $user, bool $previewAllRoutes): array
+    public function build(User $user, bool $previewAllRoutes, ?int $selectedRouteId = null): array
     {
         $routeIds = $previewAllRoutes ? null : $user->workRouteIds();
         $routes = $this->loadRoutes($routeIds);
         $routeIdList = $routes->pluck('id')->map(fn ($id) => (int) $id)->all();
 
-        $summary = $this->stats->forPeriod('today', $routeIdList ?: null);
+        $today = now()->format('Y-m-d');
+        $routeStats = $this->statsPerRoute($routeIdList, $today);
 
-        $routeStats = $this->statsPerRoute($routeIdList, now()->format('Y-m-d'));
+        $resolvedRouteId = $this->resolveSelectedRouteId($selectedRouteId, $routes, $routeStats);
+        $filterRouteIds = $resolvedRouteId !== null ? [$resolvedRouteId] : ($routeIdList ?: null);
 
-        $routePanels = $routes->map(function (ParentZone $route) use ($routeStats) {
+        $summary = $this->stats->forPeriod('today', $filterRouteIds);
+        $factoryVisitStats = $this->factoryVisits->forDate($today, $filterRouteIds);
+
+        $routePanels = $routes->map(function (ParentZone $route) use ($routeStats, $factoryVisitStats) {
             $id = (int) $route->id;
             $stats = $routeStats[$id] ?? $this->emptyRouteStats();
+            $factoryStats = $factoryVisitStats['by_route'][$id] ?? $this->emptyFactoryRouteStats();
 
             return [
                 'id' => $id,
                 'label' => $route->routeListLabel(),
+                'route_code_label' => $route->routeCodeLabel(),
                 'stats' => $stats,
+                'factory_stats' => $factoryStats,
                 'transactions_url' => route('transactions.index', [
                     'route_parent_zone_id' => $id,
                     'start_date' => now()->format('Y-m-d'),
                     'end_date' => now()->format('Y-m-d'),
                 ], false),
+                'factory_visits_url' => route('factory-visits.index', [
+                    'date' => now()->format('Y-m-d'),
+                ], false),
             ];
         })->values()->all();
+
+        $routeOptions = array_map(fn (array $panel) => [
+            'id' => (int) $panel['id'],
+            'label' => $panel['route_code_label'],
+            'full_label' => $panel['label'],
+        ], $routePanels);
+
+        $selectedPanel = $resolvedRouteId !== null
+            ? collect($routePanels)->firstWhere('id', $resolvedRouteId)
+            : null;
 
         return [
             'summary' => $summary,
             'routes' => $routePanels,
-            'urgent' => $this->urgentRows($routeIdList),
+            'route_options' => $routeOptions,
+            'selected_route_id' => $resolvedRouteId,
+            'selected_route' => $selectedPanel,
+            'factory_visits' => $factoryVisitStats,
         ];
+    }
+
+    /**
+     * @param  Collection<int, ParentZone>  $routes
+     * @param  array<int, array<string, int>>  $routeStats
+     */
+    private function resolveSelectedRouteId(?int $requested, Collection $routes, array $routeStats): ?int
+    {
+        if ($routes->isEmpty()) {
+            return null;
+        }
+
+        $allowed = $routes->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        if ($requested !== null && in_array($requested, $allowed, true)) {
+            return $requested;
+        }
+
+        foreach ($routes as $route) {
+            $id = (int) $route->id;
+            $stats = $routeStats[$id] ?? $this->emptyRouteStats();
+            if ($stats['total'] > 0 || $stats['overdue'] > 0) {
+                return $id;
+            }
+        }
+
+        return (int) $routes->first()->id;
     }
 
     /**
@@ -125,30 +180,15 @@ class DashboardOperationsService
     }
 
     /**
-     * @param  list<int>  $routeIds
-     * @return list<object>
+     * @return array<string, int|float>
      */
-    private function urgentRows(array $routeIds): array
+    private function emptyFactoryRouteStats(): array
     {
-        $today = now()->format('Y-m-d');
-        $table = TransactionTables::allTransactions();
-
-        $query = DB::table($table.' as t')
-            ->join('tb_hospital as h', 'h.id', '=', 't.hospital_id')
-            ->select([
-                't.id', 't.doc_date', 't.ref_no', 't.route_parent_zone_id',
-                'h.hospital_name',
-            ])
-            ->where('t.inactive', 0)
-            ->whereNull('t.completed_at')
-            ->where('t.doc_date', '<', $today)
-            ->orderBy('t.doc_date')
-            ->limit(5);
-
-        if ($routeIds !== []) {
-            $query->whereIn('t.route_parent_zone_id', $routeIds);
-        }
-
-        return $query->get()->all();
+        return [
+            'visits_total' => 0,
+            'visits_open' => 0,
+            'visits_pending_approval' => 0,
+            'net_weight_closed_kg' => 0,
+        ];
     }
 }

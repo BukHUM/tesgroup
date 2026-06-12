@@ -4,7 +4,7 @@ use App\Http\Controllers\Api\AuthController as ApiAuthController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CarController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\FactoryController;
+use App\Http\Controllers\FactoryVisitController;
 use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\HospitalController;
@@ -172,6 +172,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/transactions/{transaction}/hospital-check-out', [TransactionController::class, 'hospitalCheckOut'])->name('transactions.hospital-check-out');
         Route::post('/transactions/{transaction}/factory-complete', [TransactionController::class, 'factoryComplete'])->name('transactions.factory-complete');
         Route::post('/transactions/{transaction}/mark-complete', [TransactionController::class, 'markComplete'])->name('transactions.mark-complete');
+        Route::post('/transactions/bulk-status', [TransactionController::class, 'bulkStatusAction'])->name('transactions.bulk-status');
         Route::resource('transactions', TransactionController::class);
         Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
         Route::post('/transactions/{transaction}/approve-edit', [TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');
@@ -184,6 +185,19 @@ Route::middleware(['auth'])->group(function () {
             ->name('collection-satisfaction.index');
         Route::get('/collection-satisfaction/export', [\App\Http\Controllers\CollectionSatisfactionController::class, 'export'])
             ->name('collection-satisfaction.export');
+
+        Route::prefix('factory-visits')->name('factory-visits.')->group(function () {
+            Route::get('/', [FactoryVisitController::class, 'index'])->name('index');
+            Route::get('/truck/{car}', [FactoryVisitController::class, 'truck'])->whereNumber('car')->name('truck');
+            Route::post('/truck/{car}/check-in-at-factory', [FactoryVisitController::class, 'checkInAtFactory'])->whereNumber('car')->name('check-in-at-factory');
+            Route::post('/truck/{car}/weigh-complete', [FactoryVisitController::class, 'completeWeighingFromTruck'])->whereNumber('car')->name('weigh-complete');
+            Route::post('/truck/{car}/weigh', [FactoryVisitController::class, 'startWeighing'])->whereNumber('car')->name('start-weighing');
+            Route::get('/{visit}', [FactoryVisitController::class, 'show'])->whereNumber('visit')->name('show');
+            Route::post('/{visit}/approve', [FactoryVisitController::class, 'approve'])->whereNumber('visit')->name('approve');
+            Route::post('/{visit}/weigh-gross', [FactoryVisitController::class, 'weighGross'])->whereNumber('visit')->name('weigh-gross');
+            Route::post('/{visit}/weigh-tare', [FactoryVisitController::class, 'weighTare'])->whereNumber('visit')->name('weigh-tare');
+            Route::post('/{visit}/mark-unloaded', [FactoryVisitController::class, 'markUnloaded'])->whereNumber('visit')->name('mark-unloaded');
+        });
     });
 
     Route::middleware(['web.permission:cars,car'])->group(function () {

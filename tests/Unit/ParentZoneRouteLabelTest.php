@@ -8,6 +8,18 @@ use Tests\TestCase;
 
 class ParentZoneRouteLabelTest extends TestCase
 {
+    public function test_route_code_label_formats_numeric_code(): void
+    {
+        $route = new ParentZone([
+            'parent_id' => 1,
+            'parent_zone_code' => '01',
+            'parent_zone_name' => 'นครราชสีมา / ศรีสะเกษ / บุรีรัมย์',
+        ]);
+        $route->id = 12;
+
+        $this->assertSame('สาย 01', $route->routeCodeLabel());
+    }
+
     public function test_route_hospital_display_label_with_provinces(): void
     {
         $route = new ParentZone([

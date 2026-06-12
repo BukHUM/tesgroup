@@ -17,6 +17,11 @@ return [
             'icon' => 'fa-tools',
             'description' => 'เครื่องมือดูแลระบบและข้อมูล',
         ],
+        'operations' => [
+            'label' => 'รายการเก็บขน',
+            'icon' => 'fa-truck-loading',
+            'description' => 'จัดการข้อมูลบันทึกรายการขนส่งและเก็บรวบรวม',
+        ],
     ],
 
     'scripts' => [
@@ -28,6 +33,24 @@ return [
             'danger_level' => 'high',
             'options_view' => 'delete-users-bulk',
             'cli_hint' => 'php scripts/delete-users.php --status=inactive --department=*',
+        ],
+        'clear-collection-transactions' => [
+            'group' => 'operations',
+            'title' => 'ล้างบันทึกรายการเก็บขนทั้งหมด',
+            'description' => 'ลบรายการขนส่ง/เก็บรวบรวมทั้งหมด (tb_transaction และตารางที่เกี่ยวข้อง รวม archive, factory visit, ประเมินลูกค้า) — ใช้ก่อนรัน seeder ทดสอบใหม่',
+            'command' => 'transactions:clear-all',
+            'danger_level' => 'high',
+            'options_view' => 'clear-collection-transactions',
+            'cli_hint' => 'php scripts/clear-collection-transactions.php',
+        ],
+        'clear-factory-visit-workflow' => [
+            'group' => 'operations',
+            'title' => 'ล้างข้อมูลรถปฏิบัติงาน (Factory Visit)',
+            'description' => 'ลบข้อมูล demo หรือ workflow รถที่โรงกำจัดของวันที่กำหนด — ไม่ลบรายการเก็บขนทั้งระบบ',
+            'command' => 'factory-visits:clear-workflow',
+            'danger_level' => 'high',
+            'options_view' => 'clear-factory-visit-workflow',
+            'cli_hint' => 'php scripts/clear-factory-visit-workflow.php',
         ],
         'clear-hospital-routes' => [
             'group' => 'maintenance',
