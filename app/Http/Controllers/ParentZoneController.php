@@ -820,8 +820,8 @@ class ParentZoneController extends Controller
             $z->parent_zone_code ?? '',
             $z->parent_zone_name,
             (int) ($z->routes_count ?? $z->childZones()->count()),
-            (int) ($z->hospitals_count ?? $z->hospitals()->count()),
-            (int) ($z->factories_count ?? $z->factories()->count()),
+            (int) ($z->hospitals_count ?? $z->countHospitalsInRegionTree()),
+            (int) ($z->factories_count ?? $z->countFactoriesInRegionTree()),
             (int) $z->inactive === 0 ? 'ใช้งาน' : 'หยุดใช้งาน',
         ]);
 
@@ -896,11 +896,8 @@ class ParentZoneController extends Controller
     private function buildRegionsIndexQuery(Request $request): Builder
     {
         $query = ParentZone::regions()
-            ->withCount([
-                'childZones as routes_count',
-                'hospitals as hospitals_count' => fn ($q) => $q->where('inactive', 0),
-                'factories as factories_count' => fn ($q) => $q->where('inactive', 0),
-            ]);
+            ->withCount(['childZones as routes_count'])
+            ->withRegionTreeEntityCounts();
 
         if ($request->filled('search')) {
             $search = trim((string) $request->search);
