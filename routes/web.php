@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController as ApiAuthController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CarController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FactoryController;
 use App\Http\Controllers\FactoryVisitController;
 use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\GlobalSearchController;
