@@ -7,6 +7,7 @@ use App\Models\Hospital;
 use App\Support\CoordinateParser;
 use App\Support\HospitalLegacyZoneMapper;
 use App\Support\ThailandProvinceRegionMapper;
+use Illuminate\Support\Collection;
 
 /**
  * ระบุภูมิภาคจากข้อความ + พิกัด (แมปเขต offline) + รายการจังหวัดในระบบ
@@ -24,6 +25,7 @@ class HospitalRegionAssignerService
     {
         $fromText = $this->resolveFromText(trim(implode("\n", array_filter([
             (string) $hospital->hospital_name,
+            (string) $hospital->address,
             (string) $hospital->note,
         ]))));
 
@@ -43,6 +45,41 @@ class HospitalRegionAssignerService
             $hospital->latitude !== null ? (string) $hospital->latitude : null,
             $hospital->longitude !== null ? (string) $hospital->longitude : null,
         );
+    }
+
+    public function resolveRegionIdForHospital(Hospital $hospital, ?Collection $regionsByCode = null): ?int
+    {
+        $fromZone = $hospital->resolvedRegionId();
+        if ($fromZone !== null) {
+            return $fromZone;
+        }
+
+        return $this->regionIdFromResolveMatch($this->resolve($hospital), $regionsByCode);
+    }
+
+    public function resolveRegionIdForFactory(Factory $factory, ?Collection $regionsByCode = null): ?int
+    {
+        $fromZone = $factory->resolvedRegionId();
+        if ($fromZone !== null) {
+            return $fromZone;
+        }
+
+        return $this->regionIdFromResolveMatch($this->resolveForFactory($factory), $regionsByCode);
+    }
+
+    /**
+     * @param  array{region_code: string, province: string, source: string}|null  $match
+     */
+    private function regionIdFromResolveMatch(?array $match, ?Collection $regionsByCode = null): ?int
+    {
+        if ($match === null) {
+            return null;
+        }
+
+        $map = $regionsByCode ?? \App\Models\ParentZone::regions()->pluck('id', 'parent_zone_code');
+        $regionId = $map->get($match['region_code']);
+
+        return $regionId !== null ? (int) $regionId : null;
     }
 
     /**

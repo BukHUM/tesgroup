@@ -500,34 +500,11 @@ class ParentZone extends Model
     }
 
     /**
-     * นับ รพ./โรงกำจัด ภายใต้ภูมิภาค (ผูกที่ภูมิภาคโดยตรง + ผูกที่สายย่อย) สำหรับรายการภูมิภาค
+     * @deprecated ใช้ RegionTreeEntityCountService แทน — คงไว้เพื่อ fallback
      */
     public function scopeWithRegionTreeEntityCounts(Builder $query): Builder
     {
-        return $query->addSelect([
-            'hospitals_count' => Hospital::query()
-                ->selectRaw('count(*)')
-                ->where('tb_hospital.inactive', 0)
-                ->where(function (Builder $inner) {
-                    $inner->whereColumn('tb_hospital.parent_zone_id', 'tb_parent_zone.id')
-                        ->orWhereIn('tb_hospital.parent_zone_id', function ($sub) {
-                            $sub->select('id')
-                                ->from('tb_parent_zone as pz_route_h')
-                                ->whereColumn('pz_route_h.parent_id', 'tb_parent_zone.id');
-                        });
-                }),
-            'factories_count' => Factory::query()
-                ->selectRaw('count(*)')
-                ->where('tb_factory.inactive', 0)
-                ->where(function (Builder $inner) {
-                    $inner->whereColumn('tb_factory.parent_zone_id', 'tb_parent_zone.id')
-                        ->orWhereIn('tb_factory.parent_zone_id', function ($sub) {
-                            $sub->select('id')
-                                ->from('tb_parent_zone as pz_route_f')
-                                ->whereColumn('pz_route_f.parent_id', 'tb_parent_zone.id');
-                        });
-                }),
-        ]);
+        return $query;
     }
 
     public function countHospitalsInRegionTree(): int
@@ -536,17 +513,8 @@ class ParentZone extends Model
             return 0;
         }
 
-        return (int) Hospital::query()
-            ->where('inactive', 0)
-            ->where(function ($q) {
-                $q->where('parent_zone_id', $this->id)
-                    ->orWhereIn('parent_zone_id', function ($sub) {
-                        $sub->select('id')
-                            ->from('tb_parent_zone')
-                            ->where('parent_id', $this->id);
-                    });
-            })
-            ->count();
+        return app(\App\Services\ParentZone\RegionTreeEntityCountService::class)
+            ->hospitalCountForRegion((int) $this->id);
     }
 
     public function countFactoriesInRegionTree(): int
@@ -555,17 +523,8 @@ class ParentZone extends Model
             return 0;
         }
 
-        return (int) Factory::query()
-            ->where('inactive', 0)
-            ->where(function ($q) {
-                $q->where('parent_zone_id', $this->id)
-                    ->orWhereIn('parent_zone_id', function ($sub) {
-                        $sub->select('id')
-                            ->from('tb_parent_zone')
-                            ->where('parent_id', $this->id);
-                    });
-            })
-            ->count();
+        return app(\App\Services\ParentZone\RegionTreeEntityCountService::class)
+            ->factoryCountForRegion((int) $this->id);
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\HospitalType;
 use App\Models\ThailandProvince;
+use App\Services\ParentZone\RegionTreeEntityCountService;
 use App\Services\RouteEntityAssignmentService;
 use App\Services\ThailandProvinceCatalog;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -76,6 +77,7 @@ class ParentZoneController extends Controller
         $listTotal = $this->regionsIndexPaginatorTotalFromStats($request, $stats);
         if ($listTotal !== null) {
             $items = $query->clone()->forPage($currentPage, $perPage)->get();
+            app(RegionTreeEntityCountService::class)->attachHospitalAndFactoryCounts($items);
             $regions = new LengthAwarePaginator(
                 $items,
                 $listTotal,
@@ -86,6 +88,8 @@ class ParentZoneController extends Controller
         } else {
             $regions = $query->paginate($perPage)->withQueryString();
         }
+
+        app(RegionTreeEntityCountService::class)->attachHospitalAndFactoryCounts($regions->getCollection());
 
         $this->rememberListQuery($request, self::REGIONS_LIST_SESSION_KEY);
         if ($redirect = $this->redirectIfListPageEmpty($regions, $request, 'parent-zones.regions.index')) {
@@ -814,14 +818,15 @@ class ParentZoneController extends Controller
         $query = $this->buildRegionsIndexQuery($request);
         $this->applyStandardRegionOrdering($query);
         $items = $query->get();
+        app(RegionTreeEntityCountService::class)->attachHospitalAndFactoryCounts($items);
         $rows = $items->values()->map(fn (ParentZone $z, int $i) => [
             $i + 1,
             $z->id,
             $z->parent_zone_code ?? '',
             $z->parent_zone_name,
             (int) ($z->routes_count ?? $z->childZones()->count()),
-            (int) ($z->hospitals_count ?? $z->countHospitalsInRegionTree()),
-            (int) ($z->factories_count ?? $z->countFactoriesInRegionTree()),
+            (int) ($z->hospitals_count ?? 0),
+            (int) ($z->factories_count ?? 0),
             (int) $z->inactive === 0 ? 'ใช้งาน' : 'หยุดใช้งาน',
         ]);
 
@@ -896,8 +901,7 @@ class ParentZoneController extends Controller
     private function buildRegionsIndexQuery(Request $request): Builder
     {
         $query = ParentZone::regions()
-            ->withCount(['childZones as routes_count'])
-            ->withRegionTreeEntityCounts();
+            ->withCount(['childZones as routes_count']);
 
         if ($request->filled('search')) {
             $search = trim((string) $request->search);
