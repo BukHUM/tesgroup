@@ -201,6 +201,7 @@ class HospitalController extends Controller
                 ->limit(3),
         ])->withCount([
             'activeLineRecipients as active_line_recipients_count',
+            'activeTransactions as active_collection_transactions_count',
         ]);
 
         if ($request->filled('search')) {
@@ -341,8 +342,8 @@ class HospitalController extends Controller
         if ($request->filled('operational')) {
             match ($request->input('operational')) {
                 'schedule_strict' => $query->strictSchedule(),
-                'has_schedule' => $query->withScheduleContent(),
-                'no_schedule' => $query->withoutScheduleContent(),
+                'has_schedule' => $query->withActiveCollectionTransactions(),
+                'no_schedule' => $query->withoutActiveCollectionTransactions(),
                 'line_linked' => $query->withActiveLineRecipients(),
                 'line_not_linked' => $query->withoutActiveLineRecipients(),
                 'line_notify' => $query->lineNotifyEnabled(),
@@ -364,9 +365,9 @@ class HospitalController extends Controller
 
         if ($request->has('has_schedule')) {
             if ($request->boolean('has_schedule')) {
-                $query->withScheduleContent();
+                $query->withActiveCollectionTransactions();
             } else {
-                $query->withoutScheduleContent();
+                $query->withoutActiveCollectionTransactions();
             }
         }
 

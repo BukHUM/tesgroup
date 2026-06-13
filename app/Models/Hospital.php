@@ -116,6 +116,32 @@ class Hospital extends Model
         return $this->hasMany(Transaction::class, 'hospital_id');
     }
 
+    public function activeTransactions()
+    {
+        return $this->transactions()->where('inactive', 0);
+    }
+
+    /** มีรายการเก็บขนที่ยัง active ใน tb_transaction */
+    public function scopeWithActiveCollectionTransactions(Builder $query): Builder
+    {
+        return $query->whereHas('activeTransactions');
+    }
+
+    public function scopeWithoutActiveCollectionTransactions(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('activeTransactions');
+    }
+
+    public function hasActiveCollectionTransactions(): bool
+    {
+        $count = $this->getAttribute('active_collection_transactions_count');
+        if ($count !== null) {
+            return (int) $count > 0;
+        }
+
+        return $this->activeTransactions()->exists();
+    }
+
     public function lineRecipients()
     {
         return $this->hasMany(HospitalLineRecipient::class, 'hospital_id');
@@ -378,7 +404,7 @@ class Hospital extends Model
         $total = (int) ($row->total ?? 0);
         $active = (int) ($row->active ?? 0);
 
-        $hasSchedule = static::query()->active()->withScheduleContent()->count();
+        $hasSchedule = static::query()->active()->withActiveCollectionTransactions()->count();
         $lineLinked = static::query()->active()->withActiveLineRecipients()->count();
         $lineNotLinked = max(0, $active - $lineLinked);
         $noCoords = static::query()->active()->withoutCoordinates()->count();

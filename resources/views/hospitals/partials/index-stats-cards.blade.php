@@ -92,7 +92,7 @@
             'tone' => 'sky',
         ],
         [
-            'label' => 'มีตารางเก็บขน',
+            'label' => 'มีรายการเก็บขน',
             'value' => $stats['has_schedule'],
             'filter' => array_merge($activeBase, ['has_schedule' => '1']),
             'icon' => 'fas fa-calendar-check',
