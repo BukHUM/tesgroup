@@ -326,6 +326,8 @@ Route::middleware(['auth:sanctum', 'mobile.menu'])->group(function () {
         ->middleware('throttle:120,1');
     Route::post('/mobile/transaction/check-in', [MobileLineController::class, 'checkIn']);
     Route::post('/mobile/transaction/check-out', [MobileLineController::class, 'checkOut']);
+    Route::get('/mobile/transactions/backlog-reasons', [\App\Http\Controllers\Api\MobileBacklogResolutionController::class, 'reasonOptions']);
+    Route::post('/mobile/transactions/resolve-backlog', [\App\Http\Controllers\Api\MobileBacklogResolutionController::class, 'resolve']);
     Route::post('/mobiletransaction/start-departure', [MobileLineController::class, 'startDeparture']);
     Route::post('/mobiletransaction/report-location', [MobileLineController::class, 'reportLocation'])
         ->middleware('throttle:120,1');

@@ -31,7 +31,38 @@ final class DashboardTransactionScopes
 
     public static function overdueSql(string $today): string
     {
-        return "doc_date < '{$today}' AND completed_at IS NULL";
+        return "backlog_resolved_at IS NULL AND doc_date < '{$today}' AND completed_at IS NULL";
+    }
+
+    /**
+     * งานคงค้าง ณ วันนี้ — ไม่จำกัด doc_date ตามช่วง period ของ KPI อื่น
+     *
+     * @param  \Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder  $query
+     */
+    public static function applyOverdueSnapshotConstraints($query, string $today, string $alias = ''): void
+    {
+        $col = static fn (string $name): string => ($alias !== '' ? $alias.'.' : '').$name;
+
+        $query->where($col('inactive'), 0)
+            ->whereNull($col('backlog_resolved_at'))
+            ->whereNull($col('completed_at'))
+            ->where($col('doc_date'), '<', $today);
+    }
+
+    /**
+     * @param  list<int>|null  $routeIds
+     */
+    public static function countOverdueSnapshot(string $today, ?array $routeIds = null): int
+    {
+        $table = TransactionTables::allTransactions();
+        $query = \Illuminate\Support\Facades\DB::table($table);
+        self::applyOverdueSnapshotConstraints($query, $today);
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        return (int) $query->count();
     }
 
     /**

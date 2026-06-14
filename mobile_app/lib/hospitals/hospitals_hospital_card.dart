@@ -19,13 +19,19 @@ class HospitalsHospitalCard extends StatelessWidget {
     required this.onCheckOut,
     required this.onOpenMap,
     required this.onUnload,
-    required this.onCollect,
+    required     this.onCollect,
     this.activeDepartureTransactionId,
+    this.selectionMode = false,
+    this.selected = false,
+    this.onSelectionChanged,
   });
 
   final HospitalsModel model;
   final bool bypassProximity;
   final String? activeDepartureTransactionId;
+  final bool selectionMode;
+  final bool selected;
+  final ValueChanged<bool>? onSelectionChanged;
   final HospitalCardAction onStartDeparture;
   final HospitalCardAction onCheckIn;
   final HospitalCardAction onCheckOut;
@@ -33,10 +39,83 @@ class HospitalsHospitalCard extends StatelessWidget {
   final HospitalCardAction onUnload;
   final HospitalCardAction onCollect;
 
+  Widget _titleColumn(HospitalsModel d, HospitalCollectionStatusVisual visual) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          d.hospitalname,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.prompt(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.gray800,
+            height: 1.2,
+          ),
+        ),
+        if (visual.showStatusChip) ...[
+          const SizedBox(height: 2),
+          HospitalCollectionStatusChip(visual: visual),
+        ],
+        const SizedBox(height: 2),
+        HospitalsHubListUi.transactionMeta(d),
+        if (visual.showStepRow)
+          HospitalCollectionStatusStepRow(steps: visual.steps),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = model;
     final visual = HospitalCollectionStatusVisual.forModel(d);
+
+    if (selectionMode) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.screenPaddingH,
+          vertical: 3,
+        ),
+        child: Material(
+          color: selected ? AppTheme.primary50 : Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            side: BorderSide(
+              color: selected ? AppTheme.primary400 : visual.borderColor,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onSelectionChanged?.call(!selected),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: visual.accentColor, width: 4),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Checkbox(
+                      value: selected,
+                      activeColor: AppTheme.primary600,
+                      onChanged: (v) => onSelectionChanged?.call(v ?? false),
+                    ),
+                    Expanded(child: _titleColumn(d, visual)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -75,31 +154,7 @@ class HospitalsHospitalCard extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 2),
                 child: HospitalCollectionStatusLeading(visual: visual),
               ),
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    d.hospitalname,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.prompt(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.gray800,
-                      height: 1.2,
-                    ),
-                  ),
-                  if (visual.showStatusChip) ...[
-                    const SizedBox(height: 2),
-                    HospitalCollectionStatusChip(visual: visual),
-                  ],
-                  const SizedBox(height: 2),
-                  HospitalsHubListUi.transactionMeta(d),
-                  if (visual.showStepRow)
-                    HospitalCollectionStatusStepRow(steps: visual.steps),
-                ],
-              ),
+              title: _titleColumn(d, visual),
               children: <Widget>[
                 HospitalCollectionDetailActions(
                   d: d,

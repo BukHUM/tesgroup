@@ -81,6 +81,8 @@
     'title' => 'สถิติการเก็บขน',
     'icon' => 'fas fa-chart-pie',
     'accent' => 'primary',
+    'collapsible' => true,
+    'defaultOpen' => false,
 ])
     @include('hospitals.partials.show-stats-filter', compact('hospital', 'statsFilter'))
 
@@ -227,6 +229,19 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const statsDetails = document.getElementById('show-collection-stats-details');
+    if (statsDetails) {
+        const params = new URLSearchParams(window.location.search);
+        const shouldOpen = window.location.hash === '#show-collection-stats'
+            || params.has('period')
+            || params.has('view')
+            || params.has('start_date')
+            || params.has('end_date');
+        if (shouldOpen) {
+            statsDetails.open = true;
+        }
+    }
+
     const dateConfig = {
         dateFormat: 'd/m/Y',
         allowInput: true,
@@ -263,6 +278,13 @@ document.addEventListener('DOMContentLoaded', function () {
             legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
         },
     };
+
+    let chartsInitialized = false;
+    function initHospitalStatsCharts() {
+        if (chartsInitialized) {
+            return;
+        }
+        chartsInitialized = true;
 
     const jobsCtx = document.getElementById('hospitalJobsChart');
     if (jobsCtx && labels.length) {
@@ -332,6 +354,21 @@ document.addEventListener('DOMContentLoaded', function () {
                 plugins: { legend: { display: false } },
             },
         });
+    }
+    }
+
+    function ensureHospitalStatsCharts() {
+        if (statsDetails && !statsDetails.open) {
+            return;
+        }
+        initHospitalStatsCharts();
+    }
+
+    if (statsDetails) {
+        statsDetails.addEventListener('toggle', ensureHospitalStatsCharts);
+        ensureHospitalStatsCharts();
+    } else {
+        initHospitalStatsCharts();
     }
 });
 </script>

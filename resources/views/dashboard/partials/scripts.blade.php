@@ -164,6 +164,9 @@
                         params.set('end_date', new Date(Date.now() - 86400000).toISOString().split('T')[0]);
                         params.set('status', 'overdue');
                         break;
+                    case 'vehicles_in_operation':
+                        window.location.href = @json(route('factory-visits.index', ['date' => now()->format('Y-m-d')]));
+                        return;
                 }
                 window.location.href = '/transactions' + (params.toString() ? '?' + params.toString() : '');
             });

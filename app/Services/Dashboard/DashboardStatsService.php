@@ -17,6 +17,7 @@ class DashboardStatsService
     {
         $today = now()->format('Y-m-d');
         $row = $this->aggregateBetween($start, $end, $today, $routeIds);
+        $overdue = DashboardTransactionScopes::countOverdueSnapshot($today, $routeIds);
 
         $total = (int) $row->pending + (int) $row->in_transit + (int) $row->en_route_factory + (int) $row->completed;
         $completed = (int) $row->completed;
@@ -26,7 +27,7 @@ class DashboardStatsService
             'in_transit' => (int) $row->in_transit,
             'en_route_factory' => (int) $row->en_route_factory,
             'completed' => $completed,
-            'overdue' => (int) $row->overdue,
+            'overdue' => $overdue,
             'total_weight_completed' => (float) ($row->total_weight_completed ?? 0),
             'completion_rate' => $total > 0 ? (int) round(($completed / $total) * 100) : 0,
             'pending_today' => (int) $row->pending,

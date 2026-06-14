@@ -81,6 +81,33 @@ class DashboardAccessResolverTest extends TestCase
         $this->assertGreaterThanOrEqual(3, $this->resolver->allowedFor($fresh)->count());
     }
 
+    public function test_super_admin_role_name_is_treated_as_admin(): void
+    {
+        $superRole = Role::query()->create([
+            'name' => 'Super Admin',
+            'description' => 'test',
+            'hierarchy_level' => 100000,
+            'inactive' => 0,
+            'permissions' => json_encode([]),
+            'web_permissions' => json_encode(['dashboard' => true]),
+            'allow_web_login' => 1,
+            'allow_mobile_login' => 1,
+        ]);
+
+        $user = User::query()->create([
+            'email' => 'super@test.local',
+            'password' => 'password',
+            'uname' => 'superuser',
+            'full_name' => 'Super Admin User',
+            'inactive' => 0,
+        ]);
+        $user->roles()->attach($superRole->id);
+        $fresh = $user->fresh(['roles']);
+
+        $this->assertTrue($fresh->isAdmin());
+        $this->assertTrue($this->resolver->canAccess($fresh, Dashboard::CODE_EXECUTIVE));
+    }
+
     private function ensureMinimalSchema(): void
     {
         if (! Schema::hasTable('tb_roles')) {

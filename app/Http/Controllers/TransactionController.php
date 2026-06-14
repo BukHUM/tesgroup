@@ -20,13 +20,16 @@ use App\Services\TransactionPerformanceService;
 use App\Services\TransactionFactorySelectionService;
 use App\Services\TransactionRecurrenceService;
 use App\Services\TransactionRecurrenceSeriesService;
+use App\Services\Portal\CustomerPortalQueryService;
 use App\Services\TransactionSeriesUpdateService;
 use App\Services\TransactionPersonnelService;
 use App\Support\TransactionPersonnelPayload;
 use App\Models\TransactionWorker;
-use App\Services\TransactionBulkStatusService;
+use App\Services\TransactionEditHistoryService;
+use App\Services\TransactionBacklogResolutionService;
 use App\Services\TransactionTankService;
 use App\Services\TransactionUnifiedQueryService;
+use App\Support\TransactionBacklogScope;
 use App\Support\TransactionBulkStatus;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\TransactionEditEligibility;
@@ -208,6 +211,7 @@ class TransactionController extends Controller
             'repeat_frequency' => 'nullable|required_if:repeat_enabled,1|in:daily,weekly,biweekly,monthly,flexible',
             'repeat_until' => 'nullable|required_if:repeat_enabled,1|date|after_or_equal:doc_date',
             'repeat_schedule_json' => 'nullable|string',
+            'collection_schedule_strict' => ['nullable', 'boolean'],
         ]);
 
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
@@ -235,7 +239,7 @@ class TransactionController extends Controller
         }
 
         $hospital = Hospital::query()
-            ->select('id', 'hospital_name', 'contract_end_date')
+            ->select('id', 'hospital_name', 'contract_end_date', 'collection_schedule_strict')
             ->findOrFail((int) $request->hospital_id);
 
         $occurrences = [[
@@ -307,6 +311,8 @@ class TransactionController extends Controller
             $request, $occurrences, $seriesId, $basePayload, $repeatFrequency, $flexSchedule,
             $repeatUntilDate, $hospital, $seriesService, &$created, &$anchorId
         ) {
+            $this->syncHospitalCollectionScheduleStrictFromForm($request, $hospital);
+
             foreach ($occurrences as $index => $occurrence) {
                 $row = array_merge($basePayload, [
                     'doc_date' => $occurrence['doc_date'],
@@ -405,6 +411,18 @@ class TransactionController extends Controller
         $request->merge(['hospital_id' => $transaction->hospital_id]);
     }
 
+    private function syncHospitalCollectionScheduleStrictFromForm(Request $request, Hospital $hospital): void
+    {
+        if ($hospital->collection_schedule_strict || ! $request->boolean('collection_schedule_strict')) {
+            return;
+        }
+
+        $hospital->update([
+            'collection_schedule_strict' => true,
+            'update_by' => auth()->id(),
+        ]);
+    }
+
     /**
      * @return array<int, string>
      */
@@ -451,9 +469,8 @@ class TransactionController extends Controller
      */
     private function transactionUpdatePayloadFromRequest(Request $request): array
     {
-        return array_merge($this->transactionPayloadFromRequest($request), [
+        $payload = array_merge($this->transactionPayloadFromRequest($request), [
             'doc_date' => $request->doc_date,
-            'ref_no' => $request->ref_no,
             'time_in' => $request->time_in,
             'time_out' => $request->time_out,
             'tankcar' => $request->tankcar,
@@ -463,6 +480,10 @@ class TransactionController extends Controller
             'contract_id' => $request->contract_id,
             'tn_contract_id' => $request->tn_contract_id,
         ]);
+
+        unset($payload['ref_no'], $payload['created_by']);
+
+        return $payload;
     }
 
     /**
@@ -517,7 +538,13 @@ class TransactionController extends Controller
                 'extend_hint' => null,
             ];
 
-        return view('transactions.show', compact('isArchived', 'seriesContext'))->with('transaction', $model);
+        $resolutionEvents = app(CustomerPortalQueryService::class)
+            ->resolutionEventsForTransaction((int) $model->id);
+
+        $editHistoryEvents = app(TransactionEditHistoryService::class)
+            ->eventsForTransaction((int) $model->id);
+
+        return view('transactions.show', compact('isArchived', 'seriesContext', 'resolutionEvents', 'editHistoryEvents'))->with('transaction', $model);
     }
 
     /**
@@ -659,6 +686,7 @@ class TransactionController extends Controller
             'contract_id' => 'nullable|integer',
             'tn_contract_id' => 'nullable|integer',
             'edit_scope' => 'nullable|in:single,this_and_following',
+            'collection_schedule_strict' => ['nullable', 'boolean'],
         ]);
 
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
@@ -686,6 +714,10 @@ class TransactionController extends Controller
 
         $scope = (string) $request->input('edit_scope', 'single');
         $payload = $this->transactionUpdatePayloadFromRequest($request);
+        $hospital = Hospital::query()
+            ->select('id', 'collection_schedule_strict')
+            ->findOrFail((int) $request->hospital_id);
+        $this->syncHospitalCollectionScheduleStrictFromForm($request, $hospital);
         $result = $seriesUpdate->apply(
             $transaction,
             $scope,
@@ -776,6 +808,10 @@ class TransactionController extends Controller
      */
     public function startDeparture(Request $request, Transaction $transaction): RedirectResponse
     {
+        if ($denied = $this->denyUnlessWebCollectionStatusAdmin($transaction)) {
+            return $denied;
+        }
+
         if ((int) $transaction->inactive === 1) {
             return $this->redirectAfterTransactionCollectionAction($transaction, 'ไม่สามารถดำเนินการรายการที่ถูกยกเลิกได้', 'error');
         }
@@ -835,6 +871,10 @@ class TransactionController extends Controller
      */
     public function checkIn(Request $request, Transaction $transaction): RedirectResponse
     {
+        if ($denied = $this->denyUnlessWebCollectionStatusAdmin($transaction)) {
+            return $denied;
+        }
+
         if ((int) $transaction->inactive === 1) {
             return $this->redirectAfterTransactionCollectionAction($transaction, 'ไม่สามารถเช็คอินรายการที่ถูกยกเลิกได้', 'error');
         }
@@ -883,6 +923,10 @@ class TransactionController extends Controller
      */
     public function hospitalCheckOut(Request $request, Transaction $transaction): RedirectResponse
     {
+        if ($denied = $this->denyUnlessWebCollectionStatusAdmin($transaction)) {
+            return $denied;
+        }
+
         if ((int) $transaction->inactive === 1) {
             return $this->redirectAfterTransactionCollectionAction($transaction, 'ไม่สามารถบันทึกรายการที่ถูกยกเลิกได้', 'error');
         }
@@ -912,6 +956,10 @@ class TransactionController extends Controller
      */
     public function factoryComplete(Request $request, Transaction $transaction): RedirectResponse
     {
+        if ($denied = $this->denyUnlessWebCollectionStatusAdmin($transaction)) {
+            return $denied;
+        }
+
         if ((int) $transaction->inactive === 1) {
             return $this->redirectAfterTransactionCollectionAction($transaction, 'ไม่สามารถบันทึกรายการที่ถูกยกเลิกได้', 'error');
         }
@@ -992,6 +1040,81 @@ class TransactionController extends Controller
     }
 
     /**
+     * จัดการงานค้าง — ยกเลิก / รวมวัน (batch)
+     */
+    public function resolveBacklogAction(Request $request, TransactionBacklogResolutionService $resolution): JsonResponse|RedirectResponse
+    {
+        $request->validate([
+            'ids' => 'required|array|min:1|max:'.TransactionBacklogScope::MAX_BATCH,
+            'ids.*' => 'integer',
+            'action' => 'required|in:'.implode(',', TransactionBacklogScope::RESOLVE_ACTIONS),
+            'reason_code' => 'required|string|max:64',
+            'reason_note' => 'nullable|string|max:1000',
+            'target_doc_date' => 'nullable|date|required_if:action,merge_to_date',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $request->input('ids', []))));
+
+        try {
+            $result = $resolution->apply(
+                $ids,
+                $request->string('action')->toString(),
+                $request->string('reason_code')->toString(),
+                $request->input('reason_note'),
+                $request->input('target_doc_date'),
+                auth()->user(),
+                'web',
+            );
+        } catch (\InvalidArgumentException $e) {
+            return $this->respondAfterListMutation(
+                $request,
+                'transactions.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                'error',
+                $e->getMessage()
+            );
+        }
+
+        if ($result['processed'] === 0) {
+            return $this->respondAfterListMutation(
+                $request,
+                'transactions.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                'error',
+                'ไม่สามารถจัดการงานค้างได้'.($result['skipped'] !== [] ? ' (ข้าม '.count($result['skipped']).' รายการ)' : '')
+            );
+        }
+
+        $message = "จัดการงานค้างสำเร็จ {$result['processed']} รายการ";
+        if ($result['skipped'] !== []) {
+            $message .= ' · ข้าม '.count($result['skipped']).' รายการ';
+        }
+
+        $response = $this->respondAfterListMutation(
+            $request,
+            'transactions.index',
+            self::LIST_SESSION_KEY,
+            self::LIST_QUERY_KEYS,
+            'success',
+            $message
+        );
+
+        if ($response instanceof JsonResponse) {
+            $data = $response->getData(true);
+            $data['batch_id'] = $result['batch_id'];
+            $data['processed'] = $result['processed'];
+            $data['skipped'] = $result['skipped'];
+            $data['resolutions'] = $result['resolutions'];
+
+            return response()->json($data, 200);
+        }
+
+        return $response;
+    }
+
+    /**
      * Request edit approval
      */
     public function requestEdit(Request $request, Transaction $transaction)
@@ -1063,6 +1186,8 @@ class TransactionController extends Controller
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
         $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
 
+        $beforeState = app(TransactionEditHistoryService::class)->captureState($transaction);
+
         $transaction->update(array_merge(
             $this->transactionUpdatePayloadFromRequest($request),
             [
@@ -1078,6 +1203,13 @@ class TransactionController extends Controller
             (int) $request->waste_type_id,
         );
         app(TransactionPersonnelService::class)->afterSave($fresh, TransactionPersonnelPayload::fromRequest($request));
+
+        app(TransactionEditHistoryService::class)->recordChange(
+            $beforeState,
+            $fresh,
+            (int) auth()->id(),
+            'single',
+        );
 
         return $this->redirectAfterFormSave(
             $request,
@@ -1461,6 +1593,22 @@ class TransactionController extends Controller
                 'parent_zone_id' => $factory->parent_zone_id,
                 'region_id' => $factory->resolvedRegionId(),
             ]);
+    }
+
+    /**
+     * เปลี่ยนสถานะเก็บขนจากเว็บ (4 ขั้น) — เฉพาะ Super Admin / Admin / System Admin
+     */
+    private function denyUnlessWebCollectionStatusAdmin(Transaction $transaction): ?RedirectResponse
+    {
+        if (auth()->user()?->isAdmin()) {
+            return null;
+        }
+
+        return $this->redirectAfterTransactionCollectionAction(
+            $transaction,
+            'เฉพาะ Super Admin เท่านั้นที่เปลี่ยนสถานะเก็บขนจากเว็บได้',
+            'error',
+        );
     }
 
     /** หลังกดทดสอบ 3 ขั้นบนหน้ารายละเอียด — กลับหน้าเดิมเสมอ (path สัมพันธ์กับโฮสต์ปัจจุบัน) */

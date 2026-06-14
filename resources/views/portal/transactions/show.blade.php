@@ -62,6 +62,31 @@
         @endif
     </dl>
 
+    @if(!empty($resolutionEvents))
+        <div class="mt-4 border-t border-gray-100 pt-4">
+            <h2 class="portal-label mb-2">ประวัติการจัดการงานค้าง</h2>
+            <ul class="space-y-3 text-sm">
+                @foreach($resolutionEvents as $event)
+                    <li class="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
+                        <p class="font-semibold text-gray-900">{{ $event['action_label'] }}</p>
+                        <p class="mt-1 text-gray-600">
+                            เหตุผล: {{ $event['reason_label'] }}
+                            @if(!empty($event['reason_note']))
+                                — {{ $event['reason_note'] }}
+                            @endif
+                        </p>
+                        @if(!empty($event['target_doc_date']))
+                            <p class="text-gray-600">วันใหม่: {{ $event['target_doc_date'] }}</p>
+                        @endif
+                        <p class="mt-1 text-xs text-gray-500">
+                            {{ $event['resolved_at'] }} · แก้ไขโดย {{ $event['resolved_by_name'] ?: '—' }}
+                        </p>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     @if($links['track'] || $links['survey'])
         <div class="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-4">
             @if($links['track'])

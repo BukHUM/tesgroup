@@ -58,9 +58,14 @@ class TransactionSeriesUpdateService
 
         $bulkPayload = $this->bulkPayloadFromFull($fullPayload, $userId);
         $updatedIds = [];
+        $historySnapshots = [];
 
-        DB::transaction(function () use ($partition, $anchor, $fullPayload, $bulkPayload, $userId, $scope, &$updatedIds) {
+        DB::transaction(function () use ($partition, $anchor, $fullPayload, $bulkPayload, $userId, $scope, &$updatedIds, &$historySnapshots) {
+            $history = app(TransactionEditHistoryService::class);
+
             foreach ($partition['will_update'] as $transaction) {
+                $historySnapshots[(int) $transaction->id] = $history->captureState($transaction);
+
                 $isAnchor = (int) $transaction->id === (int) $anchor->id;
                 $payload = $isAnchor
                     ? array_merge($fullPayload, ['update_by' => $userId])
@@ -83,6 +88,19 @@ class TransactionSeriesUpdateService
                 $personnelPayload['driver_id'],
                 $personnelPayload['workers'],
             );
+        }
+
+        $history = app(TransactionEditHistoryService::class);
+        foreach ($updatedIds as $txId) {
+            $before = $historySnapshots[$txId] ?? null;
+            if ($before === null) {
+                continue;
+            }
+
+            $fresh = Transaction::query()->find($txId);
+            if ($fresh instanceof Transaction) {
+                $history->recordChange($before, $fresh, $userId, $scope);
+            }
         }
 
         if (count($updatedIds) > 1) {

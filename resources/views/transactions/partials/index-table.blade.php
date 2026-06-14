@@ -3,7 +3,8 @@
     $useFormModal = $useFormModal ?? false;
     $highlightTransactionId = $highlightTransactionId ?? null;
     $showBulkSelect = $showBulkSelect ?? false;
-    $colspan = ($hideHospitalColumn ? 6 : 7) + ($showBulkSelect ? 1 : 0);
+    $showBacklogResolveSelect = $showBacklogResolveSelect ?? false;
+    $colspan = ($hideHospitalColumn ? 6 : 7) + ($showBulkSelect || $showBacklogResolveSelect ? 1 : 0);
 @endphp
 <div class="overflow-x-auto">
     <table class="w-full">
@@ -12,6 +13,10 @@
                 @if($showBulkSelect)
                     <th class="px-4 py-3 text-center w-12">
                         <input type="checkbox" id="selectAllTransactions" class="rounded border-gray-300 text-primary-600 focus:ring-primary-500" title="เลือกทั้งหมดในหน้านี้">
+                    </th>
+                @elseif($showBacklogResolveSelect)
+                    <th class="px-4 py-3 text-center w-12">
+                        <input type="checkbox" id="selectAllBacklogTransactions" class="rounded border-gray-300 text-amber-600 focus:ring-amber-500" title="เลือกทั้งหมดในหน้านี้">
                     </th>
                 @endif
                 <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">รหัสรายการ</th>
@@ -22,7 +27,13 @@
                 <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">วันที่</th>
                 <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">สถานะ</th>
                 <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">ประเมิน</th>
-                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">การดำเนินการ</th>
+                <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500">
+                    @if($showBacklogResolveSelect)
+                        จัดการงานค้าง
+                    @else
+                        การดำเนินการ
+                    @endif
+                </th>
             </tr>
         </thead>
         <tbody class="divide-y divide-gray-200 bg-white">
@@ -42,6 +53,19 @@
                             checkbox-class="transaction-bulk-checkbox"
                             :disabled="! $canBulkSelect"
                             :title="$canBulkSelect ? null : $bulkSkipReason"
+                            :subject="$transaction->display_ref_no"
+                            :aria-label="'เลือก '.$transaction->display_ref_no"
+                        />
+                    @elseif($showBacklogResolveSelect)
+                        @php
+                            $canBacklogResolve = \App\Support\TransactionBacklogScope::canResolve($transaction);
+                            $backlogSkipReason = \App\Support\TransactionBacklogScope::skipReason($transaction);
+                        @endphp
+                        <x-list-row-select
+                            :value="$transaction->id"
+                            checkbox-class="transaction-backlog-checkbox"
+                            :disabled="! $canBacklogResolve"
+                            :title="$canBacklogResolve ? null : $backlogSkipReason"
                             :subject="$transaction->display_ref_no"
                             :aria-label="'เลือก '.$transaction->display_ref_no"
                         />
@@ -121,6 +145,32 @@
                         </span>
                     </td>
                     <td class="whitespace-nowrap px-6 py-4 text-sm font-medium">
+                        @if($showBacklogResolveSelect)
+                            @php
+                                $canBacklogResolveRow = \App\Support\TransactionBacklogScope::canResolve($transaction);
+                                $backlogSkipReasonRow = \App\Support\TransactionBacklogScope::skipReason($transaction);
+                            @endphp
+                            <div class="tes-list-row-actions flex flex-col items-start gap-1.5">
+                                @if($canBacklogResolveRow)
+                                    <button type="button"
+                                            class="text-xs font-semibold text-amber-700 hover:text-amber-900"
+                                            data-backlog-resolve-open
+                                            data-transaction-id="{{ $transaction->id }}"
+                                            data-preset-action="edit">
+                                        แก้ไขงาน
+                                    </button>
+                                @else
+                                    <p class="text-xs leading-snug text-gray-500" title="{{ $backlogSkipReasonRow }}">
+                                        {{ $backlogSkipReasonRow ?? 'จัดการไม่ได้' }}
+                                    </p>
+                                @endif
+                                <a href="{{ route('transactions.show', $transaction->id) }}"
+                                   class="text-xs text-primary-600 hover:text-primary-900"
+                                   onclick="event.stopPropagation()">
+                                    ดูรายละเอียด
+                                </a>
+                            </div>
+                        @else
                         <div class="tes-list-row-actions flex flex-wrap items-center gap-x-2 gap-y-1">
                             @php
                                 $canEditRow = \App\Support\TransactionEditEligibility::canEdit($transaction, false);
@@ -139,7 +189,7 @@
                                         <a href="{{ route('transactions.edit', array_merge(['transaction' => $transaction->id], isset($returnTo) ? ['return_to' => $returnTo] : [])) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                     @endif
                                 @endif
-                                @if(\App\Support\TransactionListStatus::canCheckOutHospital($transaction))
+                                @if(auth()->user()?->isAdmin() && \App\Support\TransactionListStatus::canCheckOutHospital($transaction))
                                     <form method="POST" action="{{ route('transactions.hospital-check-out', ['transaction' => $transaction->id], false) }}" class="inline"
                                           onsubmit="return confirm('เช็คเอาท์จากโรงพยาบาล?')">
                                         @csrf
@@ -151,7 +201,7 @@
                                         <button type="submit" class="font-medium text-amber-700 hover:text-amber-900">เช็คเอาท์ รพ.</button>
                                     </form>
                                 @endif
-                                @if(\App\Support\TransactionListStatus::canFinishAtFactory($transaction))
+                                @if(auth()->user()?->isAdmin() && \App\Support\TransactionListStatus::canFinishAtFactory($transaction))
                                     <form method="POST" action="{{ route('transactions.factory-complete', ['transaction' => $transaction->id], false) }}" class="inline"
                                           onsubmit="return confirm('รับมอบที่ศูนย์กำจัด?')">
                                         @csrf
@@ -172,6 +222,7 @@
                                 <span class="text-xs text-gray-400">Archive</span>
                             @endif
                         </div>
+                        @endif
                     </td>
                 </x-list-row>
             @empty

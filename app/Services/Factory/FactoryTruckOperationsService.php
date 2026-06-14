@@ -212,6 +212,16 @@ class FactoryTruckOperationsService
     }
 
     /**
+     * จำนวนรถที่กำลังปฏิบัติงานวันนี้ (ตามนิยาม listActiveTrucks)
+     *
+     * @param  list<int>|null  $routeIds
+     */
+    public function countActiveTrucks(string $date, ?array $routeIds = null): int
+    {
+        return count($this->listActiveTrucks($date, $routeIds));
+    }
+
+    /**
      * @param  list<int>|null  $routeIds
      * @return array<string, mixed>
      */

@@ -78,6 +78,32 @@ class AuditLogRecorder
     }
 
     /**
+     * Snapshot ก่อน save — ใช้ค่าเดิมจาก DB ไม่ใช่ attribute ที่ merge แล้ว
+     *
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
+    public static function modelSnapshotFromOriginal(Model $model, array $extra = []): array
+    {
+        $snapshot = [
+            'attributes' => self::sanitize(
+                collect($model->getOriginal())
+                    ->except(array_merge(
+                        $model->getHidden(),
+                        self::$sensitiveKeys,
+                    ))
+                    ->all()
+            ),
+        ];
+
+        if ($extra !== []) {
+            $snapshot['extra'] = self::sanitize($extra);
+        }
+
+        return $snapshot;
+    }
+
+    /**
      * @param  array<string, mixed>  $extra
      */
     public static function recordModelCreate(Model $model, array $extra = []): void
@@ -369,6 +395,9 @@ class AuditLogRecorder
             'optimize_clear' => 'ล้างแคชและเพิ่มประสิทธิภาพระบบ',
             'clear_logs' => 'ล้างไฟล์ log แอปพลิเคชัน',
             'archive_transactions' => 'จัดเก็บรายการขนส่งเก่า',
+            'backlog_resolve_batch' => 'จัดการงานค้าง (ชุด)',
+            'backlog_resolve_cancel' => 'ยกเลิกงานค้าง',
+            'backlog_resolve_merge' => 'รวม/เลื่อนงานค้าง',
             'document_download' => 'ดาวน์โหลดเอกสารสัญญาโรงพยาบาล',
             'line_recipient_add' => 'เพิ่มผู้รับแจ้ง LINE โรงพยาบาล',
             'line_recipient_remove' => 'ลบผู้รับแจ้ง LINE โรงพยาบาล',

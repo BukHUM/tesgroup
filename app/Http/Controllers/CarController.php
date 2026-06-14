@@ -7,10 +7,12 @@ use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Car;
 use App\Models\Factory;
 use App\Models\ParentZone;
+use App\Services\CarQrPdfExporter;
 use App\Support\TransactionTables;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -18,6 +20,10 @@ class CarController extends Controller
 {
     use RecordsAuditLog;
     use RedirectsToListIndex;
+
+    public function __construct(
+        protected CarQrPdfExporter $carQrPdfExporter,
+    ) {}
 
     /**
      * Display a listing of the resource.
@@ -158,7 +164,55 @@ class CarController extends Controller
             ]);
         }
 
-        return view('vehicles.index', compact('cars', 'stats', 'factories'));
+        $parentZoneRoutes = $this->parentZoneRoutesForSelect();
+
+        return view('vehicles.index', compact('cars', 'stats', 'factories', 'parentZoneRoutes'));
+    }
+
+    public function printQrPdf(Request $request)
+    {
+        $validated = $request->validate([
+            'route_id' => 'required|integer|exists:tb_parent_zone,id',
+        ]);
+
+        $routeId = (int) $validated['route_id'];
+        $this->assertRouteIsWorkLine($routeId);
+
+        $route = $this->carQrPdfExporter->routeForPrint($routeId);
+        if (! $route) {
+            return redirect()
+                ->to($this->relativeRoute('vehicles.index'))
+                ->with('error', 'ไม่พบสายงานที่เลือก');
+        }
+
+        $cars = $this->carQrPdfExporter->carsForPrint($routeId);
+
+        if ($cars->isEmpty()) {
+            return redirect()
+                ->to($this->relativeRoute('vehicles.index'))
+                ->with('error', 'ไม่พบรถเก็บขนที่มี QR Code ในสายงานที่เลือก');
+        }
+
+        if ($cars->count() > 500) {
+            return redirect()
+                ->to($this->relativeRoute('vehicles.index'))
+                ->with('error', 'จำนวนรถเกิน 500 คัน — กรุณาเลือกสายงานที่แคบลง');
+        }
+
+        $meta = [
+            'route_label' => $route->display_label,
+            'printed_at' => now()->timezone('Asia/Bangkok')->format('d/m/Y H:i'),
+        ];
+
+        try {
+            return $this->carQrPdfExporter->downloadPdf($cars, $meta);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()
+                ->to($this->relativeRoute('vehicles.index'))
+                ->with('error', 'สร้างไฟล์ PDF ไม่สำเร็จ: '.$e->getMessage());
+        }
     }
 
     /**
@@ -517,5 +571,36 @@ class CarController extends Controller
             $message,
             $flashKey
         );
+    }
+
+    /**
+     * @return Collection<int, array{id: int, label: string, region_name: string, parent_id: int|null}>
+     */
+    private function parentZoneRoutesForSelect(): Collection
+    {
+        return ParentZone::query()
+            ->active()
+            ->routes()
+            ->with(['parentZone:id,parent_zone_name'])
+            ->orderBy('parent_id')
+            ->orderBy('parent_zone_code')
+            ->orderBy('parent_zone_name')
+            ->get()
+            ->map(fn (ParentZone $z) => [
+                'id' => $z->id,
+                'label' => $z->display_label,
+                'region_name' => $z->parentZone->parent_zone_name ?? '—',
+                'parent_id' => $z->parent_id,
+            ]);
+    }
+
+    private function assertRouteIsWorkLine(int $routeParentZoneId): void
+    {
+        $zone = ParentZone::query()->active()->find($routeParentZoneId);
+        if (! $zone || ! $zone->isRoute()) {
+            throw ValidationException::withMessages([
+                'route_id' => 'กรุณาเลือกสายงาน (ระดับสายภายใต้ภูมิภาค)',
+            ]);
+        }
     }
 }

@@ -21,7 +21,7 @@ class AuditableModelObserver
         }
 
         self::$pendingUpdates[self::pendingKey($model)] = [
-            'before' => AuditLogRecorder::modelSnapshot($model),
+            'before' => AuditLogRecorder::modelSnapshotFromOriginal($model),
         ];
     }
 

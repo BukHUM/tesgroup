@@ -168,6 +168,9 @@ document.addEventListener('DOMContentLoaded', function() {
     const contractNameLine = document.getElementById('hospital_contract_name');
     const contractPeriodLine = document.getElementById('hospital_contract_period_line');
     const contractStrictBadge = document.getElementById('hospital_contract_strict_badge');
+    const contractStrictChoice = document.getElementById('hospital_contract_strict_choice');
+    const contractStrictCheckbox = document.getElementById('hospital_contract_strict_checkbox');
+    const contractStrictHidden = document.getElementById('hospital_contract_strict_hidden');
     const contractLegacyTimes = document.getElementById('hospital_contract_legacy_times');
     const contractLegacyTimesText = document.getElementById('hospital_contract_legacy_times_text');
     const contractScheduleArea = document.getElementById('hospital_contract_schedule_area');
@@ -666,6 +669,35 @@ document.addEventListener('DOMContentLoaded', function() {
         return html;
     }
 
+    function hospitalStrictDefinedAtHospital(item) {
+        if (!item || !item.collection_schedule_strict) {
+            return false;
+        }
+
+        return hospitalHasCollectionSchedule(item) || !!(item.time_in || item.time_out);
+    }
+
+    function setHospitalContractStrictUi(item) {
+        const showBadge = hospitalStrictDefinedAtHospital(item);
+        const showChoice = !showBadge;
+
+        if (contractStrictBadge) {
+            contractStrictBadge.classList.toggle('hidden', !showBadge);
+        }
+        if (contractStrictChoice) {
+            contractStrictChoice.classList.toggle('hidden', !showChoice);
+        }
+        if (contractStrictCheckbox) {
+            contractStrictCheckbox.disabled = !showChoice;
+            if (!showChoice) {
+                contractStrictCheckbox.checked = false;
+            }
+        }
+        if (contractStrictHidden) {
+            contractStrictHidden.disabled = !showChoice;
+        }
+    }
+
     function updateHospitalContractPanel(item) {
         if (!item || !item.id) {
             setHospitalWorkflowEnabled(false);
@@ -675,6 +707,9 @@ document.addEventListener('DOMContentLoaded', function() {
             window.__hospitalScheduleLoaded = false;
             if (txRoundTimesBlock) txRoundTimesBlock.classList.remove('hidden');
             if (hospitalTimesSourceHint) hospitalTimesSourceHint.classList.add('hidden');
+            setHospitalContractStrictUi(null);
+            if (contractStrictChoice) contractStrictChoice.classList.add('hidden');
+            if (contractStrictBadge) contractStrictBadge.classList.add('hidden');
             return;
         }
 
@@ -684,7 +719,6 @@ document.addEventListener('DOMContentLoaded', function() {
         const display = item.schedule_display || {};
         const tin = item.time_in;
         const tout = item.time_out;
-        const strict = !!item.collection_schedule_strict;
         const cStart = item.contract_start_date;
         const cEnd = item.contract_end_date;
         const hasScheduleRows = Array.isArray(display.rows) && display.rows.length > 0;
@@ -696,9 +730,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (contractPanel) {
             contractPanel.classList.remove('hidden');
 
-            if (contractStrictBadge) {
-                contractStrictBadge.classList.toggle('hidden', !strict);
-            }
+            setHospitalContractStrictUi(item);
 
             if (contractPeriodLine) {
                 if (cStart || cEnd) {

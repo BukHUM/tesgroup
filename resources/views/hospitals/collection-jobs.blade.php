@@ -150,12 +150,25 @@
             </div>
         </form>
 
+        @php
+            $showBacklogResolve = $request->input('status') === 'overdue';
+        @endphp
+        @if($showBacklogResolve)
+            @include('transactions.partials.backlog-resolve-bar')
+            <div class="px-6 py-2 text-sm text-amber-900 bg-amber-50/70 border-b border-amber-100">
+                <i class="fas fa-info-circle mr-1"></i>
+                เลือกรายการงานค้างแล้วกด「จัดการงานค้าง」หรือใช้ตัวเลือกในแต่ละแถว — ยกเลิกหรือรวมวัน
+            </div>
+            @include('transactions.partials.backlog-resolve-modal')
+        @endif
+
         @include('transactions.partials.index-table', [
             'transactions' => $transactions,
             'hideHospitalColumn' => true,
             'returnTo' => $returnTo,
             'useFormModal' => true,
             'highlightTransactionId' => $seriesMode ? ($anchor?->id) : null,
+            'showBacklogResolveSelect' => $showBacklogResolve,
             'emptyMessage' => $seriesMode
                 ? 'ไม่มีรายการในชุดล่วงหน้านี้ในช่วงที่เลือก'
                 : 'ไม่มีรายการเก็บขนของโรงพยาบาลนี้ในช่วงที่เลือก',
@@ -176,6 +189,10 @@
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@if($request->input('status') === 'overdue')
+    @include('transactions.partials.backlog-resolve-scripts')
+@endif
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const dateConfig = {

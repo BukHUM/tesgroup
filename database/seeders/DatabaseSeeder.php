@@ -18,6 +18,8 @@ class DatabaseSeeder extends Seeder
             PrinterSeeder::class,
             // Optional: demo transactions for mobile (see MobileDevTransactionSeeder docblock).
             // php artisan db:seed --class=MobileDevTransactionSeeder
+            // Optional: 5 backlog demo rows from real routes/drivers — BacklogDemoSeeder
+            // BACKLOG_DEMO_SEED=true php artisan db:seed --class=BacklogDemoSeeder
         ]);
     }
 }

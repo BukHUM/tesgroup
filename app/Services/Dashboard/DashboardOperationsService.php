@@ -148,6 +148,8 @@ class DashboardOperationsService
             ->groupBy('route_parent_zone_id')
             ->get();
 
+        $overdueByRoute = $this->overduePerRoute($routeIds, $today);
+
         $out = [];
         foreach ($rows as $row) {
             $id = (int) $row->route_id;
@@ -157,11 +159,39 @@ class DashboardOperationsService
                 'in_transit' => (int) $row->in_transit,
                 'en_route_factory' => (int) $row->en_route_factory,
                 'completed' => (int) $row->completed,
-                'overdue' => (int) $row->overdue,
+                'overdue' => $overdueByRoute[$id] ?? 0,
             ];
         }
 
+        foreach ($overdueByRoute as $routeId => $count) {
+            if (! isset($out[$routeId])) {
+                $out[$routeId] = array_merge($this->emptyRouteStats(), ['overdue' => $count]);
+            }
+        }
+
         return $out;
+    }
+
+    /**
+     * @param  list<int>  $routeIds
+     * @return array<int, int>
+     */
+    private function overduePerRoute(array $routeIds, string $today): array
+    {
+        if ($routeIds === []) {
+            return [];
+        }
+
+        $table = TransactionTables::allTransactions();
+        $query = DB::table($table)
+            ->selectRaw('route_parent_zone_id as route_id, COUNT(*) as overdue')
+            ->whereIn('route_parent_zone_id', $routeIds);
+        DashboardTransactionScopes::applyOverdueSnapshotConstraints($query, $today);
+
+        return $query->groupBy('route_parent_zone_id')
+            ->pluck('overdue', 'route_id')
+            ->map(fn ($count) => (int) $count)
+            ->all();
     }
 
     /**

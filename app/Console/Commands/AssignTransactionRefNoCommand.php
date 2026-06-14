@@ -11,7 +11,7 @@ class AssignTransactionRefNoCommand extends Command
                             {--dry-run : Preview counts without writing}
                             {--table= : Only tb_transaction or tb_transaction_archive}';
 
-    protected $description = 'Backfill ref_no เป็นรูปแบบ TN-yymmddxxxxx สำหรับรายการที่ ref_no ว่าง';
+    protected $description = 'Backfill ref_no เป็นรูปแบบ TN-yymmddxxxx สำหรับรายการที่ ref_no ว่าง';
 
     public function handle(TransactionRefNoService $refNoService): int
     {

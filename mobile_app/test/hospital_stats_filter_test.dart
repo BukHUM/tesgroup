@@ -149,7 +149,7 @@ void main() {
     );
   });
 
-  test('pendingBacklog excludes time_out rows', () {
+  test('pendingBacklog includes time_out rows aligned with server', () {
     final items = [
       row(
         id: '1',
@@ -164,7 +164,6 @@ void main() {
       today,
       HospitalStatsFilter.pendingBacklog,
     );
-    expect(out.length, 1);
-    expect(out.first.id, '2');
+    expect(out.length, 2);
   });
 }

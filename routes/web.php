@@ -174,6 +174,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/transactions/{transaction}/factory-complete', [TransactionController::class, 'factoryComplete'])->name('transactions.factory-complete');
         Route::post('/transactions/{transaction}/mark-complete', [TransactionController::class, 'markComplete'])->name('transactions.mark-complete');
         Route::post('/transactions/bulk-status', [TransactionController::class, 'bulkStatusAction'])->name('transactions.bulk-status');
+        Route::post('/transactions/resolve-backlog', [TransactionController::class, 'resolveBacklogAction'])->name('transactions.resolve-backlog');
         Route::resource('transactions', TransactionController::class);
         Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
         Route::post('/transactions/{transaction}/approve-edit', [TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');
@@ -202,6 +203,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission:cars,car'])->group(function () {
+        Route::get('/vehicles/print-qr-pdf', [CarController::class, 'printQrPdf'])->name('vehicles.print-qr-pdf');
         Route::resource('vehicles', CarController::class)->parameters(['vehicles' => 'car']);
         Route::post('/vehicles/{car}/toggle-status', [CarController::class, 'toggleStatus'])->name('vehicles.toggle-status');
         Route::delete('/vehicles/{id}', [CarController::class, 'destroy'])->name('vehicles.destroy.explicit');

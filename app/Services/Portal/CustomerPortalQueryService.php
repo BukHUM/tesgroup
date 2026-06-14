@@ -8,6 +8,7 @@ use App\Models\WasteType;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\PortalListFilters;
 use App\Support\PortalTransactionTab;
+use App\Support\TransactionBacklogReason;
 use App\Support\TransactionListStatus;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -381,6 +382,7 @@ class CustomerPortalQueryService
                 ->where('doc_date', '<=', $until),
             PortalTransactionTab::OVERDUE => $query
                 ->whereNull('completed_at')
+                ->whereNull('backlog_resolved_at')
                 ->where('doc_date', '<', $today),
             PortalTransactionTab::IN_PROGRESS => $query
                 ->whereNull('completed_at')
@@ -409,5 +411,33 @@ class CustomerPortalQueryService
         }
 
         $query->orderBy('doc_date')->orderBy('time_in');
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function resolutionEventsForTransaction(int $transactionId): array
+    {
+        return \App\Models\TransactionBacklogResolution::query()
+            ->with(['resolver:id,full_name,uname'])
+            ->where(function (Builder $q) use ($transactionId): void {
+                $q->where('source_transaction_id', $transactionId)
+                    ->orWhere('target_transaction_id', $transactionId);
+            })
+            ->orderByDesc('resolved_at')
+            ->get()
+            ->map(fn ($row) => [
+                'action' => $row->action,
+                'action_label' => TransactionBacklogReason::actionLabel($row->action),
+                'reason_code' => $row->reason_code,
+                'reason_label' => TransactionBacklogReason::label($row->reason_code),
+                'reason_note' => $row->reason_note,
+                'target_doc_date' => $row->target_doc_date?->format('d/m/Y'),
+                'resolved_at' => $row->resolved_at?->format('d/m/Y H:i'),
+                'resolved_by_name' => trim((string) ($row->resolver?->full_name ?: $row->resolver?->uname)),
+                'source_transaction_id' => (int) $row->source_transaction_id,
+                'target_transaction_id' => $row->target_transaction_id ? (int) $row->target_transaction_id : null,
+            ])
+            ->all();
     }
 }

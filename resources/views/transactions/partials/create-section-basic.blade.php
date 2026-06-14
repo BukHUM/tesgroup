@@ -17,7 +17,7 @@
 
     <x-transaction-form-field label="รหัสอ้างอิง" icon="fa-hashtag">
         <p class="{{ $fc }} bg-gray-50 text-gray-700">
-            ระบบสร้างอัตโนมัติเมื่อบันทึก — รูปแบบ <span class="font-mono">TN-yymmddxxxxx</span>
+            ระบบสร้างอัตโนมัติเมื่อบันทึก — รูปแบบ <span class="font-mono">TN-yymmddxxxx</span>
         </p>
     </x-transaction-form-field>
 

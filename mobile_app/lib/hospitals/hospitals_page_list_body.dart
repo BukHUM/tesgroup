@@ -43,6 +43,9 @@ class HospitalsPageListBody extends StatelessWidget {
     required this.onUnload,
     required this.onCollect,
     required this.activeDepartureTransactionId,
+    this.backlogSelectionMode = false,
+    this.selectedBacklogIds = const {},
+    this.onBacklogSelectionChanged,
   });
 
   final ScrollController scrollController;
@@ -79,12 +82,20 @@ class HospitalsPageListBody extends StatelessWidget {
   final HospitalCardAction onUnload;
   final HospitalCardAction onCollect;
   final String? activeDepartureTransactionId;
+  final bool backlogSelectionMode;
+  final Set<String> selectedBacklogIds;
+  final void Function(HospitalsModel item, bool selected)? onBacklogSelectionChanged;
 
   Widget _card(HospitalsModel d) {
     return HospitalsHospitalCard(
       model: d,
       bypassProximity: bypassProximity,
       activeDepartureTransactionId: activeDepartureTransactionId,
+      selectionMode: backlogSelectionMode,
+      selected: selectedBacklogIds.contains(d.id),
+      onSelectionChanged: onBacklogSelectionChanged == null
+          ? null
+          : (v) => onBacklogSelectionChanged!(d, v),
       onStartDeparture: onStartDeparture,
       onCheckIn: onCheckIn,
       onCheckOut: onCheckOut,
@@ -260,6 +271,8 @@ class HospitalsPageListBody extends StatelessWidget {
       padding: const EdgeInsets.only(
         top: HospitalsHubListUi.belowHeaderGap,
         bottom: AppTheme.gapXl,
+      ).copyWith(
+        bottom: backlogSelectionMode ? 88 : AppTheme.gapXl,
       ),
       children: children,
     );

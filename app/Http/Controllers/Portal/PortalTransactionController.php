@@ -75,6 +75,7 @@ class PortalTransactionController extends Controller
             'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
             'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
             'tab' => PortalTransactionTab::categoryForRow($row),
+            'resolutionEvents' => $this->portalQuery->resolutionEventsForTransaction((int) $row->id),
         ]);
     }
 }

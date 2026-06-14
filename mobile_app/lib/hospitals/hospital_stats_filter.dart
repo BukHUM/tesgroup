@@ -135,7 +135,7 @@ bool matchesHospitalStatsFilter(
           doc.isNotEmpty &&
           doc.compareTo(today) < 0;
     case HospitalStatsFilter.pendingBacklog:
-      if (!isOpenCollectionJob(e) || hasCollectionTimeout(e)) {
+      if (!isOpenCollectionJob(e)) {
         return false;
       }
       if (e.pendingBacklogStat) {

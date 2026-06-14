@@ -4,8 +4,11 @@
     $completed = (int) ($stats['completed'] ?? 0);
     $overdue = (int) ($stats['overdue'] ?? 0);
     $completionRate = (int) ($stats['completion_rate'] ?? 0);
+    $vehiclesInOperation = (int) ($stats['vehicles_in_operation'] ?? 0);
+    $showVehiclesCard = ! empty($default_dashboard);
+    $gridCols = $showVehiclesCard ? 'md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5' : 'md:grid-cols-2 lg:grid-cols-4';
 @endphp
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+<div class="grid grid-cols-1 {{ $gridCols }} gap-6 mb-8">
     <div class="tes-card bg-white p-6 cursor-pointer stats-card" data-filter="pending">
         <div class="flex items-center justify-between">
             <div>
@@ -73,4 +76,23 @@
             <span>เกินกำหนดวันเก็บขน</span>
         </div>
     </div>
+
+    @if($showVehiclesCard)
+        <div class="tes-card bg-white p-6 cursor-pointer stats-card" data-filter="vehicles_in_operation">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-600">รถที่กำลังปฏิบัติงาน</p>
+                    <p class="text-2xl font-bold text-gray-900">{{ $vehiclesInOperation }}</p>
+                    <p class="text-xs text-gray-500 mt-1">คัน</p>
+                </div>
+                <div class="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-truck-moving text-indigo-600 text-xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center text-sm text-indigo-600">
+                <i class="fas fa-road mr-1"></i>
+                <span>วันนี้ · ยังไม่รับครบทุกจุด</span>
+            </div>
+        </div>
+    @endif
 </div>

@@ -6,7 +6,8 @@ use Carbon\CarbonInterface;
 use InvalidArgumentException;
 
 /**
- * Transaction reference number: TN-yymmddxxxxx (5-digit daily sequence).
+ * Transaction reference number: TN-yymmddxxxx (4-digit daily sequence).
+ * รองรับรูปแบบเก่า TN-yymmddxxxxx (5 หลัก) สำหรับรายการที่มีอยู่แล้ว
  */
 final class TransactionRefNo
 {
@@ -14,12 +15,18 @@ final class TransactionRefNo
 
     public const DATE_DIGITS = 6;
 
-    public const SEQ_DIGITS = 5;
+    public const SEQ_DIGITS = 4;
 
-    public const MAX_SEQ = 99999;
+    public const MAX_SEQ = 9999;
 
-    /** @var string TN- + 6 date + 5 sequence digits */
-    public const PATTERN = '/^TN-\d{11}$/';
+    /** @deprecated รูปแบบเก่า — ใช้ตรวจ legacy ref_no เท่านั้น */
+    public const LEGACY_SEQ_DIGITS = 5;
+
+    /** @var string TN- + 6 date + 4 sequence digits */
+    public const PATTERN = '/^TN-\d{10}$/';
+
+    /** @var string TN- + 6 date + 5 sequence digits (legacy) */
+    public const LEGACY_PATTERN = '/^TN-\d{11}$/';
 
     public static function build(CarbonInterface $docDate, int $sequence): string
     {
@@ -45,7 +52,19 @@ final class TransactionRefNo
             return false;
         }
 
-        return preg_match(self::PATTERN, trim($refNo)) === 1;
+        $trimmed = trim($refNo);
+
+        return preg_match(self::PATTERN, $trimmed) === 1
+            || preg_match(self::LEGACY_PATTERN, $trimmed) === 1;
+    }
+
+    public static function isLegacyFormat(?string $refNo): bool
+    {
+        if ($refNo === null || trim($refNo) === '') {
+            return false;
+        }
+
+        return preg_match(self::LEGACY_PATTERN, trim($refNo)) === 1;
     }
 
     /**
@@ -57,7 +76,10 @@ final class TransactionRefNo
             return null;
         }
 
-        return (int) substr(trim($refNo), -self::SEQ_DIGITS);
+        $trimmed = trim($refNo);
+        $seqDigits = self::isLegacyFormat($trimmed) ? self::LEGACY_SEQ_DIGITS : self::SEQ_DIGITS;
+
+        return (int) substr($trimmed, -$seqDigits);
     }
 
     public static function display(?string $refNo, int|string|null $id = null): string

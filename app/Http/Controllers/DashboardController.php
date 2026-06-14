@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Dashboard;
 use App\Models\User;
 use App\Services\Dashboard\DashboardAccessResolver;
+use App\Services\Dashboard\DashboardDefaultService;
 use App\Services\Dashboard\DashboardExecutiveService;
 use App\Services\Dashboard\DashboardOperationsService;
 use App\Services\Dashboard\DashboardStatsService;
@@ -25,6 +26,7 @@ class DashboardController extends Controller
         private readonly DashboardStatsService $stats,
         private readonly DashboardOperationsService $operations,
         private readonly DashboardExecutiveService $executive,
+        private readonly DashboardDefaultService $defaultDashboard,
     ) {}
 
     public function index(Request $request): View|RedirectResponse
@@ -40,7 +42,19 @@ class DashboardController extends Controller
 
         $period = $this->normalizePeriod($request->query('period', 'today'));
         $liveStats = self::mergeLiveUserSnapshots();
-        $stats = $this->loadStats($active, $user, $period);
+
+        $defaultDashboard = null;
+        $filterRouteIds = null;
+        if ($active->code === Dashboard::CODE_DEFAULT) {
+            $defaultDashboard = $this->defaultDashboard->build($user, $request->query('route_id'));
+            $filterRouteIds = $defaultDashboard['filter_route_ids'];
+        }
+
+        $stats = $this->loadStats($active, $user, $period, $filterRouteIds);
+        if ($defaultDashboard !== null) {
+            $stats['vehicles_in_operation'] = $defaultDashboard['vehicles_in_operation'];
+        }
+
         $recentActivities = cache()->remember('dashboard_activities_'.$active->code, 120, fn () => $this->getRecentActivities());
         $alerts = cache()->remember('dashboard_alerts_'.$active->code, 60, fn () => $this->getAlerts());
 
@@ -50,6 +64,7 @@ class DashboardController extends Controller
             'can_switch' => $allowed->count() > 1 || $user->isAdmin(),
             'period' => $period,
             'stats' => $stats,
+            'default_dashboard' => $defaultDashboard,
             'live_stats' => $liveStats,
             'recent_activities' => $recentActivities,
             'alerts' => $alerts,
@@ -84,7 +99,8 @@ class DashboardController extends Controller
 
         return redirect()->route('dashboard', array_filter([
             'period' => $request->input('period'),
-        ]));
+            'route_id' => $request->input('route_id'),
+        ], fn ($v) => $v !== null && $v !== ''));
     }
 
     public function onlineUsers(): JsonResponse
@@ -117,10 +133,8 @@ class DashboardController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function loadStats(Dashboard $dashboard, User $user, string $period): array
+    private function loadStats(Dashboard $dashboard, User $user, string $period, ?array $routeIds = null): array
     {
-        $routeIds = null;
-
         $cacheKey = 'dashboard_stats_'.$dashboard->code.'_'.$period.'_'.now()->format('Y-m-d').'_'.md5(json_encode($routeIds));
         $all = cache()->remember($cacheKey, 300, fn () => $this->stats->allPeriods($routeIds));
 

@@ -1,14 +1,16 @@
-/// รหัสรายการขนส่ง — สอดคล้อง [TransactionRefNo] บน Laravel (TN-yymmddxxxxx)
+/// รหัสรายการขนส่ง — สอดคล้อง [TransactionRefNo] บน Laravel (TN-yymmddxxxx)
 class TransactionRefNo {
   TransactionRefNo._();
 
   static const String prefix = 'TN-';
 
-  static final RegExp _standardPattern = RegExp(r'^TN-\d{11}$');
+  static final RegExp _standardPattern = RegExp(r'^TN-\d{10}$');
+  static final RegExp _legacyPattern = RegExp(r'^TN-\d{11}$');
 
   static bool isStandardFormat(String? refNo) {
     final s = refNo?.trim() ?? '';
-    return s.isNotEmpty && _standardPattern.hasMatch(s);
+    return s.isNotEmpty &&
+        (_standardPattern.hasMatch(s) || _legacyPattern.hasMatch(s));
   }
 
   /// แสดง ref_no จาก DB หรือสำรอง TN-{id} 8 หลัก

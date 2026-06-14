@@ -5,6 +5,7 @@ namespace App\Services\Mobile;
 use App\Models\Dashboard;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
+use App\Support\TransactionBacklogScope;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -159,12 +160,8 @@ class MobileHomeCollectionStatsService
     {
         $today = now()->format('Y-m-d');
 
-        $query = DB::table('tb_transaction as a')
-            ->where('a.inactive', 0)
-            ->whereNull('a.completed_at')
-            ->whereNull('a.time_out')
-            ->where('a.hospital_id', '>', 0)
-            ->whereDate('a.doc_date', '<', $today);
+        $query = DB::table('tb_transaction as a');
+        TransactionBacklogScope::applyPastBacklogConstraints($query, $today, 'a');
 
         MobileOpenTransactionListQuery::constrainActiveHospital($query, 'a');
         $this->applyScope($query, $user, $scope, 'a');

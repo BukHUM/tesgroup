@@ -5,6 +5,10 @@
     $canCheckIn = TransactionListStatus::canCheckIn($transaction, $isArchived);
     $canCheckOutHospital = TransactionListStatus::canCheckOutHospital($transaction, $isArchived);
     $canFinishFactory = TransactionListStatus::canFinishAtFactory($transaction, $isArchived);
+    $canChangeCollectionStatus = auth()->user()?->isAdmin() ?? false;
+    $hasFlowActions = ($canStartDeparture || $canCheckIn || $canCheckOutHospital || $canFinishFactory) && $canChangeCollectionStatus;
+    $hasFlowInfo = ($transaction->track_token && TransactionListStatus::isDeparting($transaction))
+        || TransactionListStatus::isEnRouteToFactory($transaction);
     $layout = $layout ?? 'sidebar';
     $isHeader = $layout === 'header';
     $btnClass = $isHeader
@@ -13,8 +17,9 @@
     $stepHintClass = 'mt-2 text-xs text-gray-500 leading-relaxed' . ($isHeader ? ' max-w-md' : '');
 @endphp
 
-@if($canStartDeparture || $canCheckIn || $canCheckOutHospital || $canFinishFactory)
+@if($hasFlowActions || $hasFlowInfo)
     <div class="{{ $isHeader ? 'flex flex-wrap items-center gap-2' : 'mt-4 pt-4 border-t border-gray-100 space-y-3' }}">
+        @if($hasFlowActions)
         @unless($isHeader)
             <p class="text-xs font-semibold text-gray-700 uppercase tracking-wide">สถานะเก็บขน (4 ขั้น)</p>
         @endunless
@@ -77,6 +82,7 @@
             @unless($isHeader)
                 <p class="{{ $stepHintClass }}">ขั้นที่ 4 — เจ้าหน้าที่ศูนย์รับมอบ ลงนาม/น้ำหนัก/ถัง + พิกัด (ไม่แจ้ง LINE ลูกค้า)</p>
             @endunless
+        @endif
         @endif
 
         @if($transaction->track_token && TransactionListStatus::isDeparting($transaction))

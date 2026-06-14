@@ -149,21 +149,24 @@
         </form>
     </div>
 
+    @if(session('error'))
+        <div class="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <i class="fas fa-exclamation-circle mt-0.5 shrink-0"></i>
+            <span>{{ session('error') }}</span>
+        </div>
+    @endif
+
     <!-- Vehicles Table -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
         <div class="p-6 border-b border-gray-200">
-            <div class="flex justify-between items-center">
+            <div class="flex justify-between items-center gap-3">
                 <h3 class="text-lg font-semibold text-gray-900">รายการรถเก็บขน</h3>
-                <div class="flex space-x-2">
-                    <button class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">
-                        <i class="fas fa-download mr-1"></i>
-                        ส่งออก
-                    </button>
-                    <button class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50">
-                        <i class="fas fa-filter mr-1"></i>
-                        กรอง
-                    </button>
-                </div>
+                <button type="button"
+                        id="vehicle-print-qr-open-btn"
+                        class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 shrink-0">
+                    <i class="fas fa-qrcode mr-2"></i>
+                    พิมพ์ QR Code
+                </button>
             </div>
         </div>
         <div class="overflow-x-auto table-container">
@@ -217,7 +220,7 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             @if($car->qrcode)
-                                <div class="flex items-center cursor-pointer" data-no-row-nav onclick="showQRCodeModal('{{ $car->qrcode }}', '{{ $car->car_no }}')">
+                                <div class="flex items-center cursor-pointer" data-no-row-nav onclick="showQRCodeModal(@js($car->qrcode), @js($car->car_no))">
                                     <div class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center mr-2 hover:bg-indigo-200 transition-colors">
                                         <i class="fas fa-qrcode text-indigo-600 text-sm"></i>
                                     </div>
@@ -382,6 +385,8 @@
         </div>
     </div>
 </div>
+
+@include('vehicles.partials.print-qr-modal', compact('parentZoneRoutes'))
 @endsection
 
 @push('styles')
@@ -468,6 +473,7 @@
 @endpush
 
 @push('scripts')
+@include('vehicles.partials.print-qr-script', compact('parentZoneRoutes'))
 <script>
     let currentQRCode = '';
     let currentCarNo = '';

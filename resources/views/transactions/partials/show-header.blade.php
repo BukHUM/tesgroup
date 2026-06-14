@@ -1,6 +1,7 @@
 @php
     $refNo = $transaction->display_ref_no;
-    $canEdit = \App\Support\TransactionEditEligibility::canEdit($transaction, ! empty($isArchived));
+    $canBacklogResolve = \App\Support\TransactionBacklogScope::canResolve($transaction);
+    $canEdit = ! $canBacklogResolve && \App\Support\TransactionEditEligibility::canEdit($transaction, ! empty($isArchived));
     $canDelete = \App\Support\TransactionEditEligibility::canDelete($transaction, ! empty($isArchived));
     $canRequestEdit = \App\Support\TransactionEditEligibility::canRequestEditApproval($transaction, ! empty($isArchived));
     $hasSeries = ! empty($transaction->recurrence_series_id);
@@ -34,6 +35,16 @@
                 @endif
 
                 @include('transactions.partials.show-collection-flow', ['layout' => 'header'])
+
+                @if($canBacklogResolve)
+                    <button type="button"
+                            data-backlog-resolve-open
+                            data-transaction-id="{{ $transaction->id }}"
+                            data-preset-action="edit"
+                            class="inline-flex items-center rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-amber-700 transition-colors">
+                        <i class="fas fa-tasks mr-2"></i>แก้ไขงานค้าง
+                    </button>
+                @endif
 
                 @if($canEdit)
                     <a href="{{ route('transactions.edit', $transaction->id) }}"

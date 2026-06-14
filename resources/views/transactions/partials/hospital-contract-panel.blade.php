@@ -5,9 +5,26 @@
             <span id="hospital_contract_name">—</span>
         </p>
         <span id="hospital_contract_strict_badge"
-              class="hidden inline-flex shrink-0 items-center rounded-full border border-red-300 bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800">
-            <i class="fas fa-circle-exclamation mr-1 text-red-600" aria-hidden="true"></i>เข้าตามเวลาที่กำหนดเท่านั้น
+              class="hidden shrink-0 rounded-full border border-red-300 bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800">
+            <span class="inline-flex items-center">
+                <i class="fas fa-circle-exclamation mr-1 text-red-600" aria-hidden="true"></i>เข้าตามเวลาที่กำหนดเท่านั้น
+            </span>
         </span>
+        <div id="hospital_contract_strict_choice"
+             class="hidden shrink-0 rounded-full border border-red-200 bg-red-50/90 px-2.5 py-1">
+            <input type="hidden" name="collection_schedule_strict" value="0" disabled id="hospital_contract_strict_hidden">
+            <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-red-900">
+                <input type="checkbox"
+                       name="collection_schedule_strict"
+                       value="1"
+                       id="hospital_contract_strict_checkbox"
+                       class="h-3.5 w-3.5 rounded border-red-400 text-red-600 focus:ring-red-500"
+                       disabled
+                       @checked(old('collection_schedule_strict'))>
+                <i class="fas fa-circle-exclamation text-red-600" aria-hidden="true"></i>
+                <span>เข้าตามเวลาที่กำหนดเท่านั้น</span>
+            </label>
+        </div>
     </div>
 
     <p id="hospital_contract_period_line" class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-600"></p>

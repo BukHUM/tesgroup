@@ -1,4 +1,39 @@
-@include('dashboard.partials.kpi-cards')
+@if(!empty($default_dashboard['show_route_filter']))
+    <form method="GET"
+          action="{{ route('dashboard') }}"
+          class="mb-6 flex flex-wrap items-end gap-4 rounded-lg border border-gray-200 bg-white px-4 py-3 shadow-sm">
+        @if(!empty($period))
+            <input type="hidden" name="period" value="{{ $period }}">
+        @endif
+        <div class="min-w-[14rem] flex-1 max-w-md">
+            <label for="dashboard_route_id" class="block text-sm font-medium text-gray-700 mb-1">สายงาน</label>
+            <select id="dashboard_route_id"
+                    name="route_id"
+                    onchange="this.form.submit()"
+                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                <option value="" @selected(empty($default_dashboard['selected_route_id']))>
+                    ทุกสายงาน{{ auth()->user()?->isAdmin() ? '' : 'ที่ดูแล' }}
+                </option>
+                @foreach($default_dashboard['route_options'] ?? [] as $routeOption)
+                    <option value="{{ $routeOption['id'] }}"
+                            @selected((int) ($default_dashboard['selected_route_id'] ?? 0) === (int) $routeOption['id'])>
+                        {{ $routeOption['full_label'] ?? $routeOption['label'] }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+        @if(!empty($default_dashboard['selected_route_id']))
+            <a href="{{ route('dashboard', array_filter(['period' => $period ?? null])) }}"
+               class="inline-flex h-10 items-center px-3 text-sm text-gray-600 hover:text-gray-900">
+                ล้างตัวกรองสายงาน
+            </a>
+        @endif
+    </form>
+@endif
+
+@include('dashboard.partials.kpi-cards', [
+    'default_dashboard' => $default_dashboard ?? null,
+])
 
 <div class="mb-8">
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -47,6 +82,21 @@
                         <div>
                             <p class="font-medium text-gray-900">ดูรายงาน</p>
                             <p class="text-sm text-gray-600">สถิติขยะติดเชื้อ</p>
+                        </div>
+                    </a>
+                    @endif
+                    @if(auth()->user()?->hasWebPermission('transactions'))
+                    <a href="{{ route('factory-visits.index', array_filter([
+                        'date' => now()->format('Y-m-d'),
+                        'all_routes' => auth()->user()?->isAdmin() && empty($default_dashboard['selected_route_id'] ?? null) ? 1 : null,
+                    ])) }}"
+                       class="dashboard-quick-action flex items-center p-4 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors">
+                        <div class="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center mr-3">
+                            <i class="fas fa-truck-moving text-indigo-600"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium text-gray-900">รถที่กำลังปฏิบัติงาน</p>
+                            <p class="text-sm text-gray-600">ดูรายละเอียดรถและจุดเก็บวันนี้</p>
                         </div>
                     </a>
                     @endif

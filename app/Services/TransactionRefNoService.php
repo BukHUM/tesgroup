@@ -12,7 +12,7 @@ use RuntimeException;
 class TransactionRefNoService
 {
     /**
-     * Assign TN-yymmddxxxxx when ref_no is empty.
+     * Assign TN-yymmddxxxx when ref_no is empty.
      */
     public function assignIfEmpty(Transaction $transaction): string
     {
@@ -74,11 +74,7 @@ class TransactionRefNoService
             $day = Carbon::parse($docDate)->startOfDay();
             $prefix = TransactionRefNo::datePrefix($day);
 
-            $existingMax = (int) DB::table($table)
-                ->where('ref_no', 'like', $prefix.'%')
-                ->whereRaw('ref_no REGEXP ?', ['^TN-[0-9]{11}$'])
-                ->selectRaw('COALESCE(MAX(CAST(RIGHT(ref_no, 5) AS UNSIGNED)), 0) as max_seq')
-                ->value('max_seq');
+            $existingMax = $this->maxSequenceInTable($table, $prefix);
 
             $seq = max($existingMax, $this->readSequenceCounter($day->toDateString()));
 
@@ -173,22 +169,31 @@ class TransactionRefNoService
     {
         $prefix = TransactionRefNo::datePrefix($docDate);
 
-        $liveMax = (int) DB::table('tb_transaction')
+        $liveMax = $this->maxSequenceInTable('tb_transaction', $prefix);
+
+        $archiveMax = 0;
+        if (DB::getSchemaBuilder()->hasTable('tb_transaction_archive')) {
+            $archiveMax = $this->maxSequenceInTable('tb_transaction_archive', $prefix);
+        }
+
+        return max($liveMax, $archiveMax, $this->readSequenceCounter($docDate->toDateString()));
+    }
+
+    private function maxSequenceInTable(string $table, string $prefix): int
+    {
+        $legacyMax = (int) DB::table($table)
             ->where('ref_no', 'like', $prefix.'%')
             ->whereRaw('ref_no REGEXP ?', ['^TN-[0-9]{11}$'])
             ->selectRaw('COALESCE(MAX(CAST(RIGHT(ref_no, 5) AS UNSIGNED)), 0) as max_seq')
             ->value('max_seq');
 
-        $archiveMax = 0;
-        if (DB::getSchemaBuilder()->hasTable('tb_transaction_archive')) {
-            $archiveMax = (int) DB::table('tb_transaction_archive')
-                ->where('ref_no', 'like', $prefix.'%')
-                ->whereRaw('ref_no REGEXP ?', ['^TN-[0-9]{11}$'])
-                ->selectRaw('COALESCE(MAX(CAST(RIGHT(ref_no, 5) AS UNSIGNED)), 0) as max_seq')
-                ->value('max_seq');
-        }
+        $currentMax = (int) DB::table($table)
+            ->where('ref_no', 'like', $prefix.'%')
+            ->whereRaw('ref_no REGEXP ?', ['^TN-[0-9]{10}$'])
+            ->selectRaw('COALESCE(MAX(CAST(RIGHT(ref_no, 4) AS UNSIGNED)), 0) as max_seq')
+            ->value('max_seq');
 
-        return max($liveMax, $archiveMax, $this->readSequenceCounter($docDate->toDateString()));
+        return max($legacyMax, $currentMax);
     }
 
     private function readSequenceCounter(string $dateKey): int

@@ -140,6 +140,7 @@ class TransactionUnifiedQueryService
             } elseif ($status === 'overdue') {
                 $query->where($alias.'.inactive', 0)
                     ->whereNull($alias.'.completed_at')
+                    ->whereNull($alias.'.backlog_resolved_at')
                     ->where($alias.'.doc_date', '<', $today);
             } elseif ($status === 'cancelled') {
                 $query->where($alias.'.inactive', 1);
@@ -264,7 +265,7 @@ class TransactionUnifiedQueryService
             ],
             [
                 'title' => 'เกินกำหนด',
-                'value' => $mk(applyDateRange: false, forceUnified: true)->where('t.inactive', 0)->whereNull('t.completed_at')->where('t.doc_date', '<', $today)->count(),
+                'value' => $mk(applyDateRange: false, forceUnified: true)->where('t.inactive', 0)->whereNull('t.completed_at')->whereNull('t.backlog_resolved_at')->where('t.doc_date', '<', $today)->count(),
                 'icon' => 'fas fa-exclamation-triangle',
                 'color' => 'orange',
                 'subtitle' => 'รายการ',

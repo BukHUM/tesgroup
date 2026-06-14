@@ -9,6 +9,12 @@ void main() {
     );
   });
 
+  test('isStandardFormat accepts current and legacy patterns', () {
+    expect(TransactionRefNo.isStandardFormat('TN-2606140002'), isTrue);
+    expect(TransactionRefNo.isStandardFormat('TN-26061400002'), isTrue);
+    expect(TransactionRefNo.isStandardFormat('TN-75887914'), isFalse);
+  });
+
   test('display falls back to TN-padded id', () {
     expect(TransactionRefNo.display('', '99'), 'TN-00000099');
     expect(TransactionRefNo.display(null, '75887914'), 'TN-75887914');

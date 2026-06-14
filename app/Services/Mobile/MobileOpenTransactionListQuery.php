@@ -5,6 +5,7 @@ namespace App\Services\Mobile;
 use App\Models\User;
 use App\Support\TransactionTankSql;
 use Illuminate\Database\Query\Builder;
+use App\Support\TransactionBacklogScope;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -380,12 +381,8 @@ class MobileOpenTransactionListQuery
         $today = now()->format('Y-m-d');
 
         /** @var Builder $query */
-        $query = DB::table('tb_transaction as a')
-            ->where('a.inactive', 0)
-            ->whereNull('a.completed_at')
-            ->whereNull('a.time_out')
-            ->where('a.hospital_id', '>', 0)
-            ->whereDate('a.doc_date', '<', $today);
+        $query = DB::table('tb_transaction as a');
+        TransactionBacklogScope::applyPastBacklogConstraints($query, $today, 'a');
 
         self::constrainActiveHospital($query, 'a');
         if (self::appliesEmployeePersonnelScope($user)) {

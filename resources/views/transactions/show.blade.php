@@ -29,6 +29,9 @@
                 </div>
             </x-transaction-show-section>
 
+            @include('transactions.partials.backlog-resolution-history', ['resolutionEvents' => $resolutionEvents ?? []])
+            @include('transactions.partials.transaction-edit-history', ['editHistoryEvents' => $editHistoryEvents ?? []])
+
             @php
                 $routeZone = $transaction->routeParentZone;
                 $transactionRegionLabel = $routeZone?->routeRegionLabel();
@@ -529,7 +532,17 @@
     </div>
 </div>
 
+@php
+    $showBacklogResolveOnShow = \App\Support\TransactionBacklogScope::canResolve($transaction);
+@endphp
+@if($showBacklogResolveOnShow)
+    @include('transactions.partials.backlog-resolve-modal')
+@endif
+
 @push('scripts')
+@if($showBacklogResolveOnShow)
+    @include('transactions.partials.backlog-resolve-scripts')
+@endif
 <script>
 function showRequestEditModal() {
     document.getElementById('requestEditModal').classList.remove('hidden');

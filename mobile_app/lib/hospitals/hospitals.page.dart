@@ -19,6 +19,8 @@ import 'hub_today_stats.dart';
 import 'hospital_stats_filter.dart';
 import 'hospitals.controller.dart';
 import 'hospital_collection_action_state.dart';
+import 'backlog_resolution_wizard.dart';
+import 'package:flutterapp/utils/services_dialogs.dart';
 
 class Hospitals extends StatefulWidget {
   const Hospitals({
@@ -54,6 +56,7 @@ class _HospitalsState extends State<Hospitals> {
   final GlobalKey<HomeCollectionStatsPanelState> _statsPanelKey =
       GlobalKey<HomeCollectionStatsPanelState>();
   final HospitalService _hosServ = HospitalService();
+  final Set<String> _selectedBacklogIds = <String>{};
 
   bool get _isCollectionHub => widget.statsFilter == null;
 
@@ -142,6 +145,89 @@ class _HospitalsState extends State<Hospitals> {
 
   bool get _isPendingBacklogScreen =>
       widget.statsFilter == HospitalStatsFilter.pendingBacklog;
+
+  bool get _backlogResolveMode {
+    if (_activeStatsFilter != HospitalStatsFilter.pendingBacklog) {
+      return false;
+    }
+    if (_hubShowListLoadingShell || _hubShowListLoadingWhileStatsReady) {
+      return false;
+    }
+    if (_prefetchingFilteredList) {
+      return false;
+    }
+    return _visibleData.isNotEmpty;
+  }
+
+  int get _selectedBacklogCount => _selectedBacklogIds.length;
+
+  void _clearBacklogSelection() {
+    if (_selectedBacklogIds.isEmpty) return;
+    setState(_selectedBacklogIds.clear);
+  }
+
+  void _toggleBacklogSelection(HospitalsModel item, bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedBacklogIds.add(item.id);
+      } else {
+        _selectedBacklogIds.remove(item.id);
+      }
+    });
+  }
+
+  void _toggleSelectAllBacklog() {
+    final ids = _visibleData.map((e) => e.id).where((id) => id.isNotEmpty);
+    setState(() {
+      if (_selectedBacklogIds.length >= _visibleData.length) {
+        _selectedBacklogIds.clear();
+      } else {
+        _selectedBacklogIds
+          ..clear()
+          ..addAll(ids);
+      }
+    });
+  }
+
+  Future<void> _openBacklogResolutionWizard() async {
+    final selected = _visibleData
+        .where((e) => _selectedBacklogIds.contains(e.id))
+        .toList();
+    if (selected.isEmpty) {
+      await ServicesDialogs.alertOK(
+        context,
+        'เลือกรายการ',
+        'กรุณาเลือกอย่างน้อย 1 รายการงานค้าง',
+      );
+      return;
+    }
+
+    final result = await showBacklogResolutionWizard(
+      context: context,
+      selectedItems: selected,
+      serverToday: _serverToday,
+    );
+    if (!mounted || result == null) {
+      return;
+    }
+
+    if (result.ok) {
+      var message = result.message;
+      if (result.skipped.isNotEmpty) {
+        final skipLines = result.skipped
+            .take(3)
+            .map((s) => '#${s.id}: ${s.reason}')
+            .join('\n');
+        message = '$message\n\nข้าม ${result.skipped.length} รายการ:\n$skipLines';
+      }
+      await ServicesDialogs.alertOK(context, 'สำเร็จ', message);
+      _clearBacklogSelection();
+      await _reloadConfigAndList();
+      await _statsPanelKey.currentState?.refreshStats();
+    } else {
+      await ServicesDialogs.alertOK(context, 'ไม่สำเร็จ', result.message);
+    }
+  }
 
   bool get _isScheduledDueScreen =>
       widget.statsFilter == HospitalStatsFilter.scheduledDue;
@@ -237,7 +323,10 @@ class _HospitalsState extends State<Hospitals> {
   }
 
   void _onHubStatsFilterSelected(HospitalStatsFilter filter) {
-    setState(() => _hubListFilter = filter);
+    setState(() {
+      _hubListFilter = filter;
+      _selectedBacklogIds.clear();
+    });
     unawaited(_prefetchListForActiveFilter(filter));
     if (_scrollController.hasClients) {
       unawaited(
@@ -395,12 +484,28 @@ class _HospitalsState extends State<Hospitals> {
     return TesScreenScaffold(
       title: _screenTitle,
       actions: [
+        if (_backlogResolveMode)
+          TextButton(
+            onPressed: _toggleSelectAllBacklog,
+            child: Text(
+              _selectedBacklogCount >= _visibleData.length &&
+                      _visibleData.isNotEmpty
+                  ? 'ล้าง'
+                  : 'เลือกทั้งหมด',
+              style: AppTheme.prompt(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.primary700,
+              ),
+            ),
+          ),
         IconButton(
           tooltip: 'โหลดใหม่',
           icon: const Icon(Icons.refresh),
           onPressed: () => _reloadConfigAndList(),
         ),
       ],
+      bottomNavigationBar: _backlogResolveBottomBar(),
       body: RefreshIndicator(
         color: AppTheme.primary600,
         onRefresh: () async {
@@ -455,6 +560,26 @@ class _HospitalsState extends State<Hospitals> {
       onOpenMap: (d) async => _actions.openMaps(d),
       onUnload: (d) async => _actions.gotoChangePage(d),
       onCollect: (d) async => _actions.gotoEmpScanPage(d),
+      backlogSelectionMode: _backlogResolveMode,
+      selectedBacklogIds: _selectedBacklogIds,
+      onBacklogSelectionChanged: _toggleBacklogSelection,
+    );
+  }
+
+  Widget? _backlogResolveBottomBar() {
+    if (!_backlogResolveMode) {
+      return null;
+    }
+    final enabled = _selectedBacklogCount > 0;
+    return TesBottomBar(
+      child: TesGradientActionButton(
+        label: enabled
+            ? 'จัดการงานค้าง ($_selectedBacklogCount)'
+            : 'เลือกรายการงานค้าง',
+        gradientColors: const [AppTheme.primary600, AppTheme.primary700],
+        enabled: enabled,
+        onPressed: _openBacklogResolutionWizard,
+      ),
     );
   }
 

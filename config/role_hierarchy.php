@@ -14,6 +14,7 @@ return [
     'admin_role_names' => [
         'Admin',
         'System Admin',
+        'Super Admin',
     ],
 
     /**
@@ -22,6 +23,7 @@ return [
     'levels' => [
         'Admin' => 100000,
         'System Admin' => 100000,
+        'Super Admin' => 100000,
         'Back Office' => 5000,
         'Manager' => 4000,
         'Staff' => 3000,

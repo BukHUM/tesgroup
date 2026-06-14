@@ -360,6 +360,20 @@ class LineCollectionNotificationService
         return "เก็บขนที่ {$hospital->hospital_name} เสร็จสิ้นแล้ว (ออกจากหน้างาน) รหัสงาน {$ref}\nกรุณาประเมินบริการ: {$surveyUrl}";
     }
 
+    /**
+     * @return array{line_sent: bool, line_recipients: int, line_errors?: list<string>|null}
+     */
+    public function notifyBacklogResolution(Hospital $hospital, Transaction $transaction, string $text): array
+    {
+        $result = $this->broadcastToHospital($hospital, $transaction, 'backlog_resolution', $text);
+
+        return [
+            'line_sent' => $result['any_sent'],
+            'line_recipients' => $result['sent_count'],
+            'line_errors' => $result['errors'] !== [] ? $result['errors'] : null,
+        ];
+    }
+
     /** @return array{fnsuccess: string, message: string, line_sent: bool} */
     private function fail(string $message): array
     {
