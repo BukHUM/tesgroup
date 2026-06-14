@@ -31,6 +31,8 @@ class TransactionPersonnelAvailabilityService
      * @return array{
      *   busy_user_ids: list<int>,
      *   busy_car_ids: list<int>,
+     *   team_user_ids: list<int>,
+     *   team_car_ids: list<int>,
      *   conflicts: list<array<string, mixed>>
      * }
      */
@@ -42,7 +44,13 @@ class TransactionPersonnelAvailabilityService
         array $excludeTransactionIds = [],
     ): array {
         if ($docDate === '') {
-            return ['busy_user_ids' => [], 'busy_car_ids' => [], 'conflicts' => []];
+            return [
+                'busy_user_ids' => [],
+                'busy_car_ids' => [],
+                'team_user_ids' => [],
+                'team_car_ids' => [],
+                'conflicts' => [],
+            ];
         }
 
         $contextTripKey = $this->isTripContextComplete($factoryId, $routeParentZoneId)
@@ -51,11 +59,48 @@ class TransactionPersonnelAvailabilityService
 
         $excludeTransactionIds = array_values(array_filter(array_map('intval', $excludeTransactionIds), fn ($id) => $id > 0));
 
+        $allTransactions = $this->activeTransactionsForDate($docDate, []);
+        $excludeSet = array_flip($excludeTransactionIds);
+
+        $teamUsers = [];
+        $teamCars = [];
+        if ($contextTripKey !== null) {
+            foreach ($allTransactions as $transaction) {
+                $txTripKey = $this->tripKey(
+                    $docDate,
+                    (int) ($transaction->car_id ?? 0),
+                    (int) ($transaction->factory_id ?? 0),
+                    (int) ($transaction->route_parent_zone_id ?? 0),
+                );
+                if ($txTripKey !== $contextTripKey) {
+                    continue;
+                }
+
+                $driverId = (int) ($transaction->driver_id ?? 0);
+                if ($driverId > 0) {
+                    $teamUsers[] = $driverId;
+                }
+
+                foreach ($this->workerUserIdsForTransaction($transaction) as $workerId) {
+                    $teamUsers[] = $workerId;
+                }
+
+                $txCarId = (int) ($transaction->car_id ?? 0);
+                if ($txCarId > 0) {
+                    $teamCars[] = $txCarId;
+                }
+            }
+        }
+
         $busyUsers = [];
         $busyCars = [];
         $conflicts = [];
 
-        foreach ($this->activeTransactionsForDate($docDate, $excludeTransactionIds) as $transaction) {
+        foreach ($allTransactions as $transaction) {
+            if (isset($excludeSet[(int) $transaction->id])) {
+                continue;
+            }
+
             $txTripKey = $this->tripKey(
                 $docDate,
                 (int) ($transaction->car_id ?? 0),
@@ -94,10 +139,16 @@ class TransactionPersonnelAvailabilityService
 
         sort($busyUsers);
         sort($busyCars);
+        $teamUsers = array_values(array_unique(array_filter($teamUsers, fn ($id) => $id > 0)));
+        $teamCars = array_values(array_unique(array_filter($teamCars, fn ($id) => $id > 0)));
+        sort($teamUsers);
+        sort($teamCars);
 
         return [
             'busy_user_ids' => $busyUsers,
             'busy_car_ids' => $busyCars,
+            'team_user_ids' => $teamUsers,
+            'team_car_ids' => $teamCars,
             'conflicts' => $conflicts,
         ];
     }

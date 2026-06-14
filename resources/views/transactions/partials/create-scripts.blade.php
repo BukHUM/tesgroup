@@ -3,6 +3,7 @@
 @endpush
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
 const TX_WORKER_SLOT_COUNT = {{ (int) config('transaction.worker_form_slots', 3) }};
@@ -223,7 +224,121 @@ document.addEventListener('DOMContentLoaded', function() {
 
     let busyUserIds = new Set();
     let busyCarIds = new Set();
+    let teamUserIds = new Set();
+    let teamCarIds = new Set();
+    let personnelConflicts = [];
     let personnelAvailabilityTimer = null;
+
+    const personnelAvailabilityHint = document.getElementById('personnel_availability_hint');
+    const personnelAvailabilityCleared = document.getElementById('personnel_availability_cleared');
+
+    function getSelectedPersonnelIds() {
+        const ids = new Set();
+        if (driverHidden && driverHidden.value) {
+            ids.add(String(driverHidden.value));
+        }
+        for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
+            const wh = document.getElementById('worker_id' + i);
+            if (wh && wh.value) {
+                ids.add(String(wh.value));
+            }
+        }
+        return ids;
+    }
+
+    function getSelectedCarId() {
+        return carHidden && carHidden.value ? String(carHidden.value) : '';
+    }
+
+    function isPersonnelSelectable(userId) {
+        const id = String(userId);
+        if (!id) return false;
+        if (getSelectedPersonnelIds().has(id)) return true;
+        if (teamUserIds.has(id)) return true;
+        return !busyUserIds.has(id);
+    }
+
+    function isCarSelectable(carId) {
+        const id = String(carId);
+        if (!id) return false;
+        if (getSelectedCarId() === id) return true;
+        if (teamCarIds.has(id)) return true;
+        return !busyCarIds.has(id);
+    }
+
+    function userDisplayName(userId) {
+        const u = allUsers.find(x => String(x.id) === String(userId));
+        return u ? u.full_name : ('ID ' + userId);
+    }
+
+    function carDisplayName(carId) {
+        const c = allCars.find(x => String(x.id) === String(carId));
+        return c ? c.car_no : ('ID ' + carId);
+    }
+
+    function updatePersonnelAvailabilityHint() {
+        if (!personnelAvailabilityHint) return;
+
+        if (!docDateHidden || !docDateHidden.value || busyUserIds.size === 0 && busyCarIds.size === 0) {
+            personnelAvailabilityHint.classList.add('hidden');
+            personnelAvailabilityHint.textContent = '';
+            return;
+        }
+
+        const parts = [];
+        if (busyUserIds.size > 0) {
+            parts.push('บุคลากร ' + busyUserIds.size + ' คน');
+        }
+        if (busyCarIds.size > 0) {
+            parts.push('รถ ' + busyCarIds.size + ' คัน');
+        }
+
+        let html = '<i class="fas fa-info-circle mr-1"></i>';
+        html += parts.join(' และ ') + ' ถูกมอบหมายในทีมอื่นวันนี้แล้ว — แสดงเฉพาะคนในทีมเดียวกันหรือคนที่ว่างเท่านั้น';
+        if (teamUserIds.size > 0 || teamCarIds.size > 0) {
+            html += ' <span class="text-amber-800/90">(ทีมนี้มี ' + teamUserIds.size + ' คน';
+            if (teamCarIds.size > 0) {
+                html += ' / รถ ' + teamCarIds.size + ' คัน';
+            }
+            html += ')</span>';
+        }
+        personnelAvailabilityHint.innerHTML = html;
+        personnelAvailabilityHint.classList.remove('hidden');
+    }
+
+    function showPersonnelClearedNotice(clearedItems) {
+        if (!clearedItems.length) {
+            if (personnelAvailabilityCleared) {
+                personnelAvailabilityCleared.classList.add('hidden');
+                personnelAvailabilityCleared.textContent = '';
+            }
+            return;
+        }
+
+        if (personnelAvailabilityCleared) {
+            const list = clearedItems.map(function (item) {
+                return item.label + ' — ' + item.name;
+            }).join('; ');
+            personnelAvailabilityCleared.innerHTML =
+                '<i class="fas fa-exclamation-triangle mr-1"></i>' +
+                '<strong>ล้างการเลือกแล้ว:</strong> ' + txFormEscapeHtml(list) +
+                ' — บุคลากร/รถดังกล่าวถูกมอบหมายในทีมอื่นวันนี้ หรือไม่ตรงกับทีมที่เลือก กรุณาเลือกใหม่';
+            personnelAvailabilityCleared.classList.remove('hidden');
+        }
+
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                icon: 'warning',
+                title: 'บุคลากร/รถไม่ตรงกับทีมที่เลือก',
+                html: '<ul class="mt-1 list-disc space-y-1 pl-5 text-left text-sm text-gray-700">' +
+                    clearedItems.map(function (item) {
+                        return '<li><strong>' + txFormEscapeHtml(item.label) + '</strong>: ' + txFormEscapeHtml(item.name) + '</li>';
+                    }).join('') +
+                    '</ul><p class="mt-3 text-left text-xs text-gray-500">เลือกได้เฉพาะคนในทีมเดียวกันหรือคนที่ว่างในวันนี้</p>',
+                confirmButtonText: 'ตกลง',
+            });
+        }
+    }
 
     function refreshPersonnelAvailability() {
         if (personnelAvailabilityTimer) {
@@ -241,6 +356,10 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!docDate || !routeId || !factoryId) {
             busyUserIds = new Set();
             busyCarIds = new Set();
+            teamUserIds = new Set();
+            teamCarIds = new Set();
+            personnelConflicts = [];
+            updatePersonnelAvailabilityHint();
             return;
         }
 
@@ -265,28 +384,56 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = await res.json();
             busyUserIds = new Set((data.busy_user_ids || []).map(id => String(id)));
             busyCarIds = new Set((data.busy_car_ids || []).map(id => String(id)));
-            clearPersonnelIfBusy();
+            teamUserIds = new Set((data.team_user_ids || []).map(id => String(id)));
+            teamCarIds = new Set((data.team_car_ids || []).map(id => String(id)));
+            personnelConflicts = Array.isArray(data.conflicts) ? data.conflicts : [];
+            const clearedItems = clearPersonnelIfBusy();
+            updatePersonnelAvailabilityHint();
+            showPersonnelClearedNotice(clearedItems);
+            refreshPersonnelDropdownLists();
         } catch (e) {
             // ไม่บล็อกฟอร์มถ้า API ล้ม
         }
     }
 
     function clearPersonnelIfBusy() {
-        if (driverHidden && driverHidden.value && busyUserIds.has(String(driverHidden.value))) {
+        const clearedItems = [];
+
+        if (driverHidden && driverHidden.value && busyUserIds.has(String(driverHidden.value)) && !teamUserIds.has(String(driverHidden.value))) {
+            clearedItems.push({ label: 'คนขับ', name: userDisplayName(driverHidden.value) });
             driverHidden.value = '';
             if (driverSearch) driverSearch.value = '';
         }
         for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
             const wh = document.getElementById('worker_id' + i);
             const ws = document.getElementById('worker_search' + i);
-            if (wh && wh.value && busyUserIds.has(String(wh.value))) {
+            if (wh && wh.value && busyUserIds.has(String(wh.value)) && !teamUserIds.has(String(wh.value))) {
+                clearedItems.push({ label: 'พนักงานเก็บขน ' + i, name: userDisplayName(wh.value) });
                 wh.value = '';
                 if (ws) ws.value = '';
             }
         }
-        if (carHidden && carHidden.value && busyCarIds.has(String(carHidden.value))) {
+        if (carHidden && carHidden.value && busyCarIds.has(String(carHidden.value)) && !teamCarIds.has(String(carHidden.value))) {
+            clearedItems.push({ label: 'ทะเบียนรถ', name: carDisplayName(carHidden.value) });
             carHidden.value = '';
             if (carSearch) carSearch.value = '';
+        }
+
+        if (clearedItems.length) {
+            refreshWorkerDropdowns();
+        }
+
+        return clearedItems;
+    }
+
+    function refreshPersonnelDropdownLists() {
+        const driverDd = document.getElementById('driver_dropdown');
+        if (driverSearch && driverDd && !driverDd.classList.contains('hidden')) {
+            driverSearch.dispatchEvent(new Event('input'));
+        }
+        const carDd = document.getElementById('car_dropdown');
+        if (carSearch && carDd && !carDd.classList.contains('hidden')) {
+            carSearch.dispatchEvent(new Event('input'));
         }
         refreshWorkerDropdowns();
     }
@@ -1248,7 +1395,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (otherId && otherId.value) excludeIds.add(String(otherId.value));
         }
 
-        return [...poolById.values()].filter(user => !excludeIds.has(String(user.id)));
+        return [...poolById.values()].filter(user => !excludeIds.has(String(user.id)) && isPersonnelSelectable(user.id));
     }
 
     function syncWorkerSlotExclusivity(changedSlot) {
@@ -1552,7 +1699,7 @@ document.addEventListener('DOMContentLoaded', function() {
                            item.id.toString().includes(searchTerm);
                 } else if (type === 'driver' || type === 'worker') {
                     if (!personnelMatchesRoute(item)) return false;
-                    if (busyUserIds.has(String(item.id))) return false;
+                    if (!isPersonnelSelectable(item.id)) return false;
                     if (searchTerm.length === 0) return true;
                     return item.full_name.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm) ||
@@ -1560,7 +1707,7 @@ document.addEventListener('DOMContentLoaded', function() {
                            (item.user_code && item.user_code.toLowerCase().includes(searchTerm));
                 } else if (type === 'car') {
                     if (!carMatchesRoute(item)) return false;
-                    if (busyCarIds.has(String(item.id))) return false;
+                    if (!isCarSelectable(item.id)) return false;
                     if (searchTerm.length === 0) return true;
                     return item.car_no.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm);
@@ -1744,8 +1891,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 noResultsDiv.className = 'p-8 text-center text-gray-500';
                 
                 let tipText = 'เคล็ดลับ: ลองค้นหาด้วย ID หรือชื่อบางส่วน';
-                if (type === 'driver' || type === 'worker') {
-                    tipText = 'เคล็ดลับ: ลองค้นหาด้วย ID, ชื่อ, ชื่อผู้ใช้ หรือรหัสผู้ใช้';
+                if (type === 'driver') {
+                    tipText = busyUserIds.size > 0
+                        ? 'ไม่มีคนขับที่ว่างหรืออยู่ในทีมนี้ — บุคลากรในสายอาจถูกมอบหมายในทีมอื่นวันนี้แล้ว'
+                        : 'ไม่มีคนขับในสายนี้ หรือลองค้นหาด้วยชื่อ/รหัส';
+                } else if (type === 'worker') {
+                    tipText = busyUserIds.size > 0
+                        ? 'ไม่มีพนักงานที่ว่างหรืออยู่ในทีมนี้ — บุคลากรในสายอาจถูกมอบหมายในทีมอื่นวันนี้แล้ว'
+                        : 'ไม่มีพนักงานเก็บขนในสายนี้ หรือลองค้นหาด้วยชื่อ/รหัส';
+                } else if (type === 'car') {
+                    tipText = busyCarIds.size > 0
+                        ? 'ไม่มีรถที่ว่างหรืออยู่ในทีมนี้ — รถในสายอาจถูกใช้ในทีมอื่นวันนี้แล้ว'
+                        : 'ไม่มีรถในสายนี้ หรือลองค้นหาด้วยทะเบียน';
                 } else if (type === 'route') {
                     tipText = 'เคล็ดลับ: ลองค้นหาด้วยชื่อสายงาน หรือภูมิภาค';
                 } else if (type === 'hospital') {
@@ -1758,10 +1915,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     tipText = h && hospitalUsesAllFactories(h)
                         ? 'ไม่พบโรงกำจัดที่ค้นหา — ลองค้นหาด้วยชื่อบางส่วน'
                         : 'ไม่มีโรงกำจัดที่ผูกกับโรงพยาบาลนี้ หรือลองค้นหาด้วยชื่อบางส่วน';
-                } else if (type === 'driver') {
-                    tipText = 'ไม่มีคนขับในสายนี้ หรือลองค้นหาด้วยชื่อ/รหัส';
-                } else if (type === 'worker') {
-                    tipText = 'ไม่มีพนักงานเก็บขนในสายนี้ หรือลองค้นหาด้วยชื่อ/รหัส';
                 }
                 
                 noResultsDiv.innerHTML = `
