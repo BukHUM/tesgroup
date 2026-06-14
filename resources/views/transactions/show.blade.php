@@ -30,7 +30,6 @@
             </x-transaction-show-section>
 
             @include('transactions.partials.backlog-resolution-history', ['resolutionEvents' => $resolutionEvents ?? []])
-            @include('transactions.partials.transaction-edit-history', ['editHistoryEvents' => $editHistoryEvents ?? []])
 
             @php
                 $routeZone = $transaction->routeParentZone;
@@ -344,6 +343,8 @@
             </div>
         </x-transaction-show-section>
     @endif
+
+    @include('transactions.partials.transaction-edit-history', ['editHistoryEvents' => $editHistoryEvents ?? []])
     </div>
 </div>
 

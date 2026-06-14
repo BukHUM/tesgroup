@@ -104,7 +104,7 @@ class UsersExcelExport
 
     public function buildFilteredQuery(\Illuminate\Http\Request $request): Builder
     {
-        $query = User::query()->with(['department', 'departments', 'roles']);
+        $query = User::query()->with(['department', 'departments', 'roles', 'workRoutes']);
 
         if ($request->filled('search')) {
             $search = $request->search;

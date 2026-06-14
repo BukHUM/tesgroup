@@ -40,8 +40,9 @@ backup_*.sql
 # Old data folder
 old-data/
 
-# Application log data
+# Legacy import / log data (CSV, users.zip, รูปพนักงาน) — เก็บ local เท่านั้น ห้าม push
 /data-log/
+data-log/
 
 # Old version folder
 old-version/

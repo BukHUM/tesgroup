@@ -183,6 +183,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ใช้</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">อีเมล</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ตำแหน่ง</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สายงานที่ดูแล</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">เข้าสู่ระบบล่าสุด</th>
@@ -199,9 +200,15 @@
                             :inactive="$user->inactive"
                             :show="$canManage"
                         />
-                        <td class="px-4 py-4 whitespace-nowrap text-center align-middle">
+                        <td class="px-4 py-4 whitespace-nowrap text-center align-middle" data-no-row-nav>
                             <div class="inline-flex justify-center">
-                                <x-user-avatar :user="$user" :size="40" shape="rounded-lg" />
+                                <x-user-avatar
+                                    :user="$user"
+                                    :size="40"
+                                    shape="rounded-lg"
+                                    lightbox
+                                    :lightbox-title="$user->display_name"
+                                />
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
@@ -213,45 +220,63 @@
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm text-gray-900">{{ $user->email }}</div>
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <div class="flex flex-col space-y-1">
-                                <!-- Department (Organization) -->
-                                @if($user->departments->isNotEmpty())
-                                    @foreach($user->departments as $dept)
-                                        <div class="flex items-center">
-                                            <i class="fas fa-building text-blue-500 mr-1 text-xs"></i>
-                                            <span class="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
-                                                {{ $dept->dep_id }} - {{ $dept->dep_name }}
-                                            </span>
-                                        </div>
-                                    @endforeach
-                                @elseif($user->department)
-                                    <div class="flex items-center">
-                                        <i class="fas fa-building text-blue-500 mr-1 text-xs"></i>
-                                        <span class="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
-                                            {{ $user->department->dep_id }} - {{ $user->department->dep_name }}
+                        <td class="px-6 py-4 align-top">
+                            @php
+                                $departmentLabels = $user->departments->isNotEmpty()
+                                    ? $user->departments
+                                        ->sortBy('dep_id')
+                                        ->map(fn ($dept) => $dept->dep_id.' - '.$dept->dep_name)
+                                        ->values()
+                                    : ($user->department
+                                        ? collect([$user->department->dep_id.' - '.$user->department->dep_name])
+                                        : collect());
+                                $samePersonCount = max(0, (int) (($sameUnameCounts[$user->uname] ?? 1)) - 1);
+                            @endphp
+                            @if($departmentLabels->isEmpty())
+                                <span class="inline-flex items-center text-xs text-gray-500">
+                                    <i class="fas fa-building mr-1 text-gray-400"></i>
+                                    ไม่ระบุแผนก
+                                </span>
+                            @else
+                                <x-compact-pill-list
+                                    :items="$departmentLabels"
+                                    :max-visible="1"
+                                    icon="fas fa-building"
+                                    icon-class="text-blue-500"
+                                    pill-class="bg-blue-100 text-blue-800"
+                                    overflow-class="bg-blue-50 text-blue-700 ring-1 ring-blue-200"
+                                    max-width="max-w-[12rem]"
+                                >
+                                    @if($samePersonCount > 0)
+                                        <span
+                                            class="inline-flex items-center rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700 ring-1 ring-green-200"
+                                            title="มี {{ $samePersonCount }} ตำแหน่งอื่นในบัญชีผู้ใช้แยก (uname เดียวกัน)"
+                                        >
+                                            <i class="fas fa-users mr-1 text-[10px]"></i>
+                                            +{{ $samePersonCount }} บัญชี
                                         </span>
-                                    </div>
-                                @else
-                                    <div class="flex items-center">
-                                        <i class="fas fa-building text-gray-400 mr-1 text-xs"></i>
-                                        <span class="text-gray-500 text-xs">ไม่ระบุแผนก</span>
-                                    </div>
-                                @endif
-                                
-                                <!-- Show if user has multiple positions (นับจากข้อมูลที่ controller รวม query แล้ว) -->
-                                @php
-                                    $samePersonCount = max(0, (int) (($sameUnameCounts[$user->uname] ?? 1)) - 1);
-                                @endphp
-                                @if($samePersonCount > 0)
-                                    <div class="flex items-center">
-                                        <i class="fas fa-users text-green-500 mr-1 text-xs"></i>
-                                        <span class="text-green-600 text-xs font-medium">
-                                            +{{ $samePersonCount }} ตำแหน่งอื่น
-                                        </span>
-                                    </div>
-                                @endif
-                            </div>
+                                    @endif
+                                </x-compact-pill-list>
+                            @endif
+                        </td>
+                        <td class="px-6 py-4 align-top">
+                            @php
+                                $managedRouteCodes = $user->workRoutes
+                                    ->sortBy(fn ($route) => $route->routeCodeLabel())
+                                    ->map(fn ($route) => $route->routeCodeLabel())
+                                    ->filter(fn ($label) => $label !== '—')
+                                    ->unique()
+                                    ->values();
+                            @endphp
+                            <x-compact-pill-list
+                                :items="$managedRouteCodes"
+                                :max-visible="2"
+                                icon="fas fa-route"
+                                icon-class="text-indigo-500"
+                                pill-class="bg-indigo-100 text-indigo-800"
+                                overflow-class="bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200"
+                                max-width="max-w-[9rem]"
+                            />
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap" data-no-row-nav>
                             @php $empQr = trim((string) ($user->qrcode ?? '')); @endphp
@@ -303,7 +328,7 @@
                     </x-list-row>
                     @empty
                     <tr>
-                        <td colspan="9" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="10" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูลผู้ใช้
                         </td>
                     </tr>
