@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Models\AuditLog;
 use App\Support\AuditLogRecorder;
+use App\Support\UserIdentifierNormalizer;
 
 class LoginController extends Controller
 {
@@ -40,17 +41,19 @@ class LoginController extends Controller
 
         $credentials = $request->only('email', 'password');
         $remember = $request->boolean('remember');
+        $identifier = trim((string) $credentials['email']);
+        $unameLookup = UserIdentifierNormalizer::uname($identifier);
 
         // ค้นหาผู้ใช้ในฐานข้อมูล (รองรับทั้ง email และ uname)
-        $user = User::where(function($query) use ($credentials) {
-                        $query->where('email', $credentials['email'])
-                              ->orWhere('uname', $credentials['email']);
-                    })
+        $user = User::where(function ($query) use ($identifier, $unameLookup) {
+            $query->where('email', $identifier)
+                ->orWhere('uname', $unameLookup);
+        })
                    ->where('inactive', 0)
                    ->first();
 
         if (! $user) {
-            AuditLogRecorder::recordLoginFailed($credentials['email'], 'ไม่พบผู้ใช้หรือบัญชีถูกปิดใช้งาน');
+            AuditLogRecorder::recordLoginFailed($identifier, 'ไม่พบผู้ใช้หรือบัญชีถูกปิดใช้งาน');
 
             return back()->withErrors([
                 'email' => 'ไม่พบผู้ใช้ในระบบหรือบัญชีถูกปิดใช้งาน',
@@ -59,7 +62,7 @@ class LoginController extends Controller
 
         // ตรวจสอบรหัสผ่าน
         if (! Hash::check($credentials['password'], $user->password)) {
-            AuditLogRecorder::recordLoginFailed($credentials['email'], 'รหัสผ่านไม่ถูกต้อง');
+            AuditLogRecorder::recordLoginFailed($identifier, 'รหัสผ่านไม่ถูกต้อง');
 
             return back()->withErrors([
                 'password' => 'รหัสผ่านไม่ถูกต้อง',
@@ -67,7 +70,7 @@ class LoginController extends Controller
         }
 
         if (! $user->canLoginWeb()) {
-            AuditLogRecorder::recordLoginFailed($credentials['email'], 'ไม่ได้รับอนุญาตเข้าใช้งานผ่านเว็บ');
+            AuditLogRecorder::recordLoginFailed($identifier, 'ไม่ได้รับอนุญาตเข้าใช้งานผ่านเว็บ');
 
             return back()->withErrors([
                 'email' => 'บัญชีนี้ไม่ได้รับอนุญาตให้เข้าสู่ระบบผ่านเว็บ ตามบทบาทที่กำหนด',

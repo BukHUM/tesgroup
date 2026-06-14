@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\Concerns\NormalizesUserIdentifiers;
 use App\Support\MobileDeviceId;
 use App\Support\MobileLoginMode;
 use Illuminate\Database\Eloquent\Collection;
@@ -15,7 +16,7 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable, HasApiTokens;
+    use HasFactory, NormalizesUserIdentifiers, Notifiable, HasApiTokens;
 
     /**
      * The table associated with the model.

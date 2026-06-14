@@ -8,6 +8,7 @@ use App\Services\Mobile\MobileRemoteConfigService;
 use App\Support\MobileDeviceId;
 use App\Support\MobileLoginMode;
 use App\Support\OnlineUserStats;
+use App\Support\UserIdentifierNormalizer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -26,6 +27,7 @@ class MobileAuthService
      */
     public function authenticatePassword(string $uname, string $password): array
     {
+        $uname = UserIdentifierNormalizer::uname($uname);
         $userModel = null;
         $gateUser = null;
         $message = '';

@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use App\Support\AuditLogRecorder;
+use App\Support\UserIdentifierNormalizer;
 use App\Support\MobileDeviceId;
 use App\Support\MobileLoginMode;
 use App\Support\UserWorkRoutePolicy;
@@ -778,9 +779,9 @@ class UserController extends Controller
     protected function mergeTrimmedUserIdentifiers(Request $request): void
     {
         $request->merge([
-            'uname' => trim((string) $request->input('uname', '')),
+            'uname' => UserIdentifierNormalizer::uname($request->input('uname', '')),
             'user_code' => $request->filled('user_code')
-                ? trim((string) $request->input('user_code'))
+                ? UserIdentifierNormalizer::userCode($request->input('user_code'))
                 : null,
         ]);
     }

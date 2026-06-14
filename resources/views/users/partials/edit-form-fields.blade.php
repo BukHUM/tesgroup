@@ -20,7 +20,7 @@
                 ชื่อผู้ใช้ <span class="text-red-500">*</span>
             </label>
             <input type="text" id="uname" name="uname" value="{{ old('uname', $user->uname) }}"
-                   class="{{ $fc }} @error('uname') border-red-500 @enderror"
+                   class="{{ $fc }} uppercase @error('uname') border-red-500 @enderror"
                    placeholder="กรอกชื่อผู้ใช้" required>
             <p class="{{ $fh }}">ชื่อสำหรับเข้าใช้งานระบบ (ล็อกอิน)</p>
             @error('uname')
@@ -33,8 +33,8 @@
                 รหัสพนักงาน <span class="text-red-500">*</span>
             </label>
             <input type="text" id="user_code" name="user_code" value="{{ old('user_code', $user->user_code) }}"
-                   class="{{ $fc }} @error('user_code') border-red-500 @enderror"
-                   placeholder="เช่น epm025" required>
+                   class="{{ $fc }} uppercase @error('user_code') border-red-500 @enderror"
+                   placeholder="เช่น EPM025" required>
             <p class="{{ $fh }}">ใช้สร้างบัตร QR รูปแบบ EMP-รหัสพนักงาน</p>
             @error('user_code')
                 <p class="{{ $fe }}">{{ $message }}</p>
