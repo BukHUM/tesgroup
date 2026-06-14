@@ -50,6 +50,21 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Work route filter (multiple) -->
+                <div class="w-full sm:w-auto">
+                    @include('partials.filter-multi-select', [
+                        'name' => 'work_route_ids',
+                        'fieldId' => 'users_work_route_ids',
+                        'label' => 'สายงาน',
+                        'placeholder' => 'ทุกสายงาน',
+                        'selected' => request()->input('work_route_ids', []),
+                        'options' => $routeZones->map(fn ($route) => [
+                            'id' => $route->id,
+                            'label' => $route->display_label,
+                        ])->all(),
+                    ])
+                </div>
                 
                 <!-- Filter Options -->
                 <div class="flex flex-col sm:flex-row gap-2 w-full xl:w-auto">
@@ -95,7 +110,7 @@
             </div>
             
             <!-- Filter Status Indicator -->
-            @if(request()->hasAny(['search', 'status', 'department']))
+            @if(request()->hasAny(['search', 'status', 'department']) || filled(request('work_route_ids')))
                 <div class="mt-4 flex items-center text-sm text-primary-600">
                     <i class="fas fa-filter mr-1"></i>
                     <span>กรองข้อมูลแล้ว</span>
@@ -120,6 +135,9 @@
                         @if(request()->filled('department'))
                             <input type="hidden" name="department" value="{{ request('department') }}">
                         @endif
+                        @foreach((array) request('work_route_ids', []) as $workRouteId)
+                            <input type="hidden" name="work_route_ids[]" value="{{ $workRouteId }}">
+                        @endforeach
                         <span class="text-sm text-gray-600 whitespace-nowrap">แสดง</span>
                         <select name="per_page"
                                 onchange="this.form.submit()"
@@ -132,7 +150,7 @@
                         </select>
                         <span class="text-sm text-gray-600 whitespace-nowrap">รายการ</span>
                     </form>
-                    <a href="{{ route('users.export', request()->only(['search', 'status', 'department'])) }}"
+                    <a href="{{ route('users.export', request()->only(['search', 'status', 'department', 'work_route_ids'])) }}"
                        class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 inline-flex items-center"
                        title="ส่งออกเป็น Excel ตามตัวกรองปัจจุบัน">
                         <i class="fas fa-download mr-1"></i>

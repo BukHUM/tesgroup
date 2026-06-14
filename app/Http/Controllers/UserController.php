@@ -75,10 +75,11 @@ class UserController extends Controller
 
         // Get departments for filter dropdown
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
+        $routeZones = $this->assignableWorkRouteZones();
 
         session(['users.index.last_query' => $request->query()]);
 
-        return view('users.index', compact('users', 'stats', 'departments', 'sameUnameCounts'));
+        return view('users.index', compact('users', 'stats', 'departments', 'routeZones', 'sameUnameCounts'));
     }
 
     /**

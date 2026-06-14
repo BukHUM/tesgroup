@@ -138,6 +138,20 @@ class UsersExcelExport
             });
         }
 
+        $routeIds = collect($request->input('work_route_ids', []))
+            ->filter(fn ($v) => $v !== null && $v !== '')
+            ->map(fn ($v) => (int) $v)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($routeIds !== []) {
+            $query->whereHas('workRoutes', function ($q) use ($routeIds) {
+                $q->whereIn('tb_parent_zone.id', $routeIds);
+            });
+        }
+
         return $query->orderBy('uname', 'asc');
     }
 
