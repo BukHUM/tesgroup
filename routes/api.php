@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\MobileTransactionSignatureController;
 use App\Http\Controllers\Api\MobileDocumentController;
 use App\Http\Controllers\Api\MobileAppLogController;
 use App\Http\Controllers\Api\MobileLineController;
+use App\Http\Controllers\Api\MobileCollectionListController;
 use App\Http\Controllers\LineWebhookController;
 use App\Http\Controllers\PublicSurveyController;
 

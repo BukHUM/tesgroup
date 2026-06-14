@@ -1,0 +1,82 @@
+<svg viewBox="0 0 1520 470" xmlns="http://www.w3.org/2000/svg" font-family="'Sarabun','Tahoma','Leelawadee UI','TH Sarabun New','Segoe UI',sans-serif">
+  <defs>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0f172a" flood-opacity="0.12"/>
+    </filter>
+    <marker id="arw" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#94a3b8"/></marker>
+  </defs>
+
+  <rect x="0" y="0" width="1520" height="470" fill="#f8fafc"/>
+  <text x="40" y="50" font-size="28" font-weight="700" fill="#0f172a">กระบวนการที่โรงกำจัด (ปิดงาน + ชั่งสรุปน้ำหนัก)</text>
+  <text x="40" y="80" font-size="15" fill="#64748b">เมื่อรถกลับถึงโรงกำจัด — ดำเนินการร่วมกันระหว่างพนักงานเก็บขน/คนขับ และพนักงานโรงกำจัด</text>
+  <line x1="40" y1="96" x2="1480" y2="96" stroke="#e2e8f0" stroke-width="2"/>
+
+  <!-- Actor legend -->
+  <rect x="980" y="36" width="16" height="16" rx="4" fill="#059669"/>
+  <text x="1004" y="50" font-size="14" fill="#334155">พนักงานเก็บขน / คนขับ</text>
+  <rect x="1230" y="36" width="16" height="16" rx="4" fill="#7c3aed"/>
+  <text x="1254" y="50" font-size="14" fill="#334155">พนักงานโรงกำจัด</text>
+
+  <!-- Card 1 (collector) -->
+  <rect x="200" y="170" width="193" height="170" rx="12" fill="#fff" stroke="#a7f3d0" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="200" y="170" width="193" height="6" rx="3" fill="#059669"/>
+  <circle cx="228" cy="206" r="17" fill="#059669"/><text x="228" y="212" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+  <text x="216" y="256" font-size="16" font-weight="600" fill="#0f172a">รถถึงโรงกำจัด</text>
+  <text x="216" y="284" font-size="13" fill="#64748b">นำรถเข้าพื้นที่</text>
+  <text x="216" y="302" font-size="13" fill="#64748b">โรงกำจัดขยะ</text>
+  <rect x="216" y="316" width="92" height="20" rx="10" fill="#ecfdf5"/><text x="262" y="330" font-size="11" font-weight="600" fill="#047857" text-anchor="middle">เก็บขน/คนขับ</text>
+
+  <!-- Card 2 (collector) -->
+  <rect x="417" y="170" width="193" height="170" rx="12" fill="#fff" stroke="#a7f3d0" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="417" y="170" width="193" height="6" rx="3" fill="#059669"/>
+  <circle cx="445" cy="206" r="17" fill="#059669"/><text x="445" y="212" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+  <text x="433" y="256" font-size="16" font-weight="600" fill="#0f172a">นำรถขึ้นรอชั่ง</text>
+  <text x="433" y="284" font-size="13" fill="#64748b">จอดรถบนเครื่องชั่ง</text>
+  <text x="433" y="302" font-size="13" fill="#64748b">เตรียมชั่งน้ำหนัก</text>
+  <rect x="433" y="316" width="92" height="20" rx="10" fill="#ecfdf5"/><text x="479" y="330" font-size="11" font-weight="600" fill="#047857" text-anchor="middle">เก็บขน/คนขับ</text>
+
+  <!-- Card 3 (collector) -->
+  <rect x="634" y="170" width="193" height="170" rx="12" fill="#fff" stroke="#a7f3d0" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="634" y="170" width="193" height="6" rx="3" fill="#059669"/>
+  <circle cx="662" cy="206" r="17" fill="#059669"/><text x="662" y="212" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+  <text x="650" y="256" font-size="16" font-weight="600" fill="#0f172a">กดออกจากงาน</text>
+  <text x="650" y="284" font-size="13" fill="#64748b">Check out ได้เลย —</text>
+  <text x="650" y="302" font-size="13" fill="#64748b">ทั้งเก็บขนและคนขับ</text>
+  <rect x="650" y="316" width="92" height="20" rx="10" fill="#ecfdf5"/><text x="696" y="330" font-size="11" font-weight="600" fill="#047857" text-anchor="middle">เก็บขน/คนขับ</text>
+
+  <!-- Card 4 (plant) -->
+  <rect x="851" y="170" width="193" height="170" rx="12" fill="#fff" stroke="#ddd6fe" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="851" y="170" width="193" height="6" rx="3" fill="#7c3aed"/>
+  <circle cx="879" cy="206" r="17" fill="#7c3aed"/><text x="879" y="212" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+  <text x="867" y="256" font-size="16" font-weight="600" fill="#0f172a">ชั่งทั้งรถ</text>
+  <text x="867" y="284" font-size="13" fill="#64748b">น้ำหนักรถพร้อมถัง</text>
+  <text x="867" y="302" font-size="13" fill="#64748b">(รถ + ถังขยะ)</text>
+  <rect x="867" y="316" width="92" height="20" rx="10" fill="#f5f3ff"/><text x="913" y="330" font-size="11" font-weight="600" fill="#6d28d9" text-anchor="middle">พนง.โรงกำจัด</text>
+
+  <!-- Card 5 (plant) -->
+  <rect x="1068" y="170" width="193" height="170" rx="12" fill="#fff" stroke="#ddd6fe" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="1068" y="170" width="193" height="6" rx="3" fill="#7c3aed"/>
+  <circle cx="1096" cy="206" r="17" fill="#7c3aed"/><text x="1096" y="212" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+  <text x="1084" y="256" font-size="16" font-weight="600" fill="#0f172a">นำถังลง</text>
+  <text x="1084" y="284" font-size="13" fill="#64748b">ขนถังขยะลงจากรถ</text>
+  <text x="1084" y="302" font-size="13" fill="#64748b">เข้าสู่กระบวนการกำจัด</text>
+  <rect x="1084" y="316" width="92" height="20" rx="10" fill="#f5f3ff"/><text x="1130" y="330" font-size="11" font-weight="600" fill="#6d28d9" text-anchor="middle">พนง.โรงกำจัด</text>
+
+  <!-- Card 6 (plant) -->
+  <rect x="1285" y="170" width="193" height="170" rx="12" fill="#fff" stroke="#ddd6fe" stroke-width="1.5" filter="url(#sh)"/>
+  <rect x="1285" y="170" width="193" height="6" rx="3" fill="#7c3aed"/>
+  <circle cx="1313" cy="206" r="17" fill="#7c3aed"/><text x="1313" y="212" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+  <text x="1301" y="256" font-size="16" font-weight="600" fill="#0f172a">ชั่งรถเปล่า</text>
+  <text x="1301" y="284" font-size="13" fill="#64748b">น้ำหนักขยะสุทธิ =</text>
+  <text x="1301" y="302" font-size="13" fill="#64748b">รถมีถัง − รถเปล่า</text>
+  <rect x="1301" y="316" width="92" height="20" rx="10" fill="#f5f3ff"/><text x="1347" y="330" font-size="11" font-weight="600" fill="#6d28d9" text-anchor="middle">พนง.โรงกำจัด</text>
+
+  <!-- arrows -->
+  <line x1="393" y1="255" x2="417" y2="255" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arw)"/>
+  <line x1="610" y1="255" x2="634" y2="255" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arw)"/>
+  <line x1="827" y1="255" x2="851" y2="255" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arw)"/>
+  <line x1="1044" y1="255" x2="1068" y2="255" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arw)"/>
+  <line x1="1261" y1="255" x2="1285" y2="255" stroke="#94a3b8" stroke-width="2.5" marker-end="url(#arw)"/>
+
+  <text x="40" y="440" font-size="13" fill="#94a3b8">หมายเหตุ: พนักงานเก็บขน/คนขับ กดออกจากงานได้ทันทีหลังนำรถขึ้นรอชั่ง — ส่วนการชั่งและนำถังลงเป็นหน้าที่ของพนักงานโรงกำจัด</text>
+</svg>
