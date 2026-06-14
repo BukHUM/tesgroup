@@ -28,7 +28,7 @@
             <input type="hidden" name="per_page" value="{{ request('per_page', 20) }}">
             <div class="flex flex-col xl:flex-row gap-4 items-end">
                 <!-- Search Input -->
-                <div class="flex-1 w-full">
+                <div class="w-full xl:flex-[3] xl:min-w-0">
                     <label class="block text-sm font-medium text-gray-700 mb-1">ค้นหา</label>
                     <div class="relative">
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -52,13 +52,15 @@
                 </div>
 
                 <!-- Work route filter (multiple) -->
-                <div class="w-full sm:w-auto">
+                <div class="w-full xl:flex-[4] xl:min-w-[13.5rem] xl:max-w-[18rem]">
                     @include('partials.filter-multi-select', [
                         'name' => 'work_route_ids',
                         'fieldId' => 'users_work_route_ids',
                         'label' => 'สายงาน',
                         'placeholder' => 'ทุกสายงาน',
+                        'searchPlaceholder' => 'พิมพ์ค้นหาสายงาน…',
                         'selected' => request()->input('work_route_ids', []),
+                        'wrapperClass' => 'relative w-full min-w-0',
                         'options' => $routeZones->map(fn ($route) => [
                             'id' => $route->id,
                             'label' => $route->display_label,

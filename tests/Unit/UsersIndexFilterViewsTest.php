@@ -23,6 +23,8 @@ class UsersIndexFilterViewsTest extends TestCase
         ])->render();
 
         $this->assertStringContainsString('name="work_route_ids[]"', $html);
+        $this->assertStringContainsString('data-filter-multi-select-search', $html);
+        $this->assertStringContainsString('พิมพ์ค้นหาสายงาน', $html);
         $this->assertStringContainsString('value="12"', $html);
         $this->assertStringContainsString('ภาคกลาง → สาย 1', $html);
         $this->assertStringContainsString('data-filter-multi-select-checkbox', $html);
