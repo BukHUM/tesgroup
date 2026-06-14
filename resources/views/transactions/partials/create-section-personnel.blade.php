@@ -87,9 +87,9 @@
         <select id="tankcar" name="tankcar"
                 class="{{ $fc }} @error('tankcar') border-red-500 @enderror" required>
             <option value="">เลือกสถานะ</option>
-            <option value="N" {{ $txv('tankcar') == 'N' ? 'selected' : '' }}>1. ห้ามขนย้ายถัง</option>
-            <option value="Y" {{ $txv('tankcar') == 'Y' ? 'selected' : '' }}>2. ต้องนำถังขึ้นรถ</option>
-            <option value="X" {{ $txv('tankcar') == 'X' ? 'selected' : '' }}>3. นำถังขึ้นรถ-บางถัง</option>
+            <option value="N" {{ $txv('tankcar', 'Y') == 'N' ? 'selected' : '' }}>1. ห้ามขนย้ายถัง</option>
+            <option value="Y" {{ $txv('tankcar', 'Y') == 'Y' ? 'selected' : '' }}>2. ต้องนำถังขึ้นรถ</option>
+            <option value="X" {{ $txv('tankcar', 'Y') == 'X' ? 'selected' : '' }}>3. นำถังขึ้นรถ-บางถัง</option>
         </select>
         @error('tankcar')
             <p class="{{ $fe }}">{{ $message }}</p>

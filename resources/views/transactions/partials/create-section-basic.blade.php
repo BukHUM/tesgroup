@@ -26,7 +26,7 @@
                 class="{{ $fc }} @error('waste_type_id') border-red-500 @enderror" required>
             <option value="">เลือกประเภทขยะ</option>
             @foreach($wasteTypes as $wasteType)
-                <option value="{{ $wasteType->id }}" {{ (string) $txv('waste_type_id') === (string) $wasteType->id ? 'selected' : '' }}>
+                <option value="{{ $wasteType->id }}" {{ (string) $txv('waste_type_id', $defaultWasteTypeId ?? '') === (string) $wasteType->id ? 'selected' : '' }}>
                     {{ $wasteType->waste_name }}
                 </option>
             @endforeach

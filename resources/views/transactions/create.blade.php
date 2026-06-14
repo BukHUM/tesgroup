@@ -6,8 +6,9 @@
 @php
     extract(\App\Support\FormFieldTokens::vars(), EXTR_SKIP);
     $txv = \App\Support\TransactionFormValues::resolver(null);
+    $defaultWasteTypeId = $wasteTypes->firstWhere('waste_name', 'มูลฝอยติดเชื้อ')?->id ?? '';
     $embed = request()->boolean('embed');
-    $formVars = compact('fc', 'fl', 'flSm', 'fh', 'fe', 'fg', 'flSlot', 'flInSlot', 'parentZoneRoutes', 'wasteTypes', 'txv', 'formRouteId');
+    $formVars = compact('fc', 'fl', 'flSm', 'fh', 'fe', 'fg', 'flSlot', 'flInSlot', 'parentZoneRoutes', 'wasteTypes', 'txv', 'formRouteId', 'defaultWasteTypeId');
     $cancelUrl = $embed
         ? '#'
         : route('transactions.index', session('transactions.index.last_query', []));
