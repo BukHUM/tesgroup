@@ -26,7 +26,6 @@ use App\Services\TransactionPersonnelService;
 use App\Support\TransactionPersonnelPayload;
 use App\Models\TransactionWorker;
 use App\Services\TransactionEditHistoryService;
-use App\Services\Transaction\TransactionPersonnelAvailabilityService;
 use App\Services\TransactionBacklogResolutionService;
 use App\Services\TransactionTankService;
 use App\Services\TransactionUnifiedQueryService;
@@ -187,27 +186,6 @@ class TransactionController extends Controller
         )));
     }
 
-    public function personnelAvailability(Request $request, TransactionPersonnelAvailabilityService $availability): JsonResponse
-    {
-        $request->validate([
-            'doc_date' => 'required|date_format:Y-m-d',
-            'route_parent_zone_id' => 'required|integer|min:1',
-            'factory_id' => 'required|integer|min:1',
-            'car_id' => 'nullable|integer|min:0',
-            'exclude_transaction_id' => 'nullable|integer|min:1',
-        ]);
-
-        $excludeId = (int) $request->input('exclude_transaction_id', 0);
-
-        return response()->json($availability->availability(
-            $request->input('doc_date'),
-            (int) $request->route_parent_zone_id,
-            (int) $request->factory_id,
-            (int) $request->input('car_id', 0),
-            $excludeId > 0 ? [$excludeId] : [],
-        ));
-    }
-
     /**
      * Store a newly created resource in storage.
      */
@@ -325,20 +303,6 @@ class TransactionController extends Controller
             $seriesId = (string) Str::uuid();
         }
 
-        $personnelPayload = TransactionPersonnelPayload::fromRequest($request);
-        $carId = (int) $request->input('car_id', 0);
-        $availability = app(TransactionPersonnelAvailabilityService::class);
-        foreach ($occurrences as $occurrence) {
-            $availability->assertAvailable(
-                $occurrence['doc_date'],
-                (int) $request->route_parent_zone_id,
-                (int) $request->factory_id,
-                $carId,
-                (int) ($personnelPayload['driver_id'] ?? 0),
-                $personnelPayload['workers'],
-            );
-        }
-
         $basePayload = $this->transactionPayloadFromRequest($request);
         $created = [];
         $anchorId = null;
@@ -404,6 +368,7 @@ class TransactionController extends Controller
 
         $tankService = app(TransactionTankService::class);
         $personnelService = app(TransactionPersonnelService::class);
+        $personnelPayload = TransactionPersonnelPayload::fromRequest($request);
         $wasteTypeId = (int) $request->waste_type_id;
         foreach ($created as $tx) {
             $tankService->afterSave($tx, null, $wasteTypeId);
@@ -746,17 +711,6 @@ class TransactionController extends Controller
                 );
             }
         }
-
-        $personnelPayload = TransactionPersonnelPayload::fromRequest($request);
-        app(TransactionPersonnelAvailabilityService::class)->assertAvailable(
-            $request->date('doc_date')->toDateString(),
-            (int) $request->route_parent_zone_id,
-            (int) $request->factory_id,
-            (int) $request->input('car_id', 0),
-            (int) ($personnelPayload['driver_id'] ?? 0),
-            $personnelPayload['workers'],
-            [(int) $transaction->id],
-        );
 
         $scope = (string) $request->input('edit_scope', 'single');
         $payload = $this->transactionUpdatePayloadFromRequest($request);
