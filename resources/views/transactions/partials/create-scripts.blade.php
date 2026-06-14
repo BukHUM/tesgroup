@@ -6,6 +6,8 @@
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
 const TX_WORKER_SLOT_COUNT = {{ (int) config('transaction.worker_form_slots', 3) }};
+const TX_EXCLUDE_TRANSACTION_ID = @json(isset($transaction) ? (int) $transaction->id : null);
+const TX_PERSONNEL_AVAILABILITY_URL = @json(route('transactions.personnel-availability', [], false));
 document.addEventListener('DOMContentLoaded', function() {
     // ตั้งค่า Flatpickr สำหรับ doc_date
     const docDateInput = document.getElementById('doc_date_display');
@@ -101,7 +103,10 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     if (docDateHidden) {
-        docDateHidden.addEventListener('change', syncRepeatUntilMinFromDocDate);
+        docDateHidden.addEventListener('change', function () {
+            syncRepeatUntilMinFromDocDate();
+            refreshPersonnelAvailability();
+        });
     }
     syncRepeatUntilMinFromDocDate();
 
@@ -214,6 +219,76 @@ document.addEventListener('DOMContentLoaded', function() {
     function getSelectedHospitalId() {
         const hid = document.getElementById('hospital_id');
         return hid && hid.value ? parseInt(hid.value, 10) || 0 : 0;
+    }
+
+    let busyUserIds = new Set();
+    let busyCarIds = new Set();
+    let personnelAvailabilityTimer = null;
+
+    function refreshPersonnelAvailability() {
+        if (personnelAvailabilityTimer) {
+            clearTimeout(personnelAvailabilityTimer);
+        }
+        personnelAvailabilityTimer = setTimeout(fetchPersonnelAvailability, 180);
+    }
+
+    async function fetchPersonnelAvailability() {
+        const docDate = docDateHidden && docDateHidden.value ? String(docDateHidden.value).trim() : '';
+        const { routeId } = getSelectedRouteContext();
+        const factoryId = factoryHidden && factoryHidden.value ? parseInt(factoryHidden.value, 10) || 0 : 0;
+        const carId = carHidden && carHidden.value ? parseInt(carHidden.value, 10) || 0 : 0;
+
+        if (!docDate || !routeId || !factoryId) {
+            busyUserIds = new Set();
+            busyCarIds = new Set();
+            return;
+        }
+
+        const params = new URLSearchParams({
+            doc_date: docDate,
+            route_parent_zone_id: String(routeId),
+            factory_id: String(factoryId),
+            car_id: String(carId),
+        });
+        if (TX_EXCLUDE_TRANSACTION_ID) {
+            params.set('exclude_transaction_id', String(TX_EXCLUDE_TRANSACTION_ID));
+        }
+
+        try {
+            const res = await fetch(TX_PERSONNEL_AVAILABILITY_URL + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin',
+            });
+            if (!res.ok) {
+                return;
+            }
+            const data = await res.json();
+            busyUserIds = new Set((data.busy_user_ids || []).map(id => String(id)));
+            busyCarIds = new Set((data.busy_car_ids || []).map(id => String(id)));
+            clearPersonnelIfBusy();
+        } catch (e) {
+            // ไม่บล็อกฟอร์มถ้า API ล้ม
+        }
+    }
+
+    function clearPersonnelIfBusy() {
+        if (driverHidden && driverHidden.value && busyUserIds.has(String(driverHidden.value))) {
+            driverHidden.value = '';
+            if (driverSearch) driverSearch.value = '';
+        }
+        for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
+            const wh = document.getElementById('worker_id' + i);
+            const ws = document.getElementById('worker_search' + i);
+            if (wh && wh.value && busyUserIds.has(String(wh.value))) {
+                wh.value = '';
+                if (ws) ws.value = '';
+            }
+        }
+        if (carHidden && carHidden.value && busyCarIds.has(String(carHidden.value))) {
+            carHidden.value = '';
+            if (carSearch) carSearch.value = '';
+        }
+        refreshWorkerDropdowns();
     }
 
     function normalizeTimeForInput(val) {
@@ -1121,6 +1196,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (carSearch) carSearch.value = '';
             }
         }
+
+        refreshPersonnelAvailability();
     }
 
     syncRouteUi();
@@ -1475,6 +1552,7 @@ document.addEventListener('DOMContentLoaded', function() {
                            item.id.toString().includes(searchTerm);
                 } else if (type === 'driver' || type === 'worker') {
                     if (!personnelMatchesRoute(item)) return false;
+                    if (busyUserIds.has(String(item.id))) return false;
                     if (searchTerm.length === 0) return true;
                     return item.full_name.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm) ||
@@ -1482,6 +1560,7 @@ document.addEventListener('DOMContentLoaded', function() {
                            (item.user_code && item.user_code.toLowerCase().includes(searchTerm));
                 } else if (type === 'car') {
                     if (!carMatchesRoute(item)) return false;
+                    if (busyCarIds.has(String(item.id))) return false;
                     if (searchTerm.length === 0) return true;
                     return item.car_no.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm);
@@ -1640,6 +1719,9 @@ document.addEventListener('DOMContentLoaded', function() {
                                 hiddenInput.removeAttribute('data-all-regions');
                             }
                             applyRouteChangeSideEffects();
+                        }
+                        if (type === 'factory' || type === 'car') {
+                            refreshPersonnelAvailability();
                         }
                         if (type === 'driver') {
                             refreshWorkerDropdowns();
@@ -1878,6 +1960,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     setInitialValues();
+    refreshPersonnelAvailability();
     syncRouteUi();
 });
 </script>
