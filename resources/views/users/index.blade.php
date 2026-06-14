@@ -184,7 +184,6 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">อีเมล</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ตำแหน่ง</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สายงานที่ดูแล</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">เข้าสู่ระบบล่าสุด</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
@@ -278,29 +277,6 @@
                                 max-width="max-w-[9rem]"
                             />
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap" data-no-row-nav>
-                            @php $empQr = trim((string) ($user->qrcode ?? '')); @endphp
-                            @if($empQr !== '')
-                                <div class="flex items-center cursor-pointer"
-                                     onclick="showEmployeeQRCodeModal(@js($empQr), @js($user->display_name))">
-                                    <div class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center mr-2 hover:bg-indigo-200 transition-colors">
-                                        <i class="fas fa-qrcode text-indigo-600 text-sm"></i>
-                                    </div>
-                                    <span class="text-sm text-gray-900 hover:text-indigo-600 transition-colors font-mono">{{ $empQr }}</span>
-                                </div>
-                            @elseif($canManage && filled($user->user_code))
-                                <button type="button"
-                                        class="inline-flex items-center text-sm text-indigo-600 hover:text-indigo-800 font-medium"
-                                        data-user-generate-qr
-                                        data-url="{{ route('users.generate-qr', $user) }}">
-                                    <i class="fas fa-plus-circle mr-1"></i>สร้าง QR
-                                </button>
-                            @else
-                                <span class="text-sm text-gray-400">
-                                    {{ filled($user->user_code) ? '—' : 'ไม่มีรหัสพนักงาน' }}
-                                </span>
-                            @endif
-                        </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="flex items-center">
                                 <div class="w-2 h-2 bg-{{ $user->status_color }}-500 rounded-full mr-2"></div>
@@ -328,7 +304,7 @@
                     </x-list-row>
                     @empty
                     <tr>
-                        <td colspan="10" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="9" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูลผู้ใช้
                         </td>
                     </tr>
