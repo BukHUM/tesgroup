@@ -384,7 +384,8 @@
             @include('transactions.partials.backlog-resolve-bar')
             <div class="px-6 py-2 text-sm text-amber-900 bg-amber-50/70 border-b border-amber-100">
                 <i class="fas fa-info-circle mr-1"></i>
-                เลือกรายการงานค้าง (วันก่อนวันนี้) แล้วกด「จัดการงานค้าง」หรือใช้ตัวเลือกในแต่ละแถว — ยกเลิกหรือรวมวัน พร้อมเหตุผลและแจ้ง LINE/Portal
+                งานค้างที่<strong>ยังไม่เริ่มเก็บ</strong> — เลือกแล้วกด「จัดการงานค้าง」เพื่อยกเลิก/รวมวัน (แจ้ง LINE/Portal)
+                · รายการที่<strong>เก็บเสร็จแล้ว</strong> ให้กด「รับที่โรงกำจัด」หรือไปเมนู <strong>รถปฏิบัติงาน</strong>
             </div>
             @include('transactions.partials.backlog-resolve-modal')
         @else

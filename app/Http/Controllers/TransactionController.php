@@ -956,7 +956,7 @@ class TransactionController extends Controller
      */
     public function factoryComplete(Request $request, Transaction $transaction): RedirectResponse
     {
-        if ($denied = $this->denyUnlessWebCollectionStatusAdmin($transaction)) {
+        if ($denied = $this->denyUnlessWebFactoryCollectionAction($transaction)) {
             return $denied;
         }
 
@@ -1600,13 +1600,30 @@ class TransactionController extends Controller
      */
     private function denyUnlessWebCollectionStatusAdmin(Transaction $transaction): ?RedirectResponse
     {
-        if (auth()->user()?->isAdmin()) {
+        if (\App\Support\TransactionCollectionWebPolicy::canOverrideCollectionStatus(auth()->user())) {
             return null;
         }
 
         return $this->redirectAfterTransactionCollectionAction(
             $transaction,
             'เฉพาะ Super Admin เท่านั้นที่เปลี่ยนสถานะเก็บขนจากเว็บได้',
+            'error',
+        );
+    }
+
+    /**
+     * รับมอบ / หน้ารถปฏิบัติงาน — Admin หรือพนักงานปฏิบัติการโรงกำจัด (สิทธิ์รายการเก็บขน)
+     */
+    private function denyUnlessWebFactoryCollectionAction(Transaction $transaction): ?RedirectResponse
+    {
+        $user = auth()->user();
+        if ($user && \App\Support\TransactionCollectionWebPolicy::canPerformFactoryActions($user, $transaction)) {
+            return null;
+        }
+
+        return $this->redirectAfterTransactionCollectionAction(
+            $transaction,
+            'ไม่มีสิทธิ์บันทึกรับมอบที่ศูนย์กำจัดสำหรับรายการนี้',
             'error',
         );
     }

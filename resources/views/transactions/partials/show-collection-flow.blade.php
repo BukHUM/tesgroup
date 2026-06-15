@@ -1,12 +1,22 @@
 @php
     use App\Support\TransactionListStatus;
+    use App\Support\TransactionCollectionWebPolicy;
     $isArchived = ! empty($isArchived);
     $canStartDeparture = TransactionListStatus::canStartDeparture($transaction, $isArchived);
     $canCheckIn = TransactionListStatus::canCheckIn($transaction, $isArchived);
     $canCheckOutHospital = TransactionListStatus::canCheckOutHospital($transaction, $isArchived);
     $canFinishFactory = TransactionListStatus::canFinishAtFactory($transaction, $isArchived);
-    $canChangeCollectionStatus = auth()->user()?->isAdmin() ?? false;
-    $hasFlowActions = ($canStartDeparture || $canCheckIn || $canCheckOutHospital || $canFinishFactory) && $canChangeCollectionStatus;
+    $canOverrideCollectionStatus = auth()->user() && TransactionCollectionWebPolicy::canOverrideCollectionStatus(auth()->user());
+    $canFactoryWeb = auth()->user() && TransactionCollectionWebPolicy::canPerformFactoryActions(auth()->user(), $transaction);
+    $hasFlowActions = ($canStartDeparture || $canCheckIn || $canCheckOutHospital) && $canOverrideCollectionStatus
+        || ($canFinishFactory && $canFactoryWeb);
+    $factoryTruckUrl = ($transaction->car_id && $transaction->factory_id && $transaction->doc_date)
+        ? route('factory-visits.truck', [
+            'car' => $transaction->car_id,
+            'factory_id' => $transaction->factory_id,
+            'date' => $transaction->doc_date->format('Y-m-d'),
+        ], false)
+        : null;
     $hasFlowInfo = ($transaction->track_token && TransactionListStatus::isDeparting($transaction))
         || TransactionListStatus::isEnRouteToFactory($transaction);
     $layout = $layout ?? 'sidebar';
@@ -24,7 +34,7 @@
             <p class="text-xs font-semibold text-gray-700 uppercase tracking-wide">สถานะเก็บขน (4 ขั้น)</p>
         @endunless
 
-        @if($canStartDeparture)
+        @if($canStartDeparture && $canOverrideCollectionStatus)
             <form method="POST"
                   action="{{ route('transactions.start-departure', ['transaction' => $transaction->id], false) }}"
                   class="{{ $isHeader ? 'inline' : '' }}"
@@ -39,7 +49,7 @@
             @endunless
         @endif
 
-        @if($canCheckIn)
+        @if($canCheckIn && $canOverrideCollectionStatus)
             <form method="POST"
                   action="{{ route('transactions.check-in', ['transaction' => $transaction->id], false) }}"
                   class="{{ $isHeader ? 'inline' : '' }}"
@@ -54,7 +64,7 @@
             @endunless
         @endif
 
-        @if($canCheckOutHospital)
+        @if($canCheckOutHospital && $canOverrideCollectionStatus)
             <form method="POST"
                   action="{{ route('transactions.hospital-check-out', ['transaction' => $transaction->id], false) }}"
                   class="{{ $isHeader ? 'inline' : '' }}"
@@ -69,7 +79,7 @@
             @endunless
         @endif
 
-        @if($canFinishFactory)
+        @if($canFinishFactory && $canFactoryWeb)
             <form method="POST"
                   action="{{ route('transactions.factory-complete', ['transaction' => $transaction->id], false) }}"
                   class="{{ $isHeader ? 'inline' : '' }}"
@@ -103,6 +113,12 @@
                         — ออกจาก รพ. {{ $transaction->hospital_checked_out_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}
                     @endif
                 </p>
+                @if($factoryTruckUrl && $canFactoryWeb)
+                    <a href="{{ $factoryTruckUrl }}"
+                       class="mt-2 inline-flex items-center text-xs font-semibold text-indigo-800 hover:text-indigo-950">
+                        <i class="fas fa-industry mr-1"></i>ไปรับมอบที่โรงกำจัด
+                    </a>
+                @endif
             </div>
         @endif
     </div>

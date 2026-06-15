@@ -29,6 +29,7 @@ class FactoryVisitController extends Controller
         return view('factory-visits.index', [
             'date' => $date,
             'trucks' => $this->trucks->listActiveTrucks($date, $routeIds),
+            'overdueTrucks' => $this->trucks->listOverdueFactoryPendingTrucks($date, $routeIds),
             'previewAllRoutes' => $previewAll,
         ]);
     }

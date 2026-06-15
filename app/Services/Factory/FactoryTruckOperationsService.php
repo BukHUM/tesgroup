@@ -9,6 +9,7 @@ use App\Services\TransactionBulkStatusService;
 use App\Support\FactoryVisitStatus;
 use App\Support\TransactionListStatus;
 use App\Support\TransactionRefNo;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -207,6 +208,108 @@ class FactoryTruckOperationsService
         }
 
         usort($groups, fn ($a, $b) => strcmp($a['car_no'], $b['car_no']));
+
+        return $groups;
+    }
+
+    /**
+     * รถที่มีรายการเก็บเสร็จแล้วจากวันก่อนหน้า แต่ยังไม่รับมอบที่โรงกำจัดครบ
+     *
+     * @param  list<int>|null  $routeIds
+     * @return list<array<string, mixed>>
+     */
+    public function listOverdueFactoryPendingTrucks(string $viewDate, ?array $routeIds = null): array
+    {
+        $query = Transaction::query()
+            ->where('inactive', 0)
+            ->whereNull('completed_at')
+            ->whereDate('doc_date', '<', $viewDate)
+            ->where(function ($q) {
+                $q->whereNotNull('hospital_checked_out_at')
+                    ->orWhereNotNull('factory_checked_in_at');
+            });
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        $rows = $query
+            ->with([
+                'car:id,car_no',
+                'factory:id,full_name,shot_name',
+                'routeParentZone:id,parent_id,applies_all_regions,parent_zone_name,parent_zone_code',
+                'driver:id,full_name',
+                'details',
+            ])
+            ->orderBy('doc_date')
+            ->orderBy('car_id')
+            ->orderBy('id')
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $personnelByTx = $this->personnelByTransaction($rows->pluck('id')->map(fn ($id) => (int) $id)->all());
+        $groups = [];
+
+        foreach ($rows->groupBy(fn (Transaction $tx) => $this->groupKey($tx).'|'.Carbon::parse($tx->doc_date)->format('Y-m-d')) as $txs) {
+            /** @var Transaction $first */
+            $first = $txs->first();
+            $workDate = Carbon::parse($first->doc_date)->format('Y-m-d');
+            $carId = (int) $first->car_id;
+            $factoryId = (int) $first->factory_id;
+
+            $stats = $this->summarizeTransactions($txs);
+            if ($stats['stops_total'] === 0 || ! $this->isActiveTruck($stats, null, null)) {
+                continue;
+            }
+
+            $checkins = $this->factoryCheckinsForDate($workDate);
+            $visitsByCar = $this->openVisitsByCar($workDate, $routeIds);
+            $visit = $visitsByCar[$carId.'|'.$factoryId] ?? null;
+            $checkin = $checkins[$carId] ?? $checkins['driver:'.(int) ($first->driver_id ?? 0)] ?? null;
+
+            $phase = $this->resolveTruckPhase($stats, $visit, $checkin);
+            $dashboardStatus = $this->resolveDashboardStatus($stats, $visit);
+            $personnel = $this->aggregatePersonnel($txs, $personnelByTx);
+
+            $groups[] = [
+                'group_key' => $this->groupKey($first).'|'.$workDate,
+                'work_date' => $workDate,
+                'is_overdue_carryover' => true,
+                'car_id' => $carId,
+                'car_no' => $first->car?->car_no ?? '—',
+                'factory_id' => $factoryId,
+                'factory_name' => $first->factory?->full_name ?? $first->factory?->shot_name ?? '—',
+                'route_parent_zone_id' => (int) $first->route_parent_zone_id,
+                'route_label' => $first->routeParentZone?->routeListLabel() ?? '—',
+                'route_code_label' => $first->routeParentZone?->routeCodeLabel() ?? '—',
+                'driver_name' => $personnel['driver_name'],
+                'workers_label' => $personnel['workers_label'],
+                'worker_names' => $personnel['worker_names'],
+                'factory_checkin_at' => $checkin['at'] ?? null,
+                'phase' => $phase['key'],
+                'phase_label' => $phase['label'],
+                'dashboard_status_key' => $dashboardStatus['key'],
+                'dashboard_status_label' => $dashboardStatus['label'],
+                'stops_total' => $stats['stops_total'],
+                'stops_done_factory' => $stats['stops_done_factory'],
+                'stops_collected' => $stats['stops_collected'],
+                'stops_in_progress' => $stats['stops_in_progress'],
+                'stops_pending' => $stats['stops_pending'],
+                'stops_remaining' => $stats['stops_total'] - $stats['stops_collected'],
+                'sum_waste_weight_kg' => round($stats['sum_waste_kg'], 2),
+                'visit_id' => $visit ? (int) $visit->id : null,
+                'visit_status' => $visit?->status,
+                'visit_status_label' => $visit ? $visit->statusLabel() : null,
+                'net_weight_kg' => $visit?->net_weight_kg !== null ? (float) $visit->net_weight_kg : null,
+                'weight_delta_kg' => $visit?->weight_delta_kg !== null ? (float) $visit->weight_delta_kg : null,
+                'can_weigh' => $stats['stops_collected'] > 0 && $stats['stops_done_factory'] < $stats['stops_total'],
+            ];
+        }
+
+        usort($groups, fn ($a, $b) => [$a['work_date'], $a['car_no']] <=> [$b['work_date'], $b['car_no']]);
 
         return $groups;
     }

@@ -159,16 +159,29 @@
                                             data-preset-action="edit">
                                         แก้ไขงาน
                                     </button>
+                                @elseif(\App\Support\TransactionListStatus::hasOperationalActivity($transaction))
+                                    @include('transactions.partials.backlog-operational-next-steps', [
+                                        'transaction' => $transaction,
+                                        'backlogSkipReasonRow' => $backlogSkipReasonRow,
+                                        'returnTo' => $returnTo ?? null,
+                                    ])
                                 @else
                                     <p class="text-xs leading-snug text-gray-500" title="{{ $backlogSkipReasonRow }}">
                                         {{ $backlogSkipReasonRow ?? 'จัดการไม่ได้' }}
                                     </p>
+                                    <a href="{{ route('transactions.show', $transaction->id) }}"
+                                       class="text-xs text-primary-600 hover:text-primary-900"
+                                       onclick="event.stopPropagation()">
+                                        ดูรายละเอียด
+                                    </a>
                                 @endif
+                                @if($canBacklogResolveRow)
                                 <a href="{{ route('transactions.show', $transaction->id) }}"
                                    class="text-xs text-primary-600 hover:text-primary-900"
                                    onclick="event.stopPropagation()">
                                     ดูรายละเอียด
                                 </a>
+                                @endif
                             </div>
                         @else
                         <div class="tes-list-row-actions flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -189,7 +202,7 @@
                                         <a href="{{ route('transactions.edit', array_merge(['transaction' => $transaction->id], isset($returnTo) ? ['return_to' => $returnTo] : [])) }}" class="text-success-600 hover:text-success-900">แก้ไข</a>
                                     @endif
                                 @endif
-                                @if(auth()->user()?->isAdmin() && \App\Support\TransactionListStatus::canCheckOutHospital($transaction))
+                                @if(auth()->user() && \App\Support\TransactionCollectionWebPolicy::canOverrideCollectionStatus(auth()->user()) && \App\Support\TransactionListStatus::canCheckOutHospital($transaction))
                                     <form method="POST" action="{{ route('transactions.hospital-check-out', ['transaction' => $transaction->id], false) }}" class="inline"
                                           onsubmit="return confirm('เช็คเอาท์จากโรงพยาบาล?')">
                                         @csrf
@@ -201,7 +214,7 @@
                                         <button type="submit" class="font-medium text-amber-700 hover:text-amber-900">เช็คเอาท์ รพ.</button>
                                     </form>
                                 @endif
-                                @if(auth()->user()?->isAdmin() && \App\Support\TransactionListStatus::canFinishAtFactory($transaction))
+                                @if(auth()->user() && \App\Support\TransactionCollectionWebPolicy::canPerformFactoryActions(auth()->user(), $transaction) && \App\Support\TransactionListStatus::canFinishAtFactory($transaction))
                                     <form method="POST" action="{{ route('transactions.factory-complete', ['transaction' => $transaction->id], false) }}" class="inline"
                                           onsubmit="return confirm('รับมอบที่ศูนย์กำจัด?')">
                                         @csrf

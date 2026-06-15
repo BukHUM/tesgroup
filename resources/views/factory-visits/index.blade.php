@@ -5,6 +5,7 @@
 @section('content')
 @php
     $trucks = $trucks ?? [];
+    $overdueTrucks = $overdueTrucks ?? [];
     $dateFormatted = \Carbon\Carbon::parse($date)->format('d/m/Y');
 
     $countByStatus = fn (string $key): int => count(array_filter(
@@ -37,13 +38,13 @@
     $truckDetailUrl = fn (array $t): string => route('factory-visits.truck', [
         'car' => $t['car_id'],
         'factory_id' => $t['factory_id'],
-        'date' => $date,
+        'date' => $t['work_date'] ?? $date,
     ], false);
 
     $truckWeighUrl = fn (array $t): string => route('factory-visits.truck', [
         'car' => $t['car_id'],
         'factory_id' => $t['factory_id'],
-        'date' => $date,
+        'date' => $t['work_date'] ?? $date,
         'weigh' => 1,
     ], false);
 
@@ -162,6 +163,39 @@
             @endforeach
         </div>
     </div>
+
+    @if($overdueTrucks !== [])
+        <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50/80 p-4 sm:p-5">
+            <h3 class="text-sm font-semibold text-amber-950 flex items-center gap-2">
+                <i class="fas fa-clock text-amber-700"></i>
+                งานค้างรอรับที่โรงกำจัด (วันก่อนหน้า)
+            </h3>
+            <p class="mt-1 text-xs text-amber-900/90">
+                รายการเก็บเสร็จแล้วแต่ยังไม่ปิดที่ศูนย์กำจัด — กดเข้าไปเช็คอิน / ชั่งน้ำหนัก / อนุมัติตามวันแผนเก็บขน
+            </p>
+            <ul class="mt-3 divide-y divide-amber-200/80 rounded-md border border-amber-200/80 bg-white">
+                @foreach($overdueTrucks as $t)
+                    @php
+                        $workDateLabel = \Carbon\Carbon::parse($t['work_date'] ?? $date)->format('d/m/Y');
+                    @endphp
+                    <li>
+                        <a href="{{ $truckDetailUrl($t) }}"
+                           class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm hover:bg-amber-50/60">
+                            <span class="font-medium text-gray-900">
+                                {{ $t['car_no'] ?: '—' }}
+                                <span class="text-gray-500 font-normal">· {{ $t['route_code_label'] ?? '—' }}</span>
+                            </span>
+                            <span class="text-xs text-amber-800">
+                                แผน {{ $workDateLabel }}
+                                · {{ $t['dashboard_status_label'] ?? $t['phase_label'] ?? 'รอรับ' }}
+                                <i class="fas fa-arrow-right ml-1"></i>
+                            </span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <div class="dashboard-panel ops-truck-panel mb-6">
         <div class="ops-truck-panel__head">
