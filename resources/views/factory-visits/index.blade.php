@@ -19,15 +19,18 @@
     $trucksCollecting = $countByStatus('collecting');
     $trucksAtFactory = $countByStatus('at_factory');
     $trucksPendingApproval = $countByStatus('pending_approval');
+    $overdueTrucksCount = count($overdueTrucks);
+    $tableTrucks = array_merge($overdueTrucks, $trucks);
 
-    $uniqueFactories = collect($trucks)->pluck('factory_name')->filter(fn ($n) => filled($n) && $n !== '—')->unique();
+    $uniqueFactories = collect($tableTrucks)->pluck('factory_name')->filter(fn ($n) => filled($n) && $n !== '—')->unique();
     $showFactoryColumn = $uniqueFactories->count() > 1;
 
-    $statusBadgeClass = fn (array $row): string => match ($row['dashboard_status_key'] ?? $row['phase'] ?? '') {
-        'pending_approval', 'weighed' => 'ops-status--approval',
-        'collecting', 'en_route_factory' => 'ops-status--collecting',
-        'at_factory' => 'ops-status--factory',
-        'approved' => 'ops-status--approved',
+    $statusBadgeClass = fn (array $row): string => match (true) {
+        ! empty($row['is_overdue_carryover']) => 'ops-status--approval',
+        in_array($row['dashboard_status_key'] ?? $row['phase'] ?? '', ['pending_approval', 'weighed'], true) => 'ops-status--approval',
+        in_array($row['dashboard_status_key'] ?? $row['phase'] ?? '', ['collecting', 'en_route_factory'], true) => 'ops-status--collecting',
+        ($row['dashboard_status_key'] ?? $row['phase'] ?? '') === 'at_factory' => 'ops-status--factory',
+        ($row['dashboard_status_key'] ?? $row['phase'] ?? '') === 'approved' => 'ops-status--approved',
         default => 'ops-status--muted',
     };
 
@@ -57,6 +60,16 @@
     };
 
     $statsCards = [
+        [
+            'title' => 'งานค้างรอรับ',
+            'value' => $overdueTrucksCount,
+            'subtitle' => 'คัน',
+            'color' => 'warning',
+            'icon' => 'fas fa-clock',
+            'description' => 'เก็บเสร็จแล้วจากวันก่อนหน้า — ยังไม่เช็คอินที่โรงกำจัด',
+            'filter' => 'overdue_carryover',
+            'emphasis' => $overdueTrucksCount > 0,
+        ],
         [
             'title' => 'กำลังทำงาน',
             'value' => $trucksActive,
@@ -116,7 +129,7 @@
     @endif
 
     <div class="tes-stats-cards-scroll mb-6 -mx-1 px-1 py-2">
-        <div class="flex gap-3 min-w-max lg:min-w-0 lg:grid lg:grid-cols-4 lg:gap-3">
+        <div class="flex gap-3 min-w-max lg:min-w-0 lg:grid lg:grid-cols-5 lg:gap-3">
             @foreach($statsCards as $stat)
                 @php
                     $statsCardHoverBorder = match ($stat['color'] ?? '') {
@@ -126,11 +139,14 @@
                         'info' => 'hover:border-blue-300',
                         default => 'hover:border-gray-300',
                     };
-                    $pct = $trucksActive > 0 && ($stat['filter'] ?? '') !== 'all'
+                    $emphasisBorder = ! empty($stat['emphasis'])
+                        ? 'border-amber-400 ring-2 ring-amber-200/80'
+                        : 'border-gray-200';
+                    $pct = $trucksActive > 0 && ($stat['filter'] ?? '') !== 'all' && ($stat['filter'] ?? '') !== 'overdue_carryover'
                         ? min(100, (int) round(($stat['value'] / $trucksActive) * 100))
-                        : ($trucksActive > 0 ? 100 : 0);
+                        : ($trucksActive > 0 && ($stat['filter'] ?? '') === 'all' ? 100 : 0);
                 @endphp
-                <div class="fv-stats-card stats-card flex-shrink-0 w-[11.5rem] lg:w-auto overflow-hidden bg-white p-4 rounded-lg shadow-sm border-2 border-gray-200 transition-all duration-200 group cursor-pointer {{ $statsCardHoverBorder }} hover:shadow-md"
+                <div class="fv-stats-card stats-card flex-shrink-0 w-[11.5rem] lg:w-auto overflow-hidden bg-white p-4 rounded-lg shadow-sm border-2 transition-all duration-200 group cursor-pointer {{ $emphasisBorder }} {{ $statsCardHoverBorder }} hover:shadow-md"
                      title="{{ $stat['description'] ?? '' }}"
                      data-filter="{{ $stat['filter'] ?? 'all' }}"
                      data-stat-color="{{ $stat['color'] ?? '' }}"
@@ -150,12 +166,14 @@
                             <p class="text-[10px] text-gray-500 leading-snug line-clamp-2 group-hover:text-gray-600 transition-colors mb-1.5">
                                 {{ $stat['description'] }}
                             </p>
-                            @if(($stat['filter'] ?? '') !== 'all')
+                            @if(($stat['filter'] ?? '') !== 'all' && ($stat['filter'] ?? '') !== 'overdue_carryover')
                                 <div class="w-full overflow-hidden bg-gray-200 rounded-full h-1">
                                     <div class="bg-{{ $stat['color'] }}-500 h-1 max-w-full rounded-full transition-all duration-500"
                                          style="width: {{ $pct }}%"></div>
                                 </div>
                                 <p class="text-[10px] text-gray-400 mt-0.5">{{ $pct }}% · {{ $trucksActive }} คัน</p>
+                            @elseif(($stat['filter'] ?? '') === 'overdue_carryover' && $overdueTrucksCount > 0)
+                                <p class="text-[10px] font-medium text-amber-700 mt-0.5">กดเพื่อดูรายการ — เช็คอิน / รับมอบ</p>
                             @endif
                         </div>
                     @endif
@@ -164,51 +182,23 @@
         </div>
     </div>
 
-    @if($overdueTrucks !== [])
-        <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50/80 p-4 sm:p-5">
-            <h3 class="text-sm font-semibold text-amber-950 flex items-center gap-2">
-                <i class="fas fa-clock text-amber-700"></i>
-                งานค้างรอรับที่โรงกำจัด (วันก่อนหน้า)
-            </h3>
-            <p class="mt-1 text-xs text-amber-900/90">
-                รายการเก็บเสร็จแล้วแต่ยังไม่ปิดที่ศูนย์กำจัด — กดเข้าไปเช็คอิน / ชั่งน้ำหนัก / อนุมัติตามวันแผนเก็บขน
-            </p>
-            <ul class="mt-3 divide-y divide-amber-200/80 rounded-md border border-amber-200/80 bg-white">
-                @foreach($overdueTrucks as $t)
-                    @php
-                        $workDateLabel = \Carbon\Carbon::parse($t['work_date'] ?? $date)->format('d/m/Y');
-                    @endphp
-                    <li>
-                        <a href="{{ $truckDetailUrl($t) }}"
-                           class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm hover:bg-amber-50/60">
-                            <span class="font-medium text-gray-900">
-                                {{ $t['car_no'] ?: '—' }}
-                                <span class="text-gray-500 font-normal">· {{ $t['route_code_label'] ?? '—' }}</span>
-                            </span>
-                            <span class="text-xs text-amber-800">
-                                แผน {{ $workDateLabel }}
-                                · {{ $t['dashboard_status_label'] ?? $t['phase_label'] ?? 'รอรับ' }}
-                                <i class="fas fa-arrow-right ml-1"></i>
-                            </span>
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
     <div class="dashboard-panel ops-truck-panel mb-6">
         <div class="ops-truck-panel__head">
             <div>
                 <h3 class="ops-truck-panel__title">รายการรถ</h3>
-                <p class="ops-truck-panel__sub">{{ $trucksActive }} คัน</p>
+                <p class="ops-truck-panel__sub">
+                    <span id="fv-truck-list-count">{{ count($tableTrucks) }}</span> คัน
+                    @if($overdueTrucksCount > 0)
+                        <span class="text-amber-700">· งานค้าง {{ $overdueTrucksCount }} คัน</span>
+                    @endif
+                </p>
             </div>
             <a href="{{ route('dashboard') }}" class="ops-truck-panel__link">
                 แดชบอร์ด <i class="fas fa-arrow-up-right-from-square text-[10px]"></i>
             </a>
         </div>
 
-        @if($trucks !== [])
+        @if($tableTrucks !== [])
             <div class="ops-truck-table-wrap">
                 <table class="ops-truck-table">
                     <thead>
@@ -227,24 +217,33 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($trucks as $t)
+                        @foreach($tableTrucks as $t)
                             @php
-                                $statusKey = $t['dashboard_status_key'] ?? $t['phase'] ?? '';
+                                $isOverdueCarryover = ! empty($t['is_overdue_carryover']);
+                                $workDateLabel = $isOverdueCarryover
+                                    ? \Carbon\Carbon::parse($t['work_date'] ?? $date)->format('d/m/Y')
+                                    : null;
+                                $statusKey = $isOverdueCarryover
+                                    ? 'overdue_carryover'
+                                    : ($t['dashboard_status_key'] ?? $t['phase'] ?? '');
                                 if ($statusKey === 'weighed') {
                                     $statusKey = 'pending_approval';
                                 }
-                                $statusLabel = $statusKey === 'pending_approval'
-                                    ? 'รออนุมัติ'
-                                    : ($t['dashboard_status_label'] ?? $t['phase_label'] ?? '—');
-                                $pendingApproval = $statusKey === 'pending_approval';
-                                $atFactory = $statusKey === 'at_factory';
+                                $statusLabel = $isOverdueCarryover
+                                    ? 'รอรับที่โรงกำจัด'
+                                    : ($statusKey === 'pending_approval'
+                                        ? 'รออนุมัติ'
+                                        : ($t['dashboard_status_label'] ?? $t['phase_label'] ?? '—'));
+                                $pendingApproval = ! $isOverdueCarryover && $statusKey === 'pending_approval';
+                                $atFactory = ! $isOverdueCarryover && $statusKey === 'at_factory';
                                 $routeCode = $t['route_code_label'] ?? '—';
                                 $collected = (int) ($t['stops_collected'] ?? 0);
                                 $total = max(1, (int) ($t['stops_total'] ?? 0));
                                 $progressPct = min(100, (int) round(($collected / $total) * 100));
                             @endphp
-                            <tr class="fv-truck-row ops-truck-table__row--clickable {{ $pendingApproval ? 'ops-truck-table__row--action' : '' }}"
+                            <tr class="fv-truck-row ops-truck-table__row--clickable {{ $pendingApproval ? 'ops-truck-table__row--action' : '' }} {{ $isOverdueCarryover ? 'bg-amber-50/40' : '' }}"
                                 data-status-key="{{ $statusKey }}"
+                                data-carryover="{{ $isOverdueCarryover ? '1' : '0' }}"
                                 data-href="{{ $truckDetailUrl($t) }}"
                                 role="link"
                                 tabindex="0"
@@ -253,7 +252,11 @@
                                     <a href="{{ $truckDetailUrl($t) }}" class="ops-truck-table__plate">
                                         {{ $t['car_no'] ?: '—' }}
                                     </a>
-                                    @if($t['factory_checkin_at'])
+                                    @if($isOverdueCarryover && $workDateLabel)
+                                        <div class="text-[10px] font-medium text-amber-800 mt-0.5">
+                                            แผน {{ $workDateLabel }}
+                                        </div>
+                                    @elseif($t['factory_checkin_at'])
                                         <div class="text-[10px] text-gray-400 mt-0.5">
                                             เช็คอิน {{ \Illuminate\Support\Str::of($t['factory_checkin_at'])->substr(11, 5) }}
                                         </div>
@@ -313,7 +316,9 @@
                                             <a href="{{ $truckWeighUrl($t) }}" class="ops-truck-table__btn ops-truck-table__btn--primary">ชั่ง</a>
                                         </div>
                                     @else
-                                        <a href="{{ $truckDetailUrl($t) }}" class="ops-truck-table__btn ops-truck-table__btn--secondary">รายละเอียด</a>
+                                        <a href="{{ $truckDetailUrl($t) }}" class="ops-truck-table__btn ops-truck-table__btn--secondary">
+                                            {{ $isOverdueCarryover ? 'รับงาน' : 'รายละเอียด' }}
+                                        </a>
                                     @endif
                                 </td>
                             </tr>
@@ -366,11 +371,19 @@
 
         rows.forEach(row => {
             const key = row.dataset.statusKey || '';
+            const isCarryover = row.dataset.carryover === '1';
             const show = status === 'all'
-                || key === status
-                || (status === 'pending_approval' && key === 'weighed');
+                || (status === 'overdue_carryover' && isCarryover)
+                || (! isCarryover && key === status)
+                || (! isCarryover && status === 'pending_approval' && key === 'weighed');
             row.classList.toggle('hidden', !show);
         });
+
+        const visibleRows = document.querySelectorAll('.fv-truck-row:not(.hidden)').length;
+        const countEl = document.getElementById('fv-truck-list-count');
+        if (countEl) {
+            countEl.textContent = String(visibleRows);
+        }
     }
 
     function navigateFactoryTruckRow(row) {
@@ -381,7 +394,8 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        filterFactoryTrucks('all');
+        const initialFilter = {{ $overdueTrucksCount > 0 ? "'overdue_carryover'" : "'all'" }};
+        filterFactoryTrucks(initialFilter);
 
         document.querySelectorAll('.ops-truck-table__row--clickable').forEach(row => {
             row.addEventListener('click', (e) => {
