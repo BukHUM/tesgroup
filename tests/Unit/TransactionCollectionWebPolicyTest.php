@@ -16,6 +16,7 @@ class TransactionCollectionWebPolicyTest extends TestCase
         $user->method('workRouteIds')->willReturn([]);
 
         $this->assertTrue(TransactionCollectionWebPolicy::canOverrideCollectionStatus($user));
+        $this->assertTrue(TransactionCollectionWebPolicy::canBulkCheckInAtFactory($user));
         $this->assertTrue(TransactionCollectionWebPolicy::canPerformFactoryActions($user));
     }
 
@@ -29,6 +30,7 @@ class TransactionCollectionWebPolicyTest extends TestCase
         $user->method('workRouteIds')->willReturn([10]);
 
         $this->assertFalse(TransactionCollectionWebPolicy::canOverrideCollectionStatus($user));
+        $this->assertFalse(TransactionCollectionWebPolicy::canBulkCheckInAtFactory($user));
         $this->assertTrue(TransactionCollectionWebPolicy::canPerformFactoryActions($user));
         $this->assertTrue(TransactionCollectionWebPolicy::userCanAccessTransactionRoute($user, 10));
         $this->assertFalse(TransactionCollectionWebPolicy::userCanAccessTransactionRoute($user, 99));

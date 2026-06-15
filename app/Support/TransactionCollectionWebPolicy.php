@@ -18,6 +18,14 @@ final class TransactionCollectionWebPolicy
     }
 
     /**
+     * ปุ่ม Check In ที่ศูนย์กำจัด (bulk) บนหน้ารถปฏิบัติงาน — เฉพาะ Super Admin / Admin / System Admin
+     */
+    public static function canBulkCheckInAtFactory(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    /**
      * ขั้น 4 / หน้ารถปฏิบัติงาน — Admin หรือพนักงานที่มีสิทธิ์รายการเก็บขน + อยู่ในสายงานของรายการ
      *
      * @param  object{route_parent_zone_id?: mixed}|null  $transaction

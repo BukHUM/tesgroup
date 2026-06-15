@@ -6,6 +6,7 @@ use App\Services\Factory\FactoryApprovalService;
 use App\Services\Factory\FactoryTruckOperationsService;
 use App\Services\Factory\FactoryVisitService;
 use App\Services\Factory\FactoryWeighingService;
+use App\Support\TransactionCollectionWebPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -62,6 +63,13 @@ class FactoryVisitController extends Controller
 
     public function checkInAtFactory(Request $request, int $car): RedirectResponse
     {
+        $user = $request->user();
+        abort_unless(
+            $user && TransactionCollectionWebPolicy::canBulkCheckInAtFactory($user),
+            403,
+            'เฉพาะ Super Admin / Admin ที่เช็คอินแบบนี้ได้',
+        );
+
         $request->validate([
             'factory_id' => 'required|integer|min:1',
             'date' => 'nullable|date_format:Y-m-d',
@@ -69,8 +77,7 @@ class FactoryVisitController extends Controller
 
         $date = $request->input('date', now()->format('Y-m-d'));
         $factoryId = (int) $request->factory_id;
-        $user = $request->user();
-        $routeIds = $user?->workRouteIds() ?? [];
+        $routeIds = $user->workRouteIds() ?? [];
 
         try {
             $result = $this->trucks->bulkCheckInAtFactory(

@@ -48,6 +48,8 @@
     };
 
     $canApprove = ! empty($truck['can_approve']);
+    $canBulkCheckInAtFactory = auth()->user()
+        && \App\Support\TransactionCollectionWebPolicy::canBulkCheckInAtFactory(auth()->user());
     $pendingCount = (int) ($truck['transactions_pending'] ?? 0);
     $approvedCount = (int) ($truck['transactions_approved'] ?? 0);
     $approvalTotal = (int) ($truck['transactions_total'] ?? 0);
@@ -216,9 +218,9 @@
                     @endif
                 </p>
             </div>
-            @if(! empty($truck['can_check_in_at_factory']) || ! empty($truck['can_weigh']))
+            @if(($canBulkCheckInAtFactory && ! empty($truck['can_check_in_at_factory'])) || ! empty($truck['can_weigh']))
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    @if(! empty($truck['can_check_in_at_factory']))
+                    @if($canBulkCheckInAtFactory && ! empty($truck['can_check_in_at_factory']))
                         <form method="POST"
                               action="{{ route('factory-visits.check-in-at-factory', ['car' => $truck['car_id']], false) }}"
                               onsubmit="return confirm('บันทึกเช็คอินที่ศูนย์กำจัดและเช็คเอาท์ทุกรายการที่เก็บแล้ว?');">
