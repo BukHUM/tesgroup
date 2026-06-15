@@ -163,14 +163,14 @@ class FactoryTruckOperationsService
             }
 
             $visit = $visitsByCar[$carId.'|'.$factoryId] ?? null;
-            $checkin = $checkins[$carId] ?? $checkins['driver:'.(int) ($first->driver_id ?? 0)] ?? null;
+            $checkin = $this->resolveGroupCheckin($txs, $carId, (int) ($first->driver_id ?? 0), $checkins, $visit);
 
             if (! $this->isActiveTruck($stats, $visit, $checkin)) {
                 continue;
             }
 
             $phase = $this->resolveTruckPhase($stats, $visit, $checkin);
-            $dashboardStatus = $this->resolveDashboardStatus($stats, $visit);
+            $dashboardStatus = $this->resolveDashboardStatus($stats, $visit, $checkin);
             $personnel = $this->aggregatePersonnel($txs, $personnelByTx);
 
             $groups[] = [
@@ -203,7 +203,7 @@ class FactoryTruckOperationsService
                 'visit_status_label' => $visit ? $visit->statusLabel() : null,
                 'net_weight_kg' => $visit?->net_weight_kg !== null ? (float) $visit->net_weight_kg : null,
                 'weight_delta_kg' => $visit?->weight_delta_kg !== null ? (float) $visit->weight_delta_kg : null,
-                'can_weigh' => $stats['stops_collected'] > 0 && $stats['stops_done_factory'] < $stats['stops_total'],
+                'can_weigh' => $this->canStartTruckWeighing($stats, $visit, $checkin),
             ];
         }
 
@@ -268,10 +268,10 @@ class FactoryTruckOperationsService
             $checkins = $this->factoryCheckinsForDate($workDate);
             $visitsByCar = $this->openVisitsByCar($workDate, $routeIds);
             $visit = $visitsByCar[$carId.'|'.$factoryId] ?? null;
-            $checkin = $checkins[$carId] ?? $checkins['driver:'.(int) ($first->driver_id ?? 0)] ?? null;
+            $checkin = $this->resolveGroupCheckin($txs, $carId, (int) ($first->driver_id ?? 0), $checkins, $visit);
 
             $phase = $this->resolveTruckPhase($stats, $visit, $checkin);
-            $dashboardStatus = $this->resolveDashboardStatus($stats, $visit);
+            $dashboardStatus = $this->resolveDashboardStatus($stats, $visit, $checkin);
             $personnel = $this->aggregatePersonnel($txs, $personnelByTx);
 
             $groups[] = [
@@ -305,7 +305,7 @@ class FactoryTruckOperationsService
                 'visit_status_label' => $visit ? $visit->statusLabel() : null,
                 'net_weight_kg' => $visit?->net_weight_kg !== null ? (float) $visit->net_weight_kg : null,
                 'weight_delta_kg' => $visit?->weight_delta_kg !== null ? (float) $visit->weight_delta_kg : null,
-                'can_weigh' => $stats['stops_collected'] > 0 && $stats['stops_done_factory'] < $stats['stops_total'],
+                'can_weigh' => $this->canStartTruckWeighing($stats, $visit, $checkin),
             ];
         }
 
@@ -337,27 +337,14 @@ class FactoryTruckOperationsService
 
         $first = $txs->first();
         $checkins = $this->factoryCheckinsForDate($date);
-        $checkin = $checkins[$carId] ?? $checkins['driver:'.(int) ($first->driver_id ?? 0)] ?? null;
         $visit = $this->findOpenVisit($carId, $factoryId, $date);
         if ($visit !== null) {
             $visit->load(['visitTransactions:id,factory_visit_id,transaction_id,approval_status']);
         }
-        if ($checkin === null && $visit?->arrived_at) {
-            $checkin = ['at' => $visit->arrived_at->toDateTimeString(), 'type' => 'visit'];
-        }
-        if ($checkin === null) {
-            $factoryCheckedInAt = $txs
-                ->pluck('factory_checked_in_at')
-                ->filter()
-                ->sort()
-                ->first();
-            if ($factoryCheckedInAt) {
-                $checkin = ['at' => (string) $factoryCheckedInAt, 'type' => 'transaction'];
-            }
-        }
+        $checkin = $this->resolveGroupCheckin($txs, $carId, (int) ($first->driver_id ?? 0), $checkins, $visit);
         $stats = $this->summarizeTransactions($txs);
         $phase = $this->resolveTruckPhase($stats, $visit, $checkin);
-        $dashboardStatus = $this->resolveDashboardStatus($stats, $visit);
+        $dashboardStatus = $this->resolveDashboardStatus($stats, $visit, $checkin);
 
         $approvalByTx = [];
         if ($visit !== null) {
@@ -440,9 +427,7 @@ class FactoryTruckOperationsService
             'transactions_approved' => $transactionsApproved,
             'transactions_total' => $transactionsTotal,
             'can_weigh' => ! $hasWeighSummary && (
-                ($stopsPendingCheckout === 0
-                    && $stats['stops_collected'] > 0
-                    && $stats['stops_done_factory'] < $stats['stops_total'])
+                ($this->canStartTruckWeighing($stats, $visit, $checkin) && $stopsPendingCheckout === 0)
                 || ($visit !== null
                     && $visit->gross_weight_kg !== null
                     && $visit->tare_weight_kg === null
@@ -489,6 +474,8 @@ class FactoryTruckOperationsService
      *   stops_total: int,
      *   stops_done_factory: int,
      *   stops_collected: int,
+     *   stops_en_route: int,
+     *   stops_factory_checked_in: int,
      *   stops_in_progress: int,
      *   stops_pending: int,
      *   sum_waste_kg: float,
@@ -501,6 +488,8 @@ class FactoryTruckOperationsService
             'stops_total' => 0,
             'stops_done_factory' => 0,
             'stops_collected' => 0,
+            'stops_en_route' => 0,
+            'stops_factory_checked_in' => 0,
             'stops_in_progress' => 0,
             'stops_pending' => 0,
             'sum_waste_kg' => 0.0,
@@ -511,12 +500,16 @@ class FactoryTruckOperationsService
             $stats['stops_total']++;
             if (TransactionListStatus::hasCompleted($tx)) {
                 $stats['stops_done_factory']++;
-            }
-            if (TransactionListStatus::hasHospitalCheckedOut($tx) && ! TransactionListStatus::hasCompleted($tx)) {
+            } elseif (TransactionListStatus::hasHospitalCheckedOut($tx)) {
                 $stats['stops_collected']++;
-            } elseif (TransactionListStatus::hasOperationalActivity($tx) && ! TransactionListStatus::hasHospitalCheckedOut($tx)) {
+                if (TransactionListStatus::hasFactoryCheckedIn($tx)) {
+                    $stats['stops_factory_checked_in']++;
+                } else {
+                    $stats['stops_en_route']++;
+                }
+            } elseif (TransactionListStatus::hasOperationalActivity($tx)) {
                 $stats['stops_in_progress']++;
-            } elseif (! TransactionListStatus::hasCompleted($tx)) {
+            } else {
                 $stats['stops_pending']++;
             }
             $activeDetails = $tx->details->where('inactive', 0);
@@ -553,8 +546,12 @@ class FactoryTruckOperationsService
             return ['key' => 'done', 'label' => 'เสร็จสิ้นทุกจุด'];
         }
 
-        if ($stats['stops_collected'] > 0 && $stats['stops_collected'] >= ($stats['stops_total'] - $stats['stops_done_factory'])) {
-            return ['key' => 'at_factory', 'label' => 'พร้อมชั่ง / กลับถึงโรงกำจัด'];
+        if (($stats['stops_en_route'] ?? 0) > 0 && ! $this->truckHasArrivedAtFactory($stats, $visit, $checkin)) {
+            return ['key' => 'en_route_factory', 'label' => 'กำลังส่งไปยังศูนย์กำจัด'];
+        }
+
+        if ($this->truckHasArrivedAtFactory($stats, $visit, $checkin)) {
+            return ['key' => 'at_factory', 'label' => 'ถึงโรงกำจัด / พร้อมชั่ง'];
         }
 
         if ($stats['stops_in_progress'] > 0) {
@@ -578,7 +575,7 @@ class FactoryTruckOperationsService
      * @param  array<string, mixed>  $stats
      * @return array{key: string, label: string}
      */
-    private function resolveDashboardStatus(array $stats, ?FactoryVisit $visit): array
+    private function resolveDashboardStatus(array $stats, ?FactoryVisit $visit, ?array $checkin = null): array
     {
         if ($stats['stops_done_factory'] >= $stats['stops_total'] && $stats['stops_total'] > 0) {
             return ['key' => 'approved', 'label' => 'อนุมัติแล้ว'];
@@ -610,12 +607,75 @@ class FactoryTruckOperationsService
             }
         }
 
-        $stillCollecting = ($stats['stops_collected'] + $stats['stops_done_factory']) < $stats['stops_total'];
+        $stillCollecting = ($stats['stops_in_progress'] + $stats['stops_pending']) > 0;
         if ($stillCollecting) {
             return ['key' => 'collecting', 'label' => 'กำลังเก็บขน'];
         }
 
+        if (($stats['stops_en_route'] ?? 0) > 0 && ! $this->truckHasArrivedAtFactory($stats, $visit, $checkin)) {
+            return ['key' => 'en_route_factory', 'label' => 'กำลังส่งไปยังศูนย์กำจัด'];
+        }
+
         return ['key' => 'at_factory', 'label' => 'ถึงโรงกำจัด'];
+    }
+
+    /**
+     * รถถึงโรงกำจัดแล้ว = มีเช็คอินที่ศูนย์ / visit / รายการที่ factory_checked_in_at แล้ว
+     *
+     * @param  array<string, mixed>  $stats
+     * @param  array{at: string, type?: string}|null  $checkin
+     */
+    private function truckHasArrivedAtFactory(array $stats, ?FactoryVisit $visit, ?array $checkin = null): bool
+    {
+        if ($visit !== null) {
+            return true;
+        }
+
+        if ($checkin !== null) {
+            return true;
+        }
+
+        return ($stats['stops_factory_checked_in'] ?? 0) > 0;
+    }
+
+    /**
+     * @param  array<string, mixed>  $stats
+     */
+    private function canStartTruckWeighing(array $stats, ?FactoryVisit $visit, ?array $checkin = null): bool
+    {
+        if ($stats['stops_done_factory'] >= $stats['stops_total']) {
+            return false;
+        }
+
+        return $this->truckHasArrivedAtFactory($stats, $visit, $checkin);
+    }
+
+    /**
+     * @param  Collection<int, Transaction>  $txs
+     * @param  array<int|string, array{at: string, type: string}>  $checkins
+     * @return array{at: string, type: string}|null
+     */
+    private function resolveGroupCheckin(Collection $txs, int $carId, int $driverId, array $checkins, ?FactoryVisit $visit): ?array
+    {
+        $checkin = $checkins[$carId] ?? ($driverId > 0 ? ($checkins['driver:'.$driverId] ?? null) : null);
+
+        if ($checkin === null && $visit?->arrived_at) {
+            $checkin = ['at' => $visit->arrived_at->toDateTimeString(), 'type' => 'visit'];
+        }
+
+        if ($checkin === null) {
+            $factoryCheckedInAt = $txs
+                ->pluck('factory_checked_in_at')
+                ->filter()
+                ->sort()
+                ->first();
+
+            if ($factoryCheckedInAt) {
+                $checkin = ['at' => (string) $factoryCheckedInAt, 'type' => 'transaction'];
+            }
+        }
+
+        return $checkin;
     }
 
     /**

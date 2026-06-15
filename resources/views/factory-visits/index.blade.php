@@ -25,7 +25,7 @@
 
     $statusBadgeClass = fn (array $row): string => match ($row['dashboard_status_key'] ?? $row['phase'] ?? '') {
         'pending_approval', 'weighed' => 'ops-status--approval',
-        'collecting' => 'ops-status--collecting',
+        'collecting', 'en_route_factory' => 'ops-status--collecting',
         'at_factory' => 'ops-status--factory',
         'approved' => 'ops-status--approved',
         default => 'ops-status--muted',

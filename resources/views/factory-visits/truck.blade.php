@@ -23,7 +23,7 @@
     $statusBadgeClass = match ($statusKey) {
         'weighed_done' => 'ops-status--factory',
         'pending_approval', 'weighed' => 'ops-status--approval',
-        'collecting' => 'ops-status--collecting',
+        'collecting', 'en_route_factory' => 'ops-status--collecting',
         'at_factory', 'weighing' => 'ops-status--factory',
         'approved' => 'ops-status--approved',
         default => 'ops-status--muted',
