@@ -10,11 +10,11 @@
     $canFactoryWeb = auth()->user() && TransactionCollectionWebPolicy::canPerformFactoryActions(auth()->user(), $transaction);
     $hasFlowActions = ($canStartDeparture || $canCheckIn || $canCheckOutHospital) && $canOverrideCollectionStatus
         || ($canFinishFactory && $canFactoryWeb);
-    $factoryTruckUrl = ($transaction->car_id && $transaction->factory_id && $transaction->doc_date)
+    $factoryTruckUrl = ($transaction->car_id && $transaction->factory_id && TransactionListStatus::docDateYmd($transaction))
         ? route('factory-visits.truck', [
             'car' => $transaction->car_id,
             'factory_id' => $transaction->factory_id,
-            'date' => $transaction->doc_date->format('Y-m-d'),
+            'date' => TransactionListStatus::docDateYmd($transaction),
         ], false)
         : null;
     $hasFlowInfo = ($transaction->track_token && TransactionListStatus::isDeparting($transaction))

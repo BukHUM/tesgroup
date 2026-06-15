@@ -130,6 +130,22 @@ final class TransactionListStatus
         return ! empty($row->completed_at);
     }
 
+    /** วันที่เอกสาร Y-m-d — รองรับ Carbon และ string จาก unified query */
+    public static function docDateYmd(object $row): ?string
+    {
+        if (empty($row->doc_date)) {
+            return null;
+        }
+
+        if ($row->doc_date instanceof \DateTimeInterface) {
+            return $row->doc_date->format('Y-m-d');
+        }
+
+        $raw = substr((string) $row->doc_date, 0, 10);
+
+        return $raw !== '' ? $raw : null;
+    }
+
     /**
      * ขั้นที่ 1 — กำลังเดินทาง (เว็บทดสอบ / มือถือ)
      */

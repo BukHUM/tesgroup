@@ -170,4 +170,17 @@ class TransactionListStatusTest extends TestCase
         $this->assertTrue(TransactionListStatus::canCheckOutHospital($row));
         $this->assertFalse(TransactionListStatus::canFinishAtFactory($row));
     }
+
+    public function test_doc_date_ymd_accepts_string_and_datetime(): void
+    {
+        $this->assertSame(
+            '2026-06-14',
+            TransactionListStatus::docDateYmd((object) ['doc_date' => '2026-06-14 00:00:00'])
+        );
+        $this->assertSame(
+            '2026-06-14',
+            TransactionListStatus::docDateYmd((object) ['doc_date' => new \DateTimeImmutable('2026-06-14')])
+        );
+        $this->assertNull(TransactionListStatus::docDateYmd((object) ['doc_date' => null]));
+    }
 }

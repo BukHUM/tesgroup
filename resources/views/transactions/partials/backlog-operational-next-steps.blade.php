@@ -6,11 +6,11 @@
     $canFinishFactory = TransactionListStatus::canFinishAtFactory($transaction, ! empty($transaction->is_archived));
     $needsFactoryReceipt = TransactionListStatus::isEnRouteToFactory($transaction)
         || TransactionListStatus::hasFactoryCheckedIn($transaction);
-    $factoryTruckUrl = ($transaction->car_id && $transaction->factory_id && $transaction->doc_date)
+    $factoryTruckUrl = ($transaction->car_id && $transaction->factory_id && TransactionListStatus::docDateYmd($transaction))
         ? route('factory-visits.truck', [
             'car' => $transaction->car_id,
             'factory_id' => $transaction->factory_id,
-            'date' => $transaction->doc_date->format('Y-m-d'),
+            'date' => TransactionListStatus::docDateYmd($transaction),
         ], false)
         : null;
 @endphp
