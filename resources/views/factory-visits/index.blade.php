@@ -256,7 +256,7 @@
                                         <div class="text-[10px] font-medium text-amber-800 mt-0.5">
                                             แผน {{ $workDateLabel }}
                                         </div>
-                                    @elseif($t['factory_checkin_at'])
+                                    @elseif($t['factory_checkin_at'] ?? null)
                                         <div class="text-[10px] text-gray-400 mt-0.5">
                                             เช็คอิน {{ \Illuminate\Support\Str::of($t['factory_checkin_at'])->substr(11, 5) }}
                                         </div>
@@ -394,7 +394,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-        const initialFilter = {{ $overdueTrucksCount > 0 ? "'overdue_carryover'" : "'all'" }};
+        const initialFilter = @json($overdueTrucksCount > 0 ? 'overdue_carryover' : 'all');
         filterFactoryTrucks(initialFilter);
 
         document.querySelectorAll('.ops-truck-table__row--clickable').forEach(row => {
