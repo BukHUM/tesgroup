@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\Transaction;
 use App\Models\User;
 
 /**
@@ -20,8 +19,10 @@ final class TransactionCollectionWebPolicy
 
     /**
      * ขั้น 4 / หน้ารถปฏิบัติงาน — Admin หรือพนักงานที่มีสิทธิ์รายการเก็บขน + อยู่ในสายงานของรายการ
+     *
+     * @param  object{route_parent_zone_id?: mixed}|null  $transaction
      */
-    public static function canPerformFactoryActions(User $user, ?Transaction $transaction = null): bool
+    public static function canPerformFactoryActions(User $user, ?object $transaction = null): bool
     {
         if ($user->isAdmin()) {
             return true;

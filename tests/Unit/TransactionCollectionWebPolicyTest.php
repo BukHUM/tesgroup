@@ -42,4 +42,16 @@ class TransactionCollectionWebPolicyTest extends TestCase
 
         $this->assertFalse(TransactionCollectionWebPolicy::canPerformFactoryActions($user));
     }
+
+    public function test_accepts_std_class_row_from_unified_query(): void
+    {
+        $user = $this->createMock(User::class);
+        $user->method('isAdmin')->willReturn(false);
+        $user->method('hasWebPermission')->willReturn(true);
+        $user->method('workRouteIds')->willReturn([5]);
+
+        $row = (object) ['route_parent_zone_id' => 5];
+
+        $this->assertTrue(TransactionCollectionWebPolicy::canPerformFactoryActions($user, $row));
+    }
 }
