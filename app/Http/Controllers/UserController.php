@@ -769,7 +769,7 @@ class UserController extends Controller
         return ParentZone::query()
             ->routes()
             ->active()
-            ->with('parentZone')
+            ->with(['parentZone', 'thailandProvinces'])
             ->orderBy('parent_zone_name')
             ->get();
     }

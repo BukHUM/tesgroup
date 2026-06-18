@@ -63,7 +63,7 @@
                         'wrapperClass' => 'relative w-full min-w-0',
                         'options' => $routeZones->map(fn ($route) => [
                             'id' => $route->id,
-                            'label' => $route->display_label,
+                            'label' => $route->routeHospitalDisplayLabel(),
                         ])->all(),
                     ])
                 </div>
