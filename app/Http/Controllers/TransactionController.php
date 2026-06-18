@@ -18,10 +18,13 @@ use App\Models\User;
 use App\Models\Car;
 use App\Services\TransactionPerformanceService;
 use App\Services\TransactionFactorySelectionService;
+use App\Services\TransactionIndexRowHydrator;
 use App\Services\TransactionRecurrenceService;
 use App\Services\TransactionRecurrenceSeriesService;
 use App\Services\Portal\CustomerPortalQueryService;
 use App\Services\TransactionSeriesUpdateService;
+use App\Services\TransactionDailyCrewService;
+use App\Services\TransactionDailyHospitalBlockService;
 use App\Services\TransactionPersonnelService;
 use App\Support\TransactionPersonnelPayload;
 use App\Models\TransactionWorker;
@@ -79,49 +82,13 @@ class TransactionController extends Controller
         $query = $unified->indexTableAlias($request, $startDate, $endDate, 't')
             ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
             ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
-            ->selectRaw('t.*, h.hospital_name, f.full_name as factory_name');
+            ->selectRaw('t.*, h.hospital_name, h.parent_zone_id as hospital_parent_zone_id, f.full_name as factory_name');
 
         $unified->applyIndexFilters($query, $request, $startDate, $endDate, 't');
 
         $transactions = $query->orderBy('t.created_at', 'desc')->paginate(15)->withQueryString();
 
-        $wasteTypeIds = $transactions->pluck('waste_type_id')->unique()->filter()->values();
-        $wasteTypesById = WasteType::whereIn('id', $wasteTypeIds)->get()->keyBy('id');
-        $liveIdSet = Transaction::whereIn('id', $transactions->pluck('id'))->pluck('id')->flip();
-
-        $workersByTx = TransactionWorker::query()
-            ->whereIn('transaction_id', $transactions->pluck('id'))
-            ->where('inactive', 0)
-            ->get()
-            ->groupBy('transaction_id');
-
-        $satisfactionsByTx = \App\Models\CollectionSatisfaction::query()
-            ->whereIn('transaction_id', $transactions->pluck('id'))
-            ->get()
-            ->keyBy('transaction_id');
-
-        $userIds = $transactions->pluck('driver_id')
-            ->merge($workersByTx->flatten()->pluck('user_id'))
-            ->unique()
-            ->filter();
-        $usersById = User::whereIn('id', $userIds)->get(['id', 'full_name', 'uname'])->keyBy('id');
-
-        foreach ($transactions as $row) {
-            $row->hospital = (object) ['hospital_name' => $row->hospital_name ?? null];
-            $row->factory = (object) ['full_name' => $row->factory_name ?? null];
-            $row->wasteType = $wasteTypesById[$row->waste_type_id] ?? null;
-            $row->driver = $row->driver_id ? ($usersById[$row->driver_id] ?? null) : null;
-            $row->display_ref_no = TransactionRefNo::display($row->ref_no ?? null, $row->id);
-            $txWorkers = $workersByTx->get($row->id) ?? collect();
-            $row->collection_workers = $txWorkers
-                ->where('role', TransactionWorker::ROLE_WORKER)
-                ->sortBy('seq')
-                ->map(fn (TransactionWorker $w) => $usersById[$w->user_id] ?? null)
-                ->filter()
-                ->values();
-            $row->is_archived = ! $liveIdSet->has($row->id);
-            $row->collectionSatisfaction = $satisfactionsByTx->get($row->id);
-        }
+        app(TransactionIndexRowHydrator::class)->hydrate($transactions);
 
         $stats = $this->performanceService->getStats();
         $hospitals = $this->performanceService->getHospitals();
@@ -187,6 +154,61 @@ class TransactionController extends Controller
     }
 
     /**
+     * ชุดพนักงาน+รถของคนขับในวันเดียวกัน (สำหรับฟอร์มเพิ่ม/แก้ไขรายการ)
+     */
+    public function dayCrewLookup(Request $request): JsonResponse
+    {
+        $request->validate([
+            'driver_id' => 'required|integer|min:1',
+            'doc_date' => 'required|date',
+            'exclude_transaction_id' => 'nullable|integer|min:1',
+        ]);
+
+        $driverId = (int) $request->driver_id;
+        $docDate = $request->date('doc_date')->toDateString();
+        $excludeId = $request->filled('exclude_transaction_id')
+            ? (int) $request->exclude_transaction_id
+            : null;
+
+        $service = app(TransactionDailyCrewService::class);
+        $crew = $service->resolve($driverId, $docDate, $excludeId);
+
+        if ($crew === null) {
+            return response()->json([
+                'locked' => false,
+                'blocked_car_ids' => $service->carIdsBlockedForDate($docDate, $excludeId, $driverId),
+            ]);
+        }
+
+        return response()->json(array_merge($crew, [
+            'blocked_car_ids' => $service->carIdsBlockedForDate($docDate, $excludeId, $driverId),
+        ]));
+    }
+
+    /**
+     * โรงพยาบาลที่มีรายการเก็บขนในวันเดียวกันแล้ว (สำหรับฟอร์มเพิ่มรายการ)
+     */
+    public function dayHospitalsLookup(Request $request): JsonResponse
+    {
+        $request->validate([
+            'doc_date' => 'required|date',
+            'exclude_transaction_id' => 'nullable|integer|min:1',
+        ]);
+
+        $docDate = $request->date('doc_date')->toDateString();
+        $excludeId = $request->filled('exclude_transaction_id')
+            ? (int) $request->exclude_transaction_id
+            : null;
+
+        $blockedIds = app(TransactionDailyHospitalBlockService::class)
+            ->hospitalIdsWithActiveJobOnDate($docDate, $excludeId);
+
+        return response()->json([
+            'blocked_hospital_ids' => $blockedIds,
+        ]);
+    }
+
+    /**
      * Store a newly created resource in storage.
      */
     public function store(Request $request, TransactionRecurrenceService $recurrence, TransactionRecurrenceSeriesService $seriesService)
@@ -226,6 +248,7 @@ class TransactionController extends Controller
             $this->assertCarMatchesRoute((int) $request->route_parent_zone_id, (int) $request->car_id);
         }
         $this->assertDistinctWorkerSlots($request);
+        $this->assertDailyCrewConsistency($request);
 
         foreach ([1, 2, 3, 4, 5] as $workerSlot) {
             $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
@@ -302,6 +325,11 @@ class TransactionController extends Controller
 
             $seriesId = (string) Str::uuid();
         }
+
+        $this->assertHospitalAvailableForDates(
+            (int) $request->hospital_id,
+            array_column($occurrences, 'doc_date'),
+        );
 
         $basePayload = $this->transactionPayloadFromRequest($request);
         $created = [];
@@ -691,6 +719,11 @@ class TransactionController extends Controller
 
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
         $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
+        $this->assertHospitalAvailableForDates(
+            (int) $request->hospital_id,
+            [$request->date('doc_date')->toDateString()],
+            (int) $transaction->id,
+        );
         $this->assertFactoryMatchesRouteRegion(
             (int) $request->route_parent_zone_id,
             (int) $request->hospital_id,
@@ -701,6 +734,7 @@ class TransactionController extends Controller
         }
         $this->assertPersonnelMatchesRoute((int) $request->route_parent_zone_id, (int) $request->driver_id, 'driver_id');
         $this->assertDistinctWorkerSlots($request);
+        $this->assertDailyCrewConsistency($request, (int) $transaction->id);
         foreach ([1, 2, 3, 4, 5] as $workerSlot) {
             $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
             if ($workerId > 0) {
@@ -1582,6 +1616,66 @@ class TransactionController extends Controller
                 ]);
             }
             $seen[$workerId] = $workerSlot;
+        }
+    }
+
+    private function assertDailyCrewConsistency(Request $request, ?int $excludeTransactionId = null): void
+    {
+        $driverId = (int) $request->input('driver_id', 0);
+        $docDateRaw = $request->input('doc_date');
+        if ($driverId <= 0 || ! $docDateRaw) {
+            return;
+        }
+
+        $docDate = \Carbon\Carbon::parse($docDateRaw)->toDateString();
+        $service = app(TransactionDailyCrewService::class);
+        $crew = $service->resolve($driverId, $docDate, $excludeTransactionId);
+        $submittedWorkers = $service->submittedWorkerIdsFromRequest($request);
+        $carId = (int) $request->input('car_id', 0);
+
+        if ($crew !== null) {
+            if (! $service->workersMatch($crew['workers'], $submittedWorkers)) {
+                throw ValidationException::withMessages([
+                    'worker_id1' => 'ชุดพนักงานเก็บขนต้องตรงกับรายการแรกของคนขับในวันนี้ (รายการ #'.$crew['source_transaction_id'].')',
+                ]);
+            }
+
+            $lockedCarId = $crew['car_id'];
+            if ($lockedCarId !== null && $lockedCarId > 0 && $carId !== $lockedCarId) {
+                throw ValidationException::withMessages([
+                    'car_id' => 'รถต้องตรงกับรายการแรกของคนขับในวันนี้ ('.($crew['car_no'] ?? $lockedCarId).')',
+                ]);
+            }
+        } elseif ($carId > 0) {
+            $blocked = $service->carIdsBlockedForDate($docDate, $excludeTransactionId, $driverId);
+            if (in_array($carId, $blocked, true)) {
+                throw ValidationException::withMessages([
+                    'car_id' => 'รถคันนี้ถูกใช้งานโดยคนขับอื่นในวันนี้แล้ว',
+                ]);
+            }
+        }
+    }
+
+    /**
+     * @param  list<string>  $docDates
+     */
+    private function assertHospitalAvailableForDates(int $hospitalId, array $docDates, ?int $excludeTransactionId = null): void
+    {
+        if ($hospitalId <= 0 || $docDates === []) {
+            return;
+        }
+
+        $service = app(TransactionDailyHospitalBlockService::class);
+
+        foreach ($docDates as $docDate) {
+            if (! is_string($docDate) || trim($docDate) === '') {
+                continue;
+            }
+            if ($service->hospitalHasActiveJobOnDate($hospitalId, $docDate, $excludeTransactionId)) {
+                throw ValidationException::withMessages([
+                    'hospital_id' => 'โรงพยาบาลนี้มีรายการเก็บขนในวันที่ '.\Carbon\Carbon::parse($docDate)->format('d/m/Y').' แล้ว',
+                ]);
+            }
         }
     }
 

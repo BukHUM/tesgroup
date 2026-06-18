@@ -177,6 +177,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/transactions/{transaction}/mark-complete', [TransactionController::class, 'markComplete'])->name('transactions.mark-complete');
         Route::post('/transactions/bulk-status', [TransactionController::class, 'bulkStatusAction'])->name('transactions.bulk-status');
         Route::post('/transactions/resolve-backlog', [TransactionController::class, 'resolveBacklogAction'])->name('transactions.resolve-backlog');
+        Route::get('/transactions/day-crew', [TransactionController::class, 'dayCrewLookup'])->name('transactions.day-crew');
+        Route::get('/transactions/day-hospitals', [TransactionController::class, 'dayHospitalsLookup'])->name('transactions.day-hospitals');
         Route::resource('transactions', TransactionController::class);
         Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
         Route::post('/transactions/{transaction}/approve-edit', [TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');

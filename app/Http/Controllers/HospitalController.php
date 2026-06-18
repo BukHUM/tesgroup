@@ -20,6 +20,7 @@ use App\Models\Transaction;
 use App\Models\TransactionWorker;
 use App\Models\User;
 use App\Models\WasteType;
+use App\Services\TransactionIndexRowHydrator;
 use App\Services\TransactionRecurrenceSeriesService;
 use App\Services\TransactionUnifiedQueryService;
 use App\Support\TransactionRefNo;
@@ -819,7 +820,7 @@ class HospitalController extends Controller
             ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
             ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
             ->where('t.hospital_id', $hospital->id)
-            ->selectRaw('t.*, h.hospital_name, f.full_name as factory_name');
+            ->selectRaw('t.*, h.hospital_name, h.parent_zone_id as hospital_parent_zone_id, f.full_name as factory_name');
 
         if ($seriesMode) {
             $query->where('t.recurrence_series_id', $seriesId);
@@ -863,43 +864,7 @@ class HospitalController extends Controller
      */
     private function hydrateTransactionIndexRows(LengthAwarePaginator $transactions): void
     {
-        $wasteTypeIds = collect($transactions->items())->pluck('waste_type_id')->unique()->filter()->values();
-        $wasteTypesById = WasteType::whereIn('id', $wasteTypeIds)->get()->keyBy('id');
-        $liveIdSet = Transaction::whereIn('id', collect($transactions->items())->pluck('id'))->pluck('id')->flip();
-
-        $workersByTx = TransactionWorker::query()
-            ->whereIn('transaction_id', collect($transactions->items())->pluck('id'))
-            ->where('inactive', 0)
-            ->get()
-            ->groupBy('transaction_id');
-
-        $satisfactionsByTx = CollectionSatisfaction::query()
-            ->whereIn('transaction_id', collect($transactions->items())->pluck('id'))
-            ->get()
-            ->keyBy('transaction_id');
-
-        $userIds = collect($transactions->items())->pluck('driver_id')
-            ->merge($workersByTx->flatten()->pluck('user_id'))
-            ->unique()
-            ->filter();
-        $usersById = User::whereIn('id', $userIds)->get(['id', 'full_name', 'uname'])->keyBy('id');
-
-        foreach ($transactions as $row) {
-            $row->hospital = (object) ['hospital_name' => $row->hospital_name ?? null];
-            $row->factory = (object) ['full_name' => $row->factory_name ?? null];
-            $row->wasteType = $wasteTypesById[$row->waste_type_id] ?? null;
-            $row->driver = $row->driver_id ? ($usersById[$row->driver_id] ?? null) : null;
-            $row->display_ref_no = TransactionRefNo::display($row->ref_no ?? null, $row->id);
-            $txWorkers = $workersByTx->get($row->id) ?? collect();
-            $row->collection_workers = $txWorkers
-                ->where('role', TransactionWorker::ROLE_WORKER)
-                ->sortBy('seq')
-                ->map(fn (TransactionWorker $w) => $usersById[$w->user_id] ?? null)
-                ->filter()
-                ->values();
-            $row->is_archived = ! $liveIdSet->has($row->id);
-            $row->collectionSatisfaction = $satisfactionsByTx->get($row->id);
-        }
+        app(TransactionIndexRowHydrator::class)->hydrate($transactions);
     }
 
     /**

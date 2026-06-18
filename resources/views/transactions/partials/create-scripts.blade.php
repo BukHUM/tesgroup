@@ -4,8 +4,14 @@
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+@php
+    $txDayCrewExcludeId = isset($transaction) ? (int) $transaction->id : null;
+@endphp
 <script>
 const TX_WORKER_SLOT_COUNT = {{ (int) config('transaction.worker_form_slots', 3) }};
+const TX_DAY_CREW_LOOKUP_URL = @json(route('transactions.day-crew'));
+const TX_DAY_HOSPITALS_LOOKUP_URL = @json(route('transactions.day-hospitals'));
+const TX_DAY_CREW_EXCLUDE_ID = @json($txDayCrewExcludeId);
 document.addEventListener('DOMContentLoaded', function() {
     // ตั้งค่า Flatpickr สำหรับ doc_date
     const docDateInput = document.getElementById('doc_date_display');
@@ -31,6 +37,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     const isoDate = instance.formatDate(selectedDates[0], 'Y-m-d');
                     docDateHidden.value = isoDate;
                     docDateHidden.dispatchEvent(new Event('change', { bubbles: true }));
+                    if (typeof fetchDailyCrew === 'function') fetchDailyCrew();
+                    if (typeof fetchDayHospitals === 'function') fetchDayHospitals();
                     if (typeof countRecurrencePreview === 'function') countRecurrencePreview();
                     if (window.__lastPickedHospital) {
                         applyHospitalRoundTimes(window.__lastPickedHospital);
@@ -50,6 +58,8 @@ document.addEventListener('DOMContentLoaded', function() {
             if (window.__lastPickedHospital) {
                 applyHospitalRoundTimes(window.__lastPickedHospital);
             }
+            if (typeof fetchDailyCrew === 'function') fetchDailyCrew();
+            if (typeof fetchDayHospitals === 'function') fetchDayHospitals();
         });
     }
 
@@ -159,10 +169,45 @@ document.addEventListener('DOMContentLoaded', function() {
     const factoryHint = document.getElementById('factory_route_hint');
     const factoryHidden = document.getElementById('factory_id');
     const personnelHint = document.getElementById('personnel_route_hint');
+    const dailyCrewHint = document.getElementById('personnel_daily_crew_hint');
     const driverSearch = document.getElementById('driver_search');
     const driverHidden = document.getElementById('driver_id');
     const carSearch = document.getElementById('car_search');
     const carHidden = document.getElementById('car_id');
+
+    let dailyCrewState = {
+        locked: false,
+        workers: {},
+        workerLabels: {},
+        carId: null,
+        carNo: null,
+        blockedCarIds: [],
+        sourceTransactionId: null,
+    };
+    let dailyCrewFetchToken = 0;
+    let blockedHospitalIds = [];
+    let dayHospitalsFetchToken = 0;
+
+    function hospitalIsBlockedForDate(item) {
+        if (!item || TX_HOSPITAL_LOCKED) {
+            return false;
+        }
+        return blockedHospitalIds.includes(parseInt(item.id, 10));
+    }
+
+    function syncDailyCrewFieldLocks() {
+        if (!dailyCrewState.locked) {
+            return;
+        }
+        for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
+            const ws = document.getElementById('worker_search' + i);
+            if (ws) ws.disabled = true;
+        }
+        if (dailyCrewState.carId && carSearch) {
+            carSearch.disabled = true;
+        }
+    }
+
     const hospitalWorkflowBlock = document.getElementById('hospital_workflow_block');
     const contractPanel = document.getElementById('hospital_contract_panel');
     const contractNameLine = document.getElementById('hospital_contract_name');
@@ -1054,6 +1099,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const ws = document.getElementById('worker_search' + i);
             if (ws) ws.disabled = !hasRoute;
         }
+        syncDailyCrewFieldLocks();
         if (!hasRoute && !TX_HOSPITAL_LOCKED) {
             if (hospitalSearch) hospitalSearch.value = '';
             const hid = document.getElementById('hospital_id');
@@ -1154,6 +1200,196 @@ document.addEventListener('DOMContentLoaded', function() {
     const allDrivers = allUsers.filter(user => userHasDepartment(user, DEPT_DRIVER));
     const baseCollectionWorkers = allUsers.filter(user => userHasDepartment(user, DEPT_COLLECTION_WORKER));
 
+    function resetDailyCrewState() {
+        dailyCrewState = {
+            locked: false,
+            workers: {},
+            workerLabels: {},
+            carId: null,
+            carNo: null,
+            blockedCarIds: [],
+            sourceTransactionId: null,
+        };
+    }
+
+    function applyDailyCrewUI() {
+        if (dailyCrewHint) {
+            dailyCrewHint.classList.toggle('hidden', !dailyCrewState.locked);
+        }
+
+        if (!dailyCrewState.locked) {
+            syncRouteUi();
+            return;
+        }
+
+        for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
+            const wh = document.getElementById('worker_id' + i);
+            const ws = document.getElementById('worker_search' + i);
+            if (!wh || !ws) continue;
+            const workerId = dailyCrewState.workers[i];
+            if (workerId) {
+                const user = allUsers.find(u => String(u.id) === String(workerId));
+                wh.value = workerId;
+                ws.value = user ? user.full_name : (dailyCrewState.workerLabels[i] || '');
+            } else {
+                wh.value = '';
+                ws.value = '';
+            }
+            ws.disabled = true;
+        }
+
+        if (dailyCrewState.carId && carHidden && carSearch) {
+            carHidden.value = dailyCrewState.carId;
+            carSearch.value = dailyCrewState.carNo || '';
+            const carItem = allCars.find(c => String(c.id) === String(dailyCrewState.carId));
+            if (carItem && !dailyCrewState.carNo) {
+                carSearch.value = carItem.car_no || '';
+            }
+            carSearch.disabled = true;
+        } else {
+            syncRouteUi();
+        }
+    }
+
+    function releaseDailyCrewUI() {
+        resetDailyCrewState();
+        if (dailyCrewHint) dailyCrewHint.classList.add('hidden');
+        syncRouteUi();
+    }
+
+    function carIsBlockedForDailyCrew(carItem) {
+        if (!carItem) return false;
+        const id = parseInt(carItem.id, 10);
+        if (dailyCrewState.blockedCarIds.includes(id)) return true;
+        if (dailyCrewState.locked && dailyCrewState.carId && id !== parseInt(dailyCrewState.carId, 10)) {
+            return true;
+        }
+        return false;
+    }
+
+    async function fetchDailyCrew() {
+        const driverId = driverHidden && driverHidden.value ? parseInt(driverHidden.value, 10) : 0;
+        const docDate = docDateHidden && docDateHidden.value ? docDateHidden.value : '';
+        if (!driverId || !docDate) {
+            releaseDailyCrewUI();
+            return;
+        }
+
+        const token = ++dailyCrewFetchToken;
+        const params = new URLSearchParams({
+            driver_id: String(driverId),
+            doc_date: docDate,
+        });
+        if (TX_DAY_CREW_EXCLUDE_ID) {
+            params.set('exclude_transaction_id', String(TX_DAY_CREW_EXCLUDE_ID));
+        }
+
+        try {
+            const response = await fetch(TX_DAY_CREW_LOOKUP_URL + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!response.ok || token !== dailyCrewFetchToken) {
+                return;
+            }
+            const data = await response.json();
+            if (token !== dailyCrewFetchToken) {
+                return;
+            }
+
+            dailyCrewState.blockedCarIds = Array.isArray(data.blocked_car_ids)
+                ? data.blocked_car_ids.map(id => parseInt(id, 10)).filter(id => id > 0)
+                : [];
+
+            if (data.locked) {
+                dailyCrewState.locked = true;
+                dailyCrewState.workers = data.workers || {};
+                dailyCrewState.workerLabels = data.worker_labels || {};
+                dailyCrewState.carId = data.car_id ? parseInt(data.car_id, 10) : null;
+                dailyCrewState.carNo = data.car_no || null;
+                dailyCrewState.sourceTransactionId = data.source_transaction_id || null;
+                applyDailyCrewUI();
+            } else {
+                dailyCrewState.locked = false;
+                dailyCrewState.workers = {};
+                dailyCrewState.workerLabels = {};
+                dailyCrewState.carId = null;
+                dailyCrewState.carNo = null;
+                dailyCrewState.sourceTransactionId = null;
+                if (dailyCrewHint) dailyCrewHint.classList.add('hidden');
+                syncRouteUi();
+                if (carHidden && carHidden.value && carIsBlockedForDailyCrew(allCars.find(c => String(c.id) === String(carHidden.value)))) {
+                    carHidden.value = '';
+                    if (carSearch) carSearch.value = '';
+                }
+            }
+        } catch (err) {
+            console.warn('day-crew lookup failed', err);
+        }
+    }
+
+    function clearHospitalIfBlockedForDate() {
+        if (TX_HOSPITAL_LOCKED) {
+            return;
+        }
+        const hid = document.getElementById('hospital_id');
+        if (!hid || !hid.value) {
+            return;
+        }
+        if (!blockedHospitalIds.includes(parseInt(hid.value, 10))) {
+            return;
+        }
+        hid.value = '';
+        if (hospitalSearch) hospitalSearch.value = '';
+        window.__lastPickedHospital = null;
+        updateHospitalContractPanel(null);
+        setHospitalWorkflowEnabled(false);
+        clearFactoryIfInvalid();
+        syncRouteUi();
+    }
+
+    async function fetchDayHospitals() {
+        if (TX_HOSPITAL_LOCKED) {
+            return;
+        }
+        const docDate = docDateHidden && docDateHidden.value ? docDateHidden.value : '';
+        if (!docDate) {
+            blockedHospitalIds = [];
+            return;
+        }
+
+        const token = ++dayHospitalsFetchToken;
+        const params = new URLSearchParams({ doc_date: docDate });
+        if (TX_DAY_CREW_EXCLUDE_ID) {
+            params.set('exclude_transaction_id', String(TX_DAY_CREW_EXCLUDE_ID));
+        }
+
+        try {
+            const response = await fetch(TX_DAY_HOSPITALS_LOOKUP_URL + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!response.ok || token !== dayHospitalsFetchToken) {
+                return;
+            }
+            const data = await response.json();
+            if (token !== dayHospitalsFetchToken) {
+                return;
+            }
+
+            blockedHospitalIds = Array.isArray(data.blocked_hospital_ids)
+                ? data.blocked_hospital_ids.map(id => parseInt(id, 10)).filter(id => id > 0)
+                : [];
+
+            clearHospitalIfBlockedForDate();
+
+            const hospitalDd = document.getElementById('hospital_dropdown');
+            if (hospitalSearch && hospitalDd && !hospitalDd.classList.contains('hidden')) {
+                hospitalSearch.dispatchEvent(new Event('input'));
+            }
+        } catch (err) {
+            console.warn('day-hospitals lookup failed', err);
+        }
+    }
+
     function getWorkerPoolForSlot(slot) {
         const poolById = new Map();
         baseCollectionWorkers.forEach(user => poolById.set(user.id, user));
@@ -1171,7 +1407,14 @@ document.addEventListener('DOMContentLoaded', function() {
             if (otherId && otherId.value) excludeIds.add(String(otherId.value));
         }
 
-        return [...poolById.values()].filter(user => !excludeIds.has(String(user.id)));
+        let pool = [...poolById.values()].filter(user => !excludeIds.has(String(user.id)));
+
+        if (dailyCrewState.locked && Object.keys(dailyCrewState.workers).length > 0) {
+            const allowedIds = new Set(Object.values(dailyCrewState.workers).map(String));
+            pool = pool.filter(user => allowedIds.has(String(user.id)));
+        }
+
+        return pool;
     }
 
     function syncWorkerSlotExclusivity(changedSlot) {
@@ -1461,6 +1704,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const filteredData = resolveDataArray().filter(item => {
                 if (type === 'hospital') {
                     if (!hospitalMatchesRoute(item)) return false;
+                    if (hospitalIsBlockedForDate(item)) return false;
                     if (searchTerm.length === 0) return true;
                     const subline = (item.list_subline || '').toLowerCase();
                     const code = (item.hospital_code || '').toLowerCase();
@@ -1482,6 +1726,7 @@ document.addEventListener('DOMContentLoaded', function() {
                            (item.user_code && item.user_code.toLowerCase().includes(searchTerm));
                 } else if (type === 'car') {
                     if (!carMatchesRoute(item)) return false;
+                    if (carIsBlockedForDailyCrew(item)) return false;
                     if (searchTerm.length === 0) return true;
                     return item.car_no.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm);
@@ -1643,6 +1888,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         }
                         if (type === 'driver') {
                             refreshWorkerDropdowns();
+                            fetchDailyCrew();
                         }
                         if (type === 'worker') {
                             const slotMatch = searchInputId.match(/worker_search(\d+)/);
@@ -1787,6 +2033,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('driver_suggestions')
             );
             refreshWorkerDropdowns();
+            releaseDailyCrewUI();
         });
     }
 
@@ -1879,6 +2126,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     setInitialValues();
     syncRouteUi();
+    fetchDayHospitals();
+    fetchDailyCrew();
 });
 </script>
 

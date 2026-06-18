@@ -72,14 +72,22 @@
                     @endif
                     <td class="whitespace-nowrap px-6 py-4">
                         <div class="text-sm font-medium text-gray-900">{{ $transaction->display_ref_no }}</div>
-                        <div class="text-sm text-gray-500">ID: {{ $transaction->id }}
-                            @if(!empty($transaction->is_archived))
-                                <span class="ml-1 text-xs text-slate-500">(Archive)</span>
-                            @endif
-                        </div>
+                        @if(!empty($transaction->is_archived))
+                            <div class="mt-0.5 text-xs text-slate-500">Archive</div>
+                        @endif
+                        @if($hideHospitalColumn && ! empty($transaction->route_display_label))
+                            <div class="mt-1 text-xs font-medium text-violet-700">
+                                <i class="fas fa-route mr-0.5 opacity-80"></i>{{ $transaction->route_display_label }}
+                            </div>
+                        @endif
                     </td>
                     @unless($hideHospitalColumn)
                         <td class="whitespace-nowrap px-6 py-4">
+                            @if(! empty($transaction->route_display_label))
+                                <div class="mb-0.5 text-xs font-medium text-violet-700">
+                                    <i class="fas fa-route mr-0.5 opacity-80"></i>{{ $transaction->route_display_label }}
+                                </div>
+                            @endif
                             <div class="text-sm text-gray-900">{{ $transaction->hospital->hospital_name ?? 'ไม่ระบุโรงพยาบาล' }}</div>
                             <div class="text-sm text-gray-500">{{ $transaction->factory->full_name ?? 'ไม่ระบุโรงงาน' }}</div>
                         </td>

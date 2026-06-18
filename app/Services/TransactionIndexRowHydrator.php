@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CollectionSatisfaction;
+use App\Models\ParentZone;
+use App\Models\Transaction;
+use App\Models\TransactionWorker;
+use App\Models\User;
+use App\Models\WasteType;
+use App\Support\TransactionRefNo;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+
+class TransactionIndexRowHydrator
+{
+    public function hydrate(LengthAwarePaginator $transactions): void
+    {
+        $items = collect($transactions->items());
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        $wasteTypeIds = $items->pluck('waste_type_id')->unique()->filter()->values();
+        $wasteTypesById = WasteType::whereIn('id', $wasteTypeIds)->get()->keyBy('id');
+        $liveIdSet = Transaction::whereIn('id', $items->pluck('id'))->pluck('id')->flip();
+
+        $workersByTx = TransactionWorker::query()
+            ->whereIn('transaction_id', $items->pluck('id'))
+            ->where('inactive', 0)
+            ->get()
+            ->groupBy('transaction_id');
+
+        $satisfactionsByTx = CollectionSatisfaction::query()
+            ->whereIn('transaction_id', $items->pluck('id'))
+            ->get()
+            ->keyBy('transaction_id');
+
+        $userIds = $items->pluck('driver_id')
+            ->merge($workersByTx->flatten()->pluck('user_id'))
+            ->unique()
+            ->filter();
+        $usersById = User::whereIn('id', $userIds)->get(['id', 'full_name', 'uname'])->keyBy('id');
+
+        $zonesById = $this->loadRouteZonesById($items);
+
+        foreach ($transactions as $row) {
+            $row->hospital = (object) ['hospital_name' => $row->hospital_name ?? null];
+            $row->factory = (object) ['full_name' => $row->factory_name ?? null];
+            $row->wasteType = $wasteTypesById[$row->waste_type_id] ?? null;
+            $row->driver = $row->driver_id ? ($usersById[$row->driver_id] ?? null) : null;
+            $row->display_ref_no = TransactionRefNo::display($row->ref_no ?? null, $row->id);
+            $txWorkers = $workersByTx->get($row->id) ?? collect();
+            $row->collection_workers = $txWorkers
+                ->where('role', TransactionWorker::ROLE_WORKER)
+                ->sortBy('seq')
+                ->map(fn (TransactionWorker $w) => $usersById[$w->user_id] ?? null)
+                ->filter()
+                ->values();
+            $row->is_archived = ! $liveIdSet->has($row->id);
+            $row->collectionSatisfaction = $satisfactionsByTx->get($row->id);
+            $row->route_display_label = $this->resolveRouteDisplayLabel($row, $zonesById);
+        }
+    }
+
+    /**
+     * @param  Collection<int, object>  $items
+     * @return Collection<int, ParentZone>
+     */
+    private function loadRouteZonesById(Collection $items): Collection
+    {
+        $zoneIds = $items->pluck('route_parent_zone_id')
+            ->merge($items->pluck('hospital_parent_zone_id'))
+            ->unique()
+            ->filter(fn ($id) => (int) $id > 0)
+            ->values();
+
+        if ($zoneIds->isEmpty()) {
+            return collect();
+        }
+
+        return ParentZone::query()
+            ->whereIn('id', $zoneIds)
+            ->with(['parentZone', 'thailandProvinces'])
+            ->get()
+            ->keyBy('id');
+    }
+
+    /**
+     * @param  Collection<int, ParentZone>  $zonesById
+     */
+    public function resolveRouteDisplayLabel(object $row, Collection $zonesById): ?string
+    {
+        $routeId = (int) ($row->route_parent_zone_id ?? 0);
+        if ($routeId > 0 && $zonesById->has($routeId)) {
+            return $zonesById[$routeId]->routeHospitalDisplayLabel();
+        }
+
+        $hospitalZoneId = (int) ($row->hospital_parent_zone_id ?? 0);
+        if ($hospitalZoneId > 0 && $zonesById->has($hospitalZoneId)) {
+            $zone = $zonesById[$hospitalZoneId];
+            if ($zone->isRoute()) {
+                return $zone->routeHospitalDisplayLabel();
+            }
+        }
+
+        return null;
+    }
+}
