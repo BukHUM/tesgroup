@@ -34,15 +34,23 @@
     'iconClass' => 'text-gray-600',
     'tone' => 'note',
 ])
-    <label class="flex cursor-pointer items-start gap-3 rounded-md border border-gray-200 bg-white px-3 py-3 transition hover:border-gray-300">
+    @php $canChangeAccountStatus = $canChangeAccountStatus ?? true; @endphp
+    <label class="flex items-start gap-3 rounded-md border border-gray-200 bg-white px-3 py-3 transition {{ $canChangeAccountStatus ? 'cursor-pointer hover:border-gray-300' : 'cursor-not-allowed opacity-75 bg-gray-50' }}">
         <input type="checkbox" name="inactive" value="1"
                {{ old('inactive', $user->inactive) ? 'checked' : '' }}
-               class="mt-0.5 rounded border-gray-300 text-red-600 shadow-sm focus:border-red-300 focus:ring focus:ring-red-200 focus:ring-opacity-50">
+               class="mt-0.5 rounded border-gray-300 text-red-600 shadow-sm focus:border-red-300 focus:ring focus:ring-red-200 focus:ring-opacity-50"
+               @if(! $canChangeAccountStatus) disabled @endif>
+        @if(! $canChangeAccountStatus && old('inactive', $user->inactive))
+            <input type="hidden" name="inactive" value="1">
+        @endif
         <span>
             <span class="block text-sm font-medium text-gray-900">ระงับการใช้งาน</span>
             <span class="mt-0.5 block text-xs text-gray-500">ผู้ใช้จะเข้าระบบไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง</span>
         </span>
     </label>
+    @if(! $canChangeAccountStatus)
+        <p class="mt-2 text-[11px] leading-relaxed text-gray-500">บัญชีของคุณไม่มีสิทธิ์เปลี่ยนสถานะการใช้งาน</p>
+    @endif
     <div class="mt-3">
         @if($user->inactive)
             <span class="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800">
@@ -63,11 +71,16 @@
     'iconClass' => 'text-primary-600',
     'tone' => 'note',
 ])
-    <label class="flex cursor-pointer items-start gap-3 rounded-md border border-amber-100 bg-amber-50/60 px-3 py-3 transition hover:bg-amber-50">
+    @php $canChangeMobileTrainingMode = $canChangeMobileTrainingMode ?? true; @endphp
+    <label class="flex items-start gap-3 rounded-md border border-amber-100 bg-amber-50/60 px-3 py-3 transition {{ $canChangeMobileTrainingMode ? 'cursor-pointer hover:bg-amber-50' : 'cursor-not-allowed opacity-75' }}">
         <input type="hidden" name="mobile_training_mode" value="0">
         <input type="checkbox" name="mobile_training_mode" value="1"
                {{ old('mobile_training_mode', $user->mobile_training_mode) ? 'checked' : '' }}
-               class="mt-0.5 rounded border-gray-300 text-amber-600 shadow-sm focus:border-amber-300 focus:ring focus:ring-amber-200 focus:ring-opacity-50">
+               class="mt-0.5 rounded border-gray-300 text-amber-600 shadow-sm focus:border-amber-300 focus:ring focus:ring-amber-200 focus:ring-opacity-50"
+               @if(! $canChangeMobileTrainingMode) disabled @endif>
+        @if(! $canChangeMobileTrainingMode)
+            <input type="hidden" name="mobile_training_mode" value="{{ old('mobile_training_mode', $user->mobile_training_mode) ? '1' : '0' }}">
+        @endif
         <span>
             <span class="block text-sm font-medium text-gray-900">โหมดฝึกอบรม (มือถือ)</span>
             <span class="mt-0.5 block text-xs text-gray-600">ข้าม GPS / ระยะห่าง / ล็อกเช็คอิน / สายงาน — ใช้สำหรับฝึกอบรมพนักงานใหม่</span>

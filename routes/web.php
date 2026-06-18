@@ -196,6 +196,9 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/truck/{car}/weigh', [FactoryVisitController::class, 'startWeighing'])->whereNumber('car')->name('start-weighing');
             Route::get('/{visit}', [FactoryVisitController::class, 'show'])->whereNumber('visit')->name('show');
             Route::post('/{visit}/approve', [FactoryVisitController::class, 'approve'])->whereNumber('visit')->name('approve');
+            Route::post('/{visit}/reopen/{transaction}', [FactoryVisitController::class, 'reopenForEdit'])
+                ->whereNumber(['visit', 'transaction'])
+                ->name('reopen-for-edit');
             Route::post('/{visit}/weigh-gross', [FactoryVisitController::class, 'weighGross'])->whereNumber('visit')->name('weigh-gross');
             Route::post('/{visit}/weigh-tare', [FactoryVisitController::class, 'weighTare'])->whereNumber('visit')->name('weigh-tare');
             Route::post('/{visit}/mark-unloaded', [FactoryVisitController::class, 'markUnloaded'])->whereNumber('visit')->name('mark-unloaded');

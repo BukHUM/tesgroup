@@ -277,11 +277,27 @@ class UserController extends Controller
         }
 
         $canAssignRoles = auth()->user()->canAssignUserRoles();
+        $canAssignDepartments = auth()->user()->canAssignDepartmentsToUser($user);
+        $canChangeAccountStatus = auth()->user()->canChangeAccountStatusForUser($user);
+        $canChangeWorkRoutes = auth()->user()->canChangeWorkRoutesForUser($user);
+        $canChangeMobileTrainingMode = auth()->user()->canChangeMobileTrainingModeForUser($user);
+        $canChangeUserCode = auth()->user()->canChangeUserCodeForUser($user);
         $departments = $this->departmentsAssignableByActingUser($user);
         $roles = $this->rolesAssignableByActingUser();
         $routeZones = $this->assignableWorkRouteZones();
 
-        return view('users.edit', compact('user', 'departments', 'roles', 'routeZones', 'canAssignRoles'));
+        return view('users.edit', compact(
+            'user',
+            'departments',
+            'roles',
+            'routeZones',
+            'canAssignRoles',
+            'canAssignDepartments',
+            'canChangeAccountStatus',
+            'canChangeWorkRoutes',
+            'canChangeMobileTrainingMode',
+            'canChangeUserCode',
+        ));
     }
 
     /**
@@ -296,6 +312,7 @@ class UserController extends Controller
         }
 
         $this->mergeTrimmedUserIdentifiers($request);
+        $this->enforceImmutablePrivilegeFields($request, $user);
         $this->mergeExistingDepartmentIdsIfMissing($request, $user);
         $depIds = $this->normalizedDepartmentIds($request);
         $requiresWorkRoutes = UserWorkRoutePolicy::departmentIdsRequireRoutes($depIds);
@@ -531,6 +548,18 @@ class UserController extends Controller
                 continue;
             }
 
+            if (in_array($action, ['suspend', 'activate'], true) && (int) $user->id === (int) $actor->id) {
+                $skipped[] = ['id' => $id, 'name' => $label, 'reason' => 'ไม่สามารถเปลี่ยนสถานะบัญชีของตนเอง'];
+
+                continue;
+            }
+
+            if (in_array($action, ['suspend', 'activate'], true) && ! $actor->canChangeAccountStatusForUser($user)) {
+                $skipped[] = ['id' => $id, 'name' => $label, 'reason' => 'ไม่มีสิทธิ์เปลี่ยนสถานะ'];
+
+                continue;
+            }
+
             try {
                 if ($action === 'suspend') {
                     if ((int) $user->inactive === 1) {
@@ -668,6 +697,13 @@ class UserController extends Controller
     public function toggleStatus(User $user)
     {
         $user->loadMissing('roles');
+
+        if (! auth()->user()->canChangeAccountStatusForUser($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'คุณไม่มีสิทธิ์เปลี่ยนสถานะบัญชีนี้',
+            ], 403);
+        }
 
         if (! auth()->user()->canWebManageWebUser($user)) {
             return response()->json([
@@ -855,7 +891,11 @@ class UserController extends Controller
             : [];
 
         return $departments
-            ->filter(function (Department $department) use ($actor, $existingDeptIds) {
+            ->filter(function (Department $department) use ($actor, $existingDeptIds, $forUser) {
+                if ($forUser && ! $actor->canAssignDepartmentsToUser($forUser)) {
+                    return in_array((string) $department->dep_id, $existingDeptIds, true);
+                }
+
                 if (in_array((string) $department->dep_id, $existingDeptIds, true)) {
                     return true;
                 }
@@ -863,6 +903,46 @@ class UserController extends Controller
                 return $actor->canSelectDepartmentForUser($department);
             })
             ->values();
+    }
+
+    /**
+     * กัน privilege escalation เมื่อแก้ไขตัวเองหรือไม่มีสิทธิ์ — บังคับค่าเดิมก่อน validate
+     */
+    protected function enforceImmutablePrivilegeFields(Request $request, User $user): void
+    {
+        $actor = auth()->user();
+        if (! $actor) {
+            return;
+        }
+
+        $user->loadMissing(['roles', 'departments', 'workRoutes']);
+
+        if (! $actor->canAssignDepartmentsToUser($user)) {
+            $request->merge(['department_ids' => $this->sortedDepartmentIdSetForUser($user)]);
+        }
+
+        if (! $actor->canChangeUserCodeForUser($user)) {
+            $request->merge(['user_code' => $user->user_code]);
+        }
+
+        if (! $actor->canChangeAccountStatusForUser($user)) {
+            $request->request->remove('inactive');
+            if ((int) $user->inactive === 1) {
+                $request->merge(['inactive' => '1']);
+            }
+        }
+
+        if (! $actor->canChangeWorkRoutesForUser($user)) {
+            $request->merge([
+                'route_zone_ids' => $user->workRoutes->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            ]);
+        }
+
+        if (! $actor->canChangeMobileTrainingModeForUser($user)) {
+            $request->merge([
+                'mobile_training_mode' => $user->mobile_training_mode ? '1' : '0',
+            ]);
+        }
     }
 
     /**

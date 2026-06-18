@@ -2,6 +2,7 @@
     $selectedIds = array_map('intval', (array) old('route_zone_ids', $selectedRouteZoneIds ?? []));
     $requiresRoutes = $requiresWorkRoutes ?? false;
     $requiredDeptIds = $requiredDepartmentIds ?? config('user_work_routes.required_department_ids', ['101', '501']);
+    $canChangeWorkRoutes = $canChangeWorkRoutes ?? true;
 @endphp
 
 @component('hospitals.partials.form-section', [
@@ -21,8 +22,9 @@
     </p>
 
     <input type="search" id="work-route-search" autocomplete="off"
-           class="{{ $fc }} mb-3"
-           placeholder="ค้นหาภูมิภาคหรือชื่อสายงาน…">
+           class="{{ $fc }} mb-3 {{ ! $canChangeWorkRoutes ? 'bg-gray-50 cursor-not-allowed' : '' }}"
+           placeholder="ค้นหาภูมิภาคหรือชื่อสายงาน…"
+           @if(! $canChangeWorkRoutes) disabled @endif>
 
     <div id="work-route-list"
          class="max-h-64 overflow-y-auto rounded-md border border-gray-300 bg-white p-2 shadow-sm @error('route_zone_ids') border-red-500 @enderror @error('route_zone_ids.*') border-red-500 @enderror">
@@ -32,11 +34,15 @@
                 $regionName = $route->parentZone->parent_zone_name ?? '';
                 $searchHay = strtolower(trim($regionName.' '.$route->parent_zone_name.' '.($route->parent_zone_code ?? '')));
             @endphp
-            <label class="work-route-item flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-sm text-gray-800 hover:bg-gray-50"
+            <label class="work-route-item flex items-start gap-2 rounded-md px-2 py-1.5 text-sm {{ $canChangeWorkRoutes ? 'cursor-pointer text-gray-800 hover:bg-gray-50' : 'cursor-not-allowed opacity-75 bg-gray-50 text-gray-700' }}"
                    data-search="{{ $searchHay }}">
                 <input type="checkbox" name="route_zone_ids[]" value="{{ $route->id }}"
                        class="work-route-checkbox mt-0.5 rounded border-gray-300 text-primary-600 shadow-sm focus:border-primary-300 focus:ring focus:ring-primary-200 focus:ring-opacity-50"
-                       {{ in_array($pid, $selectedIds, true) ? 'checked' : '' }}>
+                       {{ in_array($pid, $selectedIds, true) ? 'checked' : '' }}
+                       @if(! $canChangeWorkRoutes) disabled @endif>
+                @if(! $canChangeWorkRoutes && in_array($pid, $selectedIds, true))
+                    <input type="hidden" name="route_zone_ids[]" value="{{ $route->id }}">
+                @endif
                 <x-parent-zone-route-label :route="$route" code-class="text-gray-500" />
             </label>
         @empty

@@ -337,10 +337,24 @@
                                     {{ $formatWeight($stop['sum_waste_weight_kg'] ?? null) }}
                                 </td>
                                 <td class="text-right">
-                                    <a href="{{ route('transactions.show', $stop['transaction_id'], false) }}"
-                                       class="ops-truck-table__link">
-                                        ดูรายการ
-                                    </a>
+                                    <div class="flex items-center justify-end gap-2">
+                                        <a href="{{ route('transactions.show', $stop['transaction_id'], false) }}"
+                                           class="ops-truck-table__link">
+                                            ดูรายการ
+                                        </a>
+                                        @if(! empty($stop['can_reopen_for_edit']) && ! empty($truck['visit_id']))
+                                            <form method="POST"
+                                                  action="{{ route('factory-visits.reopen-for-edit', ['visit' => $truck['visit_id'], 'transaction' => $stop['transaction_id']], false) }}"
+                                                  class="inline"
+                                                  onsubmit="return confirm('เปิดแก้ไขรายการ {{ $stop['ref_no'] }} อีกครั้ง?\n\nสถานะจะกลับเป็นรออนุมัติ — แก้ไขข้อมูลแล้วกลับมาอนุมัติใหม่');">
+                                                @csrf
+                                                <button type="submit"
+                                                        class="ops-truck-table__link border-0 bg-transparent cursor-pointer text-amber-700 hover:text-amber-900">
+                                                    เปิดแก้ไข
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach

@@ -243,6 +243,24 @@ class FactoryVisitController extends Controller
         );
     }
 
+    public function reopenForEdit(Request $request, int $visit, int $transaction): RedirectResponse
+    {
+        try {
+            $model = $this->visits->findVisitOrFail($visit);
+            $result = $this->approval->reopenForEdit($model, $transaction, (int) $request->user()->id);
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        if (! ($result['ok'] ?? false)) {
+            return back()->with('error', $result['message'] ?? 'เปิดแก้ไขไม่สำเร็จ');
+        }
+
+        return redirect()
+            ->route('transactions.edit', ['transaction' => $transaction], false)
+            ->with('success', $result['message']);
+    }
+
     public function weighGross(Request $request, int $visit): RedirectResponse
     {
         $request->validate(['weight_kg' => 'required|numeric|min:0.01']);

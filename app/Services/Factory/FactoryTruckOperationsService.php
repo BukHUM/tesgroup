@@ -337,7 +337,7 @@ class FactoryTruckOperationsService
 
         $first = $txs->first();
         $checkins = $this->factoryCheckinsForDate($date);
-        $visit = $this->findOpenVisit($carId, $factoryId, $date);
+        $visit = $this->findVisitForTruck($carId, $factoryId, $date);
         if ($visit !== null) {
             $visit->load(['visitTransactions:id,factory_visit_id,transaction_id,approval_status']);
         }
@@ -361,6 +361,8 @@ class FactoryTruckOperationsService
                 $approvalByTx[$txId] ?? null,
             );
 
+            $approvalStatus = $approvalByTx[$txId] ?? null;
+
             return [
                 'transaction_id' => $txId,
                 'ref_no' => TransactionRefNo::display($tx->ref_no, $tx->id),
@@ -369,7 +371,10 @@ class FactoryTruckOperationsService
                 'phase_label' => $phase['label'],
                 'sum_waste_weight_kg' => round((float) $tx->details->where('inactive', 0)->sum('waste_weight'), 2),
                 'in_visit' => array_key_exists($txId, $approvalByTx),
-                'approval_status' => $approvalByTx[$txId] ?? null,
+                'approval_status' => $approvalStatus,
+                'can_reopen_for_edit' => $visit !== null
+                    && $visit->net_weight_kg !== null
+                    && $approvalStatus === FactoryVisitStatus::APPROVAL_APPROVED,
             ];
         })->values()->all();
 
@@ -389,11 +394,15 @@ class FactoryTruckOperationsService
         }
         $transactionsTotal = count($approvalByTx);
         $canApprove = $visit !== null
-            && in_array($visit->status, [
-                FactoryVisitStatus::PENDING_APPROVAL,
-                FactoryVisitStatus::TARE_WEIGHED,
-                FactoryVisitStatus::APPROVED,
-            ], true);
+            && $visit->net_weight_kg !== null
+            && (
+                in_array($visit->status, [
+                    FactoryVisitStatus::PENDING_APPROVAL,
+                    FactoryVisitStatus::TARE_WEIGHED,
+                    FactoryVisitStatus::APPROVED,
+                ], true)
+                || ($visit->status === FactoryVisitStatus::CLOSED && $transactionsPending > 0)
+            );
 
         return [
             'car_id' => $carId,
@@ -884,6 +893,20 @@ class FactoryTruckOperationsService
             ->where('factory_id', $factoryId)
             ->whereDate('visit_date', $date)
             ->whereIn('status', FactoryVisitStatus::openStatuses())
+            ->first();
+    }
+
+    /**
+     * รอบรับรถของรถคันนี้ในวันที่เลือก — รวมรอบที่ปิดแล้ว (เพื่อเปิดแก้ไขรายการที่อนุมัติแล้ว)
+     */
+    private function findVisitForTruck(int $carId, int $factoryId, string $date): ?FactoryVisit
+    {
+        return FactoryVisit::query()
+            ->where('inactive', 0)
+            ->where('car_id', $carId)
+            ->where('factory_id', $factoryId)
+            ->whereDate('visit_date', $date)
+            ->orderByDesc('id')
             ->first();
     }
 }

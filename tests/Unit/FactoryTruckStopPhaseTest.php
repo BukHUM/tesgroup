@@ -104,4 +104,23 @@ class FactoryTruckStopPhaseTest extends TestCase
         $this->assertSame('factory_approved', $phase['key']);
         $this->assertSame('อนุมัติแล้ว', $phase['label']);
     }
+
+    public function test_stop_shows_pending_approval_after_reopen(): void
+    {
+        $tx = new Transaction([
+            'inactive' => 0,
+            'factory_checked_in_at' => now(),
+            'completed_at' => null,
+        ]);
+        $visit = new FactoryVisit([
+            'status' => FactoryVisitStatus::APPROVED,
+            'gross_weight_kg' => 2500,
+            'tare_weight_kg' => 2000,
+        ]);
+
+        $phase = $this->service->resolveStopPhaseForTruckPage($tx, $visit, FactoryVisitStatus::APPROVAL_PENDING);
+
+        $this->assertSame('pending_approval', $phase['key']);
+        $this->assertSame('รออนุมัติ', $phase['label']);
+    }
 }

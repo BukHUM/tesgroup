@@ -340,6 +340,83 @@ class User extends Authenticatable
         );
     }
 
+    public function isSameUser(User $other): bool
+    {
+        return (int) $this->id === (int) $other->id;
+    }
+
+    /**
+     * มอบหรือเปลี่ยนแผนก/ตำแหน่งให้ผู้ใช้เป้าหมายได้หรือไม่ (ห้ามยกระดับตัวเอง)
+     */
+    public function canAssignDepartmentsToUser(User $target): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        if ($this->isSameUser($target)) {
+            return false;
+        }
+
+        return $this->hasWebPermission('users');
+    }
+
+    /**
+     * เปลี่ยนสถานะระงับ/เปิดใช้งานของผู้ใช้เป้าหมายได้หรือไม่
+     */
+    public function canChangeAccountStatusForUser(User $target): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        if ($this->isSameUser($target)) {
+            return false;
+        }
+
+        return $this->canWebManageWebUser($target);
+    }
+
+    /**
+     * กำหนดสายงานให้ผู้ใช้เป้าหมายได้หรือไม่
+     */
+    public function canChangeWorkRoutesForUser(User $target): bool
+    {
+        return $this->canAssignDepartmentsToUser($target);
+    }
+
+    /**
+     * เปิด/ปิดโหมดฝึกอบรมมือถือให้ผู้ใช้เป้าหมายได้หรือไม่
+     */
+    public function canChangeMobileTrainingModeForUser(User $target): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        if ($this->isSameUser($target)) {
+            return false;
+        }
+
+        return $this->canWebManageWebUser($target);
+    }
+
+    /**
+     * เปลี่ยนรหัสพนักงาน (QR) ของผู้ใช้เป้าหมายได้หรือไม่
+     */
+    public function canChangeUserCodeForUser(User $target): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        if ($this->isSameUser($target)) {
+            return false;
+        }
+
+        return $this->canWebManageWebUser($target);
+    }
+
     /**
      * เลือกแผนก/ตำแหน่งนี้ในฟอร์มพนักงานได้หรือไม่
      */
@@ -347,6 +424,11 @@ class User extends Authenticatable
     {
         if ($this->isAdmin()) {
             return true;
+        }
+
+        $blockedIds = config('user_departments.assign_blocked_department_ids', ['ADM']);
+        if (in_array((string) $department->dep_id, $blockedIds, true)) {
+            return false;
         }
 
         $note = (string) ($department->note ?? '');

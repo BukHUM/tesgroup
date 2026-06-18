@@ -2,6 +2,9 @@
     $selectedDeptIds = old('department_ids', $user->departments->pluck('dep_id')->all() ?: ($user->user_level ? [$user->user_level] : []));
     $currentRoleId = old('role_id', optional($user->roles->first())->id);
     $selectedDeptIdSet = collect($selectedDeptIds)->map(fn ($id) => (string) $id)->all();
+    $canAssignDepartments = $canAssignDepartments ?? true;
+    $canChangeUserCode = $canChangeUserCode ?? true;
+    $canChangeWorkRoutes = $canChangeWorkRoutes ?? true;
     $otherPositions = \App\Models\User::where('uname', $user->uname)
         ->where('id', '!=', $user->id)
         ->with('department')
@@ -33,9 +36,14 @@
                 รหัสพนักงาน <span class="text-red-500">*</span>
             </label>
             <input type="text" id="user_code" name="user_code" value="{{ old('user_code', $user->user_code) }}"
-                   class="{{ $fc }} uppercase @error('user_code') border-red-500 @enderror"
-                   placeholder="เช่น EPM025" required>
+                   class="{{ $fc }} uppercase @error('user_code') border-red-500 @enderror {{ ! $canChangeUserCode ? 'bg-gray-50 cursor-not-allowed' : '' }}"
+                   placeholder="เช่น EPM025" required
+                   @if(! $canChangeUserCode) readonly @endif>
+            @if(! $canChangeUserCode)
+                <p class="{{ $fh }}">บัญชีของคุณไม่มีสิทธิ์เปลี่ยนรหัสพนักงาน — ติดต่อผู้ดูแลระบบ</p>
+            @else
             <p class="{{ $fh }}">ใช้สร้างบัตร QR รูปแบบ EMP-รหัสพนักงาน</p>
+            @endif
             @error('user_code')
                 <p class="{{ $fe }}">{{ $message }}</p>
             @enderror
@@ -157,14 +165,16 @@
                 <span class="font-normal text-gray-500">(เลือกได้หลายรายการ)</span>
             </label>
             <input type="search" id="department-search" autocomplete="off"
-                   class="{{ $fc }} mb-2"
-                   placeholder="ค้นหาแผนกหรือรหัส…">
+                   class="{{ $fc }} mb-2 {{ ! $canAssignDepartments ? 'bg-gray-50 cursor-not-allowed' : '' }}"
+                   placeholder="ค้นหาแผนกหรือรหัส…"
+                   @if(! $canAssignDepartments) disabled @endif>
             <div id="department-list"
                  class="max-h-56 overflow-y-auto rounded-md border border-gray-300 bg-white p-2 shadow-sm @error('department_ids') border-red-500 @enderror @error('department_ids.*') border-red-500 @enderror">
                         @foreach($departments as $department)
                             @php
                                 $deptRestricted = ($department->note ?? '') !== '' && str_contains((string) $department->note, 'ไม่ให้ผู้ใช้เลือก');
-                                $deptReadonly = $deptRestricted && in_array((string) $department->dep_id, $selectedDeptIdSet, true) && ! ($canAssignRoles ?? true);
+                                $deptReadonly = ! $canAssignDepartments
+                                    || ($deptRestricted && in_array((string) $department->dep_id, $selectedDeptIdSet, true) && ! ($canAssignRoles ?? true));
                             @endphp
                             <label class="department-item flex items-start gap-2 rounded-md px-2 py-1.5 text-sm {{ $deptReadonly ? 'cursor-not-allowed opacity-75 bg-gray-50' : 'cursor-pointer text-gray-800 hover:bg-gray-50' }}"
                                    data-search="{{ strtolower($department->dep_id.' '.$department->dep_name.' '.($department->note ?? '')) }}">
@@ -186,7 +196,11 @@
                     </label>
                 @endforeach
             </div>
+            @if(! $canAssignDepartments)
+                <p class="{{ $fh }}">บัญชีของคุณไม่มีสิทธิ์เปลี่ยนแผนก/ตำแหน่ง — แก้ไขได้เฉพาะข้อมูลส่วนตัว</p>
+            @else
             <p class="{{ $fh }}">แผนกหลักในระบบใช้รหัสแรกตามลำดับชื่อแผนกที่เลือก</p>
+            @endif
             @error('department_ids')
                 <p class="{{ $fe }}">{{ $message }}</p>
             @enderror
@@ -201,6 +215,7 @@
     'routeZones' => $routeZones,
     'selectedRouteZoneIds' => old('route_zone_ids', $user->workRoutes->pluck('id')->all()),
     'requiresWorkRoutes' => \App\Support\UserWorkRoutePolicy::departmentIdsRequireRoutes($selectedDeptIds),
+    'canChangeWorkRoutes' => $canChangeWorkRoutes,
     'fc' => $fc,
     'fe' => $fe,
 ])

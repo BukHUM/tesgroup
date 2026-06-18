@@ -22,7 +22,18 @@ class FactoryApprovalService
      */
     public function approve(FactoryVisit $visit, ?array $transactionIds, int $userId): array
     {
-        if (! in_array($visit->status, [FactoryVisitStatus::PENDING_APPROVAL, FactoryVisitStatus::TARE_WEIGHED, FactoryVisitStatus::APPROVED], true)) {
+        $hasPendingPivot = $visit->visitTransactions()
+            ->where('approval_status', FactoryVisitStatus::APPROVAL_PENDING)
+            ->exists();
+
+        $approvableStatuses = [
+            FactoryVisitStatus::PENDING_APPROVAL,
+            FactoryVisitStatus::TARE_WEIGHED,
+            FactoryVisitStatus::APPROVED,
+        ];
+
+        if (! in_array($visit->status, $approvableStatuses, true)
+            && ! ($visit->status === FactoryVisitStatus::CLOSED && $hasPendingPivot)) {
             return ['ok' => false, 'message' => 'ยังไม่พร้อมอนุมัติ — ต้องชั่งรถเปล่าก่อน', 'approved_count' => 0];
         }
 
@@ -92,6 +103,77 @@ class FactoryApprovalService
             'ok' => true,
             'message' => "อนุมัติสำเร็จ {$approvedCount} รายการ",
             'approved_count' => $approvedCount,
+        ];
+    }
+
+    /**
+     * เปิดแก้ไขรายการที่อนุมัติแล้ว — ยกเลิก completed_at, คืนสถานะ pivot เป็น pending, เปิด visit ใหม่
+     *
+     * @return array{ok: bool, message: string, transaction_id: ?int}
+     */
+    public function reopenForEdit(FactoryVisit $visit, int $transactionId, int $userId): array
+    {
+        if ($visit->net_weight_kg === null) {
+            return ['ok' => false, 'message' => 'ยังไม่มีน้ำหนักสุทธิจากการชั่ง — ไม่สามารถเปิดแก้ไขได้', 'transaction_id' => null];
+        }
+
+        /** @var FactoryVisitTransaction|null $pivot */
+        $pivot = $visit->visitTransactions()
+            ->where('transaction_id', $transactionId)
+            ->first();
+
+        if ($pivot === null) {
+            return ['ok' => false, 'message' => 'รายการนี้ไม่อยู่ในรอบรับรถของวันนี้', 'transaction_id' => null];
+        }
+
+        if ($pivot->approval_status !== FactoryVisitStatus::APPROVAL_APPROVED) {
+            return ['ok' => false, 'message' => 'เปิดแก้ไขได้เฉพาะรายการที่อนุมัติแล้ว', 'transaction_id' => null];
+        }
+
+        $transaction = $pivot->transaction()->first();
+        if (! $transaction || (int) $transaction->inactive === 1) {
+            return ['ok' => false, 'message' => 'ไม่พบรายการเก็บขน', 'transaction_id' => null];
+        }
+
+        if (! $transaction->completed_at) {
+            return ['ok' => false, 'message' => 'รายการยังไม่ได้รับมอบที่ศูนย์กำจัด', 'transaction_id' => null];
+        }
+
+        DB::transaction(function () use ($pivot, $transaction, $visit, $userId) {
+            $transaction->completed_at = null;
+            $transaction->request_edit_by = null;
+            $transaction->approve_edit_by = $userId;
+            $transaction->edit_by = null;
+            $transaction->update_by = $userId;
+            $transaction->save();
+
+            $pivot->approval_status = FactoryVisitStatus::APPROVAL_PENDING;
+            $pivot->approved_by = null;
+            $pivot->approved_at = null;
+            $pivot->save();
+
+            if ($visit->status === FactoryVisitStatus::CLOSED) {
+                $visit->status = FactoryVisitStatus::APPROVED;
+                $visit->closed_at = null;
+            }
+
+            $visit->update_by = $userId;
+            $visit->save();
+
+            $this->weights->refreshVisitTotals($visit)->save();
+        });
+
+        AuditLogRecorder::recordWorkflow(
+            'factory_visit_reopen_for_edit',
+            'factory-visits.reopen-for-edit',
+            $visit,
+            ['transaction_id' => $transactionId],
+        );
+
+        return [
+            'ok' => true,
+            'message' => 'เปิดแก้ไขรายการแล้ว — แก้ไขข้อมูลแล้วกลับมาอนุมัติอีกครั้ง',
+            'transaction_id' => $transactionId,
         ];
     }
 }
