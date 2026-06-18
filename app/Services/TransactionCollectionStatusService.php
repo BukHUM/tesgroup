@@ -155,9 +155,12 @@ class TransactionCollectionStatusService
      *
      * @return array{fnsuccess: string, message: string, line_sent: bool, data?: array}
      */
-    public function completeAtFactory(Transaction $transaction, ?int $updateBy = null): array
-    {
-        $transaction->loadMissing(['hospital', 'factory', 'driver']);
+    public function completeAtFactory(
+        Transaction $transaction,
+        ?int $updateBy = null,
+        ?array $detailRows = null,
+    ): array {
+        $transaction->loadMissing(['hospital', 'factory', 'driver', 'details']);
         if ($transaction->inactive) {
             return $this->fail('รายการไม่พร้อมใช้งาน', lineSent: false);
         }
@@ -177,6 +180,10 @@ class TransactionCollectionStatusService
 
         if (! $transaction->hospital_checked_out_at) {
             return $this->fail('กรุณาเช็คเอาท์จากโรงพยาบาลก่อนรับมอบที่ศูนย์กำจัด', lineSent: false);
+        }
+
+        if ($detailRows !== null && $detailRows !== []) {
+            $this->syncWebCollectionGrossDetails($transaction, $detailRows, $updateBy);
         }
 
         $now = now();
@@ -331,6 +338,67 @@ class TransactionCollectionStatusService
                 'tank_weight' => $tankWeight,
                 'waste_weight' => $wasteWeight,
                 'tank_waste_weight' => $totalWeight,
+                'is_scan' => $isScan,
+                'update_by' => $updateBy,
+            ];
+
+            if ($detail instanceof TransactionDtl) {
+                $detail->update($payload);
+            } else {
+                TransactionDtl::create(array_merge($payload, [
+                    'transaction_id' => $transaction->id,
+                    'inactive' => 0,
+                ]));
+            }
+        }
+
+        for ($i = count($rows); $i < $existing->count(); $i++) {
+            /** @var TransactionDtl $extra */
+            $extra = $existing[$i];
+            $extra->update(['inactive' => 1, 'update_by' => $updateBy]);
+        }
+    }
+
+    /**
+     * บันทึกน้ำหนักรวมถังจากเว็บตอนรับมอบที่ศูนย์กำจัด
+     *
+     * @param  list<array{qrcode?: ?string, gross_weight: float|string}>  $rows
+     */
+    private function syncWebCollectionGrossDetails(Transaction $transaction, array $rows, ?int $updateBy): void
+    {
+        $existing = $transaction->details()
+            ->where('inactive', 0)
+            ->whereNull('delete_at')
+            ->orderBy('seq')
+            ->get();
+
+        foreach ($rows as $index => $row) {
+            $gross = round(max(0, (float) ($row['gross_weight'] ?? 0)), 2);
+            $qrcode = trim((string) ($row['qrcode'] ?? ''));
+            $tank = $qrcode !== '' ? TankQr::findTankByScan($qrcode) : null;
+            $qrId = $tank ? (int) $tank->id : 0;
+            $isScan = $tank !== null ? 'Y' : 'N';
+            $seq = $index + 1;
+
+            /** @var TransactionDtl|null $detail */
+            $detail = $existing->get($index);
+
+            $tankWeight = 0.0;
+            if ($tank !== null) {
+                $tankWeight = round((float) ($tank->tank_weight ?? 0), 2);
+            } elseif ($detail instanceof TransactionDtl) {
+                $tankWeight = round((float) $detail->tank_weight, 2);
+            }
+
+            $wasteWeight = max(0, round($gross - $tankWeight, 2));
+
+            $payload = [
+                'seq' => $seq,
+                'waste_type_id' => (int) $transaction->waste_type_id,
+                'qr_id' => $qrId,
+                'tank_weight' => $tankWeight,
+                'waste_weight' => $wasteWeight,
+                'tank_waste_weight' => $gross,
                 'is_scan' => $isScan,
                 'update_by' => $updateBy,
             ];

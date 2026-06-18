@@ -992,9 +992,27 @@ class TransactionController extends Controller
             return $this->redirectAfterTransactionCollectionAction($transaction, 'ไม่สามารถบันทึกรายการที่ถูกยกเลิกได้', 'error');
         }
 
+        $request->validate([
+            'details' => 'nullable|array|min:1',
+            'details.*.qrcode' => 'nullable|string|max:50',
+            'details.*.gross_weight' => 'required_with:details|numeric|min:0.01',
+        ]);
+
+        $detailRows = null;
+        if ($request->has('details') && is_array($request->input('details'))) {
+            $detailRows = array_values(array_filter(
+                $request->input('details'),
+                fn ($row) => is_array($row) && ($row['gross_weight'] ?? '') !== '',
+            ));
+            if ($detailRows === []) {
+                return $this->redirectAfterTransactionCollectionAction($transaction, 'กรุณาระบุน้ำหนักรวมถังอย่างน้อย 1 รายการ', 'error');
+            }
+        }
+
         $result = app(\App\Services\TransactionCollectionStatusService::class)->completeAtFactory(
             $transaction,
             auth()->id(),
+            $detailRows,
         );
 
         $message = $result['fnsuccess'] === 'true'

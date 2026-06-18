@@ -33,6 +33,9 @@
     $prefillCheckoutDetails = $activeDetailWeights->isNotEmpty()
         ? $activeDetailWeights
         : collect([(object) ['qrcode' => null, 'tank_weight' => null, 'waste_weight' => null]]);
+    $prefillFactoryDetails = $activeDetailWeights->isNotEmpty()
+        ? $activeDetailWeights
+        : collect([(object) ['qrcode' => null, 'gross_weight' => null]]);
 @endphp
 
 @if($hasFlowActions || $hasFlowInfo)
@@ -81,19 +84,13 @@
             <p class="{{ $stepHintClass }}">ขั้นที่ 3 — ออกจากหน้างาน + บันทึกน้ำหนัก + ส่ง LINE แจ้งลูกค้าและลิงก์ประเมิน</p>
         @endif
 
-        @if($canFinishFactory && $canFactoryWeb)
-            <form method="POST"
-                  action="{{ route('transactions.factory-complete', ['transaction' => $transaction->id], false) }}"
-                  class="{{ $isHeader ? 'inline' : '' }}"
-                  onsubmit="return confirm('ยืนยันรับมอบที่ศูนย์กำจัด?\n\nบันทึกเสร็จสิ้นรายการ (ไม่ส่ง LINE ลูกค้า)')">
-                @csrf
-                <button type="submit" class="{{ $btnClass }} bg-emerald-600 hover:bg-emerald-700">
-                    <i class="fas fa-industry{{ $isHeader ? ' mr-2' : '' }}"></i>รับที่ศูนย์กำจัด
-                </button>
-            </form>
-            @unless($isHeader)
-                <p class="{{ $stepHintClass }}">ขั้นที่ 4 — เจ้าหน้าที่ศูนย์รับมอบ ลงนาม/น้ำหนัก/ถัง + พิกัด (ไม่แจ้ง LINE ลูกค้า)</p>
-            @endunless
+        @if($canFinishFactory && $canFactoryWeb && ! $isHeader)
+            <button type="button"
+                    class="{{ $btnClass }} bg-emerald-600 hover:bg-emerald-700"
+                    data-open-factory-complete-modal>
+                <i class="fas fa-industry"></i>รับที่ศูนย์กำจัด
+            </button>
+            <p class="{{ $stepHintClass }}">ขั้นที่ 4 — เจ้าหน้าที่ศูนย์รับมอบ + บันทึกน้ำหนักรวมถัง (ไม่แจ้ง LINE ลูกค้า)</p>
         @endif
         @endif
 
@@ -318,6 +315,193 @@
                         btn.addEventListener('click', open);
                     });
                     modal.querySelectorAll('[data-dismiss-hospital-checkout-modal]').forEach((el) => {
+                        el.addEventListener('click', close);
+                    });
+                    document.addEventListener('keydown', (e) => {
+                        if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
+                    });
+                })();
+            </script>
+        @endpush
+    @endif
+
+    @if($canFinishFactory && $canFactoryWeb && ! $isHeader)
+        <div id="factory-complete-modal"
+             class="fixed inset-0 z-[70] hidden overflow-y-auto"
+             aria-hidden="true"
+             role="dialog"
+             aria-labelledby="factory-complete-modal-title">
+            <div class="fixed inset-0 bg-gray-900/50" data-dismiss-factory-complete-modal></div>
+            <div class="relative flex min-h-full items-center justify-center p-4">
+                <div class="relative w-full max-w-2xl rounded-xl bg-white shadow-xl border border-gray-200">
+                    <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+                        <h3 id="factory-complete-modal-title" class="text-lg font-semibold text-gray-900">
+                            <i class="fas fa-industry text-emerald-600 mr-2"></i>รับมอบที่ศูนย์กำจัด
+                        </h3>
+                        <button type="button"
+                                class="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                                data-dismiss-factory-complete-modal
+                                aria-label="ปิด">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <form method="POST"
+                          action="{{ route('transactions.factory-complete', ['transaction' => $transaction->id], false) }}"
+                          class="px-5 py-5 space-y-4">
+                        @csrf
+                        <p class="text-sm text-gray-600">
+                            บันทึกน้ำหนักขยะรวมถังที่รับมอบ — ปกติชั่งจากแอปมือถือ (ทดสอบ flow จากเว็บ)
+                        </p>
+                        <div class="overflow-x-auto rounded-lg border border-gray-200">
+                            <table class="w-full text-sm">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 w-10">#</th>
+                                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600">รหัสถัง / QR</th>
+                                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600">น้ำหนักรวม (รวมถัง) กก.</th>
+                                        <th class="px-3 py-2 w-10"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="factory-complete-details-rows" class="divide-y divide-gray-100">
+                                    @foreach($prefillFactoryDetails as $index => $detail)
+                                        <tr class="factory-complete-detail-row">
+                                            <td class="px-3 py-2 text-xs text-gray-500 row-index">{{ $index + 1 }}</td>
+                                            <td class="px-3 py-2">
+                                                <input type="text"
+                                                       name="details[{{ $index }}][qrcode]"
+                                                       value="{{ ($detail instanceof \App\Models\TransactionDtl) ? ($detail->displayQrcode() ?? '') : '' }}"
+                                                       maxlength="50"
+                                                       placeholder="รหัสถัง (ถ้ามี)"
+                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                                            </td>
+                                            <td class="px-3 py-2">
+                                                <input type="number"
+                                                       name="details[{{ $index }}][gross_weight]"
+                                                       step="0.01"
+                                                       min="0.01"
+                                                       required
+                                                       value="{{ isset($detail->tank_waste_weight) && (float) $detail->tank_waste_weight > 0 ? number_format((float) $detail->tank_waste_weight, 2, '.', '') : '' }}"
+                                                       placeholder="0.00"
+                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                                            </td>
+                                            <td class="px-3 py-2 text-center">
+                                                <button type="button"
+                                                        class="text-gray-400 hover:text-red-600 text-sm"
+                                                        data-remove-factory-complete-row
+                                                        title="ลบแถว"
+                                                        aria-label="ลบแถว">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <button type="button"
+                                id="factory-complete-add-row"
+                                class="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-900">
+                            <i class="fas fa-plus-circle"></i>เพิ่มถัง
+                        </button>
+                        <div class="rounded-lg border border-emerald-100 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900">
+                            หลังบันทึก ระบบจะรับมอบรายการที่ศูนย์กำจัดและอัปเดตน้ำหนัก
+                        </div>
+                        <div class="flex justify-end gap-2 pt-1">
+                            <button type="button"
+                                    data-dismiss-factory-complete-modal
+                                    class="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors">
+                                ยกเลิก
+                            </button>
+                            <button type="submit"
+                                    class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors border-0 cursor-pointer">
+                                ยืนยันรับมอบ
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <template id="factory-complete-row-template">
+            <tr class="factory-complete-detail-row">
+                <td class="px-3 py-2 text-xs text-gray-500 row-index">1</td>
+                <td class="px-3 py-2">
+                    <input type="text" data-field="qrcode" maxlength="50" placeholder="รหัสถัง (ถ้ามี)"
+                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                </td>
+                <td class="px-3 py-2">
+                    <input type="number" data-field="gross_weight" step="0.01" min="0.01" required placeholder="0.00"
+                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500">
+                </td>
+                <td class="px-3 py-2 text-center">
+                    <button type="button" class="text-gray-400 hover:text-red-600 text-sm"
+                            data-remove-factory-complete-row title="ลบแถว" aria-label="ลบแถว">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </td>
+            </tr>
+        </template>
+        @push('scripts')
+            <script>
+                (function () {
+                    const modal = document.getElementById('factory-complete-modal');
+                    const tbody = document.getElementById('factory-complete-details-rows');
+                    const template = document.getElementById('factory-complete-row-template');
+                    const addBtn = document.getElementById('factory-complete-add-row');
+                    if (!modal || !tbody || !template) return;
+
+                    const reindexRows = () => {
+                        tbody.querySelectorAll('.factory-complete-detail-row').forEach((row, index) => {
+                            const idx = row.querySelector('.row-index');
+                            if (idx) idx.textContent = String(index + 1);
+                            row.querySelectorAll('[data-field]').forEach((input) => {
+                                const field = input.getAttribute('data-field');
+                                if (field) input.name = `details[${index}][${field}]`;
+                            });
+                            row.querySelectorAll('input[name^="details["]').forEach((input) => {
+                                const match = input.name.match(/details\[\d+]\[(\w+)]/);
+                                if (match) input.name = `details[${index}][${match[1]}]`;
+                            });
+                        });
+                    };
+
+                    const bindRemove = (row) => {
+                        const btn = row.querySelector('[data-remove-factory-complete-row]');
+                        if (!btn) return;
+                        btn.addEventListener('click', () => {
+                            const rows = tbody.querySelectorAll('.factory-complete-detail-row');
+                            if (rows.length <= 1) return;
+                            row.remove();
+                            reindexRows();
+                        });
+                    };
+
+                    tbody.querySelectorAll('.factory-complete-detail-row').forEach(bindRemove);
+
+                    addBtn?.addEventListener('click', () => {
+                        const clone = template.content.cloneNode(true);
+                        const row = clone.querySelector('.factory-complete-detail-row');
+                        tbody.appendChild(clone);
+                        if (row) bindRemove(row);
+                        reindexRows();
+                        const last = tbody.querySelector('.factory-complete-detail-row:last-child input');
+                        if (last) last.focus();
+                    });
+
+                    const open = () => {
+                        modal.classList.remove('hidden');
+                        modal.setAttribute('aria-hidden', 'false');
+                        const first = tbody.querySelector('input[name*="[gross_weight]"], input[data-field="gross_weight"]');
+                        if (first) first.focus();
+                    };
+                    const close = () => {
+                        modal.classList.add('hidden');
+                        modal.setAttribute('aria-hidden', 'true');
+                    };
+
+                    document.querySelectorAll('[data-open-factory-complete-modal]').forEach((btn) => {
+                        btn.addEventListener('click', open);
+                    });
+                    modal.querySelectorAll('[data-dismiss-factory-complete-modal]').forEach((el) => {
                         el.addEventListener('click', close);
                     });
                     document.addEventListener('keydown', (e) => {
