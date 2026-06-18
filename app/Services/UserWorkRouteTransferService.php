@@ -1,0 +1,298 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\ParentZone;
+use App\Support\UserIdentifierNormalizer;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class UserWorkRouteTransferService
+{
+    /**
+     * @return array{
+     *   exported_at: string,
+     *   route_count: int,
+     *   users: list<array{user_code: string, uname: ?string, full_name: ?string, user_level: ?string, route_ids: list<int>, route_codes: list<string>}>
+     * }
+     */
+    public function exportPayload(): array
+    {
+        if (! Schema::hasTable('tb_user_parent_zone') || ! Schema::hasTable('tb_user')) {
+            return [
+                'exported_at' => now()->toIso8601String(),
+                'route_count' => 0,
+                'users' => [],
+            ];
+        }
+
+        $routeLabels = ParentZone::query()
+            ->routes()
+            ->active()
+            ->get(['id', 'parent_zone_code'])
+            ->keyBy('id');
+
+        $rows = DB::table('tb_user_parent_zone as up')
+            ->join('tb_user as u', 'u.id', '=', 'up.user_id')
+            ->where('u.inactive', 0)
+            ->whereNotNull('u.user_code')
+            ->where('u.user_code', '!=', '')
+            ->orderBy('u.user_code')
+            ->orderBy('up.parent_zone_id')
+            ->get([
+                'u.user_code',
+                'u.uname',
+                'u.full_name',
+                'u.user_level',
+                'up.parent_zone_id',
+            ]);
+
+        $users = [];
+        foreach ($rows as $row) {
+            $code = UserIdentifierNormalizer::userCode($row->user_code ?? null);
+            if ($code === null) {
+                continue;
+            }
+
+            $routeId = (int) $row->parent_zone_id;
+            $route = $routeLabels->get($routeId);
+            $routeCode = trim((string) ($route?->parent_zone_code ?? ''));
+            if ($routeCode === '') {
+                continue;
+            }
+
+            if (! isset($users[$code])) {
+                $users[$code] = [
+                    'user_code' => $code,
+                    'uname' => $row->uname !== null ? (string) $row->uname : null,
+                    'full_name' => $row->full_name !== null ? (string) $row->full_name : null,
+                    'user_level' => $row->user_level !== null ? (string) $row->user_level : null,
+                    'route_codes' => [],
+                    'route_ids' => [],
+                ];
+            }
+
+            if (! in_array($routeCode, $users[$code]['route_codes'], true)) {
+                $users[$code]['route_codes'][] = $routeCode;
+                $users[$code]['route_ids'][] = $routeId;
+            }
+        }
+
+        foreach ($users as &$user) {
+            sort($user['route_codes']);
+            sort($user['route_ids']);
+        }
+        unset($user);
+
+        return [
+            'exported_at' => now()->toIso8601String(),
+            'route_count' => ParentZone::query()->routes()->active()->count(),
+            'users' => array_values($users),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{
+     *   planned: list<array<string, mixed>>,
+     *   not_found: int,
+     *   skipped_no_routes: int,
+     *   skipped_same: int
+     * }
+     */
+    public function buildImportPlan(array $payload, bool $onlyChanged = true): array
+    {
+        $validRouteIds = ParentZone::query()->routes()->active()->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $validRouteSet = array_fill_keys($validRouteIds, true);
+        $routeIdByCode = $this->routeIdByCodeMap();
+
+        $planned = [];
+        $notFound = 0;
+        $skippedNoRoutes = 0;
+        $skippedSame = 0;
+
+        $entries = $payload['users'] ?? [];
+        if (! is_array($entries)) {
+            return [
+                'planned' => [],
+                'not_found' => 0,
+                'skipped_no_routes' => 0,
+                'skipped_same' => 0,
+            ];
+        }
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $code = UserIdentifierNormalizer::userCode($entry['user_code'] ?? null);
+            if ($code === null) {
+                continue;
+            }
+
+            $user = DB::table('tb_user')
+                ->where('user_code', $code)
+                ->orderBy('inactive')
+                ->orderBy('id')
+                ->first(['id', 'uname', 'full_name', 'user_level']);
+            if ($user === null) {
+                $notFound++;
+
+                continue;
+            }
+
+            $routeIds = $this->resolveRouteIdsFromEntry($entry, $routeIdByCode, $validRouteSet);
+            if ($routeIds === []) {
+                $skippedNoRoutes++;
+
+                continue;
+            }
+
+            $userId = (int) $user->id;
+            $current = DB::table('tb_user_parent_zone')
+                ->where('user_id', $userId)
+                ->pluck('parent_zone_id')
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn ($id) => isset($validRouteSet[$id]))
+                ->values()
+                ->all();
+            sort($current);
+            $proposed = $routeIds;
+            sort($proposed);
+
+            if ($onlyChanged && $current === $proposed) {
+                $skippedSame++;
+
+                continue;
+            }
+
+            $planned[] = [
+                'user_id' => $userId,
+                'user_code' => $code,
+                'uname' => (string) ($user->uname ?? ''),
+                'full_name' => (string) ($user->full_name ?? ''),
+                'from_routes' => $current,
+                'to_routes' => $proposed,
+            ];
+        }
+
+        return [
+            'planned' => $planned,
+            'not_found' => $notFound,
+            'skipped_no_routes' => $skippedNoRoutes,
+            'skipped_same' => $skippedSame,
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $planned
+     * @return array{users: int, links: int}
+     */
+    public function applyImportPlan(array $planned): array
+    {
+        if ($planned === [] || ! Schema::hasTable('tb_user_parent_zone')) {
+            return ['users' => 0, 'links' => 0];
+        }
+
+        $now = now();
+        $users = 0;
+        $links = 0;
+
+        DB::transaction(function () use ($planned, $now, &$users, &$links) {
+            foreach ($planned as $item) {
+                $userId = (int) $item['user_id'];
+                $routeIds = array_map('intval', $item['to_routes'] ?? []);
+
+                DB::table('tb_user_parent_zone')->where('user_id', $userId)->delete();
+
+                foreach ($routeIds as $routeId) {
+                    DB::table('tb_user_parent_zone')->insert([
+                        'user_id' => $userId,
+                        'parent_zone_id' => $routeId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
+                    $links++;
+                }
+
+                if ($routeIds !== []) {
+                    $users++;
+                }
+            }
+        });
+
+        return ['users' => $users, 'links' => $links];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function routeIdByCodeMap(): array
+    {
+        $map = [];
+        foreach (ParentZone::query()->routes()->active()->get(['id', 'parent_zone_code']) as $route) {
+            $code = trim((string) ($route->parent_zone_code ?? ''));
+            if ($code !== '') {
+                $map[$code] = (int) $route->id;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  array<string, mixed>  $entry
+     * @param  array<string, int>  $routeIdByCode
+     * @param  array<int, true>  $validRouteSet
+     * @return list<int>
+     */
+    private function resolveRouteIdsFromEntry(array $entry, array $routeIdByCode, array $validRouteSet): array
+    {
+        $ids = [];
+
+        $codes = $entry['route_codes'] ?? [];
+        if (is_array($codes)) {
+            foreach ($codes as $code) {
+                $key = trim((string) $code);
+                if ($key === '' || ! isset($routeIdByCode[$key])) {
+                    continue;
+                }
+                $id = (int) $routeIdByCode[$key];
+                if (isset($validRouteSet[$id])) {
+                    $ids[] = $id;
+                }
+            }
+        }
+
+        if ($ids === []) {
+            $ids = $this->normalizeRouteIds($entry['route_ids'] ?? [], $validRouteSet);
+        }
+
+        sort($ids);
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @param  mixed  $raw
+     * @param  array<int, true>  $validRouteSet
+     * @return list<int>
+     */
+    private function normalizeRouteIds(mixed $raw, array $validRouteSet): array
+    {
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $ids = [];
+        foreach ($raw as $value) {
+            $id = (int) $value;
+            if ($id > 0 && isset($validRouteSet[$id])) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+}

@@ -72,6 +72,21 @@ class DiagnoseLegacyUserRoutesCommand extends Command
         }
 
         $this->newLine();
+        $this->info('=== สัญญาโรงพยาบาล ===');
+        if (Schema::hasTable('tb_hospital_contract')) {
+            $contracts = (int) DB::table('tb_hospital_contract')->count();
+            $withDriver = Schema::hasColumn('tb_hospital_contract', 'driver_id')
+                ? (int) DB::table('tb_hospital_contract')->where('driver_id', '>', 0)->count()
+                : 0;
+            $contractWorkers = Schema::hasTable('tb_hospital_contract_worker')
+                ? (int) DB::table('tb_hospital_contract_worker')->count()
+                : 0;
+            $this->line("สัญญา: {$contracts}, มี driver_id: {$withDriver}, worker links: {$contractWorkers}");
+        } else {
+            $this->line('ไม่พบ tb_hospital_contract');
+        }
+
+        $this->newLine();
         $this->info('=== แมป user id ===');
         $mapper = new LegacyUserIdMapper;
         $mapper->warm($csvPath);
@@ -102,9 +117,126 @@ class DiagnoseLegacyUserRoutesCommand extends Command
             if ($sampleResolvable['resolvable'] === 0 && $sampleResolvable['sampled'] > 0) {
                 $this->warn('transaction มีแต่ resolve สายไม่ได้ — รัน hospitals:sync-legacy-routes ก่อน');
             }
+
+            $overlap = $this->analyzePersonnelOverlap($mapper, $plan['users_scanned'] ?? 0);
+            $this->newLine();
+            $this->info('=== วิเคราะห์พนักงานใน transaction ===');
+            $this->table(
+                ['รายการ', 'จำนวน'],
+                [
+                    ['user_id ดิบใน transaction/worker (ไม่ซ้ำ)', $overlap['raw_personnel_ids']],
+                    ['แมปเป็นผู้ใช้ในระบบได้', $overlap['resolved_personnel_ids']],
+                    ['แมปไม่ได้ (orphan)', $overlap['unresolved_personnel_ids']],
+                    ['เป็นพนักงานเป้าหมายที่ปรากฏในงาน', $overlap['target_users_with_tx']],
+                    ['พนักงานเป้าหมายที่ไม่เคยอยู่ในงานเลย', $overlap['target_users_without_tx']],
+                ],
+            );
+
+            if ($overlap['target_users_without_tx'] > 0) {
+                $this->newLine();
+                $this->warn('สาเหตุหลัก: พนักงานส่วนใหญ่ไม่ได้อยู่ใน transaction บน staging (ข้อมูลงานไม่ครบ)');
+                $this->line('ทางเลือก:');
+                $this->line('  1) นำเข้าประวัติ transaction จาก production/local');
+                $this->line('  2) export สายจากเครื่องที่มีข้อมูลครบ → import บน staging:');
+                $this->line('     php artisan users:export-work-routes --output=storage/user-work-routes.json');
+                $this->line('     php artisan users:import-work-routes storage/user-work-routes.json --execute');
+            }
+
+            if ($overlap['unresolved_samples'] !== []) {
+                $this->line('ตัวอย่าง user_id ใน transaction ที่แมปไม่ได้: '.implode(', ', $overlap['unresolved_samples']));
+            }
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * @return array{
+     *   raw_personnel_ids: int,
+     *   resolved_personnel_ids: int,
+     *   unresolved_personnel_ids: int,
+     *   target_users_with_tx: int,
+     *   target_users_without_tx: int,
+     *   unresolved_samples: list<int>
+     * }
+     */
+    private function analyzePersonnelOverlap(LegacyUserIdMapper $mapper, int $targetUserCount): array
+    {
+        $rawIds = [];
+
+        if (Schema::hasTable('tb_transaction') && Schema::hasColumn('tb_transaction', 'driver_id')) {
+            foreach (DB::table('tb_transaction')->where('driver_id', '>', 0)->distinct()->pluck('driver_id') as $id) {
+                $rawIds[(int) $id] = true;
+            }
+        }
+
+        if (Schema::hasTable('tb_transaction_worker')) {
+            foreach (DB::table('tb_transaction_worker')->where('inactive', 0)->distinct()->pluck('user_id') as $id) {
+                $rawIds[(int) $id] = true;
+            }
+        }
+
+        $resolvedTarget = [];
+        $unresolved = [];
+        foreach (array_keys($rawIds) as $rawId) {
+            $current = $mapper->resolve((int) $rawId);
+            if ($current === null) {
+                $unresolved[] = (int) $rawId;
+
+                continue;
+            }
+
+            $resolvedTarget[$current] = true;
+        }
+
+        $targetIds = $this->targetDepartmentUserIds();
+        $targetWithTx = 0;
+        foreach ($targetIds as $targetId) {
+            if (isset($resolvedTarget[$targetId])) {
+                $targetWithTx++;
+            }
+        }
+
+        sort($unresolved);
+
+        return [
+            'raw_personnel_ids' => count($rawIds),
+            'resolved_personnel_ids' => count($resolvedTarget),
+            'unresolved_personnel_ids' => count($unresolved),
+            'target_users_with_tx' => $targetWithTx,
+            'target_users_without_tx' => max(0, $targetUserCount - $targetWithTx),
+            'unresolved_samples' => array_slice($unresolved, 0, 10),
+        ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function targetDepartmentUserIds(): array
+    {
+        if (! Schema::hasTable('tb_user')) {
+            return [];
+        }
+
+        $departments = LegacyUserParentZoneSyncService::TARGET_DEPARTMENTS;
+
+        return DB::table('tb_user as u')
+            ->where('u.inactive', 0)
+            ->where(function ($q) use ($departments) {
+                $q->whereIn('u.user_level', $departments);
+                if (Schema::hasTable('tb_user_department')) {
+                    $q->orWhereIn('u.id', function ($sub) use ($departments) {
+                        $sub->select('user_id')
+                            ->from('tb_user_department')
+                            ->whereIn('dep_id', $departments);
+                    });
+                }
+            })
+            ->pluck('u.id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**

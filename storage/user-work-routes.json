@@ -1,0 +1,1994 @@
+{
+    "exported_at": "2026-06-18T11:33:34+07:00",
+    "route_count": 21,
+    "users": [
+        {
+            "user_code": "999",
+            "uname": "KATESADUB.N",
+            "full_name": "Katesadub Naruvorawong",
+            "user_level": "ADM",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "ADMIN001",
+            "uname": "PAITOON.P",
+            "full_name": "PAITOON PAIROR",
+            "user_level": "501",
+            "route_codes": [
+                "คลินิก",
+                "สาย 01",
+                "สาย 02",
+                "สาย 03",
+                "สาย 04",
+                "สาย 05",
+                "สาย 06",
+                "สาย 07",
+                "สาย 08",
+                "สาย 09",
+                "สาย 10",
+                "สาย 11",
+                "สาย 12",
+                "สาย 13",
+                "สาย 13.1",
+                "สาย 13.2",
+                "สาย 14.1",
+                "สาย 6.1"
+            ],
+            "route_ids": [
+                131,
+                132,
+                133,
+                134,
+                135,
+                136,
+                137,
+                138,
+                139,
+                140,
+                141,
+                142,
+                143,
+                144,
+                145,
+                146,
+                147,
+                154
+            ]
+        },
+        {
+            "user_code": "EPM025",
+            "uname": "EPM025",
+            "full_name": "นางสาวณัชฌา หมายแม้น",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 06",
+                "สาย 07",
+                "สาย 11",
+                "สาย 13"
+            ],
+            "route_ids": [
+                136,
+                138,
+                142,
+                144
+            ]
+        },
+        {
+            "user_code": "EPM035",
+            "uname": "EPM033",
+            "full_name": "นางสาววรรณิกานต์ ยะวงศ์",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 01",
+                "สาย 02",
+                "สาย 13",
+                "สาย 13.2",
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                131,
+                132,
+                144,
+                146,
+                147
+            ]
+        },
+        {
+            "user_code": "EPM048",
+            "uname": "EPM048",
+            "full_name": "นางสาวสุมัชษา คะตะวงษ์",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 01",
+                "สาย 08",
+                "สาย 12",
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                131,
+                139,
+                143,
+                145
+            ]
+        },
+        {
+            "user_code": "EPM064",
+            "uname": "EPM064",
+            "full_name": "ณัฐทีการย์  เวียงคำ",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TEMS578",
+            "uname": "TEMS578",
+            "full_name": "นางสาวจินตปราตรี ฤทธิ์รักษา",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 07",
+                "สาย 08",
+                "สาย 10",
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                138,
+                139,
+                141,
+                147
+            ]
+        },
+        {
+            "user_code": "TESD184",
+            "uname": "TESD184",
+            "full_name": "นายอภิเดช บุญเชิด (ขร)",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESD196",
+            "uname": "TESD196",
+            "full_name": "นายวุฒิชัย ใจชอบ",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESD261",
+            "uname": "TESD261",
+            "full_name": "นายเอกพล ภิญโย",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD291",
+            "uname": "TESD291",
+            "full_name": "นายวิรัตน์ สมสนุก",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESD293",
+            "uname": "TESD293",
+            "full_name": "นายศรายุธ แว่นแก้ว",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD298",
+            "uname": "TESD298",
+            "full_name": "นายจริศักดิ์ ธนาอุทัย",
+            "user_level": "101",
+            "route_codes": [
+                "คลินิก"
+            ],
+            "route_ids": [
+                154
+            ]
+        },
+        {
+            "user_code": "TESD304",
+            "uname": "TESD304",
+            "full_name": "นายชัยวัฒน์ ศรีประจันทร",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 03"
+            ],
+            "route_ids": [
+                133
+            ]
+        },
+        {
+            "user_code": "TESD305",
+            "uname": "TESD305",
+            "full_name": "นายสุรเชษฐ์ ยามมา",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD306",
+            "uname": "TESD306",
+            "full_name": "นายอุทัย ปิดตามานัง (ขร)",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESD310",
+            "uname": "TESD310",
+            "full_name": "นายกรีฑา ไชย์คง",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD320",
+            "uname": "TESD320",
+            "full_name": "นายสมบัตร์ แสนหว้า",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD321",
+            "uname": "TESD321",
+            "full_name": "นายก้อนทอง สุขแจ่ม",
+            "user_level": "501",
+            "route_codes": [
+                "คลินิก"
+            ],
+            "route_ids": [
+                154
+            ]
+        },
+        {
+            "user_code": "TESD324",
+            "uname": "TESD324",
+            "full_name": "ปฏิภาณ ก้วนหล้า",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 04"
+            ],
+            "route_ids": [
+                134
+            ]
+        },
+        {
+            "user_code": "TESD331",
+            "uname": "TESD331",
+            "full_name": "นายไพโรจน์ หย่อนจะบก",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD332",
+            "uname": "TESD332",
+            "full_name": "นายจักรพันธ์ แจ้งบุญ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 12"
+            ],
+            "route_ids": [
+                143
+            ]
+        },
+        {
+            "user_code": "TESD333",
+            "uname": "TESD333",
+            "full_name": "นายประยัต สมสนุก",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESD336",
+            "uname": "TESD336",
+            "full_name": "นายสยาม แสนหว้า",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESD339",
+            "uname": "TESD339",
+            "full_name": "นายทิวากร พรมลา",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESD341",
+            "uname": "TESD341",
+            "full_name": "นายธิเบต ขวัญละมูล",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESD342",
+            "uname": "TESD342",
+            "full_name": "นายอดิศักดิ์ พงษ์พิมพ์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESD344",
+            "uname": "TESD344",
+            "full_name": "นายชยานันท์ ฤทธิเดช",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 08"
+            ],
+            "route_ids": [
+                139
+            ]
+        },
+        {
+            "user_code": "TESD347",
+            "uname": "TESD347",
+            "full_name": "นายธนวิทย์ นามวงษา",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESD348",
+            "uname": "TESD348",
+            "full_name": "นายอดิศักดิ์ คงลอด",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESD358",
+            "uname": "TESD358",
+            "full_name": "นายลำดวน บุญขาว",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD359",
+            "uname": "TESD359",
+            "full_name": "นายธนวัฒน์ นามวงษา",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD362",
+            "uname": "TESD362",
+            "full_name": "นายพชรพล เชือคุณ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESD366",
+            "uname": "TESD366",
+            "full_name": "นายเรวัติ มุ่งมี",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD373",
+            "uname": "TESD373",
+            "full_name": "นายศราวุธ วิวัฒน์วุฒิภานนท์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD374",
+            "uname": "TESD374",
+            "full_name": "นายสุทธิเดช เนตรอินทร์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD375",
+            "uname": "TESD375",
+            "full_name": "นายสาคร ก้านธิรัตน์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 09"
+            ],
+            "route_ids": [
+                140
+            ]
+        },
+        {
+            "user_code": "TESD376",
+            "uname": "TESD376",
+            "full_name": "นายศักดิ์สิทธิ์ จันทร์อ่อน",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 09"
+            ],
+            "route_ids": [
+                140
+            ]
+        },
+        {
+            "user_code": "TESD386",
+            "uname": "TESD386",
+            "full_name": "นายจรูญ พวงศรี (ขร)",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 09"
+            ],
+            "route_ids": [
+                140
+            ]
+        },
+        {
+            "user_code": "TESD389",
+            "uname": "TESD389",
+            "full_name": "นายสุชาติ คำจันทึก",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 11"
+            ],
+            "route_ids": [
+                142
+            ]
+        },
+        {
+            "user_code": "TESD432",
+            "uname": "TESD432",
+            "full_name": "นายสุชาติ บุญตัว",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESD434",
+            "uname": "TESD434",
+            "full_name": "นายจารุวิทย์ ดวงวิจิต",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESD435",
+            "uname": "TESD435",
+            "full_name": "นายสมมาตร จันทร์อินทร์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 11"
+            ],
+            "route_ids": [
+                142
+            ]
+        },
+        {
+            "user_code": "TESD439",
+            "uname": "TESD439",
+            "full_name": "นายชำนาญ เหมะธุลิน",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 09"
+            ],
+            "route_ids": [
+                140
+            ]
+        },
+        {
+            "user_code": "TESD441",
+            "uname": "TESD441",
+            "full_name": "วรวัชร สว่างวงศ์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESD442",
+            "uname": "TESD442",
+            "full_name": "นายเรวัต คลายโศก",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESD447",
+            "uname": "TESD447",
+            "full_name": "นายปัดชา ศรีวงษ์ออน",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD448",
+            "uname": "TESD448",
+            "full_name": "นายคุณากร ผมทอง",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESD452",
+            "uname": "TESD452",
+            "full_name": "นายธรรมนิตย์ บุญกลัด",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESD454",
+            "uname": "TESD454",
+            "full_name": "นายธนานนท์ คูสูงเนิน",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 04"
+            ],
+            "route_ids": [
+                134
+            ]
+        },
+        {
+            "user_code": "TESD457",
+            "uname": "TESD457",
+            "full_name": "นายอนันต์ มนตรีโพธิ์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESD458",
+            "uname": "TESD458",
+            "full_name": "นายสมโภชน์ โม้ศรีเอี่ยม",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 11"
+            ],
+            "route_ids": [
+                142
+            ]
+        },
+        {
+            "user_code": "TESD460",
+            "uname": "TESD460",
+            "full_name": "นายสุระ มูลประดี",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESD462",
+            "uname": "TESD462",
+            "full_name": "นายเจตนิพัทธ์ จิตบุญ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD463",
+            "uname": "TESD463",
+            "full_name": "นายศรายุทธ ศักดิ์เขียว",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 04"
+            ],
+            "route_ids": [
+                134
+            ]
+        },
+        {
+            "user_code": "TESD464",
+            "uname": "TESD464",
+            "full_name": "นายชานนท์ น้อยนาช",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESD467",
+            "uname": "TESD467",
+            "full_name": "นายนฤทธิ์ พลเข้ม",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 06"
+            ],
+            "route_ids": [
+                136
+            ]
+        },
+        {
+            "user_code": "TESD468",
+            "uname": "TESD468",
+            "full_name": "นายพรพจน์ จึงสวัสดิ์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 04"
+            ],
+            "route_ids": [
+                134
+            ]
+        },
+        {
+            "user_code": "TESD473",
+            "uname": "TESD473",
+            "full_name": "นายธีรพงษ์ สุปัญญา",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 11"
+            ],
+            "route_ids": [
+                142
+            ]
+        },
+        {
+            "user_code": "TESD474",
+            "uname": "TESD474",
+            "full_name": "นายวันเฉลิม นามปน",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 11"
+            ],
+            "route_ids": [
+                142
+            ]
+        },
+        {
+            "user_code": "TESD475",
+            "uname": "TESD475",
+            "full_name": "นายสมศักดิ์  อนุสี",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 11"
+            ],
+            "route_ids": [
+                142
+            ]
+        },
+        {
+            "user_code": "TESD476",
+            "uname": "TESD476",
+            "full_name": "นายธนโชค  แปลกเปรมวงษ์",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 12"
+            ],
+            "route_ids": [
+                143
+            ]
+        },
+        {
+            "user_code": "TESD477",
+            "uname": "TESD477",
+            "full_name": "นายสุริยา เสนเพ็ง",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESD479",
+            "uname": "TESD479",
+            "full_name": "นายกิตติศักดิ์  ปรุงปลื้ม",
+            "user_level": "501",
+            "route_codes": [
+                "คลินิก"
+            ],
+            "route_ids": [
+                154
+            ]
+        },
+        {
+            "user_code": "TESM003",
+            "uname": "TESM3",
+            "full_name": "นายพีรเดช  พิทยธาราธร",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 07",
+                "สาย 08",
+                "สาย 09",
+                "สาย 13",
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                138,
+                139,
+                140,
+                144,
+                146
+            ]
+        },
+        {
+            "user_code": "TESM159",
+            "uname": "TESM159",
+            "full_name": "อัดนันท์ หิเล",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM294",
+            "uname": "TESM294",
+            "full_name": "นายยงยุทธ  แซ่จำ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM384",
+            "uname": "TESM384",
+            "full_name": "นายกมล  ผุยเต้า",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM392",
+            "uname": "TESM392",
+            "full_name": "นายรณพร  เนียมประดิษฐ์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM397",
+            "uname": "TESM397",
+            "full_name": "นายรุ่งเจริญ เขียวพละ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM409",
+            "uname": "TESM409",
+            "full_name": "นายอรรถพล สกุลวงศ์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM410",
+            "uname": "TESM410",
+            "full_name": "นายสุชาติ จันทร์ทอง",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM423",
+            "uname": "TESM423",
+            "full_name": "นายสุทธิรักษ์ ปุ้ยพล",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM442",
+            "uname": "TESM442",
+            "full_name": "นายวุฒิพงษ์ กิตติชัย",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM448",
+            "uname": "TESM448",
+            "full_name": "สุพรรณนิภา วงศ์ฉายา",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 02",
+                "สาย 06",
+                "สาย 08",
+                "สาย 09",
+                "สาย 12"
+            ],
+            "route_ids": [
+                132,
+                136,
+                139,
+                140,
+                143
+            ]
+        },
+        {
+            "user_code": "TESM451",
+            "uname": "TESM451",
+            "full_name": "นายไพศาล  เอียดดำ ขร",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM453",
+            "uname": "TESM453",
+            "full_name": "นายมะคอซี ดอมะ",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM456",
+            "uname": "TESM456",
+            "full_name": "นภาวรรณ บุญฤทธิ์",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM460",
+            "uname": "TESM460",
+            "full_name": "นายธีรพงษ์ ยานบุญ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM462",
+            "uname": "TESM462",
+            "full_name": "นายสมบูรณ์ ประสิทธิ์นอก",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM464",
+            "uname": "TESM464",
+            "full_name": "นายสัณฐิติ มานะ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM469",
+            "uname": "TESM469",
+            "full_name": "นายอานันท์ คิดละเอียด",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESM470",
+            "uname": "TESM470",
+            "full_name": "นายวิรวัฒน์ คิดละเอียด",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 04"
+            ],
+            "route_ids": [
+                134
+            ]
+        },
+        {
+            "user_code": "TESM480",
+            "uname": "TESM480",
+            "full_name": "นายพรภิรมย์ ขิบปะเม",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM489",
+            "uname": "TESM489",
+            "full_name": "อับดุลเลาะ อาแว",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM490",
+            "uname": "TESM490",
+            "full_name": "นัสรอนณ์ ดอมะ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM492",
+            "uname": "TESM492",
+            "full_name": "นายพีรพัฒน์ กัญญาสาย (RY)",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 11"
+            ],
+            "route_ids": [
+                142
+            ]
+        },
+        {
+            "user_code": "TESM496",
+            "uname": "TESM496",
+            "full_name": "นายชาญชัย เสนานิคม",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM497",
+            "uname": "TESM497",
+            "full_name": "นายวิชัย ดวงสวัสดิ์ (RY)",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM500",
+            "uname": "TESM500",
+            "full_name": "นางสาวอมรรัตน์ มั่นจิตร",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM503",
+            "uname": "TESM503",
+            "full_name": "นายสมชาย บัวศิริ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 07"
+            ],
+            "route_ids": [
+                138
+            ]
+        },
+        {
+            "user_code": "TESM510",
+            "uname": "TESM510",
+            "full_name": "นายเฉลิมพล วงศ์คง",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM511",
+            "uname": "TESM511",
+            "full_name": "นายจิรพัส ศรีแก้ว",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESM518",
+            "uname": "TESM518",
+            "full_name": "นายภัคภูมิ โสภาคำ",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM519",
+            "uname": "TESM519",
+            "full_name": "นายโกสินธ์ ทวีพร",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM520",
+            "uname": "TESM520",
+            "full_name": "นายวัลลภ มัสแมน",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM523",
+            "uname": "TESM523",
+            "full_name": "นางสาว อรีรัตน์ มาตรเลิง",
+            "user_level": "201",
+            "route_codes": [
+                "คลินิก",
+                "สาย 07"
+            ],
+            "route_ids": [
+                138,
+                154
+            ]
+        },
+        {
+            "user_code": "TESM526",
+            "uname": "TESM526",
+            "full_name": "นายสุวรรณ ปัญญา",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM528",
+            "uname": "TESM528",
+            "full_name": "นายพรหมพล ชุมลำ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM529",
+            "uname": "TESM529",
+            "full_name": "นายเที่ยง รัตนภักดี",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM530",
+            "uname": "TESM530",
+            "full_name": "นันทิชา ศิริเวช",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 01",
+                "สาย 05",
+                "สาย 08",
+                "สาย 10",
+                "สาย 11"
+            ],
+            "route_ids": [
+                131,
+                135,
+                139,
+                141,
+                142
+            ]
+        },
+        {
+            "user_code": "TESM534",
+            "uname": "TESM534",
+            "full_name": "นายวัชระ ขอย้ายกลาง",
+            "user_level": "101",
+            "route_codes": [
+                "คลินิก"
+            ],
+            "route_ids": [
+                154
+            ]
+        },
+        {
+            "user_code": "TESM535",
+            "uname": "TESM535",
+            "full_name": "นางสาวกวิสรา ศิริมงคล",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 01",
+                "สาย 10"
+            ],
+            "route_ids": [
+                131,
+                141
+            ]
+        },
+        {
+            "user_code": "TESM538",
+            "uname": "TESM538",
+            "full_name": "นายรุสลัน หิเล",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM539",
+            "uname": "TESM539",
+            "full_name": "นายณัฐพงษ์ สุขไชยสี",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM541",
+            "uname": "EQM-CM",
+            "full_name": "สุพัตตา ญาณทัศนวรคุณ",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 04",
+                "สาย 12",
+                "สาย 6.1"
+            ],
+            "route_ids": [
+                134,
+                137,
+                143
+            ]
+        },
+        {
+            "user_code": "TESM547",
+            "uname": "TESM547",
+            "full_name": "สมชาย ไชยเนตร์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM548",
+            "uname": "TESM548",
+            "full_name": "นายธนาธิป บุษบา",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM553",
+            "uname": "TESM553",
+            "full_name": "นายวัชรินทร์ โชตะศรี",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 04"
+            ],
+            "route_ids": [
+                134
+            ]
+        },
+        {
+            "user_code": "TESM554",
+            "uname": "TESM554",
+            "full_name": "นายเอกรินทร์ ส่งศรี",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM555",
+            "uname": "TESM555",
+            "full_name": "นายโชติช่วง เมืองมุงคุณ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM556",
+            "uname": "TESM556",
+            "full_name": "นายพงศธร หริ่มเทศ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM558",
+            "uname": "TESM558",
+            "full_name": "กานต์รวี นาคขาว",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 01",
+                "สาย 06",
+                "สาย 13"
+            ],
+            "route_ids": [
+                131,
+                136,
+                144
+            ]
+        },
+        {
+            "user_code": "TESM561",
+            "uname": "TESM561",
+            "full_name": "นายวุฒิชัย ไชยเนตร์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM562",
+            "uname": "TESM562",
+            "full_name": "นายเจนจิรา รู้เจน",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 11",
+                "สาย 12",
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                142,
+                143,
+                145
+            ]
+        },
+        {
+            "user_code": "TESM563",
+            "uname": "TESM563",
+            "full_name": "นายพลวัต สารบรรณ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM570",
+            "uname": "TESM570",
+            "full_name": "นายสีสุข ประสิทธิ์นอก",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM572",
+            "uname": "TESM572",
+            "full_name": "ปณิตา ทองพันชั่ง",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 08",
+                "สาย 11"
+            ],
+            "route_ids": [
+                139,
+                142
+            ]
+        },
+        {
+            "user_code": "TESM574",
+            "uname": "TESM574",
+            "full_name": "นายรุสลัน  มาสาระกามา",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM580",
+            "uname": "TESM580",
+            "full_name": "นางสาวพรทิพย์ ทัพมณื",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 12",
+                "สาย 6.1"
+            ],
+            "route_ids": [
+                137,
+                143
+            ]
+        },
+        {
+            "user_code": "TESM582",
+            "uname": "TESM582",
+            "full_name": "นายเกรียงศักดิ์ มุลตรี",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESM586",
+            "uname": "TESM586",
+            "full_name": "บุญเกิด สมานมิตร",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM590",
+            "uname": "TESM590",
+            "full_name": "......",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM591",
+            "uname": "TESM591",
+            "full_name": "นายชุครอน  เจ๊ะหะ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM594",
+            "uname": "TESM594",
+            "full_name": "นางสาวพิชามญชุ์ ลือชัย",
+            "user_level": "201",
+            "route_codes": [
+                "คลินิก",
+                "สาย 04",
+                "สาย 05",
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                134,
+                135,
+                147,
+                154
+            ]
+        },
+        {
+            "user_code": "TESM602",
+            "uname": "TESM602",
+            "full_name": "นายคิมหันต์ นามบุรี",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM603",
+            "uname": "TESM603",
+            "full_name": "นายสมใจ เหมวุฒิตานนท์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM607",
+            "uname": "TESM607",
+            "full_name": "ไพบูลย์ โครักษา",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM613",
+            "uname": "TESM613",
+            "full_name": "นายวันชัย แก้วกอง",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM614",
+            "uname": "TESM614",
+            "full_name": "นายอภิชาติ จันกัน",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM616",
+            "uname": "TESM616",
+            "full_name": "นายเดะมะ  กามา",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM617",
+            "uname": "TESM617",
+            "full_name": "นายมูฮำหมัดสะรี  ดอมะ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM618",
+            "uname": "TESM618",
+            "full_name": "นายรุสลี  มะหลี",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM620",
+            "uname": "TESM620",
+            "full_name": "นางสาวธนวรรณ เมืองพวน",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 12"
+            ],
+            "route_ids": [
+                143
+            ]
+        },
+        {
+            "user_code": "TESM621",
+            "uname": "TESM621",
+            "full_name": "นายชนษวัฒ งามสะพั่ง ขร",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM622",
+            "uname": "TESM622",
+            "full_name": "นายธนโชติ ดังก้อง",
+            "user_level": "101",
+            "route_codes": [
+                "คลินิก"
+            ],
+            "route_ids": [
+                154
+            ]
+        },
+        {
+            "user_code": "TESM623",
+            "uname": "TESM623",
+            "full_name": "นายชูศักดิ์ บุญประเสริฐ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM628",
+            "uname": "TESM628",
+            "full_name": "นางสาวเกวลีน  ทองทรัพย์",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM640",
+            "uname": "TESM640",
+            "full_name": "นางสาวสุกัญญา มิ่งวัฒนกุล",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM643",
+            "uname": "TESM643",
+            "full_name": "นาย ณรงค์ คำนึง กข",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM644",
+            "uname": "TESM644",
+            "full_name": "นายชนาธิป สุขหลาย กข",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.1"
+            ],
+            "route_ids": [
+                145
+            ]
+        },
+        {
+            "user_code": "TESM650",
+            "uname": "TESM650",
+            "full_name": "นางสาวกุลนัดดา  ทองสา",
+            "user_level": "301",
+            "route_codes": [
+                "สาย 06",
+                "สาย 12",
+                "สาย 13"
+            ],
+            "route_ids": [
+                136,
+                143,
+                144
+            ]
+        },
+        {
+            "user_code": "TESM651",
+            "uname": "TESM651",
+            "full_name": "ณัฐวัฒน์ ใบชา",
+            "user_level": "101",
+            "route_codes": [
+                "คลินิก"
+            ],
+            "route_ids": [
+                154
+            ]
+        },
+        {
+            "user_code": "TESM653",
+            "uname": "TESM653",
+            "full_name": "นายต้ำ สุริสุทธิ์",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM654",
+            "uname": "TESM654",
+            "full_name": "เมษ์ลาลิน  จิรวราพงศ์สกุล",
+            "user_level": "201",
+            "route_codes": [
+                "คลินิก",
+                "สาย 09",
+                "สาย 12",
+                "สาย 13.2",
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                140,
+                143,
+                146,
+                147,
+                154
+            ]
+        },
+        {
+            "user_code": "TESM658",
+            "uname": "TESM658",
+            "full_name": "นายจักรพงษ์ กันหาลา",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM660",
+            "uname": "TESM660",
+            "full_name": "นายปัณณ์ น้อยนิตย์",
+            "user_level": "201",
+            "route_codes": [
+                "สาย 01",
+                "สาย 07",
+                "สาย 08",
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                131,
+                138,
+                139,
+                147
+            ]
+        },
+        {
+            "user_code": "TESM662",
+            "uname": "TESM662",
+            "full_name": "นายศักดิ์ศรี แซ่เหลา",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 05"
+            ],
+            "route_ids": [
+                135
+            ]
+        },
+        {
+            "user_code": "TESM666",
+            "uname": "TESM666",
+            "full_name": "นายธันวา ทองขาว",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESM669",
+            "uname": "TESM669",
+            "full_name": "นายประวิทย์ วิชา กข",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM675",
+            "uname": "TESM675",
+            "full_name": "นายลุกมาน  เจ๊ะหะ",
+            "user_level": "501",
+            "route_codes": [
+                "สาย 01"
+            ],
+            "route_ids": [
+                131
+            ]
+        },
+        {
+            "user_code": "TESM676",
+            "uname": "TESM676",
+            "full_name": "นายวรภพ ลาเชะ",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 02"
+            ],
+            "route_ids": [
+                132
+            ]
+        },
+        {
+            "user_code": "TESM680",
+            "uname": "TESM680",
+            "full_name": "นายประวิทย์ ลอยเวก",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        },
+        {
+            "user_code": "TESM694",
+            "uname": "TESM694",
+            "full_name": "นายอำนวย สระทองวัน",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 14.1"
+            ],
+            "route_ids": [
+                147
+            ]
+        },
+        {
+            "user_code": "TESM701",
+            "uname": "TESM701",
+            "full_name": "นายเดชวัฒนา งามสะพรั่ง",
+            "user_level": "101",
+            "route_codes": [
+                "สาย 13.2"
+            ],
+            "route_ids": [
+                146
+            ]
+        }
+    ]
+}
