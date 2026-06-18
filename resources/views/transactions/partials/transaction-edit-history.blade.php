@@ -22,6 +22,7 @@
                     $changes = $event['changes'] ?? [];
                     $changeCount = count($changes);
                     $isLast = $index === count($editHistoryEvents) - 1;
+                    $hasExpandableBody = $changeCount > 0 || !empty($event['summary']) || !empty($event['note']);
                 @endphp
                 <li class="relative flex gap-4 {{ $isLast ? 'pb-0' : 'pb-6' }}">
                     @unless($isLast)
@@ -34,15 +35,9 @@
                     </span>
 
                     <div class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                        @php
-                            $hasExpandableContent = $changeCount > 0
-                                || ! empty($event['summary'])
-                                || ! empty($event['note']);
-                        @endphp
-
-                        @if($hasExpandableContent)
+                        @if($hasExpandableBody)
                             <details class="group">
-                                <summary class="flex cursor-pointer list-none flex-wrap items-start justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                                <summary class="flex cursor-pointer list-none items-start justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-3 transition-colors hover:bg-slate-100/80 [&::-webkit-details-marker]:hidden">
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-2">
                                             <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 {{ $tone['badge'] }}">
@@ -59,10 +54,10 @@
                                         </p>
                                     </div>
                                     <div class="flex shrink-0 items-center gap-2">
+                                        <i class="fas fa-chevron-down text-xs text-slate-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
                                         <time class="text-xs font-medium tabular-nums text-slate-500">
                                             {{ $event['edited_at'] }}
                                         </time>
-                                        <i class="fas fa-chevron-down text-xs text-slate-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
                                     </div>
                                 </summary>
 
