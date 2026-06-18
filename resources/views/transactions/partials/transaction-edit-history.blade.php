@@ -22,7 +22,6 @@
                     $changes = $event['changes'] ?? [];
                     $changeCount = count($changes);
                     $isLast = $index === count($editHistoryEvents) - 1;
-                    $hasExpandableBody = $changeCount > 0 || !empty($event['summary']) || !empty($event['note']);
                 @endphp
                 <li class="relative flex gap-4 {{ $isLast ? 'pb-0' : 'pb-6' }}">
                     @unless($isLast)
@@ -35,82 +34,59 @@
                     </span>
 
                     <div class="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                        @if($hasExpandableBody)
-                            <details class="group">
-                                <summary class="flex cursor-pointer list-none items-start justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-3 transition-colors hover:bg-slate-100/80 [&::-webkit-details-marker]:hidden">
-                                    <div class="min-w-0">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 {{ $tone['badge'] }}">
-                                                {{ $event['action_label'] }}
-                                            </span>
-                                            @if($changeCount > 0)
-                                                <span class="text-xs text-slate-500">
-                                                    {{ $changeCount }} ฟิลด์
-                                                </span>
-                                            @endif
-                                        </div>
-                                        <p class="mt-1.5 text-sm text-slate-600">
-                                            <i class="fas fa-user-edit mr-1 text-slate-400 text-xs"></i>{{ $event['editor_name'] }}
-                                        </p>
-                                    </div>
-                                    <div class="flex shrink-0 items-center gap-2">
-                                        <i class="fas fa-chevron-down text-xs text-slate-400 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
-                                        <time class="text-xs font-medium tabular-nums text-slate-500">
-                                            {{ $event['edited_at'] }}
-                                        </time>
-                                    </div>
-                                </summary>
-
-                                <div class="px-4 py-3 space-y-3">
+                        <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-3">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 {{ $tone['badge'] }}">
+                                        {{ $event['action_label'] }}
+                                    </span>
                                     @if($changeCount > 0)
-                                        <dl class="space-y-2">
-                                            @foreach($changes as $change)
-                                                <div class="rounded-lg border border-slate-100 bg-slate-50/50 px-3 py-2.5">
-                                                    <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
-                                                        {{ $change['label'] }}
-                                                    </dt>
-                                                    <dd class="flex flex-wrap items-center gap-2 text-sm">
-                                                        <span class="inline-flex max-w-full items-center rounded-md bg-rose-50 px-2 py-1 font-medium text-rose-800 ring-1 ring-rose-100 break-words">
-                                                            {{ $change['from'] }}
-                                                        </span>
-                                                        <i class="fas fa-long-arrow-alt-right text-slate-300 text-xs shrink-0" aria-hidden="true"></i>
-                                                        <span class="inline-flex max-w-full items-center rounded-md bg-emerald-50 px-2 py-1 font-medium text-emerald-800 ring-1 ring-emerald-100 break-words">
-                                                            {{ $change['to'] }}
-                                                        </span>
-                                                    </dd>
-                                                </div>
-                                            @endforeach
-                                        </dl>
-                                    @elseif(!empty($event['summary']))
-                                        <p class="text-sm text-slate-700 leading-relaxed">
-                                            {{ $event['summary'] }}
-                                        </p>
-                                    @endif
-
-                                    @if(!empty($event['note']))
-                                        <div class="rounded-lg border border-amber-100 bg-amber-50/60 px-3 py-2 text-sm text-amber-950">
-                                            <span class="font-medium">หมายเหตุ:</span> {{ $event['note'] }}
-                                        </div>
-                                    @endif
-                                </div>
-                            </details>
-                        @else
-                            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-3">
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 {{ $tone['badge'] }}">
-                                            {{ $event['action_label'] }}
+                                        <span class="text-xs text-slate-500">
+                                            {{ $changeCount }} ฟิลด์
                                         </span>
-                                    </div>
-                                    <p class="mt-1.5 text-sm text-slate-600">
-                                        <i class="fas fa-user-edit mr-1 text-slate-400 text-xs"></i>{{ $event['editor_name'] }}
-                                    </p>
+                                    @endif
                                 </div>
-                                <time class="shrink-0 text-xs font-medium tabular-nums text-slate-500">
-                                    {{ $event['edited_at'] }}
-                                </time>
+                                <p class="mt-1.5 text-sm text-slate-600">
+                                    <i class="fas fa-user-edit mr-1 text-slate-400 text-xs"></i>{{ $event['editor_name'] }}
+                                </p>
                             </div>
-                        @endif
+                            <time class="shrink-0 text-xs font-medium tabular-nums text-slate-500">
+                                {{ $event['edited_at'] }}
+                            </time>
+                        </div>
+
+                        <div class="px-4 py-3 space-y-3">
+                            @if($changeCount > 0)
+                                <dl class="space-y-2">
+                                    @foreach($changes as $change)
+                                        <div class="rounded-lg border border-slate-100 bg-slate-50/50 px-3 py-2.5">
+                                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5">
+                                                {{ $change['label'] }}
+                                            </dt>
+                                            <dd class="flex flex-wrap items-center gap-2 text-sm">
+                                                <span class="inline-flex max-w-full items-center rounded-md bg-rose-50 px-2 py-1 font-medium text-rose-800 ring-1 ring-rose-100 break-words">
+                                                    {{ $change['from'] }}
+                                                </span>
+                                                <i class="fas fa-long-arrow-alt-right text-slate-300 text-xs shrink-0" aria-hidden="true"></i>
+                                                <span class="inline-flex max-w-full items-center rounded-md bg-emerald-50 px-2 py-1 font-medium text-emerald-800 ring-1 ring-emerald-100 break-words">
+                                                    {{ $change['to'] }}
+                                                </span>
+                                            </dd>
+                                        </div>
+                                    @endforeach
+                                </dl>
+                            @elseif(!empty($event['summary']))
+                                <p class="text-sm text-slate-700 leading-relaxed">
+                                    {{ $event['summary'] }}
+                                </p>
+                            @endif
+
+                            @if(!empty($event['note']))
+                                <div class="rounded-lg border border-amber-100 bg-amber-50/60 px-3 py-2 text-sm text-amber-950">
+                                    <span class="font-medium">หมายเหตุ:</span> {{ $event['note'] }}
+                                </div>
+                            @endif
+                        </div>
                     </div>
                 </li>
             @endforeach
