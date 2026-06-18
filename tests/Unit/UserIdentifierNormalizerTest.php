@@ -19,6 +19,13 @@ class UserIdentifierNormalizerTest extends TestCase
         $this->assertNull(UserIdentifierNormalizer::userCode('   '));
     }
 
+    public function test_employee_key_prefers_user_code_then_uname(): void
+    {
+        $this->assertSame('TESM563', UserIdentifierNormalizer::employeeKey('tesm563', 'epm035'));
+        $this->assertSame('EPM035', UserIdentifierNormalizer::employeeKey(null, 'epm035'));
+        $this->assertNull(UserIdentifierNormalizer::employeeKey(null, ' '));
+    }
+
     public function test_user_model_mutator_uppercases_on_set(): void
     {
         $user = new User;

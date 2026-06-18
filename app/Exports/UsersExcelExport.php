@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\User;
+use App\Support\UserIdentifierNormalizer;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -66,7 +67,7 @@ class UsersExcelExport
             $sheet->fromArray([
                 $index,
                 $user->id,
-                $user->user_code ?? '',
+                UserIdentifierNormalizer::employeeKey($user->user_code, $user->uname) ?? '',
                 $user->uname,
                 $user->full_name ?? '',
                 $user->email ?? '',

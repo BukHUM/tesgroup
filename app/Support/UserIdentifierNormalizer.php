@@ -17,4 +17,10 @@ final class UserIdentifierNormalizer
 
         return strtoupper(trim($value));
     }
+
+    /** รหัสสำหรับส่งออก/นำเข้า — ใช้ user_code ก่อน ไม่มีค่อยใช้ uname */
+    public static function employeeKey(?string $userCode, ?string $uname): ?string
+    {
+        return self::userCode($userCode) ?? (self::uname($uname) !== '' ? self::uname($uname) : null);
+    }
 }

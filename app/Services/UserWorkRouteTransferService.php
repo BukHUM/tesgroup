@@ -151,11 +151,7 @@ class UserWorkRouteTransferService
                 continue;
             }
 
-            $user = DB::table('tb_user')
-                ->where('user_code', $code)
-                ->orderBy('inactive')
-                ->orderBy('id')
-                ->first(['id', 'uname', 'full_name', 'user_level']);
+            $user = $this->findUserByIdentifier($code);
             if ($user === null) {
                 $notFound++;
 
@@ -298,6 +294,28 @@ class UserWorkRouteTransferService
         sort($ids);
 
         return array_values(array_unique($ids));
+    }
+
+    /**
+     * @return object{id: int|string, uname: ?string, full_name: ?string, user_level: ?string}|null
+     */
+    private function findUserByIdentifier(string $code): ?object
+    {
+        $user = DB::table('tb_user')
+            ->where('user_code', $code)
+            ->orderBy('inactive')
+            ->orderBy('id')
+            ->first(['id', 'uname', 'full_name', 'user_level']);
+
+        if ($user !== null) {
+            return $user;
+        }
+
+        return DB::table('tb_user')
+            ->whereRaw('UPPER(TRIM(uname)) = ?', [$code])
+            ->orderBy('inactive')
+            ->orderBy('id')
+            ->first(['id', 'uname', 'full_name', 'user_level']);
     }
 
     /**

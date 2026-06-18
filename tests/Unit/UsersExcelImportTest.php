@@ -103,6 +103,29 @@ class UsersExcelImportTest extends TestCase
         $this->assertSame(1, $plan['skipped_same']);
     }
 
+    public function test_import_matches_user_without_user_code_via_uname_column(): void
+    {
+        DB::table('tb_user')->insert([
+            'id' => 2,
+            'uname' => 'EPM035',
+            'user_code' => null,
+            'full_name' => 'No User Code',
+            'user_level' => '101',
+            'inactive' => 0,
+        ]);
+
+        $path = $this->writeLegacyExportExcel([
+            ['', 'epm035', 'สาย 01, สาย 02'],
+        ]);
+
+        $payload = (new UsersExcelImport)->parsePayloadFromPath($path);
+        $plan = (new UserWorkRouteTransferService)->buildImportPlan($payload, onlyChanged: true);
+
+        $this->assertCount(1, $plan['planned']);
+        $this->assertSame(2, $plan['planned'][0]['user_id']);
+        $this->assertSame([11, 12], $plan['planned'][0]['to_routes']);
+    }
+
     /**
      * @param  list<array{0: string, 1: string}>  $rows
      */
@@ -123,6 +146,33 @@ class UsersExcelImportTest extends TestCase
         }
 
         $path = tempnam(sys_get_temp_dir(), 'users-import-').'.xlsx';
+        (new Xlsx($spreadsheet))->save($path);
+
+        return $path;
+    }
+
+    /**
+     * จำลองไฟล์ส่งออกเก่าที่ไม่มี user_code แต่มี uname ในคอลัมน์ชื่อผู้ใช้
+     *
+     * @param  list<array{0: string, 1: string, 2: string}>  $rows
+     */
+    private function writeLegacyExportExcel(array $rows): string
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([
+            ['ลำดับ', 'ID', 'รหัสพนักงาน', 'ชื่อผู้ใช้', 'ชื่อ-นามสกุล', 'อีเมล', 'เบอร์โทร', 'แผนก/ตำแหน่ง', 'สายงานที่ดูแล', 'บทบาท', 'สถานะ', 'อัปเดตล่าสุด', 'หมายเหตุ'],
+        ]);
+
+        $row = 2;
+        foreach ($rows as [$userCode, $uname, $routes]) {
+            $sheet->fromArray([
+                [$row - 1, 1, $userCode, $uname, 'Test', '', '', '', $routes, '', '', '', ''],
+            ], null, 'A'.$row);
+            $row++;
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'users-import-legacy-').'.xlsx';
         (new Xlsx($spreadsheet))->save($path);
 
         return $path;
