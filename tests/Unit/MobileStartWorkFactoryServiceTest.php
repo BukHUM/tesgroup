@@ -70,6 +70,13 @@ class MobileStartWorkFactoryServiceTest extends TestCase
             $table->timestamps();
         });
 
+        Schema::create('tb_user_factory', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedBigInteger('factory_id');
+            $table->timestamps();
+        });
+
         Schema::create('tb_roles', function (Blueprint $table) {
             $table->id();
             $table->string('name');
@@ -225,6 +232,51 @@ class MobileStartWorkFactoryServiceTest extends TestCase
 
         $this->assertSame(MobileStartWorkFactoryService::SOURCE_WORK_ROUTE, $options['source']);
         $this->assertSame([(int) $factory->id], array_column($options['factories'], 'id'));
+    }
+
+    #[Test]
+    public function it_uses_user_assigned_factories_before_work_route_fallback(): void
+    {
+        $route = ParentZone::query()->create([
+            'parent_id' => null,
+            'parent_zone_name' => 'สาย 01',
+            'inactive' => 0,
+        ]);
+        $assigned = Factory::query()->create([
+            'inactive' => 0,
+            'full_name' => 'โroงที่กำหนด',
+        ]);
+        Factory::query()->create([
+            'inactive' => 0,
+            'parent_zone_id' => $route->id,
+            'full_name' => 'โroงจากสาย',
+        ]);
+
+        $worker = User::query()->create([
+            'uname' => 'worker04',
+            'full_name' => 'Worker Four',
+            'email' => 'worker4@test.local',
+            'password' => 'secret',
+            'user_level' => '101',
+            'inactive' => 0,
+        ]);
+        DB::table('tb_user_parent_zone')->insert([
+            'user_id' => $worker->id,
+            'parent_zone_id' => $route->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tb_user_factory')->insert([
+            'user_id' => $worker->id,
+            'factory_id' => $assigned->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $options = app(MobileStartWorkFactoryService::class)->optionsForUser($worker);
+
+        $this->assertSame(MobileStartWorkFactoryService::SOURCE_USER_ASSIGNMENT, $options['source']);
+        $this->assertSame([(int) $assigned->id], array_column($options['factories'], 'id'));
     }
 
     #[Test]

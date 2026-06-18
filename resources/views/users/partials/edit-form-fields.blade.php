@@ -220,6 +220,15 @@
     'fe' => $fe,
 ])
 
+@include('users.partials.factory-assignment-fields', [
+    'factories' => $factories,
+    'selectedFactoryIds' => old('factory_ids', $user->assignedFactoryIds()),
+    'requiresWorkRoutes' => \App\Support\UserWorkRoutePolicy::departmentIdsRequireRoutes($selectedDeptIds),
+    'canChangeWorkRoutes' => $canChangeWorkRoutes,
+    'fc' => $fc,
+    'fe' => $fe,
+])
+
 @component('hospitals.partials.form-section', [
     'id' => 'section-password',
     'title' => 'รหัสผ่าน',

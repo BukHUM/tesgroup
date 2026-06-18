@@ -21,6 +21,8 @@ class MobileStartWorkFactoryService
 
     public const SOURCE_WORK_ROUTE = 'work_route';
 
+    public const SOURCE_USER_ASSIGNMENT = 'user_assignment';
+
     public const SOURCE_ORGANIZATION = 'organization';
 
     public const SOURCE_NONE = 'none';
@@ -71,6 +73,16 @@ class MobileStartWorkFactoryService
                 self::SOURCE_FACTORY_VISIT,
                 $fromVisits,
                 $this->pickPrimaryId($fromVisits),
+                $radiusKm,
+            );
+        }
+
+        $fromUser = $this->factoryIdsFromUserAssignment($user);
+        if ($fromUser !== []) {
+            return $this->buildPayload(
+                self::SOURCE_USER_ASSIGNMENT,
+                $fromUser,
+                $this->pickPrimaryId($fromUser),
                 $radiusKm,
             );
         }
@@ -259,6 +271,22 @@ class MobileStartWorkFactoryService
     /**
      * @return list<int>
      */
+    private function factoryIdsFromUserAssignment(User $user): array
+    {
+        $user->loadMissing('assignedFactories');
+
+        return $user->assignedFactories
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return list<int>
+     */
     private function factoryIdsFromWorkRoutes(User $user): array
     {
         $user->loadMissing('workRoutes');
@@ -373,6 +401,7 @@ class MobileStartWorkFactoryService
         return match ($source) {
             self::SOURCE_TRANSACTION => 'รายการเก็บขนวันนี้',
             self::SOURCE_FACTORY_VISIT => 'รอบรับรถที่โรงกำจัดวันนี้',
+            self::SOURCE_USER_ASSIGNMENT => 'กำหนดในข้อมูลพนักงาน',
             self::SOURCE_WORK_ROUTE => 'สายงาน/ภูมิภาคที่ดูแล',
             self::SOURCE_ORGANIZATION => 'ทุกโรงกำจัด (ผู้ดูแลระบบ)',
             default => 'ไม่ระบุ',

@@ -17,6 +17,7 @@ use App\Services\Mobile\MobileStartWorkFactoryService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\User;
 use App\Models\Department;
+use App\Models\Factory;
 use App\Models\ParentZone;
 use App\Models\Role;
 use Illuminate\Support\Facades\Hash;
@@ -221,8 +222,9 @@ class UserController extends Controller
         $departments = $this->departmentsAssignableByActingUser();
         $roles = $this->rolesAssignableByActingUser();
         $routeZones = $this->assignableWorkRouteZones();
+        $factories = $this->assignableFactories();
 
-        return view('users.create', compact('departments', 'roles', 'routeZones', 'canAssignRoles'));
+        return view('users.create', compact('departments', 'roles', 'routeZones', 'factories', 'canAssignRoles'));
     }
 
     /**
@@ -269,6 +271,11 @@ class UserController extends Controller
                     $qq->whereNotNull('parent_id')->orWhere('applies_all_regions', true);
                 })->where('inactive', 0)),
             ],
+            'factory_ids' => $requiresWorkRoutes ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
+            'factory_ids.*' => [
+                'integer',
+                Rule::exists('tb_factory', 'id')->where(fn ($q) => $q->where('inactive', 0)),
+            ],
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
             'uname.unique' => 'ไม่สามารถใช้ชื่อผู้ใช้นี้ได้',
@@ -285,6 +292,8 @@ class UserController extends Controller
             'avatar.max' => 'ขนาดไฟล์ก่อนประมวลผลต้องไม่เกิน 15MB',
             'route_zone_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งสายงานสำหรับพนักงานเก็บขน/ขับรถ',
             'route_zone_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งสายงานสำหรับพนักงานเก็บขน/ขับรถ',
+            'factory_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งโรงกำจัดสำหรับพนักงานเก็บขน/ขับรถ',
+            'factory_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งโรงกำจัดสำหรับพนักงานเก็บขน/ขับรถ',
         ]);
 
         if ($deptError = $this->validateAssignableDepartments($depIds)) {
@@ -310,6 +319,7 @@ class UserController extends Controller
         }
 
         $routeIds = $this->validatedWorkRouteIds($request);
+        $factoryIds = $this->validatedFactoryIds($request);
 
         $primaryDep = $depIds[0] ?? '';
 
@@ -335,6 +345,7 @@ class UserController extends Controller
             $user->roles()->sync([$roleId]);
             $user->departments()->sync($depIds);
             $user->workRoutes()->sync($routeIds);
+            $user->assignedFactories()->sync($factoryIds);
 
             if ($request->hasFile('avatar')) {
                 $path = app(UserAvatarProcessor::class)->storeAndOptimize($request->file('avatar'), (int) $user->id);
@@ -378,7 +389,7 @@ class UserController extends Controller
      */
     public function show(User $user)
     {
-        $user->load(['department', 'departments', 'roles', 'workRoutes.parentZone']);
+        $user->load(['department', 'departments', 'roles', 'workRoutes.parentZone', 'assignedFactories']);
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
         $startWorkFactory = app(MobileStartWorkFactoryService::class)->optionsForUser($user, null, forProfile: true);
 
@@ -390,7 +401,7 @@ class UserController extends Controller
      */
     public function edit(User $user)
     {
-        $user->load(['department', 'departments', 'roles', 'workRoutes']);
+        $user->load(['department', 'departments', 'roles', 'workRoutes', 'assignedFactories']);
 
         if (! auth()->user()->canWebManageWebUser($user)) {
             abort(403, 'คุณไม่มีสิทธิ์แก้ไขบัญชีที่มีระดับสิทธิ์สูงกว่าบัญชีของคุณ');
@@ -405,12 +416,14 @@ class UserController extends Controller
         $departments = $this->departmentsAssignableByActingUser($user);
         $roles = $this->rolesAssignableByActingUser();
         $routeZones = $this->assignableWorkRouteZones();
+        $factories = $this->assignableFactories();
 
         return view('users.edit', compact(
             'user',
             'departments',
             'roles',
             'routeZones',
+            'factories',
             'canAssignRoles',
             'canAssignDepartments',
             'canChangeAccountStatus',
@@ -473,6 +486,11 @@ class UserController extends Controller
                     $qq->whereNotNull('parent_id')->orWhere('applies_all_regions', true);
                 })->where('inactive', 0)),
             ],
+            'factory_ids' => $requiresWorkRoutes ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
+            'factory_ids.*' => [
+                'integer',
+                Rule::exists('tb_factory', 'id')->where(fn ($q) => $q->where('inactive', 0)),
+            ],
         ], [
             'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
             'uname.unique' => 'ไม่สามารถใช้ชื่อผู้ใช้นี้ได้',
@@ -487,6 +505,8 @@ class UserController extends Controller
             'avatar.max' => 'ขนาดไฟล์ก่อนประมวลผลต้องไม่เกิน 15MB',
             'route_zone_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งสายงานสำหรับพนักงานเก็บขน/ขับรถ',
             'route_zone_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งสายงานสำหรับพนักงานเก็บขน/ขับรถ',
+            'factory_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งโรงกำจัดสำหรับพนักงานเก็บขน/ขับรถ',
+            'factory_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งโรงกำจัดสำหรับพนักงานเก็บขน/ขับรถ',
         ]);
 
         if ($deptError = $this->validateAssignableDepartments($depIds, $user)) {
@@ -512,10 +532,11 @@ class UserController extends Controller
         }
 
         $routeIds = $this->validatedWorkRouteIds($request);
+        $factoryIds = $this->validatedFactoryIds($request);
 
         $primaryDep = $depIds[0] ?? '';
 
-        $user->loadMissing(['roles', 'departments', 'workRoutes']);
+        $user->loadMissing(['roles', 'departments', 'workRoutes', 'assignedFactories']);
         $userBefore = AuditLogRecorder::userSnapshot($user);
 
         DB::beginTransaction();
@@ -545,6 +566,7 @@ class UserController extends Controller
             $user->roles()->sync([$roleId]);
             $user->departments()->sync($depIds);
             $user->workRoutes()->sync($routeIds);
+            $user->assignedFactories()->sync($factoryIds);
 
             DB::commit();
 
@@ -758,6 +780,7 @@ class UserController extends Controller
         app(UserAvatarProcessor::class)->deleteForUserId((int) $user->id);
         $user->roles()->detach();
         $user->workRoutes()->detach();
+        $user->assignedFactories()->detach();
         $user->delete();
     }
 
@@ -805,6 +828,52 @@ class UserController extends Controller
         if ($validIds->count() !== $ids->count()) {
             throw ValidationException::withMessages([
                 'route_zone_ids' => 'มีรายการสายงานที่ไม่ถูกต้องหรือไม่ใช่ระดับสายที่ใช้งาน',
+            ]);
+        }
+
+        return $validIds->map(fn ($id) => (int) $id)->all();
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, Factory>
+     */
+    protected function assignableFactories()
+    {
+        return Factory::query()
+            ->active()
+            ->with(['parentZone.parentZone', 'regions'])
+            ->orderByRaw('COALESCE(NULLIF(full_name, \'\'), NULLIF(shot_name, \'\'), id)')
+            ->get();
+    }
+
+    /**
+     * @return list<int>
+     */
+    protected function validatedFactoryIds(Request $request): array
+    {
+        $raw = $request->input('factory_ids', []);
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $ids = collect($raw)
+            ->filter(fn ($v) => $v !== null && $v !== '')
+            ->map(fn ($v) => (int) $v)
+            ->unique()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return [];
+        }
+
+        $validIds = Factory::query()
+            ->whereIn('id', $ids)
+            ->active()
+            ->pluck('id');
+
+        if ($validIds->count() !== $ids->count()) {
+            throw ValidationException::withMessages([
+                'factory_ids' => 'มีรายการโรงกำจัดที่ไม่ถูกต้องหรือไม่ได้ใช้งาน',
             ]);
         }
 
@@ -1035,7 +1104,7 @@ class UserController extends Controller
             return;
         }
 
-        $user->loadMissing(['roles', 'departments', 'workRoutes']);
+        $user->loadMissing(['roles', 'departments', 'workRoutes', 'assignedFactories']);
 
         if (! $actor->canAssignDepartmentsToUser($user)) {
             $request->merge(['department_ids' => $this->sortedDepartmentIdSetForUser($user)]);
@@ -1055,6 +1124,7 @@ class UserController extends Controller
         if (! $actor->canChangeWorkRoutesForUser($user)) {
             $request->merge([
                 'route_zone_ids' => $user->workRoutes->pluck('id')->map(fn ($id) => (int) $id)->all(),
+                'factory_ids' => $user->assignedFactories->pluck('id')->map(fn ($id) => (int) $id)->all(),
             ]);
         }
 

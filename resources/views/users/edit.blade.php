@@ -54,7 +54,7 @@
             <div class="grid grid-cols-1 gap-6 p-5 xl:grid-cols-12 xl:gap-6 xl:p-6">
                 <div class="space-y-6 xl:col-span-8">
                     @include('users.partials.edit-form-fields', compact(
-                        'user', 'roles', 'departments', 'routeZones',
+                        'user', 'roles', 'departments', 'routeZones', 'factories',
                         'canAssignRoles', 'canAssignDepartments', 'canChangeUserCode', 'canChangeWorkRoutes',
                         'fc', 'fl', 'fh', 'fe', 'fg'
                     ))
@@ -152,6 +152,16 @@
                 Swal.fire({
                     title: 'เลือกสายงาน',
                     text: 'พนักงานเก็บขน/ขับรถ ต้องเลือกอย่างน้อยหนึ่งสายงาน',
+                    icon: 'warning'
+                });
+                return;
+            }
+            var factoryChecked = document.querySelectorAll('input[name="factory_ids[]"]:checked').length;
+            if (factoryChecked < 1) {
+                e.preventDefault();
+                Swal.fire({
+                    title: 'เลือกโรoงกำจัด',
+                    text: 'พนักงานเก็บขน/ขับรถ ต้องเลือกอย่างน้อยหนึ่งโรoงกำจัด',
                     icon: 'warning'
                 });
             }

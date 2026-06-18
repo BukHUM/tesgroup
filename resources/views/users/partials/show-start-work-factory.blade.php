@@ -18,7 +18,7 @@
     'tone' => 'default',
 ])
     <p class="mb-4 text-sm text-gray-600">
-        จุดที่พนักงานต้องเช็คอินก่อนเริ่มงานในแอป — ระบบตรวจพิกัด GPS ภายในรัศมี {{ number_format($radiusKm, $radiusKm >= 10 ? 0 : 1) }} กม. จากโรงกำจัด
+        จุดที่พนักงานต้องเช็คอินก่อนเริ่มงานในแอป — ระบบตรวจพิกัด GPS ภายในรัศมี {{ number_format($radiusKm, $radiusKm >= 10 ? 0 : 1) }} กม. จากโรoงกำจัด
     </p>
 
     @if($hasFactories)
@@ -67,7 +67,7 @@
 
         @if(count($factories) > 1)
             <p class="mt-3 text-xs text-gray-500">
-                มี {{ number_format(count($factories)) }} โรงที่เลือกได้ — แอปจะให้เลือกก่อนสแกนเช็คอิน
+                มี {{ number_format(count($factories)) }} โรoงที่เลือกได้ — แอปจะให้เลือกก่อนสแกนเช็คอิน
             </p>
         @endif
     @else
@@ -79,21 +79,25 @@
                 <p class="font-medium"><i class="fas fa-exclamation-circle mr-1"></i>ยังไม่ระบุจุดเริ่มงาน</p>
                 @if($hasWorkRoutes)
                     <p class="mt-1 text-amber-800/90">
-                        มีสายงานแล้ว แต่ยังไม่มีโรงกำจัดผูกกับสายหรือภูมิภาคนี้ในระบบ
-                        — ตรวจสอบการตั้งค่าโรงกำจัด หรือสร้างรายการเก็บขนวันนี้ที่ระบุโรงกำจัดแล้ว
+                        มีสายงานแล้ว แต่ยังไม่ได้กำหนดโรoงกำจัดในข้อมูลพนักงาน
+                        — กำหนดในหน้าแก้ไข หรือสร้างรายการเก็บขนวันนี้ที่ระบุโรoงกำจัดแล้ว
                     </p>
                 @else
                     <p class="mt-1 text-amber-800/90">
-                        กำหนดสายงานปฏิบัติ หรือสร้างรายการเก็บขนวันนี้ที่มีโรงกำจัด — ระบบจะใช้กำหนดจุดเช็คอินอัตโนมัติ
+                        กำหนดสายงานและโรoงกำจัดในหน้าแก้ไขพนักงาน หรือสร้างรายการเก็บขนวันนี้ที่มีโรoงกำจัด
                     </p>
-                    @if($canManage)
-                        <div class="mt-2 flex flex-wrap gap-3">
-                            <a href="{{ route('users.edit', $user) }}#section-work-routes"
-                               class="inline-flex items-center font-medium text-primary-700 hover:text-primary-900">
-                                กำหนดสายงาน <i class="fas fa-arrow-right ml-1 text-xs"></i>
-                            </a>
-                        </div>
-                    @endif
+                @endif
+                @if($canManage)
+                    <div class="mt-2 flex flex-wrap gap-3">
+                        <a href="{{ route('users.edit', $user) }}#section-work-routes"
+                           class="inline-flex items-center font-medium text-primary-700 hover:text-primary-900">
+                            กำหนดสายงาน <i class="fas fa-arrow-right ml-1 text-xs"></i>
+                        </a>
+                        <a href="{{ route('users.edit', $user) }}#section-start-work-factories"
+                           class="inline-flex items-center font-medium text-primary-700 hover:text-primary-900">
+                            กำหนดโรoงกำจัด <i class="fas fa-arrow-right ml-1 text-xs"></i>
+                        </a>
+                    </div>
                 @endif
             @else
                 <p><i class="fas fa-minus-circle mr-1 text-gray-400"></i>ไม่บังคับสำหรับตำแหน่งนี้</p>

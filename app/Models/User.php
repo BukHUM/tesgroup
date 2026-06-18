@@ -141,6 +141,29 @@ class User extends Authenticatable
     }
 
     /**
+     * โรงกำจัดที่กำหนดให้พนักงานเช็คอินเริ่มงาน (เก็บขน/ขับรถ)
+     */
+    public function assignedFactories()
+    {
+        return $this->belongsToMany(
+            Factory::class,
+            'tb_user_factory',
+            'user_id',
+            'factory_id'
+        )->withTimestamps();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function assignedFactoryIds(): array
+    {
+        $this->loadMissing('assignedFactories');
+
+        return $this->assignedFactories->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    /**
      * @return list<int>
      */
     public function workRouteIds(): array

@@ -238,6 +238,14 @@
                 'fe' => $fe,
             ])
 
+            @include('users.partials.factory-assignment-fields', [
+                'factories' => $factories,
+                'selectedFactoryIds' => old('factory_ids', []),
+                'requiresWorkRoutes' => \App\Support\UserWorkRoutePolicy::departmentIdsRequireRoutes($createDeptIds),
+                'fc' => $fc,
+                'fe' => $fe,
+            ])
+
             @php
                 $fl = 'mb-2 block text-sm font-medium text-gray-700';
                 $fh = 'mt-2 text-xs text-gray-500';
@@ -346,6 +354,16 @@
                 Swal.fire({
                     title: 'เลือกสายงาน',
                     text: 'พนักงานเก็บขน/ขับรถ ต้องเลือกอย่างน้อยหนึ่งสายงาน',
+                    icon: 'warning'
+                });
+                return;
+            }
+            const factoryChecked = document.querySelectorAll('input[name="factory_ids[]"]:checked').length;
+            if (factoryChecked < 1) {
+                e.preventDefault();
+                Swal.fire({
+                    title: 'เลือกโรoงกำจัด',
+                    text: 'พนักงานเก็บขน/ขับรถ ต้องเลือกอย่างน้อยหนึ่งโรoงกำจัด',
                     icon: 'warning'
                 });
             }
