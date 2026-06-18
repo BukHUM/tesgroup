@@ -1,3 +1,10 @@
+@php
+    $cargoWeightsActionTemplate = route(
+        'factory-visits.update-cargo-weights',
+        ['visit' => $visitId, 'transaction' => 999999999],
+        false,
+    );
+@endphp
 <div id="cargo-weights-modal"
      class="fixed inset-0 z-[70] hidden overflow-y-auto"
      aria-hidden="true"
@@ -92,7 +99,7 @@
         const template = document.getElementById('cargo-weights-row-template');
         const addBtn = document.getElementById('cargo-weights-add-row');
         const refEl = document.getElementById('cargo-weights-ref');
-        const actionTemplate = @json(route('factory-visits.update-cargo-weights', ['visit' => $visitId, 'transaction' => 999999999], false));
+        const actionTemplate = @json($cargoWeightsActionTemplate);
 
         if (!modal || !form || !tbody || !template) {
             return;
