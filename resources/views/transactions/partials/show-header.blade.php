@@ -3,7 +3,6 @@
     $canBacklogResolve = \App\Support\TransactionBacklogScope::canResolve($transaction);
     $canEdit = ! $canBacklogResolve && \App\Support\TransactionEditEligibility::canEdit($transaction, ! empty($isArchived));
     $canDelete = \App\Support\TransactionEditEligibility::canDelete($transaction, ! empty($isArchived));
-    $canRequestEdit = \App\Support\TransactionEditEligibility::canRequestEditApproval($transaction, ! empty($isArchived));
     $hasSeries = ! empty($transaction->recurrence_series_id);
     $awaitingEditApproval = empty($isArchived)
         && \App\Support\TransactionEditEligibility::awaitingEditApproval($transaction);
@@ -60,29 +59,6 @@
                     </button>
                 @endif
 
-                @if($canRequestEdit)
-                    <button type="button" onclick="showRequestEditModal()"
-                            class="inline-flex items-center rounded-lg border border-amber-300 bg-white px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-50 transition-colors">
-                        <i class="fas fa-hand-paper mr-2"></i>ขออนุมัติแก้ไข
-                    </button>
-                @endif
-
-                @if($awaitingEditApproval && auth()->user()->user_level >= 3)
-                    <button type="button" onclick="showApproveEditModal()"
-                            class="inline-flex items-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-emerald-700 transition-colors">
-                        <i class="fas fa-check mr-2"></i>อนุมัติการแก้ไข
-                    </button>
-                @endif
-
-                <button type="button" onclick="showAddDetailModal()"
-                        class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-                    <i class="fas fa-plus mr-2 text-primary-600"></i>เพิ่มรายละเอียด
-                </button>
-
-                <button type="button" onclick="showSignatureModal()"
-                        class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-                    <i class="fas fa-signature mr-2 text-primary-600"></i>เพิ่มลายเซ็นต์
-                </button>
             </div>
         @endunless
     </div>
