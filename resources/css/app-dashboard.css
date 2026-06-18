@@ -1036,6 +1036,18 @@ html.dark .ops-route-picker__label {
     border-color: #9ca3af;
 }
 
+.ops-truck-table__btn--amber {
+    color: #b45309;
+    background: #fffbeb;
+    border-color: #fbbf24;
+}
+
+.ops-truck-table__btn--amber:hover {
+    color: #92400e;
+    background: #fef3c7;
+    border-color: #f59e0b;
+}
+
 .ops-truck-table__btn--primary,
 .ops-truck-table__btn:not(.ops-truck-table__btn--secondary) {
     color: #fff;
