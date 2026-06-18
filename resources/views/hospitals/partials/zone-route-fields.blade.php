@@ -76,3 +76,13 @@
         @enderror
     </div>
 </div>
+
+@if(isset($allFactories))
+    @include('hospitals.partials.factory-field', [
+        'allFactories' => $allFactories,
+        'selectedFactoryId' => $selectedFactoryId ?? old('default_factory_id'),
+        'fc' => $fc,
+        'fl' => $fl,
+        'fe' => $fe,
+    ])
+@endif

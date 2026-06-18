@@ -50,6 +50,7 @@
                         @include('hospitals.partials.zone-route-fields', [
                             'regions' => $regions,
                             'allRoutes' => $allRoutes,
+                            'allFactories' => $allFactories,
                             'selRegion' => old('region_id'),
                             'selRoute' => old('route_id'),
                             'fc' => $fc,
@@ -138,6 +139,7 @@
     'initialRegionId' => old('region_id'),
     'initialRouteId' => old('route_id'),
 ])
+@include('hospitals.partials.factory-field-script', ['allFactories' => $allFactories])
 @include('hospitals.partials.hospital-type-script')
 @include('hospitals.partials.contract-documents-script')
 @include('hospitals.partials.collection-schedule-script')

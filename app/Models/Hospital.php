@@ -39,6 +39,7 @@ class Hospital extends Model
         'contract_start_date',
         'contract_end_date',
         'parent_zone_id',
+        'default_factory_id',
         'old_hospital_id',
         'contract_id',
         'line_notify_enabled',
@@ -56,6 +57,7 @@ class Hospital extends Model
         'line_notify_enabled' => 'boolean',
         'line_near_distance_km' => 'float',
         'parent_zone_id' => 'integer',
+        'default_factory_id' => 'integer',
         'contract_id' => 'integer',
         'created_by' => 'integer',
         'updated_by' => 'integer',
@@ -83,6 +85,11 @@ class Hospital extends Model
     public function parentZone()
     {
         return $this->belongsTo(ParentZone::class, 'parent_zone_id');
+    }
+
+    public function defaultFactory()
+    {
+        return $this->belongsTo(Factory::class, 'default_factory_id');
     }
 
     /** ภูมิภาค (ระดับภาค) ที่โรงพยาบาลสังกัด — ถ้าผูกสายงานใช้ parent_id ของสาย */

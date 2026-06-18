@@ -61,7 +61,7 @@
         <h3 class="mb-5 text-sm font-semibold uppercase tracking-wide text-gray-500">ข้อมูลโรงพยาบาล</h3>
         <div class="grid grid-cols-1 gap-6 xl:grid-cols-12">
             <div class="space-y-6 xl:col-span-8">
-                @include('hospitals.partials.show-main', compact('hospital'))
+                @include('hospitals.partials.show-main', compact('hospital', 'factoryMapping', 'factoriesById'))
             </div>
             <div class="xl:col-span-4">
                 @include('hospitals.partials.show-sidebar', compact('hospital'))

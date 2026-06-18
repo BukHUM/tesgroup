@@ -157,14 +157,49 @@
 
 
     <!-- Hospitals Table -->
+    @php
+        $hospitalListFilterKeys = ['search', 'status', 'zone', 'type', 'region_status', 'schedule_strict', 'has_schedule', 'line_linked', 'line_notify', 'contract_expiring', 'line_no_coords', 'no_coords', 'no_route', 'strict_no_schedule'];
+        $hospitalListExportQuery = request()->only($hospitalListFilterKeys);
+    @endphp
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-        <x-list-index-toolbar
-            title="รายการโรงพยาบาลทั้งหมด"
-            :index-route="route('hospitals.index')"
-            :export-route="route('hospitals.export', request()->only(['search', 'status', 'zone', 'type', 'region_status', 'schedule_strict', 'has_schedule', 'line_linked', 'line_notify', 'contract_expiring', 'line_no_coords', 'no_coords', 'no_route', 'strict_no_schedule']))"
-            :filter-keys="['search', 'status', 'zone', 'type', 'region_status', 'schedule_strict', 'has_schedule', 'line_linked', 'line_notify', 'contract_expiring', 'line_no_coords', 'no_coords', 'no_route', 'strict_no_schedule']"
-            :default-per-page="20"
-        />
+        <div class="p-6 border-b border-gray-200">
+            <div class="flex justify-between items-center flex-wrap gap-3">
+                <h3 class="text-lg font-semibold text-gray-900">รายการโรงพยาบาลทั้งหมด</h3>
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <a href="{{ route('hospitals.export-factory-mapping') }}"
+                       class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 inline-flex items-center"
+                       title="ส่งออก Excel การผูกโรงพยาบาลกับโรงกำจัด">
+                        <i class="fas fa-download mr-1"></i>
+                        Export
+                    </a>
+                    <button type="button"
+                            id="hospital-factory-import-open-btn"
+                            class="px-3 py-1 text-sm border border-primary-200 text-primary-700 bg-primary-50 rounded-lg hover:bg-primary-100 inline-flex items-center"
+                            title="นำเข้าโรงกำจัดจากไฟล์ Excel ที่ Export">
+                        <i class="fas fa-file-import mr-1"></i>
+                        Import
+                    </button>
+                    <form method="GET" action="{{ route('hospitals.index') }}" class="inline-flex items-center gap-2">
+                        @foreach($hospitalListFilterKeys as $key)
+                            @if(request()->filled($key))
+                                <input type="hidden" name="{{ $key }}" value="{{ request($key) }}">
+                            @endif
+                        @endforeach
+                        <span class="text-sm text-gray-600 whitespace-nowrap">แสดง</span>
+                        <select name="per_page"
+                                onchange="this.form.submit()"
+                                class="px-2 py-1 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white">
+                            @foreach([10, 20, 40, 100] as $size)
+                                <option value="{{ $size }}" {{ (int) request('per_page', 20) === (int) $size ? 'selected' : '' }}>
+                                    {{ $size }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <span class="text-sm text-gray-600 whitespace-nowrap">รายการ</span>
+                    </form>
+                </div>
+            </div>
+        </div>
         <x-list-bulk-bar :bulk-url="route('hospitals.bulk-action')" prefix="hospital" />
         <div class="overflow-x-auto">
             <table class="w-full">
@@ -175,7 +210,8 @@
                         </th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงพยาบาล</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ภูมิภาค / สาย</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ติดต่อ / การเก็บ</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">โรงกำจัด</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ประเภท/สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
                     </tr>
@@ -195,7 +231,16 @@
                                 </div>
                                 <div>
                                     <div class="text-sm font-medium text-gray-900">{{ $hospital->hospital_name }}</div>
-                                    <div class="text-sm text-gray-500">{{ $hospital->tel ?? 'ไม่ระบุ' }}</div>
+                                    @if(filled($hospital->hospital_code))
+                                        <div class="text-xs text-gray-500">
+                                            <span class="text-gray-400">รหัสลูกค้า:</span>
+                                            <span class="font-medium text-gray-600">{{ $hospital->hospital_code }}</span>
+                                        </div>
+                                    @endif
+                                    <div class="text-xs text-gray-500">
+                                        <span class="text-gray-400">เบอร์ติดต่อ:</span>
+                                        <span>{{ $hospital->tel ?? 'ไม่ระบุ' }}</span>
+                                    </div>
                                 </div>
                             </div>
                         </td>
@@ -211,12 +256,15 @@
                             @else
                                 <div class="text-sm text-gray-500">ไม่ระบุเขต</div>
                             @endif
-                            <div class="text-sm text-gray-500">{{ $hospital->hospital_code ?? 'ไม่ระบุรหัส' }}</div>
                         </td>
-                        <td class="px-6 py-4">
-                            <div class="text-sm text-gray-900">{{ $hospital->resolvedHospitalType() ?? 'ไม่ระบุ' }}</div>
-                            <div class="text-sm text-gray-500">{{ $hospital->resolvedPrimaryEmail() ?? 'ไม่ระบุ' }}</div>
-                            @include('hospitals.partials.index-row-badges', ['hospital' => $hospital])
+                        <td class="px-6 py-4 align-top">
+                            @include('hospitals.partials.index-row-factory', [
+                                'hospital' => $hospital,
+                                'factoryDisplayByHospitalId' => $factoryDisplayByHospitalId ?? [],
+                            ])
+                        </td>
+                        <td class="px-6 py-4 align-top">
+                            @include('hospitals.partials.index-row-type-status', ['hospital' => $hospital])
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <span class="px-2 py-1 text-xs font-semibold rounded-full {{ $hospital->inactive == 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
@@ -235,7 +283,7 @@
                     </x-list-row>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="7" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูลโรงพยาบาล
                         </td>
                     </tr>
@@ -249,8 +297,11 @@
 </div>
 @endsection
 
+@include('hospitals.partials.factory-import-modal')
+
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('hospitals.partials.factory-import-script')
 @include('partials.list-bulk-scripts', [
     'bulkUrl' => route('hospitals.bulk-action'),
     'prefix' => 'hospital',

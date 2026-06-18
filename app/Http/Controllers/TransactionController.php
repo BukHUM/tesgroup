@@ -23,6 +23,7 @@ use App\Services\TransactionRecurrenceService;
 use App\Services\TransactionRecurrenceSeriesService;
 use App\Services\Portal\CustomerPortalQueryService;
 use App\Services\TransactionSeriesUpdateService;
+use App\Services\HospitalFactoryMappingService;
 use App\Services\TransactionDailyCrewService;
 use App\Services\TransactionDailyHospitalBlockService;
 use App\Services\TransactionPersonnelService;
@@ -1784,14 +1785,13 @@ class TransactionController extends Controller
      */
     private function factoryIdsLinkedToHospitals(): array
     {
-        return HospitalContract::query()
-            ->where('inactive', 0)
-            ->whereNotNull('factory_id')
-            ->where('factory_id', '>', 0)
-            ->get(['hospital_id', 'factory_id'])
-            ->groupBy('hospital_id')
-            ->map(fn ($rows) => $rows->pluck('factory_id')->map(fn ($id) => (int) $id)->unique()->values()->all())
-            ->all();
+        $service = app(HospitalFactoryMappingService::class);
+        $linked = $service->contractFactoryIdsByHospital();
+        foreach ($service->defaultFactoryIdsByHospital() as $hospitalId => $factoryIds) {
+            $linked[$hospitalId] = $factoryIds;
+        }
+
+        return $linked;
     }
 
     private function assertFactoryMatchesRouteRegion(int $routeParentZoneId, int $hospitalId, int $factoryId): void

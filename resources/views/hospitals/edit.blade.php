@@ -61,8 +61,10 @@
                         @include('hospitals.partials.zone-route-fields', [
                             'regions' => $regions,
                             'allRoutes' => $allRoutes,
+                            'allFactories' => $allFactories,
                             'selRegion' => $selRegion,
                             'selRoute' => $selRoute,
+                            'selectedFactoryId' => $selectedFactoryId ?? null,
                             'fc' => $fc,
                             'sectionId' => 'edit',
                         ])
@@ -161,6 +163,7 @@
     'initialRegionId' => $selRegion,
     'initialRouteId' => $selRoute,
 ])
+@include('hospitals.partials.factory-field-script', ['allFactories' => $allFactories])
 @include('hospitals.partials.hospital-type-script')
 @include('hospitals.partials.line-notify-script', ['hospital' => $hospital, 'lineCreateMode' => false])
 @include('hospitals.partials.portal-access-script')

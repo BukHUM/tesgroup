@@ -109,3 +109,5 @@
 @endcomponent
 
 @include('hospitals.partials.show-billing', compact('hospital'))
+
+@include('hospitals.partials.show-factory-mapping', compact('hospital', 'factoryMapping', 'factoriesById'))

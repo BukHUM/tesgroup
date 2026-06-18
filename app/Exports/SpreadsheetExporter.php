@@ -22,6 +22,39 @@ class SpreadsheetExporter
         string $filename,
         string $sheetTitle = 'Sheet1'
     ): StreamedResponse {
+        $spreadsheet = self::buildSpreadsheet($headers, $rows, $sheetTitle);
+
+        return response()->streamDownload(
+            static function () use ($spreadsheet) {
+                (new Xlsx($spreadsheet))->save('php://output');
+            },
+            $filename,
+            [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Cache-Control' => 'max-age=0',
+            ]
+        );
+    }
+
+    /**
+     * @param  array<int, string>  $headers
+     * @param  Collection<int, array<int, mixed>>|array<int, array<int, mixed>>  $rows
+     */
+    public static function saveToFile(
+        array $headers,
+        Collection|array $rows,
+        string $path,
+        string $sheetTitle = 'Sheet1'
+    ): void {
+        (new Xlsx(self::buildSpreadsheet($headers, $rows, $sheetTitle)))->save($path);
+    }
+
+    /**
+     * @param  array<int, string>  $headers
+     * @param  Collection<int, array<int, mixed>>|array<int, array<int, mixed>>  $rows
+     */
+    public static function buildSpreadsheet(array $headers, Collection|array $rows, string $sheetTitle = 'Sheet1'): Spreadsheet
+    {
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle(mb_substr($sheetTitle, 0, 31));
@@ -55,15 +88,6 @@ class SpreadsheetExporter
             $sheet->setAutoFilter("A1:{$lastCol}".($rowNum - 1));
         }
 
-        return response()->streamDownload(
-            static function () use ($spreadsheet) {
-                (new Xlsx($spreadsheet))->save('php://output');
-            },
-            $filename,
-            [
-                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'Cache-Control' => 'max-age=0',
-            ]
-        );
+        return $spreadsheet;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Imports\HospitalFactoryMappingExcelImport;
 use App\Exports\SpreadsheetExporter;
 use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
 use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
@@ -12,6 +13,7 @@ use App\Support\HospitalBillingRateType;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\HospitalCoordinates;
 use App\Models\CollectionSatisfaction;
+use App\Models\Factory;
 use App\Models\Hospital;
 use App\Models\HospitalLineRecipient;
 use App\Models\HospitalType;
@@ -32,6 +34,9 @@ use App\Support\HospitalEmailPayload;
 use App\Services\LineCollectionNotificationService;
 use App\Services\LineMessagingService;
 use App\Services\HospitalCollectionStatsService;
+use App\Services\HospitalFactoryMappingImportService;
+use App\Services\HospitalFactoryMappingService;
+use App\Services\TransactionFactorySelectionService;
 use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ParentZone;
@@ -97,7 +102,10 @@ class HospitalController extends Controller
             return $redirect;
         }
 
-        return view('hospitals.index', compact('hospitals', 'stats', 'parentZones', 'hospitalTypes'));
+        $factoryDisplayByHospitalId = app(HospitalFactoryMappingService::class)
+            ->primaryDisplayByHospitals($hospitals->getCollection());
+
+        return view('hospitals.index', compact('hospitals', 'stats', 'parentZones', 'hospitalTypes', 'factoryDisplayByHospitalId'));
     }
 
     public function export(Request $request): StreamedResponse
@@ -141,6 +149,91 @@ class HospitalController extends Controller
             $rows,
             'โรงพยาบาล_'.now()->format('Y-m-d_His').'.xlsx',
             'โรงพยาบาล'
+        );
+    }
+
+    public function exportFactoryMapping(HospitalFactoryMappingService $mappingService): StreamedResponse
+    {
+        $rows = $mappingService->exportRows();
+
+        return SpreadsheetExporter::download(
+            $mappingService->exportHeaders(),
+            $rows,
+            'โรงพยาบาล_โรงกำจัด_'.now()->format('Y-m-d_His').'.xlsx',
+            'รพ-โรงกำจัด'
+        );
+    }
+
+    public function importFactoryMappingPreview(Request $request): JsonResponse
+    {
+        $payload = $this->parseHospitalFactoryMappingUpload($request);
+        $plan = app(HospitalFactoryMappingImportService::class)->buildImportPlan($payload, onlyChanged: true);
+
+        $preview = collect($plan['planned'])
+            ->take(25)
+            ->map(fn (array $item) => [
+                'hospital_name' => $item['hospital_name'],
+                'from_factory_label' => $item['from_factory_label'],
+                'to_factory_label' => $item['to_factory_label'],
+            ])
+            ->values()
+            ->all();
+
+        return response()->json([
+            'update_count' => count($plan['planned']),
+            'skipped_same' => $plan['skipped_same'],
+            'not_found' => $plan['not_found'],
+            'skipped_empty' => $plan['skipped_empty'],
+            'unresolved_factory' => $plan['unresolved_factory'],
+            'preview' => $preview,
+        ]);
+    }
+
+    public function importFactoryMapping(Request $request): RedirectResponse
+    {
+        $payload = $this->parseHospitalFactoryMappingUpload($request);
+        $service = app(HospitalFactoryMappingImportService::class);
+        $plan = $service->buildImportPlan($payload, onlyChanged: true);
+
+        if ($plan['planned'] === []) {
+            $message = 'ไม่มีรายการที่ต้องอัปเดต (ตรงกับระบบแล้ว '.$plan['skipped_same'].' รายการ';
+            if ($plan['not_found'] > 0) {
+                $message .= ', ไม่พบโรงพยาบาล '.$plan['not_found'].' รายการ';
+            }
+            if ($plan['unresolved_factory'] > 0) {
+                $message .= ', ไม่พบโรงกำจัด '.$plan['unresolved_factory'].' รายการ';
+            }
+            $message .= ')';
+
+            return redirect()->route('hospitals.index')->with('success', $message);
+        }
+
+        $stats = $service->applyImportPlan($plan['planned']);
+        $message = 'นำเข้าโรงกำจัดแล้ว '.$stats['updated'].' โรงพยาบาล';
+        if ($plan['skipped_same'] > 0) {
+            $message .= ' · ข้ามที่ตรงแล้ว '.$plan['skipped_same'].' รายการ';
+        }
+        if ($plan['not_found'] > 0) {
+            $message .= ' · ไม่พบโรงพยาบาล '.$plan['not_found'].' รายการ';
+        }
+        if ($plan['unresolved_factory'] > 0) {
+            $message .= ' · ไม่พบโรงกำจัด '.$plan['unresolved_factory'].' รายการ';
+        }
+
+        return redirect()->route('hospitals.index')->with('success', $message);
+    }
+
+    /**
+     * @return list<array{hospital_id: int, factory_label: string}>
+     */
+    private function parseHospitalFactoryMappingUpload(Request $request): array
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:10240'],
+        ]);
+
+        return (new HospitalFactoryMappingExcelImport)->parsePayloadFromPath(
+            $request->file('file')->getRealPath()
         );
     }
 
@@ -536,8 +629,9 @@ class HospitalController extends Controller
         $linePendingLinks = $this->linePendingLinksForForm();
 
         $allRoutes = $this->allRoutesForHospitalForm();
+        $allFactories = $this->factoriesForHospitalForm();
 
-        return view('hospitals.create', compact('regions', 'routesByRegionId', 'allRoutes', 'hospitalTypes', 'linePendingLinks'));
+        return view('hospitals.create', compact('regions', 'routesByRegionId', 'allRoutes', 'allFactories', 'hospitalTypes', 'linePendingLinks'));
     }
 
     /**
@@ -658,12 +752,14 @@ class HospitalController extends Controller
             'billing_rate_amount' => ['nullable', 'numeric', 'min:0'],
             'billing_monthly_cap_kg' => ['nullable', 'numeric', 'min:0'],
             'billing_note' => ['nullable', 'string', 'max:2000'],
+            'default_factory_id' => ['nullable', 'integer', Rule::exists('tb_factory', 'id')->where('inactive', 0)],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
         ]);
 
         try {
             $parentZoneId = $this->validateAndResolveParentZoneId($request);
+            $this->assertDefaultFactoryAllowed($request);
             $collectionSchedule = $this->resolveCollectionScheduleFromRequest($request);
             $coordinates = $this->resolveCoordinatesFromRequest($request);
             $billing = $this->resolveBillingFromRequest($request);
@@ -692,6 +788,7 @@ class HospitalController extends Controller
                 'contract_start_date' => $request->filled('contract_start_date') ? $request->date('contract_start_date') : null,
                 'contract_end_date' => $request->filled('contract_end_date') ? $request->date('contract_end_date') : null,
                 'parent_zone_id' => $parentZoneId,
+                'default_factory_id' => $request->filled('default_factory_id') ? (int) $request->default_factory_id : null,
                 'line_notify_enabled' => true,
                 'line_near_distance_km' => $request->filled('line_near_distance_km')
                     ? $request->line_near_distance_km
@@ -748,6 +845,17 @@ class HospitalController extends Controller
             $collectionReport['totals'],
         );
         $linkedTanks = $collectionStats->linkedTanksSummary($hospital->id);
+        $factoryMapping = app(HospitalFactoryMappingService::class)->resolveForHospital($hospital);
+        $factoriesById = Factory::query()
+            ->whereIn('id', array_values(array_unique(array_merge(
+                $factoryMapping['default_factory_ids'] ?? [],
+                $factoryMapping['contract_factory_ids'],
+                $factoryMapping['plan_factory_ids'],
+                $factoryMapping['route_factory_ids'],
+                $factoryMapping['latest_transaction'] ? [$factoryMapping['latest_transaction']['factory_id']] : [],
+            ))))
+            ->get(['id', 'full_name', 'shot_name'])
+            ->keyBy('id');
 
         return view('hospitals.show', compact(
             'hospital',
@@ -755,6 +863,8 @@ class HospitalController extends Controller
             'collectionReport',
             'dashboardMetrics',
             'linkedTanks',
+            'factoryMapping',
+            'factoriesById',
         ));
     }
 
@@ -910,12 +1020,16 @@ class HospitalController extends Controller
         $linePendingLinks = $this->linePendingLinksForForm($hospital);
 
         $allRoutes = $this->allRoutesForHospitalForm();
+        $allFactories = $this->factoriesForHospitalForm();
+        $selectedFactoryId = $this->resolveInitialFactoryIdForForm($hospital);
 
         return view('hospitals.edit', compact(
             'hospital',
             'regions',
             'routesByRegionId',
             'allRoutes',
+            'allFactories',
+            'selectedFactoryId',
             'initialRegionId',
             'initialRouteId',
             'hospitalTypes',
@@ -950,12 +1064,14 @@ class HospitalController extends Controller
             'billing_rate_amount' => ['nullable', 'numeric', 'min:0'],
             'billing_monthly_cap_kg' => ['nullable', 'numeric', 'min:0'],
             'billing_note' => ['nullable', 'string', 'max:2000'],
+            'default_factory_id' => ['nullable', 'integer', Rule::exists('tb_factory', 'id')->where('inactive', 0)],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
         ]);
 
         try {
             $parentZoneId = $this->validateAndResolveParentZoneId($request);
+            $this->assertDefaultFactoryAllowed($request, $hospital);
             $collectionSchedule = $this->resolveCollectionScheduleFromRequest($request);
             $coordinates = $this->resolveCoordinatesFromRequest($request);
             $billing = $this->resolveBillingFromRequest($request);
@@ -984,6 +1100,7 @@ class HospitalController extends Controller
                 'contract_start_date' => $request->filled('contract_start_date') ? $request->date('contract_start_date') : null,
                 'contract_end_date' => $request->filled('contract_end_date') ? $request->date('contract_end_date') : null,
                 'parent_zone_id' => $parentZoneId,
+                'default_factory_id' => $request->filled('default_factory_id') ? (int) $request->default_factory_id : null,
                 'line_notify_enabled' => true,
                 'line_near_distance_km' => $request->filled('line_near_distance_km')
                     ? $request->line_near_distance_km
@@ -1298,6 +1415,80 @@ class HospitalController extends Controller
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * @return list<array{id: int, full_name: string, parent_zone_id: int|null, region_id: int|null}>
+     */
+    protected function factoriesForHospitalForm(): array
+    {
+        return Factory::active()
+            ->select('id', 'full_name', 'parent_zone_id')
+            ->with(['parentZone:id,parent_id', 'regions:id'])
+            ->orderBy('full_name')
+            ->get()
+            ->map(fn (Factory $factory) => [
+                'id' => $factory->id,
+                'full_name' => $factory->full_name,
+                'parent_zone_id' => $factory->parent_zone_id,
+                'region_id' => $factory->resolvedRegionId(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    protected function resolveInitialFactoryIdForForm(Hospital $hospital): ?int
+    {
+        if (Schema::hasColumn('tb_hospital', 'default_factory_id')) {
+            $saved = (int) ($hospital->default_factory_id ?? 0);
+            if ($saved > 0) {
+                return $saved;
+            }
+        }
+
+        $mapping = app(HospitalFactoryMappingService::class)->resolveForHospital($hospital);
+        $primaryIds = $mapping['primary_factory_ids'] ?? [];
+
+        return $primaryIds !== [] ? (int) $primaryIds[0] : null;
+    }
+
+    protected function assertDefaultFactoryAllowed(Request $request, ?Hospital $hospital = null): void
+    {
+        if (! $request->filled('default_factory_id')) {
+            return;
+        }
+
+        $factoryId = (int) $request->input('default_factory_id');
+        if ($factoryId < 1) {
+            return;
+        }
+
+        if (! Factory::query()->active()->whereKey($factoryId)->exists()) {
+            throw ValidationException::withMessages([
+                'default_factory_id' => 'โรงกำจัดที่เลือกไม่ถูกต้องหรือถูกระงับแล้ว',
+            ]);
+        }
+
+        $routeId = (int) $request->input('route_id', 0);
+        if ($routeId < 1) {
+            return;
+        }
+
+        $route = ParentZone::query()->active()->find($routeId);
+        if (! $route || ! $route->isRoute()) {
+            return;
+        }
+
+        $hospitalForCheck = $hospital ?? new Hospital([
+            'parent_zone_id' => $routeId,
+        ]);
+
+        $service = app(TransactionFactorySelectionService::class);
+        if (! $service->factoryIsAllowed($route, $hospitalForCheck, [], $factoryId)) {
+            throw ValidationException::withMessages([
+                'default_factory_id' => 'โรงกำจัดที่เลือกไม่อยู่ในรายการที่อนุญาตสำหรับสายงานนี้',
+            ]);
+        }
     }
 
     protected function storeContractDocumentIfUploaded(Request $request, Hospital $hospital): void

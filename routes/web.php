@@ -125,6 +125,9 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['web.permission:hospitals'])->group(function () {
         Route::get('/line-message-log', [LineMessageLogController::class, 'index'])->name('line-message-log.index');
         Route::get('hospitals/export', [HospitalController::class, 'export'])->name('hospitals.export');
+        Route::get('hospitals/export-factory-mapping', [HospitalController::class, 'exportFactoryMapping'])->name('hospitals.export-factory-mapping');
+        Route::post('hospitals/import-factory-mapping/preview', [HospitalController::class, 'importFactoryMappingPreview'])->name('hospitals.import-factory-mapping.preview');
+        Route::post('hospitals/import-factory-mapping', [HospitalController::class, 'importFactoryMapping'])->name('hospitals.import-factory-mapping');
         Route::post('hospitals/bulk-action', [HospitalController::class, 'bulkAction'])->name('hospitals.bulk-action');
         Route::post('hospitals/routes/ajax', [HospitalController::class, 'ajaxStoreRoute'])->name('hospitals.routes.ajax-store');
         Route::post('hospitals/types/ajax', [HospitalController::class, 'ajaxStoreHospitalType'])->name('hospitals.types.ajax-store');
