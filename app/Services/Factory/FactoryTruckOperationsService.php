@@ -99,8 +99,9 @@ class FactoryTruckOperationsService
 
         try {
             $this->visits->ensureVisitForWeighing($carId, $factoryId, $date, $userId);
-        } catch (\Throwable) {
-            // visit อาจมีอยู่แล้ว — ไม่บล็อกการเช็คอินรายการ
+        } catch (\Throwable $e) {
+            // visit อาจมีอยู่แล้ว — ไม่บล็อกการเช็คอินรายการ แต่บันทึก log ไว้ตรวจสอบ
+            report($e);
         }
 
         $message = "บันทึกเช็คอินที่ศูนย์กำจัดแล้ว {$result['processed']} รายการ";
@@ -147,7 +148,7 @@ class FactoryTruckOperationsService
         }
 
         $checkins = $this->factoryCheckinsForDate($date);
-        $visitsByCar = $this->openVisitsByCar($date, $routeIds);
+        $visitsByCar = $this->visitsByCarForDate($date, $routeIds);
         $personnelByTx = $this->personnelByTransaction($rows->pluck('id')->map(fn ($id) => (int) $id)->all());
 
         $groups = [];
@@ -165,7 +166,7 @@ class FactoryTruckOperationsService
             $visit = $visitsByCar[$carId.'|'.$factoryId] ?? null;
             $checkin = $this->resolveGroupCheckin($txs, $carId, (int) ($first->driver_id ?? 0), $checkins, $visit);
 
-            if (! $this->isActiveTruck($stats, $visit, $checkin)) {
+            if (! $this->isActiveTruck($stats)) {
                 continue;
             }
 
@@ -251,9 +252,23 @@ class FactoryTruckOperationsService
         }
 
         $personnelByTx = $this->personnelByTransaction($rows->pluck('id')->map(fn ($id) => (int) $id)->all());
+
+        $grouped = $rows->groupBy(fn (Transaction $tx) => $this->groupKey($tx).'|'.Carbon::parse($tx->doc_date)->format('Y-m-d'));
+        $checkinsByDate = [];
+        $visitsByDate = [];
+        foreach ($grouped as $txs) {
+            /** @var Transaction $first */
+            $first = $txs->first();
+            $workDate = Carbon::parse($first->doc_date)->format('Y-m-d');
+            if (! isset($checkinsByDate[$workDate])) {
+                $checkinsByDate[$workDate] = $this->factoryCheckinsForDate($workDate);
+                $visitsByDate[$workDate] = $this->visitsByCarForDate($workDate, $routeIds);
+            }
+        }
+
         $groups = [];
 
-        foreach ($rows->groupBy(fn (Transaction $tx) => $this->groupKey($tx).'|'.Carbon::parse($tx->doc_date)->format('Y-m-d')) as $txs) {
+        foreach ($grouped as $txs) {
             /** @var Transaction $first */
             $first = $txs->first();
             $workDate = Carbon::parse($first->doc_date)->format('Y-m-d');
@@ -261,13 +276,12 @@ class FactoryTruckOperationsService
             $factoryId = (int) $first->factory_id;
 
             $stats = $this->summarizeTransactions($txs);
-            if ($stats['stops_total'] === 0 || ! $this->isActiveTruck($stats, null, null)) {
+            if ($stats['stops_total'] === 0 || ! $this->isActiveTruck($stats)) {
                 continue;
             }
 
-            $checkins = $this->factoryCheckinsForDate($workDate);
-            $visitsByCar = $this->openVisitsByCar($workDate, $routeIds);
-            $visit = $visitsByCar[$carId.'|'.$factoryId] ?? null;
+            $checkins = $checkinsByDate[$workDate];
+            $visit = $visitsByDate[$workDate][$carId.'|'.$factoryId] ?? null;
             $checkin = $this->resolveGroupCheckin($txs, $carId, (int) ($first->driver_id ?? 0), $checkins, $visit);
 
             $phase = $this->resolveTruckPhase($stats, $visit, $checkin);
@@ -321,7 +335,35 @@ class FactoryTruckOperationsService
      */
     public function countActiveTrucks(string $date, ?array $routeIds = null): int
     {
-        return count($this->listActiveTrucks($date, $routeIds));
+        $query = Transaction::query()
+            ->where('inactive', 0)
+            ->whereDate('doc_date', $date);
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        $rows = $query
+            ->with(['details'])
+            ->orderBy('car_id')
+            ->orderBy('id')
+            ->get(['id', 'car_id', 'factory_id', 'driver_id', 'route_parent_zone_id', 'inactive', 'completed_at', 'checked_in_at', 'hospital_checked_out_at', 'factory_checked_in_at']);
+
+        if ($rows->isEmpty()) {
+            return 0;
+        }
+
+        $count = 0;
+
+        foreach ($rows->groupBy(fn (Transaction $tx) => $this->groupKey($tx)) as $txs) {
+            $stats = $this->summarizeTransactions($txs);
+
+            if ($this->isActiveTruck($stats)) {
+                $count++;
+            }
+        }
+
+        return $count;
     }
 
     /**
@@ -805,7 +847,7 @@ class FactoryTruckOperationsService
      *
      * @param  array<string, mixed>  $stats
      */
-    private function isActiveTruck(array $stats, ?FactoryVisit $visit, ?array $checkin): bool
+    private function isActiveTruck(array $stats): bool
     {
         if ($stats['stops_total'] === 0) {
             return false;
@@ -845,15 +887,17 @@ class FactoryTruckOperationsService
     }
 
     /**
+     * รอบรับรถล่าสุดต่อ car+factory ในวันนั้น (รวมรอบที่ปิดแล้ว — สอดคล้องกับ truckDetail)
+     *
      * @param  list<int>|null  $routeIds
      * @return array<string, FactoryVisit>
      */
-    private function openVisitsByCar(string $date, ?array $routeIds): array
+    private function visitsByCarForDate(string $date, ?array $routeIds): array
     {
         $query = FactoryVisit::query()
             ->where('inactive', 0)
             ->whereDate('visit_date', $date)
-            ->whereIn('status', FactoryVisitStatus::openStatuses());
+            ->orderByDesc('id');
 
         if ($routeIds !== null && $routeIds !== []) {
             $query->whereIn('route_parent_zone_id', $routeIds);
@@ -861,7 +905,10 @@ class FactoryTruckOperationsService
 
         $map = [];
         foreach ($query->get() as $visit) {
-            $map[(int) $visit->car_id.'|'.(int) $visit->factory_id] = $visit;
+            $key = (int) $visit->car_id.'|'.(int) $visit->factory_id;
+            if (! isset($map[$key])) {
+                $map[$key] = $visit;
+            }
         }
 
         return $map;
@@ -927,17 +974,6 @@ class FactoryTruckOperationsService
         }
 
         return $approvalStatus === FactoryVisitStatus::APPROVAL_APPROVED;
-    }
-
-    private function findOpenVisit(int $carId, int $factoryId, string $date): ?FactoryVisit
-    {
-        return FactoryVisit::query()
-            ->where('inactive', 0)
-            ->where('car_id', $carId)
-            ->where('factory_id', $factoryId)
-            ->whereDate('visit_date', $date)
-            ->whereIn('status', FactoryVisitStatus::openStatuses())
-            ->first();
     }
 
     /**
