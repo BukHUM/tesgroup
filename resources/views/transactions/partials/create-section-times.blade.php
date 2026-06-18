@@ -8,6 +8,6 @@
     'timeInLabel' => 'เวลาเข้าเก็บขน',
     'timeOutLabel' => 'เวลาออก',
     'timeInRequired' => true,
-    'timeInValue' => old('time_in'),
+    'timeInValue' => old('time_in', '09:00'),
     'timeOutValue' => old('time_out'),
 ])

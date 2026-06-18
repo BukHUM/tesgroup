@@ -68,7 +68,7 @@
             'timeInLabel' => 'เวลาเข้า',
             'timeOutLabel' => 'เวลาออก',
             'timeInRequired' => true,
-            'timeInValue' => old('time_in'),
+            'timeInValue' => old('time_in', '09:00'),
             'timeOutValue' => old('time_out'),
         ])
         <p id="hospital_times_source_hint" class="{{ $fh }} mt-2 hidden text-emerald-800"></p>
