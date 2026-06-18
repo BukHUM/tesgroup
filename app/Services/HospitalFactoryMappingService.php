@@ -15,6 +15,36 @@ use Illuminate\Support\Facades\Schema;
  */
 class HospitalFactoryMappingService
 {
+    private ?bool $hasDefaultFactoryColumn = null;
+
+    private function hasDefaultFactoryColumn(): bool
+    {
+        if ($this->hasDefaultFactoryColumn !== null) {
+            return $this->hasDefaultFactoryColumn;
+        }
+
+        $this->hasDefaultFactoryColumn = Schema::hasTable('tb_hospital')
+            && Schema::hasColumn('tb_hospital', 'default_factory_id');
+
+        return $this->hasDefaultFactoryColumn;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function defaultIdsForHospital(Hospital $hospital, array $defaultMap): array
+    {
+        $hospitalId = (int) $hospital->id;
+        $defaultIds = $defaultMap[$hospitalId] ?? [];
+        if ($defaultIds === [] && $this->hasDefaultFactoryColumn()) {
+            $savedDefault = (int) ($hospital->default_factory_id ?? 0);
+            if ($savedDefault > 0) {
+                $defaultIds = [$savedDefault];
+            }
+        }
+
+        return $defaultIds;
+    }
     /**
      * @return array<int, list<int>>
      */
@@ -101,6 +131,55 @@ class HospitalFactoryMappingService
             return [];
         }
 
+        $driver = Schema::getConnection()->getDriverName();
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            return $this->latestTransactionFactoryByHospitalFromSql();
+        }
+
+        return $this->latestTransactionFactoryByHospitalFromCollection();
+    }
+
+    /**
+     * @return array<int, array{factory_id: int, doc_date: string, transaction_id: int}>
+     */
+    private function latestTransactionFactoryByHospitalFromSql(): array
+    {
+        $rows = DB::select('
+            SELECT id, hospital_id, factory_id, doc_date
+            FROM (
+                SELECT id, hospital_id, factory_id, doc_date,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY hospital_id
+                        ORDER BY doc_date DESC, id DESC
+                    ) AS row_num
+                FROM tb_transaction
+                WHERE inactive = 0
+                    AND hospital_id IS NOT NULL AND hospital_id > 0
+                    AND factory_id IS NOT NULL AND factory_id > 0
+            ) ranked
+            WHERE row_num = 1
+        ');
+
+        $latest = [];
+        foreach ($rows as $row) {
+            $hospitalId = (int) $row->hospital_id;
+            $latest[$hospitalId] = [
+                'factory_id' => (int) $row->factory_id,
+                'doc_date' => $row->doc_date instanceof \DateTimeInterface
+                    ? $row->doc_date->format('Y-m-d')
+                    : (string) $row->doc_date,
+                'transaction_id' => (int) $row->id,
+            ];
+        }
+
+        return $latest;
+    }
+
+    /**
+     * @return array<int, array{factory_id: int, doc_date: string, transaction_id: int}>
+     */
+    private function latestTransactionFactoryByHospitalFromCollection(): array
+    {
         $rows = Transaction::query()
             ->where('inactive', 0)
             ->whereNotNull('hospital_id')
@@ -148,6 +227,7 @@ class HospitalFactoryMappingService
         ?Collection $factoriesById = null,
         ?Collection $routesById = null,
         ?array $defaultMap = null,
+        ?array $routeFactoryCache = null,
     ): array {
         $contractMap ??= $this->contractFactoryIdsByHospital();
         $planMap ??= $this->planFactoryIdsByHospital();
@@ -161,21 +241,28 @@ class HospitalFactoryMappingService
         $planIds = $planMap[$hospitalId] ?? [];
         $latestTxn = $latestTxnMap[$hospitalId] ?? null;
         $defaultIds = $defaultMap[$hospitalId] ?? [];
-        if ($defaultIds === [] && Schema::hasColumn('tb_hospital', 'default_factory_id')) {
+        if ($defaultIds === [] && $this->hasDefaultFactoryColumn()) {
             $savedDefault = (int) ($hospital->default_factory_id ?? 0);
             if ($savedDefault > 0) {
                 $defaultIds = [$savedDefault];
             }
         }
 
+        $needsRoute = $defaultIds === [] && $contractIds === [] && $planIds === [] && $latestTxn === null;
         $routeIds = [];
-        $hospital->loadMissing('parentZone.parentZone');
-        $route = $hospital->parentZone?->isRoute() ? $hospital->parentZone : null;
-        if ($route !== null) {
-            $selection = app(TransactionFactorySelectionService::class);
-            $allowed = $selection->allowedFactoryIds($route, $hospital, $contractIds, $factoriesById);
-            if (is_array($allowed)) {
-                $routeIds = $allowed;
+        if ($needsRoute) {
+            $hospital->loadMissing('parentZone.parentZone');
+            $route = $hospital->parentZone?->isRoute() ? $hospital->parentZone : null;
+            if ($route !== null) {
+                $regionId = (int) ($hospital->resolvedRegionId() ?? $route->parent_id ?? 0);
+                $cacheKey = $route->id.':'.$regionId;
+                if ($routeFactoryCache !== null && array_key_exists($cacheKey, $routeFactoryCache)) {
+                    $routeIds = $routeFactoryCache[$cacheKey];
+                } else {
+                    $selection = app(TransactionFactorySelectionService::class);
+                    $allowed = $selection->allowedFactoryIds($route, $hospital, $contractIds, $factoriesById);
+                    $routeIds = is_array($allowed) ? $allowed : [];
+                }
             }
         }
 
@@ -224,10 +311,18 @@ class HospitalFactoryMappingService
         $planMap = $this->planFactoryIdsByHospital();
         $latestTxnMap = $this->latestTransactionFactoryByHospital();
         $defaultMap = $this->defaultFactoryIdsByHospital();
-        $factoriesById = Factory::query()->active()->get(['id', 'full_name', 'shot_name', 'parent_zone_id'])->keyBy('id');
-        $routesById = ParentZone::query()->active()->routes()->get()->keyBy('id');
+        $factoriesById = Factory::query()->active()->with(['parentZone', 'regions'])->get(['id', 'full_name', 'shot_name', 'parent_zone_id'])->keyBy('id');
 
         $hospitals->loadMissing(['parentZone.parentZone']);
+
+        $routeFactoryCache = $this->buildRouteFactoryCache(
+            $hospitals,
+            $factoriesById,
+            $contractMap,
+            $planMap,
+            $latestTxnMap,
+            $defaultMap,
+        );
 
         $display = [];
         foreach ($hospitals as $hospital) {
@@ -237,8 +332,9 @@ class HospitalFactoryMappingService
                 $planMap,
                 $latestTxnMap,
                 $factoriesById,
-                $routesById,
+                null,
                 $defaultMap,
+                $routeFactoryCache,
             );
 
             $label = $this->formatFactoryList($mapping['primary_factory_ids'], $factoriesById);
@@ -281,50 +377,83 @@ class HospitalFactoryMappingService
         $contractMap = $this->contractFactoryIdsByHospital();
         $planMap = $this->planFactoryIdsByHospital();
         $latestTxnMap = $this->latestTransactionFactoryByHospital();
+        $defaultMap = $this->defaultFactoryIdsByHospital();
         $factoriesById = Factory::query()->get(['id', 'full_name', 'shot_name'])->keyBy('id');
-        $routesById = ParentZone::query()->routes()->get()->keyBy('id');
+        $activeFactoriesById = Factory::query()->active()->with(['parentZone', 'regions'])->get(['id', 'full_name', 'shot_name', 'parent_zone_id'])->keyBy('id');
 
         $hospitals ??= Hospital::query()
-            ->with(['parentZone.parentZone', 'parentZone.thailandProvinces'])
+            ->select('id', 'hospital_name', 'hospital_code', 'inactive', 'parent_zone_id', 'default_factory_id')
+            ->with(['parentZone.parentZone'])
             ->orderBy('hospital_name')
             ->get();
 
-        return $hospitals->values()->map(function (Hospital $hospital, int $index) use (
+        $routeFactoryCache = $this->buildRouteFactoryCache(
+            $hospitals,
+            $activeFactoriesById,
             $contractMap,
             $planMap,
             $latestTxnMap,
-            $factoriesById,
-            $routesById,
-        ) {
-            $mapping = $this->resolveForHospital(
-                $hospital,
-                $contractMap,
-                $planMap,
-                $latestTxnMap,
-                $factoriesById,
-                $routesById,
-            );
+            $defaultMap,
+        );
+        $routeLabels = $this->routeLabelsByHospitalZone($hospitals);
 
-            $latestTxn = $mapping['latest_transaction'];
+        $rows = [];
+        foreach ($hospitals->values() as $index => $hospital) {
+            $hospitalId = (int) $hospital->id;
+            $contractIds = $contractMap[$hospitalId] ?? [];
+            $planIds = $planMap[$hospitalId] ?? [];
+            $latestTxn = $latestTxnMap[$hospitalId] ?? null;
+            $defaultIds = $this->defaultIdsForHospital($hospital, $defaultMap);
+            $routeIds = [];
+
+            if ($defaultIds === [] && $contractIds === [] && $planIds === [] && $latestTxn === null) {
+                $route = $hospital->parentZone?->isRoute() ? $hospital->parentZone : null;
+                if ($route !== null) {
+                    $regionId = (int) ($hospital->resolvedRegionId() ?? $route->parent_id ?? 0);
+                    $routeIds = $routeFactoryCache[$route->id.':'.$regionId] ?? [];
+                }
+            }
+
+            $primarySource = 'none';
+            $primaryIds = [];
+            if ($defaultIds !== []) {
+                $primarySource = 'hospital_default';
+                $primaryIds = $defaultIds;
+            } elseif ($contractIds !== []) {
+                $primarySource = 'contract';
+                $primaryIds = $contractIds;
+            } elseif ($planIds !== []) {
+                $primarySource = 'plan';
+                $primaryIds = $planIds;
+            } elseif ($latestTxn !== null) {
+                $primarySource = 'transaction';
+                $primaryIds = [$latestTxn['factory_id']];
+            } elseif ($routeIds !== []) {
+                $primarySource = 'route';
+                $primaryIds = $routeIds;
+            }
+
             $latestFactory = $latestTxn
                 ? $this->factoryLabel($factoriesById->get($latestTxn['factory_id']))
                 : '—';
 
-            return [
+            $rows[] = [
                 $index + 1,
                 $hospital->id,
                 $hospital->hospital_code ?? '',
                 $hospital->hospital_name,
-                $hospital->workRouteDisplayLabel() ?? '—',
-                $this->formatFactoryList($mapping['contract_factory_ids'], $factoriesById),
-                $this->formatFactoryList($mapping['plan_factory_ids'], $factoriesById),
+                $routeLabels[$hospitalId] ?? '—',
+                $this->formatFactoryList($contractIds, $factoriesById),
+                $this->formatFactoryList($planIds, $factoriesById),
                 $latestFactory,
                 $latestTxn['doc_date'] ?? '—',
-                $this->primarySourceLabel($mapping['primary_source']),
-                $this->formatFactoryList($mapping['primary_factory_ids'], $factoriesById),
+                $this->primarySourceLabel($primarySource),
+                $this->formatFactoryList($primaryIds, $factoriesById),
                 (int) $hospital->inactive === 0 ? 'ใช้งาน' : 'ระงับ',
             ];
-        });
+        }
+
+        return collect($rows);
     }
 
     /**
@@ -374,5 +503,126 @@ class HospitalFactoryMappingService
         }
 
         return null;
+    }
+
+    /**
+     * @param  Collection<int, Hospital>  $hospitals
+     * @param  Collection<int, Factory>  $factoriesById
+     * @param  array<int, list<int>>|null  $contractMap
+     * @param  array<int, list<int>>|null  $planMap
+     * @param  array<int, array{factory_id: int, doc_date: string, transaction_id: int}>|null  $latestTxnMap
+     * @param  array<int, list<int>>|null  $defaultMap
+     * @return array<string, list<int>>
+     */
+    private function buildRouteFactoryCache(
+        Collection $hospitals,
+        Collection $factoriesById,
+        ?array $contractMap = null,
+        ?array $planMap = null,
+        ?array $latestTxnMap = null,
+        ?array $defaultMap = null,
+    ): array {
+        $cache = [];
+        $factoriesByRouteId = $this->factoryIdsByRouteId($factoriesById);
+        $selection = app(TransactionFactorySelectionService::class);
+
+        foreach ($hospitals as $hospital) {
+            $hospitalId = (int) $hospital->id;
+            if ($defaultMap !== null) {
+                $defaultIds = $this->defaultIdsForHospital($hospital, $defaultMap);
+                if ($defaultIds !== []) {
+                    continue;
+                }
+            }
+            if ($contractMap !== null && ($contractMap[$hospitalId] ?? []) !== []) {
+                continue;
+            }
+            if ($planMap !== null && ($planMap[$hospitalId] ?? []) !== []) {
+                continue;
+            }
+            if ($latestTxnMap !== null && isset($latestTxnMap[$hospitalId])) {
+                continue;
+            }
+
+            $route = $hospital->parentZone?->isRoute() ? $hospital->parentZone : null;
+            if ($route === null) {
+                continue;
+            }
+
+            $regionId = (int) ($hospital->resolvedRegionId() ?? $route->parent_id ?? 0);
+            $cacheKey = $route->id.':'.$regionId;
+            if (isset($cache[$cacheKey])) {
+                continue;
+            }
+
+            $routeId = (int) $route->id;
+            if (($factoriesByRouteId[$routeId] ?? []) !== []) {
+                $cache[$cacheKey] = $factoriesByRouteId[$routeId];
+
+                continue;
+            }
+
+            $allowed = $selection->allowedFactoryIds($route, $hospital, [], $factoriesById);
+            $cache[$cacheKey] = is_array($allowed) ? $allowed : [];
+        }
+
+        return $cache;
+    }
+
+    /**
+     * @param  Collection<int, Factory>  $factoriesById
+     * @return array<int, list<int>>
+     */
+    private function factoryIdsByRouteId(Collection $factoriesById): array
+    {
+        $map = [];
+        foreach ($factoriesById as $factory) {
+            $routeId = (int) ($factory->parent_zone_id ?? 0);
+            if ($routeId > 0) {
+                $map[$routeId][] = (int) $factory->id;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  Collection<int, Hospital>  $hospitals
+     * @return array<int, string>
+     */
+    private function routeLabelsByHospitalZone(Collection $hospitals): array
+    {
+        $zoneIds = $hospitals
+            ->pluck('parent_zone_id')
+            ->filter(fn ($id) => (int) $id > 0)
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($zoneIds === []) {
+            return [];
+        }
+
+        $zonesById = ParentZone::query()
+            ->whereIn('id', $zoneIds)
+            ->with(['parentZone', 'thailandProvinces'])
+            ->get()
+            ->keyBy('id');
+
+        $labelByZoneId = [];
+        foreach ($zonesById as $zone) {
+            if ($zone->isRoute()) {
+                $labelByZoneId[(int) $zone->id] = $zone->routeHospitalDisplayLabel();
+            }
+        }
+
+        $labels = [];
+        foreach ($hospitals as $hospital) {
+            $zoneId = (int) ($hospital->parent_zone_id ?? 0);
+            $labels[(int) $hospital->id] = $labelByZoneId[$zoneId] ?? '—';
+        }
+
+        return $labels;
     }
 }

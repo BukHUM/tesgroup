@@ -74,13 +74,33 @@ class SpreadsheetExporter
         ]);
 
         $rowNum = 2;
+        $rowValues = [];
         foreach ($rows as $row) {
-            $sheet->fromArray(array_values($row), null, 'A'.$rowNum);
-            $rowNum++;
+            $rowValues[] = array_values(is_array($row) ? $row : (array) $row);
+        }
+        if ($rowValues !== []) {
+            $sheet->fromArray($rowValues, null, 'A2');
+            $rowNum = 2 + count($rowValues);
         }
 
+        $autoSize = count($rowValues) <= 500;
         foreach (range(1, count($headers)) as $colIndex) {
-            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($colIndex))->setAutoSize(true);
+            $column = $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($colIndex));
+            if ($autoSize) {
+                $column->setAutoSize(true);
+            } else {
+                $column->setWidth(match ($colIndex) {
+                    1 => 8,
+                    2, 3 => 12,
+                    4 => 36,
+                    5 => 22,
+                    6, 7, 8, 11 => 28,
+                    9 => 14,
+                    10 => 18,
+                    12 => 10,
+                    default => 16,
+                });
+            }
         }
 
         $sheet->freezePane('A2');
