@@ -25,6 +25,14 @@
         ? 'inline-flex items-center rounded-lg px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors'
         : 'w-full inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-white transition-colors';
     $stepHintClass = 'mt-2 text-xs text-gray-500 leading-relaxed' . ($isHeader ? ' max-w-md' : '');
+    $activeDetailWeights = $transaction->details
+        ->where('inactive', 0)
+        ->filter(fn ($d) => empty($d->delete_at))
+        ->sortBy('seq')
+        ->values();
+    $prefillCheckoutDetails = $activeDetailWeights->isNotEmpty()
+        ? $activeDetailWeights
+        : collect([(object) ['qrcode' => null, 'tank_weight' => null, 'waste_weight' => null]]);
 @endphp
 
 @if($hasFlowActions || $hasFlowInfo)
@@ -64,19 +72,13 @@
             @endunless
         @endif
 
-        @if($canCheckOutHospital && $canOverrideCollectionStatus)
-            <form method="POST"
-                  action="{{ route('transactions.hospital-check-out', ['transaction' => $transaction->id], false) }}"
-                  class="{{ $isHeader ? 'inline' : '' }}"
-                  onsubmit="return confirm('ยืนยันเช็คเอาท์จากโรงพยาบาล?\n\nจบขาเก็บที่ รพ. + ส่ง LINE แจ้งลูกค้าและลิงก์ประเมิน')">
-                @csrf
-                <button type="submit" class="{{ $btnClass }} bg-amber-600 hover:bg-amber-700">
-                    <i class="fas fa-sign-out-alt{{ $isHeader ? ' mr-2' : '' }}"></i>เช็คเอาท์ รพ.
-                </button>
-            </form>
-            @unless($isHeader)
-                <p class="{{ $stepHintClass }}">ขั้นที่ 3 — ออกจากหน้างาน + ส่ง LINE แจ้งลูกค้าและลิงก์ประเมิน</p>
-            @endunless
+        @if($canCheckOutHospital && $canOverrideCollectionStatus && ! $isHeader)
+            <button type="button"
+                    class="{{ $btnClass }} bg-amber-600 hover:bg-amber-700"
+                    data-open-hospital-checkout-modal>
+                <i class="fas fa-sign-out-alt"></i>เช็คเอาท์ รพ.
+            </button>
+            <p class="{{ $stepHintClass }}">ขั้นที่ 3 — ออกจากหน้างาน + บันทึกน้ำหนัก + ส่ง LINE แจ้งลูกค้าและลิงก์ประเมิน</p>
         @endif
 
         @if($canFinishFactory && $canFactoryWeb)
@@ -122,4 +124,207 @@
             </div>
         @endif
     </div>
+
+    @if($canCheckOutHospital && $canOverrideCollectionStatus && ! $isHeader)
+        <div id="hospital-checkout-modal"
+             class="fixed inset-0 z-[70] hidden overflow-y-auto"
+             aria-hidden="true"
+             role="dialog"
+             aria-labelledby="hospital-checkout-modal-title">
+            <div class="fixed inset-0 bg-gray-900/50" data-dismiss-hospital-checkout-modal></div>
+            <div class="relative flex min-h-full items-center justify-center p-4">
+                <div class="relative w-full max-w-2xl rounded-xl bg-white shadow-xl border border-gray-200">
+                    <div class="flex items-center justify-between border-b border-gray-200 px-5 py-4">
+                        <h3 id="hospital-checkout-modal-title" class="text-lg font-semibold text-gray-900">
+                            <i class="fas fa-sign-out-alt text-amber-600 mr-2"></i>เช็คเอาท์จากโรงพยาบาล
+                        </h3>
+                        <button type="button"
+                                class="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                                data-dismiss-hospital-checkout-modal
+                                aria-label="ปิด">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <form method="POST"
+                          action="{{ route('transactions.hospital-check-out', ['transaction' => $transaction->id], false) }}"
+                          id="hospital-checkout-form"
+                          class="px-5 py-5 space-y-4">
+                        @csrf
+                        <p class="text-sm text-gray-600">
+                            บันทึกรายละเอียดถังและน้ำหนักที่เก็บได้ — ปกติพนักงานชั่งจากแอปมือถือ (ทดสอบ flow จากเว็บ)
+                        </p>
+                        <div class="overflow-x-auto rounded-lg border border-gray-200">
+                            <table class="w-full text-sm">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 w-10">#</th>
+                                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600">รหัสถัง / QR</th>
+                                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 w-28">น้ำหนักถัง</th>
+                                        <th class="px-3 py-2 text-left text-xs font-semibold text-gray-600 w-28">น้ำหนักขยะ</th>
+                                        <th class="px-3 py-2 w-10"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="hospital-checkout-details-rows" class="divide-y divide-gray-100">
+                                    @foreach($prefillCheckoutDetails as $index => $detail)
+                                        <tr class="hospital-checkout-detail-row">
+                                            <td class="px-3 py-2 text-xs text-gray-500 row-index">{{ $index + 1 }}</td>
+                                            <td class="px-3 py-2">
+                                                <input type="text"
+                                                       name="details[{{ $index }}][qrcode]"
+                                                       value="{{ ($detail instanceof \App\Models\TransactionDtl) ? ($detail->displayQrcode() ?? '') : '' }}"
+                                                       maxlength="50"
+                                                       placeholder="รหัสถัง (ถ้ามี)"
+                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                                            </td>
+                                            <td class="px-3 py-2">
+                                                <input type="number"
+                                                       name="details[{{ $index }}][tank_weight]"
+                                                       step="0.01"
+                                                       min="0"
+                                                       required
+                                                       value="{{ isset($detail->tank_weight) && (float) $detail->tank_weight > 0 ? number_format((float) $detail->tank_weight, 2, '.', '') : '' }}"
+                                                       placeholder="0.00"
+                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                                            </td>
+                                            <td class="px-3 py-2">
+                                                <input type="number"
+                                                       name="details[{{ $index }}][waste_weight]"
+                                                       step="0.01"
+                                                       min="0"
+                                                       required
+                                                       value="{{ isset($detail->waste_weight) && (float) $detail->waste_weight > 0 ? number_format((float) $detail->waste_weight, 2, '.', '') : '' }}"
+                                                       placeholder="0.00"
+                                                       class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                                            </td>
+                                            <td class="px-3 py-2 text-center">
+                                                <button type="button"
+                                                        class="text-gray-400 hover:text-red-600 text-sm"
+                                                        data-remove-hospital-checkout-row
+                                                        title="ลบแถว"
+                                                        aria-label="ลบแถว">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <button type="button"
+                                id="hospital-checkout-add-row"
+                                class="inline-flex items-center gap-1.5 text-sm font-medium text-amber-700 hover:text-amber-900">
+                            <i class="fas fa-plus-circle"></i>เพิ่มถัง
+                        </button>
+                        <div class="rounded-lg border border-amber-100 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
+                            หลังบันทึก ระบบจะเช็คเอาท์จาก รพ. และส่ง LINE แจ้งลูกค้าพร้อมลิงก์ประเมิน
+                        </div>
+                        <div class="flex justify-end gap-2 pt-1">
+                            <button type="button"
+                                    data-dismiss-hospital-checkout-modal
+                                    class="px-4 py-2 rounded-lg text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 transition-colors">
+                                ยกเลิก
+                            </button>
+                            <button type="submit"
+                                    class="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 transition-colors border-0 cursor-pointer">
+                                ยืนยันเช็คเอาท์
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <template id="hospital-checkout-row-template">
+            <tr class="hospital-checkout-detail-row">
+                <td class="px-3 py-2 text-xs text-gray-500 row-index">1</td>
+                <td class="px-3 py-2">
+                    <input type="text" data-field="qrcode" maxlength="50" placeholder="รหัสถัง (ถ้ามี)"
+                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                </td>
+                <td class="px-3 py-2">
+                    <input type="number" data-field="tank_weight" step="0.01" min="0" required placeholder="0.00"
+                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                </td>
+                <td class="px-3 py-2">
+                    <input type="number" data-field="waste_weight" step="0.01" min="0" required placeholder="0.00"
+                           class="w-full h-9 px-2 text-sm border border-gray-300 rounded-md tabular-nums focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                </td>
+                <td class="px-3 py-2 text-center">
+                    <button type="button" class="text-gray-400 hover:text-red-600 text-sm"
+                            data-remove-hospital-checkout-row title="ลบแถว" aria-label="ลบแถว">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </td>
+            </tr>
+        </template>
+        @push('scripts')
+            <script>
+                (function () {
+                    const modal = document.getElementById('hospital-checkout-modal');
+                    const tbody = document.getElementById('hospital-checkout-details-rows');
+                    const template = document.getElementById('hospital-checkout-row-template');
+                    const addBtn = document.getElementById('hospital-checkout-add-row');
+                    if (!modal || !tbody || !template) return;
+
+                    const reindexRows = () => {
+                        tbody.querySelectorAll('.hospital-checkout-detail-row').forEach((row, index) => {
+                            const idx = row.querySelector('.row-index');
+                            if (idx) idx.textContent = String(index + 1);
+                            row.querySelectorAll('[data-field]').forEach((input) => {
+                                const field = input.getAttribute('data-field');
+                                if (field) input.name = `details[${index}][${field}]`;
+                            });
+                            row.querySelectorAll('input[name^="details["]').forEach((input) => {
+                                const match = input.name.match(/details\[\d+]\[(\w+)]/);
+                                if (match) input.name = `details[${index}][${match[1]}]`;
+                            });
+                        });
+                    };
+
+                    const bindRemove = (row) => {
+                        const btn = row.querySelector('[data-remove-hospital-checkout-row]');
+                        if (!btn) return;
+                        btn.addEventListener('click', () => {
+                            const rows = tbody.querySelectorAll('.hospital-checkout-detail-row');
+                            if (rows.length <= 1) return;
+                            row.remove();
+                            reindexRows();
+                        });
+                    };
+
+                    tbody.querySelectorAll('.hospital-checkout-detail-row').forEach(bindRemove);
+
+                    addBtn?.addEventListener('click', () => {
+                        const clone = template.content.cloneNode(true);
+                        const row = clone.querySelector('.hospital-checkout-detail-row');
+                        tbody.appendChild(clone);
+                        if (row) bindRemove(row);
+                        reindexRows();
+                        const last = tbody.querySelector('.hospital-checkout-detail-row:last-child input');
+                        if (last) last.focus();
+                    });
+
+                    const open = () => {
+                        modal.classList.remove('hidden');
+                        modal.setAttribute('aria-hidden', 'false');
+                        const first = tbody.querySelector('input[name*="[tank_weight]"], input[data-field="tank_weight"]');
+                        if (first) first.focus();
+                    };
+                    const close = () => {
+                        modal.classList.add('hidden');
+                        modal.setAttribute('aria-hidden', 'true');
+                    };
+
+                    document.querySelectorAll('[data-open-hospital-checkout-modal]').forEach((btn) => {
+                        btn.addEventListener('click', open);
+                    });
+                    modal.querySelectorAll('[data-dismiss-hospital-checkout-modal]').forEach((el) => {
+                        el.addEventListener('click', close);
+                    });
+                    document.addEventListener('keydown', (e) => {
+                        if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
+                    });
+                })();
+            </script>
+        @endpush
+    @endif
 @endif

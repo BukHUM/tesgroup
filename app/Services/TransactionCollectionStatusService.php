@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Transaction;
+use App\Models\TransactionDtl;
+use App\Support\TankQr;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -76,9 +78,12 @@ class TransactionCollectionStatusService
      *
      * @return array{fnsuccess: string, message: string, line_sent: bool, data?: array}
      */
-    public function checkOutHospital(Transaction $transaction, ?int $updateBy = null): array
-    {
-        $transaction->loadMissing(['hospital', 'factory', 'driver']);
+    public function checkOutHospital(
+        Transaction $transaction,
+        ?int $updateBy = null,
+        ?array $detailRows = null,
+    ): array {
+        $transaction->loadMissing(['hospital', 'factory', 'driver', 'details']);
         if ($transaction->inactive) {
             return $this->fail('รายการไม่พร้อมใช้งาน', lineSent: false);
         }
@@ -110,6 +115,10 @@ class TransactionCollectionStatusService
 
         if (! $transaction->checked_in_at) {
             return $this->fail('กรุณาเช็คอิน (ถึงหน้างาน) ก่อนเช็คเอาท์', lineSent: false);
+        }
+
+        if ($detailRows !== null && $detailRows !== []) {
+            $this->syncWebCollectionDetails($transaction, $detailRows, $updateBy);
         }
 
         $now = now();
@@ -287,5 +296,59 @@ class TransactionCollectionStatusService
             'message' => $message,
             'line_sent' => $lineSent,
         ];
+    }
+
+    /**
+     * บันทึกรายละเอียดถัง/น้ำหนักจากเว็บ (ทดสอบ flow — ปกติมาจากมือถือ)
+     *
+     * @param  list<array{qrcode?: ?string, tank_weight: float|string, waste_weight: float|string}>  $rows
+     */
+    private function syncWebCollectionDetails(Transaction $transaction, array $rows, ?int $updateBy): void
+    {
+        $existing = $transaction->details()
+            ->where('inactive', 0)
+            ->whereNull('delete_at')
+            ->orderBy('seq')
+            ->get();
+
+        foreach ($rows as $index => $row) {
+            $tankWeight = round(max(0, (float) ($row['tank_weight'] ?? 0)), 2);
+            $wasteWeight = round(max(0, (float) ($row['waste_weight'] ?? 0)), 2);
+            $totalWeight = round($tankWeight + $wasteWeight, 2);
+            $qrcode = trim((string) ($row['qrcode'] ?? ''));
+            $tank = $qrcode !== '' ? TankQr::findTankByScan($qrcode) : null;
+            $qrId = $tank ? (int) $tank->id : 0;
+            $isScan = $tank !== null ? 'Y' : 'N';
+            $seq = $index + 1;
+
+            /** @var TransactionDtl|null $detail */
+            $detail = $existing->get($index);
+
+            $payload = [
+                'seq' => $seq,
+                'waste_type_id' => (int) $transaction->waste_type_id,
+                'qr_id' => $qrId,
+                'tank_weight' => $tankWeight,
+                'waste_weight' => $wasteWeight,
+                'tank_waste_weight' => $totalWeight,
+                'is_scan' => $isScan,
+                'update_by' => $updateBy,
+            ];
+
+            if ($detail instanceof TransactionDtl) {
+                $detail->update($payload);
+            } else {
+                TransactionDtl::create(array_merge($payload, [
+                    'transaction_id' => $transaction->id,
+                    'inactive' => 0,
+                ]));
+            }
+        }
+
+        for ($i = count($rows); $i < $existing->count(); $i++) {
+            /** @var TransactionDtl $extra */
+            $extra = $existing[$i];
+            $extra->update(['inactive' => 1, 'update_by' => $updateBy]);
+        }
     }
 }

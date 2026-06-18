@@ -256,9 +256,7 @@ class FactoryVisitController extends Controller
             return back()->with('error', $result['message'] ?? 'เปิดแก้ไขไม่สำเร็จ');
         }
 
-        return redirect()
-            ->to(route('transactions.edit', ['transaction' => $transaction], false))
-            ->with('success', $result['message']);
+        return redirect()->to(route('transactions.edit', ['transaction' => $transaction], false));
     }
 
     public function weighGross(Request $request, int $visit): RedirectResponse

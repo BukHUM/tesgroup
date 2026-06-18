@@ -154,6 +154,8 @@
                     </div>
                 </div>
             </x-transaction-show-section>
+
+            @include('transactions.partials.show-waste-collection')
         </div>
 
         <div class="lg:col-span-4">
@@ -167,18 +169,7 @@
     <div class="mt-6 space-y-6">
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <x-transaction-show-section title="ข้อมูลขยะและปริมาณ" icon="fa-biohazard" tone="rose">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                    <x-transaction-show-field label="ประเภทขยะ" icon="fa-trash-alt">
-                        <p class="font-medium">{{ $transaction->wasteType->waste_name ?? 'ไม่ระบุ' }}</p>
-                    </x-transaction-show-field>
-                    <x-transaction-show-field label="จำนวนรายการ" icon="fa-list-ol">
-                        <p class="font-medium">{{ $transaction->qty ?? 0 }} รายการ</p>
-                    </x-transaction-show-field>
-                </div>
-            </x-transaction-show-section>
-
-            <x-transaction-show-section title="การขนย้ายถังมูลฝอย" icon="fa-dumpster" tone="orange">
+            <x-transaction-show-section title="การขนย้ายถังมูลฝอย" icon="fa-dumpster" tone="orange" class="lg:col-span-2">
                 <div class="space-y-4">
                     <x-transaction-show-field label="สถานะการขนย้ายถัง" icon="fa-truck-loading">
                         <p class="font-medium">
@@ -258,48 +249,6 @@
                         </x-transaction-show-field>
                     </div>
                 @endif
-            </div>
-        </x-transaction-show-section>
-    @endif
-
-    <!-- Transaction Details -->
-    @if($transaction->details->count() > 0)
-        <x-transaction-show-section
-            title="รายละเอียดการขนส่ง"
-            icon="fa-list-alt"
-            tone="cyan"
-            :badge="$transaction->details->count() . ' รายการ'"
-            :no-padding="true">
-            <div class="overflow-x-auto">
-            <table class="w-full">
-                <thead class="bg-cyan-50/80">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ลำดับ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">น้ำหนักถัง</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">น้ำหนักขยะ</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">น้ำหนักรวม</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะสแกน</th>
-                    </tr>
-                </thead>
-                <tbody class="bg-white divide-y divide-gray-200">
-                    @foreach($transaction->details as $detail)
-                    <tr class="hover:bg-cyan-50/60">
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ $detail->seq }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $detail->displayQrcode() ?? '—' }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ number_format($detail->tank_weight, 2) }} กก.</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ number_format($detail->waste_weight, 2) }} กก.</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ number_format($detail->tank_waste_weight, 2) }} กก.</td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="px-2 py-1 text-xs font-semibold rounded-full 
-                                {{ $detail->is_scan == 'Y' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800' }}">
-                                {{ $detail->is_scan == 'Y' ? 'สแกนแล้ว' : 'ยังไม่สแกน' }}
-                            </span>
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
             </div>
         </x-transaction-show-section>
     @endif

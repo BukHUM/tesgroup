@@ -935,9 +935,37 @@ class TransactionController extends Controller
             return $this->redirectAfterTransactionCollectionAction($transaction, 'กรุณาเช็คอินก่อนเช็คเอาท์', 'error');
         }
 
+        $request->validate([
+            'details' => 'nullable|array|min:1',
+            'details.*.qrcode' => 'nullable|string|max:50',
+            'details.*.tank_weight' => 'required_with:details|numeric|min:0',
+            'details.*.waste_weight' => 'required_with:details|numeric|min:0',
+            'tank_weight' => 'nullable|numeric|min:0',
+            'waste_weight' => 'nullable|numeric|min:0',
+        ]);
+
+        $detailRows = null;
+        if ($request->has('details') && is_array($request->input('details'))) {
+            $detailRows = array_values(array_filter(
+                $request->input('details'),
+                fn ($row) => is_array($row)
+                    && (($row['tank_weight'] ?? '') !== '' || ($row['waste_weight'] ?? '') !== ''),
+            ));
+            if ($detailRows === []) {
+                return $this->redirectAfterTransactionCollectionAction($transaction, 'กรุณาระบุรายละเอียดถังอย่างน้อย 1 รายการ', 'error');
+            }
+        } elseif ($request->has('tank_weight') && $request->has('waste_weight')) {
+            $detailRows = [[
+                'qrcode' => null,
+                'tank_weight' => (float) $request->input('tank_weight'),
+                'waste_weight' => (float) $request->input('waste_weight'),
+            ]];
+        }
+
         $result = app(\App\Services\TransactionCollectionStatusService::class)->checkOutHospital(
             $transaction,
             auth()->id(),
+            $detailRows,
         );
 
         $message = $result['fnsuccess'] === 'true'
