@@ -257,7 +257,7 @@ class FactoryVisitController extends Controller
         }
 
         return redirect()
-            ->route('transactions.edit', ['transaction' => $transaction], false)
+            ->to(route('transactions.edit', ['transaction' => $transaction], false))
             ->with('success', $result['message']);
     }
 
