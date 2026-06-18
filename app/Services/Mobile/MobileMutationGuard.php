@@ -3,6 +3,7 @@
 namespace App\Services\Mobile;
 
 use App\Models\AuditLog;
+use App\Models\Factory;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\GeoDistance;
@@ -61,6 +62,48 @@ class MobileMutationGuard
             return $this->fail(
                 'ต้องอยู่ในระยะไม่เกิน '.number_format($maxKm, $maxKm >= 10 ? 0 : 1, '.', '')
                 .' กม. จากโรงพยาบาล (ปัจจุบันอยู่ห่างประมาำ '.$kmText.' กม.)'
+            );
+        }
+
+        return null;
+    }
+
+    public function validateFactoryStartCheckIn(
+        User $user,
+        Factory $factory,
+        ?float $latitude,
+        ?float $longitude,
+    ): ?array {
+        if (! $this->config->shouldBypassGpsForUser($user)) {
+            if ($latitude === null || $longitude === null) {
+                return $this->fail('ต้องส่งพิกัด GPS ก่อนเช็คอินเริ่มงาน');
+            }
+        }
+
+        if ($this->config->shouldBypassProximityForUser($user)) {
+            return null;
+        }
+
+        $facLat = GeoDistance::parseCoordinate($factory->latitude);
+        $facLng = GeoDistance::parseCoordinate($factory->longitude);
+        if ($facLat === null || $facLng === null || ($facLat == 0.0 && $facLng == 0.0)) {
+            return $this->fail('ไม่มีพิกัดโรงกำจัดในระบบ');
+        }
+
+        if ($latitude === null || $longitude === null) {
+            return $this->fail('ต้องส่งพิกัด GPS เพื่อตรวจระยะจากโรงกำจัด');
+        }
+
+        $maxKm = $this->config->factoryCheckinRadiusKm();
+        $distanceKm = GeoDistance::haversineKm($latitude, $longitude, $facLat, $facLng);
+        if ($distanceKm > $maxKm) {
+            $kmText = $distanceKm >= 10
+                ? number_format($distanceKm, 1, '.', '')
+                : number_format($distanceKm, 2, '.', '');
+
+            return $this->fail(
+                'ต้องอยู่ในระยะไม่เกิน '.number_format($maxKm, $maxKm >= 10 ? 0 : 1, '.', '')
+                .' กม. จากโรงกำจัด (ปัจจุบันอยู่ห่างประมาณ '.$kmText.' กม.)'
             );
         }
 

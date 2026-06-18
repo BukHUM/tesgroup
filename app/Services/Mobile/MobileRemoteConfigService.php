@@ -103,12 +103,18 @@ class MobileRemoteConfigService
         $radiusMax = (float) config('mobile.limits.mobile_hospital_checkin_radius_km.max', 50.0);
         $radius = max($radiusMin, min($radiusMax, $radius));
 
+        $factoryRadius = (float) ($input['mobile_factory_checkin_radius_km'] ?? $defaults['mobile_factory_checkin_radius_km'] ?? 1.0);
+        $factoryRadiusMin = (float) config('mobile.limits.mobile_factory_checkin_radius_km.min', 0.1);
+        $factoryRadiusMax = (float) config('mobile.limits.mobile_factory_checkin_radius_km.max', 50.0);
+        $factoryRadius = max($factoryRadiusMin, min($factoryRadiusMax, $factoryRadius));
+
         $stale = (int) ($input['mobile_checkin_stale_hours'] ?? $defaults['mobile_checkin_stale_hours'] ?? 15);
         $staleMin = (int) config('mobile.limits.mobile_checkin_stale_hours.min', 1);
         $staleMax = (int) config('mobile.limits.mobile_checkin_stale_hours.max', 168);
         $stale = max($staleMin, min($staleMax, $stale));
 
         $this->settings->set('mobile_hospital_checkin_radius_km', (string) $radius);
+        $this->settings->set('mobile_factory_checkin_radius_km', (string) $factoryRadius);
         $this->settings->set('mobile_checkin_stale_hours', (string) $stale);
         $this->settings->set(
             'mobile_block_today_when_backlog_pending',
@@ -281,6 +287,11 @@ class MobileRemoteConfigService
         return $this->getFloat('mobile_hospital_checkin_radius_km', 1.0);
     }
 
+    public function factoryCheckinRadiusKm(): float
+    {
+        return $this->getFloat('mobile_factory_checkin_radius_km', 1.0);
+    }
+
     /**
      * @return array<string, bool>
      */
@@ -337,6 +348,7 @@ class MobileRemoteConfigService
                 'maintenance_enabled' => $this->isMaintenanceMode(),
                 'require_gps' => $this->getBool('mobile_require_gps', true),
                 'hospital_checkin_radius_km' => $this->hospitalCheckinRadiusKm(),
+                'factory_checkin_radius_km' => $this->factoryCheckinRadiusKm(),
                 'checkin_stale_hours' => $this->getInt('mobile_checkin_stale_hours', 15),
                 'show_environment_banner' => $this->isDemoModeEnabled()
                     && $this->getBool('mobile_show_environment_banner', false),

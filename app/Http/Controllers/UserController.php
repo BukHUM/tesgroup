@@ -13,6 +13,7 @@ use App\Services\UserAvatarProcessor;
 use App\Services\UserEmployeeQrService;
 use App\Services\UserQrPdfExporter;
 use App\Services\UserWorkRouteTransferService;
+use App\Services\Mobile\MobileStartWorkFactoryService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\User;
 use App\Models\Department;
@@ -379,8 +380,9 @@ class UserController extends Controller
     {
         $user->load(['department', 'departments', 'roles', 'workRoutes.parentZone']);
         $departments = Department::active()->orderBy('dep_name', 'asc')->get();
+        $startWorkFactory = app(MobileStartWorkFactoryService::class)->optionsForUser($user, null, forProfile: true);
 
-        return view('users.show', compact('user', 'departments'));
+        return view('users.show', compact('user', 'departments', 'startWorkFactory'));
     }
 
     /**

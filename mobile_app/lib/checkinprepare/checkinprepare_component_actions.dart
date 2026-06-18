@@ -77,7 +77,7 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
               'โปรดเลือกโรงกำจัด',
               style: AppTheme.prompt(fontSize: 14, color: AppTheme.gray600),
             ),
-            value: selectfacID,
+            value: selectfacID ?? (contrl.facID.isNotEmpty ? contrl.facID : null),
             items: dt
                 .map(
                   (SelectFactory value) => DropdownMenuItem<String>(
@@ -93,6 +93,7 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
             onChanged: (String? facID) {
               onFactoryChanged(facID);
               if (facID != null) {
+                contrl.facID = facID;
                 contrl.getDTchange(setState, context, facID);
               }
             },

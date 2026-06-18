@@ -3,6 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Factory;
+use App\Services\Mobile\MobileAuthUserResolver;
+use App\Services\Mobile\MobileMutationGuard;
+use App\Services\Mobile\MobileStartWorkFactoryService;
+use App\Support\GeoDistance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -181,18 +186,66 @@ class UserController extends Controller
         try {
             $validated = $request->validate([
                 'qrcode' => 'required|string|max:100',
+                'factory_id' => 'nullable|integer|min:1',
                 'latitude' => 'nullable|string|max:32',
                 'longitude' => 'nullable|string|max:32',
                 'chk_address' => 'nullable|string|max:2000',
             ]);
 
             $qrcode = trim((string) $validated['qrcode']);
+            $factoryId = isset($validated['factory_id']) ? (int) $validated['factory_id'] : 0;
             $lat = $validated['latitude'] ?? null;
             $lng = $validated['longitude'] ?? null;
             $chkAddress = (string) ($validated['chk_address'] ?? '');
 
             $auth = $request->user();
             $updateBy = $auth ? (int) $auth->id : 1;
+            $gateUser = MobileAuthUserResolver::toUser($auth);
+
+            if ($gateUser !== null && Schema::hasColumn('tb_checkin', 'factory_id')) {
+                if ($factoryId < 1) {
+                    return response()->json([
+                        'fnsuccess' => 'false',
+                        'message' => 'โปรดเลือกโรงกำจัดก่อนเช็คอิน',
+                        'checkin' => [],
+                        'tankcar' => [],
+                        'appver' => $this->getAppVersion(),
+                    ], 200);
+                }
+
+                $factory = Factory::query()->where('inactive', 0)->find($factoryId);
+                if ($factory === null) {
+                    return response()->json([
+                        'fnsuccess' => 'false',
+                        'message' => 'ไม่พบโรงกำจัดที่เลือก',
+                        'checkin' => [],
+                        'tankcar' => [],
+                        'appver' => $this->getAppVersion(),
+                    ], 200);
+                }
+
+                $startWork = app(MobileStartWorkFactoryService::class);
+                if (! $startWork->factoryAllowedForUser($gateUser, $factoryId)) {
+                    return response()->json([
+                        'fnsuccess' => 'false',
+                        'message' => 'โรงกำจัดนี้ไม่อยู่ในสายงานหรือรายการงานของคุณวันนี้',
+                        'checkin' => [],
+                        'tankcar' => [],
+                        'appver' => $this->getAppVersion(),
+                    ], 200);
+                }
+
+                $parsedLat = GeoDistance::parseCoordinate($lat);
+                $parsedLng = GeoDistance::parseCoordinate($lng);
+                $guard = app(MobileMutationGuard::class);
+                if ($violation = $guard->validateFactoryStartCheckIn($gateUser, $factory, $parsedLat, $parsedLng)) {
+                    return response()->json(array_merge($violation, [
+                        'checkin' => [],
+                        'tankcar' => [],
+                        'appver' => $this->getAppVersion(),
+                    ]), 200);
+                }
+            }
 
             $target = $this->resolveQrCheckinTarget($qrcode);
             if ($target === null) {
@@ -227,6 +280,9 @@ class UserController extends Controller
             }
             if (Schema::hasColumn('tb_checkin', 'data_type')) {
                 $insert['data_type'] = $target['type'];
+            }
+            if ($factoryId > 0 && Schema::hasColumn('tb_checkin', 'factory_id')) {
+                $insert['factory_id'] = $factoryId;
             }
 
             DB::table('tb_checkin')->insert($insert);

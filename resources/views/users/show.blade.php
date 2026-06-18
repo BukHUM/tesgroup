@@ -39,13 +39,15 @@
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:gap-6">
         <div class="space-y-6 xl:col-span-8">
-            @include('users.partials.show-main', compact('user', 'canManage'))
+            @include('users.partials.show-main', compact('user', 'canManage', 'startWorkFactory'))
         </div>
-        <div class="xl:col-span-4 space-y-6">
-            @include('users.partials.show-sidebar', compact('user', 'canManage'))
-            @if($canManage || filled($user->qrcode))
-                @include('users.partials.show-qr-section', compact('user', 'canManage'))
-            @endif
+        <div class="xl:col-span-4">
+            <div class="space-y-6 xl:sticky xl:top-4 xl:self-start">
+                @include('users.partials.show-sidebar', compact('user', 'canManage'))
+                @if($canManage || filled($user->qrcode))
+                    @include('users.partials.show-qr-section', compact('user', 'canManage'))
+                @endif
+            </div>
         </div>
     </div>
 </div>

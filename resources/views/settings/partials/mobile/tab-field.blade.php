@@ -33,7 +33,7 @@
             :checked="$checked('mobile_block_today_when_scheduled_due_pending')"
         />
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
                 <label for="mobile_hospital_checkin_radius_km" class="{{ $fl }}">รัศมีเช็คอิน รพ. (กม.)</label>
                 <input type="number"
@@ -45,6 +45,18 @@
                        value="{{ old('mobile_hospital_checkin_radius_km', $values['mobile_hospital_checkin_radius_km'] ?? '1.0') }}"
                        class="{{ $fc }}">
                 <p class="{{ $fh }}">0.1 – 50 กม.</p>
+            </div>
+            <div>
+                <label for="mobile_factory_checkin_radius_km" class="{{ $fl }}">รัศมีเช็คอินเริ่มงานที่โรงกำจัด (กม.)</label>
+                <input type="number"
+                       step="0.1"
+                       min="0.1"
+                       max="50"
+                       id="mobile_factory_checkin_radius_km"
+                       name="mobile_factory_checkin_radius_km"
+                       value="{{ old('mobile_factory_checkin_radius_km', $values['mobile_factory_checkin_radius_km'] ?? '1.0') }}"
+                       class="{{ $fc }}">
+                <p class="{{ $fh }}">ใช้กับหน้าเช็คอินเริ่มงานในแอปมือถือ</p>
             </div>
             <div>
                 <label for="mobile_checkin_stale_hours" class="{{ $fl }}">ชั่วโมงไม่เช็คอิน → ล็อกเมนู</label>

@@ -51,6 +51,9 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
     setState(() => _isLoading = true);
     try {
       await contrl.getdtFac(context, setState);
+      if (mounted && contrl.facID.isNotEmpty) {
+        setState(() => compnt.selectfacID = contrl.facID);
+      }
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -103,6 +106,31 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                         if (widget.userinfo != null)
                           const SizedBox(height: AppTheme.gapMd),
                         _sectionCard(
+                          title: 'โรงกำจัดเริ่มงาน',
+                          titleColor: AppTheme.primary600,
+                          children: <Widget>[
+                            const SizedBox(height: AppTheme.gapSm),
+                            compnt.selectFactory(
+                              contrl,
+                              setState,
+                              context,
+                            ),
+                            if (contrl.factorySourceLabel.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: AppTheme.gapSm),
+                                child: Text(
+                                  'อ้างอิง: ${contrl.factorySourceLabel}',
+                                  style: AppTheme.prompt(
+                                    fontSize: 12,
+                                    color: AppTheme.gray600,
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: AppTheme.gapMd),
+                          ],
+                        ),
+                        const SizedBox(height: AppTheme.gapMd),
+                        _sectionCard(
                           title: 'รายการสแกนเข้างาน / อุปกรณ์ขึ้นรถ',
                           titleColor: AppTheme.primary600,
                           children: <Widget>[
@@ -117,8 +145,6 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                               'รายการสแกนถังมูลฝอย ขึ้นรถแล้ว ${contrl.newscan} ถัง',
                           titleColor: AppTheme.success,
                           children: <Widget>[
-                            const SizedBox(height: AppTheme.gapMd),
-                            compnt.selectFactory(contrl, setState, context),
                             const SizedBox(height: AppTheme.gapMd),
                             compnt.dataTableBIN(contrl, setState, context),
                             const SizedBox(height: AppTheme.gapMd),

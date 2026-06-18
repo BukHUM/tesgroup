@@ -22,64 +22,91 @@ class CheckInPrepareController {
   String carNo = '';
   bool isNeedCheckIN = true;
   String newscan = '';
+  String factorySourceLabel = '';
+  String? primaryFactoryId;
 
   CheckInPrepareApplyResults get _results => CheckInPrepareApplyResults(this);
 
   Future<void> getdtFac(context, setState) async {
     List<SelectFactory> dt = <SelectFactory>[];
-    late SelectFactory d;
-
     var resSucc = false;
+    String sourceLabel = '';
+    String? autoFactoryId;
 
     dataBin.group1 = [];
     dataBin.group2 = [];
 
     final sv = Services();
-    final params = {'id': ''};
-    sv.apiUrl = 'api/mobiletransection/allfacAndCheckin';
+    sv.apiUrl = 'api/mobile/start-work/factory-options';
     sv.showLoading = false;
-    await sv.postData(params, context, null).then((res) async {
-      _results.applyCheckInList(res, context, setState);
+    await sv.postData(<String, String>{}, context, null).then((res) async {
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']);
-        if (body['fnsuccess'] == 'true') {
-          final data = body['data'];
-          setState(() {
-            var inewscan = 0;
-            dataBin.group2 = TankChangeServiceModel.toMyLIST(body['tankcar'], null);
-            for (final item in dataBin.group2) {
-              inewscan += int.parse(item.newscan);
+        if (body['fnsuccess'] == 'true' && body['data'] is Map) {
+          final data = Map<String, dynamic>.from(body['data'] as Map);
+          sourceLabel = data['source_label']?.toString() ?? '';
+          autoFactoryId = data['primary_factory_id']?.toString();
+          final factories = data['factories'];
+          if (factories is List) {
+            for (final item in factories) {
+              if (item is! Map) continue;
+              final row = Map<String, dynamic>.from(item);
+              final d = SelectFactory();
+              d.factoryid = row['id']?.toString() ?? '';
+              d.factoryname = row['fac_name']?.toString() ?? '';
+              d.latitude = row['latitude']?.toString();
+              d.longitude = row['longitude']?.toString();
+              d.hasCoordinates = row['has_coordinates'] == true;
+              if (d.factoryid.isNotEmpty) {
+                dt.add(d);
+              }
             }
-            newscan = inewscan.toString();
-          });
-          for (var i = 0; i < data.length; i++) {
-            final dt1 = data[i];
-            d = SelectFactory();
-            d.factoryid = dt1['id'].toString();
-            d.factoryname = dt1['fac_name'].toString();
-            dt.add(d);
           }
           resSucc = true;
-        } else {
-          dt = <SelectFactory>[];
-          appDebugLog('Error3!!! ${res['body']}');
         }
-      } else {
-        dt = <SelectFactory>[];
-        appDebugLog('Error2!!! ${res['body']}');
       }
     }).catchError((onError) {
-      dt = <SelectFactory>[];
       appDebugLog(onError.toString());
-      Services().flushBarAlert(context, 'error!!!', onError.toString(), 15, true);
     });
+
+    if (!resSucc) {
+      await _loadLegacyFactories(context, dt);
+      resSucc = dt.isNotEmpty;
+    }
 
     setState(() {
       dtFac = dt;
+      factorySourceLabel = sourceLabel;
+      primaryFactoryId = autoFactoryId;
+      if (facID.isEmpty && autoFactoryId != null && autoFactoryId!.isNotEmpty) {
+        facID = autoFactoryId!;
+      }
     });
+
     if (resSucc) {
       await getTransection(context);
     }
+  }
+
+  Future<void> _loadLegacyFactories(context, List<SelectFactory> dt) async {
+    final sv = Services();
+    sv.apiUrl = 'api/mobiletransection/allfacAndCheckin';
+    sv.showLoading = false;
+    await sv.postData(<String, String>{'id': ''}, context, null).then((res) {
+      if (res['statusCode'] != 200) return;
+      final body = json.decode(res['body']);
+      if (body['fnsuccess'] != 'true') return;
+      final data = body['data'];
+      if (data is! List) return;
+      for (final item in data) {
+        if (item is! Map) continue;
+        final row = Map<String, dynamic>.from(item);
+        final d = SelectFactory();
+        d.factoryid = row['id']?.toString() ?? '';
+        d.factoryname = row['fac_name']?.toString() ?? '';
+        if (d.factoryid.isNotEmpty) dt.add(d);
+      }
+    }).catchError((_) {});
   }
 
   Future<void> getTransection(context) async {
@@ -145,6 +172,10 @@ class CheckInPrepareController {
   }
 
   Future<void> scanQr(context, setState, String typeProcess) async {
+    if (typeProcess == 'checkin' && facID == '') {
+      Services().alertOK(context, 'เลือกโรงกำจัด!!!', 'โปรดเลือกโรงกำจัดก่อนสแกนเช็คอิน');
+      return;
+    }
     if (typeProcess == 'tanktocar') {
       if (facID == '') {
         Services().alertOK(context, 'เลือกโรงกำจัด!!!', 'โปรดเลือกโรงกำจัดก่อน !!!');
@@ -217,6 +248,7 @@ class CheckInPrepareController {
       sv.apiUrl = 'api/checkin';
       param = {
         'qrcode': qrcode,
+        'factory_id': facID,
         'latitude': latitude,
         'longitude': longitude,
         'chk_address': chkaddress,
@@ -246,6 +278,14 @@ class CheckInPrepareController {
 
     sv.postData(param, context, null).then((res) {
       if (typeProcess == 'checkin') {
+        if (res['statusCode'] == 200) {
+          final body = jsonDecode(res['body']);
+          if (body['fnsuccess']?.toString() != 'true') {
+            final msg = body['message']?.toString() ?? 'เช็คอินไม่สำเร็จ';
+            Services().alertOK(context, 'เช็คอินไม่สำเร็จ', msg);
+            return;
+          }
+        }
         _results.applyCheckInList(res, context, setState);
       }
       if (typeProcess == 'tanktocar') {

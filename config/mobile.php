@@ -24,6 +24,7 @@ return [
         // Field rules
         'mobile_require_gps' => '1',
         'mobile_hospital_checkin_radius_km' => '1.0',
+        'mobile_factory_checkin_radius_km' => '1.0',
         'mobile_checkin_stale_hours' => '15',
         'mobile_block_today_when_backlog_pending' => '1',
         'mobile_block_today_when_scheduled_due_pending' => '1',
@@ -43,6 +44,7 @@ return [
 
     'limits' => [
         'mobile_hospital_checkin_radius_km' => ['min' => 0.1, 'max' => 50.0],
+        'mobile_factory_checkin_radius_km' => ['min' => 0.1, 'max' => 50.0],
         'mobile_checkin_stale_hours' => ['min' => 1, 'max' => 168],
         'mobile_environment_banner_text' => ['max' => 120],
         'mobile_maintenance_message' => ['max' => 500],

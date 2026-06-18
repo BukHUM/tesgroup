@@ -180,6 +180,8 @@
     @endif
 @endcomponent
 
+@include('users.partials.show-start-work-factory', compact('user', 'canManage', 'requiresRoutes', 'startWorkFactory'))
+
 @if($otherPositions->count() > 0)
     <div class="rounded-lg border border-sky-200/90 bg-sky-50/40 p-5 sm:p-6">
         <h4 class="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-700">

@@ -227,6 +227,9 @@ Route::middleware(['auth:sanctum', 'mobile.menu'])->group(function () {
     Route::get('/department', [UserController::class, 'getDepartment']);
     Route::post('/myuser/save', [UserController::class, 'saveDataUser']);
     Route::post('/checkin', [UserController::class, 'checkInQrCode']);
+    foreach (['/mobile/start-work/factory-options', '/mobiletransection/start-work/factory-options'] as $startWorkPath) {
+        Route::match(['get', 'post'], $startWorkPath, [\App\Http\Controllers\Api\MobileStartWorkController::class, 'factoryOptions']);
+    }
     
     // Car routes
     Route::get('/cars', [CarController::class, 'index']);

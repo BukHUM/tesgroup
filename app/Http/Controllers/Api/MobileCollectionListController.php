@@ -223,12 +223,18 @@ class MobileCollectionListController extends Controller
         $success = 'true';
         
         try {
-            $data = Cache::remember('mobile_factory_checkin_list:v1', 600, static fn () => DB::select("
-                SELECT id, shot_name as fac_name, 'fac' as dt_group
-                FROM tb_factory
-                WHERE inactive = 0
-                ORDER BY shot_name
-            "));
+            $gateUser = MobileAuthUserResolver::toUser($request->user());
+            if ($gateUser !== null) {
+                $data = app(\App\Services\Mobile\MobileStartWorkFactoryService::class)
+                    ->legacyFactoryListForUser($gateUser);
+            } else {
+                $data = Cache::remember('mobile_factory_checkin_list:v1', 600, static fn () => DB::select("
+                    SELECT id, shot_name as fac_name, 'fac' as dt_group
+                    FROM tb_factory
+                    WHERE inactive = 0
+                    ORDER BY shot_name
+                "));
+            }
         } catch (\Throwable $e) {
             $msg = 'โหลดโรงงานไม่สำเร็จ';
             $success = 'false';

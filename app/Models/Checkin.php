@@ -11,6 +11,7 @@ class Checkin extends Model
     protected $fillable = [
         'inactive',
         'user_id',
+        'factory_id',
         'checkin_datetime',
         'latitude',
         'longitude',
@@ -21,6 +22,7 @@ class Checkin extends Model
 
     protected $casts = [
         'inactive' => 'integer',
+        'factory_id' => 'integer',
         'checkin_datetime' => 'datetime',
         'update_by' => 'integer',
     ];

@@ -3,7 +3,7 @@
     $missingRoutes = $requiresRoutes && $user->workRoutes->isEmpty();
 @endphp
 
-<div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm xl:sticky xl:top-4">
+<div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
     <div class="border-b border-gray-200 bg-slate-50 px-4 py-5 text-center">
         <div class="mx-auto mb-3 flex justify-center">
             <x-user-avatar :user="$user" :size="112" shape="rounded-xl" class="shadow-md ring-4 ring-white" />
