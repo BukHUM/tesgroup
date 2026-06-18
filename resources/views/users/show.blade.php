@@ -6,7 +6,9 @@
 @php
     $canManage = auth()->user()->canWebManageWebUser($user);
 @endphp
-<div class="p-4 md:p-6">
+@include('users.partials.form-tabs-styles')
+
+<div class="user-form-page p-4 md:p-6">
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="min-w-0">
             <h2 class="text-xl font-bold text-gray-900">ข้อมูลพนักงาน</h2>
@@ -37,17 +39,15 @@
         </div>
     @endif
 
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:gap-6">
-        <div class="space-y-6 xl:col-span-8">
+    <div class="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:gap-5">
+        <div class="user-form-tabs__panel xl:col-span-8">
             @include('users.partials.show-main', compact('user', 'canManage', 'startWorkFactory'))
         </div>
-        <div class="xl:col-span-4">
-            <div class="space-y-6 xl:sticky xl:top-4 xl:self-start">
-                @include('users.partials.show-sidebar', compact('user', 'canManage'))
-                @if($canManage || filled($user->qrcode))
-                    @include('users.partials.show-qr-section', compact('user', 'canManage'))
-                @endif
-            </div>
+        <div class="user-form-sidebar-stack xl:col-span-4">
+            @include('users.partials.show-sidebar', compact('user', 'canManage'))
+            @if($canManage || filled($user->qrcode))
+                @include('users.partials.show-qr-section', compact('user', 'canManage'))
+            @endif
         </div>
     </div>
 </div>
@@ -55,6 +55,7 @@
 
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+@include('users.partials.image-lightbox-init')
 <script>
     function toggleUserStatus(id, currentStatus) {
         const action = currentStatus === 'true' ? 'ระงับ' : 'เปิดใช้งาน';

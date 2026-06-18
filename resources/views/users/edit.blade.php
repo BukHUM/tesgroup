@@ -4,13 +4,15 @@
 
 @section('content')
 @php
-    $fc = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
-    $fl = 'mb-2 block text-sm font-medium text-gray-700';
-    $fh = 'mt-2 text-[11px] leading-relaxed text-gray-500';
-    $fe = 'mt-1.5 text-sm text-red-600';
-    $fg = 'gap-5';
+    $fc = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
+    $fl = 'mb-1.5 block text-sm font-medium text-gray-700';
+    $fh = 'mt-1 text-[11px] leading-relaxed text-gray-500';
+    $fe = 'mt-1 text-sm text-red-600';
+    $fg = 'gap-4';
 @endphp
-<div class="p-4 md:p-6">
+@include('users.partials.form-tabs-styles')
+
+<div class="user-form-page p-4 md:p-6">
     <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="min-w-0">
             <h2 class="text-xl font-bold text-gray-900">แก้ไขข้อมูลพนักงาน</h2>
@@ -39,20 +41,14 @@
         </div>
     @endif
 
-    <div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
-        <div class="border-b border-gray-200 bg-slate-50 px-4 py-3">
-            <p class="text-sm text-gray-600">
-                ช่องที่มี <span class="text-red-500">*</span> ต้องกรอก · แก้ไขแล้วกดบันทึกที่ด้านล่าง
-            </p>
-        </div>
-
-        <form id="user-edit-form" action="{{ route('users.update', $user) }}" method="POST" enctype="multipart/form-data">
+    <div class="user-form-shell">
+        <form id="user-edit-form" class="block" action="{{ route('users.update', $user) }}" method="POST" enctype="multipart/form-data">
             @csrf
             @method('PUT')
             @include('partials.form-return-to')
 
-            <div class="grid grid-cols-1 gap-6 p-5 xl:grid-cols-12 xl:gap-6 xl:p-6">
-                <div class="space-y-6 xl:col-span-8">
+            <div class="grid grid-cols-1 gap-5 p-4 xl:grid-cols-12 xl:gap-5 xl:p-5">
+                <div class="xl:col-span-8">
                     @include('users.partials.edit-form-fields', compact(
                         'user', 'roles', 'departments', 'routeZones', 'factories',
                         'canAssignRoles', 'canAssignDepartments', 'canChangeUserCode', 'canChangeWorkRoutes',
@@ -60,20 +56,23 @@
                     ))
                 </div>
 
-                <div class="space-y-4 xl:col-span-4">
-                    @include('users.partials.edit-form-sidebar', compact(
-                        'user', 'canChangeAccountStatus', 'canChangeMobileTrainingMode'
-                    ))
+                <div class="user-form-sidebar-stack xl:col-span-4">
+                    @include('users.partials.form-sidebar', [
+                        'user' => $user,
+                        'isCreate' => false,
+                        'canChangeAccountStatus' => $canChangeAccountStatus,
+                        'canChangeMobileTrainingMode' => $canChangeMobileTrainingMode,
+                    ])
                 </div>
             </div>
 
-            <div class="flex flex-col-reverse gap-3 border-t border-gray-200 bg-gray-50/90 px-5 py-4 sm:flex-row sm:justify-end xl:px-6">
+            <div class="user-form-sticky-actions flex flex-col-reverse gap-2 px-4 py-3 sm:flex-row sm:justify-end xl:px-6">
                 <a href="{{ route('users.show', $user) }}"
-                   class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                   class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50">
                     ยกเลิก
                 </a>
                 <button type="submit"
-                        class="inline-flex items-center justify-center rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">
+                        class="inline-flex items-center justify-center rounded-md bg-primary-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-primary-700">
                     <i class="fas fa-save mr-1.5"></i>บันทึกการเปลี่ยนแปลง
                 </button>
             </div>
@@ -91,6 +90,7 @@
     'validationSwalTitle' => 'ไม่สามารถบันทึกข้อมูลพนักงานได้',
     'validationSwalHint' => 'ตรวจสอบช่องที่มีเครื่องหมาย * และข้อความใต้ฟอร์ม',
 ])
+@include('users.partials.form-client-validation')
 <script>
 (function () {
     var deptSearch = document.getElementById('department-search');
@@ -103,70 +103,6 @@
             });
         });
     }
-
-    var form = document.getElementById('user-edit-form');
-    if (!form) {
-        return;
-    }
-
-    form.addEventListener('submit', function (e) {
-        var password = document.getElementById('password').value;
-        var confirmPassword = document.getElementById('password_confirmation').value;
-
-        if (password && password !== confirmPassword) {
-            e.preventDefault();
-            Swal.fire({
-                title: 'รหัสผ่านไม่ตรงกัน',
-                text: 'กรุณาตรวจสอบรหัสผ่านและยืนยันรหัสผ่านให้ตรงกัน',
-                icon: 'warning'
-            });
-            return;
-        }
-
-        if (password && password.length < 8) {
-            e.preventDefault();
-            Swal.fire({
-                title: 'รหัสผ่านไม่ถูกต้อง',
-                text: 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร',
-                icon: 'warning'
-            });
-            return;
-        }
-
-        var deptChecked = document.querySelectorAll('input[name="department_ids[]"]:checked').length;
-        if (deptChecked < 1) {
-            e.preventDefault();
-            Swal.fire({
-                title: 'เลือกแผนก/ตำแหน่ง',
-                text: 'กรุณาเลือกอย่างน้อยหนึ่งแผนกหรือตำแหน่ง',
-                icon: 'warning'
-            });
-            return;
-        }
-
-        if (typeof window.userFormDepartmentIdsRequireWorkRoutes === 'function'
-            && window.userFormDepartmentIdsRequireWorkRoutes()) {
-            var routeChecked = document.querySelectorAll('input[name="route_zone_ids[]"]:checked').length;
-            if (routeChecked < 1) {
-                e.preventDefault();
-                Swal.fire({
-                    title: 'เลือกสายงาน',
-                    text: 'พนักงานเก็บขน/ขับรถ ต้องเลือกอย่างน้อยหนึ่งสายงาน',
-                    icon: 'warning'
-                });
-                return;
-            }
-            var factoryChecked = document.querySelectorAll('input[name="factory_ids[]"]:checked').length;
-            if (factoryChecked < 1) {
-                e.preventDefault();
-                Swal.fire({
-                    title: 'เลือกโรoงกำจัด',
-                    text: 'พนักงานเก็บขน/ขับรถ ต้องเลือกอย่างน้อยหนึ่งโรoงกำจัด',
-                    icon: 'warning'
-                });
-            }
-        }
-    });
 
     @if(session('success'))
         Swal.fire({

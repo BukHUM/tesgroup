@@ -8,11 +8,11 @@
         ->get();
 @endphp
 
-@component('hospitals.partials.form-section', [
+@component('users.partials.form-section', [
     'id' => 'show-account',
-    'title' => 'บัญชีและติดต่อ',
+    'title' => 'บัญชีและข้อมูลติดต่อ',
     'icon' => 'fas fa-id-card',
-    'tone' => 'default',
+    'accent' => 'emerald',
 ])
     <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
         <div>
@@ -47,12 +47,11 @@
 @php
     use App\Support\MobileLoginMode;
 @endphp
-@component('hospitals.partials.form-section', [
+@component('users.partials.form-section', [
     'id' => 'show-mobile-login',
     'title' => 'มือถือ / ล็อกอินแอป',
     'icon' => 'fas fa-mobile-screen-button',
-    'iconClass' => 'text-primary-600',
-    'tone' => 'line',
+    'accent' => 'cyan',
 ])
     <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
         <div>
@@ -82,18 +81,17 @@
     @endif
 @endcomponent
 
-@component('hospitals.partials.form-section', [
+@component('users.partials.form-section', [
     'id' => 'show-role',
     'title' => 'บทบาทและตำแหน่ง',
     'icon' => 'fas fa-user-tag',
-    'iconClass' => 'text-violet-600',
-    'tone' => 'contract',
+    'accent' => 'violet',
 ])
     <div class="space-y-5">
         <div>
             <p class="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500">บทบาท/สิทธิ์</p>
             @forelse($user->roles as $role)
-                <div class="rounded-md border border-violet-100 bg-white px-3 py-2.5">
+                <div class="rounded-lg border border-gray-200 bg-gray-50/50 px-3 py-2.5">
                     <p class="text-sm font-medium text-gray-900">{{ $role->name }}</p>
                     <p class="text-xs text-gray-500">{{ $role->description ?: 'ไม่มีคำอธิบาย' }}</p>
                     @if($role->web_permissions)
@@ -137,12 +135,11 @@
     </div>
 @endcomponent
 
-@component('hospitals.partials.form-section', [
+@component('users.partials.form-section', [
     'id' => 'show-work-routes',
     'title' => 'สายงานปฏิบัติ',
     'icon' => 'fas fa-route',
-    'iconClass' => 'text-indigo-600',
-    'tone' => 'zone',
+    'accent' => 'amber',
 ])
     @if($sortedRoutes->isNotEmpty())
         <p class="mb-3 text-sm text-gray-600">
@@ -151,7 +148,7 @@
                 <span class="text-amber-800">· บังคับสำหรับตำแหน่งเก็บขน/ขับรถ</span>
             @endif
         </p>
-        <ul class="divide-y divide-amber-100/80 rounded-md border border-amber-100 bg-white">
+        <ul class="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
             @foreach($sortedRoutes as $route)
                 <li class="flex items-start gap-2 px-3 py-2.5 text-sm">
                     <i class="fas fa-route mt-0.5 text-indigo-500 text-xs"></i>
@@ -161,7 +158,7 @@
         </ul>
     @else
         <div @class([
-            'rounded-md border px-4 py-3 text-sm',
+            'rounded-lg border px-4 py-3 text-sm',
             $requiresRoutes ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-gray-200 bg-gray-50 text-gray-600',
         ])>
             @if($requiresRoutes)
@@ -183,12 +180,13 @@
 @include('users.partials.show-start-work-factory', compact('user', 'canManage', 'requiresRoutes', 'startWorkFactory'))
 
 @if($otherPositions->count() > 0)
-    <div class="rounded-lg border border-sky-200/90 bg-sky-50/40 p-5 sm:p-6">
-        <h4 class="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-700">
-            <i class="fas fa-users text-sky-600 text-sm"></i>
-            ตำแหน่งอื่นของพนักงานคนเดียวกัน
-        </h4>
-        <ul class="divide-y divide-sky-100/80 rounded-md border border-sky-100 bg-white">
+    @component('users.partials.form-section', [
+        'id' => 'show-other-positions',
+        'title' => 'ตำแหน่งอื่นของพนักงานคนเดียวกัน',
+        'icon' => 'fas fa-users',
+        'accent' => 'sky',
+    ])
+        <ul class="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
             @foreach($otherPositions as $position)
                 <li class="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
                     <div class="text-sm text-gray-800">
@@ -210,5 +208,5 @@
                 </li>
             @endforeach
         </ul>
-    </div>
+    @endcomponent
 @endif

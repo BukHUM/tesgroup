@@ -3,12 +3,11 @@
     $hasQr = $qrcode !== '';
 @endphp
 
-@component('hospitals.partials.form-section', [
+@component('users.partials.form-section', [
     'id' => 'section-employee-qr',
     'title' => 'บัตร QR พนักงาน',
     'icon' => 'fas fa-qrcode',
-    'iconClass' => 'text-indigo-600',
-    'tone' => 'line',
+    'accent' => 'indigo',
 ])
     @if($hasQr)
         <div class="flex flex-col items-center">

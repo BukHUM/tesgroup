@@ -10,12 +10,11 @@
 @endphp
 
 @if($showSection)
-@component('hospitals.partials.form-section', [
+@component('users.partials.form-section', [
     'id' => 'show-start-work-factory',
     'title' => 'เริ่มต้นลงเวลางาน (แอปมือถือ)',
     'icon' => 'fas fa-industry',
-    'iconClass' => 'text-emerald-600',
-    'tone' => 'default',
+    'accent' => 'teal',
 ])
     <p class="mb-4 text-sm text-gray-600">
         จุดที่พนักงานต้องเช็คอินก่อนเริ่มงานในแอป — ระบบตรวจพิกัด GPS ภายในรัศมี {{ number_format($radiusKm, $radiusKm >= 10 ? 0 : 1) }} กม. จากโรoงกำจัด

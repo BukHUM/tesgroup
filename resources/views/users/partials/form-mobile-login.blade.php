@@ -6,12 +6,11 @@
     $mobileDeviceNote = old('mobile_device_note', $mobileUser?->mobile_device_note ?? '');
 @endphp
 
-@component('hospitals.partials.form-section', [
+@component('users.partials.form-section', [
     'id' => 'section-mobile-login',
     'title' => 'มือถือ / ล็อกอินแอป',
     'icon' => 'fas fa-mobile-screen-button',
-    'iconClass' => 'text-primary-600',
-    'tone' => 'line',
+    'accent' => 'cyan',
 ])
     <div class="grid grid-cols-1 {{ $fg ?? 'gap-5' }} sm:grid-cols-2">
         <div>
@@ -54,7 +53,7 @@
             <p class="{{ $fl ?? 'mb-2 block text-sm font-medium text-gray-700' }}">ช่องทางล็อกอินแอป</p>
             <div class="space-y-2">
                 @foreach(MobileLoginMode::labels() as $value => $label)
-                    <label class="flex cursor-pointer items-start gap-3 rounded-md border border-gray-200 bg-white px-3 py-3 transition hover:border-primary-200">
+                    <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 bg-gray-50/50 px-3 py-2.5 transition hover:border-gray-300 hover:bg-white">
                         <input type="radio"
                                name="mobile_login_mode"
                                value="{{ $value }}"
