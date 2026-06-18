@@ -63,56 +63,24 @@
                     <x-transaction-show-field label="ทะเบียนรถ" icon="fa-truck">
                         <p>{{ ($transaction->car && ! $transaction->car->isSentinel()) ? $transaction->car->car_no : 'ไม่ระบุ' }}</p>
                     </x-transaction-show-field>
-                    <x-transaction-show-field label="เวลาตามแผน / เช็คอิน" icon="fa-clock">
-                        <div class="space-y-2 text-sm">
-                            @if($transaction->time_in || $transaction->time_out)
-                                <p class="text-xs font-medium text-gray-500">ตามแผน (จากฟอร์มสร้างรายการ)</p>
-                                @if($transaction->time_in)
-                                    <p class="flex items-center gap-2">
-                                        <span class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                                            <i class="fas fa-sign-in-alt text-[10px]"></i>เข้า (แผน)
-                                        </span>
-                                        {{ $transaction->time_in }}
-                                    </p>
-                                @endif
-                                @if($transaction->time_out)
-                                    <p class="flex items-center gap-2">
-                                        <span class="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                                            <i class="fas fa-sign-out-alt text-[10px]"></i>ออก (แผน)
-                                        </span>
-                                        {{ $transaction->time_out }}
-                                    </p>
-                                @endif
+                    <x-transaction-show-field label="การขนย้ายถังมูลฝอย" icon="fa-dumpster">
+                        <p class="font-medium">
+                            @if($transaction->tankcar == 'N')
+                                ห้ามขนย้ายถัง
+                            @elseif($transaction->tankcar == 'Y')
+                                ต้องนำถังขึ้นรถ
+                            @elseif($transaction->tankcar == 'X')
+                                นำถังขึ้นรถ (บางถัง)
+                            @else
+                                ไม่ระบุ
                             @endif
-                            @if(\App\Support\TransactionListStatus::hasCheckedIn($transaction))
-                                <p class="text-xs font-medium text-gray-500 pt-1">เช็คอินจริง</p>
-                                <p class="flex items-center gap-2">
-                                    <span class="inline-flex items-center gap-1 rounded-md bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800">
-                                        <i class="fas fa-map-marker-alt text-[10px]"></i>เช็คอิน
-                                    </span>
-                                    {{ \Carbon\Carbon::parse($transaction->checked_in_at)->format('d/m/Y H:i') }}
-                                </p>
-                            @endif
-                            @if($transaction->hospital_checked_out_at)
-                                <p class="flex items-center gap-2">
-                                    <span class="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
-                                        <i class="fas fa-sign-out-alt text-[10px]"></i>เช็คเอาท์ รพ.
-                                    </span>
-                                    {{ $transaction->hospital_checked_out_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}
-                                </p>
-                            @endif
-                            @if($transaction->completed_at)
-                                <p class="flex items-center gap-2">
-                                    <span class="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-900">
-                                        <i class="fas fa-industry text-[10px]"></i>รับที่ศูนย์กำจัด
-                                    </span>
-                                    {{ $transaction->completed_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}
-                                </p>
-                            @elseif(! $transaction->time_in && ! $transaction->time_out && ! \App\Support\TransactionListStatus::hasCheckedIn($transaction))
-                                <p class="text-gray-500">ยังไม่กำหนดเวลาเข้า–ออกตามแผน</p>
-                            @endif
-                        </div>
+                        </p>
                     </x-transaction-show-field>
+                    @if($transaction->tankcar == 'N' && $transaction->qty > 0)
+                        <x-transaction-show-field label="จำนวนถัง ขึ้น-ลง" icon="fa-arrows-alt-v">
+                            <p class="font-medium">{{ $transaction->qty }} ถัง</p>
+                        </x-transaction-show-field>
+                    @endif
                 </div>
             </x-transaction-show-section>
 
@@ -168,31 +136,6 @@
 
     <div class="mt-6 space-y-6">
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <x-transaction-show-section title="การขนย้ายถังมูลฝอย" icon="fa-dumpster" tone="orange" class="lg:col-span-2">
-                <div class="space-y-4">
-                    <x-transaction-show-field label="สถานะการขนย้ายถัง" icon="fa-truck-loading">
-                        <p class="font-medium">
-                            @if($transaction->tankcar == 'N')
-                                ห้ามขนย้ายถัง
-                            @elseif($transaction->tankcar == 'Y')
-                                ต้องนำถังขึ้นรถ
-                            @elseif($transaction->tankcar == 'X')
-                                นำถังขึ้นรถ (บางถัง)
-                            @else
-                                ไม่ระบุ
-                            @endif
-                        </p>
-                    </x-transaction-show-field>
-                    @if($transaction->tankcar == 'N' && $transaction->qty > 0)
-                        <x-transaction-show-field label="จำนวนถัง ขึ้น-ลง" icon="fa-arrows-alt-v">
-                            <p class="font-medium">{{ $transaction->qty }} ถัง</p>
-                        </x-transaction-show-field>
-                    @endif
-                </div>
-            </x-transaction-show-section>
-        </div>
-        
     <!-- Plan and Contract Information -->
     @if($transaction->plan_id || $transaction->contract_id || $transaction->tn_contract_id || $transaction->plan_group || $transaction->hasTankInfo())
         <x-transaction-show-section title="ข้อมูลเพิ่มเติม" icon="fa-folder-open" tone="indigo">

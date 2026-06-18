@@ -127,6 +127,17 @@
                     </div>
                 </div>
             @endif
+            @if($transaction->hospital_checked_out_at)
+                <div class="flex items-start gap-2">
+                    <i class="fas fa-sign-out-alt mt-0.5 text-amber-500 text-xs"></i>
+                    <div>
+                        <dt class="text-gray-500">เช็คเอาท์ รพ.</dt>
+                        <dd class="font-medium text-gray-900 mt-0.5">
+                            {{ $transaction->hospital_checked_out_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}
+                        </dd>
+                    </div>
+                </div>
+            @endif
         </dl>
 
         @if(\App\Support\TransactionListStatus::hasCompleted($transaction))
