@@ -8,9 +8,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use App\Imports\UsersExcelImport;
 use App\Services\UserAvatarProcessor;
 use App\Services\UserEmployeeQrService;
 use App\Services\UserQrPdfExporter;
+use App\Services\UserWorkRouteTransferService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\User;
 use App\Models\Department;
@@ -33,6 +35,7 @@ class UserController extends Controller
     public function __construct(
         protected UserEmployeeQrService $employeeQrService,
         protected UserQrPdfExporter $userQrPdfExporter,
+        protected UserWorkRouteTransferService $workRouteTransferService,
     ) {}
 
     /**
@@ -91,6 +94,102 @@ class UserController extends Controller
         $filename = 'พนักงาน_'.now()->format('Y-m-d_His').'.xlsx';
 
         return (new UsersExcelExport)->download($users, $filename);
+    }
+
+    public function importPreview(Request $request): JsonResponse
+    {
+        $payload = $this->parseUsersExcelUpload($request);
+        $plan = $this->workRouteTransferService->buildImportPlan($payload, onlyChanged: true);
+        $routeLabels = $this->workRouteLabelsById();
+
+        $preview = collect($plan['planned'])
+            ->take(25)
+            ->map(function (array $item) use ($routeLabels) {
+                $from = collect($item['from_routes'] ?? [])
+                    ->map(fn ($id) => $routeLabels[(int) $id] ?? (string) $id)
+                    ->values()
+                    ->all();
+                $to = collect($item['to_routes'] ?? [])
+                    ->map(fn ($id) => $routeLabels[(int) $id] ?? (string) $id)
+                    ->values()
+                    ->all();
+
+                return [
+                    'user_code' => $item['user_code'] ?? '',
+                    'uname' => $item['uname'] ?? '',
+                    'full_name' => $item['full_name'] ?? '',
+                    'from_routes' => $from,
+                    'to_routes' => $to,
+                ];
+            })
+            ->values()
+            ->all();
+
+        return response()->json([
+            'update_count' => count($plan['planned']),
+            'skipped_same' => $plan['skipped_same'],
+            'not_found' => $plan['not_found'],
+            'skipped_no_routes' => $plan['skipped_no_routes'],
+            'preview' => $preview,
+        ]);
+    }
+
+    public function import(Request $request): RedirectResponse
+    {
+        $payload = $this->parseUsersExcelUpload($request);
+        $plan = $this->workRouteTransferService->buildImportPlan($payload, onlyChanged: true);
+
+        if ($plan['planned'] === []) {
+            $skipped = (int) $plan['skipped_same'];
+            $notFound = (int) $plan['not_found'];
+
+            return redirect()
+                ->route('users.index')
+                ->with('success', "ไม่มีรายการที่ต้องอัปเดต (ตรงกับระบบแล้ว {$skipped} รายการ".($notFound > 0 ? ", ไม่พบรหัสพนักงาน {$notFound} รายการ" : '').')');
+        }
+
+        $stats = $this->workRouteTransferService->applyImportPlan($plan['planned']);
+        $skipped = (int) $plan['skipped_same'];
+        $notFound = (int) $plan['not_found'];
+
+        $message = "นำเข้าสายงานแล้ว {$stats['users']} คน ({$stats['links']} สาย)";
+        if ($skipped > 0) {
+            $message .= " · ข้ามที่ตรงแล้ว {$skipped} รายการ";
+        }
+        if ($notFound > 0) {
+            $message .= " · ไม่พบรหัสพนักงาน {$notFound} รายการ";
+        }
+
+        return redirect()->route('users.index')->with('success', $message);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function parseUsersExcelUpload(Request $request): array
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:10240'],
+        ]);
+
+        return (new UsersExcelImport)->parsePayloadFromPath(
+            $request->file('file')->getRealPath()
+        );
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function workRouteLabelsById(): array
+    {
+        return ParentZone::query()
+            ->routes()
+            ->active()
+            ->get()
+            ->mapWithKeys(fn (ParentZone $route) => [
+                (int) $route->id => $route->routeCodeLabel(),
+            ])
+            ->all();
     }
 
     /**

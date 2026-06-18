@@ -152,13 +152,23 @@
                         </select>
                         <span class="text-sm text-gray-600 whitespace-nowrap">รายการ</span>
                     </form>
-                    <a href="{{ route('users.export', request()->only(['search', 'status', 'department', 'work_route_ids'])) }}"
+                    @php
+                        $usersListExportQuery = request()->only(['search', 'status', 'department', 'work_route_ids']);
+                    @endphp
+                    <a href="{{ route('users.export', $usersListExportQuery) }}"
                        class="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 inline-flex items-center"
-                       title="ส่งออกเป็น Excel ตามตัวกรองปัจจุบัน">
+                       title="ส่งออกเป็น Excel ตามตัวกรองปัจจุบัน (รวมคอลัมน์สายงาน)">
                         <i class="fas fa-download mr-1"></i>
                         ส่งออก
                     </a>
                     @if(auth()->user()->hasWebPermission('users'))
+                    <button type="button"
+                            id="user-work-routes-import-open-btn"
+                            class="px-3 py-1 text-sm border border-primary-200 text-primary-700 bg-primary-50 rounded-lg hover:bg-primary-100 inline-flex items-center"
+                            title="นำเข้าจากไฟล์ Excel ที่ส่งออก">
+                        <i class="fas fa-file-import mr-1"></i>
+                        นำเข้า
+                    </button>
                     <button type="button"
                             id="user-print-qr-open-btn"
                             class="inline-flex items-center px-3 py-1 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700">
@@ -339,6 +349,7 @@
 
 @if(auth()->user()->hasWebPermission('users'))
     @include('users.partials.print-qr-modal', compact('departments'))
+    @include('users.partials.work-routes-import-modal')
 @endif
 @endsection
 
@@ -347,6 +358,7 @@
 @include('users.partials.user-qr-shared')
 @if(auth()->user()->hasWebPermission('users'))
     @include('users.partials.print-qr-script')
+    @include('users.partials.work-routes-import-script')
 @endif
 <script>
     // Show success message if exists

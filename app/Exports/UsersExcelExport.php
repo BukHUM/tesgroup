@@ -39,6 +39,7 @@ class UsersExcelExport
             'อีเมล',
             'เบอร์โทร',
             'แผนก/ตำแหน่ง',
+            'สายงานที่ดูแล',
             'บทบาท',
             'สถานะ',
             'อัปเดตล่าสุด',
@@ -49,7 +50,7 @@ class UsersExcelExport
             $sheet->setCellValue(Coordinate::stringFromColumnIndex($col + 1).'1', $label);
         }
 
-        $headerRange = 'A1:L1';
+        $headerRange = 'A1:M1';
         $sheet->getStyle($headerRange)->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => [
@@ -71,6 +72,7 @@ class UsersExcelExport
                 $user->email ?? '',
                 $user->phone ?? '',
                 $this->formatDepartments($user),
+                $this->formatWorkRoutes($user),
                 $this->formatRoles($user),
                 $user->status_text,
                 $user->updated_at?->format('d/m/Y H:i') ?? '',
@@ -80,13 +82,13 @@ class UsersExcelExport
             $index++;
         }
 
-        foreach (range('A', 'L') as $col) {
+        foreach (range('A', 'M') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
         $sheet->freezePane('A2');
         if ($row > 2) {
-            $sheet->setAutoFilter($headerRange.':L'.($row - 1));
+            $sheet->setAutoFilter($headerRange.':M'.($row - 1));
         }
 
         return response()->streamDownload(
@@ -168,6 +170,17 @@ class UsersExcelExport
         }
 
         return '';
+    }
+
+    private function formatWorkRoutes(User $user): string
+    {
+        return $user->workRoutes
+            ->sortBy(fn ($route) => $route->routeCodeLabel())
+            ->map(fn ($route) => $route->routeCodeLabel())
+            ->filter(fn ($label) => $label !== '—')
+            ->unique()
+            ->values()
+            ->implode(', ');
     }
 
     private function formatRoles(User $user): string

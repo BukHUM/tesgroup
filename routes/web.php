@@ -95,6 +95,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['web.permission:users,user'])->group(function () {
         Route::get('users/export', [UserController::class, 'export'])->name('users.export');
+        Route::post('users/import/preview', [UserController::class, 'importPreview'])->name('users.import.preview');
+        Route::post('users/import', [UserController::class, 'import'])->name('users.import');
         Route::get('users/print-qr-pdf', [UserController::class, 'printQrPdf'])->name('users.print-qr-pdf');
         Route::post('users/bulk-action', [UserController::class, 'bulkAction'])->name('users.bulk-action');
         Route::get('users/{user}/avatar-image', [UserAvatarController::class, 'show'])->name('users.avatar.show');

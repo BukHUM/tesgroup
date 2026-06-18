@@ -98,4 +98,42 @@ class UserWorkRouteTransferServiceTest extends TestCase
             DB::table('tb_user_parent_zone')->where('user_id', 2)->pluck('parent_zone_id')->map(fn ($id) => (int) $id)->all(),
         );
     }
+
+    public function test_export_payload_for_user_ids_filters_results(): void
+    {
+        DB::table('tb_user')->insert([
+            'id' => 3,
+            'uname' => 'TESM999',
+            'user_code' => 'TESM999',
+            'full_name' => 'Other Driver',
+            'user_level' => '501',
+            'inactive' => 0,
+        ]);
+
+        DB::table('tb_user_parent_zone')->insert([
+            'user_id' => 3,
+            'parent_zone_id' => 12,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $service = new UserWorkRouteTransferService;
+        $filtered = $service->exportPayloadForUserIds([1]);
+        $all = $service->exportPayload();
+
+        $this->assertCount(1, $filtered['users']);
+        $this->assertSame('TESM563', $filtered['users'][0]['user_code']);
+        $this->assertCount(2, $all['users']);
+    }
+
+    public function test_import_skips_unchanged_routes_when_only_changed(): void
+    {
+        $service = new UserWorkRouteTransferService;
+        $payload = $service->exportPayload();
+
+        $plan = $service->buildImportPlan($payload, onlyChanged: true);
+
+        $this->assertSame([], $plan['planned']);
+        $this->assertSame(1, $plan['skipped_same']);
+    }
 }

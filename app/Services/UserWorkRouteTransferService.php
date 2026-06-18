@@ -9,14 +9,20 @@ use Illuminate\Support\Facades\Schema;
 
 class UserWorkRouteTransferService
 {
+    public function exportPayload(): array
+    {
+        return $this->exportPayloadForUserIds(null);
+    }
+
     /**
+     * @param  list<int>|null  $userIds  null = ผู้ใช้ที่ใช้งานทั้งหมดที่มีรหัสพนักงาน
      * @return array{
      *   exported_at: string,
      *   route_count: int,
      *   users: list<array{user_code: string, uname: ?string, full_name: ?string, user_level: ?string, route_ids: list<int>, route_codes: list<string>}>
      * }
      */
-    public function exportPayload(): array
+    public function exportPayloadForUserIds(?array $userIds): array
     {
         if (! Schema::hasTable('tb_user_parent_zone') || ! Schema::hasTable('tb_user')) {
             return [
@@ -32,20 +38,34 @@ class UserWorkRouteTransferService
             ->get(['id', 'parent_zone_code'])
             ->keyBy('id');
 
-        $rows = DB::table('tb_user_parent_zone as up')
+        $query = DB::table('tb_user_parent_zone as up')
             ->join('tb_user as u', 'u.id', '=', 'up.user_id')
             ->where('u.inactive', 0)
             ->whereNotNull('u.user_code')
             ->where('u.user_code', '!=', '')
             ->orderBy('u.user_code')
-            ->orderBy('up.parent_zone_id')
-            ->get([
-                'u.user_code',
-                'u.uname',
-                'u.full_name',
-                'u.user_level',
-                'up.parent_zone_id',
-            ]);
+            ->orderBy('up.parent_zone_id');
+
+        if ($userIds !== null) {
+            $userIds = array_values(array_unique(array_map('intval', $userIds)));
+            if ($userIds === []) {
+                return [
+                    'exported_at' => now()->toIso8601String(),
+                    'route_count' => ParentZone::query()->routes()->active()->count(),
+                    'users' => [],
+                ];
+            }
+
+            $query->whereIn('u.id', $userIds);
+        }
+
+        $rows = $query->get([
+            'u.user_code',
+            'u.uname',
+            'u.full_name',
+            'u.user_level',
+            'up.parent_zone_id',
+        ]);
 
         $users = [];
         foreach ($rows as $row) {
@@ -231,10 +251,16 @@ class UserWorkRouteTransferService
     private function routeIdByCodeMap(): array
     {
         $map = [];
-        foreach (ParentZone::query()->routes()->active()->get(['id', 'parent_zone_code']) as $route) {
+        foreach (ParentZone::query()->routes()->active()->get() as $route) {
+            $id = (int) $route->id;
             $code = trim((string) ($route->parent_zone_code ?? ''));
             if ($code !== '') {
-                $map[$code] = (int) $route->id;
+                $map[$code] = $id;
+            }
+
+            $label = $route->routeCodeLabel();
+            if ($label !== '—') {
+                $map[$label] = $id;
             }
         }
 
