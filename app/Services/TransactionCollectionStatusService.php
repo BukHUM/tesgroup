@@ -208,6 +208,43 @@ class TransactionCollectionStatusService
     }
 
     /**
+     * แก้ไขน้ำหนักบรรทุก (รวมถัง) หลังรับมอบ/อนุมัติแล้ว — จากหน้ารถปฏิบัติงาน
+     *
+     * @param  list<array{qrcode?: ?string, gross_weight: float|string}>  $detailRows
+     * @return array{fnsuccess: string, message: string}
+     */
+    public function updateFactoryCargoWeights(
+        Transaction $transaction,
+        array $detailRows,
+        ?int $updateBy = null,
+    ): array {
+        $transaction->loadMissing(['details']);
+        if ($transaction->inactive) {
+            return $this->fail('รายการไม่พร้อมใช้งาน', lineSent: false);
+        }
+
+        if (! $transaction->factory_checked_in_at) {
+            return $this->fail('รายการยังไม่เช็คอินที่ศูนย์กำจัด', lineSent: false);
+        }
+
+        if ($detailRows === []) {
+            return $this->fail('กรุณาระบุน้ำหนักรวมถังอย่างน้อย 1 รายการ', lineSent: false);
+        }
+
+        $this->syncWebCollectionGrossDetails($transaction, $detailRows, $updateBy);
+
+        if ($updateBy) {
+            $transaction->update_by = $updateBy;
+            $transaction->save();
+        }
+
+        return [
+            'fnsuccess' => 'true',
+            'message' => 'บันทึกน้ำหนักบรรทุกแล้ว',
+        ];
+    }
+
+    /**
      * @deprecated ใช้ checkOutHospital — คงไว้ให้ mobile รุ่นเก่าเรียกชื่อเดิม
      */
     public function checkOut(Transaction $transaction, ?int $updateBy = null): array

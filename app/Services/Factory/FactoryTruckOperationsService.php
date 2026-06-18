@@ -362,6 +362,22 @@ class FactoryTruckOperationsService
             );
 
             $approvalStatus = $approvalByTx[$txId] ?? null;
+            $cargoDetails = $tx->details
+                ->where('inactive', 0)
+                ->filter(fn ($detail) => empty($detail->delete_at))
+                ->sortBy('seq')
+                ->values()
+                ->map(fn ($detail) => [
+                    'qrcode' => $detail->displayQrcode() ?? '',
+                    'gross_weight' => (float) $detail->tank_waste_weight > 0
+                        ? number_format((float) $detail->tank_waste_weight, 2, '.', '')
+                        : '',
+                ])
+                ->all();
+
+            if ($cargoDetails === []) {
+                $cargoDetails = [['qrcode' => '', 'gross_weight' => '']];
+            }
 
             return [
                 'transaction_id' => $txId,
@@ -372,8 +388,12 @@ class FactoryTruckOperationsService
                 'sum_waste_weight_kg' => round((float) $tx->details->where('inactive', 0)->sum('waste_weight'), 2),
                 'in_visit' => array_key_exists($txId, $approvalByTx),
                 'approval_status' => $approvalStatus,
-                'can_reopen_for_edit' => $visit !== null
-                    && $visit->net_weight_kg !== null
+                'cargo_details' => $cargoDetails,
+                'can_edit_cargo_weights' => $visit !== null
+                    && $visit->gross_weight_kg !== null
+                    && $visit->tare_weight_kg !== null
+                    && array_key_exists($txId, $approvalByTx)
+                    && TransactionListStatus::hasFactoryCheckedIn($tx)
                     && $approvalStatus === FactoryVisitStatus::APPROVAL_APPROVED,
             ];
         })->values()->all();
@@ -404,6 +424,14 @@ class FactoryTruckOperationsService
                 || ($visit->status === FactoryVisitStatus::CLOSED && $transactionsPending > 0)
             );
 
+        $displayStatus = $this->resolveTruckDisplayStatus(
+            $dashboardStatus,
+            $hasWeighSummary,
+            $transactionsTotal,
+            $transactionsApproved,
+            $transactionsPending,
+        );
+
         return [
             'car_id' => $carId,
             'car_no' => $first->car?->car_no ?? '—',
@@ -418,6 +446,8 @@ class FactoryTruckOperationsService
             'phase_label' => $phase['label'],
             'dashboard_status_key' => $dashboardStatus['key'],
             'dashboard_status_label' => $dashboardStatus['label'],
+            'display_status_key' => $displayStatus['key'],
+            'display_status_label' => $displayStatus['label'],
             'stops_total' => $stats['stops_total'],
             'stops_collected' => $stats['stops_collected'],
             'stops_done_factory' => $stats['stops_done_factory'],
@@ -908,5 +938,40 @@ class FactoryTruckOperationsService
             ->whereDate('visit_date', $date)
             ->orderByDesc('id')
             ->first();
+    }
+
+    /**
+     * สถานะที่แสดงบนหน้ารถ — คำนึงชั่งแล้ว / รออนุมัติ / อนุมัติครบ
+     *
+     * @param  array{key: string, label: string}  $dashboardStatus
+     * @return array{key: string, label: string}
+     */
+    public function resolveTruckDisplayStatus(
+        array $dashboardStatus,
+        bool $hasWeighSummary,
+        int $transactionsTotal,
+        int $transactionsApproved,
+        int $transactionsPending,
+    ): array {
+        if ($hasWeighSummary) {
+            if ($transactionsTotal > 0 && $transactionsApproved >= $transactionsTotal) {
+                return ['key' => 'approved', 'label' => 'อนุมัติแล้ว'];
+            }
+
+            if ($transactionsPending > 0) {
+                return ['key' => 'pending_approval', 'label' => 'รออนุมัติ'];
+            }
+
+            return ['key' => 'weighed_done', 'label' => 'ชั่งน้ำหนักแล้ว'];
+        }
+
+        if (($dashboardStatus['key'] ?? '') === 'weighed') {
+            return ['key' => 'pending_approval', 'label' => 'รออนุมัติ'];
+        }
+
+        return [
+            'key' => $dashboardStatus['key'] ?? 'unknown',
+            'label' => $dashboardStatus['label'] ?? '—',
+        ];
     }
 }

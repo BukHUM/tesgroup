@@ -8,18 +8,8 @@
     $dateFormatted = \Carbon\Carbon::parse($date)->format('d/m/Y');
     $routeCode = $truck['route_code_label'] ?? '—';
 
-    $statusKey = $truck['dashboard_status_key'] ?? $truck['phase'] ?? '';
-    if ($statusKey === 'weighed') {
-        $statusKey = 'pending_approval';
-    }
-    if (! empty($truck['has_weigh_summary'])) {
-        $statusKey = 'weighed_done';
-        $statusLabel = 'ชั่งหนักรถแล้ว';
-    } else {
-        $statusLabel = $statusKey === 'pending_approval'
-            ? 'รออนุมัติ'
-            : ($truck['dashboard_status_label'] ?? $truck['phase_label'] ?? '—');
-    }
+    $statusKey = $truck['display_status_key'] ?? $truck['dashboard_status_key'] ?? $truck['phase'] ?? '';
+    $statusLabel = $truck['display_status_label'] ?? $truck['dashboard_status_label'] ?? $truck['phase_label'] ?? '—';
     $statusBadgeClass = match ($statusKey) {
         'weighed_done' => 'ops-status--factory',
         'pending_approval', 'weighed' => 'ops-status--approval',
@@ -50,6 +40,7 @@
     $canApprove = ! empty($truck['can_approve']);
     $canBulkCheckInAtFactory = auth()->user()
         && \App\Support\TransactionCollectionWebPolicy::canBulkCheckInAtFactory(auth()->user());
+    $canEditCargoWeights = collect($truck['stops'] ?? [])->contains(fn ($stop) => ! empty($stop['can_edit_cargo_weights']));
     $pendingCount = (int) ($truck['transactions_pending'] ?? 0);
     $approvedCount = (int) ($truck['transactions_approved'] ?? 0);
     $approvalTotal = (int) ($truck['transactions_total'] ?? 0);
@@ -342,17 +333,15 @@
                                            class="ops-truck-table__btn ops-truck-table__btn--secondary">
                                             ดูรายการ
                                         </a>
-                                        @if(! empty($stop['can_reopen_for_edit']) && ! empty($truck['visit_id']))
-                                            <form method="POST"
-                                                  action="{{ route('factory-visits.reopen-for-edit', ['visit' => $truck['visit_id'], 'transaction' => $stop['transaction_id']], false) }}"
-                                                  class="inline"
-                                                  onsubmit="return confirm('เปิดแก้ไขรายการ {{ $stop['ref_no'] }} อีกครั้ง?\n\nสถานะจะกลับเป็นรออนุมัติ — แก้ไขข้อมูลแล้วกลับมาอนุมัติใหม่');">
-                                                @csrf
-                                                <button type="submit"
-                                                        class="ops-truck-table__btn ops-truck-table__btn--amber border-0 cursor-pointer">
-                                                    เปิดแก้ไข
-                                                </button>
-                                            </form>
+                                        @if(! empty($stop['can_edit_cargo_weights']) && ! empty($truck['visit_id']))
+                                            <button type="button"
+                                                    class="ops-truck-table__btn ops-truck-table__btn--amber border-0 cursor-pointer"
+                                                    data-open-cargo-weights-modal
+                                                    data-transaction-id="{{ $stop['transaction_id'] }}"
+                                                    data-ref-no="{{ $stop['ref_no'] }}"
+                                                    data-details='@json($stop['cargo_details'] ?? [], JSON_HEX_APOS | JSON_HEX_QUOT)'>
+                                                เปิดแก้ไข
+                                            </button>
                                         @endif
                                     </div>
                                 </td>
@@ -765,5 +754,11 @@
         })();
     </script>
     @endpush
-@endif
+    @endif
+
+    @if($canEditCargoWeights && ! empty($truck['visit_id']))
+        @include('factory-visits.partials.cargo-weights-modal', [
+            'visitId' => $truck['visit_id'],
+        ])
+    @endif
 @endsection

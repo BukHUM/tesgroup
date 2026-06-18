@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Services\Factory\FactoryApprovalService;
 use App\Services\Factory\FactoryTruckOperationsService;
 use App\Services\Factory\FactoryVisitService;
+use App\Services\Factory\FactoryVisitWeightAggregator;
 use App\Services\Factory\FactoryWeighingService;
+use App\Services\TransactionCollectionStatusService;
+use App\Models\Transaction;
 use App\Support\TransactionCollectionWebPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -257,6 +260,74 @@ class FactoryVisitController extends Controller
         }
 
         return redirect()->to(route('transactions.edit', ['transaction' => $transaction], false));
+    }
+
+    public function updateCargoWeights(Request $request, int $visit, int $transaction): RedirectResponse
+    {
+        $request->validate([
+            'details' => 'required|array|min:1',
+            'details.*.qrcode' => 'nullable|string|max:50',
+            'details.*.gross_weight' => 'required|numeric|min:0.01',
+        ]);
+
+        try {
+            $model = $this->visits->findVisitOrFail($visit);
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        $user = $request->user();
+        $tx = Transaction::query()
+            ->whereKey($transaction)
+            ->where('inactive', 0)
+            ->first();
+
+        if ($tx === null) {
+            return back()->with('error', 'ไม่พบรายการเก็บขน');
+        }
+
+        abort_unless(
+            $user && TransactionCollectionWebPolicy::canPerformFactoryActions($user, $tx),
+            403,
+            'ไม่มีสิทธิ์แก้ไขน้ำหนักบรรทุก',
+        );
+
+        $inVisit = $model->visitTransactions()
+            ->where('transaction_id', $transaction)
+            ->exists();
+
+        if (! $inVisit) {
+            return back()->with('error', 'รายการนี้ไม่อยู่ในรอบรับรถของวันนี้');
+        }
+
+        if ($model->gross_weight_kg === null || $model->tare_weight_kg === null) {
+            return back()->with('error', 'ยังไม่ได้บันทึกชั่งน้ำหนักรถ — แก้ไขน้ำหนักบรรทุกไม่ได้');
+        }
+
+        $detailRows = array_values(array_filter(
+            $request->input('details', []),
+            fn ($row) => is_array($row) && ($row['gross_weight'] ?? '') !== '',
+        ));
+
+        if ($detailRows === []) {
+            return back()->with('error', 'กรุณาระบุน้ำหนักรวมถังอย่างน้อย 1 รายการ');
+        }
+
+        $result = app(TransactionCollectionStatusService::class)->updateFactoryCargoWeights(
+            $tx,
+            $detailRows,
+            (int) $user->id,
+        );
+
+        if (($result['fnsuccess'] ?? '') !== 'true') {
+            return back()->with('error', $result['message'] ?? 'บันทึกไม่สำเร็จ');
+        }
+
+        app(FactoryVisitWeightAggregator::class)
+            ->refreshVisitTotals($model)
+            ->save();
+
+        return back()->with('success', $result['message'] ?? 'บันทึกน้ำหนักบรรทุกแล้ว');
     }
 
     public function weighGross(Request $request, int $visit): RedirectResponse
