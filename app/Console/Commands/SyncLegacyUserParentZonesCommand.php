@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\LegacyUserLevelSyncService;
 use App\Services\LegacyUserParentZoneSyncService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
@@ -10,6 +11,7 @@ class SyncLegacyUserParentZonesCommand extends Command
 {
     protected $signature = 'users:sync-legacy-routes
                             {--execute : บันทึก tb_user_parent_zone จริง (ค่าเริ่มต้นคือ dry-run)}
+                            {--csv= : path CSV tb_user สำหรับแมป legacy user id → user ปัจจุบัน}
                             {--user-id= : จำกัด user id}
                             {--only-missing : เติมเฉพาะคนที่ยังไม่มีสาย หรือเพิ่มสายที่ขาด (ไม่ลบของเดิม)}
                             {--force : อัปเดตแม้สายงานตรงกับที่คำนวณได้แล้ว}
@@ -17,8 +19,10 @@ class SyncLegacyUserParentZonesCommand extends Command
 
     protected $description = 'อนุมานสายงานพนักงานจากประวัติ transaction/สัญญา โรงพยาบาล → tb_user_parent_zone';
 
-    public function handle(LegacyUserParentZoneSyncService $service): int
-    {
+    public function handle(
+        LegacyUserParentZoneSyncService $service,
+        LegacyUserLevelSyncService $levelSync,
+    ): int {
         if (! Schema::hasTable('tb_user_parent_zone')) {
             $this->error('ไม่พบตาราง tb_user_parent_zone');
 
@@ -35,17 +39,25 @@ class SyncLegacyUserParentZonesCommand extends Command
             ? (int) $this->option('user-id')
             : null;
 
+        $csvPath = $this->resolveCsvPath($levelSync);
+
         $plan = $service->buildPlan(
             onlyMissing: (bool) $this->option('only-missing'),
             onlyChanged: ! $this->option('force'),
             onlyUserId: $onlyUserId,
             includeInactive: (bool) $this->option('include-inactive'),
+            csvPath: $csvPath,
         );
 
         $execute = (bool) $this->option('execute');
 
         $this->line('แผนกเป้าหมาย: '.implode(', ', LegacyUserParentZoneSyncService::TARGET_DEPARTMENTS));
         $this->line('แหล่งข้อมูล: tb_transaction(_worker), tb_hospital_contract(_worker), tb_factory_visit');
+        if ($csvPath !== null) {
+            $this->line("CSV แมป user id: {$csvPath}");
+        }
+        $mapper = $plan['mapper_stats'] ?? ['mapped_legacy_ids' => 0, 'db_users' => 0];
+        $this->line('แมป legacy id → user ปัจจุบัน: '.$mapper['mapped_legacy_ids'].' รายการ (user ใน DB '.$mapper['db_users'].')');
         $this->newLine();
 
         $this->table(
@@ -103,5 +115,19 @@ class SyncLegacyUserParentZonesCommand extends Command
         $this->info("อัปเดตสายงานเรียบร้อย {$stats['users']} คน ({$stats['links']} ลิงก์)");
 
         return self::SUCCESS;
+    }
+
+    private function resolveCsvPath(LegacyUserLevelSyncService $service): ?string
+    {
+        $custom = trim((string) $this->option('csv'));
+        if ($custom !== '') {
+            $path = str_starts_with($custom, DIRECTORY_SEPARATOR) || preg_match('/^[A-Za-z]:/', $custom)
+                ? $custom
+                : base_path($custom);
+
+            return is_file($path) ? $path : null;
+        }
+
+        return $service->findLatestUserCsv(base_path('data-log'));
     }
 }

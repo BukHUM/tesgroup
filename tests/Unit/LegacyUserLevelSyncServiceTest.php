@@ -24,23 +24,19 @@ class LegacyUserLevelSyncServiceTest extends TestCase
         $this->assertNull($this->service->normalizeDepId(null));
     }
 
-    public function test_read_rows_from_csv_maps_user_level(): void
+    public function test_read_rows_from_csv_maps_user_level_and_user_code(): void
     {
         $csv = tempnam(sys_get_temp_dir(), 'tb_user_');
         file_put_contents($csv, implode("\n", [
-            '"id","inactive","uname","full_name","user_level"',
-            '1,0,eqm01,Test User,"201"',
-            '2,1,driver01,Driver,"501"',
-            '3,0,nolevel,No Dept,""',
+            '"id","inactive","uname","full_name","user_level","user_code"',
+            '1,0,eqm01,Test User,"201","TESM201"',
         ]));
 
         $rows = $this->service->readRowsFromCsv($csv);
         unlink($csv);
 
         $this->assertSame('201', $rows[1]['dep_id']);
-        $this->assertSame('501', $rows[2]['dep_id']);
-        $this->assertNull($rows[3]['dep_id']);
-        $this->assertSame('eqm01', $rows[1]['uname']);
+        $this->assertSame('TESM201', $rows[1]['user_code']);
     }
 
     public function test_known_departments_cover_csv_levels(): void

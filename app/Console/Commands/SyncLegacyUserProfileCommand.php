@@ -59,6 +59,9 @@ class SyncLegacyUserProfileCommand extends Command
         if ($this->option('force-routes')) {
             $routeArgs['--force'] = true;
         }
+        if ($this->option('csv')) {
+            $routeArgs['--csv'] = $this->option('csv');
+        }
         if ($this->option('only-missing-routes')) {
             $routeArgs['--only-missing'] = true;
         }

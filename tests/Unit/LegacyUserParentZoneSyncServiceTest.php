@@ -119,6 +119,53 @@ class LegacyUserParentZoneSyncServiceTest extends TestCase
         $this->assertSame(1, $plan['skipped_no_evidence']);
     }
 
+    public function test_remapped_legacy_transaction_user_id_assigns_route_to_current_user(): void
+    {
+        DB::table('tb_user')->insert([
+            'id' => 9001,
+            'uname' => 'TESM563',
+            'user_code' => 'TESM563',
+            'user_level' => '101',
+            'inactive' => 0,
+        ]);
+        DB::table('tb_user_department')->insert([
+            'user_id' => 9001,
+            'dep_id' => '101',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $csv = tempnam(sys_get_temp_dir(), 'tb_user_');
+        file_put_contents($csv, implode("\n", [
+            '"id","uname","user_code","user_level"',
+            '94,tesm155,TESM563,"101"',
+        ]));
+
+        DB::table('tb_transaction')->insert([
+            'id' => 900,
+            'hospital_id' => 100,
+            'driver_id' => 94,
+            'route_parent_zone_id' => 201,
+            'inactive' => 0,
+        ]);
+        DB::table('tb_transaction_worker')->insert([
+            'transaction_id' => 900,
+            'user_id' => 94,
+            'role' => 'worker',
+            'seq' => 1,
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $plan = $this->service->buildPlan(onlyUserId: 9001, csvPath: $csv);
+        unlink($csv);
+
+        $this->assertCount(1, $plan['planned']);
+        $this->assertSame(9001, $plan['planned'][0]['user_id']);
+        $this->assertSame([201], $plan['planned'][0]['to_routes']);
+    }
+
     private function createSchema(): void
     {
         Schema::dropAllTables();
@@ -144,6 +191,7 @@ class LegacyUserParentZoneSyncServiceTest extends TestCase
         Schema::create('tb_user', function (Blueprint $table) {
             $table->id();
             $table->string('uname')->nullable();
+            $table->string('user_code', 20)->nullable();
             $table->string('full_name')->nullable();
             $table->string('user_level', 5)->nullable();
             $table->unsignedTinyInteger('inactive')->default(0);

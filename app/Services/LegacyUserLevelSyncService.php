@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\UserIdentifierNormalizer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -50,7 +51,7 @@ class LegacyUserLevelSyncService
     }
 
     /**
-     * @return array<int, array{id: int, dep_id: ?string, uname: string}>
+     * @return array<int, array{id: int, dep_id: ?string, uname: string, user_code: ?string}>
      */
     public function readRowsFromCsv(string $csvPath): array
     {
@@ -89,6 +90,7 @@ class LegacyUserLevelSyncService
                 'id' => $id,
                 'dep_id' => $this->normalizeDepId($data['user_level'] ?? null),
                 'uname' => trim((string) ($data['uname'] ?? '')),
+                'user_code' => UserIdentifierNormalizer::userCode($data['user_code'] ?? null),
             ];
         }
 
@@ -234,7 +236,7 @@ class LegacyUserLevelSyncService
     }
 
     /**
-     * @param  array{id: int, dep_id: ?string, uname: string}  $row
+     * @param  array{id: int, dep_id: ?string, uname: string, user_code?: ?string}  $row
      */
     private function findUserForCsvRow(array $row): ?object
     {
@@ -247,6 +249,18 @@ class LegacyUserLevelSyncService
             return $byId;
         }
 
+        $userCode = UserIdentifierNormalizer::userCode($row['user_code'] ?? null);
+        if ($userCode !== null) {
+            $byCode = DB::table('tb_user')
+                ->where('user_code', $userCode)
+                ->orderBy('inactive')
+                ->orderBy('id')
+                ->first();
+            if ($byCode !== null) {
+                return $byCode;
+            }
+        }
+
         $uname = trim((string) ($row['uname'] ?? ''));
         if ($uname === '') {
             return null;
@@ -254,6 +268,7 @@ class LegacyUserLevelSyncService
 
         return DB::table('tb_user')
             ->whereRaw('LOWER(uname) = ?', [strtolower($uname)])
+            ->orderBy('inactive')
             ->orderBy('id')
             ->first();
     }

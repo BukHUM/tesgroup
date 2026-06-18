@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ParentZone;
 use App\Support\HospitalLegacyRouteMapper;
+use App\Support\LegacyUserIdMapper;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -34,13 +35,19 @@ class LegacyUserParentZoneSyncService
     /** @var array<int, ?int> */
     private array $hospitalRouteCache = [];
 
+    public function __construct(
+        private readonly LegacyUserIdMapper $userIdMapper = new LegacyUserIdMapper(),
+        private readonly LegacyUserLevelSyncService $levelSync = new LegacyUserLevelSyncService(),
+    ) {}
+
     /**
      * @return array{
      *   planned: list<array<string, mixed>>,
      *   skipped_same: int,
      *   skipped_no_evidence: int,
      *   skipped_not_target: int,
-     *   users_scanned: int
+     *   users_scanned: int,
+     *   mapper_stats: array{mapped_legacy_ids: int, db_users: int}
      * }
      */
     public function buildPlan(
@@ -48,8 +55,10 @@ class LegacyUserParentZoneSyncService
         bool $onlyChanged = true,
         ?int $onlyUserId = null,
         bool $includeInactive = false,
+        ?string $csvPath = null,
     ): array {
         $this->warmRouteCaches();
+        $this->userIdMapper->warm($csvPath ?? $this->levelSync->findLatestUserCsv(base_path('data-log')));
 
         $weightsByUser = [];
         $this->collectContractWeights($weightsByUser);
@@ -110,6 +119,7 @@ class LegacyUserParentZoneSyncService
             'skipped_no_evidence' => $skippedNoEvidence,
             'skipped_not_target' => 0,
             'users_scanned' => count($targetUserIds),
+            'mapper_stats' => $this->userIdMapper->stats(),
         ];
     }
 
@@ -123,11 +133,21 @@ class LegacyUserParentZoneSyncService
             return ['users' => 0, 'links' => 0];
         }
 
+        $this->warmRouteCaches();
+
         $now = now();
         $users = 0;
         $links = 0;
 
         DB::transaction(function () use ($planned, $onlyMissing, $now, &$users, &$links) {
+            $targetUserIds = array_map(fn (array $item) => (int) $item['user_id'], $planned);
+            if ($targetUserIds !== [] && $this->validRouteIds !== []) {
+                DB::table('tb_user_parent_zone')
+                    ->whereIn('user_id', $targetUserIds)
+                    ->whereNotIn('parent_zone_id', array_keys($this->validRouteIds))
+                    ->delete();
+            }
+
             foreach ($planned as $item) {
                 $userId = (int) $item['user_id'];
                 $routeIds = array_map('intval', $item['to_routes'] ?? []);
@@ -376,9 +396,10 @@ class LegacyUserParentZoneSyncService
     /**
      * @param  array<int, array<int, int>>  $weightsByUser
      */
-    private function addWeight(array &$weightsByUser, int $userId, int $routeId, int $weight): void
+    private function addWeight(array &$weightsByUser, int $rawUserId, int $routeId, int $weight): void
     {
-        if ($userId <= 0 || $routeId <= 0 || ! isset($this->validRouteIds[$routeId])) {
+        $userId = $this->userIdMapper->resolve($rawUserId);
+        if ($userId === null || $userId <= 0 || $routeId <= 0 || ! isset($this->validRouteIds[$routeId])) {
             return;
         }
 
@@ -485,7 +506,10 @@ class LegacyUserParentZoneSyncService
             ->get(['user_id', 'parent_zone_id']) as $row) {
             $userId = (int) $row->user_id;
             $map[$userId] ??= [];
-            $map[$userId][] = (int) $row->parent_zone_id;
+            $routeId = (int) $row->parent_zone_id;
+            if (isset($this->validRouteIds[$routeId])) {
+                $map[$userId][] = $routeId;
+            }
         }
 
         return $map;
