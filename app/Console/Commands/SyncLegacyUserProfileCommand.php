@@ -16,14 +16,14 @@ class SyncLegacyUserProfileCommand extends Command
                             {--only-missing-routes : เติมสายงานเฉพาะที่ยังไม่มี (ไม่ลบของเดิม)}
                             {--include-inactive : รวม user inactive ในขั้นสายงาน}';
 
-    protected $description = 'ซิงค์โปรไฟล์พนักงานจาก legacy: (1) แผนกจาก CSV (2) สายงานจากประวัติงาน';
+    protected $description = 'ซิงค์โปรไฟล์พนักงานจาก legacy: (1) แผนกจาก CSV (2) backfill worker (3) สายงานจากประวัติงาน';
 
     public function handle(): int
     {
         $execute = (bool) $this->option('execute');
         $userId = $this->option('user-id');
 
-        $this->info('ขั้นที่ 1/2 — ซิงค์แผนก (user_level) จาก CSV');
+        $this->info('ขั้นที่ 1/3 — ซิงค์แผนก (user_level) จาก CSV');
         $levelArgs = [];
         if ($execute) {
             $levelArgs['--execute'] = true;
@@ -46,7 +46,20 @@ class SyncLegacyUserProfileCommand extends Command
         }
 
         $this->newLine();
-        $this->info('ขั้นที่ 2/2 — อนุมานสายงานจาก transaction/สัญญา');
+        $this->info('ขั้นที่ 2/3 — backfill tb_transaction_worker จากหัวรายการ (driver_id / worker_id)');
+
+        $backfillArgs = ['--no-interaction' => true];
+        if ($execute) {
+            $backfillArgs['--execute'] = true;
+        }
+        $backfillExit = Artisan::call('transactions:backfill-workers', $backfillArgs);
+        $this->output->write(Artisan::output());
+        if ($backfillExit !== self::SUCCESS) {
+            return $backfillExit;
+        }
+
+        $this->newLine();
+        $this->info('ขั้นที่ 3/3 — อนุมานสายงานจาก transaction/สัญญา');
 
         $routeArgs = [];
         if ($execute) {

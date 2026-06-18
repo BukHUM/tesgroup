@@ -119,6 +119,24 @@ class LegacyUserParentZoneSyncServiceTest extends TestCase
         $this->assertSame(1, $plan['skipped_no_evidence']);
     }
 
+    public function test_reads_driver_from_transaction_header_when_junction_empty(): void
+    {
+        $this->seedUser(70, '501', 'driver04');
+
+        DB::table('tb_transaction')->insert([
+            'id' => 701,
+            'hospital_id' => 100,
+            'driver_id' => 70,
+            'route_parent_zone_id' => 201,
+            'inactive' => 0,
+        ]);
+
+        $plan = $this->service->buildPlan(onlyUserId: 70);
+
+        $this->assertCount(1, $plan['planned']);
+        $this->assertSame([201], $plan['planned'][0]['to_routes']);
+    }
+
     public function test_remapped_legacy_transaction_user_id_assigns_route_to_current_user(): void
     {
         DB::table('tb_user')->insert([

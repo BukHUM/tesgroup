@@ -261,8 +261,6 @@ class LegacyUserParentZoneSyncService
     {
         if (Schema::hasTable('tb_transaction_worker')) {
             $this->collectTransactionWeightsFromJunction($weightsByUser);
-
-            return;
         }
 
         foreach ($this->transactionTables() as $table) {
