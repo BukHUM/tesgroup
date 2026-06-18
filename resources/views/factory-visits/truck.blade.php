@@ -340,7 +340,7 @@
                                                     data-transaction-id="{{ $stop['transaction_id'] }}"
                                                     data-ref-no="{{ $stop['ref_no'] }}"
                                                     data-details='@json($stop['cargo_details'] ?? [], JSON_HEX_APOS | JSON_HEX_QUOT)'>
-                                                เปิดแก้ไข
+                                                แก้ไข
                                             </button>
                                         @endif
                                     </div>

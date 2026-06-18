@@ -389,12 +389,8 @@ class FactoryTruckOperationsService
                 'in_visit' => array_key_exists($txId, $approvalByTx),
                 'approval_status' => $approvalStatus,
                 'cargo_details' => $cargoDetails,
-                'can_edit_cargo_weights' => $visit !== null
-                    && $visit->gross_weight_kg !== null
-                    && $visit->tare_weight_kg !== null
-                    && array_key_exists($txId, $approvalByTx)
-                    && TransactionListStatus::hasFactoryCheckedIn($tx)
-                    && $approvalStatus === FactoryVisitStatus::APPROVAL_APPROVED,
+                'can_edit_cargo_weights' => array_key_exists($txId, $approvalByTx)
+                    && $this->canEditCargoWeightsOnTruckPage($tx, $visit, $approvalStatus),
             ];
         })->values()->all();
 
@@ -913,6 +909,24 @@ class FactoryTruckOperationsService
         }
 
         return ['key' => 'factory_checked_in', 'label' => 'เช็คอินที่โรงกำจัด'];
+    }
+
+    /**
+     * แสดงปุ่มแก้ไขน้ำหนักบรรทุกบนหน้ารถ — หลังชั่งรถและอนุมัติรายการแล้ว (รวมรายการที่เสร็จสิ้นที่ศูนย์กำจัด)
+     */
+    public function canEditCargoWeightsOnTruckPage(
+        Transaction $tx,
+        ?FactoryVisit $visit,
+        ?string $approvalStatus,
+    ): bool {
+        if ($visit === null
+            || $visit->gross_weight_kg === null
+            || $visit->tare_weight_kg === null
+            || empty($tx->factory_checked_in_at)) {
+            return false;
+        }
+
+        return $approvalStatus === FactoryVisitStatus::APPROVAL_APPROVED;
     }
 
     private function findOpenVisit(int $carId, int $factoryId, string $date): ?FactoryVisit

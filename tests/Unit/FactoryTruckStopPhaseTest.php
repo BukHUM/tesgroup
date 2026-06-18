@@ -123,4 +123,44 @@ class FactoryTruckStopPhaseTest extends TestCase
         $this->assertSame('pending_approval', $phase['key']);
         $this->assertSame('รออนุมัติ', $phase['label']);
     }
+
+    public function test_can_edit_cargo_weights_after_factory_complete_and_approval(): void
+    {
+        $tx = new Transaction([
+            'inactive' => 0,
+            'factory_checked_in_at' => now(),
+            'completed_at' => now(),
+        ]);
+        $visit = new FactoryVisit([
+            'status' => FactoryVisitStatus::CLOSED,
+            'gross_weight_kg' => 2000,
+            'tare_weight_kg' => 1500,
+        ]);
+
+        $this->assertTrue($this->service->canEditCargoWeightsOnTruckPage(
+            $tx,
+            $visit,
+            FactoryVisitStatus::APPROVAL_APPROVED,
+        ));
+    }
+
+    public function test_cannot_edit_cargo_weights_before_truck_weigh(): void
+    {
+        $tx = new Transaction([
+            'inactive' => 0,
+            'factory_checked_in_at' => now(),
+            'completed_at' => null,
+        ]);
+        $visit = new FactoryVisit([
+            'status' => FactoryVisitStatus::GROSS_WEIGHED,
+            'gross_weight_kg' => 2000,
+            'tare_weight_kg' => null,
+        ]);
+
+        $this->assertFalse($this->service->canEditCargoWeightsOnTruckPage(
+            $tx,
+            $visit,
+            FactoryVisitStatus::APPROVAL_APPROVED,
+        ));
+    }
 }
