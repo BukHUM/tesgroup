@@ -149,6 +149,13 @@
         </form>
     </div>
 
+    @if(session('success'))
+        <div class="mb-4 flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+            <i class="fas fa-check-circle mt-0.5 shrink-0"></i>
+            <span>{{ session('success') }}</span>
+        </div>
+    @endif
+
     @if(session('error'))
         <div class="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             <i class="fas fa-exclamation-circle mt-0.5 shrink-0"></i>
@@ -161,12 +168,30 @@
         <div class="p-6 border-b border-gray-200">
             <div class="flex justify-between items-center gap-3">
                 <h3 class="text-lg font-semibold text-gray-900">รายการรถเก็บขน</h3>
-                <button type="button"
-                        id="vehicle-print-qr-open-btn"
-                        class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 shrink-0">
-                    <i class="fas fa-qrcode mr-2"></i>
-                    พิมพ์ QR Code
-                </button>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    @php
+                        $vehiclesListExportQuery = request()->only(['search', 'status', 'factory']);
+                    @endphp
+                    <a href="{{ route('vehicles.export', $vehiclesListExportQuery) }}"
+                       class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 inline-flex items-center"
+                       title="ส่งออกเป็น Excel ตามตัวกรองปัจจุบัน (รวมคอลัมน์สายงาน)">
+                        <i class="fas fa-download mr-1"></i>
+                        ส่งออก
+                    </a>
+                    <button type="button"
+                            id="vehicle-work-routes-import-open-btn"
+                            class="px-3 py-1.5 text-sm border border-primary-200 text-primary-700 bg-primary-50 rounded-lg hover:bg-primary-100 inline-flex items-center"
+                            title="นำเข้าสายงานจากไฟล์ Excel ที่ส่งออก">
+                        <i class="fas fa-file-import mr-1"></i>
+                        นำเข้า
+                    </button>
+                    <button type="button"
+                            id="vehicle-print-qr-open-btn"
+                            class="inline-flex items-center px-3 py-1.5 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700">
+                        <i class="fas fa-qrcode mr-2"></i>
+                        พิมพ์ QR Code
+                    </button>
+                </div>
             </div>
         </div>
         <div class="overflow-x-auto table-container">
@@ -387,6 +412,7 @@
 </div>
 
 @include('vehicles.partials.print-qr-modal', compact('parentZoneRoutes'))
+@include('vehicles.partials.work-routes-import-modal')
 @endsection
 
 @push('styles')
@@ -474,6 +500,7 @@
 
 @push('scripts')
 @include('vehicles.partials.print-qr-script', compact('parentZoneRoutes'))
+@include('vehicles.partials.work-routes-import-script')
 <script>
     let currentQRCode = '';
     let currentCarNo = '';

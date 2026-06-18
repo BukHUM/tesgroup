@@ -2,19 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\CarsExcelExport;
 use App\Http\Controllers\Concerns\RecordsAuditLog;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
+use App\Imports\CarsExcelImport;
 use App\Models\Car;
 use App\Models\Factory;
 use App\Models\ParentZone;
 use App\Services\CarQrPdfExporter;
+use App\Services\CarWorkRouteTransferService;
 use App\Support\TransactionTables;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CarController extends Controller
 {
@@ -23,7 +28,94 @@ class CarController extends Controller
 
     public function __construct(
         protected CarQrPdfExporter $carQrPdfExporter,
+        protected CarWorkRouteTransferService $workRouteTransferService,
     ) {}
+
+    /**
+     * ส่งออกรายการรถเป็น Excel (.xlsx) ตามตัวกรองปัจจุบัน (รวมคอลัมน์สายงาน)
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $cars = (new CarsExcelExport)->buildFilteredQuery($request)->get();
+        $filename = 'รถเก็บขน_'.now()->format('Y-m-d_His').'.xlsx';
+
+        return (new CarsExcelExport)->download($cars, $filename);
+    }
+
+    public function importPreview(Request $request): JsonResponse
+    {
+        $payload = $this->parseCarsExcelUpload($request);
+        $plan = $this->workRouteTransferService->buildImportPlan($payload, onlyChanged: true);
+        $routeLabels = $this->workRouteLabelsById();
+
+        $preview = collect($plan['planned'])
+            ->take(25)
+            ->map(function (array $item) use ($routeLabels) {
+                $from = collect($item['from_routes'] ?? [])
+                    ->map(fn ($id) => $routeLabels[(int) $id] ?? (string) $id)
+                    ->values()
+                    ->all();
+                $to = collect($item['to_routes'] ?? [])
+                    ->map(fn ($id) => $routeLabels[(int) $id] ?? (string) $id)
+                    ->values()
+                    ->all();
+
+                return [
+                    'car_no' => $item['car_no'] ?? '',
+                    'from_routes' => $from,
+                    'to_routes' => $to,
+                    'missing_route_codes' => $item['missing_route_codes'] ?? [],
+                ];
+            })
+            ->values()
+            ->all();
+
+        return response()->json([
+            'update_count' => count($plan['planned']),
+            'skipped_same' => $plan['skipped_same'],
+            'not_found' => $plan['not_found'],
+            'skipped_no_routes' => $plan['skipped_no_routes'],
+            'unresolved_routes' => $plan['unresolved_routes'],
+            'preview' => $preview,
+        ]);
+    }
+
+    public function import(Request $request): RedirectResponse
+    {
+        $payload = $this->parseCarsExcelUpload($request);
+        $plan = $this->workRouteTransferService->buildImportPlan($payload, onlyChanged: true);
+
+        if ($plan['planned'] === []) {
+            $skipped = (int) $plan['skipped_same'];
+            $notFound = (int) $plan['not_found'];
+
+            $message = "ไม่มีรายการที่ต้องอัปเดต (ตรงกับระบบแล้ว {$skipped} รายการ";
+            if ($notFound > 0) {
+                $message .= ", ไม่พบรถ {$notFound} รายการ";
+            }
+            $message .= ')';
+
+            return redirect()->route('vehicles.index')->with('success', $message);
+        }
+
+        $stats = $this->workRouteTransferService->applyImportPlan($plan['planned']);
+        $skipped = (int) $plan['skipped_same'];
+        $notFound = (int) $plan['not_found'];
+        $unresolved = (int) $plan['unresolved_routes'];
+
+        $message = "นำเข้าสายงานรถแล้ว {$stats['cars']} คัน ({$stats['links']} สาย)";
+        if ($skipped > 0) {
+            $message .= " · ข้ามที่ตรงแล้ว {$skipped} รายการ";
+        }
+        if ($notFound > 0) {
+            $message .= " · ไม่พบรถ {$notFound} รายการ";
+        }
+        if ($unresolved > 0) {
+            $message .= " · สายไม่ตรงในระบบ {$unresolved} รายการ";
+        }
+
+        return redirect()->route('vehicles.index')->with('success', $message);
+    }
 
     /**
      * Display a listing of the resource.
@@ -31,7 +123,7 @@ class CarController extends Controller
     public function index(Request $request)
     {
         // Use cached query builder for better performance
-        $query = Car::query();
+        $query = Car::query()->excludingSentinel();
 
         // Search functionality with optimized indexes
         if ($request->filled('search')) {
@@ -221,6 +313,7 @@ class CarController extends Controller
     private function vehicleStatsAggregate(): array
     {
         $row = Car::query()
+            ->excludingSentinel()
             ->selectRaw('
                 COUNT(*) as total,
                 SUM(CASE WHEN inactive = 0 THEN 1 ELSE 0 END) as active,
@@ -436,6 +529,14 @@ class CarController extends Controller
     {
         try {
             $car = Car::findOrFail($id);
+
+            if ($car->isSentinel()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'ไม่สามารถลบรถระบบ (N/A-SYSTEM) ได้ — มีรายการเก็บขนอ้างอิงอยู่',
+                ], 422);
+            }
+
             $car->load('parentZones');
             $snapshot = $this->auditSnapshot($car, [
                 'route_zone_ids' => $car->parentZones->pluck('id')->sort()->values()->all(),
@@ -463,6 +564,13 @@ class CarController extends Controller
      */
     public function toggleStatus(Car $car)
     {
+        if ($car->isSentinel()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ไม่สามารถเปลี่ยนสถานะรถระบบ (N/A-SYSTEM) ได้',
+            ], 422);
+        }
+
         $car->update([
             'inactive' => $car->inactive ? 0 : 1,
             'update_by' => auth()->id(),
@@ -491,7 +599,9 @@ class CarController extends Controller
             return response()->json([]);
         }
 
-        $cars = Car::where('inactive', 0)
+        $cars = Car::query()
+            ->excludingSentinel()
+            ->where('inactive', 0)
             ->where(function ($q) use ($query) {
                 $q->where('car_no', 'like', "%{$query}%")
                     ->orWhere('brand', 'like', "%{$query}%")
@@ -602,5 +712,34 @@ class CarController extends Controller
                 'route_id' => 'กรุณาเลือกสายงาน (ระดับสายภายใต้ภูมิภาค)',
             ]);
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function parseCarsExcelUpload(Request $request): array
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx', 'max:10240'],
+        ]);
+
+        return (new CarsExcelImport)->parsePayloadFromPath(
+            $request->file('file')->getRealPath()
+        );
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function workRouteLabelsById(): array
+    {
+        return ParentZone::query()
+            ->routes()
+            ->active()
+            ->get()
+            ->mapWithKeys(fn (ParentZone $route) => [
+                (int) $route->id => $route->routeCodeLabel(),
+            ])
+            ->all();
     }
 }

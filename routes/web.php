@@ -211,6 +211,9 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission:cars,car'])->group(function () {
+        Route::get('/vehicles/export', [CarController::class, 'export'])->name('vehicles.export');
+        Route::post('/vehicles/import/preview', [CarController::class, 'importPreview'])->name('vehicles.import.preview');
+        Route::post('/vehicles/import', [CarController::class, 'import'])->name('vehicles.import');
         Route::get('/vehicles/print-qr-pdf', [CarController::class, 'printQrPdf'])->name('vehicles.print-qr-pdf');
         Route::resource('vehicles', CarController::class)->parameters(['vehicles' => 'car']);
         Route::post('/vehicles/{car}/toggle-status', [CarController::class, 'toggleStatus'])->name('vehicles.toggle-status');
