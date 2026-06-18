@@ -36,6 +36,7 @@ class HospitalFactoryMappingServiceTest extends TestCase
         $service = app(HospitalFactoryMappingService::class);
 
         $this->assertSame('—', $service->formatFactoryList([], collect()));
+        $this->assertSame([], $service->factoryLabels([], collect()));
     }
 
     #[Test]

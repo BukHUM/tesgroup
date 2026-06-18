@@ -299,7 +299,7 @@ class HospitalFactoryMappingService
 
     /**
      * @param  Collection<int, Hospital>  $hospitals
-     * @return array<int, array{label: string, source: string, source_label: string}>
+     * @return array<int, array{label: string, labels: list<string>, source: string, source_label: string}>
      */
     public function primaryDisplayByHospitals(Collection $hospitals): array
     {
@@ -337,9 +337,10 @@ class HospitalFactoryMappingService
                 $routeFactoryCache,
             );
 
-            $label = $this->formatFactoryList($mapping['primary_factory_ids'], $factoriesById);
+            $factoryLabels = $this->factoryLabels($mapping['primary_factory_ids'], $factoriesById);
             $display[(int) $hospital->id] = [
-                'label' => $label === '—' ? '' : $label,
+                'label' => $factoryLabels === [] ? '' : implode('; ', $factoryLabels),
+                'labels' => $factoryLabels,
                 'source' => $mapping['primary_source'],
                 'source_label' => $this->primarySourceLabel($mapping['primary_source']),
             ];
@@ -458,16 +459,29 @@ class HospitalFactoryMappingService
 
     /**
      * @param  list<int>  $factoryIds
+     * @return list<string>
      */
-    public function formatFactoryList(array $factoryIds, Collection $factoriesById): string
+    public function factoryLabels(array $factoryIds, Collection $factoriesById): array
     {
         if ($factoryIds === []) {
-            return '—';
+            return [];
         }
 
         return collect($factoryIds)
             ->map(fn (int $id) => $this->factoryLabel($factoriesById->get($id)) ?: (string) $id)
-            ->implode('; ');
+            ->filter(fn (string $label) => $label !== '')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  list<int>  $factoryIds
+     */
+    public function formatFactoryList(array $factoryIds, Collection $factoriesById): string
+    {
+        $labels = $this->factoryLabels($factoryIds, $factoriesById);
+
+        return $labels === [] ? '—' : implode('; ', $labels);
     }
 
     public function primarySourceLabel(string $source): string
