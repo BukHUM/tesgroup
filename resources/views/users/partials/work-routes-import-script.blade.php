@@ -57,7 +57,9 @@
         document.getElementById('user-work-routes-import-update-count').textContent = String(data.update_count ?? 0);
         document.getElementById('user-work-routes-import-skipped-count').textContent = String(data.skipped_same ?? 0);
         document.getElementById('user-work-routes-import-not-found-count').textContent = String(data.not_found ?? 0);
+        document.getElementById('user-work-routes-import-ambiguous-count').textContent = String(data.skipped_ambiguous ?? 0);
         document.getElementById('user-work-routes-import-no-routes-count').textContent = String(data.skipped_no_routes ?? 0);
+        document.getElementById('user-work-routes-import-unresolved-count').textContent = String(data.unresolved_routes ?? 0);
     }
 
     function renderPreviewRows(rows) {

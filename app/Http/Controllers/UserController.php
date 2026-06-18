@@ -120,6 +120,7 @@ class UserController extends Controller
                     'full_name' => $item['full_name'] ?? '',
                     'from_routes' => $from,
                     'to_routes' => $to,
+                    'missing_route_codes' => $item['missing_route_codes'] ?? [],
                 ];
             })
             ->values()
@@ -130,6 +131,8 @@ class UserController extends Controller
             'skipped_same' => $plan['skipped_same'],
             'not_found' => $plan['not_found'],
             'skipped_no_routes' => $plan['skipped_no_routes'],
+            'skipped_ambiguous' => $plan['skipped_ambiguous'],
+            'unresolved_routes' => $plan['unresolved_routes'],
             'preview' => $preview,
         ]);
     }
@@ -142,22 +145,38 @@ class UserController extends Controller
         if ($plan['planned'] === []) {
             $skipped = (int) $plan['skipped_same'];
             $notFound = (int) $plan['not_found'];
+            $ambiguous = (int) $plan['skipped_ambiguous'];
 
-            return redirect()
-                ->route('users.index')
-                ->with('success', "ไม่มีรายการที่ต้องอัปเดต (ตรงกับระบบแล้ว {$skipped} รายการ".($notFound > 0 ? ", ไม่พบรหัสพนักงาน {$notFound} รายการ" : '').')');
+            $message = "ไม่มีรายการที่ต้องอัปเดต (ตรงกับระบบแล้ว {$skipped} รายการ";
+            if ($notFound > 0) {
+                $message .= ", ไม่พบ {$notFound} รายการ";
+            }
+            if ($ambiguous > 0) {
+                $message .= ", ข้อมูลซ้ำไม่ชัดเจน {$ambiguous} รายการ";
+            }
+            $message .= ')';
+
+            return redirect()->route('users.index')->with('success', $message);
         }
 
         $stats = $this->workRouteTransferService->applyImportPlan($plan['planned']);
         $skipped = (int) $plan['skipped_same'];
         $notFound = (int) $plan['not_found'];
+        $ambiguous = (int) $plan['skipped_ambiguous'];
+        $unresolved = (int) $plan['unresolved_routes'];
 
         $message = "นำเข้าสายงานแล้ว {$stats['users']} คน ({$stats['links']} สาย)";
         if ($skipped > 0) {
             $message .= " · ข้ามที่ตรงแล้ว {$skipped} รายการ";
         }
         if ($notFound > 0) {
-            $message .= " · ไม่พบรหัสพนักงาน {$notFound} รายการ";
+            $message .= " · ไม่พบ {$notFound} รายการ";
+        }
+        if ($ambiguous > 0) {
+            $message .= " · ข้อมูลซ้ำไม่ชัดเจน {$ambiguous} รายการ";
+        }
+        if ($unresolved > 0) {
+            $message .= " · สายไม่ตรงในระบบ {$unresolved} รายการ";
         }
 
         return redirect()->route('users.index')->with('success', $message);

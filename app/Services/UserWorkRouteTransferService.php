@@ -4,11 +4,15 @@ namespace App\Services;
 
 use App\Models\ParentZone;
 use App\Support\UserIdentifierNormalizer;
+use App\Support\UserImportMatcher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class UserWorkRouteTransferService
 {
+    public function __construct(
+        protected UserImportMatcher $importMatcher = new UserImportMatcher,
+    ) {}
     public function exportPayload(): array
     {
         return $this->exportPayloadForUserIds(null);
@@ -117,7 +121,9 @@ class UserWorkRouteTransferService
      *   planned: list<array<string, mixed>>,
      *   not_found: int,
      *   skipped_no_routes: int,
-     *   skipped_same: int
+     *   skipped_same: int,
+     *   skipped_ambiguous: int,
+     *   unresolved_routes: int
      * }
      */
     public function buildImportPlan(array $payload, bool $onlyChanged = true): array
@@ -130,6 +136,8 @@ class UserWorkRouteTransferService
         $notFound = 0;
         $skippedNoRoutes = 0;
         $skippedSame = 0;
+        $skippedAmbiguous = 0;
+        $unresolvedRoutes = 0;
 
         $entries = $payload['users'] ?? [];
         if (! is_array($entries)) {
@@ -138,6 +146,8 @@ class UserWorkRouteTransferService
                 'not_found' => 0,
                 'skipped_no_routes' => 0,
                 'skipped_same' => 0,
+                'skipped_ambiguous' => 0,
+                'unresolved_routes' => 0,
             ];
         }
 
@@ -146,19 +156,20 @@ class UserWorkRouteTransferService
                 continue;
             }
 
-            $code = UserIdentifierNormalizer::userCode($entry['user_code'] ?? null);
-            if ($code === null) {
-                continue;
-            }
-
-            $user = $this->findUserByIdentifier($code);
+            $user = $this->importMatcher->findUser($entry);
             if ($user === null) {
-                $notFound++;
+                if ($this->importMatcher->hasMultipleCandidates($entry)) {
+                    $skippedAmbiguous++;
+                } else {
+                    $notFound++;
+                }
 
                 continue;
             }
 
-            $routeIds = $this->resolveRouteIdsFromEntry($entry, $routeIdByCode, $validRouteSet);
+            [$routeIds, $missingRouteCodes] = $this->resolveRouteIdsFromEntry($entry, $routeIdByCode, $validRouteSet);
+            $unresolvedRoutes += count($missingRouteCodes);
+
             if ($routeIds === []) {
                 $skippedNoRoutes++;
 
@@ -166,6 +177,8 @@ class UserWorkRouteTransferService
             }
 
             $userId = (int) $user->id;
+            $code = UserIdentifierNormalizer::userCode($entry['user_code'] ?? null)
+                ?? UserIdentifierNormalizer::uname($entry['uname'] ?? '');
             $current = DB::table('tb_user_parent_zone')
                 ->where('user_id', $userId)
                 ->pluck('parent_zone_id')
@@ -190,6 +203,7 @@ class UserWorkRouteTransferService
                 'full_name' => (string) ($user->full_name ?? ''),
                 'from_routes' => $current,
                 'to_routes' => $proposed,
+                'missing_route_codes' => $missingRouteCodes,
             ];
         }
 
@@ -198,6 +212,8 @@ class UserWorkRouteTransferService
             'not_found' => $notFound,
             'skipped_no_routes' => $skippedNoRoutes,
             'skipped_same' => $skippedSame,
+            'skipped_ambiguous' => $skippedAmbiguous,
+            'unresolved_routes' => $unresolvedRoutes,
         ];
     }
 
@@ -257,6 +273,7 @@ class UserWorkRouteTransferService
             $label = $route->routeCodeLabel();
             if ($label !== '—') {
                 $map[$label] = $id;
+                $this->addRouteAlias($map, $label, $id);
             }
         }
 
@@ -264,26 +281,46 @@ class UserWorkRouteTransferService
     }
 
     /**
+     * @param  array<string, int>  $map
+     */
+    private function addRouteAlias(array &$map, string $label, int $id): void
+    {
+        if (preg_match('/^สาย\s+(.+)$/u', $label, $matches) === 1) {
+            $suffix = trim((string) ($matches[1] ?? ''));
+            if ($suffix !== '') {
+                $map[$suffix] = $id;
+                $map['สาย'.$suffix] = $id;
+            }
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $entry
      * @param  array<string, int>  $routeIdByCode
      * @param  array<int, true>  $validRouteSet
-     * @return list<int>
+     * @return array{0: list<int>, 1: list<string>}
      */
     private function resolveRouteIdsFromEntry(array $entry, array $routeIdByCode, array $validRouteSet): array
     {
         $ids = [];
+        $missing = [];
 
         $codes = $entry['route_codes'] ?? [];
         if (is_array($codes)) {
             foreach ($codes as $code) {
                 $key = trim((string) $code);
-                if ($key === '' || ! isset($routeIdByCode[$key])) {
+                if ($key === '') {
                     continue;
                 }
-                $id = (int) $routeIdByCode[$key];
-                if (isset($validRouteSet[$id])) {
-                    $ids[] = $id;
+
+                $routeId = $this->lookupRouteId($key, $routeIdByCode);
+                if ($routeId === null || ! isset($validRouteSet[$routeId])) {
+                    $missing[] = $key;
+
+                    continue;
                 }
+
+                $ids[] = $routeId;
             }
         }
 
@@ -293,29 +330,34 @@ class UserWorkRouteTransferService
 
         sort($ids);
 
-        return array_values(array_unique($ids));
+        return [array_values(array_unique($ids)), $missing];
     }
 
     /**
-     * @return object{id: int|string, uname: ?string, full_name: ?string, user_level: ?string}|null
+     * @param  array<string, int>  $routeIdByCode
      */
-    private function findUserByIdentifier(string $code): ?object
+    private function lookupRouteId(string $label, array $routeIdByCode): ?int
     {
-        $user = DB::table('tb_user')
-            ->where('user_code', $code)
-            ->orderBy('inactive')
-            ->orderBy('id')
-            ->first(['id', 'uname', 'full_name', 'user_level']);
-
-        if ($user !== null) {
-            return $user;
+        if (isset($routeIdByCode[$label])) {
+            return (int) $routeIdByCode[$label];
         }
 
-        return DB::table('tb_user')
-            ->whereRaw('UPPER(TRIM(uname)) = ?', [$code])
-            ->orderBy('inactive')
-            ->orderBy('id')
-            ->first(['id', 'uname', 'full_name', 'user_level']);
+        $candidates = [$label];
+        if (preg_match('/^สาย\s+(.+)$/u', $label, $matches) === 1) {
+            $candidates[] = trim((string) ($matches[1] ?? ''));
+            $candidates[] = 'สาย'.trim((string) ($matches[1] ?? ''));
+        } else {
+            $candidates[] = 'สาย '.$label;
+            $candidates[] = 'สาย'.$label;
+        }
+
+        foreach ($candidates as $candidate) {
+            if ($candidate !== '' && isset($routeIdByCode[$candidate])) {
+                return (int) $routeIdByCode[$candidate];
+            }
+        }
+
+        return null;
     }
 
     /**

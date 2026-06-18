@@ -67,7 +67,7 @@ class UsersExcelExport
             $sheet->fromArray([
                 $index,
                 $user->id,
-                UserIdentifierNormalizer::employeeKey($user->user_code, $user->uname) ?? '',
+                UserIdentifierNormalizer::userCode($user->user_code) ?? '',
                 $user->uname,
                 $user->full_name ?? '',
                 $user->email ?? '',

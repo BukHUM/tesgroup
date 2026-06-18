@@ -28,7 +28,7 @@
                        class="font-medium text-primary-600 hover:text-primary-800 underline">
                         ส่งออก
                     </a>
-                    — ระบบจะอัปเดตคอลัมน์「สายงานที่ดูแล」เฉพาะรายการที่เปลี่ยนจากเดิม (จับคู่ด้วยรหัสพนักงาน หรือชื่อผู้ใช้ถ้าไม่มีรหัส)
+                    — ระบบจับคู่ด้วย「ชื่อผู้ใช้」ก่อน แล้วค่อยรหัสพนักงาน/ชื่อ-นามสกุล และอัปเดต「สายงานที่ดูแล」เฉพาะรายการที่เปลี่ยน
                 </p>
 
                 <div>
@@ -42,7 +42,7 @@
                 </div>
 
                 <div id="user-work-routes-import-preview" class="hidden rounded-lg border border-gray-200 bg-slate-50 p-4 space-y-3">
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
                         <div class="rounded-md bg-white border border-gray-200 px-3 py-2">
                             <div class="text-xs text-gray-500">จะอัปเดต</div>
                             <div id="user-work-routes-import-update-count" class="text-lg font-semibold text-primary-700">0</div>
@@ -52,12 +52,20 @@
                             <div id="user-work-routes-import-skipped-count" class="text-lg font-semibold text-gray-700">0</div>
                         </div>
                         <div class="rounded-md bg-white border border-gray-200 px-3 py-2">
-                            <div class="text-xs text-gray-500">ไม่พบรหัส</div>
+                            <div class="text-xs text-gray-500">ไม่พบ</div>
                             <div id="user-work-routes-import-not-found-count" class="text-lg font-semibold text-amber-700">0</div>
+                        </div>
+                        <div class="rounded-md bg-white border border-gray-200 px-3 py-2">
+                            <div class="text-xs text-gray-500">ซ้ำไม่ชัดเจน</div>
+                            <div id="user-work-routes-import-ambiguous-count" class="text-lg font-semibold text-red-700">0</div>
                         </div>
                         <div class="rounded-md bg-white border border-gray-200 px-3 py-2">
                             <div class="text-xs text-gray-500">ไม่มีสายในไฟล์</div>
                             <div id="user-work-routes-import-no-routes-count" class="text-lg font-semibold text-gray-700">0</div>
+                        </div>
+                        <div class="rounded-md bg-white border border-gray-200 px-3 py-2">
+                            <div class="text-xs text-gray-500">สายไม่ตรงในระบบ</div>
+                            <div id="user-work-routes-import-unresolved-count" class="text-lg font-semibold text-amber-700">0</div>
                         </div>
                     </div>
 
