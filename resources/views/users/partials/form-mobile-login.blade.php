@@ -64,7 +64,7 @@
                             @if($value === MobileLoginMode::IMEI)
                                 <span class="mt-0.5 block text-xs text-gray-500">เปิดแอปแล้วเข้าใช้งานด้วยเครื่องที่ลงทะเบียน — ไม่รับ username/password</span>
                             @elseif($value === MobileLoginMode::USERNAME)
-                                <span class="mt-0.5 block text-xs text-gray-500">ต้องกรอกชื่อผู้ใช้และรหัสผ่านเท่านั้น</span>
+                                <span class="mt-0.5 block text-xs text-gray-500">ต้องกรอกรหัสพนักงานและรหัสผ่านเท่านั้น</span>
                             @else
                                 <span class="mt-0.5 block text-xs text-gray-500">เริ่มต้นด้วยเครื่อง — มีปุ่มสลับไป username/password ได้</span>
                             @endif

@@ -6,6 +6,7 @@ namespace App\Models;
 use App\Models\Concerns\NormalizesUserIdentifiers;
 use App\Support\MobileDeviceId;
 use App\Support\MobileLoginMode;
+use App\Support\UserIdentifierNormalizer;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -675,7 +676,31 @@ class User extends Authenticatable
      */
     public function getDisplayNameAttribute()
     {
-        return $this->full_name ?: $this->uname;
+        return $this->full_name ?: ($this->user_code ?: $this->uname);
+    }
+
+    /**
+     * ค้นหาผู้ใช้ที่เปิดใช้งานสำหรับล็อกอิน — รหัสพนักงาน, อีเมล หรือ uname เดิม (รองรับข้อมูลเก่า)
+     */
+    public static function findActiveByLoginIdentifier(string $identifier): ?self
+    {
+        $identifier = trim($identifier);
+        if ($identifier === '') {
+            return null;
+        }
+
+        $loginKey = UserIdentifierNormalizer::loginKey($identifier);
+
+        return static::query()
+            ->where('inactive', 0)
+            ->where(function ($query) use ($identifier, $loginKey) {
+                $query->where('email', $identifier);
+                if ($loginKey !== null) {
+                    $query->orWhere('user_code', $loginKey)
+                        ->orWhere('uname', $loginKey);
+                }
+            })
+            ->first();
     }
 
     /**

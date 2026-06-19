@@ -26,7 +26,7 @@
         @if($storedQr !== '')
             รหัสบัตร QR บันทึกแล้ว — ไม่สามารถแก้ในฟอร์ม (ใช้ «ออกบัตรใหม่» ที่หน้าแสดงข้อมูล)
         @elseif($isCreate)
-            บันทึกแล้วระบบสร้างอัตโนมัติเป็น <strong>EMP-รหัสพนักงาน</strong> (ต้องกรอกรหัสพนักงานก่อน)
+            บันทึกแล้วระบบสร้างอัตโนมัติจาก <strong>รหัสพนักงาน</strong> (ต้องกรอกรหัสพนักงานก่อน)
         @else
             ยังไม่มี QR — บันทึกรหัสพนักงานแล้วกด «สร้าง QR» ที่หน้าแสดงข้อมูล หรือบันทึกฟอร์ม (ถ้ามีรหัสแล้ว)
         @endif
@@ -37,7 +37,7 @@
            id="employee_qrcode_display"
            value="{{ $storedQr !== '' ? $storedQr : $previewQr }}"
            class="{{ $fc }} mb-3 w-full"
-           placeholder="EMP-รหัสพนักงาน"
+           placeholder="รหัสพนักงาน"
            readonly
            tabindex="-1"
            aria-readonly="true">

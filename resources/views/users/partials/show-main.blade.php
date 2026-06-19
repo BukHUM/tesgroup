@@ -16,12 +16,8 @@
 ])
     <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
         <div>
-            <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">ชื่อผู้ใช้</dt>
-            <dd class="mt-1 text-sm font-medium text-gray-900">{{ $user->uname }}</dd>
-        </div>
-        <div>
             <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">รหัสพนักงาน</dt>
-            <dd class="mt-1 text-sm text-gray-900">{{ $user->user_code ?: '—' }}</dd>
+            <dd class="mt-1 text-sm font-medium text-gray-900">{{ $user->user_code ?: '—' }}</dd>
         </div>
         <div class="sm:col-span-2">
             <dt class="text-xs font-medium uppercase tracking-wide text-gray-500">ชื่อ-นามสกุล</dt>

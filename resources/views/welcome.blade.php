@@ -37,13 +37,13 @@
                 <div>
                     <label for="email" class="block text-sm font-medium text-gray-700 mb-2">
                         <i class="fas fa-user mr-2 text-primary-600"></i>
-                        อีเมล หรือ ชื่อผู้ใช้
+                        รหัสพนักงาน หรือ อีเมล
                     </label>
                     <input type="text"
                            id="email"
                            name="email"
                            class="w-full px-4 py-2.5 input-field-tes rounded-lg text-base focus:outline-none @error('email') border-red-500 @enderror"
-                           placeholder="กรอกอีเมล หรือ ชื่อผู้ใช้"
+                           placeholder="กรอกรหัสพนักงาน หรือ อีเมล"
                            value="{{ old('email') }}"
                            autocomplete="username"
                            autocapitalize="none"
@@ -119,7 +119,7 @@
     <div id="errorToast" class="fixed top-4 right-4 bg-red-600 text-white px-5 py-3 rounded-lg shadow-lg hidden z-50">
         <div class="flex items-center gap-2">
             <i class="fas fa-exclamation-triangle"></i>
-            <span id="errorMessage">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</span>
+            <span id="errorMessage">รหัสพนักงานหรือรหัสผ่านไม่ถูกต้อง</span>
         </div>
     </div>
 </body>

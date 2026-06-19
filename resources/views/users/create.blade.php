@@ -19,15 +19,17 @@
 @include('users.partials.form-tabs-styles')
 
 <div class="user-form-page p-4 md:p-6">
-    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="user-page-header">
         <div>
             <h2 class="text-xl font-bold text-gray-900">เพิ่มผู้ใช้งานใหม่</h2>
             <p class="text-sm text-gray-600">กรอกข้อมูลตามแท็บ — บันทึกได้ตลอดจากแถบด้านล่าง</p>
         </div>
+        <div class="user-page-actions">
         <a href="{{ route('users.index') }}"
            class="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
             <i class="fas fa-arrow-left mr-1.5"></i>กลับ
         </a>
+        </div>
     </div>
 
     @if(session('error'))
@@ -41,8 +43,8 @@
             @csrf
             @include('partials.form-return-to', ['fallback' => route('users.index', session('users.index.last_query', []))])
 
-            <div class="grid grid-cols-1 gap-5 p-4 xl:grid-cols-12 xl:gap-5 xl:p-5">
-                <div class="xl:col-span-8">
+            <div class="user-form-layout user-form-layout--padded p-0 xl:p-5">
+                <div class="user-form-layout__main">
                     @include('users.partials.form-main-fields', compact(
                         'user', 'roles', 'departments', 'routeZones', 'factories',
                         'canAssignRoles', 'canAssignDepartments', 'canChangeUserCode', 'canChangeWorkRoutes',
@@ -50,7 +52,7 @@
                     ) + ['isCreate' => true])
                 </div>
 
-                <div class="user-form-sidebar-stack xl:col-span-4">
+                <div class="user-form-layout__sidebar user-form-sidebar-stack">
                     @include('users.partials.form-sidebar', [
                         'user' => null,
                         'isCreate' => true,
@@ -60,7 +62,8 @@
                 </div>
             </div>
 
-            <div class="user-form-sticky-actions flex flex-col-reverse gap-2 px-4 py-3 sm:flex-row sm:justify-end xl:px-6">
+            <div class="user-form-sticky-actions">
+                <div class="user-form-sticky-actions__inner">
                 <a href="{{ route('users.index') }}"
                    class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50">
                     ยกเลิก
@@ -69,6 +72,7 @@
                         class="inline-flex items-center justify-center rounded-md bg-primary-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-primary-700">
                     <i class="fas fa-save mr-1.5"></i>บันทึกข้อมูล
                 </button>
+                </div>
             </div>
         </form>
     </div>

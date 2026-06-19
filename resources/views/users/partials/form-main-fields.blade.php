@@ -15,7 +15,7 @@
 @endphp
 
 <div data-user-form-tabs data-storage-key="{{ $storageKey }}">
-    <nav class="user-form-tabs__nav flex flex-wrap gap-1" role="tablist" aria-label="ส่วนของฟอร์มพนักงาน">
+    <nav class="user-form-tabs__nav" role="tablist" aria-label="ส่วนของฟอร์มพนักงาน">
         <button type="button" role="tab" class="user-form-tabs__btn is-active" data-user-form-tab="basic" aria-selected="true">
             <i class="fas fa-user tab-icon"></i>ข้อมูลพื้นฐาน
         </button>
@@ -36,18 +36,7 @@
             'accent' => 'emerald',
         ])
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                    <label for="uname" class="{{ $fl }}">
-                        ชื่อผู้ใช้ <span class="text-red-500">*</span>
-                    </label>
-                    <input type="text" id="uname" name="uname" value="{{ old('uname', $isCreate ? '' : $user->uname) }}"
-                           class="{{ $fc }} uppercase @error('uname') border-red-500 @enderror"
-                           placeholder="กรอกชื่อผู้ใช้" required>
-                    <p class="{{ $fh }}">ใช้ล็อกอินระบบ</p>
-                    @error('uname')<p class="{{ $fe }}">{{ $message }}</p>@enderror
-                </div>
-
-                <div>
+                <div class="sm:col-span-2">
                     <label for="user_code" class="{{ $fl }}">
                         รหัสพนักงาน <span class="text-red-500">*</span>
                     </label>
@@ -55,7 +44,7 @@
                            class="{{ $fc }} uppercase @error('user_code') border-red-500 @enderror {{ ! $canChangeUserCode ? 'bg-gray-50 cursor-not-allowed' : '' }}"
                            placeholder="เช่น TESD003" required
                            @if(! $canChangeUserCode) readonly @endif>
-                    <p class="{{ $fh }}">สร้าง QR รูปแบบ EMP-รหัสพนักงาน</p>
+                    <p class="{{ $fh }}">ใช้ล็อกอินระบบ · รหัสบัตร QR ใช้รหัสพนักงานเดียวกัน</p>
                     @error('user_code')<p class="{{ $fe }}">{{ $message }}</p>@enderror
                 </div>
 

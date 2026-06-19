@@ -246,7 +246,6 @@ class UserController extends Controller
             : ['nullable', 'integer'];
 
         $request->validate([
-            'uname' => ['required', 'string', 'max:50', Rule::unique('tb_user', 'uname')],
             'full_name' => 'nullable|string|max:255',
             'email' => 'nullable|string|email|max:50',
             'phone' => 'nullable|string|max:50',
@@ -277,9 +276,7 @@ class UserController extends Controller
                 Rule::exists('tb_factory', 'id')->where(fn ($q) => $q->where('inactive', 0)),
             ],
         ], [
-            'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
-            'uname.unique' => 'ไม่สามารถใช้ชื่อผู้ใช้นี้ได้',
-            'user_code.required' => 'กรุณากรอกรหัสพนักงาน (ใช้สร้าง QR บัตร EMP-รหัสพนักงาน)',
+            'user_code.required' => 'กรุณากรอกรหัสพนักงาน',
             'user_code.unique' => 'รหัสพนักงานนี้มีในระบบแล้ว',
             'department_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
             'department_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
@@ -326,7 +323,7 @@ class UserController extends Controller
         DB::beginTransaction();
         try {
             $user = User::create([
-                'uname' => $request->uname,
+                'uname' => $request->user_code,
                 'full_name' => $request->full_name,
                 'email' => $request->email,
                 'phone' => $request->phone,
@@ -460,7 +457,6 @@ class UserController extends Controller
             : ['nullable', 'integer'];
 
         $request->validate([
-            'uname' => ['required', 'string', 'max:50', Rule::unique('tb_user', 'uname')->ignore($user->id)],
             'full_name' => 'nullable|string|max:255',
             'email' => 'nullable|string|email|max:50',
             'phone' => 'nullable|string|max:50',
@@ -473,7 +469,7 @@ class UserController extends Controller
                 'max:10',
                 Rule::exists(Department::class, 'dep_id')->where(fn ($q) => $q->where('inactive', 0)),
             ],
-            'user_code' => ['nullable', 'string', 'max:20', Rule::unique('tb_user', 'user_code')->ignore($user->id)],
+            'user_code' => ['required', 'string', 'max:20', Rule::unique('tb_user', 'user_code')->ignore($user->id)],
             'inactive' => 'boolean',
             'mobile_training_mode' => 'boolean',
             ...$this->mobileLoginFieldRules($user),
@@ -492,8 +488,7 @@ class UserController extends Controller
                 Rule::exists('tb_factory', 'id')->where(fn ($q) => $q->where('inactive', 0)),
             ],
         ], [
-            'uname.required' => 'กรุณากรอกชื่อผู้ใช้',
-            'uname.unique' => 'ไม่สามารถใช้ชื่อผู้ใช้นี้ได้',
+            'user_code.required' => 'กรุณากรอกรหัสพนักงาน',
             'user_code.unique' => 'รหัสพนักงานนี้มีในระบบแล้ว',
             'department_ids.required' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
             'department_ids.min' => 'กรุณาเลือกอย่างน้อยหนึ่งแผนก/ตำแหน่ง',
@@ -542,7 +537,7 @@ class UserController extends Controller
         DB::beginTransaction();
         try {
             $userData = [
-                'uname' => $request->uname,
+                'uname' => $request->user_code,
                 'full_name' => $request->full_name,
                 'email' => $request->email,
                 'phone' => $request->phone,
@@ -1004,11 +999,13 @@ class UserController extends Controller
 
     protected function mergeTrimmedUserIdentifiers(Request $request): void
     {
+        $userCode = $request->filled('user_code')
+            ? UserIdentifierNormalizer::userCode($request->input('user_code'))
+            : null;
+
         $request->merge([
-            'uname' => UserIdentifierNormalizer::uname($request->input('uname', '')),
-            'user_code' => $request->filled('user_code')
-                ? UserIdentifierNormalizer::userCode($request->input('user_code'))
-                : null,
+            'user_code' => $userCode,
+            'uname' => $userCode ?? '',
         ]);
     }
 

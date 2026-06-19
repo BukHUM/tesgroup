@@ -9,7 +9,7 @@
         if (!code || !/^[A-Z0-9._-]+$/.test(code)) {
             return '';
         }
-        return 'EMP-' + code;
+        return code;
     }
 
     function renderQrPreview(qrData) {
@@ -73,10 +73,7 @@
         var root = document.getElementById('employee-qr-fields-root');
 
         if (qrInput && (qrInput.value || '').trim() !== '' && root && root.getAttribute('data-is-create') !== '1') {
-            var stored = (qrInput.value || '').trim();
-            if (stored.indexOf('EMP-') === 0) {
-                qrInput.setAttribute('data-locked', '1');
-            }
+            qrInput.setAttribute('data-locked', '1');
         }
 
         syncPreviewFromForm();

@@ -13,12 +13,12 @@
 @include('users.partials.form-tabs-styles')
 
 <div class="user-form-page p-4 md:p-6">
-    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="user-page-header">
         <div class="min-w-0">
             <h2 class="text-xl font-bold text-gray-900">แก้ไขข้อมูลพนักงาน</h2>
-            <p class="truncate text-sm text-gray-600">{{ $user->display_name }} · {{ $user->uname }}</p>
+            <p class="truncate text-sm text-gray-600">{{ $user->display_name }} · {{ $user->user_code ?: $user->uname }}</p>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="user-page-actions">
             <a href="{{ route('users.show', $user) }}"
                class="inline-flex items-center rounded-md bg-gray-600 px-3 py-2 text-sm font-medium text-white hover:bg-gray-700">
                 <i class="fas fa-eye mr-1.5"></i>ดูข้อมูล
@@ -47,8 +47,8 @@
             @method('PUT')
             @include('partials.form-return-to')
 
-            <div class="grid grid-cols-1 gap-5 p-4 xl:grid-cols-12 xl:gap-5 xl:p-5">
-                <div class="xl:col-span-8">
+            <div class="user-form-layout user-form-layout--padded p-0 xl:p-5">
+                <div class="user-form-layout__main">
                     @include('users.partials.edit-form-fields', compact(
                         'user', 'roles', 'departments', 'routeZones', 'factories',
                         'canAssignRoles', 'canAssignDepartments', 'canChangeUserCode', 'canChangeWorkRoutes',
@@ -56,7 +56,7 @@
                     ))
                 </div>
 
-                <div class="user-form-sidebar-stack xl:col-span-4">
+                <div class="user-form-layout__sidebar user-form-sidebar-stack">
                     @include('users.partials.form-sidebar', [
                         'user' => $user,
                         'isCreate' => false,
@@ -66,15 +66,17 @@
                 </div>
             </div>
 
-            <div class="user-form-sticky-actions flex flex-col-reverse gap-2 px-4 py-3 sm:flex-row sm:justify-end xl:px-6">
+            <div class="user-form-sticky-actions">
+                <div class="user-form-sticky-actions__inner">
                 <a href="{{ route('users.show', $user) }}"
                    class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50">
                     ยกเลิก
                 </a>
                 <button type="submit"
                         class="inline-flex items-center justify-center rounded-md bg-primary-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-primary-700">
-                    <i class="fas fa-save mr-1.5"></i>บันทึกการเปลี่ยนแปลง
+                    <i class="fas fa-save mr-1.5"></i><span class="sm:hidden">บันทึก</span><span class="hidden sm:inline">บันทึกการเปลี่ยนแปลง</span>
                 </button>
+                </div>
             </div>
         </form>
     </div>

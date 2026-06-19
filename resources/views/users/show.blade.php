@@ -9,12 +9,12 @@
 @include('users.partials.form-tabs-styles')
 
 <div class="user-form-page p-4 md:p-6">
-    <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="user-page-header">
         <div class="min-w-0">
             <h2 class="text-xl font-bold text-gray-900">ข้อมูลพนักงาน</h2>
-            <p class="truncate text-sm text-gray-600">{{ $user->display_name }} · {{ $user->uname }}</p>
+            <p class="truncate text-sm text-gray-600">{{ $user->display_name }} · {{ $user->user_code ?: $user->uname }}</p>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="user-page-actions">
             @if($canManage)
                 <a href="{{ route('users.edit', $user) }}"
                    class="inline-flex items-center rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700">
@@ -39,11 +39,11 @@
         </div>
     @endif
 
-    <div class="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:gap-5">
-        <div class="user-form-tabs__panel xl:col-span-8">
+    <div class="user-form-layout">
+        <div class="user-form-layout__main user-form-tabs__panel">
             @include('users.partials.show-main', compact('user', 'canManage', 'startWorkFactory'))
         </div>
-        <div class="user-form-sidebar-stack xl:col-span-4">
+        <div class="user-form-layout__sidebar user-form-sidebar-stack">
             @include('users.partials.show-sidebar', compact('user', 'canManage'))
             @if($canManage || filled($user->qrcode))
                 @include('users.partials.show-qr-section', compact('user', 'canManage'))

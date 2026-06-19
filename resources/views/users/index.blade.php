@@ -9,7 +9,7 @@
         <div class="flex items-center justify-between">
             <div>
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">จัดการผู้ใช้</h2>
-                <p class="text-gray-600">จัดการข้อมูลผู้ใช้งานในระบบ · บัตร QR รูปแบบ EMP-รหัสพนักงาน</p>
+                <p class="text-gray-600">จัดการข้อมูลผู้ใช้งานในระบบ · บัตร QR ใช้รหัสพนักงาน</p>
             </div>
             @if(auth()->user()->hasWebPermission('users'))
                 <a href="{{ route('users.create') }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">

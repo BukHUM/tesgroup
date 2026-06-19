@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Models\AuditLog;
 use App\Support\AuditLogRecorder;
-use App\Support\UserIdentifierNormalizer;
 
 class LoginController extends Controller
 {
@@ -34,7 +33,7 @@ class LoginController extends Controller
             'email' => 'required|string',
             'password' => 'required|string|min:6',
         ], [
-            'email.required' => 'กรุณากรอกอีเมลหรือชื่อผู้ใช้',
+            'email.required' => 'กรุณากรอกรหัสพนักงานหรืออีเมล',
             'password.required' => 'กรุณากรอกรหัสผ่าน',
             'password.min' => 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร',
         ]);
@@ -42,15 +41,8 @@ class LoginController extends Controller
         $credentials = $request->only('email', 'password');
         $remember = $request->boolean('remember');
         $identifier = trim((string) $credentials['email']);
-        $unameLookup = UserIdentifierNormalizer::uname($identifier);
 
-        // ค้นหาผู้ใช้ในฐานข้อมูล (รองรับทั้ง email และ uname)
-        $user = User::where(function ($query) use ($identifier, $unameLookup) {
-            $query->where('email', $identifier)
-                ->orWhere('uname', $unameLookup);
-        })
-                   ->where('inactive', 0)
-                   ->first();
+        $user = User::findActiveByLoginIdentifier($identifier);
 
         if (! $user) {
             AuditLogRecorder::recordLoginFailed($identifier, 'ไม่พบผู้ใช้หรือบัญชีถูกปิดใช้งาน');

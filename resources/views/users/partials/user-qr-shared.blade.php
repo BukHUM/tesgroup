@@ -163,7 +163,7 @@
         if (typeof Swal !== 'undefined') {
             Swal.fire({
                 title: 'ออกบัตร QR ใหม่?',
-                text: 'บัตรเดิมจะสแกนไม่ได้อีก (รหัสใหม่อาจเป็น EMP-รหัส-2)',
+                text: 'บัตรเดิมจะสแกนไม่ได้อีก (รหัสใหม่อาจเป็น รหัสพนักงาน-2)',
                 icon: 'warning',
                 showCancelButton: true,
                 confirmButtonText: 'ยืนยัน',

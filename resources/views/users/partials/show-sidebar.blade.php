@@ -13,10 +13,7 @@
 
     <div class="mt-3 text-center">
         <h3 class="text-base font-semibold text-gray-900">{{ $user->display_name }}</h3>
-        <p class="mt-0.5 text-sm text-gray-600">{{ $user->uname }}</p>
-        @if($user->user_code)
-            <p class="mt-1 text-xs text-gray-500">รหัส {{ $user->user_code }}</p>
-        @endif
+        <p class="mt-0.5 text-sm text-gray-600">{{ $user->user_code ?: $user->uname }}</p>
     </div>
 @endcomponent
 
@@ -79,7 +76,7 @@
     @if($canManage)
         <div class="mt-4 space-y-2 border-t border-gray-100 pt-4">
             <a href="{{ route('users.edit', $user) }}"
-               class="inline-flex w-full items-center justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700">
+               class="hidden sm:inline-flex w-full items-center justify-center rounded-md bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700">
                 <i class="fas fa-edit mr-1.5"></i>แก้ไขข้อมูล
             </a>
             <button type="button"

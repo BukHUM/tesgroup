@@ -18,7 +18,7 @@
     @else
         <p class="text-sm text-gray-600">
             @if(filled($user->user_code))
-                ยังไม่มีรหัสบัตร QR — กดสร้างด้านล่าง (รูปแบบ EMP-{{ strtoupper(preg_replace('/\s+/', '', (string) $user->user_code)) }})
+                ยังไม่มีรหัสบัตร QR — กดสร้างด้านล่าง (รหัส {{ strtoupper(preg_replace('/\s+/', '', (string) $user->user_code)) }})
             @else
                 ต้องระบุ <strong>รหัสพนักงาน</strong> ในแก้ไขข้อมูลก่อนสร้าง QR
             @endif

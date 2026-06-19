@@ -15,7 +15,7 @@ class BackfillEmployeeQrCommand extends Command
                             {--limit= : จำกัดจำนวนต่อครั้ง}
                             {--inactive : รวมพนักงานที่ถูกระงับด้วย}';
 
-    protected $description = 'สร้างรหัส QR (EMP-{รหัสพนักงาน}) ให้พนักงานที่ยังไม่มี qrcode — รัน dry-run ก่อนเสมอ';
+    protected $description = 'สร้างรหัส QR จากรหัสพนักงานให้พนักงานที่ยังไม่มี qrcode — รัน dry-run ก่อนเสมอ';
 
     public function handle(UserEmployeeQrService $qrService): int
     {

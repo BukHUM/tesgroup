@@ -14,7 +14,6 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        forceUppercase(document.getElementById('uname'));
         forceUppercase(document.getElementById('user_code'));
     });
 })();

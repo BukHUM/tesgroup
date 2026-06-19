@@ -27,13 +27,22 @@ class MobileAuthService
      */
     public function authenticatePassword(string $uname, string $password): array
     {
-        $uname = UserIdentifierNormalizer::uname($uname);
+        $loginKey = UserIdentifierNormalizer::loginKey($uname);
         $userModel = null;
         $gateUser = null;
         $message = '';
 
         try {
-            $userModel = MyUser::where('uname', $uname)->first();
+            if ($loginKey === null) {
+                $message = 'User not found';
+            } else {
+                $userModel = MyUser::query()
+                    ->where(function ($query) use ($loginKey) {
+                        $query->where('user_code', $loginKey)
+                            ->orWhere('uname', $loginKey);
+                    })
+                    ->first();
+            }
 
             if (! $userModel) {
                 $message = 'User not found: '.$uname;
@@ -186,7 +195,7 @@ class MobileAuthService
     {
         return match ($method) {
             'imei' => 'IMEI',
-            'password' => 'ชื่อผู้ใช้',
+            'password' => 'รหัสพนักงาน',
             default => '—',
         };
     }

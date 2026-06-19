@@ -24,7 +24,7 @@ class MobileAuthServiceTest extends TestCase
     public function test_login_method_label(): void
     {
         $this->assertSame('IMEI', MobileAuthService::loginMethodLabel('imei'));
-        $this->assertSame('ชื่อผู้ใช้', MobileAuthService::loginMethodLabel('password'));
+        $this->assertSame('รหัสพนักงาน', MobileAuthService::loginMethodLabel('password'));
         $this->assertSame('—', MobileAuthService::loginMethodLabel(null));
     }
 }

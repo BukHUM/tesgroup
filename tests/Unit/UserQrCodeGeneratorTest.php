@@ -11,8 +11,8 @@ class UserQrCodeGeneratorTest extends TestCase
     {
         $generator = new UserQrCodeGenerator;
 
-        $this->assertSame('EMP-EPM025', $generator->fromEmployeeCode('epm025'));
-        $this->assertSame('EMP-ADMIN001', $generator->fromEmployeeCode(' admin001 '));
+        $this->assertSame('EPM025', $generator->fromEmployeeCode('epm025'));
+        $this->assertSame('ADMIN001', $generator->fromEmployeeCode(' admin001 '));
     }
 
     public function test_rejects_empty_employee_code(): void
