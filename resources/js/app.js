@@ -1,7 +1,10 @@
 import './bootstrap';
 import './list-clickable-rows';
+import { dateToLocalIso, isoToDisplay, localTodayIso, localYesterdayIso } from './date-local';
 import { initTheme } from './theme';
 import { initFontSize } from './font-size';
+
+window.TesDate = { dateToLocalIso, isoToDisplay, localTodayIso, localYesterdayIso };
 
 // 1. Import Font Awesome CSS
 import '@fortawesome/fontawesome-free/css/all.css';

@@ -149,7 +149,10 @@
         document.querySelectorAll('.stats-card').forEach((card) => {
             card.addEventListener('click', function () {
                 const filter = this.getAttribute('data-filter');
-                const today = new Date().toISOString().split('T')[0];
+                const today = window.TesDate?.localTodayIso?.() || (function () {
+                    const d = new Date();
+                    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                })();
                 const params = new URLSearchParams();
                 switch (filter) {
                     case 'pending':
@@ -161,7 +164,11 @@
                         break;
                     case 'overdue':
                         params.set('start_date', '2020-01-01');
-                        params.set('end_date', new Date(Date.now() - 86400000).toISOString().split('T')[0]);
+                        params.set('end_date', window.TesDate?.localYesterdayIso?.() || (function () {
+                            const d = new Date();
+                            d.setDate(d.getDate() - 1);
+                            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                        })());
                         params.set('status', 'overdue');
                         break;
                     case 'vehicles_in_operation':

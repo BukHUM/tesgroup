@@ -611,7 +611,7 @@ document.addEventListener('DOMContentLoaded', function() {
             onChange: function(selectedDates, dateStr, instance) {
                 if (selectedDates.length > 0) {
                     // แปลงเป็น Y-m-d สำหรับ hidden input
-                    const isoDate = selectedDates[0].toISOString().split('T')[0];
+                    const isoDate = instance.formatDate(selectedDates[0], 'Y-m-d');
                     dateFromHidden.value = isoDate;
                 } else {
                     dateFromHidden.value = '';
@@ -634,7 +634,7 @@ document.addEventListener('DOMContentLoaded', function() {
             onChange: function(selectedDates, dateStr, instance) {
                 if (selectedDates.length > 0) {
                     // แปลงเป็น Y-m-d สำหรับ hidden input
-                    const isoDate = selectedDates[0].toISOString().split('T')[0];
+                    const isoDate = instance.formatDate(selectedDates[0], 'Y-m-d');
                     dateToHidden.value = isoDate;
                 } else {
                     dateToHidden.value = '';

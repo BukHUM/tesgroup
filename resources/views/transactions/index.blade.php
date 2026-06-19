@@ -570,7 +570,9 @@ function initializeDatePickers() {
             clickOpens: true,
             onChange: function(selectedDates, dateStr, instance) {
             const hiddenInput = instance.element.nextElementSibling;
-            hiddenInput.value = selectedDates.length > 0 ? selectedDates[0].toISOString().split('T')[0] : '';
+            hiddenInput.value = selectedDates.length > 0
+                ? instance.formatDate(selectedDates[0], 'Y-m-d')
+                : '';
         }
     };
 
@@ -857,21 +859,13 @@ function initializeFilters() {
         document.getElementById('start_date_hidden').value = startDate;
         document.getElementById('end_date_hidden').value = endDate;
         
-        // Update display inputs
-        const startDateObj = new Date(startDate);
-        const endDateObj = new Date(endDate);
-        
-        document.getElementById('start_date_display').value = startDateObj.toLocaleDateString('th-TH', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
-        });
-        
-        document.getElementById('end_date_display').value = endDateObj.toLocaleDateString('th-TH', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
-        });
+        // Update display inputs (Y-m-d → d/m/Y without UTC shift)
+        const isoToDisplay = window.TesDate?.isoToDisplay || function (iso) {
+            const parts = iso.substring(0, 10).split('-');
+            return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '';
+        };
+        document.getElementById('start_date_display').value = isoToDisplay(startDate);
+        document.getElementById('end_date_display').value = isoToDisplay(endDate);
         
         // Clear status filter
         document.querySelector('select[name="status"]').value = '';
@@ -945,19 +939,18 @@ function initializeFilters() {
         document.getElementById('search_input').value = '';
         document.getElementById('search_hidden').value = '';
         
-        // Set date range to today
-        const today = new Date().toISOString().split('T')[0];
+        // Set date range to today (local timezone)
+        const today = window.TesDate?.localTodayIso?.() || (function () {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        })();
         document.getElementById('start_date_hidden').value = today;
         document.getElementById('end_date_hidden').value = today;
-        
-        // Update display inputs
-        const todayObj = new Date(today);
-        const todayFormatted = todayObj.toLocaleDateString('th-TH', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
-        });
-        
+
+        const todayFormatted = window.TesDate?.isoToDisplay?.(today) || (function () {
+            const p = today.split('-');
+            return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : today;
+        })();
         document.getElementById('start_date_display').value = todayFormatted;
         document.getElementById('end_date_display').value = todayFormatted;
         

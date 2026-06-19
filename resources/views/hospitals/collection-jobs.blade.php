@@ -204,7 +204,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const hidden = instance.element.nextElementSibling;
             if (hidden) {
                 hidden.value = selectedDates.length > 0
-                    ? selectedDates[0].toISOString().split('T')[0]
+                    ? instance.formatDate(selectedDates[0], 'Y-m-d')
                     : '';
             }
         },

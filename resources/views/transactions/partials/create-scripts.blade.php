@@ -25,6 +25,13 @@ document.addEventListener('DOMContentLoaded', function() {
         return y + '-' + m + '-' + day;
     }
 
+    function txDateToLocalIso(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + day;
+    }
+
     if (docDateInput) {
         const docDatePickerOptions = {
             dateFormat: "d/m/Y",
@@ -543,7 +550,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (day && day.enabled && Array.isArray(day.slots)) {
                 day.slots.forEach(function (slot) {
                     if (slot.from) {
-                        list.push({ doc_date: cur.toISOString().slice(0, 10), time_in: slot.from, time_out: slot.to || '' });
+                        list.push({ doc_date: txDateToLocalIso(cur), time_in: slot.from, time_out: slot.to || '' });
                     }
                 });
             }
@@ -592,7 +599,7 @@ document.addEventListener('DOMContentLoaded', function() {
         let firstDate = '';
         let lastDate = '';
         let future = 0;
-        const today = new Date().toISOString().slice(0, 10);
+        const today = txLocalTodayIso();
 
         if (freq === 'flexible') {
             const hidden = document.getElementById('repeat_schedule_json');
@@ -609,7 +616,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const end = new Date(cap + 'T12:00:00');
             let guard = 0;
             while (cur <= end && guard < 366) {
-                dates.push(cur.toISOString().slice(0, 10));
+                dates.push(txDateToLocalIso(cur));
                 guard++;
                 if (freq === 'daily') cur.setDate(cur.getDate() + 1);
                 else if (freq === 'weekly') cur.setDate(cur.getDate() + 7);
