@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Transaction;
 use App\Models\TransactionWorker;
+use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -102,6 +104,82 @@ class TransactionPersonnelService
         }
 
         return null;
+    }
+
+    public function resolveDriverUser(Transaction $transaction): ?User
+    {
+        $driverId = $this->resolveDriverId($transaction);
+        if ($driverId === null) {
+            return null;
+        }
+
+        $loaded = $transaction->relationLoaded('driver') ? $transaction->driver : null;
+        if ($loaded !== null && (int) $loaded->id === $driverId) {
+            return $loaded;
+        }
+
+        if ($transaction->relationLoaded('transactionWorkers')) {
+            $junctionDriver = $transaction->transactionWorkers->first(
+                fn (TransactionWorker $w) => (int) $w->inactive === 0
+                    && $w->role === TransactionWorker::ROLE_DRIVER
+                    && (int) $w->seq === 1
+            );
+            if ($junctionDriver?->relationLoaded('user') && $junctionDriver->user !== null) {
+                return $junctionDriver->user;
+            }
+        }
+
+        return User::query()->find($driverId, ['id', 'full_name', 'uname', 'display_name']);
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    public function resolveWorkerUsers(Transaction $transaction): Collection
+    {
+        if ($transaction->relationLoaded('transactionWorkers')) {
+            $fromJunction = $transaction->transactionWorkers
+                ->where('inactive', 0)
+                ->where('role', TransactionWorker::ROLE_WORKER)
+                ->sortBy('seq')
+                ->values();
+
+            if ($fromJunction->isNotEmpty()) {
+                return $fromJunction
+                    ->map(function (TransactionWorker $row) {
+                        if ($row->relationLoaded('user') && $row->user !== null) {
+                            return $row->user;
+                        }
+
+                        return User::query()->find($row->user_id, ['id', 'full_name', 'uname', 'display_name']);
+                    })
+                    ->filter()
+                    ->values();
+            }
+        }
+
+        $workerIds = [];
+        foreach (range(1, 5) as $seq) {
+            $userId = $this->resolveWorkerId($transaction, $seq);
+            if ($userId !== null) {
+                $workerIds[$seq] = $userId;
+            }
+        }
+
+        if ($workerIds === []) {
+            return collect();
+        }
+
+        $usersById = User::query()
+            ->whereIn('id', array_values($workerIds))
+            ->get(['id', 'full_name', 'uname', 'display_name'])
+            ->keyBy('id');
+
+        return collect($workerIds)
+            ->sortKeys()
+            ->map(fn (int $userId) => $usersById->get($userId))
+            ->filter()
+            ->values();
     }
 
     private function junctionUserId(Transaction $transaction, string $role, int $seq): ?int

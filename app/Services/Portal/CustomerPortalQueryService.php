@@ -332,12 +332,10 @@ class CustomerPortalQueryService
         return $this->scopedQuery($hospitalId)
             ->with([
                 'wasteType:id,waste_name',
-                'driver:id,full_name,uname',
-                'worker1:id,full_name,uname',
-                'worker2:id,full_name,uname',
-                'worker3:id,full_name,uname',
-                'worker4:id,full_name,uname',
-                'worker5:id,full_name,uname',
+                'driver:id,full_name,uname,display_name',
+                'transactionWorkers' => fn ($query) => $query
+                    ->where('inactive', 0)
+                    ->with('user:id,full_name,uname,display_name'),
                 'collectionSatisfaction:id,transaction_id,score,submitted_at',
             ])
             ->find($transactionId);

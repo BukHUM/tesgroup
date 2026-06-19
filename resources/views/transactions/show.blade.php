@@ -95,20 +95,14 @@
                         <p class="flex items-center gap-1.5 text-sm font-medium text-violet-700 mb-3">
                             <i class="fas fa-id-card text-xs"></i>คนขับรถ
                         </p>
-                        @include('transactions.partials.show-person-card', ['user' => $transaction->driver, 'emptyText' => 'ไม่ระบุคนขับ', 'tone' => 'blue'])
+                        @include('transactions.partials.show-person-card', ['user' => $resolvedDriver ?? $transaction->driver, 'emptyText' => 'ไม่ระบุคนขับ', 'tone' => 'blue'])
                     </div>
                     <div>
                         <p class="flex items-center gap-1.5 text-sm font-medium text-violet-700 mb-3">
                             <i class="fas fa-hard-hat text-xs"></i>พนักงานเก็บขน
                         </p>
                         @php
-                            $workers = collect([
-                                $transaction->worker1,
-                                $transaction->worker2,
-                                $transaction->worker3,
-                                $transaction->worker4,
-                                $transaction->worker5,
-                            ])->filter();
+                            $workers = $collectionWorkers ?? collect();
                         @endphp
                         @if($workers->isNotEmpty())
                             <div class="space-y-2">

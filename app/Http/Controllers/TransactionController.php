@@ -530,13 +530,11 @@ class TransactionController extends Controller
             'routeParentZone.parentZone:id,parent_zone_name,parent_zone_code',
             'factory:id,full_name',
             'wasteType:id,waste_name',
-            'driver:id,full_name',
+            'driver:id,full_name,uname,display_name',
             'car:id,car_no',
-            'worker1:id,full_name',
-            'worker2:id,full_name',
-            'worker3:id,full_name',
-            'worker4:id,full_name',
-            'worker5:id,full_name',
+            'transactionWorkers' => fn ($query) => $query
+                ->where('inactive', 0)
+                ->with('user:id,full_name,uname,display_name'),
             'details' => function ($query) {
                 $query->select('id', 'transaction_id', 'seq', 'waste_type_id', 'qr_id',
                     'tank_weight', 'waste_weight', 'tank_waste_weight',
@@ -573,7 +571,18 @@ class TransactionController extends Controller
         $editHistoryEvents = app(TransactionEditHistoryService::class)
             ->eventsForTransaction((int) $model->id);
 
-        return view('transactions.show', compact('isArchived', 'seriesContext', 'resolutionEvents', 'editHistoryEvents'))->with('transaction', $model);
+        $personnel = app(TransactionPersonnelService::class);
+        $resolvedDriver = $personnel->resolveDriverUser($model);
+        $collectionWorkers = $personnel->resolveWorkerUsers($model);
+
+        return view('transactions.show', compact(
+            'isArchived',
+            'seriesContext',
+            'resolutionEvents',
+            'editHistoryEvents',
+            'resolvedDriver',
+            'collectionWorkers',
+        ))->with('transaction', $model);
     }
 
     /**

@@ -67,7 +67,7 @@ class PortalTransactionController extends Controller
             'transaction' => $row,
             'status' => $status,
             'seriesBadge' => $seriesBadge,
-            'driverName' => $this->personnel->driverName($row->driver),
+            'driverName' => $this->personnel->resolvedDriverName($row),
             'workerNames' => $this->personnel->workerNames($row),
             'timeIn' => $this->portalQuery->formatTime($row->time_in),
             'timeOut' => $this->portalQuery->formatTime($row->time_out),

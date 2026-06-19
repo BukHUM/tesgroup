@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Models\Transaction;
 use App\Models\TransactionWorker;
+use App\Models\User;
 use App\Services\TransactionPersonnelService;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -53,5 +54,43 @@ class TransactionPersonnelServiceTest extends TestCase
         ]));
 
         $this->assertSame(42, app(TransactionPersonnelService::class)->resolveDriverId($transaction));
+    }
+
+    #[Test]
+    public function resolve_worker_users_from_junction_relation(): void
+    {
+        $transaction = new Transaction(['worker_id1' => null, 'worker_id2' => null]);
+        $transaction->id = 10;
+
+        $workerOne = new User(['full_name' => 'Worker One']);
+        $workerOne->id = 11;
+        $workerTwo = new User(['full_name' => 'Worker Two']);
+        $workerTwo->id = 12;
+
+        $rowOne = new TransactionWorker([
+            'transaction_id' => 10,
+            'user_id' => 11,
+            'role' => TransactionWorker::ROLE_WORKER,
+            'seq' => 1,
+            'inactive' => 0,
+        ]);
+        $rowOne->setRelation('user', $workerOne);
+
+        $rowTwo = new TransactionWorker([
+            'transaction_id' => 10,
+            'user_id' => 12,
+            'role' => TransactionWorker::ROLE_WORKER,
+            'seq' => 2,
+            'inactive' => 0,
+        ]);
+        $rowTwo->setRelation('user', $workerTwo);
+
+        $transaction->setRelation('transactionWorkers', collect([$rowOne, $rowTwo]));
+
+        $users = app(TransactionPersonnelService::class)->resolveWorkerUsers($transaction);
+
+        $this->assertCount(2, $users);
+        $this->assertSame([11, 12], $users->pluck('id')->all());
+        $this->assertSame(['Worker One', 'Worker Two'], $users->pluck('full_name')->all());
     }
 }

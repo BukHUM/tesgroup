@@ -4,6 +4,7 @@ namespace App\Services\Portal;
 
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\TransactionPersonnelService;
 
 /**
  * แสดงเฉพาะชื่อคนขับ/ผู้เก็บ (D5) — ไม่ส่งรหัสหรือข้อมูลภายใน
@@ -21,29 +22,21 @@ class PortalPersonnelPresenter
         return $name !== '' ? $name : null;
     }
 
+    public function resolvedDriverName(Transaction $transaction): ?string
+    {
+        return $this->driverName(app(TransactionPersonnelService::class)->resolveDriverUser($transaction));
+    }
+
     /**
      * @return list<string>
      */
     public function workerNames(Transaction $transaction): array
     {
-        $names = [];
-
-        foreach ([1, 2, 3, 4, 5] as $slot) {
-            $relation = 'worker'.$slot;
-            if (! $transaction->relationLoaded($relation)) {
-                continue;
-            }
-            $user = $transaction->{$relation};
-            $name = $this->driverName($user);
-            if ($name !== null) {
-                $names[] = $name;
-            }
-        }
-
-        if ($names !== []) {
-            return array_values(array_unique($names));
-        }
-
-        return $names;
+        return app(TransactionPersonnelService::class)
+            ->resolveWorkerUsers($transaction)
+            ->map(fn (User $user) => $this->driverName($user))
+            ->filter()
+            ->values()
+            ->all();
     }
 }
