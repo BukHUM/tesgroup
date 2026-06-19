@@ -129,7 +129,7 @@ class TransactionPersonnelService
             }
         }
 
-        return User::query()->find($driverId, ['id', 'full_name', 'uname', 'display_name']);
+        return User::query()->find($driverId, ['id', 'full_name', 'uname', 'user_code']);
     }
 
     /**
@@ -151,7 +151,7 @@ class TransactionPersonnelService
                             return $row->user;
                         }
 
-                        return User::query()->find($row->user_id, ['id', 'full_name', 'uname', 'display_name']);
+                        return User::query()->find($row->user_id, ['id', 'full_name', 'uname', 'user_code']);
                     })
                     ->filter()
                     ->values();
@@ -172,7 +172,7 @@ class TransactionPersonnelService
 
         $usersById = User::query()
             ->whereIn('id', array_values($workerIds))
-            ->get(['id', 'full_name', 'uname', 'display_name'])
+            ->get(['id', 'full_name', 'uname', 'user_code'])
             ->keyBy('id');
 
         return collect($workerIds)

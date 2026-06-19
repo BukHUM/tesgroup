@@ -530,11 +530,11 @@ class TransactionController extends Controller
             'routeParentZone.parentZone:id,parent_zone_name,parent_zone_code',
             'factory:id,full_name',
             'wasteType:id,waste_name',
-            'driver:id,full_name,uname,display_name',
+            'driver:id,full_name,uname,user_code',
             'car:id,car_no',
             'transactionWorkers' => fn ($query) => $query
                 ->where('inactive', 0)
-                ->with('user:id,full_name,uname,display_name'),
+                ->with('user:id,full_name,uname,user_code'),
             'details' => function ($query) {
                 $query->select('id', 'transaction_id', 'seq', 'waste_type_id', 'qr_id',
                     'tank_weight', 'waste_weight', 'tank_waste_weight',
