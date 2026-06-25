@@ -46,3 +46,7 @@ data-log/
 
 # Old version folder
 old-version/
+
+# Corporate web mockup — large local assets (keep on disk only)
+corporate-web/mockup/company-profiles.pdf
+corporate-web/mockup/mov1.mp4

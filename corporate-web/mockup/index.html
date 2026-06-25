@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>TES — พันธมิตรด้านการจัดการมูลฝอยอย่างยั่งยืน | Thai Environment System</title>
+    <meta name="description" content="Thai Environment System Co., Ltd. (TES) — ผู้เชี่ยวชาญเก็บขนและกำจัดมูลฝอยติดเชื้อ มาตรฐาน ISO 9001:2015 และ ISO 14001:2015 พร้อมระบบ WTMS (E-Manifest)"/>
+    <meta property="og:title" content="TES — พันธมิตรด้านการจัดการมูลฝอยอย่างยั่งยืน"/>
+    <meta property="og:description" content="Thai Environment System Co., Ltd. — Energy for Environment"/>
+    <meta property="og:type" content="website"/>
+    <meta property="og:locale" content="th_TH"/>
+    <link rel="icon" href="assets/favicon.png" type="image/png"/>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Prompt:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        "on-background": "#111c2c",
+                        "secondary-fixed": "#a6f875",
+                        "on-secondary-container": "#317300",
+                        "outline": "#6f7880",
+                        "surface": "#f9f9ff",
+                        "inverse-on-surface": "#ebf1ff",
+                        "outline-variant": "#bec8d0",
+                        "surface-container-lowest": "#ffffff",
+                        "primary": "#00658e",
+                        "inverse-surface": "#263142",
+                        "primary-container": "#38a1d8",
+                        "surface-container-low": "#f0f3ff",
+                        "on-primary": "#ffffff",
+                        "surface-container-high": "#dee8ff",
+                        "surface-container": "#e7eeff",
+                        "secondary": "#2d6c00",
+                        "background": "#ffffff",
+                        "on-surface": "#111c2c",
+                        "on-surface-variant": "#3f484f"
+                    },
+                    borderRadius: {
+                        DEFAULT: "0.5rem",
+                        lg: "0.75rem",
+                        xl: "1rem",
+                        full: "9999px"
+                    },
+                    spacing: {
+                        "margin-desktop": "40px",
+                        "margin-mobile": "16px",
+                        "gutter": "24px",
+                        "section-padding": "80px",
+                        "container-max": "1280px"
+                    },
+                    fontFamily: {
+                        sans: ["Google Sans", "Prompt", "Noto Sans Thai", "sans-serif"],
+                        "body-lg": ["Google Sans", "Prompt", "Noto Sans Thai", "sans-serif"],
+                        "body-md": ["Google Sans", "Prompt", "Noto Sans Thai", "sans-serif"],
+                        "headline-md": ["Google Sans", "Prompt", "Noto Sans Thai", "sans-serif"],
+                        "display-lg": ["Google Sans", "Prompt", "Noto Sans Thai", "sans-serif"],
+                        "label-md": ["Google Sans", "Prompt", "Noto Sans Thai", "sans-serif"],
+                        "headline-lg": ["Google Sans", "Prompt", "Noto Sans Thai", "sans-serif"],
+                        "label-sm": ["Google Sans", "Prompt", "Noto Sans Thai", "sans-serif"]
+                    },
+                    fontSize: {
+                        "body-lg": ["18px", { lineHeight: "28px", fontWeight: "400" }],
+                        "body-md": ["16px", { lineHeight: "24px", fontWeight: "400" }],
+                        "headline-md": ["24px", { lineHeight: "32px", fontWeight: "600" }],
+                        "display-lg": ["48px", { lineHeight: "56px", letterSpacing: "-0.02em", fontWeight: "700" }],
+                        "label-md": ["14px", { lineHeight: "20px", letterSpacing: "0.01em", fontWeight: "600" }],
+                        "headline-lg": ["32px", { lineHeight: "40px", letterSpacing: "-0.01em", fontWeight: "700" }],
+                        "label-sm": ["12px", { lineHeight: "16px", letterSpacing: "0.05em", fontWeight: "700" }]
+                    }
+                }
+            }
+        };
+    </script>
+    <link rel="stylesheet" href="assets/styles.css"/>
+</head>
+<body class="antialiased font-body-md text-on-background bg-background">
+<a class="skip-link" href="#home">ข้ามไปเนื้อหาหลัก</a>
+
+<!-- TopNavBar -->
+<nav class="site-header bg-surface/80 backdrop-blur-md fixed top-0 w-full z-50 shadow-sm" aria-label="เมนูหลัก">
+    <div class="site-header__inner">
+        <a class="flex items-center shrink-0" href="#home">
+            <img alt="TES — Thai Environment System Co., Ltd." class="h-10 w-auto" src="assets/logo.png" width="120" height="40"/>
+        </a>
+
+        <div id="desktop-nav">
+            <a class="font-label-md text-label-md nav-link nav-link--active" href="#home" data-nav-link>หน้าแรก</a>
+            <a class="font-label-md text-label-md nav-link" href="#about" data-nav-link>เกี่ยวกับเรา</a>
+            <a class="font-label-md text-label-md nav-link" href="#services" data-nav-link>บริการ</a>
+            <a class="font-label-md text-label-md nav-link" href="#process" data-nav-link>กระบวนการ</a>
+            <a class="font-label-md text-label-md nav-link" href="#news" data-nav-link>ข่าวสาร</a>
+            <a class="font-label-md text-label-md nav-link" href="#contact" data-nav-link>ติดต่อเรา</a>
+        </div>
+
+        <div class="hidden md:flex items-center">
+            <button type="button" class="nav-icon-btn" id="search-open-btn" aria-label="ค้นหา" aria-haspopup="dialog" aria-controls="search-modal">
+                <span class="material-symbols-outlined">search</span>
+            </button>
+        </div>
+
+        <div class="flex md:hidden items-center gap-1">
+            <button type="button" class="nav-icon-btn" id="search-open-btn-mobile" aria-label="ค้นหา" aria-haspopup="dialog" aria-controls="search-modal">
+                <span class="material-symbols-outlined">search</span>
+            </button>
+            <button type="button" class="text-primary p-2" id="mobile-menu-toggle" aria-expanded="false" aria-controls="mobile-menu" aria-label="เปิดเมนู">
+                <span class="material-symbols-outlined">menu</span>
+            </button>
+        </div>
+    </div>
+</nav>
+
+<!-- Mobile menu -->
+<div id="mobile-menu" class="fixed inset-0 z-[60]" aria-hidden="true" role="dialog" aria-modal="true" aria-label="เมนูมือถือ">
+    <div class="mobile-menu-overlay"></div>
+    <div class="mobile-menu-panel">
+        <div class="mobile-menu-panel__header">
+            <img alt="TES" class="h-8 w-auto" src="assets/logo.png" width="96" height="32"/>
+            <button type="button" id="mobile-menu-close" class="mobile-menu-close" aria-label="ปิดเมนู">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        <nav class="mobile-menu-nav" aria-label="เมนูมือถือ">
+            <a class="font-label-md text-label-md mobile-nav-link nav-link--active" href="#home" data-nav-link>
+                <span class="material-symbols-outlined mobile-nav-link__icon" aria-hidden="true">home</span>
+                <span>หน้าแรก</span>
+            </a>
+            <a class="font-label-md text-label-md mobile-nav-link" href="#about" data-nav-link>
+                <span class="material-symbols-outlined mobile-nav-link__icon" aria-hidden="true">info</span>
+                <span>เกี่ยวกับเรา</span>
+            </a>
+            <a class="font-label-md text-label-md mobile-nav-link" href="#services" data-nav-link>
+                <span class="material-symbols-outlined mobile-nav-link__icon" aria-hidden="true">medical_services</span>
+                <span>บริการ</span>
+            </a>
+            <a class="font-label-md text-label-md mobile-nav-link" href="#process" data-nav-link>
+                <span class="material-symbols-outlined mobile-nav-link__icon" aria-hidden="true">route</span>
+                <span>กระบวนการ</span>
+            </a>
+            <a class="font-label-md text-label-md mobile-nav-link" href="#news" data-nav-link>
+                <span class="material-symbols-outlined mobile-nav-link__icon" aria-hidden="true">newspaper</span>
+                <span>ข่าวสาร</span>
+            </a>
+            <a class="font-label-md text-label-md mobile-nav-link" href="#contact" data-nav-link>
+                <span class="material-symbols-outlined mobile-nav-link__icon" aria-hidden="true">call</span>
+                <span>ติดต่อเรา</span>
+            </a>
+            <button type="button" class="mobile-nav-link font-label-md text-label-md w-full text-left" id="search-open-btn-menu">
+                <span class="material-symbols-outlined mobile-nav-link__icon" aria-hidden="true">search</span>
+                <span>ค้นหา</span>
+            </button>
+        </nav>
+    </div>
+</div>
+
+<!-- Hero -->
+<header id="home" class="page-section relative pt-28 pb-12 lg:pt-32 lg:pb-16 overflow-hidden bg-surface-container-low">
+    <div class="absolute inset-0 z-0" aria-hidden="true">
+        <div class="absolute inset-0 bg-cover bg-center mix-blend-multiply opacity-40" style="background-image: url('assets/hero-truck.jpg')"></div>
+        <div class="absolute inset-0 bg-gradient-to-r from-surface-container-low via-surface-container-low/90 to-transparent"></div>
+    </div>
+    <div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop relative z-10 w-full">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-center">
+            <div class="lg:col-span-7 space-y-8">
+                <div class="inline-flex items-center space-x-2 bg-secondary/10 px-4 py-2 rounded-full badge-outline">
+                    <span class="material-symbols-outlined text-secondary text-sm">eco</span>
+                    <span class="font-label-md text-secondary uppercase tracking-wider">Industrial Vitality</span>
+                </div>
+                <h1 class="font-display-lg text-display-lg text-primary">
+                    พันธมิตรด้านการจัดการ<br/>
+                    <span class="text-secondary">มูลฝอยอย่างยั่งยืน</span>
+                </h1>
+                <p class="font-body-lg text-body-lg text-on-surface-variant max-w-2xl">
+                    ผู้เชี่ยวชาญด้านการเก็บขนและกำจัดมูลฝอยติดเชื้อ (Waste Management Specialist) ด้วยเทคโนโลยีเผาทำลายมาตรฐานยุโรป ระบบ WTMS (E-Manifest) และ GPS Tracking ภายใต้ ISO 9001:2015 / ISO 14001:2015
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4 pt-4">
+                    <a href="#contact" class="bg-primary text-on-primary font-label-md text-label-md px-8 py-4 rounded-lg hover:bg-primary/95 transition-all shadow-[0_8px_24px_rgba(0,101,142,0.15)] flex items-center justify-center space-x-2 group">
+                        <span>เริ่มต้นกับเรา</span>
+                        <span class="material-symbols-outlined group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                    </a>
+                    <button type="button" id="video-open-btn" class="btn-outline bg-background text-primary font-label-md text-label-md px-8 py-4 rounded-lg flex items-center justify-center space-x-2">
+                        <span class="material-symbols-outlined">play_circle</span>
+                        <span>ชมวิดีโอแนะนำ</span>
+                    </button>
+                </div>
+            </div>
+            <div class="lg:col-span-5 relative mt-8 lg:mt-0 space-y-4">
+                <div class="hero-video-card">
+                    <video
+                        id="hero-promo-video"
+                        class="promo-video"
+                        src="mov1.mp4"
+                        poster="assets/hero-truck.jpg"
+                        controls
+                        playsinline
+                        preload="metadata"
+                        aria-label="วิดีโอแนะนำ TES"
+                    ></video>
+                </div>
+                <div class="glass-card p-6 rounded-2xl shadow-[0_8px_32px_rgba(0,101,142,0.08)] w-full max-w-sm mx-auto lg:max-w-none">
+                    <div class="flex items-center space-x-4 mb-4">
+                        <div class="w-12 h-12 rounded-full bg-secondary/10 flex items-center justify-center text-secondary">
+                            <span class="material-symbols-outlined">verified</span>
+                        </div>
+                        <div>
+                            <p class="font-label-sm text-label-sm text-outline">รับรองมาตรฐาน</p>
+                            <p class="font-headline-md text-headline-md text-primary">ISO 9001 / 14001</p>
+                        </div>
+                    </div>
+                    <p class="font-body-md text-body-md text-on-surface-variant mb-3">ระบบบริหารคุณภาพและสิ่งแวดล้อม ตรวจรับรองโดย Intertek</p>
+                    <div class="flex flex-wrap gap-2">
+                        <span class="hero-cert-chip">ISO 9001:2015</span>
+                        <span class="hero-cert-chip">ISO 14001:2015</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- Public stats → รายละเอียดที่ operations.html -->
+<section id="stats" class="page-section py-section-padding bg-background site-section-divider" aria-labelledby="stats-heading">
+    <div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop">
+        <div class="services-section-header text-center max-w-3xl mx-auto mb-8 md:mb-10">
+            <span class="services-eyebrow">ความน่าเชื่อถือ</span>
+            <h2 id="stats-heading" class="font-headline-lg text-headline-lg text-primary mt-3">ขับเคลื่อนด้วยเทคโนโลยี</h2>
+            <p class="font-body-md text-body-md md:font-body-lg md:text-body-lg text-on-surface-variant mt-3">
+                WTMS (E-Manifest) ระบบติดตามและจัดการมูลฝอยติดเชื้อครบวงจร ตรวจสอบย้อนหลังได้ทุกขั้นตอน
+            </p>
+        </div>
+        <div class="stats-band">
+            <div class="stats-grid" id="corporate-stats-root" role="list" aria-label="สถิติสรุป"></div>
+            <div class="stats-band__cta">
+                <a href="operations.html" class="btn-outline text-primary font-label-md text-label-md inline-flex items-center justify-center gap-2 rounded-lg px-6 py-3.5 bg-background group">
+                    <span class="material-symbols-outlined text-lg">monitoring</span>
+                    <span>ดูภาพรวมการดำเนินงาน</span>
+                    <span class="material-symbols-outlined text-lg group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- About -->
+<section id="about" class="page-section py-section-padding bg-surface-container-low">
+    <div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter items-center">
+            <div class="order-2 md:order-1 relative">
+                <div class="aspect-square md:aspect-[4/3] rounded-3xl overflow-hidden shadow-[0_20px_40px_rgba(0,101,142,0.05)] relative">
+                    <img alt="ระบบติดตามและจัดการมูลฝอยของ TES" class="absolute inset-0 w-full h-full object-cover" src="assets/about-facility.jpg" loading="lazy"/>
+                </div>
+                <div class="absolute -bottom-6 -right-6 w-32 h-32 bg-secondary/10 rounded-full blur-2xl" aria-hidden="true"></div>
+            </div>
+            <div class="order-1 md:order-2 space-y-6 md:pl-12">
+                <span class="services-eyebrow">เกี่ยวกับ TES Group</span>
+                <h2 class="font-headline-lg text-headline-lg text-primary">ผู้เชี่ยวชาญเก็บขนและกำจัดมูลฝอยติดเชื้อ</h2>
+                <p class="font-body-lg text-body-lg text-on-surface-variant">
+                    Thai Environment System Co., Ltd. (TES) ให้บริการเก็บขนและกำจัดมูลฝอยติดเชื้อครบวงจร ด้วยเทคโนโลยีเผาทำลาย Rotary Kiln มาตรฐานยุโรป ระบบ Flue Gas Treatment และ CEMS ตรวจวัดตลอด 24 ชั่วโมง มีศูนย์บริการครอบคลุมหลายภาคทั่วประเทศ
+                </p>
+                <ul class="space-y-4 pt-2">
+                    <li class="flex items-start space-x-3">
+                        <span class="material-symbols-outlined text-secondary mt-1">check_circle</span>
+                        <div>
+                            <h3 class="font-headline-md text-headline-md text-on-surface">ISO 9001:2015 และ ISO 14001:2015</h3>
+                            <p class="font-body-md text-body-md text-on-surface-variant">ระบบบริหารคุณภาพและสิ่งแวดล้อม ตรวจรับรองโดย Intertek</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start space-x-3">
+                        <span class="material-symbols-outlined text-secondary mt-1">check_circle</span>
+                        <div>
+                            <h3 class="font-headline-md text-headline-md text-on-surface">บุคลากรตามมาตรฐานกระทรวงสาธารณสุข</h3>
+                            <p class="font-body-md text-body-md text-on-surface-variant">สวม PPE ครบถ้วน ผ่านการอบรมด้านความปลอดภัยและการจัดการมูลฝอยติดเชื้อ</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start space-x-3">
+                        <span class="material-symbols-outlined text-secondary mt-1">check_circle</span>
+                        <div>
+                            <h3 class="font-headline-md text-headline-md text-on-surface">โปร่งใสตรวจสอบได้</h3>
+                            <p class="font-body-md text-body-md text-on-surface-variant">GPS Tracking, แอป Real-time และ E-Manifest ผ่านระบบ WTMS</p>
+                        </div>
+                    </li>
+                </ul>
+                <div class="flex flex-col sm:flex-row gap-3 pt-4">
+                    <a href="company-profiles.pdf" class="btn-outline btn-outline--sm text-primary font-label-md text-label-md inline-flex items-center justify-center sm:justify-start space-x-2 rounded-lg px-4 py-3 bg-background" download>
+                        <span class="material-symbols-outlined text-lg">download</span>
+                        <span>ดาวน์โหลด Company Profile</span>
+                    </a>
+                    <a href="#contact" class="text-primary font-label-md text-label-md inline-flex items-center justify-center sm:justify-start space-x-2 hover:text-primary-container transition-colors px-4 py-3">
+                        <span>ติดต่อเรา</span>
+                        <span class="material-symbols-outlined">arrow_forward</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Services -->
+<section id="services" class="page-section py-12 md:py-16 lg:py-20 bg-background">
+    <div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop">
+        <div class="services-section-header text-center max-w-3xl mx-auto mb-8 md:mb-10">
+            <span class="services-eyebrow">บริการของเรา</span>
+            <h2 class="font-headline-lg text-headline-lg text-primary mt-3">บริการเก็บขนและกำจัดมูลฝอยติดเชื้อ</h2>
+            <p class="font-body-md text-body-md md:font-body-lg md:text-body-lg text-on-surface-variant mt-3">
+                เทคโนโลยีเผาทำลายมาตรฐานยุโรป ภายใต้ ISO 9001:2015 และ ISO 14001:2015 พร้อมแอป Real-time, GPS Tracking และระบบ WTMS (E-Manifest)
+            </p>
+        </div>
+        <div class="services-bento">
+            <article class="services-bento__feature bento-card rounded-2xl p-6 md:p-8 relative overflow-hidden flex flex-col justify-end group min-h-[22rem] md:min-h-0">
+                <div class="services-bento__overlay" aria-hidden="true"></div>
+                <div class="absolute inset-0 bg-cover bg-center group-hover:scale-105 transition-transform duration-700" style="background-image: url('assets/hero-truck.jpg')"></div>
+                <div class="services-bento__content relative z-20 space-y-4">
+                    <div class="w-12 h-12 rounded-full bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white">
+                        <span class="material-symbols-outlined">local_shipping</span>
+                    </div>
+                    <div>
+                        <h3 class="font-headline-lg text-headline-lg text-white mb-2">การจัดเก็บและขนส่ง</h3>
+                        <p class="font-body-md text-body-md text-white/90 max-w-md">
+                            รถขนส่งควบคุมอุณหภูมิต่ำกว่า 10°C พร้อมลิฟท์ท้ายรถ (Tail Lift) และ GPS Tracking เพื่อความปลอดภัยตั้งแต่ต้นทางถึงปลายทาง
+                        </p>
+                    </div>
+                    <div class="services-feature-chips">
+                        <span class="services-feature-chip">&lt; 10°C</span>
+                        <span class="services-feature-chip">Tail Lift</span>
+                        <span class="services-feature-chip">GPS Tracking</span>
+                    </div>
+                </div>
+            </article>
+            <div class="services-bento__stack">
+                <article class="bento-card service-side-card service-side-card--iso rounded-2xl overflow-hidden flex flex-col">
+                    <div class="service-side-card__hero service-side-card__hero--iso" aria-hidden="true">
+                        <div class="service-iso-badges">
+                            <span class="service-iso-badge">ISO 9001:2015</span>
+                            <span class="service-iso-badge">ISO 14001:2015</span>
+                            <span class="service-iso-badge service-iso-badge--doh">Intertek</span>
+                        </div>
+                    </div>
+                    <div class="service-side-card__body">
+                        <div class="service-side-card__head">
+                            <div class="service-side-card__icon service-side-card__icon--secondary">
+                                <span class="material-symbols-outlined">eco</span>
+                            </div>
+                            <h3 class="font-headline-md text-headline-md text-on-surface">มาตรฐานคุณภาพและสิ่งแวดล้อม</h3>
+                        </div>
+                        <p class="service-side-card__lede">ดำเนินงานภายใต้ ISO 9001:2015 และ ISO 14001:2015 ตรวจรับรองโดย Intertek</p>
+                        <ul class="service-side-card__points">
+                            <li>ระบบบริหารคุณภาพและสิ่งแวดล้อมครบวงจร</li>
+                            <li>บุคลากรอบรมตามมาตรฐานกระทรวงสาธารณสุข</li>
+                        </ul>
+                    </div>
+                </article>
+                <article class="bento-card service-side-card service-side-card--wtms rounded-2xl overflow-hidden flex flex-col">
+                    <div class="service-side-card__hero service-side-card__hero--wtms" aria-hidden="true">
+                        <div class="service-emanifest-flow">
+                            <div class="service-emanifest-step">
+                                <span class="material-symbols-outlined">qr_code_scanner</span>
+                                <span>สแกน QR</span>
+                            </div>
+                            <span class="service-emanifest-arrow"></span>
+                            <div class="service-emanifest-step">
+                                <span class="material-symbols-outlined">scale</span>
+                                <span>ชั่งน้ำหนัก</span>
+                            </div>
+                            <span class="service-emanifest-arrow"></span>
+                            <div class="service-emanifest-step">
+                                <span class="material-symbols-outlined">description</span>
+                                <span>E-Manifest</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="service-side-card__body">
+                        <div class="service-side-card__head">
+                            <div class="service-side-card__icon service-side-card__icon--primary">
+                                <span class="material-symbols-outlined">local_shipping</span>
+                            </div>
+                            <h3 class="font-headline-md text-headline-md text-on-surface service-side-card__title--long">ระบบบริหารจัดการขนส่งขยะติดเชื้อ - WTMS (E-Manifest)</h3>
+                        </div>
+                        <p class="service-side-card__lede">บริหารจัดการขนส่งขยะติดเชื้อครบวงจร ติดตามเส้นทางและออกเอกสารอิเล็กทรอนิกส์ได้ทันที</p>
+                        <div class="service-side-card__tags">
+                            <span class="service-side-card__tag">E-Manifest</span>
+                            <span class="service-side-card__tag">Real-time</span>
+                            <span class="service-side-card__tag">WTMS</span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Process -->
+<section id="process" class="page-section py-section-padding bg-surface-container-low">
+    <div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop">
+        <div class="text-center mb-16">
+            <h2 class="font-headline-lg text-headline-lg text-primary mb-4">ขั้นตอนการเก็บขนและกำจัดมูลฝอยติดเชื้อ</h2>
+            <p class="font-body-lg text-body-lg text-on-surface-variant">ตั้งแต่เก็บขน จัดเก็บ เผาทำลาย จนถึงตรวจวัดและรายงาน — ทุกขั้นตอนตรวจสอบได้</p>
+        </div>
+        <div class="relative">
+            <div class="hidden md:block absolute top-12 left-0 w-full h-0.5 bg-outline-variant/30 z-0" aria-hidden="true"></div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div class="relative z-10 flex flex-col items-center text-center">
+                    <div class="w-24 h-24 rounded-full bg-surface-container-lowest border-4 border-surface shadow-[0_8px_16px_rgba(0,101,142,0.06)] flex items-center justify-center mb-6">
+                        <span class="material-symbols-outlined text-primary text-4xl">local_shipping</span>
+                    </div>
+                    <h3 class="font-headline-md text-headline-md text-on-surface mb-2">1. เก็บและขนส่ง</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant">รถควบคุมอุณหภูมิต่ำกว่า 10°C พร้อมลิฟท์ท้ายรถ และ GPS Tracking</p>
+                </div>
+                <div class="relative z-10 flex flex-col items-center text-center">
+                    <div class="w-24 h-24 rounded-full bg-surface-container-lowest border-4 border-surface shadow-[0_8px_16px_rgba(0,101,142,0.06)] flex items-center justify-center mb-6">
+                        <span class="material-symbols-outlined text-primary text-4xl">health_and_safety</span>
+                    </div>
+                    <h3 class="font-headline-md text-headline-md text-on-surface mb-2">2. บุคลากรและจัดเก็บ</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant">สวม PPE ครบถ้วน จัดเก็บในห้องควบคุมอุณหภูมิด้วยภาชนะเฉพาะทาง</p>
+                </div>
+                <div class="relative z-10 flex flex-col items-center text-center">
+                    <div class="w-24 h-24 rounded-full bg-surface-container-lowest border-4 border-surface shadow-[0_8px_16px_rgba(0,101,142,0.06)] flex items-center justify-center mb-6">
+                        <span class="material-symbols-outlined text-primary text-4xl">factory</span>
+                    </div>
+                    <h3 class="font-headline-md text-headline-md text-on-surface mb-2">3. เผาทำลายมูลฝอย</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant">Rotary Kiln 1,000–1,200°C พร้อมระบบ Flue Gas Treatment</p>
+                </div>
+                <div class="relative z-10 flex flex-col items-center text-center">
+                    <div class="w-24 h-24 rounded-full bg-surface-container-lowest border-4 border-surface shadow-[0_8px_16px_rgba(0,101,142,0.06)] flex items-center justify-center mb-6">
+                        <span class="material-symbols-outlined text-secondary text-4xl">monitoring</span>
+                    </div>
+                    <h3 class="font-headline-md text-headline-md text-on-surface mb-2">4. ตรวจวัดและรายงาน</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant">CEMS ตรวจวัด 24 ชม. และออก E-Manifest ผ่านระบบ WTMS</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- News placeholder -->
+<section id="news" class="page-section py-section-padding bg-background">
+    <div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop">
+        <div class="text-center max-w-3xl mx-auto mb-12 space-y-4">
+            <h2 class="font-headline-lg text-headline-lg text-primary">ข่าวสารและกิจกรรม</h2>
+            <p class="font-body-lg text-body-lg text-on-surface-variant">อัปเดตล่าสุดจาก TES — Energy for Environment</p>
+        </div>
+        <div class="news-slider-wrap" id="news-slider-wrap">
+            <button type="button" class="trust-slider-btn trust-slider-btn--prev" id="news-prev" aria-label="ข่าวก่อนหน้า">
+                <span class="material-symbols-outlined">chevron_left</span>
+            </button>
+            <div class="news-slider-viewport">
+                <div class="news-grid" id="news-grid" role="list" aria-label="รายการข่าวสาร">
+            <article class="news-card bento-card rounded-2xl overflow-hidden flex flex-col" data-news-item role="listitem">
+                <img alt="ข่าวบริษัท TES" class="news-card-image" src="assets/news/news-company.jpg" loading="lazy"/>
+                <div class="p-6 flex flex-col flex-1">
+                    <p class="font-label-sm text-label-sm text-outline mb-2">มิ.ย. 2026</p>
+                    <h3 class="font-headline-md text-headline-md text-on-surface mb-2">ขยายบริการครอบคลุมนิคมอุตสาหกรรม</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant flex-1">TES เสริมกำลังขนส่งและระบบ WTMS รองรับโรงพยาบาลและโรงงานในพื้นที่ใหม่</p>
+                </div>
+            </article>
+            <article class="news-card bento-card rounded-2xl overflow-hidden flex flex-col" data-news-item role="listitem">
+                <img alt="มาตรฐานความปลอดภัย" class="news-card-image" src="assets/news/news-safety.jpg" loading="lazy"/>
+                <div class="p-6 flex flex-col flex-1">
+                    <p class="font-label-sm text-label-sm text-outline mb-2">พ.ค. 2026</p>
+                    <h3 class="font-headline-md text-headline-md text-on-surface mb-2">มาตรฐานความปลอดภัยระดับสากล</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant flex-1">อัปเดตแนวปฏิบัติการจัดการมูลฝอยติดเชื้อให้สอดคล้องกับข้อกำหนดล่าสุด</p>
+                </div>
+            </article>
+            <article class="news-card bento-card rounded-2xl overflow-hidden flex flex-col" data-news-item role="listitem">
+                <img alt="กิจกรรม CSR" class="news-card-image" src="assets/news/news-csr.jpg" loading="lazy"/>
+                <div class="p-6 flex flex-col flex-1">
+                    <p class="font-label-sm text-label-sm text-outline mb-2">เม.ย. 2026</p>
+                    <h3 class="font-headline-md text-headline-md text-on-surface mb-2">กิจกรรม CSR เพื่อสิ่งแวดล้อม</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant flex-1">ร่วมกับชุมชนและพันธมิตรสร้างความตระหนักด้านการจัดการขยะอย่างยั่งยืน</p>
+                </div>
+            </article>
+            <article class="news-card bento-card rounded-2xl overflow-hidden flex flex-col" data-news-item role="listitem" hidden>
+                <img alt="อบรมบุคลากร" class="news-card-image" src="assets/news/news-safety.jpg" loading="lazy"/>
+                <div class="p-6 flex flex-col flex-1">
+                    <p class="font-label-sm text-label-sm text-outline mb-2">มี.ค. 2026</p>
+                    <h3 class="font-headline-md text-headline-md text-on-surface mb-2">อบรมบุคลากรตามมาตรฐาน สธ.</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant flex-1">ยกระดับทักษะทีมงานด้าน PPE และการจัดการมูลฝอยติดเชื้ออย่างปลอดภัย</p>
+                </div>
+            </article>
+            <article class="news-card bento-card rounded-2xl overflow-hidden flex flex-col" data-news-item role="listitem" hidden>
+                <img alt="ขยายศูนย์บริการ" class="news-card-image" src="assets/news/news-company.jpg" loading="lazy"/>
+                <div class="p-6 flex flex-col flex-1">
+                    <p class="font-label-sm text-label-sm text-outline mb-2">ก.พ. 2026</p>
+                    <h3 class="font-headline-md text-headline-md text-on-surface mb-2">เปิดศูนย์บริการภาคตะวันออก</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant flex-1">เสริมศูนย์เก็บขนและกำจัดมูลฝอยติดเชื้อ รองรับพันธมิตรในพื้นที่ EEC</p>
+                </div>
+            </article>
+            <article class="news-card bento-card rounded-2xl overflow-hidden flex flex-col" data-news-item role="listitem" hidden>
+                <img alt="รับรอง ISO" class="news-card-image" src="assets/news/news-csr.jpg" loading="lazy"/>
+                <div class="p-6 flex flex-col flex-1">
+                    <p class="font-label-sm text-label-sm text-outline mb-2">ม.ค. 2026</p>
+                    <h3 class="font-headline-md text-headline-md text-on-surface mb-2">ต่ออายุรับรอง ISO 9001 / 14001</h3>
+                    <p class="font-body-md text-body-md text-on-surface-variant flex-1">TES รักษามาตรฐานระบบคุณภาพและสิ่งแวดล้อมต่อเนื่องจาก Intertek</p>
+                </div>
+            </article>
+                </div>
+            </div>
+            <button type="button" class="trust-slider-btn trust-slider-btn--next" id="news-next" aria-label="ข่าวถัดไป">
+                <span class="material-symbols-outlined">chevron_right</span>
+            </button>
+        </div>
+        <p class="news-page-hint font-body-md text-body-md text-on-surface-variant text-center mt-3" id="news-page-hint" hidden></p>
+        <div class="text-center mt-6">
+            <a href="news.html" class="news-all-cta font-label-md text-label-md text-primary inline-flex items-center gap-2 hover:text-primary-container transition-colors">
+                <span>ดูข่าวทั้งหมด</span>
+                <span class="material-symbols-outlined text-lg">arrow_forward</span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq" class="page-section py-section-padding bg-surface-container-low">
+    <div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop">
+        <div class="text-center max-w-3xl mx-auto mb-16 space-y-4">
+            <h2 class="font-headline-lg text-headline-lg text-primary">คำถามที่พบบ่อย (FAQ)</h2>
+            <p class="font-body-lg text-body-lg text-on-surface-variant">
+                รวบรวมข้อสงสัยเบื้องต้นเกี่ยวกับการจัดการมูลฝอยและระบบ WTMS
+            </p>
+        </div>
+        <div class="max-w-3xl mx-auto space-y-4">
+            <div class="faq-item">
+                <button type="button" class="faq-trigger w-full flex items-center justify-between gap-4 p-6 text-left" aria-expanded="false">
+                    <span class="font-headline-md text-headline-md text-on-surface">1. บริการของ TES ครอบคลุมพื้นที่ใดบ้าง?</span>
+                    <span class="material-symbols-outlined faq-chevron transition-transform shrink-0">expand_more</span>
+                </button>
+                <div class="faq-panel px-6 pb-6">
+                    <p class="font-body-md text-body-md text-on-surface-variant">เราให้บริการครอบคลุมกรุงเทพฯ ปริมณฑล และมีศูนย์บริการในภาคกลาง ตะวันออก อีสาน และใต้</p>
+                </div>
+            </div>
+            <div class="faq-item">
+                <button type="button" class="faq-trigger w-full flex items-center justify-between gap-4 p-6 text-left" aria-expanded="false">
+                    <span class="font-headline-md text-headline-md text-on-surface">2. ระบบ WTMS (E-Manifest) คืออะไรและช่วยโรงพยาบาลได้อย่างไร?</span>
+                    <span class="material-symbols-outlined faq-chevron transition-transform shrink-0">expand_more</span>
+                </button>
+                <div class="faq-panel px-6 pb-6">
+                    <p class="font-body-md text-body-md text-on-surface-variant">WTMS (E-Manifest) คือระบบบริหารจัดการขนส่งขยะติดเชื้อ ช่วยบันทึกน้ำหนัก สแกน QR ติดตามเส้นทาง และออก E-Manifest อิเล็กทรอนิกส์ได้ทันที ลดภาระงานเอกสารและตรวจสอบย้อนกลับได้ 100%</p>
+                </div>
+            </div>
+            <div class="faq-item">
+                <button type="button" class="faq-trigger w-full flex items-center justify-between gap-4 p-6 text-left" aria-expanded="false">
+                    <span class="font-headline-md text-headline-md text-on-surface">3. การจัดการมูลฝอยติดเชื้อเป็นไปตามกฎหมายหรือไม่?</span>
+                    <span class="material-symbols-outlined faq-chevron transition-transform shrink-0">expand_more</span>
+                </button>
+                <div class="faq-panel px-6 pb-6">
+                    <p class="font-body-md text-body-md text-on-surface-variant">ดำเนินการตาม พ.ร.บ. สาธารณสุข แนวปฏิบัติกระทรวงสาธารณสุข และข้อกำหนดกรมควบคุมมลพิษ ภายใต้ ISO 9001:2015 และ ISO 14001:2015</p>
+                </div>
+            </div>
+            <div class="faq-item">
+                <button type="button" class="faq-trigger w-full flex items-center justify-between gap-4 p-6 text-left" aria-expanded="false">
+                    <span class="font-headline-md text-headline-md text-on-surface">4. หากต้องการขอใบเสนอราคาต้องทำอย่างไร?</span>
+                    <span class="material-symbols-outlined faq-chevron transition-transform shrink-0">expand_more</span>
+                </button>
+                <div class="faq-panel px-6 pb-6">
+                    <p class="font-body-md text-body-md text-on-surface-variant">กรอกแบบฟอร์มในหน้าติดต่อเราด้านล่าง หรือโทร 02-817-5950 ต่อ 317 / LINE ID 0620424769 เพื่อให้เจ้าหน้าที่ประเมินปริมาณและความถี่ในการจัดเก็บ</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Contact -->
+<section id="contact" class="page-section py-section-padding bg-background">
+    <div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter items-start">
+            <div class="space-y-6">
+                <h2 class="font-headline-lg text-headline-lg text-primary">ติดต่อเรา</h2>
+                <p class="font-body-lg text-body-lg text-on-surface-variant">
+                    Thai Environment System Co., Ltd. — พร้อมให้คำปรึกษาและจัดทำใบเสนอราคาสำหรับโรงพยาบาลและองค์กรของคุณ
+                </p>
+                <ul class="space-y-4 font-body-md text-body-md text-on-surface-variant">
+                    <li class="flex items-start space-x-3">
+                        <span class="material-symbols-outlined text-primary mt-0.5">location_on</span>
+                        <span>112/45 หมู่ 6 ตำบลบางจาก อำเภอพระประแดง จังหวัดสมุทรปราการ 10130</span>
+                    </li>
+                    <li class="flex items-start space-x-3">
+                        <span class="material-symbols-outlined text-primary mt-0.5">call</span>
+                        <span><a class="hover:text-primary transition-colors" href="tel:+6628175950">02-817-5950</a> ต่อ 317, <a class="hover:text-primary transition-colors" href="tel:+66620424769">062-0424769</a></span>
+                    </li>
+                    <li class="flex items-start space-x-3">
+                        <span class="material-symbols-outlined text-primary mt-0.5">mail</span>
+                        <span><a class="hover:text-primary transition-colors" href="mailto:mk-center@thaien.co.th">mk-center@thaien.co.th</a></span>
+                    </li>
+                    <li class="flex items-start space-x-3">
+                        <span class="material-symbols-outlined text-primary mt-0.5">language</span>
+                        <span><a class="hover:text-primary transition-colors" href="https://www.tes-systems.co.th" target="_blank" rel="noopener noreferrer">www.tes-systems.co.th</a></span>
+                    </li>
+                    <li class="flex items-start space-x-3">
+                        <span class="material-symbols-outlined text-primary mt-0.5">chat</span>
+                        <span>LINE ID: <a class="hover:text-primary transition-colors" href="https://line.me/ti/p/~0620424769" target="_blank" rel="noopener noreferrer">0620424769</a></span>
+                    </li>
+                </ul>
+                <a href="company-profiles.pdf" class="inline-flex items-center gap-2 text-primary font-label-md text-label-md hover:text-primary-container transition-colors" download>
+                    <span class="material-symbols-outlined text-lg">picture_as_pdf</span>
+                    <span>ดาวน์โหลด Company Profile (PDF)</span>
+                </a>
+            </div>
+            <form id="contact-form" class="quote-form-panel space-y-4" novalidate>
+                <h3 class="quote-form-panel__title font-headline-md text-headline-md">ขอใบเสนอราคา</h3>
+                <div>
+                    <label class="font-label-md text-label-md text-on-surface block mb-1" for="contact-name">ชื่อผู้ติดต่อ</label>
+                    <input class="form-input" id="contact-name" name="name" type="text" required autocomplete="name"/>
+                </div>
+                <div>
+                    <label class="font-label-md text-label-md text-on-surface block mb-1" for="contact-org">ชื่อองค์กร</label>
+                    <input class="form-input" id="contact-org" name="organization" type="text" required/>
+                </div>
+                <div>
+                    <label class="font-label-md text-label-md text-on-surface block mb-1" for="contact-email">อีเมล</label>
+                    <input class="form-input" id="contact-email" name="email" type="email" required autocomplete="email"/>
+                </div>
+                <div>
+                    <label class="font-label-md text-label-md text-on-surface block mb-1" for="contact-message">รายละเอียดเพิ่มเติม</label>
+                    <textarea class="form-input min-h-[120px]" id="contact-message" name="message" rows="4"></textarea>
+                </div>
+                <button type="submit" class="w-full bg-primary text-on-primary font-label-md text-label-md px-6 py-3 rounded-[0.75rem] hover:bg-primary/90 transition-colors border-2 border-primary">ส่งคำขอ</button>
+                <p id="contact-form-status" class="hidden font-body-md text-body-md text-secondary text-center" role="status"></p>
+            </form>
+        </div>
+    </div>
+</section>
+
+<!-- Trust (social proof — ท้ายหน้าก่อน footer) -->
+<section id="trust" class="page-section site-section-divider py-12 md:py-16 bg-background overflow-x-clip" aria-labelledby="trust-heading">
+    <div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop">
+        <div class="trust-section-header text-center max-w-3xl mx-auto mb-8 md:mb-10">
+            <h2 id="trust-heading" class="font-headline-lg text-headline-lg text-primary">
+                ขอขอบคุณลูกค้าที่ไว้วางใจ TES Group
+            </h2>
+        </div>
+        <div class="trust-slider-wrap">
+            <button type="button" class="trust-slider-btn trust-slider-btn--prev" id="trust-slider-prev" aria-label="เลื่อนโลโก้ก่อนหน้า">
+                <span class="material-symbols-outlined">chevron_left</span>
+            </button>
+            <div class="trust-slider-viewport">
+                <div class="trust-logo-grid" id="trust-logo-track" role="list" aria-label="โลโก้พันธมิตร">
+                <div class="client-logo-cell" role="listitem"><img alt="พันธมิตรโรงพยาบาล 1" class="client-logo" src="images/hospital%201.jpg" loading="lazy"/></div>
+                <div class="client-logo-cell" role="listitem"><img alt="พันธมิตรโรงพยาบาล 2" class="client-logo" src="images/hospital%202.jpg" loading="lazy"/></div>
+                <div class="client-logo-cell" role="listitem"><img alt="พันธมิตรโรงพยาบาล 3" class="client-logo" src="images/hospital%203.jpg" loading="lazy"/></div>
+                <div class="client-logo-cell" role="listitem"><img alt="พันธมิตรโรงพยาบาล 4" class="client-logo" src="images/hospital%204.jpg" loading="lazy"/></div>
+                <div class="client-logo-cell" role="listitem"><img alt="พันธมิตรโรงพยาบาล 5" class="client-logo" src="images/hospital%205.jpg" loading="lazy"/></div>
+                <div class="client-logo-cell" role="listitem"><img alt="พันธมิตรโรงพยาบาล 6" class="client-logo" src="images/hospital%201.jpg" loading="lazy"/></div>
+                <div class="client-logo-cell" role="listitem"><img alt="พันธมิตรโรงพยาบาล 7" class="client-logo" src="images/hospital%202.jpg" loading="lazy"/></div>
+                <div class="client-logo-cell" role="listitem"><img alt="พันธมิตรโรงพยาบาล 8" class="client-logo" src="images/hospital%203.jpg" loading="lazy"/></div>
+                <div class="client-logo-cell" role="listitem"><img alt="พันธมิตรโรงพยาบาล 9" class="client-logo" src="images/hospital%204.jpg" loading="lazy"/></div>
+                <div class="client-logo-cell" role="listitem"><img alt="พันธมิตรโรงพยาบาล 10" class="client-logo" src="images/hospital%205.jpg" loading="lazy"/></div>
+                </div>
+            </div>
+            <button type="button" class="trust-slider-btn trust-slider-btn--next" id="trust-slider-next" aria-label="เลื่อนโลโก้ถัดไป">
+                <span class="material-symbols-outlined">chevron_right</span>
+            </button>
+        </div>
+        <p class="trust-swipe-hint font-body-md text-body-md text-on-surface-variant text-center mt-3 md:hidden">ปัดซ้าย–ขวา หรือใช้ปุ่มเพื่อดูพันธมิตรเพิ่มเติม</p>
+    </div>
+</section>
+
+<!-- Footer -->
+<footer class="bg-inverse-surface text-inverse-on-surface w-full pt-section-padding pb-8">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-gutter px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto">
+        <div class="space-y-4">
+            <a class="flex items-center mb-4" href="#home">
+                <img alt="TES — Thai Environment System" class="h-12 w-auto brightness-0 invert" src="assets/logo.png" width="144" height="48"/>
+            </a>
+            <p class="font-body-md text-body-md opacity-90">
+                Energy for Environment — Waste Management Specialist<br/>
+                112/45 หมู่ 6 บางจาก พระประแดง สมุทรปราการ 10130
+            </p>
+        </div>
+        <div>
+            <h4 class="font-headline-md text-headline-md mb-4">บริษัท</h4>
+            <ul class="space-y-2">
+                <li><a class="font-body-md text-body-md opacity-80 hover:opacity-100 transition-opacity" href="#about">พันธกิจ</a></li>
+                <li><a class="font-body-md text-body-md opacity-80 hover:opacity-100 transition-opacity" href="#services">บริการ</a></li>
+                <li><a class="font-body-md text-body-md opacity-80 hover:opacity-100 transition-opacity" href="company-profiles.pdf" download>Company Profile (PDF)</a></li>
+                <li><a class="font-body-md text-body-md opacity-80 hover:opacity-100 transition-opacity" href="#process">มาตรฐานความปลอดภัย</a></li>
+            </ul>
+        </div>
+        <div>
+            <h4 class="font-headline-md text-headline-md mb-4">ข้อมูล</h4>
+            <ul class="space-y-2">
+                <li><a class="font-body-md text-body-md opacity-80 hover:opacity-100 transition-opacity" href="news.html">ข่าวสาร</a></li>
+                <li><a class="font-body-md text-body-md opacity-80 hover:opacity-100 transition-opacity" href="#faq">คำถามที่พบบ่อย</a></li>
+                <li><a class="font-body-md text-body-md opacity-80 hover:opacity-100 transition-opacity" href="#">นโยบายความเป็นส่วนตัว</a></li>
+            </ul>
+        </div>
+        <div>
+            <h4 class="font-headline-md text-headline-md mb-4">ติดต่อ</h4>
+            <div class="footer-social" aria-label="ช่องทางโซเชียล">
+                <a class="footer-social__link footer-social__link--line" href="https://line.me/ti/p/~0620424769" target="_blank" rel="noopener noreferrer" aria-label="LINE TES">
+                    <svg class="footer-social__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path fill="currentColor" d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/>
+                    </svg>
+                </a>
+                <a class="footer-social__link footer-social__link--facebook" href="#" aria-label="Facebook TES">
+                    <svg class="footer-social__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path fill="currentColor" d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/>
+                    </svg>
+                </a>
+            </div>
+            <ul class="footer-contact-list">
+                <li>
+                    <a href="mailto:mk-center@thaien.co.th">
+                        <span class="material-symbols-outlined footer-contact-list__icon" aria-hidden="true">mail</span>
+                        <span>mk-center@thaien.co.th</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="tel:+6628175950">
+                        <span class="material-symbols-outlined footer-contact-list__icon" aria-hidden="true">call</span>
+                        <span>02-817-5950 ต่อ 317</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="tel:+66620424769">
+                        <span class="material-symbols-outlined footer-contact-list__icon" aria-hidden="true">smartphone</span>
+                        <span>062-0424769</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+    <div class="mt-12 pt-8 border-t border-inverse-on-surface/10 px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto text-center">
+        <p class="font-body-md text-body-md opacity-70">
+            © 2026 Thai Environment System Co., Ltd. (TES). Energy for Environment.
+        </p>
+    </div>
+</footer>
+
+<!-- Video modal -->
+<div id="video-modal" class="fixed inset-0 z-[60] items-center justify-center p-4 bg-black/70" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="video-modal-title">
+    <div class="video-modal-overlay absolute inset-0" aria-hidden="true"></div>
+    <div class="relative bg-background rounded-2xl p-4 md:p-6 max-w-4xl w-full shadow-xl z-10">
+        <button type="button" id="video-modal-close" class="absolute top-3 right-3 md:top-4 md:right-4 text-on-surface-variant p-1 z-10 bg-background/90 rounded-full" aria-label="ปิดวิดีโอ">
+            <span class="material-symbols-outlined">close</span>
+        </button>
+        <h2 id="video-modal-title" class="sr-only">วิดีโอแนะนำ TES</h2>
+        <video
+            id="intro-video-modal"
+            class="video-modal-player"
+            src="mov1.mp4"
+            poster="assets/hero-truck.jpg"
+            controls
+            playsinline
+            preload="metadata"
+        ></video>
+    </div>
+</div>
+
+<div id="search-modal" class="search-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="search-modal-title">
+    <div class="search-modal__overlay" data-search-close aria-hidden="true"></div>
+    <div class="search-modal__panel" role="document">
+        <div class="search-modal__header">
+            <h2 id="search-modal-title" class="font-headline-md text-headline-md text-on-surface">ค้นหา</h2>
+            <button type="button" class="search-modal__close" id="search-modal-close" aria-label="ปิดการค้นหา">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        <div class="search-modal__field-wrap">
+            <span class="material-symbols-outlined search-modal__field-icon" aria-hidden="true">search</span>
+            <input type="search" id="search-input" class="search-modal__input" placeholder="ใส่คีย์เวิร์ดเพื่อค้นหา" autocomplete="off" enterkeyhint="search"/>
+        </div>
+        <p class="search-modal__hint font-body-md text-body-md text-on-surface-variant">พิมพ์คำค้นหาเพื่อดูผลลัพธ์ทันที · กด Esc เพื่อปิด</p>
+        <div class="search-modal__results" id="search-results" role="listbox" aria-label="ผลการค้นหา"></div>
+        <p class="search-modal__empty font-body-md text-body-md text-on-surface-variant" id="search-empty" hidden>ไม่พบผลลัพธ์ที่ตรงกับคำค้นหา</p>
+    </div>
+</div>
+
+<button type="button" id="back-to-top" class="back-to-top" aria-label="กลับขึ้นด้านบน" aria-hidden="true">
+    <span class="material-symbols-outlined" aria-hidden="true">keyboard_arrow_up</span>
+</button>
+
+<script src="assets/site-data.js"></script>
+<script src="support.js"></script>
+</body>
+</html>
