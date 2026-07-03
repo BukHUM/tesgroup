@@ -55,6 +55,11 @@
         || $navUser->hasWebPermission('feedback')
         || $navUser->canManageFeedbackTickets();
     $showSettingsMenu = $navUser->hasAnyWebPermission(['settings', 'mobile_settings']);
+
+    $pendingDeviceRegistrationCount = 0;
+    if ($navUser->hasWebPermission('users')) {
+        $pendingDeviceRegistrationCount = app(\App\Services\Mobile\MobileDeviceRegistrationRequestService::class)->pendingCount();
+    }
 @endphp
 
 <nav class="tes-sidebar__nav" aria-label="เมนูหลัก">
@@ -124,10 +129,23 @@
             <div id="staffAdminSubmenu" class="tes-nav-submenu {{ $isUserAdminSection ? '' : 'hidden' }}">
                 @if($navUser->hasWebPermission('users'))
                 <a href="{{ route('users.index') }}"
-                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('users.*') ? 'tes-nav-link--active' : '' }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('users.index') || request()->routeIs('users.create') || request()->routeIs('users.edit') || request()->routeIs('users.show') ? 'tes-nav-link--active' : '' }}"
                    data-tooltip="พนักงาน">
-                    <i class="fas fa-users {{ request()->routeIs('users.*') ? '' : 'text-emerald-500' }}"></i>
+                    <i class="fas fa-users {{ request()->routeIs('users.index') || request()->routeIs('users.create') || request()->routeIs('users.edit') || request()->routeIs('users.show') ? '' : 'text-emerald-500' }}"></i>
                     <span class="sidebar-text">พนักงาน</span>
+                </a>
+                <a href="{{ route('users.device-registration-requests') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('users.device-registration-requests') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="คำขอลงทะเบียนเครื่อง">
+                    <i class="fas fa-mobile-screen-button {{ request()->routeIs('users.device-registration-requests') ? '' : 'text-cyan-600' }}"></i>
+                    <span class="sidebar-text flex items-center gap-2">
+                        <span>คำขอลงทะเบียนเครื่อง</span>
+                        @if($pendingDeviceRegistrationCount > 0)
+                            <span class="inline-flex min-w-[1.1rem] items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-4 text-white">
+                                {{ $pendingDeviceRegistrationCount }}
+                            </span>
+                        @endif
+                    </span>
                 </a>
                 @endif
                 @if($navUser->canManageRoles())

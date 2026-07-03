@@ -92,6 +92,18 @@ class UserController extends Controller
     }
 
     /**
+     * คำขอลงทะเบียนเครื่องมือถือที่รออนุมัติ
+     */
+    public function deviceRegistrationRequests(Request $request)
+    {
+        $pendingDeviceRequests = app(MobileDeviceRegistrationRequestService::class)
+            ->pendingRequests(100);
+        $highlightId = (int) $request->query('highlight', 0);
+
+        return view('users.device-registration-requests', compact('pendingDeviceRequests', 'highlightId'));
+    }
+
+    /**
      * ส่งออกรายการพนักงานเป็น Excel (.xlsx) ตามตัวกรองปัจจุบัน
      */
     public function export(Request $request): StreamedResponse

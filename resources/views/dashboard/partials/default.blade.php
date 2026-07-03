@@ -31,6 +31,8 @@
     </form>
 @endif
 
+@include('dashboard.partials.pending-device-registration')
+
 @include('dashboard.partials.kpi-cards', [
     'default_dashboard' => $default_dashboard ?? null,
 ])
@@ -97,6 +99,21 @@
                         <div>
                             <p class="font-medium text-gray-900">รถที่กำลังปฏิบัติงาน</p>
                             <p class="text-sm text-gray-600">ดูรายละเอียดรถและจุดเก็บวันนี้</p>
+                        </div>
+                    </a>
+                    @endif
+                    @if(auth()->user()?->hasWebPermission('users') && !empty($pending_device_registration_count))
+                    <a href="{{ route('users.device-registration-requests') }}"
+                       class="dashboard-quick-action flex items-center p-4 bg-cyan-50 rounded-lg hover:bg-cyan-100 transition-colors">
+                        <div class="w-10 h-10 bg-cyan-100 rounded-lg flex items-center justify-center mr-3 relative">
+                            <i class="fas fa-mobile-screen-button text-cyan-700"></i>
+                            <span class="absolute -top-1 -right-1 min-w-[1.1rem] rounded-full bg-red-500 px-1 text-[10px] font-bold leading-4 text-white text-center">
+                                {{ $pending_device_registration_count }}
+                            </span>
+                        </div>
+                        <div>
+                            <p class="font-medium text-gray-900">คำขอลงทะเบียนเครื่อง</p>
+                            <p class="text-sm text-gray-600">อนุมัติรหัสเครื่องจากแอป WTMS</p>
                         </div>
                     </a>
                     @endif

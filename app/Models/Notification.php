@@ -120,6 +120,7 @@ class Notification extends Model
             'feedback_ticket_reply_staff' => ['icon' => 'fa-headset', 'color' => 'text-blue-600', 'bg' => 'bg-blue-100'],
             'feedback_ticket_reply_reporter' => ['icon' => 'fa-comment-dots', 'color' => 'text-teal-600', 'bg' => 'bg-teal-100'],
             'feedback_ticket_assigned' => ['icon' => 'fa-user-check', 'color' => 'text-indigo-600', 'bg' => 'bg-indigo-100'],
+            'mobile_device_registration_request' => ['icon' => 'fa-mobile-screen', 'color' => 'text-cyan-600', 'bg' => 'bg-cyan-100'],
             default => ['icon' => 'fa-bell', 'color' => 'text-blue-600', 'bg' => 'bg-blue-100'],
         };
     }
@@ -130,6 +131,12 @@ class Notification extends Model
 
         if (! empty($data['feedback_ticket_id'])) {
             return route('feedback.show', (int) $data['feedback_ticket_id']);
+        }
+
+        if (! empty($data['device_registration_request_id'])) {
+            return route('users.device-registration-requests', [
+                'highlight' => (int) $data['device_registration_request_id'],
+            ]);
         }
 
         if (! empty($data['transaction_id'])) {

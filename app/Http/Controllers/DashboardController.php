@@ -9,6 +9,7 @@ use App\Services\Dashboard\DashboardDefaultService;
 use App\Services\Dashboard\DashboardExecutiveService;
 use App\Services\Dashboard\DashboardOperationsService;
 use App\Services\Dashboard\DashboardStatsService;
+use App\Services\Mobile\MobileDeviceRegistrationRequestService;
 use App\Support\OnlineUserStats;
 use App\Support\PortalOnlineStats;
 use App\Support\TransactionTables;
@@ -68,6 +69,9 @@ class DashboardController extends Controller
             'live_stats' => $liveStats,
             'recent_activities' => $recentActivities,
             'alerts' => $alerts,
+            'pending_device_registration_count' => $user->hasWebPermission('users')
+                ? app(MobileDeviceRegistrationRequestService::class)->pendingCount()
+                : 0,
         ];
 
         if ($active->code === Dashboard::CODE_EXECUTIVE) {

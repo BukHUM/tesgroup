@@ -94,6 +94,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission:users,user'])->group(function () {
+        Route::get('users/device-registration-requests', [UserController::class, 'deviceRegistrationRequests'])->name('users.device-registration-requests');
         Route::get('users/export', [UserController::class, 'export'])->name('users.export');
         Route::post('users/import/preview', [UserController::class, 'importPreview'])->name('users.import.preview');
         Route::post('users/import', [UserController::class, 'import'])->name('users.import');

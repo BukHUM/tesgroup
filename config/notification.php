@@ -62,6 +62,15 @@ return [
         'email' => ['enabled' => false, 'recipient_mode' => 'none', 'recipient_payload' => null],
       ],
     ],
+    'mobile_device_registration_request' => [
+      'label' => 'คำขอลงทะเบียนเครื่องมือถือ',
+      'group' => 'system',
+      'channels' => ['web', 'email'],
+      'default' => [
+        'web' => ['enabled' => true, 'recipient_mode' => 'permission', 'recipient_payload' => ['permissions' => ['users']]],
+        'email' => ['enabled' => false, 'recipient_mode' => 'permission', 'recipient_payload' => ['permissions' => ['users']]],
+      ],
+    ],
     'backup_completed' => [
       'label' => 'สำรองข้อมูลสำเร็จ',
       'group' => 'system',

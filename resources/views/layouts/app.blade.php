@@ -481,6 +481,10 @@
                             iconClass = 'fas fa-user-check';
                             iconColor = 'text-indigo-500';
                             break;
+                        case 'mobile_device_registration_request':
+                            iconClass = 'fas fa-mobile-screen-button';
+                            iconColor = 'text-cyan-600';
+                            break;
                         default:
                             iconClass = 'fas fa-bell';
                             iconColor = 'text-blue-500';

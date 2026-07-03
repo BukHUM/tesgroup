@@ -241,6 +241,7 @@ class NotificationRuleService
                 'feedback_ticket_created',
                 'feedback_ticket_status',
                 'feedback_ticket_reply',
+                'mobile_device_registration_request',
             ], true);
         }
 

@@ -101,7 +101,7 @@ class MobileDeviceRegistrationRequestService
                     'processed_at' => now(),
                 ]);
 
-            MobileDeviceRegistrationRequest::query()->create([
+            $request = MobileDeviceRegistrationRequest::query()->create([
                 'user_id' => $user->id,
                 'user_code' => $normalizedCode,
                 'device_id' => $normalizedDeviceId,
@@ -109,6 +109,8 @@ class MobileDeviceRegistrationRequestService
                 'device_note' => $deviceNote !== null ? mb_substr(trim($deviceNote), 0, 255) : null,
                 'status' => MobileDeviceRegistrationRequest::STATUS_PENDING,
             ]);
+
+            app(MobileDeviceRegistrationNotificationService::class)->notifyNewRequest($request);
         });
 
         return [
@@ -122,12 +124,27 @@ class MobileDeviceRegistrationRequestService
      */
     public function pendingRequests(int $limit = 30): Collection
     {
+        if (! Schema::hasTable('tb_mobile_device_registration_requests')) {
+            return collect();
+        }
+
         return MobileDeviceRegistrationRequest::query()
             ->with(['user:id,full_name,user_code,uname'])
             ->where('status', MobileDeviceRegistrationRequest::STATUS_PENDING)
             ->orderByDesc('created_at')
             ->limit($limit)
             ->get();
+    }
+
+    public function pendingCount(): int
+    {
+        if (! Schema::hasTable('tb_mobile_device_registration_requests')) {
+            return 0;
+        }
+
+        return MobileDeviceRegistrationRequest::query()
+            ->where('status', MobileDeviceRegistrationRequest::STATUS_PENDING)
+            ->count();
     }
 
     public function latestPendingForUser(int $userId): ?MobileDeviceRegistrationRequest

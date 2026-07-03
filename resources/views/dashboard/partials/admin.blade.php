@@ -1,5 +1,7 @@
 @include('dashboard.partials.kpi-cards')
 
+@include('dashboard.partials.pending-device-registration')
+
 @if(!empty($admin_routes))
     <div class="dashboard-panel bg-white rounded-lg shadow-sm border border-gray-200 mb-8">
         <div class="p-5 border-b border-gray-200">
