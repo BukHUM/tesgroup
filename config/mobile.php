@@ -41,6 +41,8 @@ return [
         'mobile_menu_checkin_prepare_enabled' => '1',
         'mobile_menu_tank_change_enabled' => '1',
         'mobile_menu_first_weight_enabled' => '1',
+        'mobile_menu_factory_visit_enabled' => '1',
+        'mobile_menu_end_of_day_enabled' => '1',
         'mobile_home_employee_profile_enabled' => '1',
     ],
 
@@ -97,10 +99,12 @@ return [
     'home_layout' => [
         'menu_labels' => [
             'collection' => 'รวมรายการเก็บขนมูลฝอย',
-            'factory' => 'รายการส่งมูลฝoxyโroงงานเผา',
+            'factory' => 'รายการส่งมูลฝอยโรงงานเผา',
+            'factory_visit' => 'รับมอบทั้งคัน (ชั่ง gross/tare)',
             'checkin_prepare' => 'สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ',
             'tank_change' => 'ร้องขอเปลี่ยนข้อมูลถัง',
             'first_weight' => 'เก็บน้ำหนักถังครั้งแรก',
+            'end_of_day' => 'ปิดงาน / คืนอุปกรณ์',
         ],
         'widget_labels' => [
             'server_clock' => 'นาฬิกา / วันที่ server',
@@ -137,11 +141,18 @@ return [
             'api/mobiletransaction/fac',
             'api/mobiletransection/fac',
         ],
+        'factory_visit' => [
+            'api/mobile/factory-visit',
+            'api/mobile/factory-visit/*',
+        ],
         'first_weight' => [
             'api/firstweight/*',
         ],
         'tank_change' => [
             'api/requestchange/*',
+        ],
+        'end_of_day' => [
+            'api/checkin/checkout',
         ],
     ],
 

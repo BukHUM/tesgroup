@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\Factory;
 use App\Models\MyUser;
+use App\Services\Mobile\MobileAppVersionService;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobileRemoteConfigService;
@@ -445,11 +446,8 @@ class UserController extends Controller
     /**
      * Get app version
      */
-    public function getAppVersion()
+    public function getAppVersion(): string
     {
-        $data = DB::select('select * from tb_appversion');
-        $appver = $data[0]->version_id;
-
-        return $appver;
+        return app(MobileAppVersionService::class)->current();
     }
 }

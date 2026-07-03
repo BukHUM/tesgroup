@@ -10,9 +10,11 @@ class MobileHomeLayoutDefinition
     public const MENU_KEYS = [
         'collection',
         'factory',
+        'factory_visit',
         'checkin_prepare',
         'tank_change',
         'first_weight',
+        'end_of_day',
     ];
 
     /** @var list<string> */
@@ -35,9 +37,11 @@ class MobileHomeLayoutDefinition
                 'menus' => [
                     'collection' => true,
                     'factory' => true,
+                    'factory_visit' => true,
                     'checkin_prepare' => false,
                     'tank_change' => false,
                     'first_weight' => false,
+                    'end_of_day' => false,
                 ],
             ],
             Dashboard::CODE_ADMIN => [
@@ -49,9 +53,11 @@ class MobileHomeLayoutDefinition
                 'menus' => [
                     'collection' => true,
                     'factory' => false,
+                    'factory_visit' => true,
                     'checkin_prepare' => true,
                     'tank_change' => false,
                     'first_weight' => false,
+                    'end_of_day' => true,
                 ],
             ],
         };
@@ -96,6 +102,14 @@ class MobileHomeLayoutDefinition
             } else {
                 $menus[$menuKey] = $preset['menus'][$menuKey] ?? false;
             }
+        }
+
+        // เดิม factory_visit แสดงคู่กับ factory — คงพฤติกรรมถ้ายังไม่เคยบันทึกแยก
+        if (! array_key_exists('factory_visit', $rawMenus) && ($menus['factory'] ?? false)) {
+            $menus['factory_visit'] = true;
+        }
+        if (! array_key_exists('end_of_day', $rawMenus)) {
+            $menus['end_of_day'] = $preset['menus']['end_of_day'] ?? true;
         }
 
         return [
@@ -148,7 +162,7 @@ class MobileHomeLayoutDefinition
     ): array {
         $menus = [];
         foreach (self::MENU_KEYS as $menuKey) {
-            $globalKey = 'menu_'.($menuKey === 'checkin_prepare' ? 'checkin_prepare' : $menuKey);
+            $globalKey = 'menu_'.$menuKey;
             $globalOn = (bool) ($globalFeatures[$globalKey] ?? true);
             $menus[$menuKey] = $globalOn && ($layout['menus'][$menuKey] ?? false);
         }
