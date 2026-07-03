@@ -24,7 +24,7 @@
                                 <th class="py-1 pr-4 font-medium">แพลตฟอร์ม</th>
                                 <th class="py-1 pr-4 font-medium">หมายเหตุ</th>
                                 <th class="py-1 pr-4 font-medium">เมื่อ</th>
-                                <th class="py-1 font-medium"></th>
+                                <th class="py-1 font-medium">ดำเนินการ</th>
                             </tr>
                         </thead>
                         <tbody class="text-cyan-900">
@@ -41,12 +41,28 @@
                                     <td class="py-2 pr-4 text-xs">{{ $requestRow->device_note ?: '—' }}</td>
                                     <td class="py-2 pr-4 whitespace-nowrap">{{ $requestRow->created_at?->format('d/m/Y H:i') }}</td>
                                     <td class="py-2">
-                                        @if($requestRow->user_id)
-                                            <a href="{{ route('users.edit', $requestRow->user_id) }}#mobile-login"
-                                               class="text-primary-700 hover:text-primary-900 font-medium">
-                                                เปิดแก้ไข
-                                            </a>
-                                        @endif
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <form method="POST"
+                                                  action="{{ route('users.device-registration-requests.approve', $requestRow) }}"
+                                                  class="inline"
+                                                  onsubmit="return confirm('อนุมัติและบันทึกรหัสเครื่อง {{ $requestRow->device_id }} ให้ {{ $requestRow->user?->full_name ?? $requestRow->user_code }} ?')">
+                                                @csrf
+                                                <button type="submit"
+                                                        class="inline-flex items-center rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700">
+                                                    อนุมัติ
+                                                </button>
+                                            </form>
+                                            <form method="POST"
+                                                  action="{{ route('users.device-registration-requests.reject', $requestRow) }}"
+                                                  class="inline"
+                                                  onsubmit="return confirm('ไม่อนุมัติคำขอนี้?')">
+                                                @csrf
+                                                <button type="submit"
+                                                        class="inline-flex items-center rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50">
+                                                    ไม่อนุมัติ
+                                                </button>
+                                            </form>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach
@@ -54,7 +70,7 @@
                     </table>
                 </div>
                 <p class="mt-2 text-xs text-cyan-800">
-                    เปิดแก้ไขพนักงาน → วางรหัสเครื่องในช่อง IMEI / รหัสเครื่อง แล้วบันทึก
+                    กด「อนุมัติ」เพื่อบันทึกรหัสเครื่องลงข้อมูลพนักงานทันที (เหมือนกรอกในหน้าแก้ไขพนักงาน)
                 </p>
             </div>
         </div>

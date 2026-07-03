@@ -19,6 +19,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\User;
 use App\Models\Department;
 use App\Models\Factory;
+use App\Models\MobileDeviceRegistrationRequest;
 use App\Models\ParentZone;
 use App\Models\Role;
 use Illuminate\Support\Facades\Hash;
@@ -101,6 +102,46 @@ class UserController extends Controller
         $highlightId = (int) $request->query('highlight', 0);
 
         return view('users.device-registration-requests', compact('pendingDeviceRequests', 'highlightId'));
+    }
+
+    public function approveDeviceRegistrationRequest(
+        Request $request,
+        MobileDeviceRegistrationRequest $deviceRegistrationRequest,
+    ): RedirectResponse {
+        if ($deviceRegistrationRequest->status !== MobileDeviceRegistrationRequest::STATUS_PENDING) {
+            return redirect()
+                ->back()
+                ->with('error', 'คำขอนี้ดำเนินการแล้ว');
+        }
+
+        $result = app(MobileDeviceRegistrationRequestService::class)->approve(
+            (int) $deviceRegistrationRequest->id,
+            (int) auth()->id(),
+        );
+
+        return redirect()
+            ->back()
+            ->with($result['fnsuccess'] ? 'success' : 'error', $result['message']);
+    }
+
+    public function rejectDeviceRegistrationRequest(
+        Request $request,
+        MobileDeviceRegistrationRequest $deviceRegistrationRequest,
+    ): RedirectResponse {
+        if ($deviceRegistrationRequest->status !== MobileDeviceRegistrationRequest::STATUS_PENDING) {
+            return redirect()
+                ->back()
+                ->with('error', 'คำขอนี้ดำเนินการแล้ว');
+        }
+
+        $result = app(MobileDeviceRegistrationRequestService::class)->reject(
+            (int) $deviceRegistrationRequest->id,
+            (int) auth()->id(),
+        );
+
+        return redirect()
+            ->back()
+            ->with($result['fnsuccess'] ? 'success' : 'error', $result['message']);
     }
 
     /**

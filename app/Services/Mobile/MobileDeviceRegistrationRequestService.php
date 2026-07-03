@@ -4,6 +4,7 @@ namespace App\Services\Mobile;
 
 use App\Models\MobileDeviceRegistrationRequest;
 use App\Models\User;
+use App\Support\AuditLogRecorder;
 use App\Support\MobileDeviceId;
 use App\Support\UserIdentifierNormalizer;
 use Illuminate\Support\Collection;
@@ -172,6 +173,141 @@ class MobileDeviceRegistrationRequestService
                 'processed_by' => $processedBy,
                 'processed_at' => now(),
             ]);
+    }
+
+    /**
+     * @return array{fnsuccess: bool, message: string}
+     */
+    public function approve(int $requestId, int $processedBy): array
+    {
+        if (! Schema::hasTable('tb_mobile_device_registration_requests')) {
+            return [
+                'fnsuccess' => false,
+                'message' => 'ระบบคำขอลงทะเบียนเครื่องยังไม่พร้อมใช้งาน',
+            ];
+        }
+
+        return DB::transaction(function () use ($requestId, $processedBy) {
+            $registrationRequest = MobileDeviceRegistrationRequest::query()
+                ->where('id', $requestId)
+                ->where('status', MobileDeviceRegistrationRequest::STATUS_PENDING)
+                ->lockForUpdate()
+                ->first();
+
+            if ($registrationRequest === null) {
+                return [
+                    'fnsuccess' => false,
+                    'message' => 'ไม่พบคำขอหรือดำเนินการแล้ว',
+                ];
+            }
+
+            $user = User::query()->find($registrationRequest->user_id);
+            if ($user === null) {
+                return [
+                    'fnsuccess' => false,
+                    'message' => 'ไม่พบข้อมูลพนักงานที่เกี่ยวข้อง',
+                ];
+            }
+
+            if ((int) $user->inactive === 1) {
+                return [
+                    'fnsuccess' => false,
+                    'message' => 'บัญชีพนักงานนี้ถูกปิดใช้งาน',
+                ];
+            }
+
+            $deviceId = MobileDeviceId::normalize($registrationRequest->device_id);
+            if ($deviceId === null || ! MobileDeviceId::isValid($deviceId)) {
+                return [
+                    'fnsuccess' => false,
+                    'message' => 'รหัสเครื่องในคำขอไม่ถูกต้อง',
+                ];
+            }
+
+            $boundElsewhere = User::query()
+                ->where('mobile_device_id', $deviceId)
+                ->where('id', '!=', $user->id)
+                ->exists();
+            if ($boundElsewhere) {
+                return [
+                    'fnsuccess' => false,
+                    'message' => 'รหัสเครื่องนี้ถูกผูกกับพนักงานคนอื่นแล้ว',
+                ];
+            }
+
+            $userBefore = AuditLogRecorder::userSnapshot($user);
+
+            $note = trim((string) ($registrationRequest->device_note ?? ''));
+            $user->update([
+                'mobile_device_id' => $deviceId,
+                'mobile_device_note' => $note !== '' ? $note : $user->mobile_device_note,
+                'update_by' => $processedBy,
+            ]);
+
+            $registrationRequest->update([
+                'status' => MobileDeviceRegistrationRequest::STATUS_APPROVED,
+                'processed_by' => $processedBy,
+                'processed_at' => now(),
+            ]);
+
+            MobileDeviceRegistrationRequest::query()
+                ->where('user_id', $user->id)
+                ->where('status', MobileDeviceRegistrationRequest::STATUS_PENDING)
+                ->where('id', '!=', $registrationRequest->id)
+                ->update([
+                    'status' => MobileDeviceRegistrationRequest::STATUS_SUPERSEDED,
+                    'processed_by' => $processedBy,
+                    'processed_at' => now(),
+                ]);
+
+            $user->refresh();
+            try {
+                AuditLogRecorder::recordUserUpdate($user, $userBefore);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
+            return [
+                'fnsuccess' => true,
+                'message' => 'อนุมัติและบันทึกรหัสเครื่องให้ '.$user->full_name.' แล้ว',
+            ];
+        });
+    }
+
+    /**
+     * @return array{fnsuccess: bool, message: string}
+     */
+    public function reject(int $requestId, int $processedBy): array
+    {
+        if (! Schema::hasTable('tb_mobile_device_registration_requests')) {
+            return [
+                'fnsuccess' => false,
+                'message' => 'ระบบคำขอลงทะเบียนเครื่องยังไม่พร้อมใช้งาน',
+            ];
+        }
+
+        $registrationRequest = MobileDeviceRegistrationRequest::query()
+            ->where('id', $requestId)
+            ->where('status', MobileDeviceRegistrationRequest::STATUS_PENDING)
+            ->first();
+
+        if ($registrationRequest === null) {
+            return [
+                'fnsuccess' => false,
+                'message' => 'ไม่พบคำขอหรือดำเนินการแล้ว',
+            ];
+        }
+
+        $registrationRequest->update([
+            'status' => MobileDeviceRegistrationRequest::STATUS_REJECTED,
+            'processed_by' => $processedBy,
+            'processed_at' => now(),
+        ]);
+
+        return [
+            'fnsuccess' => true,
+            'message' => 'ปฏิเสธคำขอลงทะเบียนเครื่องแล้ว',
+        ];
     }
 
     /**
