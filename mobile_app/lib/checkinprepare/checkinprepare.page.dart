@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.component.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -26,11 +27,13 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
   CheckInPrepareController contrl = CheckInPrepareController();
   bool _isLoading = true;
 
-  /// ส่งค่า [CheckInPrepareController.isNeedCheckIN] กลับหน้าแรกเฉพาะเมื่อมีข้อมูล check-in
-  /// หรือสถานะเปลี่ยนจากค่าเริ่มต้น — ถ้าแค่กดย้อนกลับโดยไม่สแกน ส่ง null เพื่อไม่ให้เมนูหน้าแรกถูกซ่อน
+  /// ส่ง `false` เมื่อมีความคืบหน้า check-in แล้ว — `null` เมื่อยังไม่สแกนอะไร
   Object? _exitResultForParent() {
-    if (contrl.datas.isNotEmpty || !contrl.isNeedCheckIN) {
-      return contrl.isNeedCheckIN;
+    final hasProgress = contrl.datas.isNotEmpty ||
+        contrl.carID.isNotEmpty ||
+        contrl.dataBin.group2.isNotEmpty;
+    if (!contrl.isNeedCheckIN || hasProgress) {
+      return false;
     }
     return null;
   }
@@ -52,6 +55,7 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
     setState(() => _isLoading = true);
     try {
       await MobileConfigService.instance.loadCached();
+      await contrl.restoreFacIdFromStorage();
       await contrl.getdtFac(context, setState);
       if (mounted) {
         setState(() {
@@ -60,7 +64,19 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
           }
         });
       }
-      await contrl.restoreCarFromStorage(context, setState);
+      await contrl.restoreLocalSession(setState);
+      if (!CheckInPrepareSessionCache.hasRestorableData(contrl)) {
+        await contrl.restoreTodaySession(context, setState);
+      }
+      if (contrl.carID.isEmpty) {
+        await contrl.restoreCarFromStorage(context, setState);
+      } else if (contrl.facID.isNotEmpty && contrl.dataBin.group2.isEmpty) {
+        await contrl.getDTchange(setState, context, contrl.facID);
+      }
+      contrl.syncCarNoFromDatas();
+      if (mounted && contrl.facID.isNotEmpty) {
+        setState(() => compnt.selectfacID = contrl.facID);
+      }
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -113,41 +129,17 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                     titleColor: AppTheme.primary600,
                     children: <Widget>[
                       const SizedBox(height: AppTheme.gapSm),
-                      compnt.selectFactory(
-                        contrl,
-                        setState,
-                        context,
-                      ),
-                      if (contrl.facID.isNotEmpty)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton.icon(
-                            onPressed: _isLoading
-                                ? null
-                                : () => contrl.loadTodayCheckins(
-                                      setState,
-                                      context,
-                                    ),
-                            icon: Icon(
-                              Icons.cloud_download_outlined,
-                              size: 16,
-                              color: AppTheme.gray500,
+                            compnt.selectFactory(
+                              contrl,
+                              setState,
+                              context,
                             ),
-                            label: Text(
-                              'ดึงรายการเดิมจากเซิร์ฟเวอร์ (ถ้ามี)',
-                              style: AppTheme.prompt(
-                                fontSize: 11,
-                                color: AppTheme.gray500,
-                              ),
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: AppTheme.gapSm),
+                            const SizedBox(height: AppTheme.gapSm),
                     ],
                   ),
                   const SizedBox(height: AppTheme.gapMd),
                   _sectionCard(
-                    title: 'พนักงานที่สแกนแล้ว',
+                    title: 'พนักงาน',
                     titleColor: AppTheme.primary600,
                     children: <Widget>[
                       const SizedBox(height: AppTheme.gapMd),
@@ -185,7 +177,7 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                   ),
                   const SizedBox(height: AppTheme.gapMd),
                   _sectionCard(
-                    title: 'อุปกรณ์ที่สแกนแล้ว',
+                    title: 'อุปกรณ์',
                     titleColor: AppTheme.gray700,
                     children: <Widget>[
                       const SizedBox(height: AppTheme.gapMd),
@@ -218,7 +210,12 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                         scanType: 'tanktocar',
                         label: contrl.carID.isEmpty
                             ? 'สแกนถังขึ้นรถ (สแกนรถก่อน)'
-                            : 'สแกนถังขึ้นรถ ${compnt.carLabelForTank(contrl)}',
+                            : () {
+                                final plate = compnt.carLabelForTank(contrl);
+                                return plate.isEmpty
+                                    ? 'สแกนถังขึ้นรถ'
+                                    : 'สแกนถังขึ้นรถ $plate';
+                              }(),
                         icon: Icons.inventory_2_outlined,
                         background: AppTheme.successDark,
                         enabled: contrl.carID.isNotEmpty,

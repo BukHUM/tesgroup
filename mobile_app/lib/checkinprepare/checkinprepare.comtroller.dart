@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_api_messages.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_dialogs.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_apply_results.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_tank_models.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -29,13 +32,87 @@ class CheckInPrepareController {
 
   CheckInPrepareApplyResults get _results => CheckInPrepareApplyResults(this);
 
+  Future<void> persistSession() => CheckInPrepareSessionCache.save(this);
+
+  Future<void> restoreFacIdFromStorage() async {
+    final stored = await CheckInPrepareSessionCache.readStoredFacId();
+    if (stored.trim().isNotEmpty) {
+      facID = stored.trim();
+    }
+  }
+
+  Future<void> restoreLocalSession(
+    void Function(void Function()) setState,
+  ) async {
+    final restored = await CheckInPrepareSessionCache.restore(this);
+    if (restored) {
+      setState(() {});
+    }
+  }
+
+  /// โหลดรายการ check-in วันนี้ของคนขับที่โรงกำจัดที่เลือก (เงียบ ๆ ตอนเปิดหน้า)
+  Future<void> restoreTodaySession(
+    dynamic context,
+    void Function(void Function()) setState,
+  ) async {
+    if (facID.isEmpty) {
+      return;
+    }
+    final sv = Services();
+    sv.apiUrl = 'api/checkin/today-list';
+    sv.showLoading = false;
+    try {
+      final res = await sv.postData(<String, dynamic>{
+        'factory_id': facID,
+      }, context, null);
+      await _results.applyCheckInList(
+        res,
+        context,
+        setState,
+        showOutsideFactoryAlert: false,
+        replaceAll: true,
+      );
+      syncCarNoFromDatas();
+      await persistSession();
+    } catch (e) {
+      appDebugLog('restoreTodaySession: $e');
+    }
+  }
+
+  /// ทะเบียนรถสำหรับปุ่มสแกนถัง — จาก carNo, รายการ check-in หรือ cache
+  void syncCarNoFromDatas() {
+    if (carNo.trim().isNotEmpty) {
+      return;
+    }
+    for (final row in datas) {
+      if (row.dataType == 'car') {
+        final plate = row.fullname.trim();
+        if (plate.isNotEmpty) {
+          carNo = plate;
+          return;
+        }
+      }
+    }
+  }
+
+  String carPlateLabel() {
+    syncCarNoFromDatas();
+    return carNo.trim();
+  }
+
   /// โหลดรถที่สแกนไว้จาก session ก่อนหน้า (SharedPreferences) แล้วดึงรายการถังถ้ามีโรงกำจัด
   Future<void> restoreCarFromStorage(dynamic context, void Function(void Function()) setState) async {
-    final storedCarId = await Services().getGlobalVariable(Services().keyCarID);
+    final sv = Services();
+    final storedCarId = await sv.getGlobalVariable(sv.keyCarID);
     if (storedCarId.trim().isEmpty) {
       return;
     }
     carID = storedCarId.trim();
+    final storedCarNo = await sv.getGlobalVariable(sv.keyCarNo);
+    if (storedCarNo.trim().isNotEmpty) {
+      carNo = storedCarNo.trim();
+    }
+    syncCarNoFromDatas();
     if (facID.isNotEmpty) {
       await getDTchange(setState, context, facID);
     }
@@ -52,10 +129,7 @@ class CheckInPrepareController {
   }
 
   Future<void> _showMessage(dynamic context, String title, String content) async {
-    if (context is! BuildContext || !context.mounted) {
-      return;
-    }
-    await Services().alertOK(context, title, content);
+    await showCheckInPrepareAlert(context, title, content);
   }
 
   Future<void> getdtFac(context, setState) async {
@@ -105,21 +179,44 @@ class CheckInPrepareController {
       resSucc = dt.isNotEmpty;
     }
 
+    _applyDefaultFactorySelection(dt, autoFactoryId);
+
     setState(() {
       dtFac = dt;
       factorySourceLabel = sourceLabel;
       primaryFactoryId = autoFactoryId;
-      if (facID.isEmpty) {
-        if (autoFactoryId != null && autoFactoryId!.isNotEmpty) {
-          facID = autoFactoryId!;
-        } else if (dt.length == 1) {
-          facID = dt.first.factoryid;
-        }
-      }
     });
 
     if (resSucc) {
       await getTransection(context);
+    }
+  }
+
+  void _applyDefaultFactorySelection(
+    List<SelectFactory> dt,
+    String? primaryId,
+  ) {
+    if (dt.isEmpty) {
+      return;
+    }
+
+    if (facID.isNotEmpty && dt.any((f) => f.factoryid == facID)) {
+      return;
+    }
+
+    final candidates = <String>[
+      if (primaryId != null && primaryId.isNotEmpty) primaryId,
+    ];
+
+    for (final id in candidates) {
+      if (dt.any((f) => f.factoryid == id)) {
+        facID = id;
+        return;
+      }
+    }
+
+    if (dt.length == 1) {
+      facID = dt.first.factoryid;
     }
   }
 
@@ -205,54 +302,6 @@ class CheckInPrepareController {
       });
     } catch (onError) {
       appDebugLog('err1->CheckInPrepareController.getDTchange():  $onError');
-    }
-  }
-
-  Future<void> loadTodayCheckins(
-    void Function(void Function()) setState,
-    dynamic context,
-  ) async {
-    if (facID.isEmpty) {
-      return;
-    }
-    if (context is BuildContext && context.mounted) {
-      final confirmed = await Services().showDialogConfirm(
-        context,
-        'โหลดรายการจากเซิร์ฟเวอร์',
-        'จะแสดงทุกรายการที่คุณสแกนวันนี้ที่โรงกำจัดนี้ '
-            '(รวมรอบทดสอบก่อนหน้า)\n\n'
-            'ถ้าต้องการเริ่มรายการใหม่ ให้สแกนทีละรายการโดยไม่กดปุ่มนี้',
-      );
-      if (!confirmed) {
-        return;
-      }
-    }
-    final sv = Services();
-    sv.apiUrl = 'api/checkin/today-list';
-    sv.showLoading = false;
-    try {
-      final res = await sv.postData(<String, dynamic>{
-        'factory_id': facID,
-      }, context, null);
-      if (res['statusCode'] != 200) {
-        return;
-      }
-      final body = jsonDecode(res['body']);
-      if (body['fnsuccess']?.toString() != 'true') {
-        return;
-      }
-      _results.applyCheckInList(
-        res,
-        context,
-        setState,
-        showOutsideFactoryAlert: false,
-        replaceAll: true,
-      );
-      if (carID.isNotEmpty && facID.isNotEmpty) {
-        await getDTchange(setState, context, facID);
-      }
-    } catch (onError) {
-      appDebugLog('loadTodayCheckins: $onError');
     }
   }
 
@@ -419,12 +468,15 @@ class CheckInPrepareController {
         'saveDATA $typeProcess qr=$qrcode status=${res['statusCode']}',
       );
       if (typeProcess.startsWith('checkin_')) {
-        if (res['statusCode'] == 200) {
+        if (res['statusCode'].toString() == '200') {
           final body = jsonDecode(res['body']);
-          if (body['fnsuccess']?.toString() != 'true') {
-            final msg = body['message']?.toString() ?? 'เช็คอินไม่สำเร็จ';
+          if (!checkInPrepareApiSuccess(body)) {
+            final msg = checkInPrepareApiMessage(
+              body,
+              fallback: 'เช็คอินไม่สำเร็จ',
+            );
             await _scanLog('checkin rejected: $msg', level: 'W');
-            await _showMessage(context, 'เช็คอินไม่สำเร็จ', msg);
+            await _showMessage(context, 'สแกนไม่สำเร็จ', msg);
             return;
           }
         } else {
@@ -435,11 +487,11 @@ class CheckInPrepareController {
           );
           return;
         }
-        _results.applyCheckInList(res, context, setState);
+        await _results.applyCheckInList(res, context, setState);
       }
       if (typeProcess == 'tanktocar') {
-        await _results.applyTankSaveToBin(res, context, setState);
-        if (facID.isNotEmpty && carID.isNotEmpty) {
+        final saved = await _results.applyTankSaveToBin(res, context, setState);
+        if (saved && facID.isNotEmpty && carID.isNotEmpty) {
           await getDTchange(setState, context, facID);
         }
       }
@@ -452,6 +504,6 @@ class CheckInPrepareController {
   void setResultTodatas(res, context, setState) =>
       _results.applyCheckInList(res, context, setState);
 
-  void setResultSaveTodataBin(res, context, setState) =>
+  Future<void> setResultSaveTodataBin(res, context, setState) async =>
       _results.applyTankSaveToBin(res, context, setState);
 }

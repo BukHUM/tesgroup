@@ -57,21 +57,70 @@ class MapDataLocalCheckIN {
   /// emp | car | other (equipment / UPS / …)
   String dataType;
   String userId;
+  String latitude;
+  String longitude;
+  double? distanceKmFromFactory;
+  bool outsideFactory;
+  String mapsUrl;
 
   MapDataLocalCheckIN({
     required this.fullname,
     required this.checkin,
     this.dataType = 'emp',
     this.userId = '',
+    this.latitude = '',
+    this.longitude = '',
+    this.distanceKmFromFactory,
+    this.outsideFactory = false,
+    this.mapsUrl = '',
   });
 
-  factory MapDataLocalCheckIN.fromJson(Map<String, dynamic> json) {
+  bool get hasCoordinates =>
+      latitude.trim().isNotEmpty && longitude.trim().isNotEmpty;
+
+  String get coordinateLabel {
+    if (!hasCoordinates) {
+      return '—';
+    }
+    return '${latitude.trim()}, ${longitude.trim()}';
+  }
+
+  String get locationSummary {
+    if (!hasCoordinates) {
+      return '—';
+    }
+    final distance = distanceKmFromFactory;
+    if (distance != null) {
+      return '$coordinateLabel (${distance.toStringAsFixed(1)} กม.)';
+    }
+    return coordinateLabel;
+  }
+
+  factory MapDataLocalCheckIN.fromCheckinApiRow(Map<String, dynamic> row) {
+    final distanceRaw = row['distance_km_from_factory'];
+    double? distanceKm;
+    if (distanceRaw is num) {
+      distanceKm = distanceRaw.toDouble();
+    } else if (distanceRaw != null) {
+      distanceKm = double.tryParse(distanceRaw.toString());
+    }
+
     return MapDataLocalCheckIN(
-      fullname: json['full_name'].toString(),
-      checkin: json['checkin'].toString(),
-      dataType: json['data_type']?.toString() ?? 'emp',
-      userId: json['user_id']?.toString() ?? '',
+      fullname: row['full_name']?.toString() ?? '',
+      checkin: row['checkin']?.toString() ?? '',
+      dataType: row['data_type']?.toString() ?? 'emp',
+      userId: row['user_id']?.toString() ?? '',
+      latitude: row['latitude']?.toString() ?? '',
+      longitude: row['longitude']?.toString() ?? '',
+      distanceKmFromFactory: distanceKm,
+      outsideFactory: row['outside_factory'] == true,
+      mapsUrl: row['maps_url']?.toString() ?? '',
     );
+  }
+
+  factory MapDataLocalCheckIN.fromJson(Map<String, dynamic> json) {
+    final row = MapDataLocalCheckIN.fromCheckinApiRow(json);
+    return row;
   }
 
   Map<String, dynamic> toJson() {
@@ -80,6 +129,11 @@ class MapDataLocalCheckIN {
       'checkin': checkin,
       'data_type': dataType,
       'user_id': userId,
+      'latitude': latitude,
+      'longitude': longitude,
+      'distance_km_from_factory': distanceKmFromFactory,
+      'outside_factory': outsideFactory,
+      'maps_url': mapsUrl,
     };
   }
 
@@ -95,6 +149,11 @@ class MapDataLocalCheckIN {
   }
 
   factory MapDataLocalCheckIN.fromJsonToList(dynamic json) {
+    if (json is Map) {
+      return MapDataLocalCheckIN.fromCheckinApiRow(
+        Map<String, dynamic>.from(json),
+      );
+    }
     return MapDataLocalCheckIN(
       fullname: json['full_name'].toString(),
       checkin: json['checkin'].toString(),

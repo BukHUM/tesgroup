@@ -25,3 +25,14 @@ bool resolveCheckInAfterPop(Object? result, bool previousNeedCheckIn) {
   }
   return previousNeedCheckIn;
 }
+
+/// Profile refresh must not re-lock home after a successful check-in this session.
+bool resolveCheckInGateFromProfile(
+  bool clearedLocally,
+  bool profileNeedsCheckIn,
+) {
+  if (clearedLocally) {
+    return false;
+  }
+  return profileNeedsCheckIn;
+}

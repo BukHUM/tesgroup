@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_component_tables.dart';
@@ -49,14 +50,19 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
     required void Function(String?) onFactoryChanged,
   }) {
     final List<SelectFactory> dt = contrl.dtFac;
-    final selectedId =
-        selectfacID ?? (contrl.facID.isNotEmpty ? contrl.facID : null);
-    final hasSelection = selectedId != null &&
-        dt.any((f) => f.factoryid.toString() == selectedId);
+    final effectiveValue = _resolveFactoryDropdownValue(
+      contrl: contrl,
+      dt: dt,
+      selectfacID: selectfacID,
+    );
 
-    if (dt.length == 1 && contrl.facID.isEmpty) {
-      contrl.facID = dt.first.factoryid;
-      onFactoryChanged(contrl.facID);
+    if (effectiveValue != null &&
+        effectiveValue.isNotEmpty &&
+        contrl.facID != effectiveValue) {
+      contrl.facID = effectiveValue;
+      if (selectfacID != effectiveValue) {
+        onFactoryChanged(effectiveValue);
+      }
     }
 
     return Material(
@@ -71,7 +77,7 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
               'โปรดเลือกโรงกำจัด',
               style: AppTheme.prompt(fontSize: 14, color: AppTheme.gray600),
             ),
-            value: hasSelection ? selectedId : null,
+            value: effectiveValue,
             items: dt
                 .map(
                   (SelectFactory value) => DropdownMenuItem<String>(
@@ -88,6 +94,8 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
               onFactoryChanged(facID);
               if (facID != null) {
                 contrl.facID = facID;
+                await CheckInPrepareSessionCache.saveFacId(facID);
+                await contrl.persistSession();
                 if (contrl.carID.isNotEmpty) {
                   await contrl.getDTchange(setState, context, facID);
                 }
@@ -99,13 +107,36 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
     );
   }
 
+  String? _resolveFactoryDropdownValue({
+    required CheckInPrepareController contrl,
+    required List<SelectFactory> dt,
+    required String? selectfacID,
+  }) {
+    if (dt.isEmpty) {
+      return null;
+    }
+
+    final candidates = <String>[
+      if (selectfacID != null && selectfacID.isNotEmpty) selectfacID,
+      if (contrl.facID.isNotEmpty) contrl.facID,
+      if (contrl.primaryFactoryId != null && contrl.primaryFactoryId!.isNotEmpty)
+        contrl.primaryFactoryId!,
+    ];
+
+    for (final id in candidates) {
+      if (dt.any((f) => f.factoryid == id)) {
+        return id;
+      }
+    }
+
+    if (dt.length == 1) {
+      return dt.first.factoryid;
+    }
+
+    return null;
+  }
+
   String carLabelForTank(CheckInPrepareController contrl) {
-    if (contrl.carNo.trim().isNotEmpty) {
-      return contrl.carNo.trim();
-    }
-    if (contrl.carID.trim().isNotEmpty) {
-      return 'รถ #${contrl.carID}';
-    }
-    return '';
+    return contrl.carPlateLabel();
   }
 }

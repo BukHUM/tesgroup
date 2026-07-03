@@ -292,6 +292,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/reports/monthly', [ReportController::class, 'monthlyReport'])->name('reports.monthly');
         Route::get('/reports/waste-type', [ReportController::class, 'wasteTypeReport'])->name('reports.waste-type');
         Route::get('/reports/performance', [ReportController::class, 'performanceReport'])->name('reports.performance');
+        Route::get('/reports/checkin-location', [ReportController::class, 'checkinLocationReport'])->name('reports.checkin-location');
         Route::get('/reports/export', [ReportController::class, 'exportReport'])->name('reports.export');
     });
 

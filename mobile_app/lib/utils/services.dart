@@ -38,6 +38,9 @@ class Services {
 
   final String keyLocalCheckIN = 'LocalCheckIN';
   final String keyCarID = 'LocalCarID';
+  final String keyCarNo = 'LocalCarNo';
+  final String keyCheckInPrepareFacID = 'LocalCheckInPrepareFacID';
+  final String keyCheckInPrepareSession = 'LocalCheckInPrepareSession';
   final String keyUserProfile = 'LocalUserProfile';
   final String keyToken = TokenSecureStore.storageKey;
   final String keyLogIdentity = 'LocalLogIdentity';

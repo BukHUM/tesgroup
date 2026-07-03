@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\AppSettingService;
 use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class MobileRemoteConfigService
 {
@@ -255,6 +256,10 @@ class MobileRemoteConfigService
             return (bool) $user->mobile_allow_outside_factory_checkin;
         }
 
+        if ($this->userWorkRouteAllowsOutsideFactoryCheckin($user)) {
+            return true;
+        }
+
         if ($this->getBool('mobile_allow_outside_factory_checkin', false)) {
             return true;
         }
@@ -264,6 +269,21 @@ class MobileRemoteConfigService
             $this->isDemoModeEnabled(),
             false,
         );
+    }
+
+    /**
+     * สายงานที่ตั้งค่า «เช็คอินนอกโรงกำจัดได้» (วิ่งหลายจังหวัด)
+     */
+    public function userWorkRouteAllowsOutsideFactoryCheckin(User $user): bool
+    {
+        if (! Schema::hasColumn('tb_parent_zone', 'mobile_allow_outside_factory_checkin')) {
+            return false;
+        }
+
+        $user->loadMissing('workRoutes');
+
+        return $user->workRoutes
+            ->contains(fn ($route) => (bool) ($route->mobile_allow_outside_factory_checkin ?? false));
     }
 
     /**

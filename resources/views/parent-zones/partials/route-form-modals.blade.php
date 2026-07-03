@@ -80,6 +80,18 @@
                     @enderror
                 </div>
 
+                <div class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3">
+                    <label class="inline-flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" name="mobile_allow_outside_factory_checkin" value="1"
+                               @checked(old('mobile_allow_outside_factory_checkin'))
+                               class="mt-1 rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                        <span>
+                            <span class="block text-sm font-medium text-gray-800">เช็คอินนอกพื้นที่โรงกำจัดได้ (สายวิ่งหลายจังหวัด)</span>
+                            <span class="block text-xs text-gray-600 mt-0.5">พนักงานในสายนี้สแกนเริ่มงานได้แม้อยู่นอกรัศมีโรงกำจัด — ระบบบันทึกพิกัดจริงและเตือนเมื่ออยู่นอกพื้นที่</span>
+                        </span>
+                    </label>
+                </div>
+
                 <div class="mb-5">
                     <span class="block text-sm font-medium text-gray-700 mb-2">สถานะ</span>
                     <div class="flex items-center space-x-4">
@@ -173,6 +185,18 @@
                     <input type="text" id="edit_parent_zone_name" name="parent_zone_name" required
                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                            maxlength="255" placeholder="เช่น สายเก็บกลางเมือง">
+                </div>
+
+                <div class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3">
+                    <label class="inline-flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" id="edit_mobile_allow_outside_factory_checkin"
+                               name="mobile_allow_outside_factory_checkin" value="1"
+                               class="mt-1 rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                        <span>
+                            <span class="block text-sm font-medium text-gray-800">เช็คอินนอกพื้นที่โรงกำจัดได้ (สายวิ่งหลายจังหวัด)</span>
+                            <span class="block text-xs text-gray-600 mt-0.5">บันทึกพิกัดจริงตอนสแกน และเตือนเมื่ออยู่นอกรัศมีโรงกำจัดที่เลือก</span>
+                        </span>
+                    </label>
                 </div>
 
                 <div class="mb-5">

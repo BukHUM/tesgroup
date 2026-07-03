@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\ParentZone;
 use App\Models\User;
 use App\Services\Mobile\MobileRemoteConfigService;
 use Illuminate\Database\Schema\Blueprint;
@@ -248,6 +249,42 @@ class MobileRemoteConfigServiceTest extends TestCase
         $user->mobile_allow_outside_factory_checkin = null;
 
         $this->assertTrue($service->allowOutsideFactoryCheckinForUser($user));
+    }
+
+    public function test_work_route_allow_outside_factory_when_user_inherits_global_off(): void
+    {
+        Schema::dropIfExists('tb_user_parent_zone');
+        Schema::dropIfExists('tb_parent_zone');
+        Schema::create('tb_parent_zone', function (Blueprint $table) {
+            $table->id();
+            $table->boolean('mobile_allow_outside_factory_checkin')->default(false);
+        });
+
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_allow_outside_factory_checkin', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $routeOff = new ParentZone;
+        $routeOff->id = 1;
+        $routeOff->mobile_allow_outside_factory_checkin = false;
+
+        $routeOn = new ParentZone;
+        $routeOn->id = 2;
+        $routeOn->mobile_allow_outside_factory_checkin = true;
+
+        $user = new User;
+        $user->id = 11;
+        $user->mobile_allow_outside_factory_checkin = null;
+        $user->setRelation('workRoutes', collect([$routeOff, $routeOn]));
+
+        $this->assertTrue($service->allowOutsideFactoryCheckinForUser($user));
+        $this->assertTrue($service->userWorkRouteAllowsOutsideFactoryCheckin($user));
+
+        $user->setRelation('workRoutes', collect([$routeOff]));
+        $this->assertFalse($service->userWorkRouteAllowsOutsideFactoryCheckin($user));
+        $this->assertFalse($service->allowOutsideFactoryCheckinForUser($user));
     }
 
     public function test_api_payload_includes_features_and_maintenance(): void

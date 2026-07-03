@@ -22,6 +22,7 @@ class MobileStartWorkFactoryServiceTest extends TestCase
 
         $this->mock(MobileRemoteConfigService::class, function ($mock): void {
             $mock->shouldReceive('factoryCheckinRadiusKm')->andReturn(1.0);
+            $mock->shouldReceive('shouldShowAllStartWorkFactoriesForUser')->andReturn(false);
         });
 
         Schema::create('tb_parent_zone', function (Blueprint $table) {
@@ -277,6 +278,45 @@ class MobileStartWorkFactoryServiceTest extends TestCase
 
         $this->assertSame(MobileStartWorkFactoryService::SOURCE_USER_ASSIGNMENT, $options['source']);
         $this->assertSame([(int) $assigned->id], array_column($options['factories'], 'id'));
+        $this->assertSame((int) $assigned->id, $options['primary_factory_id']);
+    }
+
+    #[Test]
+    public function it_sets_primary_from_user_assignment_when_showing_all_factories(): void
+    {
+        $this->mock(MobileRemoteConfigService::class, function ($mock): void {
+            $mock->shouldReceive('factoryCheckinRadiusKm')->andReturn(1.0);
+            $mock->shouldReceive('shouldShowAllStartWorkFactoriesForUser')->andReturn(true);
+        });
+
+        $assigned = Factory::query()->create([
+            'inactive' => 0,
+            'full_name' => 'โรงอุดร',
+        ]);
+        Factory::query()->create([
+            'inactive' => 0,
+            'full_name' => 'โรงอื่น',
+        ]);
+
+        $worker = User::query()->create([
+            'uname' => 'TESM518',
+            'full_name' => 'Driver',
+            'email' => 'tesm518@test.local',
+            'password' => 'secret',
+            'user_level' => '101',
+            'inactive' => 0,
+        ]);
+        DB::table('tb_user_factory')->insert([
+            'user_id' => $worker->id,
+            'factory_id' => $assigned->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $options = app(MobileStartWorkFactoryService::class)->optionsForUser($worker);
+
+        $this->assertSame(MobileStartWorkFactoryService::SOURCE_ALL_CONFIGURED, $options['source']);
+        $this->assertSame((int) $assigned->id, $options['primary_factory_id']);
     }
 
     #[Test]

@@ -5,14 +5,16 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
+use App\Models\Car;
+use App\Models\Factory;
+use App\Models\Hospital;
+use App\Models\ParentZone;
 use App\Models\Transaction;
 use App\Models\TransactionArchive;
-use App\Support\TransactionTables;
-use App\Models\Hospital;
-use App\Models\Factory;
-use App\Models\WasteType;
 use App\Models\User;
-use App\Models\Car;
+use App\Models\WasteType;
+use App\Services\Reports\CheckInLocationReportService;
+use App\Support\TransactionTables;
 use Carbon\Carbon;
 
 class ReportController extends Controller
@@ -283,6 +285,36 @@ class ReportController extends Controller
     }
 
     /**
+     * รายงานพิกัดเช็คอินเริ่มงาน vs โรงกำจัดที่เลือก
+     */
+    public function checkinLocationReport(Request $request, CheckInLocationReportService $service)
+    {
+        $dateFrom = $request->input('date_from', Carbon::today()->format('Y-m-d'));
+        $dateTo = $request->input('date_to', $dateFrom);
+        $factoryId = $request->input('factory_id');
+        $routeId = $request->input('route_id');
+        $checkinType = $request->input('checkin_type', '');
+
+        $rows = $service->rows($request);
+        $stats = $service->summarize($rows);
+
+        $factories = Factory::active()->orderBy('shot_name')->get(['id', 'shot_name', 'full_name']);
+        $routes = ParentZone::query()->routes()->active()->orderBy('parent_zone_code')->get();
+
+        return view('reports.checkin-location', compact(
+            'rows',
+            'stats',
+            'dateFrom',
+            'dateTo',
+            'factoryId',
+            'routeId',
+            'checkinType',
+            'factories',
+            'routes',
+        ));
+    }
+
+    /**
      * Export report to CSV
      */
     public function exportReport(Request $request)
@@ -299,6 +331,8 @@ class ReportController extends Controller
                 return $this->exportWasteTypeReport($params);
             case 'performance':
                 return $this->exportPerformanceReport($params);
+            case 'checkin_location':
+                return $this->exportCheckinLocationReport($params);
             default:
                 return redirect()->back()->with('error', 'ประเภทรายงานไม่ถูกต้อง');
         }
@@ -497,6 +531,19 @@ class ReportController extends Controller
         return $this->generateCSV($performanceData, $filename, 'performance');
     }
 
+    private function exportCheckinLocationReport(array $params)
+    {
+        $request = new Request($params);
+        $rows = app(CheckInLocationReportService::class)->rows($request);
+        $filename = 'checkin_location_'
+            .$request->input('date_from', now()->toDateString())
+            .'_to_'
+            .$request->input('date_to', now()->toDateString())
+            .'.csv';
+
+        return $this->generateCSV($rows, $filename, 'checkin_location');
+    }
+
     /**
      * Generate CSV file
      */
@@ -558,6 +605,27 @@ class ReportController extends Controller
                             $stat->completed,
                             $stat->completion_rate,
                             $stat->total_qty
+                        ]);
+                    }
+                    break;
+
+                case 'checkin_location':
+                    fputcsv($file, [
+                        'วันเวลา', 'ประเภท', 'รายการ', 'โรงกำจัด', 'ละติจูด', 'ลองจิจูด',
+                        'ระยะจากโรง (กม.)', 'นอกพื้นที่', 'ผู้บันทึก', 'แผนที่',
+                    ]);
+                    foreach ($data as $row) {
+                        fputcsv($file, [
+                            $row->checkin_at ?? '',
+                            $row->checkin_type ?? '',
+                            $row->entity_name ?? '',
+                            $row->factory_name ?? '',
+                            $row->latitude ?? '',
+                            $row->longitude ?? '',
+                            $row->distance_km !== null ? number_format((float) $row->distance_km, 2, '.', '') : '',
+                            ! empty($row->outside_factory) ? 'ใช่' : 'ไม่',
+                            $row->recorded_by_name ?? '',
+                            $row->maps_url ?? '',
                         ]);
                     }
                     break;

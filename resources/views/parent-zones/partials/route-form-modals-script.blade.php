@@ -69,6 +69,11 @@
             radio.checked = radio.value === inactive;
         });
 
+        const outsideFactory = document.getElementById('edit_mobile_allow_outside_factory_checkin');
+        if (outsideFactory) {
+            outsideFactory.checked = Boolean(payload.mobile_allow_outside_factory_checkin);
+        }
+
         const returnToInput = document.getElementById('edit_return_to');
         if (returnToInput) {
             returnToInput.value = payload.return_to || '';

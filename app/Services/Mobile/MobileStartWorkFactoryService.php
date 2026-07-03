@@ -51,19 +51,23 @@ class MobileStartWorkFactoryService
         $radiusKm = $config->factoryCheckinRadiusKm();
 
         if (! $forProfile && $config->shouldShowAllStartWorkFactoriesForUser($user)) {
+            $allIds = $this->allActiveFactoryIds();
+
             return $this->buildPayload(
                 self::SOURCE_ALL_CONFIGURED,
-                $this->allActiveFactoryIds(),
-                null,
+                $allIds,
+                $this->resolvePrimaryFactoryId($user, $allIds),
                 $radiusKm,
             );
         }
 
         if (! $forProfile && $user->bypassesMobileEmployeeScope()) {
+            $allIds = $this->allActiveFactoryIds();
+
             return $this->buildPayload(
                 self::SOURCE_ORGANIZATION,
-                $this->allActiveFactoryIds(),
-                null,
+                $allIds,
+                $this->resolvePrimaryFactoryId($user, $allIds),
                 $radiusKm,
             );
         }

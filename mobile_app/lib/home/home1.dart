@@ -33,6 +33,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final HomeServerClock _clock = HomeServerClock();
   bool isNeedCheckIN = false;
+  bool _checkInGateClearedLocally = false;
   late Map<String, dynamic> _userinfo;
   bool _profileSynced = false;
   int _homeRefreshToken = 0;
@@ -113,7 +114,13 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     setState(() {
       _userinfo = latest;
       _profileSynced = true;
-      isNeedCheckIN = homeNeedsCheckIn(_userinfo);
+      isNeedCheckIN = resolveCheckInGateFromProfile(
+        _checkInGateClearedLocally,
+        homeNeedsCheckIn(_userinfo),
+      );
+      if (!isNeedCheckIN) {
+        _checkInGateClearedLocally = false;
+      }
     });
   }
 
@@ -143,7 +150,21 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
 
   void _onCheckInResult(bool needCheckIn) {
     if (!mounted) return;
-    setState(() => isNeedCheckIN = needCheckIn);
+    setState(() {
+      isNeedCheckIN = needCheckIn;
+      if (!needCheckIn) {
+        _checkInGateClearedLocally = true;
+      }
+    });
+    if (!needCheckIn) {
+      unawaited(_refreshEmployeeProfileAfterCheckIn());
+    }
+  }
+
+  Future<void> _refreshEmployeeProfileAfterCheckIn() async {
+    await loginRefreshSessionInBackground(context);
+    if (!mounted) return;
+    await _refreshEmployeeProfile();
   }
 
   @override

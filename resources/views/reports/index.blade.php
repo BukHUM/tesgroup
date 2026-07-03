@@ -172,6 +172,26 @@
                 </a>
             </div>
         </div>
+
+        <!-- Check-in location report -->
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+            <div class="p-6">
+                <div class="flex items-center mb-4">
+                    <div class="w-12 h-12 bg-sky-100 rounded-lg flex items-center justify-center mr-3">
+                        <i class="fas fa-location-dot text-sky-600 text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900">พิกัดเช็คอินเริ่มงาน</h3>
+                        <p class="text-sm text-gray-500">จุดสแกนจริง vs โรงกำจัด</p>
+                    </div>
+                </div>
+                <p class="text-sm text-gray-600 mb-4">ตรวจสอบพนักงานที่เช็คอินนอกพื้นที่โรงกำจัด (สายวิ่งหลายจังหวัด) — มีลิงก์ Google Maps</p>
+                <a href="{{ route('reports.checkin-location') }}" class="w-full bg-sky-600 text-white py-2 px-4 rounded-lg hover:bg-sky-700 transition-colors text-center block">
+                    <i class="fas fa-map-location-dot mr-2"></i>
+                    เปิดรายงาน
+                </a>
+            </div>
+        </div>
     </div>
 
     <!-- Charts Section -->

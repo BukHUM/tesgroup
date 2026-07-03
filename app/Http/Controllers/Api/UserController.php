@@ -536,10 +536,16 @@ class UserController extends Controller
                 {$nameExpr} as full_name,
                 DATE_FORMAT(c.`{$timeCol}`, '%Y-%m-%d %H:%i:%s') as `checkin`,
                 c.checkin_type as data_type,
-                c.user_id as user_id
+                c.user_id as user_id,
+                c.latitude as latitude,
+                c.longitude as longitude,
+                c.factory_id as factory_id,
+                f.latitude as factory_latitude,
+                f.longitude as factory_longitude
             FROM tb_checkin c
             LEFT JOIN tb_user u ON c.checkin_type = 'emp' AND c.user_id = u.id AND u.inactive = 0
             LEFT JOIN tb_car car ON c.checkin_type = 'car' AND c.user_id = car.id AND car.inactive = 0
+            LEFT JOIN tb_factory f ON c.factory_id = f.id AND f.inactive = 0
             WHERE c.inactive = 0 AND c.id = ?
             LIMIT 1
         ", [$id]);
@@ -548,18 +554,11 @@ class UserController extends Controller
             return null;
         }
 
-        $r = $rows[0];
-
-        return [
-            'full_name' => (string) ($r->full_name ?? ''),
-            'checkin' => (string) ($r->checkin ?? ''),
-            'data_type' => (string) ($r->data_type ?? ''),
-            'user_id' => (string) ($r->user_id ?? ''),
-        ];
+        return $this->mapMobileCheckinRow($rows[0]);
     }
 
     /**
-     * @return list<array{full_name: string, checkin: string, data_type: string, user_id: string}>
+     * @return list<array<string, mixed>>
      */
     private function fetchTodayCheckinRowsForMobile(
         string $timeCol,
@@ -597,10 +596,16 @@ class UserController extends Controller
                 {$nameExpr} as full_name,
                 DATE_FORMAT(c.`{$timeCol}`, '%Y-%m-%d %H:%i:%s') as `checkin`,
                 c.checkin_type as data_type,
-                c.user_id as user_id
+                c.user_id as user_id,
+                c.latitude as latitude,
+                c.longitude as longitude,
+                c.factory_id as factory_id,
+                f.latitude as factory_latitude,
+                f.longitude as factory_longitude
             FROM tb_checkin c
             LEFT JOIN tb_user u ON c.checkin_type = 'emp' AND c.user_id = u.id AND u.inactive = 0
             LEFT JOIN tb_car car ON c.checkin_type = 'car' AND c.user_id = car.id AND car.inactive = 0
+            LEFT JOIN tb_factory f ON c.factory_id = f.id AND f.inactive = 0
             WHERE c.inactive = 0
             AND DATE(c.`{$timeCol}`) = CURDATE()
             {$shiftFilter}
@@ -611,12 +616,7 @@ class UserController extends Controller
 
         $out = [];
         foreach ($rows as $r) {
-            $row = [
-                'full_name' => (string) ($r->full_name ?? ''),
-                'checkin' => (string) ($r->checkin ?? ''),
-                'data_type' => (string) ($r->data_type ?? ''),
-                'user_id' => (string) ($r->user_id ?? ''),
-            ];
+            $row = $this->mapMobileCheckinRow($r);
             if ($latestPerEntity) {
                 $out[$row['data_type'].'_'.$row['user_id']] = $row;
             } else {
@@ -625,6 +625,39 @@ class UserController extends Controller
         }
 
         return $latestPerEntity ? array_values($out) : $out;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapMobileCheckinRow(object $r): array
+    {
+        $lat = GeoDistance::parseCoordinate($r->latitude ?? null);
+        $lng = GeoDistance::parseCoordinate($r->longitude ?? null);
+        $facLat = GeoDistance::parseCoordinate($r->factory_latitude ?? null);
+        $facLng = GeoDistance::parseCoordinate($r->factory_longitude ?? null);
+
+        $distanceKm = null;
+        $outside = false;
+        if ($lat !== null && $lng !== null && $facLat !== null && $facLng !== null) {
+            $distanceKm = GeoDistance::haversineKm($lat, $lng, $facLat, $facLng);
+            $maxKm = app(MobileRemoteConfigService::class)->factoryCheckinRadiusKm();
+            $outside = $distanceKm > $maxKm;
+        }
+
+        return [
+            'full_name' => (string) ($r->full_name ?? ''),
+            'checkin' => (string) ($r->checkin ?? ''),
+            'data_type' => (string) ($r->data_type ?? ''),
+            'user_id' => (string) ($r->user_id ?? ''),
+            'latitude' => $lat !== null ? (string) $lat : '',
+            'longitude' => $lng !== null ? (string) $lng : '',
+            'distance_km_from_factory' => $distanceKm !== null ? round($distanceKm, 2) : null,
+            'outside_factory' => $outside,
+            'maps_url' => ($lat !== null && $lng !== null)
+                ? 'https://www.google.com/maps?q='.rawurlencode($lat.','.$lng)
+                : '',
+        ];
     }
 
     /**

@@ -333,6 +333,7 @@ class ParentZoneController extends Controller
             ],
             'parent_zone_name' => 'required|string|max:255',
             'inactive' => 'boolean',
+            'mobile_allow_outside_factory_checkin' => 'nullable|boolean',
             'hospital_type_ids' => [
                 Rule::requiredIf(fn () => $request->boolean('apply_all_regions')),
                 'nullable',
@@ -361,6 +362,7 @@ class ParentZoneController extends Controller
         $routeCode = trim((string) $request->parent_zone_code);
         $routeName = trim((string) $request->parent_zone_name);
         $inactive = $request->boolean('inactive') ? 1 : 0;
+        $allowOutsideFactory = $request->boolean('mobile_allow_outside_factory_checkin');
 
         if ($request->boolean('apply_all_regions')) {
             $duplicateAllRegions = ParentZone::query()
@@ -381,6 +383,7 @@ class ParentZoneController extends Controller
                 'parent_zone_code' => $routeCode,
                 'parent_zone_name' => $routeName,
                 'inactive' => $inactive,
+                'mobile_allow_outside_factory_checkin' => $allowOutsideFactory,
                 'update_by' => auth()->id() ?? 0,
             ]);
 
@@ -440,7 +443,7 @@ class ParentZoneController extends Controller
             }
         }
 
-        DB::transaction(function () use ($regionIds, $routeCode, $routeName, $inactive, $provinceIds) {
+        DB::transaction(function () use ($regionIds, $routeCode, $routeName, $inactive, $provinceIds, $allowOutsideFactory) {
             foreach ($regionIds as $regionId) {
                 $route = ParentZone::create([
                     'parent_id' => (int) $regionId,
@@ -448,6 +451,7 @@ class ParentZoneController extends Controller
                     'parent_zone_code' => $routeCode,
                     'parent_zone_name' => $routeName,
                     'inactive' => $inactive,
+                    'mobile_allow_outside_factory_checkin' => $allowOutsideFactory,
                     'update_by' => auth()->id() ?? 0,
                 ]);
 
@@ -670,6 +674,7 @@ class ParentZoneController extends Controller
                 }),
             ],
             'inactive' => 'boolean',
+            'mobile_allow_outside_factory_checkin' => 'nullable|boolean',
             'hospital_type_ids' => [
                 Rule::requiredIf(fn () => $request->input('zone_kind') === 'route' && $request->boolean('applies_all_regions')),
                 'nullable',
@@ -767,6 +772,7 @@ class ParentZoneController extends Controller
             'parent_zone_code' => $request->parent_zone_code,
             'parent_zone_name' => $request->parent_zone_name,
             'inactive' => $request->boolean('inactive') ? 1 : 0,
+            'mobile_allow_outside_factory_checkin' => $isRoute && $request->boolean('mobile_allow_outside_factory_checkin'),
             'update_by' => auth()->id() ?? 0,
         ]);
 
@@ -1095,6 +1101,7 @@ class ParentZoneController extends Controller
             'parent_id' => $route->parent_id ? (int) $route->parent_id : null,
             'applies_all_regions' => (bool) $route->applies_all_regions,
             'inactive' => (int) $route->inactive,
+            'mobile_allow_outside_factory_checkin' => (bool) ($route->mobile_allow_outside_factory_checkin ?? false),
             'hospital_type_ids' => $route->hospitalTypes->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
             'thailand_province_ids' => $this->selectedProvinceIdsForRoute($route),
         ];
@@ -1110,6 +1117,10 @@ class ParentZoneController extends Controller
                 : $payload['parent_id'];
             $payload['applies_all_regions'] = (bool) old('applies_all_regions', $payload['applies_all_regions']);
             $payload['inactive'] = (int) old('inactive', $payload['inactive']);
+            $payload['mobile_allow_outside_factory_checkin'] = (bool) old(
+                'mobile_allow_outside_factory_checkin',
+                $payload['mobile_allow_outside_factory_checkin'] ?? false,
+            );
             $payload['hospital_type_ids'] = collect(old('hospital_type_ids', $payload['hospital_type_ids']))
                 ->map(fn ($id) => (int) $id)->filter(fn ($id) => $id > 0)->values()->all();
             $payload['thailand_province_ids'] = collect(old('thailand_province_ids', $payload['thailand_province_ids']))

@@ -31,6 +31,7 @@ class ParentZone extends Model
         'parent_zone_code',
         'parent_zone_name',
         'inactive',
+        'mobile_allow_outside_factory_checkin',
         'update_by',
     ];
 
@@ -39,6 +40,7 @@ class ParentZone extends Model
         'update_by' => 'integer',
         'parent_id' => 'integer',
         'applies_all_regions' => 'boolean',
+        'mobile_allow_outside_factory_checkin' => 'boolean',
     ];
 
     public function parentZone(): BelongsTo
