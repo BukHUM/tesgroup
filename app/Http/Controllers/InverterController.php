@@ -9,6 +9,7 @@ use App\Models\Inverter;
 use App\Models\ParentZone;
 use App\Services\InverterQrCodeGenerator;
 use App\Services\InverterQrPdfExporter;
+use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -64,6 +65,8 @@ class InverterController extends Controller
         $perPage = 20;
         $currentPage = max(1, (int) $request->input('page', 1));
 
+        $parentZoneRoutes = ParentZoneRouteLookup::routesForEquipmentIndexSelect();
+
         $listTotal = $this->inverterIndexPaginatorTotalFromStats($request, $stats);
         if ($listTotal !== null) {
             $items = $query->clone()
@@ -72,6 +75,7 @@ class InverterController extends Controller
                 ->orderByDesc('id')
                 ->forPage($currentPage, $perPage)
                 ->get();
+            ParentZoneRouteLookup::hydrateRouteRegionOnHospitalParentZones($items);
             $inverters = new LengthAwarePaginator(
                 $items,
                 $listTotal,
@@ -85,9 +89,8 @@ class InverterController extends Controller
                 ->orderByDesc('id')
                 ->paginate($perPage)
                 ->withQueryString();
+            ParentZoneRouteLookup::hydrateRouteRegionOnHospitalParentZones($inverters->getCollection());
         }
-
-        $parentZoneRoutes = $this->parentZoneRoutesForSelect();
         $hospitalsForPrint = Hospital::active()
             ->select('id', 'hospital_name', 'parent_zone_id')
             ->orderBy('hospital_name')
@@ -174,7 +177,7 @@ class InverterController extends Controller
 
         $inverters = Inverter::query()
             ->tap(fn (Builder $q) => $this->applyInverterSearchFilter($q, $query))
-            ->with($this->inverterListRelations())
+            ->with($this->inverterListRelations(includeRouteRegion: true))
             ->orderBy('qr_code')
             ->limit($limit)
             ->get();
@@ -385,13 +388,18 @@ class InverterController extends Controller
     /**
      * @return array<int|string, mixed>
      */
-    private function inverterListRelations(): array
+    private function inverterListRelations(bool $includeRouteRegion = false): array
     {
-        return [
+        $relations = [
             'hospital:id,hospital_name,parent_zone_id',
             'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
-            'hospital.parentZone.parentZone:id,parent_zone_name',
         ];
+
+        if ($includeRouteRegion) {
+            $relations[] = 'hospital.parentZone.parentZone:id,parent_zone_name';
+        }
+
+        return $relations;
     }
 
     private function applyInverterRouteFilter(Builder $query, int $routeId): void
@@ -480,7 +488,7 @@ class InverterController extends Controller
                 'parent_zone_id' => $h->parent_zone_id,
             ]);
 
-        $parentZoneRoutes = $this->parentZoneRoutesForSelect();
+        $parentZoneRoutes = ParentZoneRouteLookup::routesForEquipmentIndexSelect();
 
         return compact('parentZoneRoutes', 'hospitals');
     }
@@ -505,27 +513,6 @@ class InverterController extends Controller
         }
 
         return null;
-    }
-
-    /**
-     * @return Collection<int, array{id: int, label: string, region_name: string, parent_id: int|null}>
-     */
-    private function parentZoneRoutesForSelect(): Collection
-    {
-        return ParentZone::query()
-            ->active()
-            ->routes()
-            ->with(['parentZone:id,parent_zone_name'])
-            ->orderBy('parent_id')
-            ->orderBy('parent_zone_code')
-            ->orderBy('parent_zone_name')
-            ->get()
-            ->map(fn (ParentZone $z) => [
-                'id' => $z->id,
-                'label' => $z->display_label,
-                'region_name' => $z->parentZone->parent_zone_name ?? '—',
-                'parent_id' => $z->parent_id,
-            ]);
     }
 
     private function validateRouteAndHospital(?int $routeId, ?int $hospitalId): void
