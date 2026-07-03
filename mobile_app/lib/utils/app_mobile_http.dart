@@ -248,6 +248,8 @@ class AppMobileHttp {
   bool _skipAppVersionForUrl(String url) {
     return url == 'api/auth/login' ||
         url == 'api/auth/login-imei' ||
+        url == 'api/auth/device-registration-request' ||
+        url == 'api/auth/device-registration-status' ||
         url == 'api/auth/getUserLogin' ||
         url == 'api/getdatetime' ||
         url == 'api/gethomecollectionstats' ||

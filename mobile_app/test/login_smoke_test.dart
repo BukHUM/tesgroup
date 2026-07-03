@@ -21,7 +21,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(
-      find.textContaining('Waste Transportation Management System'),
+      find.textContaining('WTMS (E-Manifest System)'),
       findsOneWidget,
     );
     expect(

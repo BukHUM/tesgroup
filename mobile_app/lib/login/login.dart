@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/config/api_config.dart';
 import 'package:flutterapp/login/login_auth.dart';
+import 'package:flutterapp/login/login_device_registration.dart';
+import 'package:flutterapp/login/login_device_status.dart';
 import 'package:flutterapp/login/login_form_ui.dart';
 import 'package:flutterapp/login/login_imei.dart';
 import 'package:flutterapp/login/login_location.dart';
@@ -42,6 +44,8 @@ class _LoginState extends State<Login> {
   String _deviceIdDisplay = '';
   String _deviceIdFull = '';
   MobileDeviceIdentity? _deviceIdentity;
+  MobileDeviceRegistrationState _deviceRegistrationState =
+      MobileDeviceRegistrationState.unknown;
 
   @override
   void initState() {
@@ -59,6 +63,8 @@ class _LoginState extends State<Login> {
     final gpsOk = await loginEnsureGpsEnabled(context);
     if (!mounted || !gpsOk) return;
     await _prepareDeviceIdentity();
+    if (!mounted) return;
+    await _refreshDeviceRegistrationStatus();
     if (!mounted) return;
     await checkToken();
     if (mounted) {
@@ -117,6 +123,21 @@ class _LoginState extends State<Login> {
     }
   }
 
+  Future<void> _refreshDeviceRegistrationStatus() async {
+    final identity = _deviceIdentity;
+    if (identity == null) {
+      if (!mounted) return;
+      setState(() {
+        _deviceRegistrationState = MobileDeviceRegistrationState.unknown;
+      });
+      return;
+    }
+
+    final state = await fetchDeviceRegistrationStatus(identity);
+    if (!mounted) return;
+    setState(() => _deviceRegistrationState = state);
+  }
+
   @override
   void dispose() {
     _unameController.dispose();
@@ -161,11 +182,6 @@ class _LoginState extends State<Login> {
 
       final token = await Services().getGlobalVariable(Services().keyToken);
       if (token.trim().isEmpty) {
-        if (!_useUsernameLogin &&
-            !widget.skipAutoImeiLogin &&
-            mounted) {
-          await _submitImeiLogin(autoAttempt: true);
-        }
         return;
       }
       if (!mounted || _loginInProgress) return;
@@ -201,7 +217,6 @@ class _LoginState extends State<Login> {
       _useUsernameLogin = false;
       _loginAlert = '';
     });
-    unawaited(_submitImeiLogin(autoAttempt: false));
   }
 
   Future<void> _submitImeiLogin({required bool autoAttempt}) async {
@@ -399,6 +414,60 @@ class _LoginState extends State<Login> {
     }
   }
 
+  Future<void> _requestDeviceRegistration() async {
+    if (!mounted || _loginInProgress || _maintenanceMode) {
+      return;
+    }
+
+    final identity = _deviceIdentity ?? await readMobileDeviceIdentity();
+    if (!mounted || identity == null) {
+      setState(() {
+        _loginAlert =
+            '* ไม่พบรหัสเครื่อง กรุณาติดต่อผู้ดูแลระบบ หรือใช้ล็อกอินด้วยชื่อผู้ใช้';
+      });
+      return;
+    }
+
+    final form = await showDeviceRegistrationDialog(
+      context: context,
+      deviceId: identity.deviceId,
+    );
+    if (!mounted || form == null) {
+      return;
+    }
+
+    setState(() {
+      _loginInProgress = true;
+      _loginAlert = '';
+    });
+
+    try {
+      await submitDeviceRegistrationRequest(
+        context: context,
+        userCode: form.userCode,
+        identity: identity,
+        deviceNote: form.deviceNote,
+      );
+      if (!mounted) return;
+      setState(() {
+        _deviceRegistrationState = const MobileDeviceRegistrationState(
+          status: MobileDeviceRegistrationStatus.pending,
+          message: 'ส่งคำขอลงทะเบียนแล้ว — รอผู้ดูแลระบบอนุมัติ',
+        );
+      });
+      unawaited(_refreshDeviceRegistrationStatus());
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loginAlert = '* ${e.toString().replaceFirst('Exception: ', '')}';
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _loginInProgress = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return LoginScreenBody(
@@ -414,6 +483,8 @@ class _LoginState extends State<Login> {
       useUsernameLogin: _useUsernameLogin,
       deviceIdDisplay: _deviceIdDisplay,
       deviceIdFull: _deviceIdFull,
+      deviceRegistrationStatus: _deviceRegistrationState.status,
+      deviceRegistrationMessage: _deviceRegistrationState.message,
       onToggleObscure: () {
         setState(() => _obscurePassword = !_obscurePassword);
       },
@@ -422,6 +493,7 @@ class _LoginState extends State<Login> {
       onSwitchToUsernameLogin: _switchToUsernameLogin,
       onSwitchToImeiLogin: _switchToImeiLogin,
       showUsernameLoginOption: true,
+      onRequestDeviceRegistration: () => unawaited(_requestDeviceRegistration()),
     );
   }
 }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MyUser;
 use App\Models\User;
 use App\Services\Mobile\MobileAuthService;
+use App\Services\Mobile\MobileDeviceRegistrationRequestService;
 use App\Services\Mobile\MobileRemoteConfigService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -116,6 +117,52 @@ class AuthController extends Controller
         $payload['fnsuccess'] = true;
 
         return $this->addCorsHeaders(response()->json($payload, 200));
+    }
+
+    /**
+     * Mobile (no auth): ส่งคำขอลงทะเบียนรหัสเครื่องสำหรับพนักงาน
+     */
+    public function submitDeviceRegistrationRequest(Request $request)
+    {
+        $validated = $request->validate([
+            'user_code' => 'required|string|max:32',
+            'device_id' => 'required|string|max:64',
+            'device_platform' => 'nullable|in:android,ios',
+            'device_note' => 'nullable|string|max:255',
+        ]);
+
+        $result = app(MobileDeviceRegistrationRequestService::class)->submit(
+            (string) $validated['user_code'],
+            (string) $validated['device_id'],
+            (string) ($validated['device_platform'] ?? 'android'),
+            $validated['device_note'] ?? null,
+        );
+
+        return $this->addCorsHeaders(response()->json([
+            'fnsuccess' => $result['fnsuccess'],
+            'message' => $result['message'],
+            'appver' => $this->mobileAuth->getAppVersion(),
+        ], 200));
+    }
+
+    /**
+     * Mobile (no auth): ตรวจสถานะการลงทะเบียนรหัสเครื่อง (หน้า login)
+     */
+    public function deviceRegistrationStatus(Request $request)
+    {
+        $validated = $request->validate([
+            'device_id' => 'required|string|max:64',
+        ]);
+
+        $result = app(MobileDeviceRegistrationRequestService::class)
+            ->resolveDeviceStatus((string) $validated['device_id']);
+
+        return $this->addCorsHeaders(response()->json([
+            'fnsuccess' => true,
+            'status' => $result['status'],
+            'message' => $result['message'],
+            'appver' => $this->mobileAuth->getAppVersion(),
+        ], 200));
     }
 
     /**

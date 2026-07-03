@@ -62,6 +62,8 @@ Route::post('/line/webhook', [LineWebhookController::class, 'handle']);
 // รูปโปรไฟล์ mobile: อยู่ routes/web.php (signed URL) — ไม่ผ่าน HandleApiAuthentication
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/auth/login-imei', [AuthController::class, 'loginImei']);
+Route::post('/auth/device-registration-request', [AuthController::class, 'submitDeviceRegistrationRequest']);
+Route::post('/auth/device-registration-status', [AuthController::class, 'deviceRegistrationStatus']);
 Route::get('/mobile/config/public', [MobileConfigController::class, 'publicConfig']);
 Route::get('/getdatetime', [MobileCollectionListController::class, 'getDateTimeServer']);
 

@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutterapp/login/login_device_status.dart';
 import 'package:flutterapp/login/login_form_ui.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 
 Widget _loginBody({
   String deviceIdFull = '',
+  MobileDeviceRegistrationStatus deviceRegistrationStatus =
+      MobileDeviceRegistrationStatus.unregistered,
+  String deviceRegistrationMessage = '',
 }) {
   return MaterialApp(
     theme: AppTheme.light(),
@@ -18,10 +22,13 @@ Widget _loginBody({
         obscurePassword: true,
         loginAlert: '',
         deviceIdFull: deviceIdFull,
+        deviceRegistrationStatus: deviceRegistrationStatus,
+        deviceRegistrationMessage: deviceRegistrationMessage,
         onToggleObscure: () {},
         onSubmit: () {},
         onSubmitImei: () {},
         showUsernameLoginOption: true,
+        onRequestDeviceRegistration: () {},
       ),
     ),
   );
@@ -61,6 +68,7 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(const Key('login_copy_device_id')), findsOneWidget);
+    expect(find.byKey(const Key('login_request_device_registration')), findsOneWidget);
     expect(find.text('abc123fulldeviceid'), findsOneWidget);
   });
 
@@ -82,5 +90,37 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(const Key('login_copy_device_id')), findsNothing);
+  });
+
+  testWidgets('shows registered status instead of copy button', (tester) async {
+    await tester.pumpWidget(
+      _loginBody(
+        deviceIdFull: 'abc123fulldeviceid',
+        deviceRegistrationStatus: MobileDeviceRegistrationStatus.registered,
+        deviceRegistrationMessage: 'เครื่องนี้ลงทะเบียนแล้ว — กดเข้าสู่ระบบได้',
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('login_copy_device_id')), findsNothing);
+    expect(
+      find.byKey(const Key('login_request_device_registration')),
+      findsNothing,
+    );
+    expect(find.text('ลงทะเบียนแล้ว'), findsOneWidget);
+    expect(find.text('abc123fulldeviceid'), findsNothing);
+  });
+
+  testWidgets('shows pending status without copy button', (tester) async {
+    await tester.pumpWidget(
+      _loginBody(
+        deviceIdFull: 'abc123fulldeviceid',
+        deviceRegistrationStatus: MobileDeviceRegistrationStatus.pending,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('login_copy_device_id')), findsNothing);
+    expect(find.text('รออนุมัติการลงทะเบียน'), findsOneWidget);
   });
 }

@@ -2,6 +2,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutterapp/login/login_device_status.dart';
 import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/manual/manual.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -95,12 +96,15 @@ class LoginScreenBody extends StatelessWidget {
     this.useUsernameLogin = false,
     this.deviceIdDisplay = '',
     this.deviceIdFull = '',
+    this.deviceRegistrationStatus = MobileDeviceRegistrationStatus.unknown,
+    this.deviceRegistrationMessage = '',
     required this.onToggleObscure,
     required this.onSubmit,
     this.onSubmitImei,
     this.onSwitchToUsernameLogin,
     this.onSwitchToImeiLogin,
     this.showUsernameLoginOption = false,
+    this.onRequestDeviceRegistration,
   });
 
   final GlobalKey<FormState> formKey;
@@ -115,12 +119,15 @@ class LoginScreenBody extends StatelessWidget {
   final bool useUsernameLogin;
   final String deviceIdDisplay;
   final String deviceIdFull;
+  final MobileDeviceRegistrationStatus deviceRegistrationStatus;
+  final String deviceRegistrationMessage;
   final VoidCallback onToggleObscure;
   final VoidCallback onSubmit;
   final VoidCallback? onSubmitImei;
   final VoidCallback? onSwitchToUsernameLogin;
   final VoidCallback? onSwitchToImeiLogin;
   final bool showUsernameLoginOption;
+  final VoidCallback? onRequestDeviceRegistration;
 
   bool get _formLocked => isRestoringSession || loginInProgress;
 
@@ -130,6 +137,94 @@ class LoginScreenBody extends StatelessWidget {
       return full;
     }
     return null;
+  }
+
+  bool get _showDeviceRegistrationActions {
+    return deviceRegistrationStatus == MobileDeviceRegistrationStatus.unregistered ||
+        deviceRegistrationStatus == MobileDeviceRegistrationStatus.unknown;
+  }
+
+  Widget _deviceStatusBanner({
+    required IconData icon,
+    required Color iconColor,
+    required Color backgroundColor,
+    required Color borderColor,
+    required String title,
+    String? subtitle,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FaIcon(icon, size: 18, color: iconColor),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.prompt(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.gray800,
+                    height: 1.35,
+                  ),
+                ),
+                if (subtitle != null && subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.prompt(
+                      fontSize: 12,
+                      color: AppTheme.gray600,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _deviceRegistrationStatusPanel() {
+    final message = deviceRegistrationMessage.trim();
+    switch (deviceRegistrationStatus) {
+      case MobileDeviceRegistrationStatus.registered:
+        return _deviceStatusBanner(
+          icon: FontAwesomeIcons.circleCheck,
+          iconColor: const Color(0xFF15803D),
+          backgroundColor: const Color(0xFFF0FDF4),
+          borderColor: const Color(0xFFBBF7D0),
+          title: 'ลงทะเบียนแล้ว',
+          subtitle: message.isNotEmpty
+              ? message
+              : 'เครื่องนี้ลงทะเบียนแล้ว — กดเข้าสู่ระบบได้',
+        );
+      case MobileDeviceRegistrationStatus.pending:
+        return _deviceStatusBanner(
+          icon: FontAwesomeIcons.clock,
+          iconColor: const Color(0xFFB45309),
+          backgroundColor: const Color(0xFFFFFBEB),
+          borderColor: const Color(0xFFFDE68A),
+          title: 'รออนุมัติการลงทะเบียน',
+          subtitle: message.isNotEmpty
+              ? message
+              : 'ส่งคำขอลงทะเบียนแล้ว — รอผู้ดูแลระบบอนุมัติ',
+        );
+      case MobileDeviceRegistrationStatus.unregistered:
+      case MobileDeviceRegistrationStatus.unknown:
+        return const SizedBox.shrink();
+    }
   }
 
   Future<void> _copyDeviceId(BuildContext context) async {
@@ -156,26 +251,41 @@ class LoginScreenBody extends StatelessWidget {
   Widget _copyrightFooter(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-      child: Tooltip(
-        message: 'กดค้างเพื่อเปิดไฟล์ล็อก',
-        child: GestureDetector(
-          onLongPress: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const DebugLogPage(),
-              ),
-            );
-          },
-          child: Text(
-            '© TES Group',
+      child: Column(
+        children: [
+          Text(
+            'ระบบจัดการขนส่งมูลฝอยติดเชื้อ',
             textAlign: TextAlign.center,
             style: GoogleFonts.prompt(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
               color: AppTheme.gray600,
+              height: 1.35,
             ),
           ),
-        ),
+          const SizedBox(height: 6),
+          Tooltip(
+            message: 'กดค้างเพื่อเปิดไฟล์ล็อก',
+            child: GestureDetector(
+              onLongPress: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DebugLogPage(),
+                  ),
+                );
+              },
+              child: Text(
+                '© TES Group',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.prompt(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.gray600,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -247,7 +357,7 @@ class LoginScreenBody extends StatelessWidget {
                               const SizedBox(height: 16),
                             ],
                             Text(
-                              'Waste Transportation Management System',
+                              'WTMS (E-Manifest System)',
                               textAlign: TextAlign.center,
                               style: GoogleFonts.prompt(
                                 fontSize: 13,
@@ -398,7 +508,14 @@ class LoginScreenBody extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (_copyableDeviceId != null) ...[
+                  if (deviceRegistrationStatus ==
+                          MobileDeviceRegistrationStatus.registered ||
+                      deviceRegistrationStatus ==
+                          MobileDeviceRegistrationStatus.pending) ...[
+                    const SizedBox(height: 10),
+                    _deviceRegistrationStatusPanel(),
+                  ] else if (_copyableDeviceId != null &&
+                      _showDeviceRegistrationActions) ...[
                     const SizedBox(height: 10),
                     Text(
                       'รหัสเครื่อง (แจ้งผู้ดูแลระบบเพื่อลงทะเบียน):',
@@ -445,7 +562,39 @@ class LoginScreenBody extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ] else if (deviceIdDisplay.isNotEmpty) ...[
+                    if (onRequestDeviceRegistration != null) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        key: const Key('login_request_device_registration'),
+                        onPressed: _formLocked
+                            ? null
+                            : onRequestDeviceRegistration,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.primary700,
+                          side: const BorderSide(color: AppTheme.primary200),
+                          backgroundColor: AppTheme.primary50,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusMd),
+                          ),
+                        ),
+                        icon: const FaIcon(
+                          FontAwesomeIcons.paperPlane,
+                          size: 14,
+                          color: AppTheme.primary700,
+                        ),
+                        label: Text(
+                          'ส่งคำขอลงทะเบียนเครื่อง',
+                          style: GoogleFonts.prompt(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ] else if (deviceIdDisplay.isNotEmpty &&
+                      _showDeviceRegistrationActions) ...[
                     const SizedBox(height: 10),
                     Text(
                       'รหัสเครื่อง: $deviceIdDisplay',
@@ -455,15 +604,17 @@ class LoginScreenBody extends StatelessWidget {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  Text(
-                    'ระบบจะใช้รหัสเครื่องนี้ตรวจสอบกับที่ผู้ดูแลระบบลงทะเบียนไว้',
-                    style: GoogleFonts.prompt(
-                      fontSize: 12,
-                      color: AppTheme.gray600,
-                      height: 1.35,
+                  if (_showDeviceRegistrationActions) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'ระบบจะใช้รหัสเครื่องนี้ตรวจสอบกับที่ผู้ดูแลระบบลงทะเบียนไว้',
+                      style: GoogleFonts.prompt(
+                        fontSize: 12,
+                        color: AppTheme.gray600,
+                        height: 1.35,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

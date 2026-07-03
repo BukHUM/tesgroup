@@ -17,6 +17,8 @@ class HandleApiAuthentication
         'api/user-avatar/*',
         'api/auth/login',
         'api/auth/login-imei',
+        'api/auth/device-registration-request',
+        'api/auth/device-registration-status',
         'api/mobile/config/public',
         'api/getdatetime',
         'api/line/webhook',

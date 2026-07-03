@@ -22,6 +22,8 @@
 
     @include('users.partials.index-stats-cards', compact('stats'))
 
+    @include('users.partials.pending-device-requests')
+
     <!-- Search and Filter -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
         <form method="GET" action="{{ route('users.index') }}">

@@ -4,6 +4,7 @@
     $mobileMode = old('mobile_login_mode', $mobileUser?->resolvedMobileLoginMode() ?? MobileLoginMode::BOTH);
     $mobileDeviceId = old('mobile_device_id', $mobileUser?->mobile_device_id ?? '');
     $mobileDeviceNote = old('mobile_device_note', $mobileUser?->mobile_device_note ?? '');
+    $pendingDeviceRequest = $pendingDeviceRequest ?? null;
 @endphp
 
 @component('users.partials.form-section', [
@@ -12,6 +13,24 @@
     'icon' => 'fas fa-mobile-screen-button',
     'accent' => 'cyan',
 ])
+    @if($pendingDeviceRequest)
+        <div class="mb-4 rounded-lg border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm text-cyan-900">
+            <p class="font-semibold mb-1">มีคำขอลงทะเบียนเครื่องจากแอป</p>
+            <p class="mb-2">
+                รหัสเครื่อง:
+                <code class="text-xs bg-white px-1 py-0.5 rounded border border-cyan-100">{{ $pendingDeviceRequest->device_id }}</code>
+                @if($pendingDeviceRequest->device_note)
+                    · หมายเหตุ: {{ $pendingDeviceRequest->device_note }}
+                @endif
+                · ส่งเมื่อ {{ $pendingDeviceRequest->created_at?->format('d/m/Y H:i') }}
+            </p>
+            <button type="button"
+                    class="inline-flex items-center rounded-md bg-cyan-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-800"
+                    onclick="document.getElementById('mobile_device_id').value = @json($pendingDeviceRequest->device_id)">
+                ใช้รหัสเครื่องจากคำขอ
+            </button>
+        </div>
+    @endif
     <div class="grid grid-cols-1 {{ $fg ?? 'gap-5' }} sm:grid-cols-2">
         <div>
             <label for="mobile_device_id" class="{{ $fl ?? 'mb-2 block text-sm font-medium text-gray-700' }}">

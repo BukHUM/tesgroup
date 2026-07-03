@@ -13,6 +13,7 @@ use App\Services\UserAvatarProcessor;
 use App\Services\UserEmployeeQrService;
 use App\Services\UserQrPdfExporter;
 use App\Services\UserWorkRouteTransferService;
+use App\Services\Mobile\MobileDeviceRegistrationRequestService;
 use App\Services\Mobile\MobileStartWorkFactoryService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\User;
@@ -84,7 +85,10 @@ class UserController extends Controller
 
         session(['users.index.last_query' => $request->query()]);
 
-        return view('users.index', compact('users', 'stats', 'departments', 'routeZones', 'sameUnameCounts'));
+        $pendingDeviceRequests = app(MobileDeviceRegistrationRequestService::class)
+            ->pendingRequests();
+
+        return view('users.index', compact('users', 'stats', 'departments', 'routeZones', 'sameUnameCounts', 'pendingDeviceRequests'));
     }
 
     /**
@@ -416,6 +420,8 @@ class UserController extends Controller
         $roles = $this->rolesAssignableByActingUser();
         $routeZones = $this->assignableWorkRouteZones();
         $factories = $this->assignableFactories();
+        $pendingDeviceRequest = app(MobileDeviceRegistrationRequestService::class)
+            ->latestPendingForUser((int) $user->id);
 
         return view('users.edit', compact(
             'user',
@@ -429,6 +435,7 @@ class UserController extends Controller
             'canChangeWorkRoutes',
             'canChangeMobileTrainingMode',
             'canChangeUserCode',
+            'pendingDeviceRequest',
         ));
     }
 
@@ -591,6 +598,10 @@ class UserController extends Controller
 
             $user->refresh();
             $user->loadMissing(['roles', 'departments']);
+            if ($request->filled('mobile_device_id')) {
+                app(MobileDeviceRegistrationRequestService::class)
+                    ->markApprovedForUserDevice($user, (int) auth()->id());
+            }
             try {
                 AuditLogRecorder::recordUserUpdate($user, $userBefore);
             } catch (\Throwable $e) {

@@ -31,6 +31,31 @@ class HandleApiAuthenticationTest extends TestCase
         $response->assertJsonMissing(['message' => 'Unauthorized. Please login first.']);
     }
 
+    public function test_device_registration_request_is_accessible_without_token(): void
+    {
+        $response = $this->postJson('/api/auth/device-registration-request', [
+            'user_code' => '__INVALID__',
+            'device_id' => '10d676753832add3',
+            'device_platform' => 'android',
+        ]);
+
+        $this->assertNotSame(401, $response->getStatusCode());
+        $response->assertJsonMissing(['message' => 'Unauthorized. Please login first.']);
+    }
+
+    public function test_device_registration_status_is_accessible_without_token(): void
+    {
+        $response = $this->postJson('/api/auth/device-registration-status', [
+            'device_id' => '10d676753832add3',
+        ]);
+
+        $this->assertNotSame(401, $response->getStatusCode());
+        $response->assertJsonMissing(['message' => 'Unauthorized. Please login first.']);
+        if ($response->getStatusCode() === 200) {
+            $response->assertJsonStructure(['fnsuccess', 'status', 'message']);
+        }
+    }
+
     public function test_protected_mobile_route_returns_401_without_token(): void
     {
         $response = $this->postJson('/api/mobiletransection/hos', []);
