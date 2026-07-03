@@ -22,12 +22,11 @@ mixin CheckInPrepareComponentTables {
     List<MapDataLocalCheckIN> datas,
     BuildContext context,
   ) {
-    return dataTableCheckINByType(
-      datas,
-      'emp',
-      'ชื่อพนักงาน',
-      context,
-    );
+    final rows = datas.where((d) => d.dataType == 'emp').toList();
+    if (rows.isEmpty) {
+      return _emptyTablePlaceholder();
+    }
+    return _checkInEmployeeDataTable(rows, context);
   }
 
   Widget dataTableCheckINVehicle(
@@ -61,6 +60,87 @@ mixin CheckInPrepareComponentTables {
     );
   }
 
+  Widget _checkInEmployeeDataTable(
+    List<MapDataLocalCheckIN> datas,
+    BuildContext context,
+  ) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: constraints.maxWidth),
+              child: DataTable(
+                headingRowHeight: 28,
+                dataRowMinHeight: 26,
+                dataRowMaxHeight: 32,
+                columnSpacing: 10,
+                horizontalMargin: 8,
+                columns: [
+                  _tableHeader('ชื่อพนักงาน'),
+                  _tableHeader('ตำแหน่ง'),
+                  _tableHeader('วัน-เวลาที่สแกน'),
+                ],
+                rows: datas
+                    .map(
+                      (MapDataLocalCheckIN data) => DataRow(
+                        cells: [
+                          DataCell(
+                            Text(
+                              data.fullname,
+                              style: AppTheme.prompt(
+                                fontSize: 11,
+                                color: AppTheme.primary600,
+                              ),
+                            ),
+                          ),
+                          DataCell(
+                            Text(
+                              data.position.trim().isNotEmpty
+                                  ? data.position.trim()
+                                  : '—',
+                              style: AppTheme.prompt(
+                                fontSize: 11,
+                                color: AppTheme.gray700,
+                              ),
+                            ),
+                          ),
+                          DataCell(
+                            Text(
+                              ThaiDateFormat.formatScanDateTime(data.checkin),
+                              style: AppTheme.prompt(
+                                fontSize: 11,
+                                color: AppTheme.primary600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  DataColumn _tableHeader(String label) {
+    return DataColumn(
+      label: Text(
+        label,
+        style: AppTheme.prompt(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppTheme.gray700,
+        ),
+      ),
+    );
+  }
+
   Widget _checkInDataTable(
     List<MapDataLocalCheckIN> datas,
     String nameColumnLabel,
@@ -81,26 +161,8 @@ mixin CheckInPrepareComponentTables {
                 columnSpacing: 12,
                 horizontalMargin: 8,
                 columns: [
-                  DataColumn(
-                    label: Text(
-                      nameColumnLabel,
-                      style: AppTheme.prompt(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.gray700,
-                      ),
-                    ),
-                  ),
-                  DataColumn(
-                    label: Text(
-                      'วัน-เวลาที่สแกน',
-                      style: AppTheme.prompt(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.gray700,
-                      ),
-                    ),
-                  ),
+                  _tableHeader(nameColumnLabel),
+                  _tableHeader('วัน-เวลาที่สแกน'),
                 ],
                 rows: datas
                     .map(

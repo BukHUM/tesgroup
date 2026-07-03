@@ -632,10 +632,13 @@ class UserController extends Controller
         $nameExpr = "IF(c.checkin_type = 'car', IFNULL(car.car_no, ''),
                 IF(c.checkin_type = 'emp', IFNULL(u.full_name, ''),
                     IFNULL(NULLIF(c.note, ''), CONCAT('อุปกรณ์ #', c.user_id))))";
+        $positionExpr = "IF(c.checkin_type = 'emp', IFNULL(dep.dep_name, ''), '')";
+        $deptJoin = 'LEFT JOIN tb_department dep ON c.checkin_type = \'emp\' AND dep.dep_id = u.user_level AND dep.inactive = 0';
 
         $rows = DB::select("
             SELECT
                 {$nameExpr} as full_name,
+                {$positionExpr} as position,
                 DATE_FORMAT(c.`{$timeCol}`, '%Y-%m-%d %H:%i:%s') as `checkin`,
                 c.checkin_type as data_type,
                 c.user_id as user_id,
@@ -646,6 +649,7 @@ class UserController extends Controller
                 f.longitude as factory_longitude
             FROM tb_checkin c
             LEFT JOIN tb_user u ON c.checkin_type = 'emp' AND c.user_id = u.id AND u.inactive = 0
+            {$deptJoin}
             LEFT JOIN tb_car car ON c.checkin_type = 'car' AND c.user_id = car.id AND car.inactive = 0
             LEFT JOIN tb_factory f ON c.factory_id = f.id AND f.inactive = 0
             WHERE c.inactive = 0 AND c.id = ?
@@ -692,10 +696,13 @@ class UserController extends Controller
         $nameExpr = "IF(c.checkin_type = 'car', IFNULL(car.car_no, ''),
                 IF(c.checkin_type = 'emp', IFNULL(u.full_name, ''),
                     IFNULL(NULLIF(c.note, ''), CONCAT('อุปกรณ์ #', c.user_id))))";
+        $positionExpr = "IF(c.checkin_type = 'emp', IFNULL(dep.dep_name, ''), '')";
+        $deptJoin = 'LEFT JOIN tb_department dep ON c.checkin_type = \'emp\' AND dep.dep_id = u.user_level AND dep.inactive = 0';
 
         $rows = DB::select("
             SELECT
                 {$nameExpr} as full_name,
+                {$positionExpr} as position,
                 DATE_FORMAT(c.`{$timeCol}`, '%Y-%m-%d %H:%i:%s') as `checkin`,
                 c.checkin_type as data_type,
                 c.user_id as user_id,
@@ -706,6 +713,7 @@ class UserController extends Controller
                 f.longitude as factory_longitude
             FROM tb_checkin c
             LEFT JOIN tb_user u ON c.checkin_type = 'emp' AND c.user_id = u.id AND u.inactive = 0
+            {$deptJoin}
             LEFT JOIN tb_car car ON c.checkin_type = 'car' AND c.user_id = car.id AND car.inactive = 0
             LEFT JOIN tb_factory f ON c.factory_id = f.id AND f.inactive = 0
             WHERE c.inactive = 0
@@ -749,6 +757,7 @@ class UserController extends Controller
 
         return [
             'full_name' => (string) ($r->full_name ?? ''),
+            'position' => (string) ($r->position ?? ''),
             'checkin' => (string) ($r->checkin ?? ''),
             'data_type' => (string) ($r->data_type ?? ''),
             'user_id' => (string) ($r->user_id ?? ''),

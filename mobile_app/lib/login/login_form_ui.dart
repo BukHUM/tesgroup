@@ -1,6 +1,7 @@
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/manual/manual.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -122,6 +123,35 @@ class LoginScreenBody extends StatelessWidget {
   final bool showUsernameLoginOption;
 
   bool get _formLocked => isRestoringSession || loginInProgress;
+
+  String? get _copyableDeviceId {
+    final full = deviceIdFull.trim();
+    if (full.isNotEmpty) {
+      return full;
+    }
+    return null;
+  }
+
+  Future<void> _copyDeviceId(BuildContext context) async {
+    final id = _copyableDeviceId;
+    if (id == null) {
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: id));
+    if (!context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'คัดลอกรหัสเครื่องแล้ว',
+          style: GoogleFonts.prompt(fontWeight: FontWeight.w500),
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
 
   Widget _copyrightFooter(BuildContext context) {
     return Padding(
@@ -368,10 +398,10 @@ class LoginScreenBody extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (deviceIdFull.isNotEmpty) ...[
+                  if (_copyableDeviceId != null) ...[
                     const SizedBox(height: 10),
                     Text(
-                      'รหัสสำหรับลงทะเบียน (แจ้งผู้ดูแลระบบ):',
+                      'รหัสเครื่อง (แจ้งผู้ดูแลระบบเพื่อลงทะเบียน):',
                       style: GoogleFonts.prompt(
                         fontSize: 11,
                         color: AppTheme.gray600,
@@ -379,12 +409,41 @@ class LoginScreenBody extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     SelectableText(
-                      deviceIdFull,
+                      _copyableDeviceId!,
                       style: GoogleFonts.prompt(
                         fontSize: 12,
                         color: AppTheme.gray800,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ).copyWith(fontFamily: 'monospace'),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      key: const Key('login_copy_device_id'),
+                      onPressed: _formLocked
+                          ? null
+                          : () => _copyDeviceId(context),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.primary700,
+                        side: const BorderSide(color: AppTheme.primary200),
+                        backgroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusMd),
+                        ),
+                      ),
+                      icon: const FaIcon(
+                        FontAwesomeIcons.copy,
+                        size: 14,
+                        color: AppTheme.primary700,
+                      ),
+                      label: Text(
+                        'คัดลอกรหัสเครื่อง',
+                        style: GoogleFonts.prompt(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
                     ),
                   ] else if (deviceIdDisplay.isNotEmpty) ...[
                     const SizedBox(height: 10),

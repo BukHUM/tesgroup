@@ -6,6 +6,7 @@ import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
@@ -183,7 +184,9 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
 
       final pending = int.tryParse('${body['pending_checkout_count'] ?? ''}') ?? 0;
       if (body['team_checkout_complete'] == true) {
-        await CheckInPrepareSessionCache.clear();
+        await CheckInPrepareSessionCache.clear(
+          userKey: MobileCacheUserKey.fromUserinfo(widget.userinfo),
+        );
         if (!mounted) return;
         await Services().alertOK(
           context,
@@ -244,7 +247,9 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
 
       final count =
           int.tryParse('${body['checked_out_count'] ?? 0}') ?? 0;
-      await CheckInPrepareSessionCache.clear();
+      await CheckInPrepareSessionCache.clear(
+        userKey: MobileCacheUserKey.fromUserinfo(widget.userinfo),
+      );
 
       if (!mounted) return;
       await Services().alertOK(

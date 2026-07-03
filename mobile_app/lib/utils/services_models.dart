@@ -57,6 +57,8 @@ class MapDataLocalCheckIN {
   /// emp | car | other (equipment / UPS / …)
   String dataType;
   String userId;
+  /// แผนก/ตำแหน่งจาก tb_department (เช่น พนักงานขับรถ, พนักงานเก็บขน)
+  String position;
   String latitude;
   String longitude;
   double? distanceKmFromFactory;
@@ -68,6 +70,7 @@ class MapDataLocalCheckIN {
     required this.checkin,
     this.dataType = 'emp',
     this.userId = '',
+    this.position = '',
     this.latitude = '',
     this.longitude = '',
     this.distanceKmFromFactory,
@@ -110,6 +113,7 @@ class MapDataLocalCheckIN {
       checkin: row['checkin']?.toString() ?? '',
       dataType: row['data_type']?.toString() ?? 'emp',
       userId: row['user_id']?.toString() ?? '',
+      position: row['position']?.toString() ?? '',
       latitude: row['latitude']?.toString() ?? '',
       longitude: row['longitude']?.toString() ?? '',
       distanceKmFromFactory: distanceKm,
@@ -129,6 +133,7 @@ class MapDataLocalCheckIN {
       'checkin': checkin,
       'data_type': dataType,
       'user_id': userId,
+      'position': position,
       'latitude': latitude,
       'longitude': longitude,
       'distance_km_from_factory': distanceKmFromFactory,
@@ -159,6 +164,7 @@ class MapDataLocalCheckIN {
       checkin: json['checkin'].toString(),
       dataType: json['data_type']?.toString() ?? 'emp',
       userId: json['user_id']?.toString() ?? '',
+      position: json['position']?.toString() ?? '',
     );
   }
 }

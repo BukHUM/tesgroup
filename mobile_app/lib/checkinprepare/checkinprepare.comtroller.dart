@@ -29,13 +29,16 @@ class CheckInPrepareController {
   String newscan = '0';
   String factorySourceLabel = '';
   String? primaryFactoryId;
+  /// Per-user cache scope — set from [userinfo] before restore/save.
+  String sessionUserKey = '';
 
   CheckInPrepareApplyResults get _results => CheckInPrepareApplyResults(this);
 
   Future<void> persistSession() => CheckInPrepareSessionCache.save(this);
 
   Future<void> restoreFacIdFromStorage() async {
-    final stored = await CheckInPrepareSessionCache.readStoredFacId();
+    final stored =
+        await CheckInPrepareSessionCache.readStoredFacId(sessionUserKey);
     if (stored.trim().isNotEmpty) {
       facID = stored.trim();
     }
@@ -61,13 +64,14 @@ class CheckInPrepareController {
 
   Future<void> syncFactorySelectionFromStorage() async {
     if (facID.trim().isEmpty) {
-      final stored = await CheckInPrepareSessionCache.readStoredFacId();
+      final stored =
+          await CheckInPrepareSessionCache.readStoredFacId(sessionUserKey);
       if (stored.trim().isNotEmpty) {
         facID = stored.trim();
       }
     }
     if (facID.trim().isNotEmpty) {
-      await CheckInPrepareSessionCache.saveFacId(facID);
+      await CheckInPrepareSessionCache.saveFacId(facID, sessionUserKey);
     }
   }
 
@@ -132,13 +136,20 @@ class CheckInPrepareController {
 
   /// โหลดรถที่สแกนไว้จาก session ก่อนหน้า (SharedPreferences) แล้วดึงรายการถังถ้ามีโรงกำจัด
   Future<void> restoreCarFromStorage(dynamic context, void Function(void Function()) setState) async {
+    if (sessionUserKey.trim().isEmpty) {
+      return;
+    }
     final sv = Services();
-    final storedCarId = await sv.getGlobalVariable(sv.keyCarID);
+    final storedCarId = await sv.getGlobalVariable(
+      CheckInPrepareSessionCache.carIdStorageKey(sessionUserKey),
+    );
     if (storedCarId.trim().isEmpty) {
       return;
     }
     carID = storedCarId.trim();
-    final storedCarNo = await sv.getGlobalVariable(sv.keyCarNo);
+    final storedCarNo = await sv.getGlobalVariable(
+      CheckInPrepareSessionCache.carNoStorageKey(sessionUserKey),
+    );
     if (storedCarNo.trim().isNotEmpty) {
       carNo = storedCarNo.trim();
     }

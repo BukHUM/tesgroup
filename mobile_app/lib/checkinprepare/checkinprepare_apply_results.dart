@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutterapp/checkinprepare/checkinprepare_api_messages.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_dialogs.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_tank_models.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -99,9 +100,18 @@ class CheckInPrepareApplyResults {
         });
         controller.syncCarNoFromDatas();
         final sv = Services();
-        await sv.setGlobalVariable(sv.keyCarID, controller.carID);
-        if (controller.carNo.trim().isNotEmpty) {
-          await sv.setGlobalVariable(sv.keyCarNo, controller.carNo.trim());
+        final userKey = '${controller.sessionUserKey ?? ''}'.trim();
+        if (userKey.isNotEmpty) {
+          await sv.setGlobalVariable(
+            CheckInPrepareSessionCache.carIdStorageKey(userKey),
+            controller.carID,
+          );
+          if (controller.carNo.trim().isNotEmpty) {
+            await sv.setGlobalVariable(
+              CheckInPrepareSessionCache.carNoStorageKey(userKey),
+              controller.carNo.trim(),
+            );
+          }
         }
         if (controller.facID.isNotEmpty) {
           unawaited(controller.getDTchange(setState, context, controller.facID));

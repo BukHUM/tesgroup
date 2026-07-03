@@ -85,7 +85,10 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
                     onFactoryChanged(facID);
                     if (facID != null) {
                       contrl.facID = facID;
-                      await CheckInPrepareSessionCache.saveFacId(facID);
+                      await CheckInPrepareSessionCache.saveFacId(
+                        facID,
+                        contrl.sessionUserKey,
+                      );
                       await contrl.persistSession();
                       if (contrl.carID.isNotEmpty) {
                         await contrl.getDTchange(setState, context, facID);

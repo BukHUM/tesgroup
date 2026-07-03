@@ -22,6 +22,18 @@ void main() {
     expect(row.mapsUrl, contains('google.com/maps'));
   });
 
+  test('MapDataLocalCheckIN.fromCheckinApiRow parses position', () {
+    final row = MapDataLocalCheckIN.fromCheckinApiRow(<String, dynamic>{
+      'full_name': 'นายทดสอบ',
+      'position': 'พนักงานเก็บขน',
+      'checkin': '10:00',
+      'data_type': 'emp',
+      'user_id': '518',
+    });
+
+    expect(row.position, 'พนักงานเก็บขน');
+  });
+
   test('MapDataLocalCheckIN roundtrip json keeps location fields', () {
     final original = MapDataLocalCheckIN.fromCheckinApiRow(<String, dynamic>{
       'full_name': '51-5030',

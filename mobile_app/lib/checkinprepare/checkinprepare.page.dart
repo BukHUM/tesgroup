@@ -7,6 +7,7 @@ import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/employee_profile_card.dart';
 import 'package:flutterapp/widgets/inline_loading_banner.dart';
@@ -54,6 +55,7 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
+      contrl.sessionUserKey = MobileCacheUserKey.fromUserinfo(widget.userinfo);
       await MobileConfigService.instance.loadCached();
       await contrl.restoreFacIdFromStorage();
       await contrl.restoreLocalSession(setState);
