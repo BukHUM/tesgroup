@@ -420,9 +420,14 @@ class LoginScreenBody extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             if (showUsernameLoginOption)
-              TextButton(
+              TextButton.icon(
                 onPressed: _formLocked ? null : onSwitchToUsernameLogin,
-                child: Text(
+                icon: const FaIcon(
+                  FontAwesomeIcons.lock,
+                  size: 16,
+                  color: AppTheme.primary700,
+                ),
+                label: Text(
                   'ล็อกอินด้วยชื่อผู้ใช้',
                   style: GoogleFonts.prompt(
                     fontWeight: FontWeight.w600,

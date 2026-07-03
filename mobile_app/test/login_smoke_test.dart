@@ -24,6 +24,15 @@ void main() {
       find.textContaining('Waste Transportation Management System'),
       findsOneWidget,
     );
+    expect(
+      find.textContaining('เข้าสู่ระบบด้วยเครื่องที่ลงทะเบียน'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('ล็อกอินด้วยชื่อผู้ใช้'), findsOneWidget);
+
+    await tester.tap(find.textContaining('ล็อกอินด้วยชื่อผู้ใช้'));
+    await tester.pumpAndSettle();
+
     expect(find.textContaining('อีเมล หรือ ไอดีพนักงาน'), findsWidgets);
     expect(find.textContaining('รหัสผ่าน'), findsWidgets);
     expect(find.textContaining('เข้าสู่ระบบ'), findsWidgets);

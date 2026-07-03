@@ -5,14 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\Factory;
-use App\Models\MyUser;
+use App\Models\User;
 use App\Services\Mobile\MobileAppVersionService;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobileRemoteConfigService;
 use App\Services\Mobile\MobileEndDayCheckoutService;
 use App\Services\Mobile\MobileStartWorkFactoryService;
-use App\Services\Mobile\MobileTeamCheckoutService;
 use App\Services\Mobile\MobileTeamCheckoutService;
 use App\Support\CheckinTimeColumns;
 use App\Support\GeoDistance;
@@ -145,26 +144,32 @@ class UserController extends Controller
                     'update_by' => $created_by,
                 ]);
             } else {
-                $userModel = MyUser::find($id);
-                $userModel->inactive = $inactive;
-                $userModel->uname = $uname;
-                $userModel->full_name = $full_name;
-                $userModel->phone = $phone;
-                $userModel->email = $email;
-                $userModel->note = $note;
-                $userModel->user_img = $user_img;
-                $userModel->user_level = $user_level;
-                $userModel->user_code = $user_code;
-                $userModel->qrcode = $qrcode;
-                $userModel->buy_id = $buy_id;
-                $userModel->gen_lot = $gen_lot;
-                $userModel->seq = $seq;
-                $userModel->old_uid = $old_uid;
-                if ($password != '') {
-                    $userModel->password = Hash::make($password);
+                $userModel = User::find($id);
+                if ($userModel === null) {
+                    throw new \RuntimeException('User not found');
                 }
-                $userModel->update_by = $created_by;
-                $userModel->save();
+
+                $userData = [
+                    'inactive' => $inactive,
+                    'uname' => $uname,
+                    'full_name' => $full_name,
+                    'phone' => $phone,
+                    'email' => $email,
+                    'note' => $note,
+                    'user_img' => $user_img,
+                    'user_level' => $user_level,
+                    'user_code' => $user_code,
+                    'qrcode' => $qrcode,
+                    'buy_id' => $buy_id,
+                    'gen_lot' => $gen_lot,
+                    'seq' => $seq,
+                    'old_uid' => $old_uid,
+                    'update_by' => $created_by,
+                ];
+                if ($password != '') {
+                    $userData['password'] = Hash::make($password);
+                }
+                $userModel->update($userData);
             }
             DB::commit();
             $msg = 'update completed.';

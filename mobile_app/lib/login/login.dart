@@ -421,6 +421,7 @@ class _LoginState extends State<Login> {
       onSubmitImei: () => unawaited(_submitImeiLogin(autoAttempt: false)),
       onSwitchToUsernameLogin: _switchToUsernameLogin,
       onSwitchToImeiLogin: _switchToImeiLogin,
+      showUsernameLoginOption: true,
     );
   }
 }
