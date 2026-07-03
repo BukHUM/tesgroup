@@ -101,4 +101,43 @@ class UserControllerCheckinListTest extends TestCase
         $this->assertSame('false', $payload['fnsuccess']);
         $this->assertStringContainsString('พนักงาน', (string) ($payload['message'] ?? ''));
     }
+
+    public function test_emp_scan_rejects_other_employee_card_before_driver_checkin(): void
+    {
+        if (! Schema::hasTable('tb_user') || ! Schema::hasTable('tb_checkin')) {
+            $this->markTestSkipped('checkin tables not available');
+        }
+
+        $driver = DB::table('tb_user')
+            ->where('inactive', 0)
+            ->whereNotNull('qrcode')
+            ->orderBy('id')
+            ->first();
+        $other = DB::table('tb_user')
+            ->where('inactive', 0)
+            ->whereNotNull('qrcode')
+            ->where('id', '!=', $driver->id)
+            ->orderBy('id')
+            ->first();
+
+        if ($driver === null || $other === null) {
+            $this->markTestSkipped('need two users with qrcode');
+        }
+
+        $controller = app(UserController::class);
+        $request = Request::create('/api/checkin', 'POST', [
+            'qrcode' => (string) $other->qrcode,
+            'factory_id' => 1,
+            'latitude' => '17.0',
+            'longitude' => '102.0',
+            'checkin_mode' => 'emp',
+        ]);
+        $request->setUserResolver(fn () => (object) ['id' => (int) $driver->id]);
+
+        $response = $controller->checkInQrCode($request);
+        $payload = $response->getData(true);
+
+        $this->assertSame('false', $payload['fnsuccess']);
+        $this->assertStringContainsString('ไม่ใช่บัตรของคุณ', (string) ($payload['message'] ?? ''));
+    }
 }

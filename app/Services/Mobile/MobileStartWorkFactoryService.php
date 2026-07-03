@@ -72,47 +72,74 @@ class MobileStartWorkFactoryService
             );
         }
 
-        $fromTransactions = $this->factoryIdsFromTodayTransactions($user, $date);
-        if ($fromTransactions !== []) {
-            return $this->buildPayload(
-                self::SOURCE_TRANSACTION,
-                $fromTransactions,
-                $this->resolvePrimaryFactoryId($user, $fromTransactions),
-                $radiusKm,
-            );
-        }
+        $candidates = [
+            [self::SOURCE_TRANSACTION, $this->factoryIdsFromTodayTransactions($user, $date)],
+            [self::SOURCE_FACTORY_VISIT, $this->factoryIdsFromTodayVisits($user, $date)],
+            [self::SOURCE_USER_ASSIGNMENT, $this->factoryIdsFromUserAssignment($user)],
+            [self::SOURCE_WORK_ROUTE, $this->factoryIdsFromWorkRoutes($user)],
+        ];
 
-        $fromVisits = $this->factoryIdsFromTodayVisits($user, $date);
-        if ($fromVisits !== []) {
-            return $this->buildPayload(
-                self::SOURCE_FACTORY_VISIT,
-                $fromVisits,
-                $this->resolvePrimaryFactoryId($user, $fromVisits),
-                $radiusKm,
-            );
-        }
+        foreach ($candidates as [$source, $factoryIds]) {
+            if ($factoryIds === []) {
+                continue;
+            }
 
-        $fromUser = $this->factoryIdsFromUserAssignment($user);
-        if ($fromUser !== []) {
-            return $this->buildPayload(
-                self::SOURCE_USER_ASSIGNMENT,
-                $fromUser,
-                $this->resolvePrimaryFactoryId($user, $fromUser),
+            $payload = $this->buildPayload(
+                $source,
+                $factoryIds,
+                $this->resolvePrimaryFactoryId($user, $factoryIds),
                 $radiusKm,
             );
-        }
 
-        $fromRoutes = $this->factoryIdsFromWorkRoutes($user);
-        if ($fromRoutes !== []) {
-            return $this->buildPayload(
-                self::SOURCE_WORK_ROUTE,
-                $fromRoutes,
-                $this->resolvePrimaryFactoryId($user, $fromRoutes),
-                $radiusKm,
-            );
+            if ($payload['factories'] !== []) {
+                return $this->mergeUserAssignedFactories($user, $payload, $radiusKm);
+            }
         }
 
         return $this->buildPayload(self::SOURCE_NONE, [], null, $radiusKm);
+    }
+
+    /**
+     * รวมโรงที่มอบหมายในข้อมูลพนักงานเข้ารายการเลือก (ถ้ายังไม่มี)
+     *
+     * @param  array{
+     *   source: string,
+     *   source_label: string,
+     *   primary_factory_id: ?int,
+     *   checkin_radius_km: float,
+     *   factories: list<array<string, mixed>>
+     * }  $payload
+     * @return array{
+     *   source: string,
+     *   source_label: string,
+     *   primary_factory_id: ?int,
+     *   checkin_radius_km: float,
+     *   factories: list<array<string, mixed>>
+     * }
+     */
+    private function mergeUserAssignedFactories(User $user, array $payload, float $radiusKm): array
+    {
+        $assignedIds = $this->factoryIdsFromUserAssignment($user);
+        if ($assignedIds === []) {
+            return $payload;
+        }
+
+        $existingIds = array_map(
+            fn (array $row) => (int) $row['id'],
+            $payload['factories'],
+        );
+        $mergedIds = array_values(array_unique(array_merge($existingIds, $assignedIds)));
+
+        if (count($mergedIds) === count($existingIds)) {
+            return $payload;
+        }
+
+        return $this->buildPayload(
+            $payload['source'],
+            $mergedIds,
+            $this->resolvePrimaryFactoryId($user, $mergedIds),
+            $radiusKm,
+        );
     }
 
     /**

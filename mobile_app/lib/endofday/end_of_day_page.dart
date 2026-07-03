@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
+import 'package:flutterapp/endofday/end_of_day_ui.dart';
 import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -9,6 +10,8 @@ import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/widgets/employee_profile_card.dart';
+import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
 /// End of day: optional equipment return scans + auto checkout on finish.
@@ -22,7 +25,6 @@ class EndOfDayPage extends StatefulWidget {
 }
 
 class _EndOfDayPageState extends State<EndOfDayPage> {
-  final List<String> _scannedEmp = <String>[];
   bool _submitting = false;
   bool _loadingStatus = true;
   bool _requireEquipmentReturn = false;
@@ -30,6 +32,7 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
   int _pendingEquipment = 0;
   int _pendingEmployees = 0;
   List<Map<String, dynamic>> _pendingEquipmentRows = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _pendingEmployeeRows = <Map<String, dynamic>>[];
 
   @override
   void initState() {
@@ -45,6 +48,14 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
           .instance.config.flags.requireEquipmentReturnBeforeEndDay;
     });
     await _refreshStatus();
+  }
+
+  List<Map<String, dynamic>> _parseRowList(dynamic raw) {
+    if (raw is! List) return <Map<String, dynamic>>[];
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
   }
 
   Future<void> _refreshStatus() async {
@@ -66,13 +77,8 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
                 int.tryParse('${body['pending_equipment_count'] ?? 0}') ?? 0;
             _pendingEmployees =
                 int.tryParse('${body['pending_employee_count'] ?? 0}') ?? 0;
-            final rows = body['pending_equipment'];
-            _pendingEquipmentRows = rows is List
-                ? rows
-                    .whereType<Map>()
-                    .map((e) => Map<String, dynamic>.from(e))
-                    .toList()
-                : <Map<String, dynamic>>[];
+            _pendingEquipmentRows = _parseRowList(body['pending_equipment']);
+            _pendingEmployeeRows = _parseRowList(body['pending_employees']);
           });
         }
       }
@@ -179,7 +185,6 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
         return;
       }
 
-      setState(() => _scannedEmp.add(code));
       await _refreshStatus();
 
       final pending = int.tryParse('${body['pending_checkout_count'] ?? ''}') ?? 0;
@@ -275,86 +280,134 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
   @override
   Widget build(BuildContext context) {
     final endDayEnabled = !_submitting && (!_requireEquipmentReturn || _canEndDay);
+    final equipmentSubtitle = _requireEquipmentReturn
+        ? 'สแกนคืนรถ ชั่ง เครื่องพิมพ์ ฯลฯ ให้ครบก่อนจบวัน'
+        : 'สแกนคืนรถ ชั่ง เครื่องพิมพ์ ฯลฯ (ไม่บังคับ — จบวันจะเช็คเอาท์ให้อัตโนมัติ)';
 
     return TesScreenScaffold(
       title: 'ปิดงาน / คืนอุปกรณ์',
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_loadingStatus)
-              const LinearProgressIndicator()
-            else ...[
-              Text(
-                _requireEquipmentReturn
-                    ? 'โหมดบังคับคืนอุปกรณ์ — สแกนคืนครบก่อนจบวัน'
-                    : 'โหมดยืดหยุ่น — กดจบวันได้เลย (ระบบเช็คเอาท์อัตโนมัติ)',
-                style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
+      body: Column(
+        children: <Widget>[
+          if (_submitting || _loadingStatus)
+            const LinearProgressIndicator(minHeight: 2),
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.screenPaddingH,
+                AppTheme.gapLg,
+                AppTheme.screenPaddingH,
+                AppTheme.gapMd,
               ),
-              if (_pendingEquipment > 0 || _pendingEmployees > 0) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'ค้างเช็คเอาท์: อุปกรณ์/รถ $_pendingEquipment · พนักงาน $_pendingEmployees',
-                  style: AppTheme.prompt(fontSize: 12, color: AppTheme.primary600),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      if (_loadingStatus)
+                        const InlineLoadingBanner(
+                          message: 'กำลังโหลดรายการค้างเช็คเอาท์…',
+                        ),
+                      if (widget.userinfo != null) ...[
+                        EmployeeProfileCard(
+                          userinfo: widget.userinfo,
+                          outerPadding: EdgeInsets.zero,
+                        ),
+                        const SizedBox(height: AppTheme.gapMd),
+                      ],
+                      if (!_loadingStatus) ...[
+                        EndOfDayStatusSummary(
+                          pendingEquipment: _pendingEquipment,
+                          pendingEmployees: _pendingEmployees,
+                          requireEquipmentReturn: _requireEquipmentReturn,
+                          canEndDay: _canEndDay,
+                        ),
+                        const SizedBox(height: AppTheme.gapMd),
+                      ],
+                      EndOfDaySectionCard(
+                        title: '1. คืนอุปกรณ์ / รถ',
+                        titleColor: AppTheme.primary700,
+                        subtitle: equipmentSubtitle,
+                        children: <Widget>[
+                          const SizedBox(height: AppTheme.gapMd),
+                          EndOfDayPendingEquipmentTable(
+                            rows: _pendingEquipmentRows,
+                          ),
+                          const SizedBox(height: AppTheme.gapMd),
+                          TesGradientActionButton(
+                            label: 'สแกนอุปกรณ์คืน',
+                            onPressed: _submitting ? () {} : _scanEquipmentReturn,
+                            enabled: !_submitting,
+                            gradientColors: AppGradients.homeMenuCheckIn,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppTheme.gapMd),
+                      EndOfDaySectionCard(
+                        title: '2. ออกงาน (บัตรพนักงาน)',
+                        titleColor: AppTheme.gray700,
+                        subtitle:
+                            'ไม่บังคับ — จบวันจะเช็คเอาท์พนักงานที่ค้างให้อัตโนมัติ',
+                        children: <Widget>[
+                          const SizedBox(height: AppTheme.gapMd),
+                          EndOfDayPendingEmployeesTable(
+                            rows: _pendingEmployeeRows,
+                          ),
+                          const SizedBox(height: AppTheme.gapMd),
+                          TesGradientActionButton(
+                            label: 'สแกนบัตรออกงาน',
+                            onPressed: _submitting ? () {} : _scanClockOut,
+                            enabled: !_submitting,
+                            gradientColors: AppGradients.checkout,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ],
-            const SizedBox(height: 16),
-            Text(
-              '1. สแกนอุปกรณ์คืน (รถ ชั่ง เครื่องพิมพ์ ฯลฯ)',
-              style: AppTheme.prompt(fontSize: 14),
+              ),
             ),
-            if (_pendingEquipmentRows.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              ..._pendingEquipmentRows.map(
-                (row) => Text(
-                  '• ${row['name'] ?? ''}',
-                  style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray700),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.screenPaddingH,
+                AppTheme.gapSm,
+                AppTheme.screenPaddingH,
+                AppTheme.gapLg,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Text(
+                        '3. จบวัน — เช็คเอาท์ทุกรายการที่เช็คอินตอนเริ่มงาน + พิกัดปัจจุบัน',
+                        textAlign: TextAlign.center,
+                        style: AppTheme.prompt(
+                          fontSize: 13,
+                          color: AppTheme.gray700,
+                        ),
+                      ),
+                      const SizedBox(height: AppTheme.gapSm),
+                      TesGradientActionButton(
+                        label: 'จบวัน — ออกจากระบบ',
+                        onPressed: endDayEnabled ? _finishDay : () {},
+                        enabled: endDayEnabled,
+                        gradientColors: AppGradients.damage,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
-            const SizedBox(height: 8),
-            TesGradientActionButton(
-              label: 'สแกนอุปกรณ์คืน',
-              onPressed: _submitting ? () {} : _scanEquipmentReturn,
-              enabled: !_submitting,
-              gradientColors: AppGradients.homeMenuCheckIn,
             ),
-            const SizedBox(height: 24),
-            Text(
-              '2. สแกนบัตรออกงาน (ไม่บังคับ — จบวันจะเช็คเอาท์ให้อัตโนมัติ)',
-              style: AppTheme.prompt(fontSize: 14),
-            ),
-            if (_submitting) const LinearProgressIndicator(),
-            const SizedBox(height: 8),
-            TesGradientActionButton(
-              label: 'สแกนบัตรออกงาน',
-              onPressed: _submitting ? () {} : _scanClockOut,
-              enabled: !_submitting,
-              gradientColors: AppGradients.checkout,
-            ),
-            if (_scannedEmp.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                'สแกนบัตรแล้ว: ${_scannedEmp.length} รายการ',
-                style: AppTheme.prompt(fontSize: 13),
-              ),
-            ],
-            const Spacer(),
-            Text(
-              '3. จบวัน — เช็คเอาท์ทุกรายการที่เช็คอินตอนเริ่มงาน + พิกัดปัจจุบัน',
-              style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray700),
-            ),
-            const SizedBox(height: 8),
-            TesGradientActionButton(
-              label: 'จบวัน — ออกจากระบบ',
-              onPressed: endDayEnabled ? _finishDay : () {},
-              enabled: endDayEnabled,
-              gradientColors: AppGradients.damage,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -47,6 +47,7 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
     void Function(VoidCallback) setState,
     BuildContext context, {
     required void Function(String?) onFactoryChanged,
+    VoidCallback? onReload,
   }) {
     final List<SelectFactory> dt = contrl.dtFac;
     final effectiveValue = _resolveFactoryDropdownValue(
@@ -54,50 +55,91 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
       dt: dt,
     );
 
-    return Material(
-      color: AppTheme.gray200,
-      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            isExpanded: true,
-            hint: Text(
-              'โปรดเลือกโรงกำจัด',
-              style: AppTheme.prompt(fontSize: 14, color: AppTheme.gray600),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (contrl.factorySourceLabel.trim().isNotEmpty) ...[
+          Text(
+            'อ้างอิง: ${contrl.factorySourceLabel.trim()}',
+            textAlign: TextAlign.center,
+            style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+          ),
+          const SizedBox(height: AppTheme.gapSm),
+        ],
+        Material(
+          color: AppTheme.gray200,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                isExpanded: true,
+                hint: Text(
+                  'โปรดเลือกโรงกำจัด',
+                  style: AppTheme.prompt(fontSize: 14, color: AppTheme.gray600),
+                ),
+                value: effectiveValue,
+                items: dt
+                    .map(
+                      (SelectFactory value) => DropdownMenuItem<String>(
+                        value: value.factoryid.toString(),
+                        child: Text(
+                          value.factoryname,
+                          style: AppTheme.prompt(fontSize: 14),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: dt.isEmpty
+                    ? null
+                    : (String? facID) async {
+                        onFactoryChanged(facID);
+                        if (facID != null) {
+                          contrl.facID = facID;
+                          await CheckInPrepareSessionCache.saveFacId(
+                            facID,
+                            contrl.sessionUserKey,
+                          );
+                          await contrl.persistSession();
+                          if (contrl.carID.isNotEmpty) {
+                            await contrl.getDTchange(setState, context, facID);
+                          }
+                        }
+                      },
+              ),
             ),
-            value: effectiveValue,
-            items: dt
-                .map(
-                  (SelectFactory value) => DropdownMenuItem<String>(
-                    value: value.factoryid.toString(),
-                    child: Text(
-                      value.factoryname,
-                      style: AppTheme.prompt(fontSize: 14),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                )
-                .toList(),
-            onChanged: dt.isEmpty
-                ? null
-                : (String? facID) async {
-                    onFactoryChanged(facID);
-                    if (facID != null) {
-                      contrl.facID = facID;
-                      await CheckInPrepareSessionCache.saveFacId(
-                        facID,
-                        contrl.sessionUserKey,
-                      );
-                      await contrl.persistSession();
-                      if (contrl.carID.isNotEmpty) {
-                        await contrl.getDTchange(setState, context, facID);
-                      }
-                    }
-                  },
           ),
         ),
-      ),
+        if (contrl.factoryOptionsLoaded &&
+            dt.isEmpty &&
+            contrl.factoryLoadError.trim().isNotEmpty) ...[
+          const SizedBox(height: AppTheme.gapSm),
+          Text(
+            contrl.factoryLoadError.trim(),
+            textAlign: TextAlign.center,
+            style: AppTheme.prompt(fontSize: 12, color: AppTheme.warningDark),
+          ),
+          if (onReload != null) ...[
+            const SizedBox(height: AppTheme.gapSm),
+            Align(
+              alignment: Alignment.center,
+              child: TextButton.icon(
+                onPressed: onReload,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(
+                  'โหลดโรงกำจัดใหม่',
+                  style: AppTheme.prompt(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primary600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ],
     );
   }
 

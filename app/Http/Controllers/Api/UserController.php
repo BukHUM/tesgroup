@@ -315,11 +315,14 @@ class UserController extends Controller
 
             if ($shiftDirection === 'in' && $target['type'] === 'emp' && $auth !== null) {
                 $authUserId = (int) $auth->id;
-                if ((int) $target['user_id'] !== $authUserId) {
+                $targetUserId = (int) $target['user_id'];
+                $checkinMode = trim((string) ($validated['checkin_mode'] ?? ''));
+
+                if ($targetUserId !== $authUserId && $checkinMode === 'emp') {
                     if (! $this->driverCheckedInToday($authUserId)) {
                         return response()->json([
                             'fnsuccess' => 'false',
-                            'message' => 'กรุณาให้คนขับ (ผู้ล็อกอิน) สแกนบัตรเข้างานก่อน',
+                            'message' => $this->wrongEmployeeQrForDriverMessage($target, $qrcode),
                             'checkin' => [],
                             'tankcar' => [],
                             'appver' => $this->getAppVersion(),
@@ -458,7 +461,12 @@ class UserController extends Controller
             })
             ->first();
         if ($user) {
-            return ['type' => 'emp', 'user_id' => (int) $user->id];
+            return [
+                'type' => 'emp',
+                'user_id' => (int) $user->id,
+                'full_name' => trim((string) ($user->full_name ?? '')),
+                'user_code' => trim((string) ($user->user_code ?? $user->uname ?? '')),
+            ];
         }
 
         $car = DB::table('tb_car')
@@ -618,6 +626,24 @@ class UserController extends Controller
         }
 
         return $query->exists();
+    }
+
+    /**
+     * @param  array{type: string, user_id: int, full_name?: string, user_code?: string}  $target
+     */
+    private function wrongEmployeeQrForDriverMessage(array $target, string $qrcode): string
+    {
+        $name = trim((string) ($target['full_name'] ?? ''));
+        $code = trim((string) ($target['user_code'] ?? ''));
+        if ($code === '') {
+            $code = trim($qrcode);
+        }
+
+        $who = $name !== '' && $code !== ''
+            ? "{$name} ({$code})"
+            : ($name !== '' ? $name : ($code !== '' ? $code : 'พนักงานอื่น'));
+
+        return "บัตรพนักงานนี้เป็น {$who} ไม่ใช่บัตรของคุณ — กรุณาสแกนบัตรตนเอง";
     }
 
     /**

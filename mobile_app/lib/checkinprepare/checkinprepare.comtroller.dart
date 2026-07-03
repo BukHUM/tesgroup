@@ -28,6 +28,8 @@ class CheckInPrepareController {
   bool isNeedCheckIN = true;
   String newscan = '0';
   String factorySourceLabel = '';
+  String factoryLoadError = '';
+  bool factoryOptionsLoaded = false;
   String? primaryFactoryId;
   /// Per-user cache scope — set from [userinfo] before restore/save.
   String sessionUserKey = '';
@@ -178,51 +180,80 @@ class CheckInPrepareController {
     var resSucc = false;
     String sourceLabel = '';
     String? autoFactoryId;
+    var loadError = '';
 
     final sv = Services();
     sv.apiUrl = 'api/mobile/start-work/factory-options';
     sv.showLoading = false;
-    await sv.postData(<String, String>{}, context, null).then((res) async {
-      if (res['statusCode'] == 200) {
-        final body = json.decode(res['body']);
-        if (body['fnsuccess'] == 'true' && body['data'] is Map) {
-          final data = Map<String, dynamic>.from(body['data'] as Map);
-          sourceLabel = data['source_label']?.toString() ?? '';
-          autoFactoryId = data['primary_factory_id']?.toString();
-          final factories = data['factories'];
-          if (factories is List) {
-            for (final item in factories) {
-              if (item is! Map) continue;
-              final row = Map<String, dynamic>.from(item);
-              final d = SelectFactory();
-              d.factoryid = row['id']?.toString() ?? '';
-              d.factoryname = row['fac_name']?.toString() ?? '';
-              d.latitude = row['latitude']?.toString();
-              d.longitude = row['longitude']?.toString();
-              d.hasCoordinates = row['has_coordinates'] == true;
-              if (d.factoryid.isNotEmpty) {
-                dt.add(d);
+    try {
+      final res = await sv.postData(<String, String>{}, context, null);
+      final status = res['statusCode']?.toString() ?? '';
+      if (status == '200') {
+        final body = json.decode(res['body'].toString());
+        if (body is Map && checkInPrepareApiSuccess(body)) {
+          final rawData = body['data'];
+          if (rawData is Map) {
+            final data = Map<String, dynamic>.from(rawData);
+            sourceLabel = data['source_label']?.toString() ?? '';
+            autoFactoryId = data['primary_factory_id']?.toString();
+            final factories = data['factories'];
+            if (factories is List) {
+              for (final item in factories) {
+                if (item is! Map) continue;
+                final row = Map<String, dynamic>.from(item);
+                final d = SelectFactory();
+                d.factoryid = row['id']?.toString() ?? '';
+                d.factoryname = row['fac_name']?.toString() ?? '';
+                d.latitude = row['latitude']?.toString();
+                d.longitude = row['longitude']?.toString();
+                d.hasCoordinates = row['has_coordinates'] == true;
+                if (d.factoryid.isNotEmpty) {
+                  dt.add(d);
+                }
               }
             }
+            resSucc = true;
+          } else {
+            loadError = 'ไม่พบรายการโรงกำจัดจากเซิร์ฟเวอร์';
           }
-          resSucc = true;
+        } else {
+          loadError = checkInPrepareApiMessage(
+            body,
+            fallback: 'โหลดโรงกำจัดไม่สำเร็จ',
+          );
         }
+      } else {
+        loadError = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (HTTP $status)';
       }
-    }).catchError((onError) {
+    } catch (onError) {
+      loadError = onError.toString();
       appDebugLog(onError.toString());
-    });
+    }
 
-    if (!resSucc) {
+    if (!resSucc || dt.isEmpty) {
       await _loadLegacyFactories(context, dt);
-      resSucc = dt.isNotEmpty;
+      if (dt.isNotEmpty) {
+        resSucc = true;
+        loadError = '';
+      }
     }
 
     _applyDefaultFactorySelection(dt, autoFactoryId);
+
+    if (facID.isNotEmpty && sessionUserKey.trim().isNotEmpty) {
+      await CheckInPrepareSessionCache.saveFacId(facID, sessionUserKey);
+    }
 
     setState(() {
       dtFac = dt;
       factorySourceLabel = sourceLabel;
       primaryFactoryId = autoFactoryId;
+      factoryOptionsLoaded = true;
+      factoryLoadError = dt.isEmpty
+          ? (loadError.isNotEmpty
+              ? loadError
+              : 'ไม่พบโรงกำจัดที่เลือกได้ — ตรวจสอบสายงาน/โรงกำจัดในข้อมูลพนักงาน หรือสร้างรายการเก็บขนวันนี้')
+          : '';
     });
 
     if (resSucc) {
@@ -413,14 +444,25 @@ class CheckInPrepareController {
 
     await _scanLog('scanQr got code=$qrcode');
 
+    final activeCtx = resolveCheckInPrepareDialogContext(ctx);
+    if (activeCtx == null) {
+      await _scanLog('scanQr lost page context after scan', level: 'W');
+      await _showMessage(
+        ctx,
+        'สแกนไม่สำเร็จ',
+        'ไม่สามารถแสดงผลหลังสแกนได้ — กรุณาลองใหม่',
+      );
+      return;
+    }
+
     if (typeProcess == 'tanktocar') {
       if (checkInPrepareBinInCar(this, qrcode)) {
-        await _showMessage(ctx, 'คิวอาร์โค้ด', 'ถังนี้อยู่ในรถแล้ว');
+        await _showMessage(activeCtx, 'คิวอาร์โค้ด', 'ถังนี้อยู่ในรถแล้ว');
         return;
       }
     }
 
-    await saveDATA(qrcode, ctx, setState, typeProcess);
+    await saveDATA(qrcode, activeCtx, setState, typeProcess);
   }
 
   Future<void> saveDATA(

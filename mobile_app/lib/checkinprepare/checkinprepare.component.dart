@@ -19,6 +19,11 @@ class CheckInPrepareComponent
       onFactoryChanged: (facID) {
         setState(() => contrl.facID = facID ?? '');
       },
+      onReload: () async {
+        await contrl.getdtFac(context, setState);
+        contrl.ensureFactoryInDropdownList();
+        setState(() {});
+      },
     );
   }
 }

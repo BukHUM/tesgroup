@@ -19,13 +19,28 @@ Future<void> showCheckInPrepareAlert(
   String title,
   String content,
 ) async {
-  BuildContext? ctx = resolveCheckInPrepareDialogContext(context);
-  if (ctx == null) {
-    await Future<void>.delayed(const Duration(milliseconds: 80));
-    ctx = resolveCheckInPrepareDialogContext(context);
+  for (var attempt = 0; attempt < 8; attempt++) {
+    final ctx = resolveCheckInPrepareDialogContext(context);
+    if (ctx != null) {
+      await Services().alertOK(ctx, title, content);
+      return;
+    }
+    await Future<void>.delayed(Duration(milliseconds: 40 * (attempt + 1)));
   }
-  if (ctx == null) {
-    return;
+
+  final root = appRootNavigatorKey.currentContext;
+  if (root != null && root.mounted) {
+    final messenger = ScaffoldMessenger.maybeOf(root);
+    if (messenger != null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            title.trim().isEmpty ? content : '$title\n$content',
+          ),
+          duration: const Duration(seconds: 5),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
-  await Services().alertOK(ctx, title, content);
 }

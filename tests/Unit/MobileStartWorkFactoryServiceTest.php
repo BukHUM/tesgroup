@@ -320,6 +320,57 @@ class MobileStartWorkFactoryServiceTest extends TestCase
     }
 
     #[Test]
+    public function it_falls_back_when_transaction_factory_is_inactive(): void
+    {
+        $route = ParentZone::query()->create([
+            'parent_id' => null,
+            'parent_zone_name' => 'อุดรธานี',
+            'inactive' => 0,
+        ]);
+        $activeFactory = Factory::query()->create([
+            'inactive' => 0,
+            'parent_zone_id' => $route->id,
+            'full_name' => 'โรงอุดร',
+        ]);
+        $inactiveFactory = Factory::query()->create([
+            'inactive' => 1,
+            'full_name' => 'โรงปิดแล้ว',
+        ]);
+
+        $driver = User::query()->create([
+            'uname' => 'driver_inactive_tx',
+            'full_name' => 'Driver',
+            'email' => 'driver_inactive@test.local',
+            'password' => 'secret',
+            'user_level' => '501',
+            'inactive' => 0,
+        ]);
+        DB::table('tb_user_parent_zone')->insert([
+            'user_id' => $driver->id,
+            'parent_zone_id' => $route->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tb_transaction')->insert([
+            'inactive' => 0,
+            'doc_date' => now()->format('Y-m-d'),
+            'driver_id' => $driver->id,
+            'factory_id' => $inactiveFactory->id,
+            'hospital_id' => 1,
+            'car_id' => 1,
+            'waste_type_id' => 1,
+            'created_by' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $options = app(MobileStartWorkFactoryService::class)->optionsForUser($driver);
+
+        $this->assertSame(MobileStartWorkFactoryService::SOURCE_WORK_ROUTE, $options['source']);
+        $this->assertSame([(int) $activeFactory->id], array_column($options['factories'], 'id'));
+    }
+
+    #[Test]
     public function factory_allowed_for_user_respects_scope(): void
     {
         $route = ParentZone::query()->create([
