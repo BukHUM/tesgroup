@@ -213,6 +213,43 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertTrue($service->effectiveDemoForUser($user));
     }
 
+    public function test_user_override_outside_factory_checkin_overrides_global(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_allow_outside_factory_checkin', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_show_all_start_work_factories', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 9;
+        $user->mobile_allow_outside_factory_checkin = true;
+        $user->mobile_show_all_start_work_factories = true;
+
+        $this->assertTrue($service->allowOutsideFactoryCheckinForUser($user));
+        $this->assertTrue($service->shouldShowAllStartWorkFactoriesForUser($user));
+
+        $user->mobile_allow_outside_factory_checkin = false;
+        $this->assertFalse($service->allowOutsideFactoryCheckinForUser($user));
+    }
+
+    public function test_global_allow_outside_factory_when_user_inherits(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_allow_outside_factory_checkin', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 10;
+        $user->mobile_allow_outside_factory_checkin = null;
+
+        $this->assertTrue($service->allowOutsideFactoryCheckinForUser($user));
+    }
+
     public function test_api_payload_includes_features_and_maintenance(): void
     {
         $service = app(MobileRemoteConfigService::class);

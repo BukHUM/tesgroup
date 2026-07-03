@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutterapp/checkinprepare/checkinprepare_tank_models.dart';
@@ -19,6 +20,15 @@ class CheckInPrepareApplyResults {
             .alertOK(context, 'ผิดพลาด!!!', 'ไม่พบข้อมูลในระบบ!!!')
             .then((_) {});
         return;
+      }
+
+      final fieldAlert = dataChkin['field_alert'];
+      if (fieldAlert is Map && fieldAlert['outside_factory_area'] == true) {
+        final msg = fieldAlert['message']?.toString() ??
+            'เช็คอินนอกพื้นที่โรงกำจัด — ระบบบันทึกแล้ว';
+        unawaited(
+          Services().alertOK(context, 'เช็คอินนอกพื้นที่', msg),
+        );
       }
 
       controller.isNeedCheckIN = true;

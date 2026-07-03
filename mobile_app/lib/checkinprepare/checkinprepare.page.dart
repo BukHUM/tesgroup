@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.component.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/employee_profile_card.dart';
@@ -50,6 +51,7 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
     if (!mounted) return;
     setState(() => _isLoading = true);
     try {
+      await MobileConfigService.instance.loadCached();
       await contrl.getdtFac(context, setState);
       if (mounted && contrl.facID.isNotEmpty) {
         setState(() => compnt.selectfacID = contrl.facID);
@@ -99,6 +101,9 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                           const InlineLoadingBanner(
                             message: 'กำลังโหลดข้อมูล…',
                           ),
+                        if (MobileConfigService
+                            .instance.config.flags.allowOutsideFactoryCheckin)
+                          _outsideFactoryPolicyBanner(),
                         if (widget.userinfo != null)
                           EmployeeProfileCard(
                             userinfo: widget.userinfo,
@@ -196,6 +201,40 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _outsideFactoryPolicyBanner() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTheme.gapMd),
+      child: Material(
+        color: const Color(0xFFFFF7ED),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          side: const BorderSide(color: Color(0xFFFDBA74)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppTheme.gapMd),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.warning_amber_rounded, color: Color(0xFFC2410C)),
+              const SizedBox(width: AppTheme.gapSm),
+              Expanded(
+                child: Text(
+                  'บัญชีนี้อนุญาตเช็คอินนอกพื้นที่โรงกำจัด — หากอยู่นอกรัศมี ระบบจะแจ้งเตือนชัดเจนหลังบันทึก',
+                  style: AppTheme.prompt(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF9A3412),
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

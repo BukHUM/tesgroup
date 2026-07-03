@@ -34,6 +34,8 @@ class MyUser extends Model implements AuthenticatableContract
         'seq',
         'old_uid',
         'mobile_training_mode',
+        'mobile_allow_outside_factory_checkin',
+        'mobile_show_all_start_work_factories',
         'mobile_device_id',
         'mobile_login_mode',
         'mobile_device_note',

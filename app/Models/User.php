@@ -70,6 +70,8 @@ class User extends Authenticatable
         'seq',
         'old_uid',
         'mobile_training_mode',
+        'mobile_allow_outside_factory_checkin',
+        'mobile_show_all_start_work_factories',
         'mobile_device_id',
         'mobile_login_mode',
         'mobile_device_note',
@@ -101,6 +103,8 @@ class User extends Authenticatable
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'mobile_training_mode' => 'boolean',
+            'mobile_allow_outside_factory_checkin' => 'boolean',
+            'mobile_show_all_start_work_factories' => 'boolean',
         ];
     }
 

@@ -124,6 +124,14 @@ class MobileRemoteConfigService
             'mobile_block_today_when_scheduled_due_pending',
             $this->boolToStored($input['mobile_block_today_when_scheduled_due_pending'] ?? true),
         );
+        $this->settings->set(
+            'mobile_allow_outside_factory_checkin',
+            $this->boolToStored($input['mobile_allow_outside_factory_checkin'] ?? false),
+        );
+        $this->settings->set(
+            'mobile_show_all_start_work_factories',
+            $this->boolToStored($input['mobile_show_all_start_work_factories'] ?? false),
+        );
     }
 
     /**
@@ -229,11 +237,47 @@ class MobileRemoteConfigService
 
     public function shouldBypassProximityForUser(User $user): bool
     {
+        return $this->allowOutsideFactoryCheckinForUser($user);
+    }
+
+    /**
+     * อนุญาตเช็คอินเริ่มงานนอกรัศมีโรงกำจัด — รายบุคคล override ค่าทั้งระบบ
+     */
+    public function allowOutsideFactoryCheckinForUser(User $user): bool
+    {
+        if ($this->userInTrainingMode($user)) {
+            return true;
+        }
+
+        if ($user->mobile_allow_outside_factory_checkin !== null) {
+            return (bool) $user->mobile_allow_outside_factory_checkin;
+        }
+
+        if ($this->getBool('mobile_allow_outside_factory_checkin', false)) {
+            return true;
+        }
+
         return $this->shouldBypassProximity(
             false,
             $this->isDemoModeEnabled(),
-            $this->userInTrainingMode($user),
+            false,
         );
+    }
+
+    /**
+     * แสดงโรงกำจัดเริ่มงานทั้งหมดในแอป — รายบุคคล override ค่าทั้งระบบ
+     */
+    public function shouldShowAllStartWorkFactoriesForUser(User $user): bool
+    {
+        if ($user->bypassesMobileEmployeeScope()) {
+            return true;
+        }
+
+        if ($user->mobile_show_all_start_work_factories !== null) {
+            return (bool) $user->mobile_show_all_start_work_factories;
+        }
+
+        return $this->getBool('mobile_show_all_start_work_factories', false);
     }
 
     public function shouldBypassCheckinGateForUser(User $user): bool
@@ -354,6 +398,8 @@ class MobileRemoteConfigService
                     && $this->getBool('mobile_show_environment_banner', false),
                 'bypass_gps' => $this->shouldBypassGpsForUser($user),
                 'bypass_proximity' => $this->shouldBypassProximityForUser($user),
+                'allow_outside_factory_checkin' => $this->allowOutsideFactoryCheckinForUser($user),
+                'show_all_start_work_factories' => $this->shouldShowAllStartWorkFactoriesForUser($user),
                 'bypass_checkin_gate' => $this->shouldBypassCheckinGateForUser($user),
                 'bypass_backlog_gate' => $this->shouldBypassBacklogGateForUser($user),
                 'bypass_scheduled_due_gate' => $this->shouldBypassScheduledDueGateForUser($user),
@@ -373,6 +419,8 @@ class MobileRemoteConfigService
                 'training_mode' => $training,
                 'effective_demo' => $effectiveDemo,
                 'mobile_super_user' => $profileSuperUser,
+                'allow_outside_factory_checkin' => $this->triStateOverrideLabel($user->mobile_allow_outside_factory_checkin),
+                'show_all_start_work_factories' => $this->triStateOverrideLabel($user->mobile_show_all_start_work_factories),
             ],
         ];
     }
@@ -500,6 +548,15 @@ class MobileRemoteConfigService
     private function boolToStored(mixed $value): string
     {
         return filter_var($value, FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+    }
+
+    private function triStateOverrideLabel(?bool $value): string
+    {
+        if ($value === null) {
+            return 'inherit';
+        }
+
+        return $value ? '1' : '0';
     }
 
     private function appVersion(): string

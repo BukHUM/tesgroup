@@ -26,6 +26,8 @@ return [
         'mobile_hospital_checkin_radius_km' => '1.0',
         'mobile_factory_checkin_radius_km' => '1.0',
         'mobile_checkin_stale_hours' => '15',
+        'mobile_allow_outside_factory_checkin' => '0',
+        'mobile_show_all_start_work_factories' => '0',
         'mobile_block_today_when_backlog_pending' => '1',
         'mobile_block_today_when_scheduled_due_pending' => '1',
 

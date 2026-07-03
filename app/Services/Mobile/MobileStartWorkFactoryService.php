@@ -25,6 +25,8 @@ class MobileStartWorkFactoryService
 
     public const SOURCE_ORGANIZATION = 'organization';
 
+    public const SOURCE_ALL_CONFIGURED = 'all_configured';
+
     public const SOURCE_NONE = 'none';
 
     /**
@@ -47,6 +49,15 @@ class MobileStartWorkFactoryService
         $date = $date ?? now()->format('Y-m-d');
         $config = app(MobileRemoteConfigService::class);
         $radiusKm = $config->factoryCheckinRadiusKm();
+
+        if (! $forProfile && $config->shouldShowAllStartWorkFactoriesForUser($user)) {
+            return $this->buildPayload(
+                self::SOURCE_ALL_CONFIGURED,
+                $this->allActiveFactoryIds(),
+                null,
+                $radiusKm,
+            );
+        }
 
         if (! $forProfile && $user->bypassesMobileEmployeeScope()) {
             return $this->buildPayload(
@@ -118,6 +129,10 @@ class MobileStartWorkFactoryService
         }
 
         if ($user->bypassesMobileEmployeeScope()) {
+            return Factory::query()->where('inactive', 0)->where('id', $factoryId)->exists();
+        }
+
+        if (app(MobileRemoteConfigService::class)->shouldShowAllStartWorkFactoriesForUser($user)) {
             return Factory::query()->where('inactive', 0)->where('id', $factoryId)->exists();
         }
 
@@ -404,6 +419,7 @@ class MobileStartWorkFactoryService
             self::SOURCE_USER_ASSIGNMENT => 'กำหนดในข้อมูลพนักงาน',
             self::SOURCE_WORK_ROUTE => 'สายงาน/ภูมิภาคที่ดูแล',
             self::SOURCE_ORGANIZATION => 'ทุกโรงกำจัด (ผู้ดูแลระบบ)',
+            self::SOURCE_ALL_CONFIGURED => 'ทุกโรงกำจัด (ตามการตั้งค่า)',
             default => 'ไม่ระบุ',
         };
     }

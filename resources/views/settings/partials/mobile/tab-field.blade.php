@@ -33,6 +33,20 @@
             :checked="$checked('mobile_block_today_when_scheduled_due_pending')"
         />
 
+        <x-settings.toggle-row
+            name="mobile_allow_outside_factory_checkin"
+            label="อนุญาตเช็คอินเริ่มงานนอกพื้นที่โรงกำจัด (ทั้งแอป)"
+            hint="เมื่อเปิด — พนักงานเช็คอินได้แม้อยู่นอกรัศมี แอปจะแสดงคำเตือน — ค่ารายบุคคลในหน้าแก้ไขพนักงานแทนที่ค่านี้ได้"
+            :checked="$checked('mobile_allow_outside_factory_checkin')"
+        />
+
+        <x-settings.toggle-row
+            name="mobile_show_all_start_work_factories"
+            label="แสดงโรงกำจัดเริ่มงานทั้งหมดในแอป (ทั้งแอป)"
+            hint="เมื่อเปิด — dropdown โรงกำจัดแสดงทุกแห่ง — ปิด = แสดงเฉพาะจากแผน/สายงาน/มอบหมาย — ค่ารายบุคคลแทนที่ได้"
+            :checked="$checked('mobile_show_all_start_work_factories')"
+        />
+
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
                 <label for="mobile_hospital_checkin_radius_km" class="{{ $fl }}">รัศมีเช็คอิน รพ. (กม.)</label>

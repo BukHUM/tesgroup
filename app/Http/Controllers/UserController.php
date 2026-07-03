@@ -261,6 +261,7 @@ class UserController extends Controller
             'user_code' => ['required', 'string', 'max:20', Rule::unique('tb_user', 'user_code')],
             'inactive' => 'boolean',
             'mobile_training_mode' => 'boolean',
+            ...$this->mobileFieldPolicyRules(),
             ...$this->mobileLoginFieldRules(),
             'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
             'route_zone_ids' => $requiresWorkRoutes ? ['required', 'array', 'min:1'] : ['nullable', 'array'],
@@ -333,6 +334,7 @@ class UserController extends Controller
                 'user_code' => $request->user_code,
                 'inactive' => $request->has('inactive') ? 1 : 0,
                 'mobile_training_mode' => $request->boolean('mobile_training_mode'),
+                ...$this->mobileFieldPolicyFromRequest($request),
                 'mobile_device_id' => MobileDeviceId::normalize($request->input('mobile_device_id')),
                 'mobile_login_mode' => MobileLoginMode::normalize($request->input('mobile_login_mode')),
                 'mobile_device_note' => $request->input('mobile_device_note'),
@@ -472,6 +474,7 @@ class UserController extends Controller
             'user_code' => ['required', 'string', 'max:20', Rule::unique('tb_user', 'user_code')->ignore($user->id)],
             'inactive' => 'boolean',
             'mobile_training_mode' => 'boolean',
+            ...$this->mobileFieldPolicyRules(),
             ...$this->mobileLoginFieldRules($user),
             'avatar' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:15360',
             'remove_avatar' => 'nullable|boolean',
@@ -546,6 +549,7 @@ class UserController extends Controller
                 'user_code' => $request->user_code,
                 'inactive' => $request->has('inactive') ? 1 : 0,
                 'mobile_training_mode' => $request->boolean('mobile_training_mode'),
+                ...$this->mobileFieldPolicyFromRequest($request),
                 'mobile_device_id' => MobileDeviceId::normalize($request->input('mobile_device_id')),
                 'mobile_login_mode' => MobileLoginMode::normalize($request->input('mobile_login_mode')),
                 'mobile_device_note' => $request->input('mobile_device_note'),
@@ -1478,6 +1482,43 @@ class UserController extends Controller
         return redirect()
             ->route('users.show', $user)
             ->with('success', 'ล้างการผูกเครื่องมือถือเรียบร้อยแล้ว');
+    }
+
+    /** @return array<string, mixed> */
+    protected function mobileFieldPolicyRules(): array
+    {
+        return [
+            'mobile_allow_outside_factory_checkin' => 'nullable|in:inherit,0,1',
+            'mobile_show_all_start_work_factories' => 'nullable|in:inherit,0,1',
+        ];
+    }
+
+    /**
+     * @return array{
+     *   mobile_allow_outside_factory_checkin: ?bool,
+     *   mobile_show_all_start_work_factories: ?bool
+     * }
+     */
+    protected function mobileFieldPolicyFromRequest(Request $request): array
+    {
+        return [
+            'mobile_allow_outside_factory_checkin' => $this->parseTriStateMobileOverride(
+                $request->input('mobile_allow_outside_factory_checkin'),
+            ),
+            'mobile_show_all_start_work_factories' => $this->parseTriStateMobileOverride(
+                $request->input('mobile_show_all_start_work_factories'),
+            ),
+        ];
+    }
+
+    protected function parseTriStateMobileOverride(mixed $value): ?bool
+    {
+        $raw = is_string($value) ? trim($value) : $value;
+        if ($raw === null || $raw === '' || $raw === 'inherit') {
+            return null;
+        }
+
+        return filter_var($raw, FILTER_VALIDATE_BOOLEAN);
     }
 
     /** @return array<string, mixed> */

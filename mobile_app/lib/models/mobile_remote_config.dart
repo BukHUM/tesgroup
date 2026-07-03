@@ -100,10 +100,13 @@ class MobileRemoteConfigFlags {
     required this.maintenanceEnabled,
     required this.requireGps,
     required this.hospitalCheckinRadiusKm,
+    required this.factoryCheckinRadiusKm,
     required this.checkinStaleHours,
     required this.showEnvironmentBanner,
     required this.bypassGps,
     required this.bypassProximity,
+    required this.allowOutsideFactoryCheckin,
+    required this.showAllStartWorkFactories,
     required this.bypassCheckinGate,
     required this.bypassBacklogGate,
     required this.bypassScheduledDueGate,
@@ -116,10 +119,13 @@ class MobileRemoteConfigFlags {
   final bool maintenanceEnabled;
   final bool requireGps;
   final double hospitalCheckinRadiusKm;
+  final double factoryCheckinRadiusKm;
   final int checkinStaleHours;
   final bool showEnvironmentBanner;
   final bool bypassGps;
   final bool bypassProximity;
+  final bool allowOutsideFactoryCheckin;
+  final bool showAllStartWorkFactories;
   final bool bypassCheckinGate;
   final bool bypassBacklogGate;
   final bool bypassScheduledDueGate;
@@ -133,10 +139,13 @@ class MobileRemoteConfigFlags {
       maintenanceEnabled: false,
       requireGps: true,
       hospitalCheckinRadiusKm: 1.0,
+      factoryCheckinRadiusKm: 1.0,
       checkinStaleHours: 15,
       showEnvironmentBanner: false,
       bypassGps: false,
       bypassProximity: false,
+      allowOutsideFactoryCheckin: false,
+      showAllStartWorkFactories: false,
       bypassCheckinGate: false,
       bypassBacklogGate: false,
       bypassScheduledDueGate: false,
@@ -153,10 +162,19 @@ class MobileRemoteConfigFlags {
       requireGps: _parseBool(json['require_gps'], defaultValue: true),
       hospitalCheckinRadiusKm:
           _parseDouble(json['hospital_checkin_radius_km'], 1.0),
+      factoryCheckinRadiusKm:
+          _parseDouble(json['factory_checkin_radius_km'], 1.0),
       checkinStaleHours: _parseInt(json['checkin_stale_hours'], 15),
       showEnvironmentBanner: _parseBool(json['show_environment_banner']),
       bypassGps: _parseBool(json['bypass_gps']),
       bypassProximity: _parseBool(json['bypass_proximity']),
+      allowOutsideFactoryCheckin: _parseBool(
+        json['allow_outside_factory_checkin'],
+        defaultValue: _parseBool(json['bypass_proximity']),
+      ),
+      showAllStartWorkFactories: _parseBool(
+        json['show_all_start_work_factories'],
+      ),
       bypassCheckinGate: _parseBool(json['bypass_checkin_gate']),
       bypassBacklogGate: _parseBool(json['bypass_backlog_gate']),
       bypassScheduledDueGate: _parseBool(json['bypass_scheduled_due_gate']),
@@ -177,10 +195,13 @@ class MobileRemoteConfigFlags {
         'maintenance_enabled': maintenanceEnabled,
         'require_gps': requireGps,
         'hospital_checkin_radius_km': hospitalCheckinRadiusKm,
+        'factory_checkin_radius_km': factoryCheckinRadiusKm,
         'checkin_stale_hours': checkinStaleHours,
         'show_environment_banner': showEnvironmentBanner,
         'bypass_gps': bypassGps,
         'bypass_proximity': bypassProximity,
+        'allow_outside_factory_checkin': allowOutsideFactoryCheckin,
+        'show_all_start_work_factories': showAllStartWorkFactories,
         'bypass_checkin_gate': bypassCheckinGate,
         'bypass_backlog_gate': bypassBacklogGate,
         'bypass_scheduled_due_gate': bypassScheduledDueGate,
@@ -348,17 +369,23 @@ class MobileRemoteConfigUserOverrides {
     required this.trainingMode,
     required this.effectiveDemo,
     required this.mobileSuperUser,
+    required this.allowOutsideFactoryCheckin,
+    required this.showAllStartWorkFactories,
   });
 
   final bool trainingMode;
   final bool effectiveDemo;
   final bool mobileSuperUser;
+  final String allowOutsideFactoryCheckin;
+  final String showAllStartWorkFactories;
 
   factory MobileRemoteConfigUserOverrides.defaults() {
     return const MobileRemoteConfigUserOverrides(
       trainingMode: false,
       effectiveDemo: false,
       mobileSuperUser: false,
+      allowOutsideFactoryCheckin: 'inherit',
+      showAllStartWorkFactories: 'inherit',
     );
   }
 
@@ -367,6 +394,10 @@ class MobileRemoteConfigUserOverrides {
       trainingMode: _parseBool(json['training_mode']),
       effectiveDemo: _parseBool(json['effective_demo']),
       mobileSuperUser: _parseBool(json['mobile_super_user']),
+      allowOutsideFactoryCheckin:
+          json['allow_outside_factory_checkin']?.toString() ?? 'inherit',
+      showAllStartWorkFactories:
+          json['show_all_start_work_factories']?.toString() ?? 'inherit',
     );
   }
 
@@ -374,6 +405,8 @@ class MobileRemoteConfigUserOverrides {
         'training_mode': trainingMode,
         'effective_demo': effectiveDemo,
         'mobile_super_user': mobileSuperUser,
+        'allow_outside_factory_checkin': allowOutsideFactoryCheckin,
+        'show_all_start_work_factories': showAllStartWorkFactories,
       };
 }
 

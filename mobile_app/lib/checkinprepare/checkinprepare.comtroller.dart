@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutterapp/checkinprepare/checkinprepare_apply_results.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_tank_models.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -38,6 +40,15 @@ class CheckInPrepareController {
       getDTchange(setState, context, facID);
     }
     setState(() {});
+  }
+
+  Future<void> _scanLog(String message, {String level = 'I'}) async {
+    appDebugLog('checkin-prepare: $message', level: level);
+    await AppFileLogger.instance.log(
+      'checkin-prepare: $message',
+      level: level,
+      enqueueRemote: false,
+    );
   }
 
   Future<void> _showMessage(dynamic context, String title, String content) async {
@@ -204,6 +215,8 @@ class CheckInPrepareController {
     }
     final ctx = context;
 
+    await _scanLog('scanQr start type=$typeProcess facID=$facID carID=$carID');
+
     if (typeProcess == 'checkin' && facID == '') {
       await _showMessage(ctx, 'เลือกโรงกำจัด', 'โปรดเลือกโรงกำจัดก่อนสแกนเช็คอิน');
       return;
@@ -237,16 +250,20 @@ class CheckInPrepareController {
           qrcode = '01-0000003';
         }
       }
-    } catch (e) {
+    } catch (e, st) {
       qrcode = '';
+      await _scanLog('scanQr camera error: $e\n$st', level: 'E');
       await _showMessage(ctx, 'สแกนไม่สำเร็จ', '$e');
       return;
     }
 
     if (qrcode.isEmpty) {
-      await _showMessage(ctx, 'ยกเลิกสแกน', 'ไม่ได้รับคิวอาร์โค้ด');
+      await _scanLog('scanQr cancelled (empty)');
+      await _showMessage(ctx, 'ยกเลิกสแกน', 'ไม่ได้รับคิวอาร์โค้ด — ลองใหม่หรือตรวจสอบสิทธิ์กล้อง');
       return;
     }
+
+    await _scanLog('scanQr got code=$qrcode');
 
     var isSAVE = true;
     if (typeProcess == 'tanktocar') {
@@ -273,9 +290,20 @@ class CheckInPrepareController {
     setState,
     String typeProcess,
   ) async {
-    final pos = await GeoLocateServices().getPositionAndAddress();
+    PositionAndAddress pos;
+    try {
+      pos = await GeoLocateServices().getPositionAndAddress();
+    } catch (e, st) {
+      await _scanLog('GPS error: $e\n$st', level: 'E');
+      await _showMessage(
+        context,
+        'GPS',
+        'ไม่สามารถอ่านพิกัดได้ — เปิด GPS และอนุญาตตำแหน่งให้แอปแล้วลองใหม่\n($e)',
+      );
+      return;
+    }
     if (pos.position == null) {
-      await _showMessage(context, 'GPS', 'ไม่สามารถระบุพิกัดได้');
+      await _showMessage(context, 'GPS', 'ไม่สามารถระบุพิกัดได้ — เปิด GPS แล้วลองใหม่');
       return;
     }
     final latitude = pos.position!.latitude.toString();
@@ -323,21 +351,33 @@ class CheckInPrepareController {
 
     try {
       final res = await sv.postData(param, context, null);
+      await _scanLog(
+        'saveDATA $typeProcess qr=$qrcode status=${res['statusCode']}',
+      );
       if (typeProcess == 'checkin') {
         if (res['statusCode'] == 200) {
           final body = jsonDecode(res['body']);
           if (body['fnsuccess']?.toString() != 'true') {
             final msg = body['message']?.toString() ?? 'เช็คอินไม่สำเร็จ';
+            await _scanLog('checkin rejected: $msg', level: 'W');
             await _showMessage(context, 'เช็คอินไม่สำเร็จ', msg);
             return;
           }
+        } else {
+          await _showMessage(
+            context,
+            'เช็คอินไม่สำเร็จ',
+            'เซิร์ฟเวอร์ตอบ ${res['statusCode']} — ตรวจสอบเน็ตหรือ API',
+          );
+          return;
         }
         _results.applyCheckInList(res, context, setState);
       }
       if (typeProcess == 'tanktocar') {
         await _results.applyTankSaveToBin(res, context, setState);
       }
-    } catch (onError) {
+    } catch (onError, st) {
+      await _scanLog('saveDATA error: $onError\n$st', level: 'E');
       await _showMessage(context, 'ผิดพลาด', onError.toString());
     }
   }

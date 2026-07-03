@@ -173,6 +173,8 @@
             'selectedFactoryIds' => old('factory_ids', $isCreate ? [] : $user->assignedFactoryIds()),
             'requiresWorkRoutes' => $requiresFieldOps,
             'canChangeWorkRoutes' => $canChangeWorkRoutes,
+            'isCreate' => $isCreate,
+            'user' => $user ?? null,
             'fc' => $fc,
             'fe' => $fe,
         ])

@@ -111,6 +111,68 @@ class MobileMutationGuard
     }
 
     /**
+     * ตรวจระยะจากโรงกำจัด — คืนข้อมูลเตือนเมื่ออยู่นอกรัศมี (ไม่บล็อก)
+     *
+     * @return array{
+     *   outside_factory_area: bool,
+     *   distance_km: float,
+     *   max_radius_km: float,
+     *   message: string
+     * }|null
+     */
+    public function factoryStartCheckInProximityAlert(
+        Factory $factory,
+        ?float $latitude,
+        ?float $longitude,
+    ): ?array {
+        $facLat = GeoDistance::parseCoordinate($factory->latitude);
+        $facLng = GeoDistance::parseCoordinate($factory->longitude);
+        if ($facLat === null || $facLng === null || ($facLat == 0.0 && $facLng == 0.0)) {
+            return null;
+        }
+
+        if ($latitude === null || $longitude === null) {
+            return null;
+        }
+
+        $maxKm = $this->config->factoryCheckinRadiusKm();
+        $distanceKm = GeoDistance::haversineKm($latitude, $longitude, $facLat, $facLng);
+        if ($distanceKm <= $maxKm) {
+            return null;
+        }
+
+        $kmText = $distanceKm >= 10
+            ? number_format($distanceKm, 1, '.', '')
+            : number_format($distanceKm, 2, '.', '');
+
+        return [
+            'outside_factory_area' => true,
+            'distance_km' => $distanceKm,
+            'max_radius_km' => $maxKm,
+            'message' => 'เช็คอินนอกพื้นที่โรงกำจัด — ห่างประมาณ '.$kmText.' กม. (เกิน '
+                .number_format($maxKm, $maxKm >= 10 ? 0 : 1, '.', '').' กม.)',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    public function auditOutsideFactoryCheckIn(User $user, array $meta): void
+    {
+        try {
+            AuditLog::logActivity(
+                'mobile_factory_checkin_outside',
+                'เช็คอินเริ่มงานนอกพื้นที่โรงกำจัด',
+                $meta,
+                null,
+                (int) $user->id,
+            );
+        } catch (\Throwable) {
+            // Best-effort audit.
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $meta
      */
     public function auditDemoMutation(User $user, string $action, array $meta = []): void

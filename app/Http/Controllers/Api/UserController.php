@@ -8,6 +8,7 @@ use App\Models\Factory;
 use App\Models\MyUser;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileMutationGuard;
+use App\Services\Mobile\MobileRemoteConfigService;
 use App\Services\Mobile\MobileStartWorkFactoryService;
 use App\Support\GeoDistance;
 use Illuminate\Http\Request;
@@ -205,6 +206,8 @@ class UserController extends Controller
             $updateBy = $auth ? (int) $auth->id : 1;
             $gateUser = MobileAuthUserResolver::toUser($auth);
 
+            $fieldAlert = null;
+
             if ($gateUser !== null && Schema::hasColumn('tb_checkin', 'factory_id')) {
                 if ($factoryId < 1) {
                     return response()->json([
@@ -241,12 +244,19 @@ class UserController extends Controller
                 $parsedLat = GeoDistance::parseCoordinate($lat);
                 $parsedLng = GeoDistance::parseCoordinate($lng);
                 $guard = app(MobileMutationGuard::class);
+                $mobileConfig = app(MobileRemoteConfigService::class);
+                $proximityAlert = $guard->factoryStartCheckInProximityAlert($factory, $parsedLat, $parsedLng);
                 if ($violation = $guard->validateFactoryStartCheckIn($gateUser, $factory, $parsedLat, $parsedLng)) {
                     return response()->json(array_merge($violation, [
                         'checkin' => [],
                         'tankcar' => [],
                         'appver' => $this->getAppVersion(),
                     ]), 200);
+                }
+
+                if ($proximityAlert !== null && $mobileConfig->allowOutsideFactoryCheckinForUser($gateUser)) {
+                    $fieldAlert = $proximityAlert;
+                    $guard->auditOutsideFactoryCheckIn($gateUser, $proximityAlert);
                 }
             }
 
@@ -315,6 +325,7 @@ class UserController extends Controller
                 'checkin' => $checkin,
                 'tankcar' => [],
                 'message' => '',
+                'field_alert' => $fieldAlert,
                 'appver' => $this->getAppVersion(),
             ], 200);
         } catch (\Throwable $e) {

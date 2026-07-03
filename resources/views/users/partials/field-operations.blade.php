@@ -36,4 +36,12 @@
             ])
         </div>
     </div>
+
+    @include('users.partials.mobile-field-policy-fields', [
+        'user' => $user ?? null,
+        'isCreate' => $isCreate ?? false,
+        'fc' => $fc,
+        'fl' => $fl ?? null,
+        'fh' => $fh ?? null,
+    ])
 @endcomponent
