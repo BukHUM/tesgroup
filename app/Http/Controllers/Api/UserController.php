@@ -11,6 +11,7 @@ use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobileRemoteConfigService;
 use App\Services\Mobile\MobileStartWorkFactoryService;
+use App\Support\CheckinTimeColumns;
 use App\Support\GeoDistance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -287,15 +288,14 @@ class UserController extends Controller
                 }
             }
 
-            $timeCol = Schema::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
+            $timeCol = CheckinTimeColumns::primary();
             $now = now();
 
-            $insert = [
+            $insert = CheckinTimeColumns::applyTimestamp([
                 'inactive' => 0,
                 'user_id' => $target['user_id'],
                 'transaction_id' => null,
                 'checkin_type' => $target['type'],
-                $timeCol => $now,
                 'latitude' => is_numeric($lat) ? $lat : null,
                 'longitude' => is_numeric($lng) ? $lng : null,
                 'location' => mb_substr($chkAddress, 0, 255),
@@ -303,7 +303,7 @@ class UserController extends Controller
                 'update_by' => $updateBy,
                 'created_at' => $now,
                 'updated_at' => $now,
-            ];
+            ], $now);
             if (Schema::hasColumn('tb_checkin', 'chk_address')) {
                 $insert['chk_address'] = $chkAddress;
             }
@@ -382,7 +382,7 @@ class UserController extends Controller
             return false;
         }
 
-        $timeCol = Schema::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
+        $timeCol = CheckinTimeColumns::primary();
         if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
             $timeCol = 'checkin_time';
         }
