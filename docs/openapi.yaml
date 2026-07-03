@@ -1,0 +1,135 @@
+openapi: 3.0.3
+info:
+  title: TES Group WTMS Mobile API (Field Operations extension)
+  version: 2026-06-29
+  description: |
+    Extension endpoints for collection photos, customer PIN confirmation,
+    equipment-on-truck, factory visit, and shift checkout.
+    Base URL prefix `/api`. Auth Bearer Sanctum after login.
+
+paths:
+  /mobile/transaction/{transactionId}/photos:
+    get:
+      summary: List collection evidence photos
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Mobile JSON envelope
+    post:
+      summary: Upload collection photo (base64)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                base64: { type: string }
+                kind: { type: string, enum: [before, after, evidence] }
+      responses:
+        '200':
+          description: Mobile JSON envelope
+
+  /mobile/transaction/{transactionId}/customer-confirm/generate-pin:
+    post:
+      summary: Generate 6-digit PIN for customer
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Returns pin + expires_at (staff shows to customer)
+
+  /mobile/transaction/{transactionId}/customer-confirm:
+    post:
+      summary: Confirm weight with PIN (mobile)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pin]
+              properties:
+                pin: { type: string, minLength: 6, maxLength: 6 }
+      responses:
+        '200':
+          description: Mobile JSON envelope
+
+  /mobile/transaction/{transactionId}/equipment-on-truck:
+    post:
+      summary: Mark equipment scanned back on truck after customer confirm
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Mobile JSON envelope
+
+  /checkin/checkout:
+    post:
+      summary: Clock-out QR scan (shift_direction=out)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [qrcode]
+              properties:
+                qrcode: { type: string }
+                factory_id: { type: integer }
+      responses:
+        '200':
+          description: Mobile JSON envelope
+
+  /mobile/factory-visit/list:
+    get:
+      summary: Factory visits for date
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Mobile JSON envelope
+
+  /mobile/factory-visit/{id}/weigh-gross:
+    post:
+      summary: Record gross weight at disposal facility
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [weight_kg]
+              properties:
+                weight_kg: { type: number }
+      responses:
+        '200':
+          description: Mobile JSON envelope
+
+  /mobile/factory-visit/{id}/weigh-tare:
+    post:
+      summary: Record tare weight after unload
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [weight_kg]
+              properties:
+                weight_kg: { type: number }
+      responses:
+        '200':
+          description: Mobile JSON envelope
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

@@ -1,0 +1,47 @@
+import 'package:flutterapp/api/mobile_api_envelope.dart';
+import 'package:flutterapp/utils/services.dart';
+
+class FactoryVisitApi {
+  FactoryVisitApi({Services? services}) : _sv = services ?? Services();
+
+  final Services _sv;
+
+  Future<List<Map<String, dynamic>>> listVisits({String? date}) async {
+    _sv.apiUrl = 'api/mobile/factory-visit/list${date != null ? '?date=$date' : ''}';
+    final envelope = await _sv.getEnvelope(null);
+    return _listFrom(envelope);
+  }
+
+  Future<MobileApiEnvelope> showVisit(int id) async {
+    _sv.apiUrl = 'api/mobile/factory-visit/$id';
+    return _sv.getEnvelope(null);
+  }
+
+  Future<MobileApiEnvelope> weighGross(int visitId, double weightKg) async {
+    _sv.apiUrl = 'api/mobile/factory-visit/$visitId/weigh-gross';
+    return _sv.postEnvelope({'weight_kg': weightKg}, null);
+  }
+
+  Future<MobileApiEnvelope> markUnloaded(int visitId) async {
+    _sv.apiUrl = 'api/mobile/factory-visit/$visitId/mark-unloaded';
+    return _sv.postEnvelope({}, null);
+  }
+
+  Future<MobileApiEnvelope> weighTare(int visitId, double weightKg) async {
+    _sv.apiUrl = 'api/mobile/factory-visit/$visitId/weigh-tare';
+    return _sv.postEnvelope({'weight_kg': weightKg}, null);
+  }
+
+  Future<MobileApiEnvelope> approve(int visitId) async {
+    _sv.apiUrl = 'api/mobile/factory-visit/$visitId/approve';
+    return _sv.postEnvelope({}, null);
+  }
+
+  List<Map<String, dynamic>> _listFrom(MobileApiEnvelope envelope) {
+    final data = envelope.data;
+    if (data is List) {
+      return data.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    return <Map<String, dynamic>>[];
+  }
+}

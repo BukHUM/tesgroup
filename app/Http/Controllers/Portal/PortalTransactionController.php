@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
-use App\Models\Hospital;
+use App\Services\Mobile\TransactionCustomerConfirmationService;
 use App\Services\Portal\CustomerPortalQueryService;
 use App\Services\Portal\PortalPersonnelPresenter;
 use App\Services\Portal\PortalTransactionLinks;
@@ -76,6 +76,8 @@ class PortalTransactionController extends Controller
             'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
             'tab' => PortalTransactionTab::categoryForRow($row),
             'resolutionEvents' => $this->portalQuery->resolutionEventsForTransaction((int) $row->id),
+            'confirmationStatus' => app(TransactionCustomerConfirmationService::class)
+                ->statusForTransaction((int) $row->id),
         ]);
     }
 }

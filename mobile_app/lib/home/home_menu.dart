@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.page.dart';
 import 'package:flutterapp/home/home_checkin_gate.dart';
+import 'package:flutterapp/endofday/end_of_day_page.dart';
 import 'package:flutterapp/factory/factory.page.dart';
+import 'package:flutterapp/factory_visit/factory_visit_list_page.dart';
 import 'package:flutterapp/firstweight/firstweight.page.dart';
 import 'package:flutterapp/home/testshare.dart';
 import 'package:flutterapp/hospitals/hospitals.page.dart';
@@ -47,6 +49,7 @@ class HomeMainMenuColumn extends StatelessWidget {
     }
     if (MobileAppPolicy.isMenuEnabled('factory')) {
       items.add(_factoryTile(context));
+      items.add(_factoryVisitTile(context));
     }
     if (MobileAppPolicy.isMenuEnabled('checkin_prepare')) {
       items.add(_checkInTile(context));
@@ -57,6 +60,7 @@ class HomeMainMenuColumn extends StatelessWidget {
     if (MobileAppPolicy.isMenuEnabled('first_weight')) {
       items.add(_firstWeightTile(context));
     }
+    items.add(_endOfDayTile(context));
 
     if (items.isEmpty) {
       return const Center(
@@ -141,6 +145,34 @@ class HomeMainMenuColumn extends StatelessWidget {
       },
       label: 'รายการส่งมูลฝอยโรงงานเผา',
       icon: FontAwesomeIcons.industry,
+    );
+  }
+
+  Widget _factoryVisitTile(BuildContext context) {
+    return TesHomeMenuTile(
+      compact: true,
+      gradientColors: AppGradients.homeMenuFactory,
+      onPressed: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const FactoryVisitListPage()),
+        );
+      },
+      label: 'รับมอบทั้งคัน (ชั่ง gross/tare)',
+      icon: FontAwesomeIcons.weightScale,
+    );
+  }
+
+  Widget _endOfDayTile(BuildContext context) {
+    return TesHomeMenuTile(
+      compact: true,
+      gradientColors: AppGradients.checkout,
+      onPressed: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => EndOfDayPage(userinfo: userinfo)),
+        );
+      },
+      label: 'ปิดงาน / คืนอุปกรณ์',
+      icon: FontAwesomeIcons.doorOpen,
     );
   }
 

@@ -3,7 +3,7 @@
 เอกสาร requirement สำหรับ **ล็อกอินแอปมือถือ (WTMS)** โดยใช้ **IMEI เครื่องเป็นหลัก** พร้อมการตั้งค่าจากหลังบ้าน **ผู้ใช้และสิทธิ์**
 
 **อัปเดต:** 2026-06-08  
-**สถานะ:** ✅ Requirement ล็อกแล้ว — **ยังไม่ implement** (รอพัฒนา backend + Flutter + หน้า admin)
+**สถานะ:** ✅ Requirement ล็อกแล้ว — **Implemented** (backend + Flutter + หน้า admin `/users`)
 
 ---
 

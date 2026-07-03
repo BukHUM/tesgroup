@@ -99,6 +99,7 @@ class LoginScreenBody extends StatelessWidget {
     this.onSubmitImei,
     this.onSwitchToUsernameLogin,
     this.onSwitchToImeiLogin,
+    this.showUsernameLoginOption = false,
   });
 
   final GlobalKey<FormState> formKey;
@@ -118,6 +119,7 @@ class LoginScreenBody extends StatelessWidget {
   final VoidCallback? onSubmitImei;
   final VoidCallback? onSwitchToUsernameLogin;
   final VoidCallback? onSwitchToImeiLogin;
+  final bool showUsernameLoginOption;
 
   bool get _formLocked => isRestoringSession || loginInProgress;
 
@@ -417,16 +419,17 @@ class LoginScreenBody extends StatelessWidget {
                     },
             ),
             const SizedBox(height: 12),
-            TextButton(
-              onPressed: _formLocked ? null : onSwitchToUsernameLogin,
-              child: Text(
-                'ล็อกอินด้วยชื่อผู้ใช้',
-                style: GoogleFonts.prompt(
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.primary700,
+            if (showUsernameLoginOption)
+              TextButton(
+                onPressed: _formLocked ? null : onSwitchToUsernameLogin,
+                child: Text(
+                  'ล็อกอินด้วยชื่อผู้ใช้',
+                  style: GoogleFonts.prompt(
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primary700,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),

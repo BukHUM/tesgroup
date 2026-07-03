@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutterapp/api/mobile_api_body_codec.dart';
 import 'package:flutterapp/api/app_api_client.dart';
 import 'package:flutterapp/cache/mobile_outbox_store.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -21,18 +22,16 @@ class MobileOutboxSyncService {
       final rows = await MobileOutboxStore.instance.pendingRows(limit: 30);
       final token = await TokenSecureStore.instance.readBearerPlain();
       for (final row in rows) {
-        final headers = <String, String>{
-          'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
-          'Idempotency-Key': row.idempotencyKey,
-        };
-        if (token.isNotEmpty) {
-          headers['Authorization'] = 'Bearer $token';
-        }
+        final headers = MobileApiBodyCodec.buildHeaders(
+          bearerToken: token.isNotEmpty ? token : null,
+          postJson: true,
+          idempotencyKey: row.idempotencyKey,
+        );
         try {
           final res = await AppApiClient.instance.post(
             row.apiPath,
             headers: headers,
-            body: row.body,
+            body: MobileApiBodyCodec.encodePostBody(row.body),
             timeout: const Duration(seconds: 45),
           );
           if (res.statusCode != 200) {

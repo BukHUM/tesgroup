@@ -2,13 +2,15 @@
 
 namespace App\Models;
 
+use App\Services\TransactionPersonnelService;
+use App\Services\TransactionTankService;
 use App\Support\TransactionRefNo;
 use Illuminate\Database\Eloquent\Model;
 
 class Transaction extends Model
 {
     protected $table = 'tb_transaction';
-    
+
     protected $fillable = [
         'inactive',
         'doc_date',
@@ -33,6 +35,8 @@ class Transaction extends Model
         'time_out',
         'checked_in_at',
         'hospital_checked_out_at',
+        'customer_confirmed_at',
+        'customer_confirmed_via',
         'factory_checked_in_at',
         'completed_at',
         'backlog_resolved_at',
@@ -78,6 +82,7 @@ class Transaction extends Model
         'next_hospital_id' => 'integer',
         'checked_in_at' => 'datetime',
         'hospital_checked_out_at' => 'datetime',
+        'customer_confirmed_at' => 'datetime',
         'factory_checked_in_at' => 'datetime',
         'completed_at' => 'datetime',
         'backlog_resolved_at' => 'datetime',
@@ -107,12 +112,12 @@ class Transaction extends Model
     /** รหัสถังสำหรับแสดงผล — จากรายละเอียด (dtl) ก่อน tank_ids */
     public function getDisplayTankIdsAttribute(): string
     {
-        return app(\App\Services\TransactionTankService::class)->displayCsv($this);
+        return app(TransactionTankService::class)->displayCsv($this);
     }
 
     public function hasTankInfo(): bool
     {
-        return app(\App\Services\TransactionTankService::class)->hasTankInfo($this);
+        return app(TransactionTankService::class)->hasTankInfo($this);
     }
 
     // Relationships
@@ -199,17 +204,17 @@ class Transaction extends Model
 
     public function resolvedDriverId(): ?int
     {
-        return app(\App\Services\TransactionPersonnelService::class)->resolveDriverId($this);
+        return app(TransactionPersonnelService::class)->resolveDriverId($this);
     }
 
     public function resolvedWorkerId(int $seq): ?int
     {
-        return app(\App\Services\TransactionPersonnelService::class)->resolveWorkerId($this, $seq);
+        return app(TransactionPersonnelService::class)->resolveWorkerId($this, $seq);
     }
 
     public function signatures()
     {
-        return $this->hasMany(\App\Models\TransactionSign::class, 'transaction_id');
+        return $this->hasMany(TransactionSign::class, 'transaction_id');
     }
 
     public function collectionSatisfaction()
@@ -301,7 +306,7 @@ class Transaction extends Model
 
     public function scopeWithDetails($query)
     {
-        return $query->with(['details' => function($q) {
+        return $query->with(['details' => function ($q) {
             $q->where('inactive', 0)->whereNull('delete_at');
         }]);
     }
@@ -313,7 +318,7 @@ class Transaction extends Model
             'factory:id,full_name',
             'wasteType:id,waste_name',
             'driver:id,full_name',
-            'car:id,car_no'
+            'car:id,car_no',
         ]);
     }
 }

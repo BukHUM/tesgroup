@@ -19,7 +19,9 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          onTap: () => contrl.scanQr(context, setState, 'checkin'),
+          onTap: () async {
+            await contrl.scanQr(context, setState, 'checkin');
+          },
           child: Ink(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
@@ -115,7 +117,9 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          onTap: () => contrl.scanQr(context, setState, 'tanktocar'),
+          onTap: () async {
+            await contrl.scanQr(context, setState, 'tanktocar');
+          },
           child: Ink(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
@@ -132,7 +136,7 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      'สแกนถัง (นำถังขึ้นรถ)\nทะเบียน: ${contrl.carNo}',
+                      'สแกนถัง (นำถังขึ้นรถ)\nทะเบียน: ${_carLabel(contrl)}',
                       textAlign: TextAlign.center,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
@@ -151,5 +155,15 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
         ),
       ),
     );
+  }
+
+  String _carLabel(CheckInPrepareController contrl) {
+    if (contrl.carNo.trim().isNotEmpty) {
+      return contrl.carNo.trim();
+    }
+    if (contrl.carID.trim().isNotEmpty) {
+      return 'สแกนรถแล้ว (#${contrl.carID})';
+    }
+    return 'ยังไม่สแกน — กดปุ่มซ้ายก่อน';
   }
 }

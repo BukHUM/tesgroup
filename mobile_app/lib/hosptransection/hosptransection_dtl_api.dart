@@ -1,6 +1,5 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
+import 'package:flutterapp/api/mobile_api_envelope.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection_save_result.dart';
@@ -41,20 +40,27 @@ class HosptransectionDtlApi {
     };
 
     try {
-      final res = await sv.postData(param, context, null);
-      if (res['statusCode'].toString() != '200') {
-        return null;
-      }
-      final body = json.decode(res['body']);
-      if (body['fnsuccess'].toString() != 'true') {
-        lastErrorMessage = body['msg'].toString();
-        if (lastErrorMessage.length > 50) {
-          lastErrorMessage = lastErrorMessage.substring(0, 50);
+      final envelope = await sv.postEnvelope(param, context);
+      if (!envelope.ok) {
+        lastErrorMessage = envelope.userMessage;
+        if (lastErrorMessage.length > 80) {
+          lastErrorMessage = lastErrorMessage.substring(0, 80);
         }
         return null;
       }
+      if (!envelope.success) {
+        lastErrorMessage = envelope.userMessage;
+        if (lastErrorMessage.length > 80) {
+          lastErrorMessage = lastErrorMessage.substring(0, 80);
+        }
+        return null;
+      }
+
+      final body = envelope.raw;
       tmp.id = body['id'].toString();
-      tmp.transectionid = body['transection_id'].toString();
+      tmp.transectionid = body['transection_id']?.toString() ??
+          body['transaction_id']?.toString() ??
+          '';
       tmp.seq = body['seq'].toString();
       tmp.wastetypeid = body['waste_type_id'].toString();
       tmp.qrid = body['qr_id'].toString();
@@ -64,10 +70,11 @@ class HosptransectionDtlApi {
       tmp.qrcode = body['qrcode'].toString();
       tmp.idtanknoscan = body['id_tank_no_scan'].toString();
       result.newData = tmp;
-      result.jsonData = json.decode(json.encode(body['data']));
+      result.jsonData = body['data'];
       return result;
     } catch (e) {
       appDebugLog('err!!! saveTransectionDTL: $e');
+      lastErrorMessage = MobileApiEnvelope.userMessageForHttpStatus(-1, transportError: true);
       return null;
     }
   }

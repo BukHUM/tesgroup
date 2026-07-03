@@ -87,6 +87,38 @@
         </div>
     @endif
 
+    @php
+        $confirm = $confirmationStatus ?? [];
+        $canConfirm = empty($confirm['confirmed']) && !empty($confirm['photos_complete']);
+    @endphp
+    @if($canConfirm)
+        <div class="mt-4 border-t border-gray-100 pt-4">
+            <h2 class="portal-label mb-2">ยืนยันน้ำหนัก (PIN)</h2>
+            <p class="mb-3 text-sm text-gray-600">กรอก PIN 6 หลักที่พนักงานแจ้งให้</p>
+            <form method="post" action="{{ route('portal.transactions.confirm', $transaction->id) }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+                @csrf
+                <div class="flex-1">
+                    <label for="pin" class="sr-only">PIN</label>
+                    <input type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" name="pin" id="pin" required
+                           class="portal-input w-full font-mono text-lg tracking-widest" placeholder="••••••" autocomplete="one-time-code">
+                </div>
+                <button type="submit" class="portal-btn portal-btn--primary">ยืนยัน</button>
+            </form>
+        </div>
+    @elseif(!empty($confirm['confirmed']))
+        <div class="mt-4 border-t border-gray-100 pt-4">
+            <p class="text-sm font-semibold text-emerald-700">
+                <i class="fas fa-check-circle mr-1"></i> ยืนยันน้ำหนักแล้ว
+                @if(!empty($confirm['confirmed_at']))
+                    · {{ \Carbon\Carbon::parse($confirm['confirmed_at'])->format('d/m/Y H:i') }}
+                @endif
+            </p>
+            <a href="{{ route('portal.transactions.receipt', $transaction->id) }}" class="portal-btn portal-btn--secondary mt-3 inline-flex">
+                <i class="fas fa-receipt mr-1"></i> ดู/พิมพ์ใบเสร็จ
+            </a>
+        </div>
+    @endif
+
     @if($links['track'] || $links['survey'])
         <div class="mt-4 flex flex-col gap-2 border-t border-gray-100 pt-4">
             @if($links['track'])

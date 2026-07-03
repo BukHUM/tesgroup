@@ -52,6 +52,9 @@ class CheckInPrepareApplyResults {
             controller.carNo = '${row['full_name'] ?? ''}';
           });
           Services().setGlobalVariable(Services().keyCarID, controller.carID);
+          if (controller.facID.isNotEmpty) {
+            controller.getDTchange(setState, context, controller.facID);
+          }
           break;
         }
       }
@@ -64,27 +67,38 @@ class CheckInPrepareApplyResults {
     }
   }
 
-  void applyTankSaveToBin(dynamic res, dynamic context, void Function(void Function()) setState) {
-    if (res['statusCode'].toString() == '200') {
-      final body = json.decode(res['body']);
-      if (body['fnsuccess'].toString() == 'false') {
-        Services().alertOK(context, 'ผิดพลาด!!!', 'ไม่พบข้อมูลในระบบ!!!');
-        return;
-      }
-      controller.newscan = '0';
-      setState(() {
-        controller.dataBin.group1 =
-            TankChangeServiceModel.toMyLIST(body['bin_fac'], null);
-        controller.dataBin.group2 =
-            TankChangeServiceModel.toMyLIST(body['bin_car'], null);
-        for (final d in controller.dataBin.group2) {
-          if (d.newscan != '0') {
-            controller.newscan =
-                (int.parse(controller.newscan) + 1).toString();
-          }
-        }
-      });
+  Future<void> applyTankSaveToBin(
+    dynamic res,
+    dynamic context,
+    void Function(void Function()) setState,
+  ) async {
+    if (res['statusCode'].toString() != '200') {
+      await Services().alertOK(
+        context,
+        'บันทึกถังไม่สำเร็จ',
+        'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้',
+      );
+      return;
     }
+    final body = json.decode(res['body']);
+    if (body['fnsuccess'].toString() == 'false') {
+      final msg = (body['message'] ?? body['msg'] ?? 'บันทึกถังไม่สำเร็จ').toString();
+      await Services().alertOK(context, 'สแกนถังไม่สำเร็จ', msg);
+      return;
+    }
+    controller.newscan = '0';
+    setState(() {
+      controller.dataBin.group1 =
+          TankChangeServiceModel.toMyLIST(body['bin_fac'], null);
+      controller.dataBin.group2 =
+          TankChangeServiceModel.toMyLIST(body['bin_car'], null);
+      for (final d in controller.dataBin.group2) {
+        if (d.newscan != '0') {
+          controller.newscan =
+              (int.parse(controller.newscan) + 1).toString();
+        }
+      }
+    });
   }
 }
 
@@ -103,7 +117,14 @@ bool checkInPrepareBinInCar(dynamic controller, String scanQR) {
 }
 
 bool checkInPrepareBinOnSite(dynamic controller, String qrcode) {
-  for (final tn in controller.tranSection) {
+  if (!checkInPrepareBinInFac(controller, qrcode)) {
+    return false;
+  }
+  final hospitals = controller.tranSection;
+  if (hospitals.isEmpty) {
+    return true;
+  }
+  for (final tn in hospitals) {
     for (final bn in controller.dataBin.group1) {
       if (qrcode == bn.qr && tn.zoneid == bn.onsite) {
         return true;

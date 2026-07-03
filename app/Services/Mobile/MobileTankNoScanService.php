@@ -9,6 +9,7 @@ class MobileTankNoScanService
 {
     public function __construct(
         private readonly MobileTankQrResolver $tanks,
+        private readonly MobileTankDownScanGuard $downScanGuard,
     ) {}
 
     /**
@@ -38,6 +39,19 @@ class MobileTankNoScanService
 
         $now = now();
         $rowId = (int) ($input['id'] ?? 0);
+
+        if ($this->isDownScanGroup($dtGroup)) {
+            $blockMsg = $this->downScanGuard->assertQrAvailableForDownScan(
+                (int) $tank->id,
+                $qr,
+                $tnId,
+                $rowId > 0 ? $rowId : null,
+            );
+            if ($blockMsg !== null) {
+                return ['ok' => false, 'msg' => $blockMsg];
+            }
+        }
+
         $payload = [
             'inactive' => $inactive,
             'qr_id' => (int) $tank->id,
@@ -123,6 +137,17 @@ class MobileTankNoScanService
             ->where('qr_id', (int) $tank->id)
             ->update(['inactive' => 1, 'updated_at' => $now]);
 
+        if ($this->isDownScanGroup($dtGroup)) {
+            $blockMsg = $this->downScanGuard->assertQrAvailableForDownScan(
+                (int) $tank->id,
+                $qrcode,
+                $tnId,
+            );
+            if ($blockMsg !== null) {
+                return ['ok' => false, 'msg' => $blockMsg];
+            }
+        }
+
         DB::table('tb_tank_no_scan')->insert([
             'inactive' => 0,
             'qr_id' => (int) $tank->id,
@@ -196,5 +221,10 @@ class MobileTankNoScanService
         }
 
         return $out;
+    }
+
+    private function isDownScanGroup(string $dtGroup): bool
+    {
+        return in_array($dtGroup, ['hos', 'fac'], true);
     }
 }

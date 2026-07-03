@@ -11,6 +11,7 @@ class MobileTransactionDtlWriteService
         private readonly MobileTankQrResolver $tanks,
         private readonly MobileHospitalBuiltListCache $listCache,
         private readonly MobileFactoryBuiltListCache $factoryListCache,
+        private readonly MobileTankDownScanGuard $downScanGuard,
     ) {}
 
     /**
@@ -36,6 +37,15 @@ class MobileTransactionDtlWriteService
         $tank = $this->tanks->findActiveByQrcode($qrcode);
         if ($tank === null) {
             return ['ok' => false, 'msg' => 'ไม่พบถังในระบบ'];
+        }
+
+        $blockMsg = $this->downScanGuard->assertQrAvailableForWeighing(
+            (int) $tank->id,
+            $qrcode,
+            $transactionId,
+        );
+        if ($blockMsg !== null) {
+            return ['ok' => false, 'msg' => $blockMsg];
         }
 
         $emptyWeight = $this->tanks->tankWeightOf($tank);

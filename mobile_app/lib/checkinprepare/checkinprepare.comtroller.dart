@@ -27,6 +27,29 @@ class CheckInPrepareController {
 
   CheckInPrepareApplyResults get _results => CheckInPrepareApplyResults(this);
 
+  /// โหลดรถที่สแกนไว้จาก session ก่อนหน้า (SharedPreferences) แล้วดึงรายการถังถ้ามีโรงกำจัด
+  Future<void> restoreCarFromStorage(dynamic context, void Function(void Function()) setState) async {
+    final storedCarId = await Services().getGlobalVariable(Services().keyCarID);
+    if (storedCarId.trim().isEmpty) {
+      return;
+    }
+    carID = storedCarId.trim();
+    if (facID.isNotEmpty) {
+      getDTchange(setState, context, facID);
+    }
+    setState(() {});
+  }
+
+  Future<void> _showMessage(dynamic context, String title, String content) async {
+    if (context is! BuildContext || !context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$title — $content')),
+    );
+    await Services().alertOK(context, title, content);
+  }
+
   Future<void> getdtFac(context, setState) async {
     List<SelectFactory> dt = <SelectFactory>[];
     var resSucc = false;
@@ -171,56 +194,75 @@ class CheckInPrepareController {
     });
   }
 
-  Future<void> scanQr(context, setState, String typeProcess) async {
+  Future<void> scanQr(
+    dynamic context,
+    void Function(void Function()) setState,
+    String typeProcess,
+  ) async {
+    if (context is! BuildContext || !context.mounted) {
+      return;
+    }
+    final ctx = context;
+
     if (typeProcess == 'checkin' && facID == '') {
-      Services().alertOK(context, 'เลือกโรงกำจัด!!!', 'โปรดเลือกโรงกำจัดก่อนสแกนเช็คอิน');
+      await _showMessage(ctx, 'เลือกโรงกำจัด', 'โปรดเลือกโรงกำจัดก่อนสแกนเช็คอิน');
       return;
     }
     if (typeProcess == 'tanktocar') {
       if (facID == '') {
-        Services().alertOK(context, 'เลือกโรงกำจัด!!!', 'โปรดเลือกโรงกำจัดก่อน !!!');
+        await _showMessage(ctx, 'เลือกโรงกำจัด', 'โปรดเลือกโรงกำจัดก่อน');
         return;
       }
       if (carID == '') {
-        Services()
-            .alertOK(context, 'ทะเบียนรถ!!!', 'โปรดสแกนคิวอาร์โค้ดทะเบียนรถก่อน !!!');
+        await _showMessage(
+          ctx,
+          'ทะเบียนรถ',
+          'โปรดสแกนคิวอาร์โค้ดทะเบียนรถที่ปุ่มซ้ายก่อน แล้วค่อยสแกนถังขึ้นรถ',
+        );
         return;
       }
+      if (dataBin.group1.isEmpty) {
+        getDTchange(setState, ctx, facID);
+      }
     }
+
     var qrcode = '';
     try {
-      final scanResult = await scanBarcodeOrQr(context as BuildContext);
-      qrcode = scanResult ?? '';
-      if (Services().runOnMobliePhone == false) {
-        if (qrcode == '') {
-          if (typeProcess == 'checkin') {
-            qrcode = 'TESD039';
-          }
-          if (typeProcess == 'tanktocar') {
-            qrcode = '01-0000003';
-          }
+      final scanResult = await scanBarcodeOrQr(ctx);
+      qrcode = scanResult?.trim() ?? '';
+      if (Services().runOnMobliePhone == false && qrcode.isEmpty) {
+        if (typeProcess == 'checkin') {
+          qrcode = 'TESD039';
+        } else if (typeProcess == 'tanktocar') {
+          qrcode = '01-0000003';
         }
       }
     } catch (e) {
       qrcode = '';
-      Services().alertOK(context, 'Unknown error', 'Unknown error: $e');
+      await _showMessage(ctx, 'สแกนไม่สำเร็จ', '$e');
+      return;
     }
 
-    if (qrcode != '') {
-      var isSAVE = true;
-      if (typeProcess == 'tanktocar') {
-        isSAVE = checkInPrepareBinInFac(this, qrcode);
-      }
-      if (isSAVE) {
-        saveDATA(qrcode, context, setState, typeProcess);
-      } else {
+    if (qrcode.isEmpty) {
+      await _showMessage(ctx, 'ยกเลิกสแกน', 'ไม่ได้รับคิวอาร์โค้ด');
+      return;
+    }
+
+    var isSAVE = true;
+    if (typeProcess == 'tanktocar') {
+      isSAVE = checkInPrepareBinInFac(this, qrcode);
+    }
+    if (isSAVE) {
+      await saveDATA(qrcode, ctx, setState, typeProcess);
+    } else {
         if (checkInPrepareBinInCar(this, qrcode) == false) {
-          Services()
-              .alertOK(context, 'คิวอาร์โค้ด!!!', 'ไม่พบคิวอาร์โค้ดนี้ในโรงกำจัด !!!');
+          await _showMessage(
+            ctx,
+            'คิวอาร์โค้ด',
+            'ไม่พบถังนี้ในรายการที่โรงกำจัด — รอโหลดรายการหรือสแกนรถก่อน',
+          );
         } else {
-          Services().alertOK(
-              context, 'คิวอาร์โค้ด!!!', 'คิวอาร์โค้ดนี้ถังนี้อยู่ในรถแล้ว !!!');
-        }
+          await _showMessage(ctx, 'คิวอาร์โค้ด', 'ถังนี้อยู่ในรถแล้ว');
       }
     }
   }
@@ -233,7 +275,7 @@ class CheckInPrepareController {
   ) async {
     final pos = await GeoLocateServices().getPositionAndAddress();
     if (pos.position == null) {
-      Services().alertOK(context, 'GPS', 'ไม่สามารถระบุพิกัดได้');
+      await _showMessage(context, 'GPS', 'ไม่สามารถระบุพิกัดได้');
       return;
     }
     final latitude = pos.position!.latitude.toString();
@@ -257,8 +299,11 @@ class CheckInPrepareController {
 
     if (typeProcess == 'tanktocar') {
       if (checkInPrepareBinOnSite(this, qrcode) == false) {
-        Services().alertOK(
-            context, 'คิวอาร์โค้ด!!!', 'คิวอาร์โค้ดนี้ไม่ตรงสาย ไม่สามารถนำขึ้นรถ !!!');
+        await _showMessage(
+          context,
+          'คิวอาร์โค้ด',
+          'ถังนี้ไม่ตรงสายงานโรงพยาบาลวันนี้ — ไม่สามารถนำขึ้นรถ',
+        );
         return;
       }
 
@@ -276,24 +321,25 @@ class CheckInPrepareController {
       };
     }
 
-    sv.postData(param, context, null).then((res) {
+    try {
+      final res = await sv.postData(param, context, null);
       if (typeProcess == 'checkin') {
         if (res['statusCode'] == 200) {
           final body = jsonDecode(res['body']);
           if (body['fnsuccess']?.toString() != 'true') {
             final msg = body['message']?.toString() ?? 'เช็คอินไม่สำเร็จ';
-            Services().alertOK(context, 'เช็คอินไม่สำเร็จ', msg);
+            await _showMessage(context, 'เช็คอินไม่สำเร็จ', msg);
             return;
           }
         }
         _results.applyCheckInList(res, context, setState);
       }
       if (typeProcess == 'tanktocar') {
-        _results.applyTankSaveToBin(res, context, setState);
+        await _results.applyTankSaveToBin(res, context, setState);
       }
-    }).catchError((onError) {
-      Services().alertOK(context, 'ผิดพลาด!!!', onError);
-    });
+    } catch (onError) {
+      await _showMessage(context, 'ผิดพลาด', onError.toString());
+    }
   }
 
   void setResultTodatas(res, context, setState) =>

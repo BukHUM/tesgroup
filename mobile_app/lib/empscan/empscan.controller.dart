@@ -143,7 +143,10 @@ class EmpSacnController {
     String facsign = '';
     String tessignname = '';
     String hossignname = '';
-    String facsignname = '';    
+    String facsignname = '';
+    bool customerConfirmed = false;
+    bool photosComplete = false;
+    bool equipmentOnTruck = false;
 
     if (res['statusCode'].toString() == '200') {
       var body = json.decode(res['body']);
@@ -166,6 +169,15 @@ class EmpSacnController {
         tessignname = body['tes_sign_name'];
         hossignname = body['hos_sign_name'];
         facsignname = body['fac_sign_name'];
+        final cc = body['customer_confirmation'];
+        if (cc is Map) {
+          customerConfirmed = cc['confirmed'] == true;
+          photosComplete = cc['photos_complete'] == true;
+          equipmentOnTruck = cc['equipment_on_truck'] == true;
+          if (customerConfirmed) {
+            hossign = 'Y';
+          }
+        }
       }
     }
     for (EmpScanModel item in datas) {
@@ -201,6 +213,9 @@ class EmpSacnController {
     result.tessignname = tessignname;
     result.hossignname = hossignname;
     result.facsignname = facsignname;
+    result.customerConfirmed = customerConfirmed;
+    result.photosComplete = photosComplete;
+    result.equipmentOnTruck = equipmentOnTruck;
     
     return result;
   }

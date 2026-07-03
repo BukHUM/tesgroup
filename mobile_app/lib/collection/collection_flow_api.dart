@@ -1,0 +1,49 @@
+import 'package:flutterapp/api/mobile_api_envelope.dart';
+import 'package:flutterapp/utils/services.dart';
+
+/// API client for collection photos, PIN confirmation, equipment-on-truck.
+class CollectionFlowApi {
+  CollectionFlowApi({Services? services}) : _sv = services ?? Services();
+
+  final Services _sv;
+
+  String _txnPath(int transactionId, String suffix) =>
+      'api/mobile/transaction/$transactionId/$suffix';
+
+  Future<MobileApiEnvelope> fetchStatus(int transactionId) async {
+    _sv.apiUrl = _txnPath(transactionId, 'customer-confirm/status');
+    return _sv.getEnvelope(null);
+  }
+
+  Future<MobileApiEnvelope> listPhotos(int transactionId) async {
+    _sv.apiUrl = _txnPath(transactionId, 'photos');
+    return _sv.getEnvelope(null);
+  }
+
+  Future<MobileApiEnvelope> savePhoto(
+    int transactionId, {
+    required String base64,
+    String kind = 'evidence',
+  }) async {
+    _sv.apiUrl = _txnPath(transactionId, 'photos');
+    return _sv.postEnvelope({
+      'base64': base64,
+      'kind': kind,
+    }, null);
+  }
+
+  Future<MobileApiEnvelope> generatePin(int transactionId) async {
+    _sv.apiUrl = _txnPath(transactionId, 'customer-confirm/generate-pin');
+    return _sv.postEnvelope({}, null);
+  }
+
+  Future<MobileApiEnvelope> confirmPin(int transactionId, String pin) async {
+    _sv.apiUrl = _txnPath(transactionId, 'customer-confirm');
+    return _sv.postEnvelope({'pin': pin}, null);
+  }
+
+  Future<MobileApiEnvelope> markEquipmentOnTruck(int transactionId) async {
+    _sv.apiUrl = _txnPath(transactionId, 'equipment-on-truck');
+    return _sv.postEnvelope({}, null);
+  }
+}

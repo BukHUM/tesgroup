@@ -10,6 +10,7 @@ class MobileTransactionEmpService
     public function __construct(
         private readonly MobileTransactionEmpEnvelopeCache $envelopeCache,
     ) {}
+
     /**
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
@@ -31,6 +32,10 @@ class MobileTransactionEmpService
         $target = $this->resolveTarget($qrcode, $dtGroup);
         if ($target === null) {
             return ['ok' => false, 'msg' => 'ไม่พบคิวอาร์โค้ดในระบบ'];
+        }
+
+        if ($orderViolation = $this->validateScanOrder($tnId, $dtGroup)) {
+            return ['ok' => false, 'msg' => $orderViolation];
         }
 
         $dup = DB::table('tb_transaction_emp')
@@ -161,6 +166,9 @@ class MobileTransactionEmpService
             ->where('inactive', 0)
             ->get(['sign_type', 'sign_name']);
 
+        $confirmationStatus = app(TransactionCustomerConfirmationService::class)
+            ->statusForTransaction($transactionId);
+
         $signMap = ['tes' => '', 'hos' => '', 'fac' => ''];
         $signNameMap = ['tes' => '', 'hos' => '', 'fac' => ''];
         foreach ($signs as $s) {
@@ -190,7 +198,25 @@ class MobileTransactionEmpService
             'tes_sign_name' => $signNameMap['tes'],
             'hos_sign_name' => $signNameMap['hos'],
             'fac_sign_name' => $signNameMap['fac'],
+            'customer_confirmation' => $confirmationStatus,
         ];
+    }
+
+    private function validateScanOrder(int $transactionId, string $dtGroup): ?string
+    {
+        $group = strtolower(trim($dtGroup));
+        if ($group === 'worker') {
+            $hasDriver = DB::table('tb_transaction_emp')
+                ->where('inactive', 0)
+                ->where('tn_id', $transactionId)
+                ->where('dt_group', 'driver')
+                ->exists();
+            if (! $hasDriver) {
+                return 'กรุณาสแกนบัตรคนขับก่อนพนักงานเก็บขน';
+            }
+        }
+
+        return null;
     }
 
     /**

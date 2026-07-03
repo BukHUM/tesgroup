@@ -54,6 +54,7 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
       if (mounted && contrl.facID.isNotEmpty) {
         setState(() => compnt.selectfacID = contrl.facID);
       }
+      await contrl.restoreCarFromStorage(context, setState);
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

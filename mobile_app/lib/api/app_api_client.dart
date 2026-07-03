@@ -6,9 +6,10 @@ import 'package:http/http.dart' as http;
 /// UI, progress dialogs, and `appver` handling stay in [Services]; this class
 /// only performs GET/POST with the resolved base URL.
 ///
-/// Every request uses a **timeout** so the UI does not hang indefinitely on a
-/// bad network. Automatic **retry** for POST is intentionally omitted to avoid
-/// duplicate side effects — add explicit idempotent retry at call sites if needed.
+/// POST bodies are JSON strings from [MobileApiBodyCodec] (set in [AppMobileHttp]).
+/// Automatic **retry** for POST is intentionally omitted at this layer — use
+/// [AppMobileHttp] / [MobileApiRetry] for GET and idempotent POST with
+/// `Idempotency-Key`.
 ///
 /// The underlying [http.Client] is lazily created and can be [dispose]d when the
 /// app process detaches to release sockets (see [main] lifecycle observer).

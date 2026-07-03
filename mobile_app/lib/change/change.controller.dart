@@ -131,6 +131,10 @@ class TankChangeService {
                   newData = data;
               } else {
                   newData = null;
+                  final msg = body['message']?.toString().trim();
+                  if (msg != null && msg.isNotEmpty && context.mounted) {
+                    Services().alertOK(context, 'สแกนถังซ้ำ', msg);
+                  }
               }
             })
             .catchError((onError){

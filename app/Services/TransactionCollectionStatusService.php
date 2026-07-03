@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Transaction;
 use App\Models\TransactionDtl;
+use App\Services\Mobile\TransactionCustomerConfirmationService;
 use App\Support\TankQr;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -13,6 +14,7 @@ class TransactionCollectionStatusService
     public function __construct(
         private readonly LineCollectionNotificationService $lineNotifications,
         private readonly CollectionSurveyService $collectionSurvey,
+        private readonly TransactionCustomerConfirmationService $customerConfirmation,
     ) {}
 
     /**
@@ -115,6 +117,13 @@ class TransactionCollectionStatusService
 
         if (! $transaction->checked_in_at) {
             return $this->fail('กรุณาเช็คอิน (ถึงหน้างาน) ก่อนเช็คเอาท์', lineSent: false);
+        }
+
+        if (! $this->customerConfirmation->isReadyForHospitalCheckout($transaction)) {
+            return $this->fail(
+                'กรุณาถ่ายรูป ให้ลูกค้ายืนยัน PIN และสแกนอุปกรณ์ขึ้นรถก่อนเช็คเอาท์',
+                lineSent: false,
+            );
         }
 
         if ($detailRows !== null && $detailRows !== []) {

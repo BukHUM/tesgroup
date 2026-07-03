@@ -92,6 +92,12 @@ class HospTransctionCtrl {
         if (body['fnsuccess'].toString() == 'true') {
           final jsn = json.decode(json.encode(body['data']));
           dataRES = HospTransectionModel().toMyLIST(jsn, null);
+        } else {
+          dataRES = null;
+          final msg = body['message']?.toString().trim();
+          if (msg != null && msg.isNotEmpty) {
+            Services().alertOK(context, 'สแกนถังซ้ำ', msg);
+          }
         }
       } else {
         dataRES = null;

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Department;
 use App\Models\Factory;
+use App\Models\MyUser;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobileStartWorkFactoryService;
@@ -12,8 +14,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
-use App\Models\MyUser;
-use App\Models\Department;
 
 class UserController extends Controller
 {
@@ -25,7 +25,7 @@ class UserController extends Controller
         $data = [];
         $msg = '';
         $success = 'true';
-        
+
         try {
             $data = DB::select("
                 select		
@@ -165,7 +165,7 @@ class UserController extends Controller
             $success = 'true';
         } catch (\Throwable $e) {
             DB::rollback();
-            $msg = 'error!!! ' . $e;
+            $msg = 'error!!! '.$e;
             $success = 'false';
         }
 
@@ -190,7 +190,10 @@ class UserController extends Controller
                 'latitude' => 'nullable|string|max:32',
                 'longitude' => 'nullable|string|max:32',
                 'chk_address' => 'nullable|string|max:2000',
+                'shift_direction' => 'nullable|in:in,out',
             ]);
+
+            $shiftDirection = (string) ($validated['shift_direction'] ?? 'in');
 
             $qrcode = trim((string) $validated['qrcode']);
             $factoryId = isset($validated['factory_id']) ? (int) $validated['factory_id'] : 0;
@@ -258,6 +261,21 @@ class UserController extends Controller
                 ], 200);
             }
 
+            if ($shiftDirection === 'in' && $target['type'] === 'emp' && $auth !== null) {
+                $authUserId = (int) $auth->id;
+                if ((int) $target['user_id'] !== $authUserId) {
+                    if (! $this->driverCheckedInToday($authUserId)) {
+                        return response()->json([
+                            'fnsuccess' => 'false',
+                            'message' => 'กรุณาให้คนขับ (ผู้ล็อกอิน) สแกนบัตรเข้างานก่อน',
+                            'checkin' => [],
+                            'tankcar' => [],
+                            'appver' => $this->getAppVersion(),
+                        ], 200);
+                    }
+                }
+            }
+
             $timeCol = Schema::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
             $now = now();
 
@@ -284,10 +302,13 @@ class UserController extends Controller
             if ($factoryId > 0 && Schema::hasColumn('tb_checkin', 'factory_id')) {
                 $insert['factory_id'] = $factoryId;
             }
+            if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+                $insert['shift_direction'] = $shiftDirection;
+            }
 
             DB::table('tb_checkin')->insert($insert);
 
-            $checkin = $this->fetchTodayCheckinRowsForMobile($timeCol);
+            $checkin = $this->fetchTodayCheckinRowsForMobile($timeCol, $shiftDirection);
 
             return response()->json([
                 'fnsuccess' => 'true',
@@ -334,12 +355,52 @@ class UserController extends Controller
     }
 
     /**
+     * Mobile: สแกนบัตรออกงาน (mirror checkin with shift_direction=out).
+     */
+    public function checkOutQrCode(Request $request)
+    {
+        $request->merge(['shift_direction' => 'out']);
+
+        return $this->checkInQrCode($request);
+    }
+
+    private function driverCheckedInToday(int $userId): bool
+    {
+        if (! Schema::hasTable('tb_checkin')) {
+            return false;
+        }
+
+        $timeCol = Schema::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
+        if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
+            $timeCol = 'checkin_time';
+        }
+
+        $query = DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->where('user_id', $userId)
+            ->where('checkin_type', 'emp')
+            ->whereDate($timeCol, now()->toDateString());
+
+        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+            $query->where('shift_direction', 'in');
+        }
+
+        return $query->exists();
+    }
+
+    /**
      * @return list<array{full_name: string, checkin: string, data_type: string, user_id: string}>
      */
-    private function fetchTodayCheckinRowsForMobile(string $timeCol): array
+    private function fetchTodayCheckinRowsForMobile(string $timeCol, string $shiftDirection = 'in'): array
     {
         if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
             $timeCol = 'checkin_time';
+        }
+
+        $shiftFilter = '';
+        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+            $dir = $shiftDirection === 'out' ? 'out' : 'in';
+            $shiftFilter = " AND c.shift_direction = '{$dir}' ";
         }
 
         $rows = DB::select("
@@ -353,6 +414,7 @@ class UserController extends Controller
             LEFT JOIN tb_car car ON c.checkin_type = 'car' AND c.user_id = car.id AND car.inactive = 0
             WHERE c.inactive = 0
             AND DATE(c.`{$timeCol}`) = CURDATE()
+            {$shiftFilter}
             ORDER BY c.id ASC
         ");
 
@@ -374,8 +436,9 @@ class UserController extends Controller
      */
     public function getAppVersion()
     {
-        $data = DB::select("select * from tb_appversion");
+        $data = DB::select('select * from tb_appversion');
         $appver = $data[0]->version_id;
+
         return $appver;
     }
 }

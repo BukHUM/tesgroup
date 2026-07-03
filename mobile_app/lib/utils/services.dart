@@ -2,6 +2,8 @@ import 'package:another_flushbar/flushbar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/api/app_api_client.dart';
+import 'package:flutterapp/api/mobile_api_body_codec.dart';
+import 'package:flutterapp/api/mobile_api_envelope.dart';
 import 'package:flutterapp/config/api_config.dart';
 import 'package:flutterapp/utils/app_mobile_http.dart';
 import 'package:flutterapp/utils/services_dialogs.dart';
@@ -69,21 +71,62 @@ class Services {
     dynamic context,
     aaa, {
     Duration? timeout,
+    bool retry = true,
   }) async {
     return _http.get(
       apiUrl: apiUrl,
-      context: context as BuildContext,
+      context: context is BuildContext ? context : null,
       showLoading: showLoading,
       timeout: timeout,
+      retry: retry,
     );
   }
 
-  Future<dynamic> postData(params, dynamic context, aaa) async {
+  Future<dynamic> postData(
+    params,
+    dynamic context,
+    aaa, {
+    String? idempotencyKey,
+    bool retry = false,
+  }) async {
     return _http.post(
       apiUrl: apiUrl,
-      context: context as BuildContext,
+      context: context is BuildContext ? context : null,
       showLoading: showLoading,
       body: params,
+      idempotencyKey: idempotencyKey,
+      retry: retry,
+    );
+  }
+
+  /// Typed mobile API envelope — prefer for new code.
+  Future<MobileApiEnvelope> getEnvelope(
+    dynamic context, {
+    Duration? timeout,
+    bool retry = true,
+  }) async {
+    return _http.getEnvelope(
+      apiUrl: apiUrl,
+      context: context is BuildContext ? context : null,
+      showLoading: showLoading,
+      timeout: timeout,
+      retry: retry,
+    );
+  }
+
+  Future<MobileApiEnvelope> postEnvelope(
+    Object? params,
+    dynamic context, {
+    String? idempotencyKey,
+    bool retry = false,
+  }) async {
+    return _http.postEnvelope(
+      apiUrl: apiUrl,
+      context: context is BuildContext ? context : null,
+      showLoading: showLoading,
+      body: params,
+      idempotencyKey: idempotencyKey,
+      retry: retry,
     );
   }
 
@@ -93,11 +136,11 @@ class Services {
     try {
       await AppApiClient.instance.post(
         'api/auth/logout',
-        headers: <String, String>{
-          'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
-          'Authorization': 'Bearer $token',
-        },
-        body: '',
+        headers: MobileApiBodyCodec.buildHeaders(
+          bearerToken: token,
+          postJson: true,
+        ),
+        body: MobileApiBodyCodec.encodePostBody({}),
         timeout: const Duration(seconds: 20),
       );
     } catch (_) {}

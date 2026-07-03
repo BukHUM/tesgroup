@@ -1,14 +1,14 @@
 <?php
 
-use App\Http\Controllers\Portal\HospitalPortalAccessController;
 use App\Http\Controllers\Portal\PortalAuthController;
-use App\Http\Controllers\Portal\PortalDashboardController;
-use App\Http\Controllers\Portal\PortalHospitalController;
 use App\Http\Controllers\Portal\PortalContactController;
 use App\Http\Controllers\Portal\PortalContractController;
+use App\Http\Controllers\Portal\PortalDashboardController;
+use App\Http\Controllers\Portal\PortalHospitalController;
 use App\Http\Controllers\Portal\PortalPdpaController;
 use App\Http\Controllers\Portal\PortalStatsController;
 use App\Http\Controllers\Portal\PortalTrackingController;
+use App\Http\Controllers\Portal\PortalTransactionConfirmController;
 use App\Http\Controllers\Portal\PortalTransactionController;
 use Illuminate\Support\Facades\Route;
 
@@ -35,18 +35,24 @@ Route::prefix('portal')->name('portal.')->middleware(['web'])->group(function ()
             Route::post('/hospitals/{hospital}/select', [PortalHospitalController::class, 'choose'])->name('hospitals.choose');
 
             Route::middleware(['portal.hospital', 'throttle:portal', 'portal.access.log'])->group(function () {
-            Route::get('/', [PortalDashboardController::class, 'index'])->name('dashboard');
-            Route::get('/transactions', [PortalTransactionController::class, 'index'])->name('transactions.index');
-            Route::get('/transactions/{transaction}', [PortalTransactionController::class, 'show'])
-                ->whereNumber('transaction')
-                ->name('transactions.show');
-            Route::get('/stats', [PortalStatsController::class, 'index'])->name('stats');
-            Route::get('/stats/export', [PortalStatsController::class, 'export'])->name('stats.export');
-            Route::get('/tracking', [PortalTrackingController::class, 'index'])->name('tracking.index');
-            Route::get('/tracking/data', [PortalTrackingController::class, 'data'])->name('tracking.data');
-            Route::get('/contract/download', [PortalContractController::class, 'download'])->name('contract.download');
-            Route::get('/contact', [PortalContactController::class, 'show'])->name('contact');
-            Route::post('/contact', [PortalContactController::class, 'store'])->name('contact.store');
+                Route::get('/', [PortalDashboardController::class, 'index'])->name('dashboard');
+                Route::get('/transactions', [PortalTransactionController::class, 'index'])->name('transactions.index');
+                Route::get('/transactions/{transaction}', [PortalTransactionController::class, 'show'])
+                    ->whereNumber('transaction')
+                    ->name('transactions.show');
+                Route::post('/transactions/{transaction}/confirm', [PortalTransactionConfirmController::class, 'confirm'])
+                    ->whereNumber('transaction')
+                    ->name('transactions.confirm');
+                Route::get('/transactions/{transaction}/receipt', [PortalTransactionConfirmController::class, 'receipt'])
+                    ->whereNumber('transaction')
+                    ->name('transactions.receipt');
+                Route::get('/stats', [PortalStatsController::class, 'index'])->name('stats');
+                Route::get('/stats/export', [PortalStatsController::class, 'export'])->name('stats.export');
+                Route::get('/tracking', [PortalTrackingController::class, 'index'])->name('tracking.index');
+                Route::get('/tracking/data', [PortalTrackingController::class, 'data'])->name('tracking.data');
+                Route::get('/contract/download', [PortalContractController::class, 'download'])->name('contract.download');
+                Route::get('/contact', [PortalContactController::class, 'show'])->name('contact');
+                Route::post('/contact', [PortalContactController::class, 'store'])->name('contact.store');
             });
         });
     });

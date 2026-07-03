@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutterapp/api/mobile_api_body_codec.dart';
 import 'package:flutterapp/api/app_api_client.dart';
 import 'package:flutterapp/cache/mobile_outbox_store.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -77,19 +78,17 @@ class LineDepartureApi {
   }) async {
     final idemKey = _idempotencyKey(path, fields);
     final token = await TokenSecureStore.instance.readBearerPlain();
-    final headers = <String, String>{
-      'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
-      'Idempotency-Key': idemKey,
-    };
-    if (token.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $token';
-    }
+    final headers = MobileApiBodyCodec.buildHeaders(
+      bearerToken: token,
+      postJson: true,
+      idempotencyKey: idemKey,
+    );
 
     try {
       final res = await AppApiClient.instance.post(
         path,
         headers: headers,
-        body: fields,
+        body: MobileApiBodyCodec.encodePostBody(fields),
         timeout: const Duration(seconds: 45),
       );
       if (res.statusCode != 200) {

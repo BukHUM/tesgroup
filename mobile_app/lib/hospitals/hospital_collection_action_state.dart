@@ -181,7 +181,9 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableCollect: true,
         showCheckOut: true,
         enableCheckOut: readyCheckout,
-        checkOutSubtitle: readyCheckout ? 'แจ้ง LINE ประเมิน' : 'ทำเก็บขนให้ครบก่อน',
+        checkOutSubtitle: readyCheckout
+            ? 'แจ้ง LINE ประเมิน'
+            : 'ถ่ายรูป + PIN + อุปกรณ์ก่อนเช็คเอาท์',
       );
     case HospitalCardActionPhase.enRoute:
       return HospitalCollectionActionUi(

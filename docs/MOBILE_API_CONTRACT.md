@@ -65,7 +65,7 @@
 | # | Path ที่ Flutter เรียกอยู่ (`apiUrl`) | Method (แอป) | Laravel path (canonical) | Auth | หมายเหตุ |
 |---|----------------------------------------|----------------|---------------------------|------|-----------|
 | 1 | `api/auth/login` | POST | `POST /auth/login` | ไม่ | สาธารณะ |
-| 1b | `api/auth/login-imei` | POST | `POST /auth/login-imei` | ไม่ | **planned** — login ด้วย IMEI/รหัสเครื่อง (§4.6) |
+| 1b | `api/auth/login-imei` | POST | `POST /auth/login-imei` | ไม่ | **Implemented** — login ด้วย IMEI/รหัสเครื่อง (§4.6) |
 | 2 | `api/auth/getUserLogin` | GET | `GET /auth/getUserLogin` | Sanctum | ตรวจ token |
 | 3 | `api/localstorage/data/save` | POST | `POST /localstorage/data/save` | Sanctum | มี `get` คู่กัน |
 | 4 | `api/getdatetime` | GET | `GET /getdatetime` | ไม่ | สาธารณะ |
@@ -94,6 +94,23 @@
 | 34c | `api/mobiletransection/hos` / `fac` | POST | เหมือนเดิม | Sanctum | รองรับ `page`, `per_page` → `pagination.has_more`; **hos** เพิ่ม `include_hoscode` (`0`=ไม่ส่ง), `include_stats` (`0`=ไม่คำนวณ), `refresh` (`1`=ล้าง server list cache); built list cache 180s ต่อ user/วัน |
 | 35 | `api/mobile/logs` | POST | `POST /mobile/logs` | Sanctum | JSON — ล็อกจากแอป → `storage/logs/mobile-app-*.log` (ดู §1.1) |
 
+### 2.1 Field operations extension (มิ.ย. 2026)
+
+OpenAPI: [`openapi.yaml`](./openapi.yaml)
+
+| Path | Method | Controller | หมายเหตุ |
+|------|--------|------------|----------|
+| `mobile/transaction/{id}/photos` | GET/POST | `MobileTransactionCollectionController` | รูปหลักฐานก่อนยืนยัน (base64) |
+| `mobile/transaction/{id}/photos/delete` | POST | เดียวกัน | ลบรูป |
+| `mobile/transaction/{id}/customer-confirm/status` | GET | เดียวกัน | สถานะรูป/PIN/อุปกรณ์ |
+| `mobile/transaction/{id}/customer-confirm/generate-pin` | POST | เดียวกัน | สร้าง PIN 6 หลัก (หมดอายุ 15 นาที) |
+| `mobile/transaction/{id}/customer-confirm` | POST | เดียวกัน | ยืนยันด้วย PIN (`pin`) |
+| `mobile/transaction/{id}/equipment-on-truck` | POST | เดียวกัน | บันทึกหลังยืนยัน — gate เช็คเอาท์ |
+| `checkin/checkout` | POST | `UserController::checkOutQrCode` | สแกนบัตรออกงาน (`shift_direction=out`) |
+| `mobile/factory-visit/*` | ต่างๆ | `MobileFactoryVisitController` | ชั่ง gross/tare ทั้งคัน (มีแล้ว) |
+| Portal `transactions/{id}/confirm` | POST | `PortalTransactionConfirmController` | ลูกค้ายืนยัน PIN |
+| Portal `transactions/{id}/receipt` | GET | เดียวกัน | ดู/พิมพ์ใบเสร็จหลังยืนยัน |
+
 ---
 
 ## 3. ตาราง mapping — เอกสาร / รายงาน (แทน `eqmPDF`)
@@ -120,7 +137,7 @@
 - **Response สำเร็จ (รูปแบบจาก `AuthController::login`):** ประกอบด้วย `fnsuccess`, `message`, `user`, `tes_token`, `original_token`, `secret`, `allpos`, `qr`, `appver` — แอปควรใช้ **`original_token`** เป็น Bearer สำหรับ Sanctum
 - **Planned (ยังไม่ implement):** ถ้า user มี `mobile_login_mode = imei` → ปฏิเสธ login ด้วย password; ดู [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md)
 
-### 4.6 `POST /api/auth/login-imei` (planned — ยังไม่ implement)
+### 4.6 `POST /api/auth/login-imei` (implemented)
 
 - **Auth:** ไม่ (สาธารณะ — เทียบเท่า login)
 - **Request:** `device_id` (IMEI บน Android หรือรหัสเครื่องที่ admin ลงทะเบียนบน iOS), `device_platform` (`android` | `ios`)
