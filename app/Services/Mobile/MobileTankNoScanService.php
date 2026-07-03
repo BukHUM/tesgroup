@@ -77,10 +77,13 @@ class MobileTankNoScanService
             $id = (int) DB::table('tb_tank_no_scan')->insertGetId($payload);
         }
 
+        $facId = isset($input['fac_id']) ? (int) $input['fac_id'] : 0;
+
         $qtyScan = (int) DB::table('tb_tank_no_scan')
             ->where('inactive', 0)
             ->where('tn_id', $tnId)
             ->where('dt_group', 'car')
+            ->when($groupId > 0, fn ($q) => $q->where('group_id', $groupId))
             ->count();
 
         return [
@@ -89,7 +92,9 @@ class MobileTankNoScanService
             'tank_id' => (int) $tank->id,
             'tank_weight' => $payload['tank_weight'],
             'qty_scan' => $qtyScan,
-            'bin_fac' => $this->binList($tnId, 'fac', $groupId),
+            'bin_fac' => $facId > 0
+                ? $this->binList($tnId, 'fac', $facId)
+                : $this->binList($tnId, 'fac', $groupId),
             'bin_car' => $this->binList($tnId, 'car', $groupId),
         ];
     }

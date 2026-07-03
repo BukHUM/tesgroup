@@ -105,6 +105,7 @@ Route::middleware(['auth:sanctum', 'mobile.menu'])->group(function () {
     Route::get('/department', [UserController::class, 'getDepartment']);
     Route::post('/myuser/save', [UserController::class, 'saveDataUser']);
     Route::post('/checkin', [UserController::class, 'checkInQrCode']);
+    Route::post('/checkin/today-list', [UserController::class, 'listTodayCheckins']);
     Route::post('/checkin/checkout', [UserController::class, 'checkOutQrCode']);
     foreach (['/mobile/start-work/factory-options', '/mobiletransection/start-work/factory-options'] as $startWorkPath) {
         Route::match(['get', 'post'], $startWorkPath, [MobileStartWorkController::class, 'factoryOptions']);

@@ -73,7 +73,7 @@ class MobileStartWorkFactoryService
             return $this->buildPayload(
                 self::SOURCE_TRANSACTION,
                 $fromTransactions,
-                $this->pickPrimaryId($fromTransactions),
+                $this->resolvePrimaryFactoryId($user, $fromTransactions),
                 $radiusKm,
             );
         }
@@ -83,7 +83,7 @@ class MobileStartWorkFactoryService
             return $this->buildPayload(
                 self::SOURCE_FACTORY_VISIT,
                 $fromVisits,
-                $this->pickPrimaryId($fromVisits),
+                $this->resolvePrimaryFactoryId($user, $fromVisits),
                 $radiusKm,
             );
         }
@@ -93,7 +93,7 @@ class MobileStartWorkFactoryService
             return $this->buildPayload(
                 self::SOURCE_USER_ASSIGNMENT,
                 $fromUser,
-                $this->pickPrimaryId($fromUser),
+                $this->resolvePrimaryFactoryId($user, $fromUser),
                 $radiusKm,
             );
         }
@@ -103,7 +103,7 @@ class MobileStartWorkFactoryService
             return $this->buildPayload(
                 self::SOURCE_WORK_ROUTE,
                 $fromRoutes,
-                $this->pickPrimaryId($fromRoutes),
+                $this->resolvePrimaryFactoryId($user, $fromRoutes),
                 $radiusKm,
             );
         }
@@ -396,16 +396,35 @@ class MobileStartWorkFactoryService
     }
 
     /**
+     * โรงกำจัดเริ่มต้น — ให้ความสำคัญกับโรงที่มอบหมายในข้อมูลพนักงานก่อน
+     *
+     * @param  list<int>  $factoryIds
+     */
+    private function resolvePrimaryFactoryId(User $user, array $factoryIds): ?int
+    {
+        if ($factoryIds === []) {
+            return null;
+        }
+
+        $assigned = array_values(array_intersect(
+            $this->factoryIdsFromUserAssignment($user),
+            $factoryIds
+        ));
+        if ($assigned !== []) {
+            return $assigned[0];
+        }
+
+        return $factoryIds[0];
+    }
+
+    /**
+     * @deprecated use resolvePrimaryFactoryId
      * @param  list<int>  $factoryIds
      */
     private function pickPrimaryId(array $factoryIds): ?int
     {
         if ($factoryIds === []) {
             return null;
-        }
-
-        if (count($factoryIds) === 1) {
-            return $factoryIds[0];
         }
 
         return $factoryIds[0];

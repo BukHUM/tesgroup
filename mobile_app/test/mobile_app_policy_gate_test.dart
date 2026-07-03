@@ -74,4 +74,30 @@ void main() {
     expect(MobileAppPolicy.enforceBacklogGate(user), isFalse);
     expect(MobileAppPolicy.enforceScheduledDueGate(user), isTrue);
   });
+
+  test('factory_visit hidden when role layout disables it', () {
+    MobileConfigService.instance.replaceConfigForTesting(
+      MobileRemoteConfig(
+        configVersion: 3,
+        flags: MobileRemoteConfigFlags.defaults(),
+        features: MobileRemoteConfigFeatures.defaults(),
+        messages: MobileRemoteConfigMessages.defaults(),
+        userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+        homeLayout: MobileHomeLayout(
+          code: 'default',
+          name: 'test',
+          widgets: const ['menu_tiles'],
+          menus: const {
+            'collection': true,
+            'factory': true,
+            'factory_visit': false,
+            'checkin_prepare': true,
+            'end_of_day': true,
+          },
+        ),
+      ),
+    );
+    expect(MobileAppPolicy.isMenuEnabled('factory'), isTrue);
+    expect(MobileAppPolicy.isMenuEnabled('factory_visit'), isFalse);
+  });
 }

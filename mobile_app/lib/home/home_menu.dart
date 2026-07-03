@@ -49,6 +49,8 @@ class HomeMainMenuColumn extends StatelessWidget {
     }
     if (MobileAppPolicy.isMenuEnabled('factory')) {
       items.add(_factoryTile(context));
+    }
+    if (MobileAppPolicy.isMenuEnabled('factory_visit')) {
       items.add(_factoryVisitTile(context));
     }
     if (MobileAppPolicy.isMenuEnabled('checkin_prepare')) {
@@ -60,7 +62,9 @@ class HomeMainMenuColumn extends StatelessWidget {
     if (MobileAppPolicy.isMenuEnabled('first_weight')) {
       items.add(_firstWeightTile(context));
     }
-    items.add(_endOfDayTile(context));
+    if (MobileAppPolicy.isMenuEnabled('end_of_day')) {
+      items.add(_endOfDayTile(context));
+    }
 
     if (items.isEmpty) {
       return const Center(

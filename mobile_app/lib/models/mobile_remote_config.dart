@@ -244,26 +244,32 @@ class MobileRemoteConfigFeatures {
   const MobileRemoteConfigFeatures({
     required this.menuCollection,
     required this.menuFactory,
+    required this.menuFactoryVisit,
     required this.menuCheckinPrepare,
     required this.menuTankChange,
     required this.menuFirstWeight,
+    required this.menuEndOfDay,
     required this.homeEmployeeProfile,
   });
 
   final bool menuCollection;
   final bool menuFactory;
+  final bool menuFactoryVisit;
   final bool menuCheckinPrepare;
   final bool menuTankChange;
   final bool menuFirstWeight;
+  final bool menuEndOfDay;
   final bool homeEmployeeProfile;
 
   factory MobileRemoteConfigFeatures.defaults() {
     return const MobileRemoteConfigFeatures(
       menuCollection: true,
       menuFactory: true,
+      menuFactoryVisit: true,
       menuCheckinPrepare: true,
       menuTankChange: true,
       menuFirstWeight: true,
+      menuEndOfDay: true,
       homeEmployeeProfile: true,
     );
   }
@@ -272,11 +278,14 @@ class MobileRemoteConfigFeatures {
     return MobileRemoteConfigFeatures(
       menuCollection: _parseBool(json['menu_collection'], defaultValue: true),
       menuFactory: _parseBool(json['menu_factory'], defaultValue: true),
+      menuFactoryVisit:
+          _parseBool(json['menu_factory_visit'], defaultValue: true),
       menuCheckinPrepare:
           _parseBool(json['menu_checkin_prepare'], defaultValue: true),
       menuTankChange: _parseBool(json['menu_tank_change'], defaultValue: true),
       menuFirstWeight:
           _parseBool(json['menu_first_weight'], defaultValue: true),
+      menuEndOfDay: _parseBool(json['menu_end_of_day'], defaultValue: true),
       homeEmployeeProfile:
           _parseBool(json['home_employee_profile'], defaultValue: true),
     );
@@ -285,9 +294,11 @@ class MobileRemoteConfigFeatures {
   Map<String, dynamic> toJson() => {
         'menu_collection': menuCollection,
         'menu_factory': menuFactory,
+        'menu_factory_visit': menuFactoryVisit,
         'menu_checkin_prepare': menuCheckinPrepare,
         'menu_tank_change': menuTankChange,
         'menu_first_weight': menuFirstWeight,
+        'menu_end_of_day': menuEndOfDay,
         'home_employee_profile': homeEmployeeProfile,
       };
 }
@@ -317,9 +328,11 @@ class MobileHomeLayout {
       menus: const {
         'collection': true,
         'factory': true,
+        'factory_visit': true,
         'checkin_prepare': true,
         'tank_change': true,
         'first_weight': true,
+        'end_of_day': true,
       },
     );
   }

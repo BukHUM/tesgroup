@@ -23,7 +23,7 @@ class CheckInPrepareController {
   String carID = '';
   String carNo = '';
   bool isNeedCheckIN = true;
-  String newscan = '';
+  String newscan = '0';
   String factorySourceLabel = '';
   String? primaryFactoryId;
 
@@ -37,7 +37,7 @@ class CheckInPrepareController {
     }
     carID = storedCarId.trim();
     if (facID.isNotEmpty) {
-      getDTchange(setState, context, facID);
+      await getDTchange(setState, context, facID);
     }
     setState(() {});
   }
@@ -55,9 +55,6 @@ class CheckInPrepareController {
     if (context is! BuildContext || !context.mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$title — $content')),
-    );
     await Services().alertOK(context, title, content);
   }
 
@@ -112,8 +109,12 @@ class CheckInPrepareController {
       dtFac = dt;
       factorySourceLabel = sourceLabel;
       primaryFactoryId = autoFactoryId;
-      if (facID.isEmpty && autoFactoryId != null && autoFactoryId!.isNotEmpty) {
-        facID = autoFactoryId!;
+      if (facID.isEmpty) {
+        if (autoFactoryId != null && autoFactoryId!.isNotEmpty) {
+          facID = autoFactoryId!;
+        } else if (dt.length == 1) {
+          facID = dt.first.factoryid;
+        }
       }
     });
 
@@ -167,15 +168,18 @@ class CheckInPrepareController {
     tranSection = listData;
   }
 
-  void getDTchange(setState, context, String factoryID) {
+  Future<void> getDTchange(
+    void Function(void Function()) setState,
+    dynamic context,
+    String factoryID,
+  ) async {
     if (carID == '') {
-      Services().alertOK(context, 'ทะเบียนรถ!!!', 'โปรดสแกนทะเบียนรถก่อน!!!');
+      await Services().alertOK(context, 'ทะเบียนรถ!!!', 'โปรดสแกนทะเบียนรถก่อน!!!');
       return;
     }
     facID = factoryID;
     final sv = Services();
     sv.showLoading = false;
-    final datasGroup = TankChangeServiceResultGroupData();
     final params = {
       'group1': 'fac',
       'gid1': facID,
@@ -183,26 +187,73 @@ class CheckInPrepareController {
       'gid2': carID,
     };
     sv.apiUrl = 'api/mobiletankforchange';
-    sv.postData(params, context, null).then((res) {
-      if (res['statusCode'] == 200) {
-        final body = jsonDecode(res['body']);
-        if (body['fnsuccess'] == 'true') {
-          final data = body['data'];
-          datasGroup.group1 = TankChangeServiceModel.toMyLIST(data['group1'], null);
-          datasGroup.group2 = TankChangeServiceModel.toMyLIST(data['group2'], null);
-        } else {
-          appDebugLog(res['body']);
-        }
-      } else {
+    try {
+      final res = await sv.postData(params, context, null);
+      if (res['statusCode'] != 200) {
         appDebugLog(res['body']);
+        return;
       }
+      final body = jsonDecode(res['body']);
+      if (body['fnsuccess'] != 'true') {
+        appDebugLog(res['body']);
+        return;
+      }
+      final data = body['data'];
       setState(() {
-        dataBin.group1 = datasGroup.group1;
-        dataBin.group2 = datasGroup.group2;
+        dataBin.group1 = TankChangeServiceModel.toMyLIST(data['group1'], null);
+        dataBin.group2 = TankChangeServiceModel.toMyLIST(data['group2'], null);
       });
-    }).catchError((onError) {
+    } catch (onError) {
       appDebugLog('err1->CheckInPrepareController.getDTchange():  $onError');
-    });
+    }
+  }
+
+  Future<void> loadTodayCheckins(
+    void Function(void Function()) setState,
+    dynamic context,
+  ) async {
+    if (facID.isEmpty) {
+      return;
+    }
+    if (context is BuildContext && context.mounted) {
+      final confirmed = await Services().showDialogConfirm(
+        context,
+        'โหลดรายการจากเซิร์ฟเวอร์',
+        'จะแสดงทุกรายการที่คุณสแกนวันนี้ที่โรงกำจัดนี้ '
+            '(รวมรอบทดสอบก่อนหน้า)\n\n'
+            'ถ้าต้องการเริ่มรายการใหม่ ให้สแกนทีละรายการโดยไม่กดปุ่มนี้',
+      );
+      if (!confirmed) {
+        return;
+      }
+    }
+    final sv = Services();
+    sv.apiUrl = 'api/checkin/today-list';
+    sv.showLoading = false;
+    try {
+      final res = await sv.postData(<String, dynamic>{
+        'factory_id': facID,
+      }, context, null);
+      if (res['statusCode'] != 200) {
+        return;
+      }
+      final body = jsonDecode(res['body']);
+      if (body['fnsuccess']?.toString() != 'true') {
+        return;
+      }
+      _results.applyCheckInList(
+        res,
+        context,
+        setState,
+        showOutsideFactoryAlert: false,
+        replaceAll: true,
+      );
+      if (carID.isNotEmpty && facID.isNotEmpty) {
+        await getDTchange(setState, context, facID);
+      }
+    } catch (onError) {
+      appDebugLog('loadTodayCheckins: $onError');
+    }
   }
 
   Future<void> scanQr(
@@ -217,7 +268,8 @@ class CheckInPrepareController {
 
     await _scanLog('scanQr start type=$typeProcess facID=$facID carID=$carID');
 
-    if (typeProcess == 'checkin' && facID == '') {
+    final isCheckinScan = typeProcess.startsWith('checkin_');
+    if (isCheckinScan && facID == '') {
       await _showMessage(ctx, 'เลือกโรงกำจัด', 'โปรดเลือกโรงกำจัดก่อนสแกนเช็คอิน');
       return;
     }
@@ -230,12 +282,12 @@ class CheckInPrepareController {
         await _showMessage(
           ctx,
           'ทะเบียนรถ',
-          'โปรดสแกนคิวอาร์โค้ดทะเบียนรถที่ปุ่มซ้ายก่อน แล้วค่อยสแกนถังขึ้นรถ',
+          'โปรดสแกนรถที่ปุ่ม «สแกนรถ» ก่อน แล้วค่อยสแกนถังขึ้นรถ',
         );
         return;
       }
       if (dataBin.group1.isEmpty) {
-        getDTchange(setState, ctx, facID);
+        await getDTchange(setState, ctx, facID);
       }
     }
 
@@ -244,10 +296,19 @@ class CheckInPrepareController {
       final scanResult = await scanBarcodeOrQr(ctx);
       qrcode = scanResult?.trim() ?? '';
       if (Services().runOnMobliePhone == false && qrcode.isEmpty) {
-        if (typeProcess == 'checkin') {
-          qrcode = 'TESD039';
-        } else if (typeProcess == 'tanktocar') {
-          qrcode = '01-0000003';
+        switch (typeProcess) {
+          case 'checkin_emp':
+            qrcode = 'TESM518';
+            break;
+          case 'checkin_car':
+            qrcode = '03-0000019';
+            break;
+          case 'checkin_equip':
+            qrcode = '04-0000001';
+            break;
+          case 'tanktocar':
+            qrcode = 'BIN-SEED0001';
+            break;
         }
       }
     } catch (e, st) {
@@ -265,23 +326,14 @@ class CheckInPrepareController {
 
     await _scanLog('scanQr got code=$qrcode');
 
-    var isSAVE = true;
     if (typeProcess == 'tanktocar') {
-      isSAVE = checkInPrepareBinInFac(this, qrcode);
-    }
-    if (isSAVE) {
-      await saveDATA(qrcode, ctx, setState, typeProcess);
-    } else {
-        if (checkInPrepareBinInCar(this, qrcode) == false) {
-          await _showMessage(
-            ctx,
-            'คิวอาร์โค้ด',
-            'ไม่พบถังนี้ในรายการที่โรงกำจัด — รอโหลดรายการหรือสแกนรถก่อน',
-          );
-        } else {
-          await _showMessage(ctx, 'คิวอาร์โค้ด', 'ถังนี้อยู่ในรถแล้ว');
+      if (checkInPrepareBinInCar(this, qrcode)) {
+        await _showMessage(ctx, 'คิวอาร์โค้ด', 'ถังนี้อยู่ในรถแล้ว');
+        return;
       }
     }
+
+    await saveDATA(qrcode, ctx, setState, typeProcess);
   }
 
   Future<void> saveDATA(
@@ -292,7 +344,7 @@ class CheckInPrepareController {
   ) async {
     PositionAndAddress pos;
     try {
-      pos = await GeoLocateServices().getPositionAndAddress();
+      pos = await GeoLocateServices().getPositionForCheckIn();
     } catch (e, st) {
       await _scanLog('GPS error: $e\n$st', level: 'E');
       await _showMessage(
@@ -314,7 +366,7 @@ class CheckInPrepareController {
     sv.showLoading = false;
     var param = <String, dynamic>{};
 
-    if (typeProcess == 'checkin') {
+    if (typeProcess == 'checkin_car') {
       sv.apiUrl = 'api/checkin';
       param = {
         'qrcode': qrcode,
@@ -322,19 +374,31 @@ class CheckInPrepareController {
         'latitude': latitude,
         'longitude': longitude,
         'chk_address': chkaddress,
+        'checkin_mode': 'car',
+      };
+    } else if (typeProcess == 'checkin_emp') {
+      sv.apiUrl = 'api/checkin';
+      param = {
+        'qrcode': qrcode,
+        'factory_id': facID,
+        'latitude': latitude,
+        'longitude': longitude,
+        'chk_address': chkaddress,
+        'checkin_mode': 'emp',
+      };
+    } else if (typeProcess == 'checkin_equip') {
+      sv.apiUrl = 'api/checkin';
+      param = {
+        'qrcode': qrcode,
+        'factory_id': facID,
+        'latitude': latitude,
+        'longitude': longitude,
+        'chk_address': chkaddress,
+        'checkin_mode': 'equip',
       };
     }
 
     if (typeProcess == 'tanktocar') {
-      if (checkInPrepareBinOnSite(this, qrcode) == false) {
-        await _showMessage(
-          context,
-          'คิวอาร์โค้ด',
-          'ถังนี้ไม่ตรงสายงานโรงพยาบาลวันนี้ — ไม่สามารถนำขึ้นรถ',
-        );
-        return;
-      }
-
       sv.apiUrl = 'api/savetanknoscanqrcode';
       param = {
         'id': '',
@@ -354,7 +418,7 @@ class CheckInPrepareController {
       await _scanLog(
         'saveDATA $typeProcess qr=$qrcode status=${res['statusCode']}',
       );
-      if (typeProcess == 'checkin') {
+      if (typeProcess.startsWith('checkin_')) {
         if (res['statusCode'] == 200) {
           final body = jsonDecode(res['body']);
           if (body['fnsuccess']?.toString() != 'true') {
@@ -375,6 +439,9 @@ class CheckInPrepareController {
       }
       if (typeProcess == 'tanktocar') {
         await _results.applyTankSaveToBin(res, context, setState);
+        if (facID.isNotEmpty && carID.isNotEmpty) {
+          await getDTchange(setState, context, facID);
+        }
       }
     } catch (onError, st) {
       await _scanLog('saveDATA error: $onError\n$st', level: 'E');

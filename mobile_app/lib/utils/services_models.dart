@@ -54,16 +54,23 @@ class MapBody {
 class MapDataLocalCheckIN {
   String fullname;
   String checkin;
+  /// emp | car | other (equipment / UPS / …)
+  String dataType;
+  String userId;
 
   MapDataLocalCheckIN({
     required this.fullname,
     required this.checkin,
+    this.dataType = 'emp',
+    this.userId = '',
   });
 
   factory MapDataLocalCheckIN.fromJson(Map<String, dynamic> json) {
     return MapDataLocalCheckIN(
       fullname: json['full_name'].toString(),
       checkin: json['checkin'].toString(),
+      dataType: json['data_type']?.toString() ?? 'emp',
+      userId: json['user_id']?.toString() ?? '',
     );
   }
 
@@ -71,6 +78,8 @@ class MapDataLocalCheckIN {
     return <String, dynamic>{
       'full_name': fullname,
       'checkin': checkin,
+      'data_type': dataType,
+      'user_id': userId,
     };
   }
 
@@ -89,6 +98,8 @@ class MapDataLocalCheckIN {
     return MapDataLocalCheckIN(
       fullname: json['full_name'].toString(),
       checkin: json['checkin'].toString(),
+      dataType: json['data_type']?.toString() ?? 'emp',
+      userId: json['user_id']?.toString() ?? '',
     );
   }
 }

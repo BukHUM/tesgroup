@@ -4,7 +4,63 @@ import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services_models.dart';
 
 mixin CheckInPrepareComponentTables {
-  Widget dataTableCheckIN(List<MapDataLocalCheckIN> datas, BuildContext context) {
+  Widget dataTableCheckINByType(
+    List<MapDataLocalCheckIN> datas,
+    String dataType,
+    String nameColumnLabel,
+    BuildContext context,
+  ) {
+    final rows = datas.where((d) => d.dataType == dataType).toList();
+    if (rows.isEmpty) {
+      return Text(
+        '— ยังไม่มีรายการ —',
+        style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray500),
+      );
+    }
+    return _checkInDataTable(rows, nameColumnLabel, context);
+  }
+
+  Widget dataTableCheckINEmployees(
+    List<MapDataLocalCheckIN> datas,
+    BuildContext context,
+  ) {
+    return dataTableCheckINByType(
+      datas,
+      'emp',
+      'ชื่อพนักงาน',
+      context,
+    );
+  }
+
+  Widget dataTableCheckINVehicle(
+    List<MapDataLocalCheckIN> datas,
+    BuildContext context,
+  ) {
+    return dataTableCheckINByType(
+      datas,
+      'car',
+      'ทะเบียนรถ',
+      context,
+    );
+  }
+
+  Widget dataTableCheckINEquipment(
+    List<MapDataLocalCheckIN> datas,
+    BuildContext context,
+  ) {
+    return dataTableCheckINByType(
+      datas,
+      'other',
+      'อุปกรณ์',
+      context,
+    );
+  }
+
+  Widget _checkInDataTable(
+    List<MapDataLocalCheckIN> datas,
+    String nameColumnLabel,
+    BuildContext context,
+  ) {
     return LayoutBuilder(
       builder: (context, constraints) {
         return ClipRRect(
@@ -22,7 +78,7 @@ mixin CheckInPrepareComponentTables {
                 columns: [
                   DataColumn(
                     label: Text(
-                      'ชื่อพนักงาน',
+                      nameColumnLabel,
                       style: AppTheme.prompt(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -53,9 +109,6 @@ mixin CheckInPrepareComponentTables {
                                 color: AppTheme.primary600,
                               ),
                             ),
-                            onTap: () {
-                              debugPrint('Selected ${data.fullname}');
-                            },
                           ),
                           DataCell(
                             Text(
@@ -65,9 +118,6 @@ mixin CheckInPrepareComponentTables {
                                 color: AppTheme.primary600,
                               ),
                             ),
-                            onTap: () {
-                              debugPrint('Selected ${data.checkin}');
-                            },
                           ),
                         ],
                       ),
@@ -165,9 +215,6 @@ mixin CheckInPrepareComponentTables {
                           ),
                         ),
                       ),
-                      onTap: () {
-                        debugPrint('Selected ${data.qr}');
-                      },
                     ),
                   ],
                 ),
@@ -221,9 +268,6 @@ mixin CheckInPrepareComponentTables {
                         alignment: Alignment.center,
                         child: txtQrToCar(data),
                       ),
-                      onTap: () {
-                        debugPrint('Selected ${data.qr}');
-                      },
                     ),
                   ],
                 ),

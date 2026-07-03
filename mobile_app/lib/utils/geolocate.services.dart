@@ -52,6 +52,22 @@ class GeoLocateServices {
         '${a.locality ?? ''}, ${a.administrativeArea ?? ''}, ${a.subLocality ?? ''}, ${a.subAdministrativeArea ?? ''}, ${a.street ?? ''}, ${a.name ?? ''}, ${a.thoroughfare ?? ''}, ${a.subThoroughfare ?? ''}';
     return pos;
   }
+
+  /// เร็วกว่า getPositionAndAddress — ใช้ตอนเช็คอิน/สแกนถัง (ไม่รอ reverse geocode)
+  Future<PositionAndAddress> getPositionForCheckIn() async {
+    final pos = PositionAndAddress();
+    Position? position = await Geolocator.getLastKnownPosition();
+    position ??= await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.medium,
+        timeLimit: Duration(seconds: 8),
+      ),
+    );
+    pos.position = position;
+    pos.fullAddress =
+        '${position.latitude.toStringAsFixed(6)}, ${position.longitude.toStringAsFixed(6)}';
+    return pos;
+  }
 }
 
 class PositionAndAddress {

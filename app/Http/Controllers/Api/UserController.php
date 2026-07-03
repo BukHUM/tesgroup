@@ -194,6 +194,7 @@ class UserController extends Controller
                 'longitude' => 'nullable|string|max:32',
                 'chk_address' => 'nullable|string|max:2000',
                 'shift_direction' => 'nullable|in:in,out',
+                'checkin_mode' => 'nullable|in:emp,car,equip',
             ]);
 
             $shiftDirection = (string) ($validated['shift_direction'] ?? 'in');
@@ -273,6 +274,37 @@ class UserController extends Controller
                 ], 200);
             }
 
+            $expectedMode = trim((string) ($validated['checkin_mode'] ?? ''));
+            if ($expectedMode !== '') {
+                $modeErrors = [
+                    'emp' => [
+                        'car' => 'QR นี้เป็นรถเก็บขน — กดปุ่ม «สแกนรถ»',
+                        'other' => 'QR นี้เป็นอุปกรณ์ — กดปุ่ม «สแกนอุปกรณ์»',
+                    ],
+                    'car' => [
+                        'emp' => 'QR นี้เป็นบัตรพนักงาน — กดปุ่ม «สแกนพนักงาน»',
+                        'other' => 'QR นี้เป็นอุปกรณ์ — กดปุ่ม «สแกนอุปกรณ์»',
+                    ],
+                    'equip' => [
+                        'emp' => 'QR นี้เป็นบัตรพนักงาน — กดปุ่ม «สแกนพนักงาน»',
+                        'car' => 'QR นี้เป็นรถเก็บขน — กดปุ่ม «สแกนรถ»',
+                    ],
+                ];
+                $expectedType = $expectedMode === 'equip' ? 'other' : $expectedMode;
+                if ($target['type'] !== $expectedType) {
+                    $msg = $modeErrors[$expectedMode][$target['type']]
+                        ?? 'QR ไม่ตรงประเภทที่เลือก — ใช้ปุ่มสแกนที่ถูกต้อง';
+
+                    return response()->json([
+                        'fnsuccess' => 'false',
+                        'message' => $msg,
+                        'checkin' => [],
+                        'tankcar' => [],
+                        'appver' => $this->getAppVersion(),
+                    ], 200);
+                }
+            }
+
             if ($shiftDirection === 'in' && $target['type'] === 'emp' && $auth !== null) {
                 $authUserId = (int) $auth->id;
                 if ((int) $target['user_id'] !== $authUserId) {
@@ -316,10 +348,14 @@ class UserController extends Controller
             if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
                 $insert['shift_direction'] = $shiftDirection;
             }
+            if ($target['type'] === 'other' && ! empty($target['label'])) {
+                $insert['note'] = mb_substr((string) $target['label'], 0, 255);
+            }
 
-            DB::table('tb_checkin')->insert($insert);
+            $insertId = (int) DB::table('tb_checkin')->insertGetId($insert);
 
-            $checkin = $this->fetchTodayCheckinRowsForMobile($timeCol, $shiftDirection);
+            $inserted = $this->fetchCheckinRowById($insertId, $timeCol);
+            $checkin = $inserted !== null ? [$inserted] : [];
 
             return response()->json([
                 'fnsuccess' => 'true',
@@ -341,7 +377,49 @@ class UserController extends Controller
     }
 
     /**
-     * @return array{type: string, user_id: int}|null
+     * Mobile: โหลดรายการ check-in วันนี้ของคนขับที่โรงกำจัดที่เลือก (ไม่บันทึกใหม่).
+     */
+    public function listTodayCheckins(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'factory_id' => 'required|integer|min:1',
+                'shift_direction' => 'nullable|in:in,out',
+            ]);
+
+            $factoryId = (int) $validated['factory_id'];
+            $shiftDirection = (string) ($validated['shift_direction'] ?? 'in');
+            $updateBy = (int) ($request->user()?->id ?? 0);
+            $timeCol = CheckinTimeColumns::primary();
+
+            $checkin = $this->fetchTodayCheckinRowsForMobile(
+                $timeCol,
+                $shiftDirection,
+                $factoryId,
+                $updateBy > 0 ? $updateBy : null,
+                latestPerEntity: true,
+            );
+
+            return response()->json([
+                'fnsuccess' => 'true',
+                'checkin' => $checkin,
+                'tankcar' => [],
+                'message' => '',
+                'appver' => $this->getAppVersion(),
+            ], 200);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => $e->getMessage(),
+                'checkin' => [],
+                'tankcar' => [],
+                'appver' => $this->getAppVersion(),
+            ], 200);
+        }
+    }
+
+    /**
+     * @return array{type: string, user_id: int, label?: string}|null
      */
     private function resolveQrCheckinTarget(string $qrcode): ?array
     {
@@ -361,6 +439,46 @@ class UserController extends Controller
             ->first();
         if ($car) {
             return ['type' => 'car', 'user_id' => (int) $car->id];
+        }
+
+        return $this->resolveEquipmentQrTarget($qrcode);
+    }
+
+    /**
+     * @return array{type: string, user_id: int, label: string}|null
+     */
+    private function resolveEquipmentQrTarget(string $qrcode): ?array
+    {
+        $tables = [
+            ['table' => 'tb_inverters', 'prefix' => 'UPS/อินเวอร์เตอร์'],
+            ['table' => 'tb_printers', 'prefix' => 'เครื่องพิมพ์'],
+            ['table' => 'tb_scales', 'prefix' => 'เครื่องชั่ง'],
+        ];
+
+        foreach ($tables as $cfg) {
+            if (! Schema::hasTable($cfg['table']) || ! Schema::hasColumn($cfg['table'], 'qr_code')) {
+                continue;
+            }
+
+            $row = DB::table($cfg['table'])
+                ->where('qr_code', $qrcode)
+                ->where('status', 'active')
+                ->first();
+
+            if ($row === null) {
+                continue;
+            }
+
+            $brand = trim((string) ($row->brand ?? ''));
+            $model = trim((string) ($row->model ?? ''));
+            $parts = array_filter([$cfg['prefix'], $brand, $model, $qrcode]);
+            $label = implode(' ', $parts);
+
+            return [
+                'type' => 'other',
+                'user_id' => (int) $row->id,
+                'label' => $label,
+            ];
         }
 
         return null;
@@ -401,10 +519,55 @@ class UserController extends Controller
     }
 
     /**
+     * @return array{full_name: string, checkin: string, data_type: string, user_id: string}|null
+     */
+    private function fetchCheckinRowById(int $id, string $timeCol): ?array
+    {
+        if ($id < 1 || ! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
+            return null;
+        }
+
+        $nameExpr = "IF(c.checkin_type = 'car', IFNULL(car.car_no, ''),
+                IF(c.checkin_type = 'emp', IFNULL(u.full_name, ''),
+                    IFNULL(NULLIF(c.note, ''), CONCAT('อุปกรณ์ #', c.user_id))))";
+
+        $rows = DB::select("
+            SELECT
+                {$nameExpr} as full_name,
+                DATE_FORMAT(c.`{$timeCol}`, '%Y-%m-%d %H:%i:%s') as `checkin`,
+                c.checkin_type as data_type,
+                c.user_id as user_id
+            FROM tb_checkin c
+            LEFT JOIN tb_user u ON c.checkin_type = 'emp' AND c.user_id = u.id AND u.inactive = 0
+            LEFT JOIN tb_car car ON c.checkin_type = 'car' AND c.user_id = car.id AND car.inactive = 0
+            WHERE c.inactive = 0 AND c.id = ?
+            LIMIT 1
+        ", [$id]);
+
+        if ($rows === []) {
+            return null;
+        }
+
+        $r = $rows[0];
+
+        return [
+            'full_name' => (string) ($r->full_name ?? ''),
+            'checkin' => (string) ($r->checkin ?? ''),
+            'data_type' => (string) ($r->data_type ?? ''),
+            'user_id' => (string) ($r->user_id ?? ''),
+        ];
+    }
+
+    /**
      * @return list<array{full_name: string, checkin: string, data_type: string, user_id: string}>
      */
-    private function fetchTodayCheckinRowsForMobile(string $timeCol, string $shiftDirection = 'in'): array
-    {
+    private function fetchTodayCheckinRowsForMobile(
+        string $timeCol,
+        string $shiftDirection = 'in',
+        ?int $factoryId = null,
+        ?int $updateBy = null,
+        bool $latestPerEntity = false,
+    ): array {
         if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
             $timeCol = 'checkin_time';
         }
@@ -415,9 +578,23 @@ class UserController extends Controller
             $shiftFilter = " AND c.shift_direction = '{$dir}' ";
         }
 
+        $factoryFilter = '';
+        if ($factoryId !== null && $factoryId > 0 && Schema::hasColumn('tb_checkin', 'factory_id')) {
+            $factoryFilter = ' AND c.factory_id = '.(int) $factoryId.' ';
+        }
+
+        $updateByFilter = '';
+        if ($updateBy !== null && $updateBy > 0 && Schema::hasColumn('tb_checkin', 'update_by')) {
+            $updateByFilter = ' AND c.update_by = '.(int) $updateBy.' ';
+        }
+
+        $nameExpr = "IF(c.checkin_type = 'car', IFNULL(car.car_no, ''),
+                IF(c.checkin_type = 'emp', IFNULL(u.full_name, ''),
+                    IFNULL(NULLIF(c.note, ''), CONCAT('อุปกรณ์ #', c.user_id))))";
+
         $rows = DB::select("
             SELECT
-                IF(c.checkin_type = 'car', IFNULL(car.car_no, ''), IFNULL(u.full_name, '')) as full_name,
+                {$nameExpr} as full_name,
                 DATE_FORMAT(c.`{$timeCol}`, '%Y-%m-%d %H:%i:%s') as `checkin`,
                 c.checkin_type as data_type,
                 c.user_id as user_id
@@ -427,20 +604,27 @@ class UserController extends Controller
             WHERE c.inactive = 0
             AND DATE(c.`{$timeCol}`) = CURDATE()
             {$shiftFilter}
+            {$factoryFilter}
+            {$updateByFilter}
             ORDER BY c.id ASC
         ");
 
         $out = [];
         foreach ($rows as $r) {
-            $out[] = [
+            $row = [
                 'full_name' => (string) ($r->full_name ?? ''),
                 'checkin' => (string) ($r->checkin ?? ''),
                 'data_type' => (string) ($r->data_type ?? ''),
                 'user_id' => (string) ($r->user_id ?? ''),
             ];
+            if ($latestPerEntity) {
+                $out[$row['data_type'].'_'.$row['user_id']] = $row;
+            } else {
+                $out[] = $row;
+            }
         }
 
-        return $out;
+        return $latestPerEntity ? array_values($out) : $out;
     }
 
     /**

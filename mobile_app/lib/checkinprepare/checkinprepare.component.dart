@@ -9,9 +9,6 @@ class CheckInPrepareComponent
 
   String? selectfacID;
 
-  static const double scanActionBarHeight =
-      CheckInPrepareComponentActions.scanActionBarHeight;
-
   Widget selectFactory(
     CheckInPrepareController contrl,
     void Function(VoidCallback) setState,

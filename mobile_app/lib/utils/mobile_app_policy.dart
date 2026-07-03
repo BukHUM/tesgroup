@@ -128,9 +128,11 @@ class MobileAppPolicy {
     final global = switch (menuKey) {
       'collection' => features.menuCollection,
       'factory' => features.menuFactory,
+      'factory_visit' => features.menuFactoryVisit,
       'checkin_prepare' => features.menuCheckinPrepare,
       'tank_change' => features.menuTankChange,
       'first_weight' => features.menuFirstWeight,
+      'end_of_day' => features.menuEndOfDay,
       _ => true,
     };
     if (!global) {

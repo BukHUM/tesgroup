@@ -53,8 +53,12 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
     try {
       await MobileConfigService.instance.loadCached();
       await contrl.getdtFac(context, setState);
-      if (mounted && contrl.facID.isNotEmpty) {
-        setState(() => compnt.selectfacID = contrl.facID);
+      if (mounted) {
+        setState(() {
+          if (contrl.facID.isNotEmpty) {
+            compnt.selectfacID = contrl.facID;
+          }
+        });
       }
       await contrl.restoreCarFromStorage(context, setState);
     } finally {
@@ -78,162 +82,152 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(_exitResultForParent()),
         ),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  AppTheme.screenPaddingH,
-                  AppTheme.gapLg,
-                  AppTheme.screenPaddingH,
-                  AppTheme.gapMd,
-                ),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        if (_isLoading)
-                          const InlineLoadingBanner(
-                            message: 'กำลังโหลดข้อมูล…',
-                          ),
-                        if (MobileConfigService
-                            .instance.config.flags.allowOutsideFactoryCheckin)
-                          _outsideFactoryPolicyBanner(),
-                        if (widget.userinfo != null)
-                          EmployeeProfileCard(
-                            userinfo: widget.userinfo,
-                            outerPadding: EdgeInsets.zero,
-                          ),
-                        if (widget.userinfo != null)
-                          const SizedBox(height: AppTheme.gapMd),
-                        _sectionCard(
-                          title: 'โรงกำจัดเริ่มงาน',
-                          titleColor: AppTheme.primary600,
-                          children: <Widget>[
-                            const SizedBox(height: AppTheme.gapSm),
-                            compnt.selectFactory(
-                              contrl,
-                              setState,
-                              context,
+        body: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.screenPaddingH,
+            AppTheme.gapLg,
+            AppTheme.screenPaddingH,
+            AppTheme.gapXl,
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (_isLoading)
+                    const InlineLoadingBanner(
+                      message: 'กำลังโหลดข้อมูล…',
+                    ),
+                  if (widget.userinfo != null)
+                    EmployeeProfileCard(
+                      userinfo: widget.userinfo,
+                      outerPadding: EdgeInsets.zero,
+                    ),
+                  if (widget.userinfo != null)
+                    const SizedBox(height: AppTheme.gapMd),
+                  _sectionCard(
+                    title: 'โรงกำจัดเริ่มงาน',
+                    titleColor: AppTheme.primary600,
+                    children: <Widget>[
+                      const SizedBox(height: AppTheme.gapSm),
+                      compnt.selectFactory(
+                        contrl,
+                        setState,
+                        context,
+                      ),
+                      if (contrl.facID.isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: _isLoading
+                                ? null
+                                : () => contrl.loadTodayCheckins(
+                                      setState,
+                                      context,
+                                    ),
+                            icon: Icon(
+                              Icons.cloud_download_outlined,
+                              size: 16,
+                              color: AppTheme.gray500,
                             ),
-                            if (contrl.factorySourceLabel.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: AppTheme.gapSm),
-                                child: Text(
-                                  'อ้างอิง: ${contrl.factorySourceLabel}',
-                                  style: AppTheme.prompt(
-                                    fontSize: 12,
-                                    color: AppTheme.gray600,
-                                  ),
-                                ),
+                            label: Text(
+                              'ดึงรายการเดิมจากเซิร์ฟเวอร์ (ถ้ามี)',
+                              style: AppTheme.prompt(
+                                fontSize: 11,
+                                color: AppTheme.gray500,
                               ),
-                            const SizedBox(height: AppTheme.gapMd),
-                          ],
-                        ),
-                        const SizedBox(height: AppTheme.gapMd),
-                        _sectionCard(
-                          title: 'รายการสแกนเข้างาน / อุปกรณ์ขึ้นรถ',
-                          titleColor: AppTheme.primary600,
-                          children: <Widget>[
-                            const SizedBox(height: AppTheme.gapMd),
-                            compnt.dataTableCheckIN(contrl.datas, context),
-                            const SizedBox(height: AppTheme.gapMd),
-                          ],
-                        ),
-                        const SizedBox(height: AppTheme.gapXl),
-                        _sectionCard(
-                          title:
-                              'รายการสแกนถังมูลฝอย ขึ้นรถแล้ว ${contrl.newscan} ถัง',
-                          titleColor: AppTheme.success,
-                          children: <Widget>[
-                            const SizedBox(height: AppTheme.gapMd),
-                            compnt.dataTableBIN(contrl, setState, context),
-                            const SizedBox(height: AppTheme.gapMd),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Material(
-              elevation: 8,
-              color: Colors.white,
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppTheme.screenPaddingH,
-                    AppTheme.gapSm,
-                    AppTheme.screenPaddingH,
-                    AppTheme.gapSm,
-                  ),
-                  child: SizedBox(
-                    height: CheckInPrepareComponent.scanActionBarHeight,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Expanded(
-                          child: compnt.btnScanQrCheckIN(
-                            context,
-                            contrl,
-                            setState,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: AppTheme.gapSm),
-                        Expanded(
-                          child: compnt.btnScanQrBIN(
-                            context,
-                            contrl,
-                            setState,
-                          ),
-                        ),
-                      ],
-                    ),
+                      const SizedBox(height: AppTheme.gapSm),
+                    ],
                   ),
-                ),
+                  const SizedBox(height: AppTheme.gapMd),
+                  _sectionCard(
+                    title: 'พนักงานที่สแกนแล้ว',
+                    titleColor: AppTheme.primary600,
+                    children: <Widget>[
+                      const SizedBox(height: AppTheme.gapMd),
+                      compnt.dataTableCheckINEmployees(contrl.datas, context),
+                      const SizedBox(height: AppTheme.gapMd),
+                      compnt.sectionScanButton(
+                        context: context,
+                        contrl: contrl,
+                        setState: setState,
+                        scanType: 'checkin_emp',
+                        label: 'สแกนบัตรพนักงาน',
+                        icon: Icons.badge_outlined,
+                        background: const Color(0xFFE65100),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppTheme.gapMd),
+                  _sectionCard(
+                    title: 'รถเก็บขน',
+                    titleColor: AppTheme.primary700,
+                    children: <Widget>[
+                      const SizedBox(height: AppTheme.gapMd),
+                      compnt.dataTableCheckINVehicle(contrl.datas, context),
+                      const SizedBox(height: AppTheme.gapMd),
+                      compnt.sectionScanButton(
+                        context: context,
+                        contrl: contrl,
+                        setState: setState,
+                        scanType: 'checkin_car',
+                        label: 'สแกนทะเบียนรถ',
+                        icon: Icons.local_shipping_outlined,
+                        background: AppTheme.primary700,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppTheme.gapMd),
+                  _sectionCard(
+                    title: 'อุปกรณ์ที่สแกนแล้ว',
+                    titleColor: AppTheme.gray700,
+                    children: <Widget>[
+                      const SizedBox(height: AppTheme.gapMd),
+                      compnt.dataTableCheckINEquipment(contrl.datas, context),
+                      const SizedBox(height: AppTheme.gapMd),
+                      compnt.sectionScanButton(
+                        context: context,
+                        contrl: contrl,
+                        setState: setState,
+                        scanType: 'checkin_equip',
+                        label: 'สแกนอุปกรณ์ (UPS / ชั่ง / พิมพ์)',
+                        icon: Icons.precision_manufacturing_outlined,
+                        background: const Color(0xFF00695C),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppTheme.gapMd),
+                  _sectionCard(
+                    title:
+                        'รายการสแกนถังมูลฝอย ขึ้นรถแล้ว ${contrl.newscan} ถัง',
+                    titleColor: AppTheme.success,
+                    children: <Widget>[
+                      const SizedBox(height: AppTheme.gapMd),
+                      compnt.dataTableBIN(contrl, setState, context),
+                      const SizedBox(height: AppTheme.gapMd),
+                      compnt.sectionScanButton(
+                        context: context,
+                        contrl: contrl,
+                        setState: setState,
+                        scanType: 'tanktocar',
+                        label: contrl.carID.isEmpty
+                            ? 'สแกนถังขึ้นรถ (สแกนรถก่อน)'
+                            : 'สแกนถังขึ้นรถ ${compnt.carLabelForTank(contrl)}',
+                        icon: Icons.inventory_2_outlined,
+                        background: AppTheme.successDark,
+                        enabled: contrl.carID.isNotEmpty,
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _outsideFactoryPolicyBanner() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTheme.gapMd),
-      child: Material(
-        color: const Color(0xFFFFF7ED),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-          side: const BorderSide(color: Color(0xFFFDBA74)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppTheme.gapMd),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.warning_amber_rounded, color: Color(0xFFC2410C)),
-              const SizedBox(width: AppTheme.gapSm),
-              Expanded(
-                child: Text(
-                  'บัญชีนี้อนุญาตเช็คอินนอกพื้นที่โรงกำจัด — หากอยู่นอกรัศมี ระบบจะแจ้งเตือนชัดเจนหลังบันทึก',
-                  style: AppTheme.prompt(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF9A3412),
-                    height: 1.35,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),

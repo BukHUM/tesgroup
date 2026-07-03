@@ -11,7 +11,13 @@ class CheckInPrepareApplyResults {
 
   final dynamic controller;
 
-  void applyCheckInList(dynamic res, dynamic context, void Function(void Function()) setState) {
+  void applyCheckInList(
+    dynamic res,
+    dynamic context,
+    void Function(void Function()) setState, {
+    bool showOutsideFactoryAlert = true,
+    bool replaceAll = false,
+  }) {
     dynamic dataChkin = [];
     if (res['statusCode'].toString() == '200') {
       dataChkin = json.decode(res['body']);
@@ -23,7 +29,9 @@ class CheckInPrepareApplyResults {
       }
 
       final fieldAlert = dataChkin['field_alert'];
-      if (fieldAlert is Map && fieldAlert['outside_factory_area'] == true) {
+      if (showOutsideFactoryAlert &&
+          fieldAlert is Map &&
+          fieldAlert['outside_factory_area'] == true) {
         final msg = fieldAlert['message']?.toString() ??
             'เช็คอินนอกพื้นที่โรงกำจัด — ระบบบันทึกแล้ว';
         unawaited(
@@ -35,20 +43,33 @@ class CheckInPrepareApplyResults {
       final rawCheckin = dataChkin['checkin'];
       final List<dynamic> checkin =
           rawCheckin is List ? List<dynamic>.from(rawCheckin) : <dynamic>[];
-      final dt = <MapDataLocalCheckIN>[];
+      final incoming = <MapDataLocalCheckIN>[];
       for (var i = 0; i < checkin.length; i++) {
         final row = checkin[i];
         if (row is! Map) continue;
-        dt.add(MapDataLocalCheckIN(
+        incoming.add(MapDataLocalCheckIN(
           fullname: '${row['full_name'] ?? ''}',
           checkin: '${row['checkin'] ?? ''}',
+          dataType: '${row['data_type'] ?? 'emp'}',
+          userId: '${row['user_id'] ?? ''}',
         ));
         if ('${row['data_type'] ?? ''}' == 'emp') {
           controller.isNeedCheckIN = false;
         }
       }
+
+      var rowsToApply = incoming;
+      if (!replaceAll && rowsToApply.length > 1) {
+        rowsToApply = <MapDataLocalCheckIN>[rowsToApply.last];
+      }
+
       setState(() {
-        controller.datas = dt;
+        controller.datas = replaceAll
+            ? rowsToApply
+            : _mergeCheckinRows(
+                List<MapDataLocalCheckIN>.from(controller.datas),
+                rowsToApply,
+              );
         controller.dataBin.group2 =
             TankChangeServiceModel.toMyLIST(dataChkin['tankcar'], null);
       });
@@ -63,7 +84,7 @@ class CheckInPrepareApplyResults {
           });
           Services().setGlobalVariable(Services().keyCarID, controller.carID);
           if (controller.facID.isNotEmpty) {
-            controller.getDTchange(setState, context, controller.facID);
+            unawaited(controller.getDTchange(setState, context, controller.facID));
           }
           break;
         }
@@ -75,6 +96,31 @@ class CheckInPrepareApplyResults {
         appDebugLog(body['message']);
       } catch (_) {}
     }
+  }
+
+  List<MapDataLocalCheckIN> _mergeCheckinRows(
+    List<MapDataLocalCheckIN> existing,
+    List<MapDataLocalCheckIN> incoming,
+  ) {
+    for (final row in incoming) {
+      final idx = existing.indexWhere((d) => _sameCheckinEntity(d, row));
+      if (idx >= 0) {
+        existing[idx] = row;
+      } else {
+        existing.add(row);
+      }
+    }
+    return existing;
+  }
+
+  bool _sameCheckinEntity(MapDataLocalCheckIN a, MapDataLocalCheckIN b) {
+    if (a.dataType != b.dataType) {
+      return false;
+    }
+    if (a.userId.isNotEmpty && b.userId.isNotEmpty) {
+      return a.userId == b.userId;
+    }
+    return a.fullname.isNotEmpty && a.fullname == b.fullname;
   }
 
   Future<void> applyTankSaveToBin(
@@ -112,34 +158,9 @@ class CheckInPrepareApplyResults {
   }
 }
 
-bool checkInPrepareBinInFac(dynamic controller, String scanQR) {
-  for (final d in controller.dataBin.group1) {
-    if (d.qr == scanQR) return true;
-  }
-  return false;
-}
-
 bool checkInPrepareBinInCar(dynamic controller, String scanQR) {
   for (final d in controller.dataBin.group2) {
     if (d.qr == scanQR) return true;
-  }
-  return false;
-}
-
-bool checkInPrepareBinOnSite(dynamic controller, String qrcode) {
-  if (!checkInPrepareBinInFac(controller, qrcode)) {
-    return false;
-  }
-  final hospitals = controller.tranSection;
-  if (hospitals.isEmpty) {
-    return true;
-  }
-  for (final tn in hospitals) {
-    for (final bn in controller.dataBin.group1) {
-      if (qrcode == bn.qr && tn.zoneid == bn.onsite) {
-        return true;
-      }
-    }
   }
   return false;
 }
