@@ -121,6 +121,15 @@ class CheckInPrepareSessionCache {
     return Services().getGlobalVariable(Services().keyCheckInPrepareFacID);
   }
 
+  /// ล้าง session เริ่มงานหลังเช็คเอาท์ครบทีม
+  static Future<void> clear() async {
+    final sv = Services();
+    await sv.setGlobalVariable(sessionKeyForToday(), '');
+    await sv.setGlobalVariable(sv.keyCheckInPrepareFacID, '');
+    await sv.setGlobalVariable(sv.keyCarID, '');
+    await sv.setGlobalVariable(sv.keyCarNo, '');
+  }
+
   static Map<String, dynamic> _tankToJson(TankChangeServiceModel tank) {
     return <String, dynamic>{
       'id': tank.id,

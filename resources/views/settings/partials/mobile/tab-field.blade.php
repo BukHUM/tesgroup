@@ -47,6 +47,13 @@
             :checked="$checked('mobile_show_all_start_work_factories')"
         />
 
+        <x-settings.toggle-row
+            name="mobile_require_equipment_return_before_end_day"
+            label="บังคับสแกนคืนอุปกรณ์ก่อนจบวัน"
+            hint="เมื่อเปิด — ต้องสแกนคืนรถ/อุปกรณ์ที่เช็คอินตอนเริ่มงานครบก่อนกด「จบวัน」— ปิด = กดจบวันได้เลย (ระบบเช็คเอาท์อัตโนมัติพร้อมพิกัด)"
+            :checked="$checked('mobile_require_equipment_return_before_end_day')"
+        />
+
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
                 <label for="mobile_hospital_checkin_radius_km" class="{{ $fl }}">รัศมีเช็คอิน รพ. (กม.)</label>

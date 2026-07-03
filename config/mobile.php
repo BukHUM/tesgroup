@@ -30,6 +30,7 @@ return [
         'mobile_show_all_start_work_factories' => '0',
         'mobile_block_today_when_backlog_pending' => '1',
         'mobile_block_today_when_scheduled_due_pending' => '1',
+        'mobile_require_equipment_return_before_end_day' => '0',
 
         // Maintenance
         'mobile_maintenance_enabled' => '0',
@@ -153,6 +154,8 @@ return [
         ],
         'end_of_day' => [
             'api/checkin/checkout',
+            'api/checkin/end-day-status',
+            'api/checkin/end-day',
         ],
     ],
 

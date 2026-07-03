@@ -56,15 +56,9 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
     try {
       await MobileConfigService.instance.loadCached();
       await contrl.restoreFacIdFromStorage();
-      await contrl.getdtFac(context, setState);
-      if (mounted) {
-        setState(() {
-          if (contrl.facID.isNotEmpty) {
-            compnt.selectfacID = contrl.facID;
-          }
-        });
-      }
       await contrl.restoreLocalSession(setState);
+      await contrl.getdtFac(context, setState);
+      contrl.ensureFactoryInDropdownList();
       if (!CheckInPrepareSessionCache.hasRestorableData(contrl)) {
         await contrl.restoreTodaySession(context, setState);
       }
@@ -74,8 +68,9 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
         await contrl.getDTchange(setState, context, contrl.facID);
       }
       contrl.syncCarNoFromDatas();
-      if (mounted && contrl.facID.isNotEmpty) {
-        setState(() => compnt.selectfacID = contrl.facID);
+      await contrl.syncFactorySelectionFromStorage();
+      if (mounted) {
+        setState(() {});
       }
     } finally {
       if (mounted) {

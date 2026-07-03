@@ -10,7 +10,10 @@ use App\Services\Mobile\MobileAppVersionService;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobileRemoteConfigService;
+use App\Services\Mobile\MobileEndDayCheckoutService;
 use App\Services\Mobile\MobileStartWorkFactoryService;
+use App\Services\Mobile\MobileTeamCheckoutService;
+use App\Services\Mobile\MobileTeamCheckoutService;
 use App\Support\CheckinTimeColumns;
 use App\Support\GeoDistance;
 use Illuminate\Http\Request;
@@ -211,7 +214,7 @@ class UserController extends Controller
 
             $fieldAlert = null;
 
-            if ($gateUser !== null && Schema::hasColumn('tb_checkin', 'factory_id')) {
+            if ($gateUser !== null && Schema::hasColumn('tb_checkin', 'factory_id') && $shiftDirection === 'in') {
                 if ($factoryId < 1) {
                     return response()->json([
                         'fnsuccess' => 'false',
@@ -354,17 +357,37 @@ class UserController extends Controller
 
             $insertId = (int) DB::table('tb_checkin')->insertGetId($insert);
 
+            if ($shiftDirection === 'out' && in_array($target['type'], ['car', 'other'], true)) {
+                app(MobileEndDayCheckoutService::class)->recordManualCheckoutLocation(
+                    $target['type'],
+                    (int) $target['user_id'],
+                    GeoDistance::parseCoordinate($lat),
+                    GeoDistance::parseCoordinate($lng),
+                    $chkAddress,
+                );
+            }
+
             $inserted = $this->fetchCheckinRowById($insertId, $timeCol);
             $checkin = $inserted !== null ? [$inserted] : [];
 
-            return response()->json([
+            $payload = [
                 'fnsuccess' => 'true',
                 'checkin' => $checkin,
                 'tankcar' => [],
                 'message' => '',
                 'field_alert' => $fieldAlert,
                 'appver' => $this->getAppVersion(),
-            ], 200);
+            ];
+
+            if ($shiftDirection === 'out' && $auth !== null) {
+                $teamStatus = app(MobileTeamCheckoutService::class)
+                    ->statusForDriver((int) $auth->id);
+                $payload['team_checkout_complete'] = $teamStatus['complete'];
+                $payload['pending_checkout_count'] = $teamStatus['pending_count'];
+                $payload['team_checked_in_count'] = $teamStatus['checked_in_count'];
+            }
+
+            return response()->json($payload, 200);
         } catch (\Throwable $e) {
             return response()->json([
                 'fnsuccess' => 'false',
@@ -492,6 +515,80 @@ class UserController extends Controller
         $request->merge(['shift_direction' => 'out']);
 
         return $this->checkInQrCode($request);
+    }
+
+    /**
+     * Mobile: สถานะปิดวัน — อุปกรณ์/พนักงานที่ยังไม่เช็คเอาท์
+     */
+    public function endDayStatus(Request $request)
+    {
+        $driverId = (int) ($request->user()?->id ?? 0);
+        if ($driverId < 1) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => 'ไม่พบผู้ใช้',
+            ], 401);
+        }
+
+        $status = app(MobileEndDayCheckoutService::class)->statusForDriver($driverId);
+
+        return response()->json(array_merge([
+            'fnsuccess' => 'true',
+            'appver' => $this->getAppVersion(),
+        ], $status), 200);
+    }
+
+    /**
+     * Mobile: จบวัน — เช็คเอาท์อัตโนมัติทุกรายการที่เช็คอินตอนเริ่มงาน พร้อมพิกัด
+     */
+    public function endDayCheckout(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'latitude' => 'nullable|string|max:50',
+                'longitude' => 'nullable|string|max:50',
+                'chk_address' => 'nullable|string|max:500',
+            ]);
+
+            $driverId = (int) ($request->user()?->id ?? 0);
+            if ($driverId < 1) {
+                return response()->json([
+                    'fnsuccess' => 'false',
+                    'message' => 'ไม่พบผู้ใช้',
+                ], 401);
+            }
+
+            $lat = GeoDistance::parseCoordinate($validated['latitude'] ?? null);
+            $lng = GeoDistance::parseCoordinate($validated['longitude'] ?? null);
+            $address = (string) ($validated['chk_address'] ?? '');
+
+            $result = app(MobileEndDayCheckoutService::class)->executeEndDay(
+                $driverId,
+                $lat,
+                $lng,
+                $address,
+            );
+
+            return response()->json(array_merge([
+                'fnsuccess' => 'true',
+                'message' => $result['checked_out_count'] > 0
+                    ? 'บันทึกเช็คเอาท์ '.$result['checked_out_count'].' รายการแล้ว'
+                    : 'ไม่มีรายการค้าง — พร้อมออกจากระบบ',
+                'appver' => $this->getAppVersion(),
+            ], $result), 200);
+        } catch (\RuntimeException $e) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => $e->getMessage(),
+                'appver' => $this->getAppVersion(),
+            ], 200);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => $e->getMessage(),
+                'appver' => $this->getAppVersion(),
+            ], 200);
+        }
     }
 
     private function driverCheckedInToday(int $userId): bool

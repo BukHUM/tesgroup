@@ -41,6 +41,36 @@ class CheckInPrepareController {
     }
   }
 
+  /// หลังโหลด factory-options — ถ้า session มี fac ที่ไม่อยู่ในรายการ API ให้เพิ่มเข้า dropdown
+  void ensureFactoryInDropdownList() {
+    final id = facID.trim();
+    if (id.isEmpty) {
+      return;
+    }
+    if (dtFac.any((f) => f.factoryid == id)) {
+      return;
+    }
+    dtFac.insert(
+      0,
+      SelectFactory(
+        factoryid: id,
+        factoryname: 'โรงกำจัดที่เลือก (#$id)',
+      ),
+    );
+  }
+
+  Future<void> syncFactorySelectionFromStorage() async {
+    if (facID.trim().isEmpty) {
+      final stored = await CheckInPrepareSessionCache.readStoredFacId();
+      if (stored.trim().isNotEmpty) {
+        facID = stored.trim();
+      }
+    }
+    if (facID.trim().isNotEmpty) {
+      await CheckInPrepareSessionCache.saveFacId(facID);
+    }
+  }
+
   Future<void> restoreLocalSession(
     void Function(void Function()) setState,
   ) async {
@@ -137,9 +167,6 @@ class CheckInPrepareController {
     var resSucc = false;
     String sourceLabel = '';
     String? autoFactoryId;
-
-    dataBin.group1 = [];
-    dataBin.group2 = [];
 
     final sv = Services();
     sv.apiUrl = 'api/mobile/start-work/factory-options';

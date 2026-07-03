@@ -133,6 +133,10 @@ class MobileRemoteConfigService
             'mobile_show_all_start_work_factories',
             $this->boolToStored($input['mobile_show_all_start_work_factories'] ?? false),
         );
+        $this->settings->set(
+            'mobile_require_equipment_return_before_end_day',
+            $this->boolToStored($input['mobile_require_equipment_return_before_end_day'] ?? false),
+        );
     }
 
     /**
@@ -348,6 +352,11 @@ class MobileRemoteConfigService
         return $this->getBool('mobile_block_today_when_scheduled_due_pending', true);
     }
 
+    public function requireEquipmentReturnBeforeEndDay(): bool
+    {
+        return $this->getBool('mobile_require_equipment_return_before_end_day', false);
+    }
+
     public function hospitalCheckinRadiusKm(): float
     {
         return $this->getFloat('mobile_hospital_checkin_radius_km', 1.0);
@@ -430,6 +439,7 @@ class MobileRemoteConfigService
                 'bypass_work_route_scope' => $this->shouldBypassWorkRouteScopeForUser($user),
                 'block_today_when_backlog_pending' => $this->blockTodayWhenBacklogPending(),
                 'block_today_when_scheduled_due_pending' => $this->blockTodayWhenScheduledDuePending(),
+                'require_equipment_return_before_end_day' => $this->requireEquipmentReturnBeforeEndDay(),
             ],
             'features' => $this->featureFlags(),
             'messages' => [

@@ -1,0 +1,338 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use App\Support\CheckinTimeColumns;
+use App\Support\GeoDistance;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * ปิดวัน / เช็คเอาท์อัตโนมัติรายการที่เช็คอินเข้างานวันนี้
+ */
+class MobileEndDayCheckoutService
+{
+    public function __construct(
+        private readonly MobileRemoteConfigService $mobileConfig,
+    ) {}
+
+    /**
+     * @return array{
+     *   require_equipment_return_scan: bool,
+     *   can_end_day: bool,
+     *   pending_equipment_count: int,
+     *   pending_employee_count: int,
+     *   pending_equipment: list<array<string, mixed>>,
+     *   pending_employees: list<array<string, mixed>>
+     * }
+     */
+    public function statusForDriver(int $driverUserId): array
+    {
+        $requireEquipment = $this->mobileConfig->requireEquipmentReturnBeforeEndDay();
+        $pending = $this->pendingShiftEntities($driverUserId);
+
+        $pendingEquipment = $pending->filter(
+            fn ($row) => in_array($row['checkin_type'], ['car', 'other'], true)
+        )->values();
+        $pendingEmployees = $pending->filter(
+            fn ($row) => $row['checkin_type'] === 'emp'
+        )->values();
+
+        $canEndDay = ! $requireEquipment || $pendingEquipment->isEmpty();
+
+        return [
+            'require_equipment_return_scan' => $requireEquipment,
+            'can_end_day' => $canEndDay,
+            'pending_equipment_count' => $pendingEquipment->count(),
+            'pending_employee_count' => $pendingEmployees->count(),
+            'pending_equipment' => $pendingEquipment->map(fn ($row) => $this->mapPendingRow($row))->all(),
+            'pending_employees' => $pendingEmployees->map(fn ($row) => $this->mapPendingRow($row))->all(),
+        ];
+    }
+
+    /**
+     * @return array{
+     *   checked_out_count: int,
+     *   checked_out: list<array<string, mixed>>,
+     *   team_checkout_complete: bool
+     * }
+     */
+    public function executeEndDay(
+        int $driverUserId,
+        ?float $latitude,
+        ?float $longitude,
+        string $locationText,
+    ): array {
+        $status = $this->statusForDriver($driverUserId);
+        if (! $status['can_end_day']) {
+            throw new \RuntimeException(
+                'ยังสแกนคืนอุปกรณ์ไม่ครบ — เหลืออีก '.$status['pending_equipment_count'].' รายการ'
+            );
+        }
+
+        $pending = $this->pendingShiftEntities($driverUserId);
+        $checkedOut = [];
+        $now = now();
+
+        foreach ($pending as $entity) {
+            $insertId = $this->insertCheckoutRow(
+                $driverUserId,
+                $entity,
+                $latitude,
+                $longitude,
+                $locationText,
+                $now,
+            );
+            if ($insertId > 0) {
+                $checkedOut[] = [
+                    'id' => $insertId,
+                    'checkin_type' => $entity['checkin_type'],
+                    'user_id' => $entity['user_id'],
+                    'name' => $entity['name'],
+                ];
+                $this->snapshotAssetLocation(
+                    $entity['checkin_type'],
+                    (int) $entity['user_id'],
+                    $latitude,
+                    $longitude,
+                    $locationText,
+                    $now,
+                );
+            }
+        }
+
+        $teamStatus = app(MobileTeamCheckoutService::class)->statusForDriver($driverUserId);
+
+        return [
+            'checked_out_count' => count($checkedOut),
+            'checked_out' => $checkedOut,
+            'team_checkout_complete' => $teamStatus['complete'],
+        ];
+    }
+
+    /**
+     * @return Collection<int, array{checkin_type: string, user_id: int, name: string, factory_id: ?int, note: ?string}>
+     */
+    public function pendingShiftEntities(int $driverUserId): Collection
+    {
+        if ($driverUserId < 1 || ! Schema::hasTable('tb_checkin')) {
+            return collect();
+        }
+
+        $timeCol = CheckinTimeColumns::primary();
+        if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
+            $timeCol = 'checkin_time';
+        }
+
+        $today = now()->toDateString();
+
+        $inQuery = DB::table('tb_checkin as c')
+            ->where('c.inactive', 0)
+            ->whereDate("c.{$timeCol}", $today);
+
+        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+            $inQuery->where('c.shift_direction', 'in');
+        }
+        if (Schema::hasColumn('tb_checkin', 'update_by')) {
+            $inQuery->where('c.update_by', $driverUserId);
+        }
+
+        $inRows = $inQuery
+            ->orderBy("c.{$timeCol}")
+            ->orderBy('c.id')
+            ->get(['c.id', 'c.checkin_type', 'c.user_id', 'c.factory_id', 'c.note']);
+
+        $groupedIn = [];
+        foreach ($inRows as $row) {
+            $type = (string) ($row->checkin_type ?? '');
+            $uid = (int) ($row->user_id ?? 0);
+            if ($uid < 1 || $type === '') {
+                continue;
+            }
+            $key = $type.'_'.$uid;
+            $groupedIn[$key] = [
+                'checkin_type' => $type,
+                'user_id' => $uid,
+                'name' => $this->resolveEntityName($type, $uid, $row->note ?? null),
+                'factory_id' => isset($row->factory_id) ? (int) $row->factory_id : null,
+                'note' => $row->note !== null ? (string) $row->note : null,
+            ];
+        }
+
+        if ($groupedIn === []) {
+            return collect();
+        }
+
+        $outQuery = DB::table('tb_checkin as c')
+            ->where('c.inactive', 0)
+            ->whereDate("c.{$timeCol}", $today);
+
+        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+            $outQuery->where('c.shift_direction', 'out');
+        }
+
+        $outKeys = [];
+        foreach ($outQuery->get(['c.checkin_type', 'c.user_id']) as $row) {
+            $type = (string) ($row->checkin_type ?? '');
+            $uid = (int) ($row->user_id ?? 0);
+            if ($uid > 0 && $type !== '') {
+                $outKeys[$type.'_'.$uid] = true;
+            }
+        }
+
+        return collect($groupedIn)
+            ->filter(fn ($entity, $key) => ! isset($outKeys[$key]))
+            ->values();
+    }
+
+    /**
+     * @param  array{checkin_type: string, user_id: int, name: string, factory_id: ?int, note: ?string}  $entity
+     */
+    private function insertCheckoutRow(
+        int $driverUserId,
+        array $entity,
+        ?float $latitude,
+        ?float $longitude,
+        string $locationText,
+        \DateTimeInterface $now,
+    ): int {
+        $insert = CheckinTimeColumns::applyTimestamp([
+            'inactive' => 0,
+            'user_id' => $entity['user_id'],
+            'checkin_type' => $entity['checkin_type'],
+            'latitude' => $latitude,
+            'longitude' => $longitude,
+            'location' => mb_substr($locationText, 0, 255),
+            'update_by' => $driverUserId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], $now);
+
+        if (Schema::hasColumn('tb_checkin', 'transaction_id')) {
+            $insert['transaction_id'] = null;
+        }
+        if (Schema::hasColumn('tb_checkin', 'note')) {
+            $insert['note'] = $entity['note'];
+        }
+        if (Schema::hasColumn('tb_checkin', 'chk_address')) {
+            $insert['chk_address'] = mb_substr($locationText, 0, 255);
+        }
+        if (Schema::hasColumn('tb_checkin', 'data_type')) {
+            $insert['data_type'] = $entity['checkin_type'];
+        }
+        if (($entity['factory_id'] ?? 0) > 0 && Schema::hasColumn('tb_checkin', 'factory_id')) {
+            $insert['factory_id'] = $entity['factory_id'];
+        }
+        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+            $insert['shift_direction'] = 'out';
+        }
+
+        return (int) DB::table('tb_checkin')->insertGetId($insert);
+    }
+
+    private function snapshotAssetLocation(
+        string $checkinType,
+        int $assetId,
+        ?float $latitude,
+        ?float $longitude,
+        string $locationText,
+        \DateTimeInterface $at,
+    ): void {
+        $table = match ($checkinType) {
+            'car' => 'tb_car',
+            'other' => $this->resolveEquipmentTable($assetId),
+            default => null,
+        };
+
+        if ($table === null || ! Schema::hasTable($table)) {
+            return;
+        }
+
+        $payload = [];
+        if (Schema::hasColumn($table, 'last_mobile_checkout_at')) {
+            $payload['last_mobile_checkout_at'] = $at;
+        }
+        if (Schema::hasColumn($table, 'last_mobile_latitude') && $latitude !== null) {
+            $payload['last_mobile_latitude'] = $latitude;
+        }
+        if (Schema::hasColumn($table, 'last_mobile_longitude') && $longitude !== null) {
+            $payload['last_mobile_longitude'] = $longitude;
+        }
+        if (Schema::hasColumn($table, 'last_mobile_location') && $locationText !== '') {
+            $payload['last_mobile_location'] = mb_substr($locationText, 0, 255);
+        }
+
+        if ($payload === []) {
+            return;
+        }
+
+        if (Schema::hasColumn($table, 'updated_at')) {
+            $payload['updated_at'] = $at;
+        }
+
+        DB::table($table)->where('id', $assetId)->update($payload);
+    }
+
+    private function resolveEquipmentTable(int $assetId): ?string
+    {
+        foreach (['tb_inverters', 'tb_printers', 'tb_scales'] as $table) {
+            if (Schema::hasTable($table) && DB::table($table)->where('id', $assetId)->exists()) {
+                return $table;
+            }
+        }
+
+        return null;
+    }
+
+    private function resolveEntityName(string $type, int $userId, ?string $note): string
+    {
+        if ($type === 'emp' && Schema::hasTable('tb_user')) {
+            $user = DB::table('tb_user')->where('id', $userId)->first(['full_name', 'uname']);
+
+            return trim((string) ($user->full_name ?? $user->uname ?? "พนักงาน #{$userId}"));
+        }
+
+        if ($type === 'car' && Schema::hasTable('tb_car')) {
+            $car = DB::table('tb_car')->where('id', $userId)->first(['car_no']);
+
+            return trim((string) ($car->car_no ?? "รถ #{$userId}"));
+        }
+
+        if ($note !== null && trim($note) !== '') {
+            return trim($note);
+        }
+
+        return $type === 'other' ? "อุปกรณ์ #{$userId}" : "#{$userId}";
+    }
+
+    /**
+     * @param  array{checkin_type: string, user_id: int, name: string}  $row
+     * @return array<string, mixed>
+     */
+    private function mapPendingRow(array $row): array
+    {
+        return [
+            'checkin_type' => $row['checkin_type'],
+            'user_id' => (string) $row['user_id'],
+            'name' => $row['name'],
+        ];
+    }
+
+    public function recordManualCheckoutLocation(
+        string $checkinType,
+        int $assetId,
+        ?float $latitude,
+        ?float $longitude,
+        string $locationText,
+    ): void {
+        $this->snapshotAssetLocation(
+            $checkinType,
+            $assetId,
+            GeoDistance::parseCoordinate($latitude),
+            GeoDistance::parseCoordinate($longitude),
+            $locationText,
+            now(),
+        );
+    }
+}

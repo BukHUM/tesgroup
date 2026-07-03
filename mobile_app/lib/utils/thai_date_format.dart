@@ -42,4 +42,38 @@ class ThaiDateFormat {
     }
     return formatShort(parsed);
   }
+
+  /// วัน-เวลาที่สแกน — `2026-07-03 13:44:36` → `03 ก.ค. 2569 13:44 น.`
+  static String formatScanDateTime(String rawValue) {
+    final raw = rawValue.trim();
+    if (raw.isEmpty) {
+      return raw;
+    }
+
+    final parsed = _tryParseDateTime(raw);
+    if (parsed == null) {
+      return raw;
+    }
+
+    final m = parsed.month;
+    final month = (m >= 1 && m <= 12) ? monthsShort[m - 1] : '$m';
+    final day = parsed.day.toString().padLeft(2, '0');
+    final h = parsed.hour.toString().padLeft(2, '0');
+    final min = parsed.minute.toString().padLeft(2, '0');
+    return '$day $month ${parsed.year + 543} $h:$min น.';
+  }
+
+  static DateTime? _tryParseDateTime(String raw) {
+    final direct = DateTime.tryParse(raw);
+    if (direct != null) {
+      return direct;
+    }
+    if (raw.length >= 19 && raw[10] == ' ') {
+      return DateTime.tryParse('${raw.substring(0, 10)}T${raw.substring(11, 19)}');
+    }
+    if (raw.length >= 10) {
+      return DateTime.tryParse(raw.substring(0, 10));
+    }
+    return null;
+  }
 }

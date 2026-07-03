@@ -113,6 +113,7 @@ class MobileRemoteConfigFlags {
     required this.bypassWorkRouteScope,
     required this.blockTodayWhenBacklogPending,
     required this.blockTodayWhenScheduledDuePending,
+    required this.requireEquipmentReturnBeforeEndDay,
   });
 
   final bool demoModeActive;
@@ -132,6 +133,7 @@ class MobileRemoteConfigFlags {
   final bool bypassWorkRouteScope;
   final bool blockTodayWhenBacklogPending;
   final bool blockTodayWhenScheduledDuePending;
+  final bool requireEquipmentReturnBeforeEndDay;
 
   factory MobileRemoteConfigFlags.defaults() {
     return const MobileRemoteConfigFlags(
@@ -152,6 +154,7 @@ class MobileRemoteConfigFlags {
       bypassWorkRouteScope: false,
       blockTodayWhenBacklogPending: true,
       blockTodayWhenScheduledDuePending: true,
+      requireEquipmentReturnBeforeEndDay: false,
     );
   }
 
@@ -187,6 +190,9 @@ class MobileRemoteConfigFlags {
         json['block_today_when_scheduled_due_pending'],
         defaultValue: true,
       ),
+      requireEquipmentReturnBeforeEndDay: _parseBool(
+        json['require_equipment_return_before_end_day'],
+      ),
     );
   }
 
@@ -208,6 +214,7 @@ class MobileRemoteConfigFlags {
         'bypass_work_route_scope': bypassWorkRouteScope,
         'block_today_when_backlog_pending': blockTodayWhenBacklogPending,
         'block_today_when_scheduled_due_pending': blockTodayWhenScheduledDuePending,
+        'require_equipment_return_before_end_day': requireEquipmentReturnBeforeEndDay,
       };
 }
 

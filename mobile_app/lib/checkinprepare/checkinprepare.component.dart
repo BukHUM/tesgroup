@@ -7,8 +7,6 @@ class CheckInPrepareComponent
     with CheckInPrepareComponentTables, CheckInPrepareComponentActions {
   CheckInPrepareComponent();
 
-  String? selectfacID;
-
   Widget selectFactory(
     CheckInPrepareController contrl,
     void Function(VoidCallback) setState,
@@ -18,9 +16,8 @@ class CheckInPrepareComponent
       contrl,
       setState,
       context,
-      selectfacID: selectfacID,
       onFactoryChanged: (facID) {
-        setState(() => selectfacID = facID);
+        setState(() => contrl.facID = facID ?? '');
       },
     );
   }

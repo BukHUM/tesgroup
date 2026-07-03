@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/theme/app_theme.dart';
-import 'package:flutterapp/utils/map_launch_util.dart';
 import 'package:flutterapp/utils/services_models.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:flutterapp/utils/thai_date_format.dart';
 
 mixin CheckInPrepareComponentTables {
   Widget dataTableCheckINByType(
@@ -102,16 +101,6 @@ mixin CheckInPrepareComponentTables {
                       ),
                     ),
                   ),
-                  DataColumn(
-                    label: Text(
-                      'ตำแหน่ง',
-                      style: AppTheme.prompt(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.gray700,
-                      ),
-                    ),
-                  ),
                 ],
                 rows: datas
                     .map(
@@ -128,15 +117,12 @@ mixin CheckInPrepareComponentTables {
                           ),
                           DataCell(
                             Text(
-                              data.checkin,
+                              ThaiDateFormat.formatScanDateTime(data.checkin),
                               style: AppTheme.prompt(
                                 fontSize: 11,
                                 color: AppTheme.primary600,
                               ),
                             ),
-                          ),
-                          DataCell(
-                            _checkInLocationCell(context, data),
                           ),
                         ],
                       ),
@@ -147,70 +133,6 @@ mixin CheckInPrepareComponentTables {
           ),
         );
       },
-    );
-  }
-
-  Widget _checkInLocationCell(BuildContext context, MapDataLocalCheckIN data) {
-    if (!data.hasCoordinates) {
-      return Text(
-        '—',
-        style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
-      );
-    }
-
-    final label = data.locationSummary;
-    final outside = data.outsideFactory;
-    final textStyle = AppTheme.prompt(
-      fontSize: 11,
-      color: outside ? AppTheme.warning : AppTheme.primary600,
-      fontWeight: outside ? FontWeight.w600 : FontWeight.w400,
-    );
-
-    return InkWell(
-      onTap: () => _openCheckInMap(context, data),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.map_outlined,
-            size: 14,
-            color: outside ? AppTheme.warning : AppTheme.primary600,
-          ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              style: textStyle,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _openCheckInMap(
-    BuildContext context,
-    MapDataLocalCheckIN data,
-  ) async {
-    final mapsUrl = data.mapsUrl.trim();
-    if (mapsUrl.isNotEmpty) {
-      final uri = Uri.tryParse(mapsUrl);
-      if (uri != null && await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-        return;
-      }
-    }
-
-    if (!context.mounted) {
-      return;
-    }
-    await tesOpenMapsPickerOrWeb(
-      context,
-      title: data.fullname,
-      description: 'จุดเช็คอิน ${data.checkin}',
-      latitude: data.latitude,
-      longitude: data.longitude,
     );
   }
 

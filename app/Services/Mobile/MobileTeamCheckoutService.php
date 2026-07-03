@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use App\Support\CheckinTimeColumns;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * ตรวจว่าพนักงานที่เช็คอินเข้างานวันนี้ (โดยคนขับ) เช็คเอาท์ครบแล้วหรือยัง
+ */
+class MobileTeamCheckoutService
+{
+    /**
+     * @return array{complete: bool, pending_count: int, checked_in_count: int}
+     */
+    public function statusForDriver(int $driverUserId): array
+    {
+        if ($driverUserId < 1 || ! Schema::hasTable('tb_checkin')) {
+            return [
+                'complete' => false,
+                'pending_count' => 0,
+                'checked_in_count' => 0,
+            ];
+        }
+
+        $timeCol = CheckinTimeColumns::primary();
+        if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
+            $timeCol = 'checkin_time';
+        }
+
+        $today = now()->toDateString();
+
+        $checkedInQuery = DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->where('checkin_type', 'emp')
+            ->whereDate($timeCol, $today);
+
+        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+            $checkedInQuery->where('shift_direction', 'in');
+        }
+
+        if (Schema::hasColumn('tb_checkin', 'update_by')) {
+            $checkedInQuery->where('update_by', $driverUserId);
+        }
+
+        $checkedInIds = $checkedInQuery
+            ->distinct()
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->values();
+
+        $checkedInCount = $checkedInIds->count();
+        if ($checkedInCount === 0) {
+            return [
+                'complete' => false,
+                'pending_count' => 0,
+                'checked_in_count' => 0,
+            ];
+        }
+
+        $checkedOutQuery = DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->where('checkin_type', 'emp')
+            ->whereDate($timeCol, $today)
+            ->whereIn('user_id', $checkedInIds->all());
+
+        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+            $checkedOutQuery->where('shift_direction', 'out');
+        }
+
+        $checkedOutIds = $checkedOutQuery
+            ->distinct()
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id);
+
+        $pendingCount = $checkedInIds->diff($checkedOutIds)->count();
+
+        return [
+            'complete' => $pendingCount === 0,
+            'pending_count' => $pendingCount,
+            'checked_in_count' => $checkedInCount,
+        ];
+    }
+}

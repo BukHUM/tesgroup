@@ -46,24 +46,13 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
     CheckInPrepareController contrl,
     void Function(VoidCallback) setState,
     BuildContext context, {
-    required String? selectfacID,
     required void Function(String?) onFactoryChanged,
   }) {
     final List<SelectFactory> dt = contrl.dtFac;
     final effectiveValue = _resolveFactoryDropdownValue(
       contrl: contrl,
       dt: dt,
-      selectfacID: selectfacID,
     );
-
-    if (effectiveValue != null &&
-        effectiveValue.isNotEmpty &&
-        contrl.facID != effectiveValue) {
-      contrl.facID = effectiveValue;
-      if (selectfacID != effectiveValue) {
-        onFactoryChanged(effectiveValue);
-      }
-    }
 
     return Material(
       color: AppTheme.gray200,
@@ -90,17 +79,19 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
                   ),
                 )
                 .toList(),
-            onChanged: (String? facID) async {
-              onFactoryChanged(facID);
-              if (facID != null) {
-                contrl.facID = facID;
-                await CheckInPrepareSessionCache.saveFacId(facID);
-                await contrl.persistSession();
-                if (contrl.carID.isNotEmpty) {
-                  await contrl.getDTchange(setState, context, facID);
-                }
-              }
-            },
+            onChanged: dt.isEmpty
+                ? null
+                : (String? facID) async {
+                    onFactoryChanged(facID);
+                    if (facID != null) {
+                      contrl.facID = facID;
+                      await CheckInPrepareSessionCache.saveFacId(facID);
+                      await contrl.persistSession();
+                      if (contrl.carID.isNotEmpty) {
+                        await contrl.getDTchange(setState, context, facID);
+                      }
+                    }
+                  },
           ),
         ),
       ),
@@ -110,14 +101,12 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
   String? _resolveFactoryDropdownValue({
     required CheckInPrepareController contrl,
     required List<SelectFactory> dt,
-    required String? selectfacID,
   }) {
     if (dt.isEmpty) {
       return null;
     }
 
     final candidates = <String>[
-      if (selectfacID != null && selectfacID.isNotEmpty) selectfacID,
       if (contrl.facID.isNotEmpty) contrl.facID,
       if (contrl.primaryFactoryId != null && contrl.primaryFactoryId!.isNotEmpty)
         contrl.primaryFactoryId!,
