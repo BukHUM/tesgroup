@@ -84,6 +84,7 @@ class CheckInPrepareController {
   ) async {
     final restored = await CheckInPrepareSessionCache.restore(this);
     if (restored) {
+      syncNewscanCount();
       setState(() {});
     }
   }
@@ -148,6 +149,51 @@ class CheckInPrepareController {
     return carNo.trim();
   }
 
+  /// มีรถเช็คอินใน session นี้แล้ว (คนขับใช้รถได้ทีละคัน)
+  bool get hasActiveCarInSession {
+    syncCarNoFromDatas();
+    if (carID.trim().isNotEmpty) {
+      return true;
+    }
+    return datas.any((row) => row.dataType == 'car');
+  }
+
+  String activeCarPlateLabel() {
+    syncCarNoFromDatas();
+    final plate = carNo.trim();
+    if (plate.isNotEmpty) {
+      return plate;
+    }
+    for (final row in datas) {
+      if (row.dataType == 'car' && row.fullname.trim().isNotEmpty) {
+        return row.fullname.trim();
+      }
+    }
+    return '';
+  }
+
+  String? blockSecondCarScanMessage() {
+    if (!hasActiveCarInSession) {
+      return null;
+    }
+    final plate = activeCarPlateLabel();
+    if (plate.isNotEmpty) {
+      return 'ทะเบียน $plate — ไม่สามารถสแกนรถคันที่สองได้ (คนขับใช้รถได้ทีละคัน)';
+    }
+    return 'มีรถในงานนี้แล้ว — ไม่สามารถสแกนรถคันที่สองได้';
+  }
+
+  /// ถังที่สแกนขึ้นรถในรอบงานนี้เท่านั้น (ไม่แสดงถังค้างจากรอบก่อน)
+  List<TankChangeServiceModel> get tanksScannedOntoCarThisSession {
+    return dataBin.group2
+        .where((row) => row.newscan != '0' && row.newscan.trim().isNotEmpty)
+        .toList();
+  }
+
+  void syncNewscanCount() {
+    newscan = tanksScannedOntoCarThisSession.length.toString();
+  }
+
   /// โหลดรถที่สแกนไว้จาก session ก่อนหน้า (SharedPreferences) แล้วดึงรายการถังถ้ามีโรงกำจัด
   Future<void> restoreCarFromStorage(dynamic context, void Function(void Function()) setState) async {
     if (sessionUserKey.trim().isEmpty) {
@@ -168,9 +214,6 @@ class CheckInPrepareController {
       carNo = storedCarNo.trim();
     }
     syncCarNoFromDatas();
-    if (facID.isNotEmpty) {
-      await getDTchange(setState, context, facID);
-    }
     setState(() {});
   }
 
@@ -184,7 +227,12 @@ class CheckInPrepareController {
   }
 
   Future<void> _showMessage(dynamic context, String title, String content) async {
-    await showCheckInPrepareAlert(context, title, content);
+    final ctx = refreshCheckInPrepareDialogContext(context);
+    if (ctx == null) {
+      await showCheckInPrepareAlert(context, title, content);
+      return;
+    }
+    await showCheckInPrepareAlert(ctx, title, content);
   }
 
   Future<void> getdtFac(context, setState) async {
@@ -239,6 +287,11 @@ class CheckInPrepareController {
         if (isUnauthorizedHttpStatus(status) &&
             context is BuildContext &&
             context.mounted) {
+          await showCheckInPrepareAlert(
+            context,
+            'เซสชันหมดอายุ',
+            'กรุณาเข้าสู่ระบบใหม่',
+          );
           await handleUnauthorizedApiResponse(
             context,
             status,
@@ -430,6 +483,13 @@ class CheckInPrepareController {
         await getDTchange(setState, ctx, facID);
       }
     }
+    if (typeProcess == 'checkin_car') {
+      final carBlock = blockSecondCarScanMessage();
+      if (carBlock != null) {
+        await _showMessage(ctx, 'มีรถในงานแล้ว', carBlock);
+        return;
+      }
+    }
 
     var qrcode = '';
     try {
@@ -493,20 +553,32 @@ class CheckInPrepareController {
     setState,
     String typeProcess,
   ) async {
+    BuildContext? dialogCtx() => refreshCheckInPrepareDialogContext(context);
+
     PositionAndAddress pos;
     try {
       pos = await GeoLocateServices().getPositionForCheckIn();
     } catch (e, st) {
       await _scanLog('GPS error: $e\n$st', level: 'E');
-      await _showMessage(
-        context,
-        'GPS',
-        'ไม่สามารถอ่านพิกัดได้ — เปิด GPS และอนุญาตตำแหน่งให้แอปแล้วลองใหม่\n($e)',
-      );
+      final ctx = dialogCtx();
+      if (ctx != null) {
+        await _showMessage(
+          ctx,
+          'GPS',
+          'ไม่สามารถอ่านพิกัดได้ — เปิด GPS และอนุญาตตำแหน่งให้แอปแล้วลองใหม่\n($e)',
+        );
+      }
       return;
     }
     if (pos.position == null) {
-      await _showMessage(context, 'GPS', 'ไม่สามารถระบุพิกัดได้ — เปิด GPS แล้วลองใหม่');
+      final ctx = dialogCtx();
+      if (ctx != null) {
+        await _showMessage(
+          ctx,
+          'GPS',
+          'ไม่สามารถระบุพิกัดได้ — เปิด GPS แล้วลองใหม่',
+        );
+      }
       return;
     }
     final latitude = pos.position!.latitude.toString();
@@ -569,6 +641,11 @@ class CheckInPrepareController {
       await _scanLog(
         'saveDATA $typeProcess qr=$qrcode status=${res['statusCode']}',
       );
+      final ctx = dialogCtx();
+      if (ctx == null) {
+        await _scanLog('saveDATA lost dialog context after API', level: 'W');
+        return;
+      }
       if (typeProcess.startsWith('checkin_')) {
         if (res['statusCode'].toString() == '200') {
           final body = jsonDecode(res['body']);
@@ -578,28 +655,31 @@ class CheckInPrepareController {
               fallback: 'เช็คอินไม่สำเร็จ',
             );
             await _scanLog('checkin rejected: $msg', level: 'W');
-            await _showMessage(context, 'สแกนไม่สำเร็จ', msg);
+            await _showMessage(ctx, 'สแกนไม่สำเร็จ', msg);
             return;
           }
         } else {
           await _showMessage(
-            context,
+            ctx,
             'เช็คอินไม่สำเร็จ',
             'เซิร์ฟเวอร์ตอบ ${res['statusCode']} — ตรวจสอบเน็ตหรือ API',
           );
           return;
         }
-        await _results.applyCheckInList(res, context, setState);
+        await _results.applyCheckInList(res, ctx, setState);
       }
       if (typeProcess == 'tanktocar') {
-        final saved = await _results.applyTankSaveToBin(res, context, setState);
-        if (saved && facID.isNotEmpty && carID.isNotEmpty) {
-          await getDTchange(setState, context, facID);
+        final saved = await _results.applyTankSaveToBin(res, ctx, setState);
+        if (!saved) {
+          return;
         }
       }
     } catch (onError, st) {
       await _scanLog('saveDATA error: $onError\n$st', level: 'E');
-      await _showMessage(context, 'ผิดพลาด', onError.toString());
+      final ctx = dialogCtx();
+      if (ctx != null) {
+        await _showMessage(ctx, 'ผิดพลาด', onError.toString());
+      }
     }
   }
 

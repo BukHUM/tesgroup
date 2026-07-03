@@ -21,10 +21,12 @@ class CheckInPrepareApplyResults {
     bool showOutsideFactoryAlert = true,
     bool replaceAll = false,
   }) async {
+    final ctx = refreshCheckInPrepareDialogContext(context);
+
     if (res['statusCode'].toString() != '200') {
       appDebugLog(res['statusCode']);
       await showCheckInPrepareAlert(
-        context,
+        ctx ?? context,
         'เช็คอินไม่สำเร็จ',
         'เซิร์ฟเวอร์ตอบ ${res['statusCode']} — ตรวจสอบเน็ตหรือลองใหม่',
       );
@@ -37,7 +39,7 @@ class CheckInPrepareApplyResults {
         dataChkin,
         fallback: 'ไม่พบ QR นี้ในระบบ หรือไม่ตรงประเภทที่เลือกสแกน',
       );
-      await showCheckInPrepareAlert(context, 'สแกนไม่สำเร็จ', msg);
+      await showCheckInPrepareAlert(ctx ?? context, 'สแกนไม่สำเร็จ', msg);
       return;
     }
 
@@ -70,7 +72,7 @@ class CheckInPrepareApplyResults {
         msg = '$msg\nพิกัด: ${coordRow.locationSummary}';
       }
       unawaited(
-        showCheckInPrepareAlert(context, 'เช็คอินนอกพื้นที่', msg),
+        showCheckInPrepareAlert(ctx ?? context, 'เช็คอินนอกพื้นที่', msg),
       );
     }
 
@@ -86,8 +88,12 @@ class CheckInPrepareApplyResults {
               List<MapDataLocalCheckIN>.from(controller.datas),
               rowsToApply,
             );
-      controller.dataBin.group2 =
-          TankChangeServiceModel.toMyLIST(dataChkin['tankcar'], null);
+      final tankcar = dataChkin['tankcar'];
+      if (tankcar is List && tankcar.isNotEmpty) {
+        controller.dataBin.group2 =
+            TankChangeServiceModel.toMyLIST(tankcar, null);
+        controller.syncNewscanCount();
+      }
     });
 
     for (var i = 0; i < checkin.length; i++) {
@@ -112,9 +118,6 @@ class CheckInPrepareApplyResults {
               controller.carNo.trim(),
             );
           }
-        }
-        if (controller.facID.isNotEmpty) {
-          unawaited(controller.getDTchange(setState, context, controller.facID));
         }
         break;
       }
@@ -177,12 +180,7 @@ class CheckInPrepareApplyResults {
           TankChangeServiceModel.toMyLIST(body['bin_fac'], null);
       controller.dataBin.group2 =
           TankChangeServiceModel.toMyLIST(body['bin_car'], null);
-      for (final d in controller.dataBin.group2) {
-        if (d.newscan != '0') {
-          controller.newscan =
-              (int.parse(controller.newscan) + 1).toString();
-        }
-      }
+      controller.syncNewscanCount();
     });
     await controller.persistSession();
     return true;

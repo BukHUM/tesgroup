@@ -19,9 +19,11 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
     return SizedBox(
       width: double.infinity,
       child: FilledButton.icon(
-        onPressed: () async {
-          await contrl.scanQr(context, setState, scanType);
-        },
+        onPressed: enabled
+            ? () async {
+                await contrl.scanQr(context, setState, scanType);
+              }
+            : null,
         icon: Icon(icon, size: 20),
         label: Text(
           label,

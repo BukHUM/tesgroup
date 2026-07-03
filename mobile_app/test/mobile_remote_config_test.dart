@@ -66,6 +66,26 @@ void main() {
       expect(cfg.shouldShowBanner, isFalse);
       expect(cfg.bannerText, isEmpty);
     });
+
+    test('show_checkin_prepare_factory_selector defaults true', () {
+      final cfg = MobileRemoteConfig.fromJson({
+        'config_version': 1,
+        'flags': <String, dynamic>{},
+      });
+
+      expect(cfg.flags.showCheckinPrepareFactorySelector, isTrue);
+    });
+
+    test('show_checkin_prepare_factory_selector parses false', () {
+      final cfg = MobileRemoteConfig.fromJson({
+        'config_version': 1,
+        'flags': {
+          'show_checkin_prepare_factory_selector': false,
+        },
+      });
+
+      expect(cfg.flags.showCheckinPrepareFactorySelector, isFalse);
+    });
   });
 
   group('MobileAppPolicy defaults without loaded config', () {

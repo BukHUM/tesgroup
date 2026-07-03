@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
-import 'package:flutterapp/login/auth_logout.dart';
 import 'package:flutterapp/endofday/end_of_day_ui.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -58,6 +58,99 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
         .toList();
   }
 
+  void _mergePendingEmployees(List<Map<String, dynamic>> extra) {
+    if (extra.isEmpty) {
+      return;
+    }
+    final seen = _pendingEmployeeRows
+        .map((row) => '${row['user_id'] ?? ''}'.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    for (final row in extra) {
+      final id = '${row['user_id'] ?? ''}'.trim();
+      if (id.isEmpty || seen.contains(id)) {
+        continue;
+      }
+      seen.add(id);
+      _pendingEmployeeRows = List<Map<String, dynamic>>.from(
+        _pendingEmployeeRows,
+      )..add(row);
+    }
+    _pendingEmployees = _pendingEmployeeRows.length;
+  }
+
+  Future<void> _loadEmployeeRowsFromLocalSession() async {
+    final userKey = MobileCacheUserKey.fromUserinfo(widget.userinfo);
+    if (userKey.trim().isEmpty) {
+      return;
+    }
+    final controller = CheckInPrepareController()..sessionUserKey = userKey;
+    final restored = await CheckInPrepareSessionCache.restore(controller);
+    if (!restored) {
+      return;
+    }
+    final fromLocal = controller.datas
+        .where((row) => row.dataType == 'emp')
+        .map(
+          (row) => <String, dynamic>{
+            'checkin_type': 'emp',
+            'user_id': row.userId,
+            'name': row.fullname,
+          },
+        )
+        .where((row) => '${row['name'] ?? ''}'.trim().isNotEmpty)
+        .toList();
+    if (!mounted) {
+      return;
+    }
+    setState(() => _mergePendingEmployees(fromLocal));
+  }
+
+  Future<void> _loadEmployeeRowsFromTodayList() async {
+    final userKey = MobileCacheUserKey.fromUserinfo(widget.userinfo);
+    final facId = await CheckInPrepareSessionCache.readStoredFacId(userKey);
+    if (facId.trim().isEmpty) {
+      return;
+    }
+
+    final sv = Services();
+    sv.apiUrl = 'api/checkin/today-list';
+    sv.showLoading = false;
+    final res = await sv.postData(<String, dynamic>{
+      'factory_id': facId,
+    }, context, null);
+    if (!mounted) return;
+    if (res is! Map || res['statusCode'].toString() != '200') {
+      return;
+    }
+
+    final body = json.decode(res['body'].toString());
+    if (body is! Map || body['fnsuccess']?.toString() != 'true') {
+      return;
+    }
+
+    final checkin = body['checkin'];
+    if (checkin is! List) {
+      return;
+    }
+
+    final fromApi = <Map<String, dynamic>>[];
+    for (final item in checkin) {
+      if (item is! Map) continue;
+      if ('${item['data_type'] ?? ''}' != 'emp') continue;
+      final name = '${item['full_name'] ?? ''}'.trim();
+      if (name.isEmpty) continue;
+      fromApi.add(<String, dynamic>{
+        'checkin_type': 'emp',
+        'user_id': '${item['user_id'] ?? ''}',
+        'name': name,
+      });
+    }
+
+    if (!mounted) return;
+    setState(() => _mergePendingEmployees(fromApi));
+  }
+
   Future<void> _refreshStatus() async {
     setState(() => _loadingStatus = true);
     try {
@@ -82,6 +175,8 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
           });
         }
       }
+      await _loadEmployeeRowsFromTodayList();
+      await _loadEmployeeRowsFromLocalSession();
     } finally {
       if (mounted) setState(() => _loadingStatus = false);
     }
@@ -196,7 +291,7 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
         await Services().alertOK(
           context,
           'เช็คเอาท์ครบทีมแล้ว',
-          'ล้างรายการเริ่มงานแล้ว — กดจบวันเพื่อออกจากระบบ',
+          'ล้างรายการเริ่มงานแล้ว — กด «จบวัน - เช็คเอาท์ทั้งหมด» เมื่อพร้อมปิดงาน',
         );
       } else if (pending > 0) {
         if (!mounted) return;
@@ -261,12 +356,12 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
         context,
         'จบวันแล้ว',
         count > 0
-            ? 'บันทึกเช็คเอาท์อัตโนมัติ $count รายการ พร้อมพิกัดแล้ว'
-            : 'ไม่มีรายการค้าง — กำลังออกจากระบบ',
+            ? 'เช็คเอาท์พนักงานและอุปกรณ์ $count รายการแล้ว — พร้อมเริ่มงานรอบใหม่'
+            : 'ไม่มีรายการค้าง — ปิดงานเรียบร้อยแล้ว',
       );
 
       if (!mounted) return;
-      await performAppLogout(context, userinfo: widget.userinfo);
+      Navigator.of(context).pop(true);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -322,7 +417,7 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
                         const SizedBox(height: AppTheme.gapMd),
                       ],
                       EndOfDaySectionCard(
-                        title: '1. คืนอุปกรณ์ / รถ',
+                        title: 'คืนอุปกรณ์ / รถ',
                         titleColor: AppTheme.primary700,
                         subtitle: equipmentSubtitle,
                         children: <Widget>[
@@ -341,7 +436,7 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
                       ),
                       const SizedBox(height: AppTheme.gapMd),
                       EndOfDaySectionCard(
-                        title: '2. ออกงาน (บัตรพนักงาน)',
+                        title: 'ออกงาน (บัตรพนักงาน)',
                         titleColor: AppTheme.gray700,
                         subtitle:
                             'ไม่บังคับ — จบวันจะเช็คเอาท์พนักงานที่ค้างให้อัตโนมัติ',
@@ -382,7 +477,7 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       Text(
-                        '3. จบวัน — เช็คเอาท์ทุกรายการที่เช็คอินตอนเริ่มงาน + พิกัดปัจจุบัน',
+                        'เช็คเอาท์ทุกรายการที่เช็คอินตอนเริ่มงาน พร้อมบันทึกพิกัดปัจจุบัน',
                         textAlign: TextAlign.center,
                         style: AppTheme.prompt(
                           fontSize: 13,
@@ -391,7 +486,7 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
                       ),
                       const SizedBox(height: AppTheme.gapSm),
                       TesGradientActionButton(
-                        label: 'จบวัน — ออกจากระบบ',
+                        label: 'จบวัน - เช็คเอาท์ทั้งหมด',
                         onPressed: endDayEnabled ? _finishDay : () {},
                         enabled: endDayEnabled,
                         gradientColors: AppGradients.damage,

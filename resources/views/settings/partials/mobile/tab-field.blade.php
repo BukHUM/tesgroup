@@ -48,6 +48,13 @@
         />
 
         <x-settings.toggle-row
+            name="mobile_checkin_prepare_factory_selector_enabled"
+            label="แสดงกล่องเลือกโรงกำจัดเริ่มงาน (หน้าสแกนเข้างาน)"
+            hint="เมื่อปิด — ซ่อน dropdown โรงกำจัดบนหน้า「สแกนเข้างาน / อุปกรณ์ขึ้นรถ」แอปจะใช้โรงกำจัดหลักจากแผนงานอัตโนมัติ"
+            :checked="$checked('mobile_checkin_prepare_factory_selector_enabled')"
+        />
+
+        <x-settings.toggle-row
             name="mobile_require_equipment_return_before_end_day"
             label="บังคับสแกนคืนอุปกรณ์ก่อนจบวัน"
             hint="เมื่อเปิด — ต้องสแกนคืนรถ/อุปกรณ์ที่เช็คอินตอนเริ่มงานครบก่อนกด「จบวัน」— ปิด = กดจบวันได้เลย (ระบบเช็คเอาท์อัตโนมัติพร้อมพิกัด)"

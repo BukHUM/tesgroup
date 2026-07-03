@@ -120,4 +120,48 @@ class MobileTeamCheckoutServiceTest extends TestCase
         $this->assertFalse($status['complete']);
         $this->assertSame(1, $status['pending_count']);
     }
+
+    public function test_pending_employees_for_driver_lists_names(): void
+    {
+        $now = now();
+        DB::table('tb_checkin')->insert([
+            [
+                'user_id' => 518,
+                'checkin_type' => 'emp',
+                'shift_direction' => 'in',
+                'update_by' => 100,
+                'inactive' => 0,
+                'checkin_datetime' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'user_id' => 519,
+                'checkin_type' => 'emp',
+                'shift_direction' => 'in',
+                'update_by' => 100,
+                'inactive' => 0,
+                'checkin_datetime' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+
+        Schema::dropIfExists('tb_user');
+        Schema::create('tb_user', function (Blueprint $table) {
+            $table->id();
+            $table->string('full_name')->nullable();
+            $table->string('uname')->nullable();
+        });
+        DB::table('tb_user')->insert([
+            ['id' => 518, 'full_name' => 'นายเอ', 'uname' => 'EMP518'],
+            ['id' => 519, 'full_name' => 'นายบี', 'uname' => 'EMP519'],
+        ]);
+
+        $rows = app(MobileTeamCheckoutService::class)->pendingEmployeesForDriver(100);
+
+        $this->assertCount(2, $rows);
+        $this->assertSame('นายเอ', $rows[0]['name']);
+        $this->assertSame('519', $rows[1]['user_id']);
+    }
 }

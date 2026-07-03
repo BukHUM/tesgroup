@@ -331,6 +331,22 @@ class UserController extends Controller
                 }
             }
 
+            if ($shiftDirection === 'in' && $target['type'] === 'car' && $updateBy > 0) {
+                $carBlock = $this->validateSingleActiveCarCheckin(
+                    $updateBy,
+                    (int) $target['user_id'],
+                );
+                if ($carBlock !== null) {
+                    return response()->json([
+                        'fnsuccess' => 'false',
+                        'message' => $carBlock,
+                        'checkin' => [],
+                        'tankcar' => [],
+                        'appver' => $this->getAppVersion(),
+                    ], 200);
+                }
+            }
+
             $timeCol = CheckinTimeColumns::primary();
             $now = now();
 
@@ -586,7 +602,7 @@ class UserController extends Controller
                 'fnsuccess' => 'true',
                 'message' => $result['checked_out_count'] > 0
                     ? 'บันทึกเช็คเอาท์ '.$result['checked_out_count'].' รายการแล้ว'
-                    : 'ไม่มีรายการค้าง — พร้อมออกจากระบบ',
+                    : 'ไม่มีรายการค้าง — เช็คเอาท์ครบแล้ว',
                 'appver' => $this->getAppVersion(),
             ], $result), 200);
         } catch (\RuntimeException $e) {
@@ -626,6 +642,57 @@ class UserController extends Controller
         }
 
         return $query->exists();
+    }
+
+    /**
+     * คนขับสแกนรถได้คันเดียวต่อรอบงาน — ห้ามมีรถคันที่สองที่ยังไม่เช็คเอาท์
+     */
+    private function validateSingleActiveCarCheckin(int $driverUserId, int $newCarId): ?string
+    {
+        if ($newCarId < 1) {
+            return null;
+        }
+
+        $activeCar = $this->activeCarCheckinForDriver($driverUserId);
+        if ($activeCar === null) {
+            return null;
+        }
+
+        $activeId = (int) ($activeCar['car_id'] ?? 0);
+        $plate = trim((string) ($activeCar['name'] ?? ''));
+
+        if ($newCarId === $activeId) {
+            return $plate !== ''
+                ? "รถทะเบียน {$plate} เช็คอินในงานนี้แล้ว"
+                : 'รถคันนี้เช็คอินในงานนี้แล้ว';
+        }
+
+        return $plate !== ''
+            ? "มีรถทะเบียน {$plate} ในงานแล้ว — ไม่สามารถสแกนรถคันที่สองได้ (คนขับใช้รถได้ทีละคัน)"
+            : 'มีรถในงานแล้ว — ไม่สามารถสแกนรถคันที่สองได้ (คนขับใช้รถได้ทีละคัน)';
+    }
+
+    /**
+     * @return array{car_id: int, name: string}|null
+     */
+    private function activeCarCheckinForDriver(int $driverUserId): ?array
+    {
+        if ($driverUserId < 1) {
+            return null;
+        }
+
+        $pending = app(MobileEndDayCheckoutService::class)
+            ->pendingShiftEntities($driverUserId)
+            ->firstWhere('checkin_type', 'car');
+
+        if ($pending === null) {
+            return null;
+        }
+
+        return [
+            'car_id' => (int) ($pending['user_id'] ?? 0),
+            'name' => trim((string) ($pending['name'] ?? '')),
+        ];
     }
 
     /**

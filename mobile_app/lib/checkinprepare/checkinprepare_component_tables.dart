@@ -203,43 +203,11 @@ mixin CheckInPrepareComponentTables {
     void Function(VoidCallback) setState,
     BuildContext context,
   ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        Text(
-          'ในโรงกำจัด',
-          style: AppTheme.prompt(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.success,
-          ),
-        ),
-        const SizedBox(height: AppTheme.gapSm),
-        _tankDataTable(
-          context: context,
-          rows: _numberedTankRows(
-            contrl.dataBin.group1,
-            skipPlaceholderId: true,
-          ),
-          accentColor: AppTheme.successDark,
-        ),
-        const SizedBox(height: AppTheme.gapMd),
-        Text(
-          'ในรถเก็บขน',
-          style: AppTheme.prompt(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.primary600,
-          ),
-        ),
-        const SizedBox(height: AppTheme.gapSm),
-        _tankDataTable(
-          context: context,
-          rows: _numberedTankRows(contrl.dataBin.group2),
-          accentColor: AppTheme.primary600,
-          highlightNewScans: true,
-        ),
-      ],
+    return _tankDataTable(
+      context: context,
+      rows: _numberedTankRows(contrl.tanksScannedOntoCarThisSession),
+      accentColor: AppTheme.primary600,
+      highlightNewScans: true,
     );
   }
 

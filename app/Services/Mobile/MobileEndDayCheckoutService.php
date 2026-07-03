@@ -35,9 +35,9 @@ class MobileEndDayCheckoutService
         $pendingEquipment = $pending->filter(
             fn ($row) => in_array($row['checkin_type'], ['car', 'other'], true)
         )->values();
-        $pendingEmployees = $pending->filter(
-            fn ($row) => $row['checkin_type'] === 'emp'
-        )->values();
+        $pendingEmployees = collect(
+            app(MobileTeamCheckoutService::class)->pendingEmployeesForDriver($driverUserId)
+        );
 
         $canEndDay = ! $requireEquipment || $pendingEquipment->isEmpty();
 
@@ -47,7 +47,7 @@ class MobileEndDayCheckoutService
             'pending_equipment_count' => $pendingEquipment->count(),
             'pending_employee_count' => $pendingEmployees->count(),
             'pending_equipment' => $pendingEquipment->map(fn ($row) => $this->mapPendingRow($row))->all(),
-            'pending_employees' => $pendingEmployees->map(fn ($row) => $this->mapPendingRow($row))->all(),
+            'pending_employees' => $pendingEmployees->all(),
         ];
     }
 
@@ -141,11 +141,21 @@ class MobileEndDayCheckoutService
         $inRows = $inQuery
             ->orderBy("c.{$timeCol}")
             ->orderBy('c.id')
-            ->get(['c.id', 'c.checkin_type', 'c.user_id', 'c.factory_id', 'c.note']);
+            ->get(array_values(array_filter([
+                'c.id',
+                'c.checkin_type',
+                Schema::hasColumn('tb_checkin', 'data_type') ? 'c.data_type' : null,
+                'c.user_id',
+                'c.factory_id',
+                'c.note',
+            ])));
 
         $groupedIn = [];
         foreach ($inRows as $row) {
             $type = (string) ($row->checkin_type ?? '');
+            if ($type === '' && isset($row->data_type)) {
+                $type = (string) ($row->data_type ?? '');
+            }
             $uid = (int) ($row->user_id ?? 0);
             if ($uid < 1 || $type === '') {
                 continue;

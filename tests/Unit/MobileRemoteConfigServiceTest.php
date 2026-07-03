@@ -308,4 +308,18 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertTrue($payload['features']['home_employee_profile']);
         $this->assertTrue($public['maintenance']['enabled']);
     }
+
+    public function test_factory_selector_flag_can_be_disabled(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        $this->assertTrue($service->showCheckinPrepareFactorySelector());
+
+        $defaults = (array) config('mobile.defaults', []);
+        $service->saveFromFormTab(array_merge($defaults, [
+            'mobile_checkin_prepare_factory_selector_enabled' => '0',
+        ]), 'field');
+
+        $this->assertFalse($service->showCheckinPrepareFactorySelector());
+    }
 }

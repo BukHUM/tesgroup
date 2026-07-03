@@ -105,6 +105,7 @@ class SettingsMobileController extends Controller
                 'mobile_block_today_when_scheduled_due_pending' => ['nullable', 'boolean'],
                 'mobile_allow_outside_factory_checkin' => ['nullable', 'boolean'],
                 'mobile_show_all_start_work_factories' => ['nullable', 'boolean'],
+                'mobile_checkin_prepare_factory_selector_enabled' => ['nullable', 'boolean'],
                 'mobile_require_equipment_return_before_end_day' => ['nullable', 'boolean'],
                 'mobile_factory_checkin_radius_km' => ['nullable', 'numeric', 'min:'.($limits['mobile_factory_checkin_radius_km']['min'] ?? 0.1), 'max:'.($limits['mobile_factory_checkin_radius_km']['max'] ?? 50)],
                 'mobile_hospital_checkin_radius_km' => ['nullable', 'numeric', 'min:'.($limits['mobile_hospital_checkin_radius_km']['min'] ?? 0.1), 'max:'.($limits['mobile_hospital_checkin_radius_km']['max'] ?? 50)],

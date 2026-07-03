@@ -48,8 +48,7 @@ class CheckInPrepareSessionCache {
   static bool hasRestorableData(CheckInPrepareController controller) {
     return controller.datas.isNotEmpty ||
         controller.carID.isNotEmpty ||
-        controller.dataBin.group1.isNotEmpty ||
-        controller.dataBin.group2.isNotEmpty;
+        controller.tanksScannedOntoCarThisSession.isNotEmpty;
   }
 
   static Future<void> saveFacId(String facId, String userKey) async {
@@ -80,7 +79,9 @@ class CheckInPrepareSessionCache {
       'newscan': controller.newscan,
       'checkin': controller.datas.map((row) => row.toJson()).toList(),
       'bin_fac': controller.dataBin.group1.map(_tankToJson).toList(),
-      'bin_car': controller.dataBin.group2.map(_tankToJson).toList(),
+      'bin_car': controller.tanksScannedOntoCarThisSession
+          .map(_tankToJson)
+          .toList(),
     };
     final sessionKey = sessionKeyForUserAndToday(userKey);
     if (sessionKey.isEmpty) {
@@ -149,6 +150,7 @@ class CheckInPrepareSessionCache {
         map['bin_car'],
         null,
       );
+      controller.syncNewscanCount();
       controller.syncCarNoFromDatas();
 
       if (controller.carID.isNotEmpty) {

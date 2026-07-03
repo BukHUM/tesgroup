@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.component.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
-import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
@@ -32,7 +32,7 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
   Object? _exitResultForParent() {
     final hasProgress = contrl.datas.isNotEmpty ||
         contrl.carID.isNotEmpty ||
-        contrl.dataBin.group2.isNotEmpty;
+        contrl.tanksScannedOntoCarThisSession.isNotEmpty;
     if (!contrl.isNeedCheckIN || hasProgress) {
       return false;
     }
@@ -61,13 +61,11 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
       await contrl.restoreLocalSession(setState);
       await contrl.getdtFac(context, setState);
       contrl.ensureFactoryInDropdownList();
-      if (!CheckInPrepareSessionCache.hasRestorableData(contrl)) {
+      if (contrl.facID.isNotEmpty) {
         await contrl.restoreTodaySession(context, setState);
       }
       if (contrl.carID.isEmpty) {
         await contrl.restoreCarFromStorage(context, setState);
-      } else if (contrl.facID.isNotEmpty && contrl.dataBin.group2.isEmpty) {
-        await contrl.getDTchange(setState, context, contrl.facID);
       }
       contrl.syncCarNoFromDatas();
       await contrl.syncFactorySelectionFromStorage();
@@ -83,6 +81,12 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
 
   @override
   Widget build(BuildContext context) {
+    final showFactorySelector = MobileConfigService
+        .instance
+        .config
+        .flags
+        .showCheckinPrepareFactorySelector;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) {
@@ -121,20 +125,22 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                     ),
                   if (widget.userinfo != null)
                     const SizedBox(height: AppTheme.gapMd),
-                  _sectionCard(
-                    title: 'โรงกำจัดเริ่มงาน',
-                    titleColor: AppTheme.primary600,
-                    children: <Widget>[
-                      const SizedBox(height: AppTheme.gapSm),
-                            compnt.selectFactory(
-                              contrl,
-                              setState,
-                              context,
-                            ),
-                            const SizedBox(height: AppTheme.gapSm),
-                    ],
-                  ),
-                  const SizedBox(height: AppTheme.gapMd),
+                  if (showFactorySelector) ...[
+                    _sectionCard(
+                      title: 'โรงกำจัดเริ่มงาน',
+                      titleColor: AppTheme.primary600,
+                      children: <Widget>[
+                        const SizedBox(height: AppTheme.gapSm),
+                        compnt.selectFactory(
+                          contrl,
+                          setState,
+                          context,
+                        ),
+                        const SizedBox(height: AppTheme.gapSm),
+                      ],
+                    ),
+                    const SizedBox(height: AppTheme.gapMd),
+                  ],
                   _sectionCard(
                     title: 'พนักงาน',
                     titleColor: AppTheme.primary600,
@@ -166,9 +172,17 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                         contrl: contrl,
                         setState: setState,
                         scanType: 'checkin_car',
-                        label: 'สแกนทะเบียนรถ',
+                        label: contrl.hasActiveCarInSession
+                            ? () {
+                                final plate = contrl.activeCarPlateLabel();
+                                return plate.isEmpty
+                                    ? 'มีรถในงานแล้ว'
+                                    : 'รถ $plate (สแกนได้ทีละคัน)';
+                              }()
+                            : 'สแกนทะเบียนรถ',
                         icon: Icons.local_shipping_outlined,
                         background: AppTheme.primary700,
+                        enabled: !contrl.hasActiveCarInSession,
                       ),
                     ],
                   ),

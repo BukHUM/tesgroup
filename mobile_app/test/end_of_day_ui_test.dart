@@ -28,6 +28,26 @@ void main() {
     expect(find.text('ค้างคืน'), findsNWidgets(2));
   });
 
+  testWidgets('EndOfDayPendingEmployeesTable shows employee rows', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: EndOfDayPendingEmployeesTable(
+            rows: <Map<String, dynamic>>[
+              <String, dynamic>{
+                'checkin_type': 'emp',
+                'name': 'นายทดสอบ',
+              },
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('นายทดสอบ'), findsOneWidget);
+    expect(find.text('ค้างออกงาน'), findsOneWidget);
+  });
+
   testWidgets('EndOfDayStatusSummary hides flexible mode banner text', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
