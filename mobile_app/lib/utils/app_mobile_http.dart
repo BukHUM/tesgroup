@@ -131,7 +131,12 @@ class AppMobileHttp {
     }
 
     try {
-      final token = await readBearerToken();
+      String token = '';
+      try {
+        token = await readBearerToken();
+      } catch (_) {
+        token = '';
+      }
       final headers = MobileApiBodyCodec.buildHeaders(
         bearerToken: token,
         postJson: method == 'POST',

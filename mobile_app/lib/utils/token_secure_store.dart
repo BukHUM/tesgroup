@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,14 +19,42 @@ class TokenSecureStore {
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
 
+  /// Android EncryptedSharedPreferences can throw [PlatformException] on read
+  /// after keystore changes, backup restore, or app reinstall (BAD_DECRYPT).
+  static bool isCorruptSecureReadError(PlatformException error) {
+    final code = error.code.toLowerCase();
+    final blob = '${error.message ?? ''} ${error.details ?? ''}'.toLowerCase();
+    return code == 'read' &&
+        (blob.contains('bad_decrypt') ||
+            blob.contains('badpadding') ||
+            blob.contains('cipher'));
+  }
+
   Future<String> readJsonPayload() async {
-    var v = await _secure.read(key: storageKey) ?? '';
-    if (v.isNotEmpty) return v;
+    var v = '';
+    try {
+      v = await _secure.read(key: storageKey) ?? '';
+    } on PlatformException catch (e) {
+      if (isCorruptSecureReadError(e)) {
+        await _purgeCorruptSecureEntry();
+        v = '';
+      } else {
+        rethrow;
+      }
+    }
+    if (v.isNotEmpty) {
+      return v;
+    }
     final prefs = await SharedPreferences.getInstance();
     final legacy = prefs.getString(storageKey) ?? '';
     if (legacy.isNotEmpty) {
-      await _secure.write(key: storageKey, value: legacy);
-      await prefs.remove(storageKey);
+      try {
+        await _secure.write(key: storageKey, value: legacy);
+        await prefs.remove(storageKey);
+      } on PlatformException {
+        // Keep legacy in prefs if secure write fails — login can still work.
+        return legacy;
+      }
     }
     return legacy;
   }
@@ -33,33 +62,51 @@ class TokenSecureStore {
   Future<void> writeJsonPayload(String value) async {
     final prefs = await SharedPreferences.getInstance();
     if (value.isEmpty) {
-      await _secure.delete(key: storageKey);
+      await _purgeCorruptSecureEntry();
       await prefs.remove(storageKey);
       return;
     }
-    await _secure.write(key: storageKey, value: value);
-    await prefs.remove(storageKey);
+    try {
+      await _secure.write(key: storageKey, value: value);
+      await prefs.remove(storageKey);
+    } on PlatformException {
+      await _purgeCorruptSecureEntry();
+      await prefs.setString(storageKey, value);
+    }
+  }
+
+  Future<void> _purgeCorruptSecureEntry() async {
+    try {
+      await _secure.delete(key: storageKey);
+    } on PlatformException {
+      // Ignore — entry may already be unreadable.
+    }
   }
 
   /// Sanctum bearer string for `Authorization: Bearer …`.
   Future<String> readBearerPlain() async {
-    final localToken = await readJsonPayload();
-    if (localToken.isEmpty) return '';
-    Map<String, dynamic> jsonToken;
     try {
-      jsonToken = json.decode(localToken) as Map<String, dynamic>;
-    } catch (_) {
-      return '';
-    }
-    final plain = jsonToken['original_token'];
-    if (plain != null && plain.toString().trim().isNotEmpty) {
-      return plain.toString();
-    }
-    final token = jsonToken['tes_token']?.toString() ?? '';
-    final secret = jsonToken['secret']?.toString() ?? '';
-    try {
-      return _decryptToken(token, secret);
-    } catch (_) {
+      final localToken = await readJsonPayload();
+      if (localToken.isEmpty) return '';
+      Map<String, dynamic> jsonToken;
+      try {
+        jsonToken = json.decode(localToken) as Map<String, dynamic>;
+      } catch (_) {
+        return '';
+      }
+      final plain = jsonToken['original_token'];
+      if (plain != null && plain.toString().trim().isNotEmpty) {
+        return plain.toString();
+      }
+      final token = jsonToken['tes_token']?.toString() ?? '';
+      final secret = jsonToken['secret']?.toString() ?? '';
+      try {
+        return _decryptToken(token, secret);
+      } catch (_) {
+        return '';
+      }
+    } on PlatformException {
+      await _purgeCorruptSecureEntry();
       return '';
     }
   }

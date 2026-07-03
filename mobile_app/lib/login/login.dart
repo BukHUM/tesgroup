@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutterapp/config/api_config.dart';
 import 'package:flutterapp/login/login_auth.dart';
 import 'package:flutterapp/login/login_device_registration.dart';
@@ -13,6 +14,7 @@ import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/utils/token_secure_store.dart';
 
 /// Visual parity with Laravel `resources/views/welcome.blade.php` (staff API still uses `uname`).
 class Login extends StatefulWidget {
@@ -462,8 +464,12 @@ class _LoginState extends State<Login> {
       unawaited(_refreshDeviceRegistrationStatus());
     } catch (e) {
       if (!mounted) return;
+      final message = e is PlatformException &&
+              TokenSecureStore.isCorruptSecureReadError(e)
+          ? 'ข้อมูลเข้าสู่ระบบเก่าในเครื่องเสียหาย — ลองส่งคำขออีกครั้ง (หรือล็อกอินด้วยชื่อผู้ใช้)'
+          : e.toString().replaceFirst('Exception: ', '');
       setState(() {
-        _loginAlert = '* ${e.toString().replaceFirst('Exception: ', '')}';
+        _loginAlert = '* $message';
       });
     } finally {
       if (mounted) {
