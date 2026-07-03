@@ -10,6 +10,7 @@ use App\Services\Mobile\MobileAppVersionService;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobileRemoteConfigService;
+use App\Services\Mobile\MobileCheckinCarGuard;
 use App\Services\Mobile\MobileCheckinEmployeeGuard;
 use App\Services\Mobile\MobileEndDayCheckoutService;
 use App\Services\Mobile\MobileStartWorkFactoryService;
@@ -336,6 +337,25 @@ class UserController extends Controller
             }
 
             if ($shiftDirection === 'in' && $target['type'] === 'car' && $updateBy > 0) {
+                $checkinMode = trim((string) ($validated['checkin_mode'] ?? ''));
+                if ($checkinMode === 'car') {
+                    $carPlanViolation = app(MobileCheckinCarGuard::class)->validateScan(
+                        MobileAuthUserResolver::toUser($auth),
+                        $updateBy,
+                        (int) $target['user_id'],
+                        $checkinMode,
+                    );
+                    if ($carPlanViolation !== null) {
+                        return response()->json([
+                            'fnsuccess' => 'false',
+                            'message' => $carPlanViolation,
+                            'checkin' => [],
+                            'tankcar' => [],
+                            'appver' => $this->getAppVersion(),
+                        ], 200);
+                    }
+                }
+
                 $carBlock = $this->validateSingleActiveCarCheckin(
                     $updateBy,
                     (int) $target['user_id'],
