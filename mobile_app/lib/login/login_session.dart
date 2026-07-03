@@ -5,11 +5,38 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/app_root_navigator.dart';
 import 'package:flutterapp/cache/hospital_list_cache.dart';
 import 'package:flutterapp/cache/home_stats_cache.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/home/home1.dart';
+import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/services/mobile_master_sync_service.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/services.dart';
+
+/// Clears bearer token, profile, and per-user mobile caches after logout.
+Future<void> clearLocalAuthSession({String? userKey}) async {
+  DriverLocationTrackService.instance.stop();
+  final sv = Services();
+  sv.showLoading = false;
+  await sv.revokeAuthTokenOnServer();
+  await MobileConfigService.instance.clearAuthConfig();
+  await sv.setGlobalVariable(sv.keyUserProfile, '');
+  await sv.setGlobalVariable(sv.keyToken, '');
+  await sv.setGlobalVariable(sv.keyLogIdentity, '');
+
+  final trimmedKey = userKey?.trim() ?? '';
+  if (trimmedKey.isNotEmpty) {
+    await CheckInPrepareSessionCache.clear(userKey: trimmedKey);
+    await HospitalListCache.dropLegacySharedCaches(userKey: trimmedKey);
+    await HomeStatsCache.instance.clear(userKey: trimmedKey);
+  }
+}
+
+/// Whether an HTTP status means the mobile session is no longer valid.
+bool isUnauthorizedHttpStatus(dynamic statusCode) {
+  final code = statusCode?.toString() ?? '';
+  return code == '401' || code == '419';
+}
 
 /// Parses cached auth payload (`LocalUserProfile`) from login or token restore.
 Map<String, dynamic>? loginParseCachedAuthBody(String raw) {

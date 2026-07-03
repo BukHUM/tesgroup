@@ -74,6 +74,51 @@ class UserControllerCheckinListTest extends TestCase
         $this->assertSame((string) $empId, $payload['checkin'][0]['user_id']);
     }
 
+    public function test_today_list_excludes_entities_already_checked_out_today(): void
+    {
+        if (! Schema::hasTable('tb_checkin') || ! Schema::hasColumn('tb_checkin', 'shift_direction')) {
+            $this->markTestSkipped('tb_checkin.shift_direction not available');
+        }
+
+        $now = now();
+        $driverId = 90011;
+        $factoryId = 911;
+        $empId = 912;
+
+        $base = CheckinTimeColumns::applyTimestamp([
+            'inactive' => 0,
+            'user_id' => $empId,
+            'transaction_id' => null,
+            'checkin_type' => 'emp',
+            'shift_direction' => 'in',
+            'latitude' => null,
+            'longitude' => null,
+            'location' => null,
+            'note' => null,
+            'factory_id' => $factoryId,
+            'update_by' => $driverId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], $now);
+
+        DB::table('tb_checkin')->insert($base);
+        DB::table('tb_checkin')->insert(array_merge($base, [
+            'shift_direction' => 'out',
+        ]));
+
+        $controller = app(UserController::class);
+        $request = Request::create('/api/checkin/today-list', 'POST', [
+            'factory_id' => $factoryId,
+        ]);
+        $request->setUserResolver(fn () => (object) ['id' => $driverId]);
+
+        $response = $controller->listTodayCheckins($request);
+        $payload = $response->getData(true);
+
+        $this->assertSame('true', $payload['fnsuccess']);
+        $this->assertCount(0, $payload['checkin']);
+    }
+
     public function test_checkin_mode_rejects_wrong_qr_type(): void
     {
         if (! Schema::hasTable('tb_user') || ! Schema::hasTable('tb_car')) {

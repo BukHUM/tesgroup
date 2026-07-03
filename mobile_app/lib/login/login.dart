@@ -170,6 +170,10 @@ class _LoginState extends State<Login> {
 
   Future<void> checkToken() async {
     if (!mounted || _loginInProgress) return;
+    if (widget.skipAutoImeiLogin) {
+      // Explicit logout — never auto-restore Home from a cached token/profile.
+      return;
+    }
     setState(() => _isRestoringSession = true);
     try {
       if (await loginTryFastRestore(context)) {

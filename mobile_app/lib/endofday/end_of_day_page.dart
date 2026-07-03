@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
+import 'package:flutterapp/login/auth_logout.dart';
 import 'package:flutterapp/endofday/end_of_day_ui.dart';
-import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
@@ -265,13 +265,8 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
             : 'ไม่มีรายการค้าง — กำลังออกจากระบบ',
       );
 
-      sv.apiUrl = 'api/auth/logout';
-      await sv.postData(<String, dynamic>{}, context, null);
       if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const Login(skipAutoImeiLogin: true)),
-        (_) => false,
-      );
+      await performAppLogout(context, userinfo: widget.userinfo);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

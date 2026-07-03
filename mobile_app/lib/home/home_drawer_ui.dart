@@ -1,12 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutterapp/cache/hospital_list_cache.dart';
-import 'package:flutterapp/cache/home_stats_cache.dart';
-import 'package:flutterapp/login/login.dart';
-import 'package:flutterapp/services/driver_location_track_service.dart';
-import 'package:flutterapp/services/mobile_config_service.dart';
+import 'package:flutterapp/login/auth_logout.dart';
 import 'package:flutterapp/theme/app_theme.dart';
-import 'package:flutterapp/utils/mobile_cache_user_key.dart';
-import 'package:flutterapp/utils/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -159,22 +153,7 @@ void showHomeProfileBottomSheet(BuildContext context, dynamic userinfo) {
 }
 
 Future<void> performHomeLogout(BuildContext context, dynamic userinfo) async {
-  DriverLocationTrackService.instance.stop();
-  final cacheKey = MobileCacheUserKey.fromUserinfo(userinfo);
-  await HospitalListCache.dropLegacySharedCaches(userKey: cacheKey);
-  await HomeStatsCache.instance.clear(userKey: cacheKey);
-  final sv = Services();
-  sv.showLoading = false;
-  await sv.revokeAuthTokenOnServer();
-  await MobileConfigService.instance.clearAuthConfig();
-  await sv.setGlobalVariable(sv.keyUserProfile, '');
-  await sv.setGlobalVariable(sv.keyToken, '');
-  await sv.setGlobalVariable(sv.keyLogIdentity, '');
-  if (!context.mounted) return;
-  Navigator.of(context).pushAndRemoveUntil(
-    MaterialPageRoute(builder: (_) => const Login(skipAutoImeiLogin: true)),
-    (Route<dynamic> route) => false,
-  );
+  await performAppLogout(context, userinfo: userinfo);
 }
 
 Widget buildHomeEndDrawer({

@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_api_messages.dart';
+import 'package:flutterapp/login/auth_logout.dart';
+import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_dialogs.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_apply_results.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
@@ -101,6 +103,16 @@ class CheckInPrepareController {
       final res = await sv.postData(<String, dynamic>{
         'factory_id': facID,
       }, context, null);
+      if (context is BuildContext &&
+          context.mounted &&
+          isUnauthorizedHttpStatus(res['statusCode'])) {
+        await handleUnauthorizedApiResponse(
+          context,
+          res['statusCode'],
+          cacheUserKey: sessionUserKey,
+        );
+        return;
+      }
       await _results.applyCheckInList(
         res,
         context,
@@ -224,6 +236,16 @@ class CheckInPrepareController {
         }
       } else {
         loadError = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (HTTP $status)';
+        if (isUnauthorizedHttpStatus(status) &&
+            context is BuildContext &&
+            context.mounted) {
+          await handleUnauthorizedApiResponse(
+            context,
+            status,
+            cacheUserKey: sessionUserKey,
+          );
+          return;
+        }
       }
     } catch (onError) {
       loadError = onError.toString();

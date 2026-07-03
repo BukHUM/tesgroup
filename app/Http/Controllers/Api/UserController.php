@@ -760,7 +760,74 @@ class UserController extends Controller
             }
         }
 
-        return $latestPerEntity ? array_values($out) : $out;
+        $result = $latestPerEntity ? array_values($out) : $out;
+
+        if ($shiftDirection === 'in') {
+            $result = $this->excludeCheckedOutEntitiesToday($result);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Drop shift "in" rows that already have a matching "out" today (same type + entity).
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function excludeCheckedOutEntitiesToday(array $rows): array
+    {
+        if ($rows === [] || ! Schema::hasColumn('tb_checkin', 'shift_direction')) {
+            return $rows;
+        }
+
+        $outKeys = $this->checkedOutEntityKeysToday();
+        if ($outKeys === []) {
+            return $rows;
+        }
+
+        return array_values(array_filter(
+            $rows,
+            static function (array $row) use ($outKeys): bool {
+                $type = (string) ($row['data_type'] ?? '');
+                $uid = (string) ($row['user_id'] ?? '');
+                if ($type === '' || $uid === '') {
+                    return true;
+                }
+
+                return ! isset($outKeys[$type.'_'.$uid]);
+            }
+        ));
+    }
+
+    /**
+     * @return array<string, true>
+     */
+    private function checkedOutEntityKeysToday(): array
+    {
+        if (! Schema::hasColumn('tb_checkin', 'shift_direction')) {
+            return [];
+        }
+
+        $timeCol = CheckinTimeColumns::primary();
+        if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
+            $timeCol = 'checkin_time';
+        }
+
+        $keys = [];
+        foreach (DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->whereDate($timeCol, now()->toDateString())
+            ->where('shift_direction', 'out')
+            ->get(['checkin_type', 'user_id']) as $row) {
+            $type = (string) ($row->checkin_type ?? '');
+            $uid = (int) ($row->user_id ?? 0);
+            if ($uid > 0 && $type !== '') {
+                $keys[$type.'_'.$uid] = true;
+            }
+        }
+
+        return $keys;
     }
 
     /**
