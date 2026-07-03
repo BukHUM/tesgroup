@@ -2,6 +2,7 @@
 
 namespace App\Services\Mobile;
 
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -10,6 +11,7 @@ class MobileTankNoScanService
     public function __construct(
         private readonly MobileTankQrResolver $tanks,
         private readonly MobileTankDownScanGuard $downScanGuard,
+        private readonly MobileTankHospitalGuard $hospitalGuard,
     ) {}
 
     /**
@@ -35,6 +37,24 @@ class MobileTankNoScanService
         $tank = $this->tanks->findActiveByQrcode($qr);
         if ($tank === null) {
             return ['ok' => false, 'msg' => 'ไม่พบถังในระบบ'];
+        }
+
+        $gateUser = Schema::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+        if ($dtGroup === 'car') {
+            $hosMsg = $this->hospitalGuard->assertCanLoadOntoTruck($gateUser, $updateBy, $tank);
+            if ($hosMsg !== null) {
+                return ['ok' => false, 'msg' => $hosMsg];
+            }
+        }
+        if ($dtGroup === 'hos') {
+            $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
+                $gateUser,
+                $tank,
+                $groupId,
+            );
+            if ($hosMsg !== null) {
+                return ['ok' => false, 'msg' => $hosMsg];
+            }
         }
 
         $now = now();
@@ -133,6 +153,18 @@ class MobileTankNoScanService
         $tank = $this->tanks->findActiveByQrcode($qrcode);
         if ($tank === null) {
             return ['ok' => false, 'msg' => 'ไม่พบถัง'];
+        }
+
+        if ($dtGroup === 'hos' && $groupId > 0) {
+            $gateUser = Schema::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+            $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
+                $gateUser,
+                $tank,
+                $groupId,
+            );
+            if ($hosMsg !== null) {
+                return ['ok' => false, 'msg' => $hosMsg];
+            }
         }
 
         $now = now();

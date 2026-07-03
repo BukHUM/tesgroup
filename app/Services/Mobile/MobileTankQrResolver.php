@@ -24,7 +24,7 @@ class MobileTankQrResolver
             ->where(function ($q) use ($qrcode) {
                 $q->where('qrcode', $qrcode)->orWhere('tank_code', $qrcode);
             })
-            ->first(['id', 'qrcode', 'tank_weight', 'tank_code']);
+            ->first(['id', 'qrcode', 'tank_weight', 'tank_code', 'hospital_id']);
 
         return $row ?: null;
     }

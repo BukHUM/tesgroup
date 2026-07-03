@@ -131,9 +131,15 @@ class TankChangeService {
                   newData = data;
               } else {
                   newData = null;
-                  final msg = body['message']?.toString().trim();
-                  if (msg != null && msg.isNotEmpty && context.mounted) {
-                    Services().alertOK(context, 'สแกนถังซ้ำ', msg);
+                  final msg = body['message']?.toString().trim() ?? 'บันทึกไม่สำเร็จ';
+                  if (context.mounted) {
+                    var title = 'สแกนถังไม่สำเร็จ';
+                    if (msg.contains('สแกนลงแล้ว') || msg.contains('สแกนซ้ำ')) {
+                      title = 'สแกนถังซ้ำ';
+                    } else if (msg.contains('โรงพยาบาล')) {
+                      title = 'ถังไม่ตรงโรงพยาบาล';
+                    }
+                    Services().alertOK(context, title, msg);
                   }
               }
             })

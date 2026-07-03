@@ -46,7 +46,9 @@ class _ChangeState extends State<Change> {
 
 
     return TesScreenScaffold(
-      title: 'ลงถังไว้$titleAppbar',
+      title: widget.parameters.dtgroup == 'hos'
+          ? 'สแกนถังลงโรงพยาบาล'
+          : 'ลงถังไว้$titleAppbar',
       actions: [
         IconButton(
           tooltip: 'โหลดใหม่',
@@ -78,9 +80,26 @@ class _ChangeState extends State<Change> {
               ),
             ],
           ),
-          Stack(children: <Widget>[
-            Container(padding: EdgeInsets.all(10.0), alignment: Alignment.topRight,child: dataTableGroup(dataGroup2,AppTheme.primary600,AppTheme.primary500),),
-          ],),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: dataTableGroup(
+                  dataGroup1,
+                  AppTheme.gray700,
+                  AppTheme.gray600,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: dataTableGroup(
+                  dataGroup2,
+                  AppTheme.primary600,
+                  AppTheme.primary500,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
       bottomNavigationBar: TesBottomBar(
@@ -161,9 +180,10 @@ class _ChangeState extends State<Change> {
   }
 
   Widget btnScanQrToHospital() {
+    final droppedCount = _countBins(dataGroup1);
     return TesGradientActionButton(
-      label: widget.parameters.dtgroup=='hos'
-          ? 'ลงถังไว้ $titleAppbar ($qty ถัง)'
+      label: widget.parameters.dtgroup == 'hos'
+          ? 'สแกนถังลงไว้โรงพยาบาล ($droppedCount ถัง)'
           : 'ลงถังไว้ $titleAppbar',
       height: 50,
       gradientColors: const [Color(0xFFF57F17), Color(0xFFFDD835)],
@@ -201,21 +221,23 @@ class _ChangeState extends State<Change> {
     }
     setState(() => _isScanning = true);
     try {
-      final res = await TankChangeService().scanQr(
-        context,
-        'hos_fac',
-        widget.parameters,
-        dataGroup2,
-        gps,
-      );
-      if (!mounted || res == null) return;
-      final qr = res.qr;
-      final tmpDataGroup = dataGroup2.where((tmp) => tmp.qr != qr).toList();
-      setState(() {
-        qty = res.qtyscan;
-        dataGroup1.add(res);
-        dataGroup2 = tmpDataGroup;
-      });
+      while (mounted) {
+        final res = await TankChangeService().scanQr(
+          context,
+          'hos_fac',
+          widget.parameters,
+          dataGroup2,
+          gps,
+        );
+        if (!mounted || res == null) break;
+        final qr = res.qr;
+        final tmpDataGroup = dataGroup2.where((tmp) => tmp.qr != qr).toList();
+        setState(() {
+          dataGroup1.add(res);
+          dataGroup2 = tmpDataGroup;
+          qty = _countBins(dataGroup1).toString();
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => _isScanning = false);
@@ -243,9 +265,11 @@ class _ChangeState extends State<Change> {
       );
       if (!mounted) return;
       setState(() {
-        qty = value.qtyscan;
         dataGroup1 = value.group1;
         dataGroup2 = value.group2;
+        qty = widget.parameters.dtgroup == 'hos'
+            ? _countBins(value.group1).toString()
+            : value.qtyscan;
       });
     } catch (onError) {
       appDebugLog('Change.getData: $onError');
@@ -258,5 +282,9 @@ class _ChangeState extends State<Change> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  int _countBins(List<TankChangeModel> list) {
+    return list.where((d) => d.id != '0' && d.id.isNotEmpty).length;
   }
 }

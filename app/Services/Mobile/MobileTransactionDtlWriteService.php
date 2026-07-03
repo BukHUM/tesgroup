@@ -2,6 +2,7 @@
 
 namespace App\Services\Mobile;
 
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -12,6 +13,7 @@ class MobileTransactionDtlWriteService
         private readonly MobileHospitalBuiltListCache $listCache,
         private readonly MobileFactoryBuiltListCache $factoryListCache,
         private readonly MobileTankDownScanGuard $downScanGuard,
+        private readonly MobileTankHospitalGuard $hospitalGuard,
     ) {}
 
     /**
@@ -37,6 +39,19 @@ class MobileTransactionDtlWriteService
         $tank = $this->tanks->findActiveByQrcode($qrcode);
         if ($tank === null) {
             return ['ok' => false, 'msg' => 'ไม่พบถังในระบบ'];
+        }
+
+        $txHospitalId = (int) ($tx->hospital_id ?? 0);
+        if ($txHospitalId > 0) {
+            $gateUser = Schema::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+            $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
+                $gateUser,
+                $tank,
+                $txHospitalId,
+            );
+            if ($hosMsg !== null) {
+                return ['ok' => false, 'msg' => $hosMsg];
+            }
         }
 
         $blockMsg = $this->downScanGuard->assertQrAvailableForWeighing(

@@ -62,7 +62,13 @@ class CheckInPrepareApplyResults {
       }
     }
 
+    final scannedIsEmployee = incoming.isNotEmpty &&
+        (replaceAll
+            ? incoming.any((row) => row.dataType == 'emp')
+            : incoming.last.dataType == 'emp');
+
     if (showOutsideFactoryAlert &&
+        scannedIsEmployee &&
         fieldAlert is Map &&
         fieldAlert['outside_factory_area'] == true) {
       var msg = fieldAlert['message']?.toString() ??

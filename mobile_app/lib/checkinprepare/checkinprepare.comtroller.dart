@@ -666,7 +666,12 @@ class CheckInPrepareController {
           );
           return;
         }
-        await _results.applyCheckInList(res, ctx, setState);
+        await _results.applyCheckInList(
+          res,
+          ctx,
+          setState,
+          showOutsideFactoryAlert: typeProcess == 'checkin_emp',
+        );
       }
       if (typeProcess == 'tanktocar') {
         final saved = await _results.applyTankSaveToBin(
