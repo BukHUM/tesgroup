@@ -34,7 +34,7 @@ class TankChangeModel {
   factory TankChangeModel.fromJson(dynamic json) {
     return TankChangeModel(
       id: json['id'].toString(),
-      tankid: json['tank_id'].toString(),
+      tankid: (json['tank_id'] ?? json['qr_id'])?.toString() ?? '',
       qr: json['qr'].toString(),
       tankweight: json['tank_weight'].toString(),
       onsite: json['onsite']?.toString() ?? '',

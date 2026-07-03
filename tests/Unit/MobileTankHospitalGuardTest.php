@@ -203,4 +203,30 @@ class MobileTankHospitalGuardTest extends TestCase
         $this->assertFalse($result['ok'] ?? true);
         $this->assertStringContainsString('ไม่มีแผนเก็บขน', (string) ($result['msg'] ?? ''));
     }
+
+    public function test_save_blocks_hospital_drop_when_tank_not_on_truck(): void
+    {
+        $now = now();
+
+        DB::table('tb_tank_qrcde')->insert([
+            'id' => 55,
+            'qrcode' => 'red0001',
+            'tank_code' => 'red0001',
+            'hospital_id' => null,
+            'tank_weight' => 12.5,
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $result = app(MobileTankNoScanService::class)->save([
+            'qr' => 'red0001',
+            'tn_id' => 500,
+            'dt_group' => 'hos',
+            'group_id' => 10,
+        ], 100);
+
+        $this->assertFalse($result['ok'] ?? true);
+        $this->assertStringContainsString('ไม่อยู่ในรถ', (string) ($result['msg'] ?? ''));
+    }
 }

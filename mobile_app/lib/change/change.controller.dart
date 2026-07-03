@@ -3,214 +3,325 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.model.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/utils/app_file_logger.dart';
 
 
+
+Future<void> changeFlowLog(String message, {String level = 'I'}) async {
+  appDebugLog('change: $message', level: level);
+  await AppFileLogger.instance.log(
+    'change: $message',
+    level: level,
+    enqueueRemote: level == 'E' || level == 'W',
+  );
+}
 
 class TankChangeService {
   TankChangeService();
 
-
-  Future<ResultGroupData> getTankChange(String dtgroup,String dtgroupID,BuildContext context,String tnid) async {
-    //appDebugLog(dtgroup);
-    //appDebugLog(dtgroupID);
-
-    List<TankChangeModel> listDataGroup1 = <TankChangeModel>[];
-    List<TankChangeModel> listDataGroup2 = <TankChangeModel>[];
+  /// รถจากรายการเก็บขนหรือ cache หลังเช็คอินเตรียมงาน (user-scoped key)
+  Future<String> resolveCarId({String? transactionCarId}) async {
+    final fromTxn = transactionCarId?.trim() ?? '';
+    if (fromTxn.isNotEmpty) {
+      return fromTxn;
+    }
 
     final sv = Services();
-    sv.showLoading = false;
-    ResultGroupData? listData;
-    String carID = '';
+    final profileJson = await sv.getGlobalVariable(sv.keyUserProfile);
+    if (profileJson.trim().isNotEmpty) {
+      try {
+        final profile = jsonDecode(profileJson);
+        final userKey = MobileCacheUserKey.fromUserinfo(profile);
+        if (userKey.isNotEmpty) {
+          final scoped = await sv.getGlobalVariable(
+            CheckInPrepareSessionCache.carIdStorageKey(userKey),
+          );
+          if (scoped.trim().isNotEmpty) {
+            return scoped.trim();
+          }
+        }
+      } catch (e) {
+        appDebugLog('resolveCarId profile: $e');
+      }
+    }
+
+    return (await sv.getGlobalVariable(sv.keyCarID)).trim();
+  }
+
+  /// ถังบนรถจาก session เช็คอินเตรียมงาน (กรณี API ยังไม่โหลดทัน)
+  Future<List<TankChangeModel>> loadSessionTruckBins() async {
+    final sv = Services();
+    final profileJson = await sv.getGlobalVariable(sv.keyUserProfile);
+    if (profileJson.trim().isEmpty) {
+      return <TankChangeModel>[];
+    }
+
+    try {
+      final profile = jsonDecode(profileJson);
+      final userKey = MobileCacheUserKey.fromUserinfo(profile);
+      if (userKey.isEmpty) {
+        return <TankChangeModel>[];
+      }
+
+      final sessionKey =
+          CheckInPrepareSessionCache.sessionKeyForUserAndToday(userKey);
+      if (sessionKey.isEmpty) {
+        return <TankChangeModel>[];
+      }
+
+      final raw = await sv.getGlobalVariable(sessionKey);
+      if (raw.trim().isEmpty) {
+        return <TankChangeModel>[];
+      }
+
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        return <TankChangeModel>[];
+      }
+
+      final binCar = decoded['bin_car'];
+      if (binCar is! List) {
+        return <TankChangeModel>[];
+      }
+
+      return binCar
+          .whereType<Map>()
+          .map((row) => TankChangeModel.fromJson(row))
+          .where((t) => t.qr.trim().isNotEmpty)
+          .toList();
+    } catch (e) {
+      appDebugLog('loadSessionTruckBins: $e');
+      return <TankChangeModel>[];
+    }
+  }
+
+  Future<ResultGroupData> getTankChange(
+    String dtgroup,
+    String dtgroupID,
+    BuildContext context,
+    String tnid, {
+    String? transactionCarId,
+  }) async {
+    List<TankChangeModel> listDataGroup1 = <TankChangeModel>[];
+    List<TankChangeModel> listDataGroup2 = <TankChangeModel>[];
     String qtyscan = '0';
 
-    await sv.getGlobalVariable(sv.keyCarID).then((carIDVal) async {
-      carID = carIDVal;
-      if(carIDVal==''){
-        //listData = new ResultGroupData(group1: [], group2: []);
-        listData = null;
-      } else {
-          if (!context.mounted) return;
-          //int gid2 = int.parse(id);
-          final params = {"group1": dtgroup, "gid1": dtgroupID, "group2": "car", "gid2": carIDVal, "tnid": tnid};
-          appDebugLog(params);
-          sv.apiUrl = 'api/mobiletankforchange';
-          await sv.postData(params,context,null).then((res) {
-            if (!context.mounted) return;
-            // appDebugLog(res);
-            if (res['statusCode'] == 200) {
-              final body = jsonDecode(res['body']);
-              if (body['fnsuccess'] == 'true') {
-                final x = TankChangeModel();
-                final data = body['data'];
-                qtyscan = body['qty_scan'];
-                listDataGroup1 = x.toMyLIST(data['group1'], null);
-                listDataGroup2 = x.toMyLIST(data['group2'], null);
-              } else {
-                appDebugLog(res['body']);
-              }
-            } else {
-              appDebugLog(res['body']);
-            }
-          }).catchError((onError) {
-            appDebugLog('err1->TankChangeService.getTransection():  $onError');
-          });
-      }
-    }).catchError((onError) {
-      appDebugLog('err2->TankChangeService.getGlobalVariable():  $onError');
-    });
-    if(carID!=''){listData = ResultGroupData(group1: listDataGroup1, group2: listDataGroup2, qtyscan: qtyscan);}
-    return listData ?? ResultGroupData(group1: <TankChangeModel>[], group2: <TankChangeModel>[], qtyscan: '0');
-  }  
-
-
-
-  Future<TankChangeModel?> scanQr(dynamic context,String dtGroup,HospitalsModel transection,List<TankChangeModel> dataGroup12,Position pos) async {
-    TankChangeModel? newData;
-
-    String zoneid = transection.zoneid;
-    
-    try {
-      final scanResult = await scanBarcodeOrQr(context as BuildContext);
-      String qrcode = scanResult ?? '';
-      if(Services().runOnMobliePhone==false){qrcode='01-0000117';}
-
-      if(qrcode!=''){
-        bool found = hasQrCode(qrcode, dataGroup12);
-        if(found==true){
-          // ถังบนรถจากเช็คอินเตรียมงานไม่มี zone ของ รพ. — ข้ามเมื่อลงที่โรงพยาบาล
-          if(transection.dtgroup!='hos' && transection.dtgroup!='fac'){
-            if(hasQrCodeOnSite(qrcode, dataGroup12,zoneid)==false){
-              Services().alertOK(context, 'คิวอาร์โค้ดผิดพลาด!!!', 'คิวอาร์โค้ดนี้ไม่ตรงสาย โปรดตรวจสอบข้อมูล!!!');
-              return null;            
-            }
+    final carID = await resolveCarId(transactionCarId: transactionCarId);
+    if (carID.isNotEmpty && context.mounted) {
+      final sv = Services()..showLoading = false;
+      final params = {
+        'group1': dtgroup,
+        'gid1': dtgroupID,
+        'group2': 'car',
+        'gid2': carID,
+        'tnid': tnid,
+      };
+      appDebugLog(params);
+      sv.apiUrl = 'api/mobiletankforchange';
+      try {
+        final res = await sv.postData(params, context, null);
+        if (context.mounted && res['statusCode'] == 200) {
+          final body = jsonDecode(res['body']);
+          if (body['fnsuccess'] == 'true') {
+            final x = TankChangeModel();
+            final data = body['data'];
+            qtyscan = body['qty_scan']?.toString() ?? '0';
+            listDataGroup1 = x.toMyLIST(data['group1'], null);
+            listDataGroup2 = x.toMyLIST(data['group2'], null);
+          } else {
+            appDebugLog(res['body']);
+            await changeFlowLog('getTankChange API fail: ${res['body']}', level: 'W');
           }
-          Services sv = Services();
-          String groupid = '';
-          await sv.getGlobalVariable(sv.keyCarID)
-          .then((value) async {
-            if(dtGroup=='car'){
-              if(value==''){
-                Services().alertOK(context, 'ทะเบียนรถผิดพลาด', 'โปรดสแกนทะเบียนรถ!!!');
-                return;
-              }
-              groupid = value;
-            }else{
-              dtGroup = transection.dtgroup;
-              if(dtGroup=='hos'){groupid = transection.hospitalid;}
-              if(dtGroup=='fac'){groupid = transection.factoryid;}
-            }
-            final svSave = Services();
-            svSave.showLoading = false;
-            final params = {
-              'id':'',
-              'inactive':'0',
-              'qr':qrcode, 
-              'tn_id':transection.id,
-              'dt_group':dtGroup,
-              'group_id':groupid,
-              "lat":pos.latitude.toString(),
-              "lng":pos.longitude.toString()
-            }; 
-            appDebugLog('params: $params');
-            svSave.apiUrl = 'api/savetanknoscanqrcode';
-            await svSave.postData(params,context,null)
-            .then((res){
-              var body = json.decode(res['body']);
-              String fnsuccess = body['fnsuccess'];
-              if(fnsuccess=='true'){
-                  String tankweight = body['tank_weight'].toString();
-                  String tankid = body['tank_id'].toString();
-                  String id = body['id'].toString();
-                  String qtyscan = body['qty_scan'].toString();
-                  var tmp = json.decode(json.encode({"id":id, "tank_weight":tankweight, "tank_id":tankid, "qr":qrcode, "qty_scan":qtyscan}));
-                  TankChangeModel data = TankChangeModel.fromJson(tmp);
-                  newData = data;
-              } else {
-                  newData = null;
-                  final msg = body['message']?.toString().trim() ?? 'บันทึกไม่สำเร็จ';
-                  if (context.mounted) {
-                    var title = 'สแกนถังไม่สำเร็จ';
-                    if (msg.contains('สแกนลงแล้ว') || msg.contains('สแกนซ้ำ')) {
-                      title = 'สแกนถังซ้ำ';
-                    } else if (msg.contains('โรงพยาบาล')) {
-                      title = 'ถังไม่ตรงโรงพยาบาล';
-                    }
-                    Services().alertOK(context, title, msg);
-                  }
-              }
-            })
-            .catchError((onError){
-              appDebugLog('err-3!!! scanQr(): $onError');
-              newData = null;
-            });
-          })
-          .catchError((onError){
-            appDebugLog('err-1!!! scanQr(): $onError');
-              newData = null;
-          });
         } else {
-          Services().alertOK(context, 'ผิดพลาด!!!', 'ไม่มีคิวอาร์โค้ดชุดนี้ในนรถ!!!');
+          appDebugLog(res['body']);
+          await changeFlowLog('getTankChange HTTP ${res['statusCode']}', level: 'W');
         }
+      } catch (onError) {
+        appDebugLog('err1->TankChangeService.getTankChange(): $onError');
+        await changeFlowLog('getTankChange error: $onError', level: 'E');
       }
-    } catch (e) {
-      appDebugLog('err-2!!! ScanQr(): $e');
-      newData = null;
+    } else {
+      await changeFlowLog('getTankChange no car id txnCar=$transactionCarId', level: 'W');
     }
-    return newData;
-  }
 
-
-  bool hasQrCode(String qr,List<TankChangeModel> dataGroup12){
-    bool found = false;
-    for(var d in dataGroup12) { 
-      // appDebugLog('hasQrCode---------------------');
-      // appDebugLog(d.qr);
-      if(d.qr==qr){found=true;break;}
-    }
-    return found;
-  }
-
-  bool hasQrCodeOnSite(String qr,List<TankChangeModel> dataGroup12,String zoneid){
-    bool found = false;
-    for(var d in dataGroup12) { 
-      if(d.qr==qr){
-        if(d.onsite==zoneid){
-          found=true;break;
-        }
+    if (listDataGroup2.isEmpty) {
+      listDataGroup2 = await loadSessionTruckBins();
+      if (listDataGroup2.isNotEmpty) {
+        await changeFlowLog('getTankChange truck bins from session: ${listDataGroup2.length}');
       }
     }
-    return found;
+
+    await changeFlowLog(
+      'getTankChange done car=$carID tn=$tnid hos=${listDataGroup1.length} truck=${listDataGroup2.length}',
+    );
+
+    return ResultGroupData(
+      group1: listDataGroup1,
+      group2: listDataGroup2,
+      qtyscan: qtyscan,
+    );
   }
 
+  Future<TankChangeModel?> scanQr(
+    BuildContext context,
+    String dtGroup,
+    HospitalsModel transection,
+    List<TankChangeModel> dataGroup12,
+    Position pos,
+  ) async {
+    await changeFlowLog('scanQr start dt=$dtGroup txn=${transection.id} truckList=${dataGroup12.length}');
+    try {
+      if (!context.mounted) return null;
+      final scanResult = await scanBarcodeOrQr(context);
+      var qrcode = scanResult?.trim() ?? '';
+      if (!Services().runOnMobliePhone) {
+        qrcode = '01-0000117';
+      }
+      if (qrcode.isEmpty) {
+        await changeFlowLog('scanQr cancelled (empty)');
+        return null;
+      }
+      await changeFlowLog('scanQr got qr=$qrcode');
 
+      final isHospitalDrop = transection.dtgroup == 'hos';
+      if (!isHospitalDrop && !hasQrCode(qrcode, dataGroup12)) {
+        if (context.mounted) {
+          await Services().alertOK(
+            context,
+            'ผิดพลาด!!!',
+            'ไม่มีคิวอาร์โค้ดชุดนี้ในรถ!!!',
+          );
+        }
+        return null;
+      }
 
+      if (!isHospitalDrop &&
+          transection.dtgroup != 'fac' &&
+          !hasQrCodeOnSite(qrcode, dataGroup12, transection.zoneid)) {
+        if (context.mounted) {
+          await Services().alertOK(
+            context,
+            'คิวอาร์โค้ดผิดพลาด!!!',
+            'คิวอาร์โค้ดนี้ไม่ตรงสาย โปรดตรวจสอบข้อมูล!!!',
+          );
+        }
+        return null;
+      }
 
+      final carId = await resolveCarId(transactionCarId: transection.carid);
+      var saveDtGroup = dtGroup;
+      String groupid;
+      if (saveDtGroup == 'car') {
+        if (carId.isEmpty) {
+          if (context.mounted) {
+            await Services().alertOK(
+              context,
+              'ทะเบียนรถผิดพลาด',
+              'โปรดสแกนทะเบียนรถ!!!',
+            );
+          }
+          return null;
+        }
+        groupid = carId;
+      } else {
+        saveDtGroup = transection.dtgroup;
+        if (saveDtGroup == 'hos') {
+          groupid = transection.hospitalid;
+        } else if (saveDtGroup == 'fac') {
+          groupid = transection.factoryid;
+        } else {
+          groupid = '';
+        }
+      }
 
+      final svSave = Services()..showLoading = false;
+      final params = <String, String>{
+        'id': '',
+        'inactive': '0',
+        'qr': qrcode,
+        'tn_id': transection.id,
+        'dt_group': saveDtGroup,
+        'group_id': groupid,
+        'lat': pos.latitude.toString(),
+        'lng': pos.longitude.toString(),
+      };
+      appDebugLog('params: $params');
+      await changeFlowLog('scanQr save params=$params');
+      svSave.apiUrl = 'api/savetanknoscanqrcode';
 
+      if (!context.mounted) {
+        return null;
+      }
+      final res = await svSave.postData(params, context, null);
+      final body = json.decode(res['body']);
+      final fnsuccess = body['fnsuccess']?.toString() ?? '';
 
+      if (fnsuccess == 'true') {
+        await changeFlowLog('scanQr save ok id=${body['id']} qr=$qrcode');
+        final tmp = <String, dynamic>{
+          'id': body['id']?.toString() ?? '',
+          'tank_weight': body['tank_weight']?.toString() ?? '',
+          'tank_id': body['tank_id']?.toString() ?? '',
+          'qr': qrcode,
+          'qty_scan': body['qty_scan']?.toString() ?? '0',
+        };
+        return TankChangeModel.fromJson(tmp);
+      }
 
+      final msg = body['message']?.toString().trim() ?? 'บันทึกไม่สำเร็จ';
+      await changeFlowLog('scanQr save fail: $msg', level: 'W');
+      if (context.mounted) {
+        var title = 'สแกนถังไม่สำเร็จ';
+        if (msg.contains('สแกนลงแล้ว') || msg.contains('สแกนซ้ำ')) {
+          title = 'สแกนถังซ้ำ';
+        } else if (msg.contains('โรงพยาบาล')) {
+          title = 'ถังไม่ตรงโรงพยาบาล';
+        } else if (msg.contains('ไม่อยู่ในรถ')) {
+          title = 'ถังไม่อยู่ในรถ';
+        }
+        await Services().alertOK(context, title, msg);
+      }
+      return null;
+    } catch (e, st) {
+      appDebugLog('err ScanQr(): $e');
+      await changeFlowLog('scanQr error: $e\n$st', level: 'E');
+      if (context.mounted) {
+        await Services().alertOK(
+          context,
+          'สแกนไม่สำเร็จ',
+          'เปิดกล้องหรือบันทึกไม่สำเร็จ — ลองอีกครั้ง',
+        );
+      }
+      return null;
+    }
+  }
 
+  bool hasQrCode(String qr, List<TankChangeModel> dataGroup12) {
+    for (final d in dataGroup12) {
+      if (d.qr == qr) {
+        return true;
+      }
+    }
+    return false;
+  }
 
+  bool hasQrCodeOnSite(
+    String qr,
+    List<TankChangeModel> dataGroup12,
+    String zoneid,
+  ) {
+    for (final d in dataGroup12) {
+      if (d.qr == qr && d.onsite == zoneid) {
+        return true;
+      }
+    }
+    return false;
+  }
 }
-
-
-// class ResultResponse {
-//   String fnsuccess;
-//   String msg;
-//   String id;
-//   ResultResponse({
-//     this.fnsuccess,
-//     this.msg,
-//     this.id
-//   });
-//   ResultResponse.fromJson(dynamic json) {
-//     fnsuccess = json['fnsuccess'].toString();
-//     msg = json['msg'].toString();
-//     id = json['id'].toString();
-//   }
-// }

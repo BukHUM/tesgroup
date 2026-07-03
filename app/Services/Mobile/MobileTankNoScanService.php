@@ -55,6 +55,11 @@ class MobileTankNoScanService
             if ($hosMsg !== null) {
                 return ['ok' => false, 'msg' => $hosMsg];
             }
+
+            $onTruckMsg = $this->assertTankOnTruckForHospitalDrop((int) $tank->id);
+            if ($onTruckMsg !== null) {
+                return ['ok' => false, 'msg' => $onTruckMsg];
+            }
         }
 
         $now = now();
@@ -269,5 +274,24 @@ class MobileTankNoScanService
     private function isDownScanGroup(string $dtGroup): bool
     {
         return in_array($dtGroup, ['hos', 'fac'], true);
+    }
+
+    private function assertTankOnTruckForHospitalDrop(int $qrId): ?string
+    {
+        if ($qrId < 1 || ! Schema::hasTable('tb_tank_no_scan')) {
+            return 'ไม่พบถังในระบบ';
+        }
+
+        $onTruck = DB::table('tb_tank_no_scan')
+            ->where('inactive', 0)
+            ->where('dt_group', 'car')
+            ->where('qr_id', $qrId)
+            ->exists();
+
+        if (! $onTruck) {
+            return 'ถังนี้ไม่อยู่ในรถ — สแกนถังขึ้นรถที่หน้าเช็คอินเตรียมงานก่อน';
+        }
+
+        return null;
     }
 }

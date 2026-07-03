@@ -7,6 +7,7 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -49,23 +50,24 @@ class _ChangeState extends State<Change> {
       title: widget.parameters.dtgroup == 'hos'
           ? 'สแกนถังลงโรงพยาบาล'
           : 'ลงถังไว้$titleAppbar',
-      actions: [
-        IconButton(
-          tooltip: 'โหลดใหม่',
-          icon: const Icon(Icons.refresh),
-          onPressed: () => getData(),
-        ),
-      ],
       body: ListView(
         children: <Widget>[
-          const SizedBox(height: 12.0,),
           if (_isLoading || _isScanning) _statusBanner(),
-          Text(
-            titleBody,
-            textAlign: TextAlign.center,
-            style: AppTheme.prompt(fontSize: 14, color: AppTheme.primary600),
+          GestureDetector(
+            onLongPress: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const DebugLogPage(),
+                ),
+              );
+            },
+            child: Text(
+              titleBody,
+              textAlign: TextAlign.center,
+              style: AppTheme.prompt(fontSize: 14, color: AppTheme.primary600),
+            ),
           ),
-          const SizedBox(height: 15.0,),
+          const SizedBox(height: 8.0),
           if (widget.parameters.dtgroup == 'hos')
             dataTableGroup(
               dataGroup1,
@@ -152,14 +154,19 @@ class _ChangeState extends State<Change> {
       child: DataTable(
         //columnSpacing: 0.0,
         horizontalMargin: 0.0,
-        headingRowHeight: 25.0,
+        headingRowHeight: 28.0,
         dataRowMinHeight: 28,
         dataRowMaxHeight: 28,
         columnSpacing: 0,
         columns: [
-          // DataColumn(label: Container(height: 60.0, child: Text('#',style: TextStyle(color: headColor),)), numeric: false, tooltip: ''),
-          DataColumn(label: SizedBox(height: 60.0, child: Text('คิวอาร์โค้ด',style: AppTheme.prompt(color: headColor, fontSize: 11),)), numeric: false, tooltip: ''),
-          DataColumn(label: SizedBox(height: 60.0, child: Text('นน.ถัง(กก.)',style: AppTheme.prompt(color: headColor, fontSize: 11),)), numeric: true, tooltip: ''),
+          DataColumn(
+            label: Text('คิวอาร์โค้ด', style: AppTheme.prompt(color: headColor, fontSize: 11)),
+            numeric: false,
+          ),
+          DataColumn(
+            label: Text('นน.ถัง(กก.)', style: AppTheme.prompt(color: headColor, fontSize: 11)),
+            numeric: true,
+          ),
         ],
         rows: dataGroup
             .map(
@@ -203,10 +210,8 @@ class _ChangeState extends State<Change> {
           : 'ลงถังไว้ $titleAppbar',
       height: 50,
       gradientColors: const [Color(0xFFF57F17), Color(0xFFFDD835)],
-      onPressed: () {
-        if (_isLoading || _isScanning) return;
-        unawaited(_onScanTank());
-      },
+      enabled: !_isScanning,
+      onPressed: () => unawaited(_onScanTank()),
     );
   }
   
@@ -230,38 +235,50 @@ class _ChangeState extends State<Change> {
   }
 
   Future<void> _onScanTank() async {
-    final gps = pos;
+    if (_isScanning) return;
+    await changeFlowLog('_onScanTank pressed loading=$_isLoading truck=${dataGroup2.length}');
+
+    var gps = pos;
     if (gps == null) {
-      Services().alertOK(context, 'GPS', 'กำลังหาตำแหน่ง — ลองอีกครั้งในไม่กี่วินาที');
-      return;
+      try {
+        gps = await GeoLocateServices().getUserLocation();
+        if (mounted) {
+          setState(() => pos = gps);
+        }
+      } catch (onError) {
+        appDebugLog('Change._onScanTank GPS: $onError');
+        await changeFlowLog('_onScanTank GPS error: $onError', level: 'E');
+      }
     }
-    if (widget.parameters.dtgroup == 'hos' && _countBins(dataGroup2) < 1) {
-      Services().alertOK(
+    if (gps == null) {
+      if (!mounted) return;
+      await Services().alertOK(
         context,
-        'ไม่มีถังในรถ',
-        'ยังไม่มีถังในรถ — สแกนถังขึ้นรถที่หน้าเช็คอินเตรียมงานก่อน',
+        'GPS',
+        'กำลังหาตำแหน่ง — ลองอีกครั้งในไม่กี่วินาที',
       );
       return;
     }
+
     setState(() => _isScanning = true);
     try {
-      while (mounted) {
-        final res = await TankChangeService().scanQr(
-          context,
-          'hos_fac',
-          widget.parameters,
-          dataGroup2,
-          gps,
-        );
-        if (!mounted || res == null) break;
-        final qr = res.qr;
-        final tmpDataGroup = dataGroup2.where((tmp) => tmp.qr != qr).toList();
-        setState(() {
-          dataGroup1.add(res);
-          dataGroup2 = tmpDataGroup;
-          qty = _countBins(dataGroup1).toString();
-        });
-      }
+      if (!mounted) return;
+      final res = await TankChangeService().scanQr(
+        context,
+        'hos_fac',
+        widget.parameters,
+        dataGroup2,
+        gps,
+      );
+      if (!mounted || res == null) return;
+
+      final qr = res.qr;
+      final tmpDataGroup = dataGroup2.where((tmp) => tmp.qr != qr).toList();
+      setState(() {
+        dataGroup1.add(res);
+        dataGroup2 = tmpDataGroup;
+        qty = _countBins(dataGroup1).toString();
+      });
     } finally {
       if (mounted) {
         setState(() => _isScanning = false);
@@ -286,6 +303,7 @@ class _ChangeState extends State<Change> {
         widget.parameters.groupid(),
         context,
         widget.parameters.id,
+        transactionCarId: widget.parameters.carid,
       );
       if (!mounted) return;
       setState(() {
