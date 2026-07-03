@@ -66,40 +66,49 @@ class _ChangeState extends State<Change> {
             style: AppTheme.prompt(fontSize: 14, color: AppTheme.primary600),
           ),
           const SizedBox(height: 15.0,),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Center(
-                  child: Text('รายการถังใน$titleAppbar', style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray700)),
+          if (widget.parameters.dtgroup == 'hos')
+            dataTableGroup(
+              dataGroup1,
+              AppTheme.primary600,
+              AppTheme.primary500,
+              fullWidth: true,
+            )
+          else ...<Widget>[
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: Center(
+                    child: Text('รายการถังใน$titleAppbar', style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray700)),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: Center(
-                  child: Text('รายการถังในรถ TES.', style: AppTheme.prompt(fontSize: 11, color: AppTheme.primary600)),
+                Expanded(
+                  child: Center(
+                    child: Text('รายการถังในรถ TES.', style: AppTheme.prompt(fontSize: 11, color: AppTheme.primary600)),
+                  ),
                 ),
-              ),
-            ],
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: dataTableGroup(
-                  dataGroup1,
-                  AppTheme.gray700,
-                  AppTheme.gray600,
+              ],
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  child: dataTableGroup(
+                    dataGroup1,
+                    AppTheme.gray700,
+                    AppTheme.gray600,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: dataTableGroup(
-                  dataGroup2,
-                  AppTheme.primary600,
-                  AppTheme.primary500,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: dataTableGroup(
+                    dataGroup2,
+                    AppTheme.primary600,
+                    AppTheme.primary500,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
       bottomNavigationBar: TesBottomBar(
@@ -112,7 +121,12 @@ class _ChangeState extends State<Change> {
   }
 
 
-  Widget dataTableGroup(List<TankChangeModel> dataGroup1,Color headColor,Color dataColor) {
+  Widget dataTableGroup(
+    List<TankChangeModel> dataGroup1,
+    Color headColor,
+    Color dataColor, {
+    bool fullWidth = false,
+  }) {
     int i = 1;
     List<TankChangeModel> dataGroup = <TankChangeModel>[];
     for (var item in dataGroup1) {
@@ -131,8 +145,10 @@ class _ChangeState extends State<Change> {
       // }
 
     return Container(
-      padding: EdgeInsets.fromLTRB(0, 5, 0, 0),
-      width: (MediaQuery.of(context).size.width-40) / 2, //185.5
+      padding: const EdgeInsets.fromLTRB(8, 5, 8, 0),
+      width: fullWidth
+          ? MediaQuery.of(context).size.width - 16
+          : (MediaQuery.of(context).size.width - 40) / 2,
       child: DataTable(
         //columnSpacing: 0.0,
         horizontalMargin: 0.0,
@@ -217,6 +233,14 @@ class _ChangeState extends State<Change> {
     final gps = pos;
     if (gps == null) {
       Services().alertOK(context, 'GPS', 'กำลังหาตำแหน่ง — ลองอีกครั้งในไม่กี่วินาที');
+      return;
+    }
+    if (widget.parameters.dtgroup == 'hos' && _countBins(dataGroup2) < 1) {
+      Services().alertOK(
+        context,
+        'ไม่มีถังในรถ',
+        'ยังไม่มีถังในรถ — สแกนถังขึ้นรถที่หน้าเช็คอินเตรียมงานก่อน',
+      );
       return;
     }
     setState(() => _isScanning = true);

@@ -70,6 +70,12 @@ class MobileTankNoScanService
             if ($blockMsg !== null) {
                 return ['ok' => false, 'msg' => $blockMsg];
             }
+
+            DB::table('tb_tank_no_scan')
+                ->where('inactive', 0)
+                ->where('dt_group', 'car')
+                ->where('qr_id', (int) $tank->id)
+                ->update(['inactive' => 1, 'updated_at' => $now]);
         }
 
         $payload = [

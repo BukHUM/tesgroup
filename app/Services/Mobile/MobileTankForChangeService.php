@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Schema;
  */
 class MobileTankForChangeService
 {
+    /** ถังขึ้นรถตอนเช็คอินเตรียมงานใช้ tn_id = -1 */
+    private const CAR_PREPARE_TN_ID = -1;
+
     public function __construct(
         private readonly MobileTankNoScanService $tankNoScan,
     ) {}
@@ -33,14 +36,15 @@ class MobileTankForChangeService
         $group1 = ($group1Key !== '' && $gid1 > 0)
             ? $this->tankNoScan->binListForChange($tnId, $group1Key, $gid1)
             : [];
+        $group2TnId = $group2Key === 'car' ? self::CAR_PREPARE_TN_ID : $tnId;
         $group2 = ($group2Key !== '' && $gid2 > 0)
-            ? $this->tankNoScan->binListForChange($tnId, $group2Key, $gid2)
+            ? $this->tankNoScan->binListForChange($group2TnId, $group2Key, $gid2)
             : [];
 
         $qtyScan = (int) DB::table('tb_tank_no_scan')
             ->where('inactive', 0)
             ->where('dt_group', 'car')
-            ->when($tnId >= 0, fn ($q) => $q->where('tn_id', $tnId))
+            ->where('tn_id', self::CAR_PREPARE_TN_ID)
             ->when($gid2 > 0, fn ($q) => $q->where('group_id', $gid2))
             ->count();
 

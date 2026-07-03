@@ -82,7 +82,8 @@ class TankChangeService {
       if(qrcode!=''){
         bool found = hasQrCode(qrcode, dataGroup12);
         if(found==true){
-          if(transection.dtgroup!='fac'){
+          // ถังบนรถจากเช็คอินเตรียมงานไม่มี zone ของ รพ. — ข้ามเมื่อลงที่โรงพยาบาล
+          if(transection.dtgroup!='hos' && transection.dtgroup!='fac'){
             if(hasQrCodeOnSite(qrcode, dataGroup12,zoneid)==false){
               Services().alertOK(context, 'คิวอาร์โค้ดผิดพลาด!!!', 'คิวอาร์โค้ดนี้ไม่ตรงสาย โปรดตรวจสอบข้อมูล!!!');
               return null;            
