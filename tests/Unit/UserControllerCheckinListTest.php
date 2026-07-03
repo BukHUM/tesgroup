@@ -184,5 +184,6 @@ class UserControllerCheckinListTest extends TestCase
 
         $this->assertSame('false', $payload['fnsuccess']);
         $this->assertStringContainsString('ไม่ใช่บัตรของคุณ', (string) ($payload['message'] ?? ''));
+        $this->assertStringContainsString('ก่อน', (string) ($payload['message'] ?? ''));
     }
 }

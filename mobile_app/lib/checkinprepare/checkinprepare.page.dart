@@ -5,7 +5,6 @@ import 'package:flutterapp/checkinprepare/checkinprepare.component.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
-import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -61,9 +60,8 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
       await contrl.restoreLocalSession(setState);
       await contrl.getdtFac(context, setState);
       contrl.ensureFactoryInDropdownList();
-      if (contrl.facID.isNotEmpty) {
-        await contrl.restoreTodaySession(context, setState);
-      }
+      // ไม่โหลด today-list จากเซิร์ฟเวอร์ตอนเปิดหน้า — แสดงเฉพาะที่สแกนใน session บนเครื่อง
+      // (restoreLocalSession ด้านบน) เพื่อไม่ให้รายการอุปกรณ์ค้างจากรอบก่อนหลังติดตั้งใหม่
       if (contrl.carID.isEmpty) {
         await contrl.restoreCarFromStorage(context, setState);
       }
@@ -208,7 +206,7 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                   const SizedBox(height: AppTheme.gapMd),
                   _sectionCard(
                     title:
-                        'รายการสแกนถังมูลฝอย ขึ้นรถแล้ว ${contrl.newscan} ถัง',
+                        'รายการสแกนถังมูลฝอย ขึ้นรถแล้ว ${contrl.tanksScannedOntoCarThisSession.length} ถัง',
                     titleColor: AppTheme.success,
                     children: <Widget>[
                       const SizedBox(height: AppTheme.gapMd),

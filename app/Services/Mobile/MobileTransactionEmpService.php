@@ -2,6 +2,8 @@
 
 namespace App\Services\Mobile;
 
+use App\Models\Transaction;
+use App\Services\TransactionPersonnelService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -9,6 +11,7 @@ class MobileTransactionEmpService
 {
     public function __construct(
         private readonly MobileTransactionEmpEnvelopeCache $envelopeCache,
+        private readonly TransactionPersonnelService $personnel = new TransactionPersonnelService,
     ) {}
 
     /**
@@ -32,6 +35,10 @@ class MobileTransactionEmpService
         $target = $this->resolveTarget($qrcode, $dtGroup);
         if ($target === null) {
             return ['ok' => false, 'msg' => 'ไม่พบคิวอาร์โค้ดในระบบ'];
+        }
+
+        if ($personnelViolation = $this->validatePersonnelAssignment($tnId, $dtGroup, (int) $target['qr_id'])) {
+            return ['ok' => false, 'msg' => $personnelViolation];
         }
 
         if ($orderViolation = $this->validateScanOrder($tnId, $dtGroup)) {
@@ -217,6 +224,37 @@ class MobileTransactionEmpService
         }
 
         return null;
+    }
+
+    private function validatePersonnelAssignment(int $transactionId, string $dtGroup, int $scannedUserId): ?string
+    {
+        $group = strtolower(trim($dtGroup));
+        if (! in_array($group, ['driver', 'worker'], true) || $scannedUserId < 1) {
+            return null;
+        }
+
+        $transaction = Transaction::query()->find($transactionId);
+        if ($transaction === null) {
+            return 'ไม่พบรายการขนส่ง';
+        }
+
+        $driverId = $this->personnel->resolveDriverId($transaction);
+        if ($group === 'driver') {
+            if ($driverId === null || $driverId !== $scannedUserId) {
+                return 'บัตรนี้ไม่ใช่คนขับของรายการขนส่งนี้ — สแกนบัตรคนขับที่ผูกในแผน';
+            }
+
+            return null;
+        }
+
+        for ($seq = 1; $seq <= 5; $seq++) {
+            $workerId = $this->personnel->resolveWorkerId($transaction, $seq);
+            if ($workerId !== null && $workerId === $scannedUserId) {
+                return null;
+            }
+        }
+
+        return 'พนักงานนี้ไม่ได้อยู่ในทีมของรายการขนส่งนี้ — สแกนได้เฉพาะทีมที่ผูกในแผน';
     }
 
     /**

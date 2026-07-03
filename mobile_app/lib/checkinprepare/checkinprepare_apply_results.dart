@@ -88,12 +88,6 @@ class CheckInPrepareApplyResults {
               List<MapDataLocalCheckIN>.from(controller.datas),
               rowsToApply,
             );
-      final tankcar = dataChkin['tankcar'];
-      if (tankcar is List && tankcar.isNotEmpty) {
-        controller.dataBin.group2 =
-            TankChangeServiceModel.toMyLIST(tankcar, null);
-        controller.syncNewscanCount();
-      }
     });
 
     for (var i = 0; i < checkin.length; i++) {
@@ -153,8 +147,9 @@ class CheckInPrepareApplyResults {
   Future<bool> applyTankSaveToBin(
     dynamic res,
     dynamic context,
-    void Function(void Function()) setState,
-  ) async {
+    void Function(void Function()) setState, {
+    String scannedQr = '',
+  }) async {
     if (res['statusCode'].toString() != '200') {
       await showCheckInPrepareAlert(
         context,
@@ -174,12 +169,44 @@ class CheckInPrepareApplyResults {
       return false;
     }
 
-    controller.newscan = '0';
+    final scanId = body['id']?.toString() ?? '';
+    final binCar = TankChangeServiceModel.toMyLIST(body['bin_car'], null);
+    TankChangeServiceModel? added;
+    for (final row in binCar) {
+      if (scanId.isNotEmpty && row.id == scanId) {
+        added = row;
+        break;
+      }
+    }
+    if (added == null && scannedQr.trim().isNotEmpty) {
+      for (final row in binCar) {
+        if (row.qr == scannedQr.trim()) {
+          added = row;
+          break;
+        }
+      }
+    }
+    added ??= TankChangeServiceModel(
+      id: scanId,
+      qrid: body['tank_id']?.toString() ?? '',
+      qr: scannedQr.trim(),
+      tankweight: body['tank_weight']?.toString() ?? '',
+      newscan: '1',
+    );
+    added.newscan = '1';
+
     setState(() {
       controller.dataBin.group1 =
           TankChangeServiceModel.toMyLIST(body['bin_fac'], null);
-      controller.dataBin.group2 =
-          TankChangeServiceModel.toMyLIST(body['bin_car'], null);
+      final qr = added!.qr.trim();
+      if (qr.isNotEmpty && !checkInPrepareBinInCar(controller, qr)) {
+        controller.dataBin.group2.add(added);
+      } else if (qr.isEmpty && scanId.isNotEmpty) {
+        final idx = controller.dataBin.group2.indexWhere((r) => r.id == scanId);
+        if (idx < 0) {
+          controller.dataBin.group2.add(added);
+        }
+      }
       controller.syncNewscanCount();
     });
     await controller.persistSession();

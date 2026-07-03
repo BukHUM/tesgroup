@@ -10,6 +10,7 @@ use App\Services\Mobile\MobileAppVersionService;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobileRemoteConfigService;
+use App\Services\Mobile\MobileCheckinEmployeeGuard;
 use App\Services\Mobile\MobileEndDayCheckoutService;
 use App\Services\Mobile\MobileStartWorkFactoryService;
 use App\Services\Mobile\MobileTeamCheckoutService;
@@ -314,15 +315,18 @@ class UserController extends Controller
             }
 
             if ($shiftDirection === 'in' && $target['type'] === 'emp' && $auth !== null) {
-                $authUserId = (int) $auth->id;
-                $targetUserId = (int) $target['user_id'];
                 $checkinMode = trim((string) ($validated['checkin_mode'] ?? ''));
-
-                if ($targetUserId !== $authUserId && $checkinMode === 'emp') {
-                    if (! $this->driverCheckedInToday($authUserId)) {
+                if ($checkinMode === 'emp') {
+                    $empViolation = app(MobileCheckinEmployeeGuard::class)->validateScan(
+                        MobileAuthUserResolver::toUser($auth),
+                        (int) $auth->id,
+                        (int) $target['user_id'],
+                        $target,
+                    );
+                    if ($empViolation !== null) {
                         return response()->json([
                             'fnsuccess' => 'false',
-                            'message' => $this->wrongEmployeeQrForDriverMessage($target, $qrcode),
+                            'message' => $empViolation,
                             'checkin' => [],
                             'tankcar' => [],
                             'appver' => $this->getAppVersion(),
@@ -620,30 +624,6 @@ class UserController extends Controller
         }
     }
 
-    private function driverCheckedInToday(int $userId): bool
-    {
-        if (! Schema::hasTable('tb_checkin')) {
-            return false;
-        }
-
-        $timeCol = CheckinTimeColumns::primary();
-        if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
-            $timeCol = 'checkin_time';
-        }
-
-        $query = DB::table('tb_checkin')
-            ->where('inactive', 0)
-            ->where('user_id', $userId)
-            ->where('checkin_type', 'emp')
-            ->whereDate($timeCol, now()->toDateString());
-
-        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
-            $query->where('shift_direction', 'in');
-        }
-
-        return $query->exists();
-    }
-
     /**
      * คนขับสแกนรถได้คันเดียวต่อรอบงาน — ห้ามมีรถคันที่สองที่ยังไม่เช็คเอาท์
      */
@@ -693,24 +673,6 @@ class UserController extends Controller
             'car_id' => (int) ($pending['user_id'] ?? 0),
             'name' => trim((string) ($pending['name'] ?? '')),
         ];
-    }
-
-    /**
-     * @param  array{type: string, user_id: int, full_name?: string, user_code?: string}  $target
-     */
-    private function wrongEmployeeQrForDriverMessage(array $target, string $qrcode): string
-    {
-        $name = trim((string) ($target['full_name'] ?? ''));
-        $code = trim((string) ($target['user_code'] ?? ''));
-        if ($code === '') {
-            $code = trim($qrcode);
-        }
-
-        $who = $name !== '' && $code !== ''
-            ? "{$name} ({$code})"
-            : ($name !== '' ? $name : ($code !== '' ? $code : 'พนักงานอื่น'));
-
-        return "บัตรพนักงานนี้เป็น {$who} ไม่ใช่บัตรของคุณ — กรุณาสแกนบัตรตนเอง";
     }
 
     /**

@@ -89,7 +89,7 @@ class CheckInPrepareController {
     }
   }
 
-  /// โหลดรายการ check-in วันนี้ของคนขับที่โรงกำจัดที่เลือก (เงียบ ๆ ตอนเปิดหน้า)
+  /// โหลดรายการ check-in วันนี้จากเซิร์ฟเวอร์ — ไม่เรียกตอนเปิดหน้าเตรียมงาน (ใช้ local session แทน)
   Future<void> restoreTodaySession(
     dynamic context,
     void Function(void Function()) setState,
@@ -441,8 +441,8 @@ class CheckInPrepareController {
       }
       final data = body['data'];
       setState(() {
+        // โหลดเฉพาะถังในโรงกำจัด (group1) สำหรับตรวจสอบตอนสแกน — ไม่เติม group2 จากเซิร์ฟเวอร์
         dataBin.group1 = TankChangeServiceModel.toMyLIST(data['group1'], null);
-        dataBin.group2 = TankChangeServiceModel.toMyLIST(data['group2'], null);
       });
     } catch (onError) {
       appDebugLog('err1->CheckInPrepareController.getDTchange():  $onError');
@@ -669,7 +669,12 @@ class CheckInPrepareController {
         await _results.applyCheckInList(res, ctx, setState);
       }
       if (typeProcess == 'tanktocar') {
-        final saved = await _results.applyTankSaveToBin(res, ctx, setState);
+        final saved = await _results.applyTankSaveToBin(
+          res,
+          ctx,
+          setState,
+          scannedQr: qrcode,
+        );
         if (!saved) {
           return;
         }
