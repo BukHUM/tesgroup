@@ -8,8 +8,10 @@
     ];
 @endphp
 
-<div class="lg:flex lg:items-start lg:gap-6">
-    <x-settings.settings-anchor-nav :sections="$anchorSections" />
+<div class="lg:flex lg:gap-6">
+    <aside class="mb-5 shrink-0 lg:mb-0 lg:w-52" aria-label="เมนูย่อยกฎการใช้งาน">
+        <x-settings.settings-anchor-nav :sections="$anchorSections" />
+    </aside>
 
     <div class="min-w-0 flex-1 space-y-4">
         <p class="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">

@@ -424,3 +424,15 @@ html.dark .search-highlight {
 #sidebar .tes-nav-link--active i:not(.tes-nav-chevron) {
     color: #fff !important;
 }
+
+/* Mobile settings — rules tab subsection nav (sticky within page scroll) */
+@media (min-width: 1024px) {
+    .mobile-settings-rules-nav {
+        position: sticky;
+        top: calc(var(--tes-header-h, 4rem) + 1rem);
+        z-index: 10;
+        max-height: calc(100vh - var(--tes-header-h, 4rem) - 2rem);
+        overflow-x: visible;
+        overflow-y: auto;
+    }
+}
