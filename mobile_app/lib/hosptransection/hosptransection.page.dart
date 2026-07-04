@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.controller.dart';
 import 'package:flutterapp/change/change.model.dart';
@@ -14,7 +16,9 @@ import 'package:flutterapp/hosptransection/hosptransection_session.dart';
 import 'package:flutterapp/hosptransection/hosptransection_speed_dial.dart';
 import 'package:flutterapp/hosptransection/hosptransection_summary_header.dart';
 import 'package:flutterapp/hosptransection/hosptransection_weight_table.dart';
+import 'package:flutterapp/hosptransection/hosptransection_work_bottom_state.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
+import 'package:flutterapp/hosptransection/weigh_flow_log.dart';
 import 'package:flutterapp/signature/signature.page.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -160,6 +164,10 @@ class _HospTransctionState extends State<HospTransction> {
   }
 
   Future<void> _openPhotos() async {
+    if (!_workBottomState.canPhotos) {
+      await _showWorkflowBlocked(_workBottomState.photosSubtitle);
+      return;
+    }
     if (!_validateTankCarForSign(context)) return;
     final txnId = int.tryParse(_parameters.id) ?? 0;
     if (txnId <= 0) return;
@@ -182,6 +190,10 @@ class _HospTransctionState extends State<HospTransction> {
   }
 
   Future<void> _openPin() async {
+    if (!_workBottomState.canPin) {
+      await _showWorkflowBlocked(_workBottomState.pinSubtitle);
+      return;
+    }
     if (!_validateTankCarForSign(context)) return;
     final txnId = int.tryParse(_parameters.id) ?? 0;
     if (txnId <= 0) return;
@@ -212,6 +224,10 @@ class _HospTransctionState extends State<HospTransction> {
   }
 
   Future<void> _openTesSign() async {
+    if (!_workBottomState.canTesSign) {
+      await _showWorkflowBlocked(_workBottomState.tesSubtitle);
+      return;
+    }
     if (!_validateTankCarForSign(context)) return;
     final value = await Navigator.of(context).push(
       MaterialPageRoute(
@@ -233,6 +249,44 @@ class _HospTransctionState extends State<HospTransction> {
     });
   }
 
+  Future<void> _openWeigh() async {
+    final bottom = _workBottomState;
+    weighFlowLog(
+      'tap_weigh_button',
+      'canWeigh=${bottom.canWeigh} sign=${_session.sign} gps=${_session.posGPS != null}',
+    );
+
+    if (!bottom.canWeigh) {
+      await _showWorkflowBlocked('ลงลายเซ็นต์แล้ว — ไม่สามารถชั่งเพิ่มได้');
+      return;
+    }
+
+    if (!mounted) return;
+    Services().flushBarAlert(
+      context,
+      'ชั่งน้ำหนัก',
+      'กำลังเปิด…',
+      2,
+      true,
+    );
+    await _actions.openScanQr();
+  }
+
+  HosptransectionWorkBottomState get _workBottomState =>
+      HosptransectionWorkBottomState(
+        weighedTankCount: _session.datas.length,
+        emp: _session.resultTransectionEMP,
+        signCount: _session.sign,
+      );
+
+  Future<void> _showWorkflowBlocked(String hint) async {
+    if (!mounted) return;
+    final message = hint == 'ถัดไป'
+        ? 'ทำขั้นก่อนหน้าให้เสร็จก่อน'
+        : 'ต้อง$hint';
+    await Services().alertOK(context, 'ยังทำขั้นนี้ไม่ได้', message);
+  }
+
   @override
   void dispose() {
     if (_scanQrBin.btSevices.isConnectedBluetooth) {
@@ -244,8 +298,11 @@ class _HospTransctionState extends State<HospTransction> {
 
   @override
   Widget build(BuildContext context) {
-    final pinDone = _session.resultTransectionEMP.customerConfirmed ||
-        _session.resultTransectionEMP.hossign == 'Y';
+    final bottom = _workBottomState;
+    final tankStats =
+        '${Services().fnnum(_session.datas.length, 0)} ถัง';
+    final weightStats =
+        'นน. ${Services().fnnum(_session.totalWasteWeight, 2)} กก.';
 
     return PopScope(
       canPop: false,
@@ -319,9 +376,8 @@ class _HospTransctionState extends State<HospTransction> {
                     child: TesGradientActionButton(
                       height: 44,
                       label: 'ถ่ายรูป',
-                      subtitle: _session.resultTransectionEMP.photosComplete
-                          ? 'ครบแล้ว'
-                          : 'หลักฐาน',
+                      subtitle: bottom.photosSubtitle,
+                      enabled: bottom.canPhotos,
                       gradientColors: AppGradients.homeMenuHospital,
                       onPressed: _openPhotos,
                     ),
@@ -330,9 +386,9 @@ class _HospTransctionState extends State<HospTransction> {
                   Expanded(
                     child: TesGradientActionButton(
                       height: 44,
-                      label: pinDone ? 'ยืนยันแล้ว' : 'ลูกค้า PIN',
-                      subtitle: 'ลูกค้ายืนยัน',
-                      enabled: !pinDone,
+                      label: bottom.pinLabel,
+                      subtitle: bottom.pinSubtitle,
+                      enabled: bottom.canPin,
                       gradientColors: AppGradients.arrived,
                       onPressed: _openPin,
                     ),
@@ -342,7 +398,8 @@ class _HospTransctionState extends State<HospTransction> {
                     child: TesGradientActionButton(
                       height: 44,
                       label: 'ลายเซ็นต์',
-                      subtitle: 'TES',
+                      subtitle: bottom.tesSubtitle,
+                      enabled: bottom.canTesSign,
                       gradientColors: const [
                         Color(0xFF2962FF),
                         Color(0xFF64B5F6),
@@ -355,11 +412,13 @@ class _HospTransctionState extends State<HospTransction> {
               const SizedBox(height: 8),
               TesGradientActionButton(
                 height: 52,
-                label: '+ ชั่งถังถัดไป (สแกน QR)',
-                subtitle:
-                    '${Services().fnnum(_session.datas.length, 0)} ถัง / นน. ${Services().fnnum(_session.totalWasteWeight, 2)} กก.',
-                gradientColors: AppGradients.hospital,
-                onPressed: _actions.openScanQr,
+                label: bottom.weighLabel,
+                subtitle: bottom.weighSubtitle(tankStats, weightStats),
+                enabled: true,
+                gradientColors: bottom.canWeigh
+                    ? AppGradients.hospital
+                    : const [AppTheme.gray400, AppTheme.gray500],
+                onPressed: () => unawaited(_openWeigh()),
               ),
             ],
           ),

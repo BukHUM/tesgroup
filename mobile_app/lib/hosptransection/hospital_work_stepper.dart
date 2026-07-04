@@ -75,35 +75,68 @@ class HospitalWorkStepper extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < steps.length; i++)
-            Expanded(
-              child: _stepColumn(
-                step: steps[i],
-                state: steps[i].done
-                    ? _HospitalWorkStepState.done
-                    : i == firstIncomplete
-                        ? _HospitalWorkStepState.current
-                        : _HospitalWorkStepState.upcoming,
-                leftLineDone: i > 0 && steps[i - 1].done,
-                rightLineDone: i < steps.length - 1 && steps[i].done,
-                showLeftLine: i > 0,
-                showRightLine: i < steps.length - 1,
-              ),
+          SizedBox(
+            height: _indicatorSize,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                for (var i = 0; i < steps.length; i++) ...[
+                  if (i > 0)
+                    Expanded(
+                      child: _WorkStepConnector(
+                        left: steps[i - 1],
+                        right: steps[i],
+                        leftIndex: i - 1,
+                        firstIncomplete: firstIncomplete,
+                      ),
+                    ),
+                  SizedBox(
+                    width: _indicatorSize,
+                    height: _indicatorSize,
+                    child: Center(
+                      child: _stepIndicator(
+                        steps[i],
+                        steps[i].done
+                            ? _HospitalWorkStepState.done
+                            : i == firstIncomplete
+                                ? _HospitalWorkStepState.current
+                                : _HospitalWorkStepState.upcoming,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              for (var i = 0; i < steps.length; i++)
+                Expanded(
+                  child: _stepLabels(
+                    step: steps[i],
+                    state: steps[i].done
+                        ? _HospitalWorkStepState.done
+                        : i == firstIncomplete
+                            ? _HospitalWorkStepState.current
+                            : _HospitalWorkStepState.upcoming,
+                    emphasize: i == firstIncomplete && !steps[i].done,
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _stepColumn({
+  Widget _stepLabels({
     required _StepUi step,
     required _HospitalWorkStepState state,
-    required bool leftLineDone,
-    required bool rightLineDone,
-    required bool showLeftLine,
-    required bool showRightLine,
+    required bool emphasize,
   }) {
     final labelColor = switch (state) {
       _HospitalWorkStepState.done => AppTheme.successDark,
@@ -114,23 +147,6 @@ class HospitalWorkStepper extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: showLeftLine
-                  ? _connectorLine(leftLineDone)
-                  : const SizedBox.shrink(),
-            ),
-            _stepIndicator(step, state),
-            Expanded(
-              child: showRightLine
-                  ? _connectorLine(rightLineDone)
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
         Text(
           step.label,
           maxLines: 1,
@@ -139,9 +155,7 @@ class HospitalWorkStepper extends StatelessWidget {
           style: AppTheme.prompt(
             fontSize: 11,
             color: labelColor,
-            fontWeight: state == _HospitalWorkStepState.current
-                ? FontWeight.w600
-                : FontWeight.w400,
+            fontWeight: emphasize ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
         if (step.detail != null && step.detail!.isNotEmpty)
@@ -150,17 +164,12 @@ class HospitalWorkStepper extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: AppTheme.prompt(fontSize: 10, color: AppTheme.gray600),
+            style: AppTheme.prompt(
+              fontSize: 10,
+              color: AppTheme.gray600,
+            ),
           ),
       ],
-    );
-  }
-
-  Widget _connectorLine(bool done) {
-    return Container(
-      height: 2,
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      color: done ? AppTheme.success : AppTheme.gray300,
     );
   }
 
@@ -207,6 +216,118 @@ class HospitalWorkStepper extends StatelessWidget {
         border: Border.all(color: border, width: borderWidth),
       ),
       child: Icon(step.icon, size: 15, color: fg),
+    );
+  }
+}
+
+class _WorkStepConnector extends StatelessWidget {
+  const _WorkStepConnector({
+    required this.left,
+    required this.right,
+    required this.leftIndex,
+    required this.firstIncomplete,
+  });
+
+  final _StepUi left;
+  final _StepUi right;
+  final int leftIndex;
+  final int firstIncomplete;
+
+  bool get _animate =>
+      leftIndex == firstIncomplete &&
+      !left.done &&
+      !right.done;
+
+  Color _color() {
+    if (left.done) {
+      return AppTheme.success;
+    }
+    if (_animate) {
+      return AppTheme.primary600;
+    }
+    return AppTheme.gray300;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _color();
+    if (!_animate) {
+      return SizedBox(
+        height: 2,
+        width: double.infinity,
+        child: ColoredBox(color: color),
+      );
+    }
+    return _WorkSlowPulseConnector(color: color);
+  }
+}
+
+class _WorkSlowPulseConnector extends StatefulWidget {
+  const _WorkSlowPulseConnector({required this.color});
+
+  final Color color;
+
+  @override
+  State<_WorkSlowPulseConnector> createState() => _WorkSlowPulseConnectorState();
+}
+
+class _WorkSlowPulseConnectorState extends State<_WorkSlowPulseConnector>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final pulseWidth = width * 0.38;
+            final left = (width + pulseWidth) * _controller.value - pulseWidth;
+            return Container(
+              height: 2,
+              width: double.infinity,
+              clipBehavior: Clip.hardEdge,
+              decoration: BoxDecoration(
+                color: widget.color.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(1),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: left,
+                    width: pulseWidth,
+                    top: 0,
+                    bottom: 0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: widget.color,
+                        borderRadius: BorderRadius.circular(1),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

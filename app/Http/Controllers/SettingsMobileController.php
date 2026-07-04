@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Services\Dashboard\DashboardRoleAssignmentService;
 use App\Services\Mobile\MobileCheckinGateService;
 use App\Services\Mobile\MobileRemoteConfigService;
+use App\Services\ApplicationLogRetentionService;
 use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,6 +18,7 @@ class SettingsMobileController extends Controller
     public function __construct(
         private readonly MobileRemoteConfigService $config,
         private readonly DashboardRoleAssignmentService $roleLayouts,
+        private readonly ApplicationLogRetentionService $appLogRetention,
     ) {}
 
     public function index(Request $request)
@@ -44,6 +46,11 @@ class SettingsMobileController extends Controller
 
         if ($tab === 'home') {
             $viewData = array_merge($viewData, $this->homeRolesViewData($request));
+        }
+
+        if ($tab === 'rules') {
+            $viewData['appLogRetentionDays'] = $this->appLogRetention->currentDays();
+            $viewData['appLogRetentionOptions'] = $this->appLogRetention->allowedDays();
         }
 
         return view('settings.mobile', $viewData);
@@ -98,6 +105,7 @@ class SettingsMobileController extends Controller
                 'mobile_checkin_stale_hours' => ['nullable', 'integer', 'min:'.($limits['mobile_checkin_stale_hours']['min'] ?? 1), 'max:'.($limits['mobile_checkin_stale_hours']['max'] ?? 168)],
                 'mobile_maintenance_enabled' => ['nullable', 'boolean'],
                 'mobile_maintenance_message' => ['nullable', 'string', 'max:'.($limits['mobile_maintenance_message']['max'] ?? 500)],
+                'mobile_client_logging_enabled' => ['nullable', 'boolean'],
             ],
             default => ['_tab' => ['required', Rule::in($tabKeys)]],
         })->validate();

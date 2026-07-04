@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
 
 /// Redacts common sensitive patterns before writing logs.
@@ -34,13 +33,12 @@ String redactSensitiveLogText(String input) {
   return s;
 }
 
-/// Debug / profile only: local file + console via [AppFileLogger].
-/// Release: no-op. Does not enqueue to [MobileServerLogSink].
+/// Debug / profile: local file + Laravel via [AppFileLogger] (ทุก build).
+/// Does not enqueue to [MobileServerLogSink] directly — ใช้ AppFileLogger แทน.
 void appDebugLog(Object? message, {String level = 'D'}) {
-  if (kReleaseMode) return;
   var s = redactSensitiveLogText(message?.toString() ?? '');
   if (s.length > 2000) s = '${s.substring(0, 2000)}…';
   unawaited(
-    AppFileLogger.instance.log(s, level: level, enqueueRemote: false),
+    AppFileLogger.instance.log(s, level: level, enqueueRemote: true),
   );
 }

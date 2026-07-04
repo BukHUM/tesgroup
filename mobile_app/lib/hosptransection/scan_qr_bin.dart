@@ -47,8 +47,9 @@ class ScanQrBin {
     List<HospTransectionModel> datas,
     HospitalsModel widgetParameter,
     dynamic qrcodecanover,
-    Position posGPS,
-  ) {
+    Position posGPS, {
+    String? capturedWeightKg,
+  }) {
     return _scanFlow.confirmAndSave(
       context: context as BuildContext,
       qrcode: qrcode,
@@ -57,6 +58,7 @@ class ScanQrBin {
       qrcodeCanOver: qrcodecanover,
       posGPS: posGPS,
       btServices: btSevices,
+      capturedWeightKg: capturedWeightKg,
     );
   }
 

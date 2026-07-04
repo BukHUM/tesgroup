@@ -4,6 +4,7 @@
         ['id' => 'rules-collection', 'label' => 'งานเก็บขน', 'icon' => 'fa-hospital'],
         ['id' => 'rules-start-work', 'label' => 'เริ่มงาน & โรงกำจัด', 'icon' => 'fa-industry'],
         ['id' => 'rules-end-day', 'label' => 'จบวัน', 'icon' => 'fa-moon'],
+        ['id' => 'rules-logging', 'label' => 'Log แอป', 'icon' => 'fa-file-lines'],
         ['id' => 'rules-maintenance', 'label' => 'ปิดปรับปรุงแอป', 'icon' => 'fa-screwdriver-wrench'],
     ];
 @endphp
@@ -16,6 +17,23 @@
     banner="กฎเหล่านี้ใช้กับพนักงานทั่วไปเมื่อไม่ได้ bypass — ฝั่ง server enforce แล้วสำหรับเช็คอินหน้างาน"
 >
     @include('settings.partials.mobile.field-groups', compact('values', 'checked'))
+
+    <x-settings.field-subsection
+        id="rules-logging"
+        title="Log แอปมือถือ"
+        description="ส่งทุกเหตุการณ์จากแอปขึ้น Laravel — แยกไฟล์รายวัน"
+        icon="fa-file-lines"
+        icon-bg="bg-slate-100"
+        icon-color="text-slate-600"
+    >
+        @include('settings.partials.mobile.logging-fields', array_merge(
+            compact('values', 'checked'),
+            [
+                'appLogRetentionDays' => $appLogRetentionDays ?? 30,
+                'appLogRetentionOptions' => $appLogRetentionOptions ?? [7, 14, 30],
+            ],
+        ))
+    </x-settings.field-subsection>
 
     <x-settings.field-subsection
         id="rules-maintenance"

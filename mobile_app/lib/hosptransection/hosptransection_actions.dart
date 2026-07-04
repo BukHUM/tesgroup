@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutterapp/documents/imagesdoca5/imagesdoca5.page.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
@@ -6,10 +8,14 @@ import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection_list_loader.dart';
 import 'package:flutterapp/hosptransection/hosptransection_tank_change_host.dart';
 import 'package:flutterapp/hosptransection/hosptransection_session.dart';
+import 'package:flutterapp/hosptransection/hosptransection_weigh_dialog.dart';
 import 'package:flutterapp/hosptransection/hosptransectionenterdata.page.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
+import 'package:flutterapp/hosptransection/scan_qr_bin_bluetooth.dart';
+import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/hosptransection/weigh_flow_log.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 
 /// Scan, save, delete, and navigation for the weight entry screen.
@@ -157,8 +163,11 @@ class HosptransectionActions {
     );
   }
 
-  void openScanQr() async {
+  Future<void> openScanQr() async {
+    weighFlowLog('openScanQr.start', 'sign=${session.sign} gps=${session.posGPS != null}');
+
     if (session.sign > 1) {
+      weighFlowLog('openScanQr.blocked', 'signed');
       Services().flushBarAlert(
         context,
         'คำเตือน!!!',
@@ -169,30 +178,151 @@ class HosptransectionActions {
       return;
     }
 
-    final connected = await scanQrBin.btSevices.ensureConnected(context);
-    if (!isMounted()) return;
-
-    if (connected) {
-      final res = await scanQrBin.scan(context, session.datas, parameters);
-      if (!isMounted()) return;
-      if (res != '') {
-        checkQRcodeOnSite(res);
-      }
-    } else if (!Services().runOnMobliePhone) {
-      session.qrcodeTest = '01-0000000';
-      checkQRcodeOnSite(session.qrcodeTest);
-    } else {
-      Services().flushBarAlert(
+    if (session.posGPS == null) {
+      weighFlowLog('openScanQr.gps_fetch');
+      await _runBusyOverlay(
+        message: 'กำลังหาตำแหน่ง GPS…',
+        task: refreshGps,
+      );
+    }
+    if (!isMounted()) {
+      weighFlowLog('openScanQr.abort', 'unmounted_after_gps');
+      return;
+    }
+    if (session.posGPS == null) {
+      weighFlowLog('openScanQr.gps_missing');
+      await Services().alertOK(
         context,
-        'Blutooth!!!',
-        'การเชิ่อมต่อ บลูธูท ผิดพลาด!!!',
-        15,
-        true,
+        'GPS ไม่พร้อม',
+        'ไม่พบตำแหน่ง GPS — เปิดบริการตำแหน่งแล้วลองใหม่',
+      );
+      return;
+    }
+
+    try {
+      await _runWeighTankLoop();
+    } catch (e, st) {
+      weighFlowLog('openScanQr.error', e);
+      appDebugLog('openScanQr failed: $e\n$st');
+      if (!isMounted()) return;
+      await Services().alertOK(
+        context,
+        'ผิดพลาด',
+        'ไม่สามารถเริ่มชั่งน้ำหนักได้ — ลองใหม่อีกครั้ง',
       );
     }
   }
 
-  void checkQRcodeOnSite(String qrCode) {
+  /// สแกน QR → ชั่ง → ยืนยัน → บันทึก (ทำซ้ำได้ถ้ามีถังถัดไป)
+  Future<void> _runWeighTankLoop() async {
+    while (isMounted()) {
+      weighFlowLog('weigh_loop.scan_start');
+      final qr = await scanQrBin.scan(context, session.datas, parameters);
+      if (!isMounted()) return;
+      if (qr.isEmpty) {
+        weighFlowLog('weigh_loop.scan_cancelled');
+        return;
+      }
+
+      final qrError = _validateQrOnSite(qr);
+      if (qrError != null) {
+        weighFlowLog('weigh_loop.qr_invalid', qrError);
+        await Services().alertOK(context, 'คิวอาร์โค้ดผิดพลาด!!!', qrError);
+        return;
+      }
+      weighFlowLog('weigh_loop.qr_ok', qr);
+
+      final weight = await _readScaleWeightAfterScan();
+      if (!isMounted()) return;
+      if (weight == null) return;
+
+      final weightLabel = Services().fnnum(weight, 2);
+      final confirmed = await showConfirmWeighDialog(
+        context,
+        qrCode: qr,
+        weightKg: weightLabel,
+      );
+      if (!confirmed || !isMounted()) {
+        weighFlowLog('weigh_loop.confirm_cancelled');
+        return;
+      }
+
+      final saved = await _saveTankWeigh(qr, weight);
+      if (!saved || !isMounted()) return;
+
+      weighFlowLog('weigh_loop.saved', qr);
+      final next = await showWeighNextTankDialog(context);
+      if (!next || !isMounted()) return;
+    }
+  }
+
+  /// หลังสแกน QR — เชื่อมเครื่องชั่งและรอน้ำหนักนิ่ง
+  Future<String?> _readScaleWeightAfterScan() async {
+    if (!Services().runOnMobliePhone) {
+      return '111.11';
+    }
+
+    var connected = false;
+    await _runBusyOverlay(
+      message: 'วางถังบนเครื่องชั่ง…\nกำลังเชื่อมต่อและอ่านน้ำหนัก',
+      task: () async {
+        connected = await scanQrBin.btSevices.ensureConnected(context);
+      },
+    );
+    if (!isMounted()) return null;
+    if (!connected) {
+      await Services().alertOK(
+        context,
+        'เชื่อมต่อเครื่องชั่งไม่ได้',
+        'ตรวจสอบ Bluetooth (HC-05 / TES-GROUP) แล้วลองใหม่',
+      );
+      return null;
+    }
+
+    final weight = await ScanQrBinBluetooth.waitForWeight(
+      scanQrBin.btSevices,
+      timeout: const Duration(seconds: 8),
+    );
+    if ((double.tryParse(weight) ?? 0) <= 0) {
+      if (!isMounted()) return null;
+      await Services().alertOK(
+        context,
+        'น้ำหนักไม่ถูกต้อง',
+        'วางถังบนเครื่องชั่งให้ครบ รอให้น้ำหนักนิ่งแล้วลองใหม่',
+      );
+      return null;
+    }
+    weighFlowLog('weigh_loop.weight_ok', weight);
+    return weight;
+  }
+
+  Future<bool> _saveTankWeigh(String qr, String weightKg) async {
+    if (session.posGPS == null) {
+      await Services().alertOK(
+        context,
+        'GPS ไม่พร้อม',
+        'ไม่พบตำแหน่ง GPS — ไม่สามารถบันทึกน้ำหนักได้',
+      );
+      return false;
+    }
+
+    final res = await scanQrBin.subScanConfirm(
+      context,
+      qr,
+      session.datas,
+      parameters,
+      session.qrcodecanover,
+      session.posGPS!,
+      capturedWeightKg: weightKg,
+    );
+    if (!isMounted()) return false;
+    session.applyList(res);
+    onChanged();
+    return true;
+  }
+
+  /// คืนข้อความ error ถ้า QR ไม่ผ่าน — null = ใช้ได้
+  String? _validateQrOnSite(String qrCode) {
     var found = qrCode == '01-0000000';
     var onsite = '';
 
@@ -209,35 +339,98 @@ class HosptransectionActions {
 
     if (!found) {
       if (parameters.tankcar == 'Y') {
-        Services().alertOK(
-          context,
-          'คิวอาร์โค้ดผิดพลาด!!!',
-          'ไม่มีคิวอาร์โค้ดในโรงพยาบาลนี้!!!',
-        );
-        return;
+        return 'ไม่มีคิวอาร์โค้ดในโรงพยาบาลนี้!!!';
       }
       found = true;
     }
 
-    if (!found) return;
+    if (!found) return 'ไม่พบคิวอาร์โค้ด';
 
     var paramZoneId = parameters.zoneid;
     if (qrCode == '01-0000000') {
       paramZoneId = onsite;
     }
-    if (paramZoneId == onsite) {
-      subScanQrCode(qrCode);
-    } else {
-      Services().alertOK(
-        context,
-        'คิวอาร์โค้ดผิดพลาด!!!',
-        'คิวอาร์โค้ดไม่ตรงสาย โปรดตรวจสอบถังเบอร์นี้!!!',
-      );
+    if (paramZoneId != onsite) {
+      return 'คิวอาร์โค้ดไม่ตรงสาย โปรดตรวจสอบถังเบอร์นี้!!!';
+    }
+    return null;
+  }
+
+  Future<void> _runBusyOverlay({
+    required String message,
+    required Future<void> Function() task,
+  }) async {
+    if (!isMounted()) {
+      await task();
+      return;
+    }
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      useRootNavigator: true,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Card(
+            margin: const EdgeInsets.all(32),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(
+                    message,
+                    style: AppTheme.prompt(fontWeight: FontWeight.w600),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    try {
+      await task();
+    } finally {
+      if (isMounted() && context.mounted) {
+        final nav = Navigator.of(context, rootNavigator: true);
+        if (nav.canPop()) {
+          nav.pop();
+        }
+      }
     }
   }
 
+  void checkQRcodeOnSite(String qrCode) {
+    final error = _validateQrOnSite(qrCode);
+    if (error != null) {
+      Services().alertOK(
+        context,
+        'คิวอาร์โค้ดผิดพลาด!!!',
+        error,
+      );
+      return;
+    }
+    subScanQrCode(qrCode);
+  }
+
   void subScanQrCode(String qrCode) {
-    if (session.posGPS == null) return;
+    if (session.posGPS == null) {
+      unawaited(
+        Services().alertOK(
+          context,
+          'GPS ไม่พร้อม',
+          'ไม่พบตำแหน่ง GPS — ไม่สามารถบันทึกน้ำหนักได้',
+        ),
+      );
+      return;
+    }
     scanQrBin
         .subScanConfirm(
       context,

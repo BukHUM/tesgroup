@@ -301,65 +301,49 @@ class HospitalCollectionStatusStepRow extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(top: 4),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < steps.length; i++)
-            Expanded(
-              child: _stepColumn(
-                step: steps[i],
-                left: i > 0 ? steps[i - 1] : null,
-                right: i < steps.length - 1 ? steps[i + 1] : null,
-                showLeftLine: i > 0,
-                showRightLine: i < steps.length - 1,
-              ),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              for (var i = 0; i < steps.length; i++) ...[
+                if (i > 0)
+                  Expanded(
+                    child: _StepConnector(
+                      left: steps[i - 1],
+                      right: steps[i],
+                    ),
+                  ),
+                _StepNodeIcon(step: steps[i]),
+              ],
+            ],
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              for (final step in steps)
+                Expanded(
+                  child: Text(
+                    step.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: AppTheme.prompt(
+                      fontSize: 9,
+                      height: 1.1,
+                      fontWeight:
+                          step.state == HospitalCollectionStepState.current
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                      color: _stepLabelColor(step.state),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _stepColumn({
-    required HospitalCollectionStatusStep step,
-    required HospitalCollectionStatusStep? left,
-    required HospitalCollectionStatusStep? right,
-    required bool showLeftLine,
-    required bool showRightLine,
-  }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: showLeftLine && left != null
-                  ? _StepConnector(left: left, right: step)
-                  : const SizedBox.shrink(),
-            ),
-            _StepNodeIcon(step: step),
-            Expanded(
-              child: showRightLine && right != null
-                  ? _StepConnector(left: step, right: right)
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ),
-        const SizedBox(height: 2),
-        Text(
-          step.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: AppTheme.prompt(
-            fontSize: 9,
-            height: 1.1,
-            fontWeight: step.state == HospitalCollectionStepState.current
-                ? FontWeight.w600
-                : FontWeight.w500,
-            color: _stepLabelColor(step.state),
-          ),
-        ),
-      ],
     );
   }
 
@@ -441,7 +425,6 @@ class _StepConnector extends StatelessWidget {
     if (!_animate) {
       return Container(
         height: 2,
-        margin: const EdgeInsets.symmetric(horizontal: 2),
         color: color.withValues(alpha: 0.45),
       );
     }
@@ -490,7 +473,6 @@ class _SlowPulseConnectorState extends State<_SlowPulseConnector>
             final left = (width + pulseWidth) * _controller.value - pulseWidth;
             return Container(
               height: 2,
-              margin: const EdgeInsets.symmetric(horizontal: 2),
               clipBehavior: Clip.hardEdge,
               decoration: BoxDecoration(
                 color: widget.color.withValues(alpha: 0.18),

@@ -1,0 +1,60 @@
+---
+description: แอปมือถือส่ง log ทุกอย่างขึ้น Laravel แยกไฟล์รายวัน เก็บตามที่ตั้งค่าหลังบ้าน
+globs: mobile_app/**/*
+alwaysApply: false
+---
+
+# Mobile Logging → Laravel (ทุกเหตุการณ์)
+
+งานที่เกี่ยวกับแอปมือถือ **ต้องส่ง log ทุกอย่างขึ้น Laravel** เพื่อวิเคราะห์ปัญหา — ปริมาณมากเป็นเรื่องปกติ
+
+## สถาปัตยกรรม
+
+| ชั้น | รายละเอียด |
+|------|------------|
+| แอป | `AppFileLogger.log(..., enqueueRemote: true)` หรือ `MobileServerLogSink.enqueue` |
+| API | `POST /api/mobile/logs` (Sanctum, batch) |
+| ไฟล์เซิร์ฟเวอร์ | **`storage/logs/mobile-app-YYYY-MM-DD.log`** — แยกไฟล์ต่อวัน (Monolog `daily`) |
+| เก็บกี่วัน | **ตั้งค่าหลังบ้าน** → ตั้งค่าระบบ → Audit log → «การเก็บและล้างไฟล์ Log» (`app_log_retention_days`) — ตัวเลือก **7 / 14 / 30 / 60 / 90 / 180 / 365** วัน |
+| ลบอัตโนมัติ | `logs:prune` ทุกวัน 02:15 |
+| เปิด/ปิดส่งจากแอป | ตั้งค่าแอปมือถือ → กฎการใช้งาน → **Log แอป** → `mobile_client_logging_enabled` |
+
+เอกสาร: `docs/MOBILE_API_CONTRACT.md` §1.1 · `config/logging.php` channel `mobile_app`
+
+## กฎฝั่ง Flutter
+
+1. **ส่งทุกเหตุการณ์ที่เกี่ยวกับ flow / API / error** — ใช้ `AppFileLogger` ค่า default `enqueueRemote: true`
+2. **ห้ามใช้ `appDebugLog` อย่างเดียว** — ต้องเขียนลง `AppFileLogger` ด้วย (หรือแก้ `appDebugLog` ให้ส่ง server เสมอ)
+3. **Prefix ค้นหา** — `[WEIGH]`, `[SYNC]`, `[HTTP]` ฯลฯ
+4. **`enqueueRemote: false`** — เฉพาะกรณีพิเศษ + comment เหตุผล (เช่น body ใหญ่ที่ redact แล้วยังไม่พอ)
+5. **Redact** — `redactSensitiveLogText` ก่อนส่ง
+6. **เคารพ `client_logging_enabled`** จาก remote config — `MobileServerLogSink` ตรวจก่อนส่ง
+
+```dart
+// ✅ GOOD — ไฟล์ในเครื่อง + Laravel
+AppFileLogger.instance.log('[WEIGH] tap | canWeigh=$canWeigh');
+
+// ✅ GOOD — helper flow
+void weighFlowLog(String step, [Object? detail]) {
+  AppFileLogger.instance.log(
+    '[WEIGH] $step${detail == null ? '' : ' | $detail'}',
+    enqueueRemote: true,
+  );
+}
+```
+
+## กฎฝั่ง Laravel
+
+- ใช้ channel `mobile_app` / `MobileAppLogController` ที่มีอยู่ — อย่าสร้าง endpoint log ซ้ำ
+- `MobileAppLoggingService::applyMonologRetention()` sync วันเก็บกับ `ApplicationLogRetentionService`
+- อย่า log token/password ลง `mobile_app` channel
+
+## หลัง implement
+
+- สรุปงานระบุ path: `storage/logs/mobile-app-*.log` และ grep prefix ที่ใช้
+- ทดสอบ: login แอป → ทำ action → ตรวจไฟล์บน server
+
+## ข้อยกเว้น
+
+- ถามคำถาม / review อย่างเดียว
+- Unit test ที่ไม่ต้องการ side-effect ส่ง HTTP

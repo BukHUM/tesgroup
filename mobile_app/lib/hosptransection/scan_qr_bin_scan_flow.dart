@@ -25,31 +25,34 @@ class ScanQrBinScanFlow {
     required dynamic qrcodeCanOver,
     required Position posGPS,
     required BluetoothServices btServices,
+    String? capturedWeightKg,
   }) async {
     if (qrcode.isEmpty) {
       return datas;
     }
 
-    var qtyWeight = '0.00';
+    var qtyWeight = capturedWeightKg?.trim() ?? '';
 
-    if (Services().runOnMobliePhone) {
-      final connected = await btServices.ensureConnected(context);
-      if (!connected) {
-        if (context.mounted) {
-          await Services().alertOK(
-            context,
-            'Blutooth!!!',
-            'การเชิ่อมต่อ บลูธูท ผิดพลาด!!!',
-          );
+    if (qtyWeight.isEmpty) {
+      if (Services().runOnMobliePhone) {
+        final connected = await btServices.ensureConnected(context);
+        if (!connected) {
+          if (context.mounted) {
+            await Services().alertOK(
+              context,
+              'Blutooth!!!',
+              'การเชิ่อมต่อ บลูธูท ผิดพลาด!!!',
+            );
+          }
+          return datas;
         }
-        return datas;
+        qtyWeight = ScanQrBinBluetooth.readWeight(btServices);
+        if (qtyWeight.isEmpty) {
+          qtyWeight = '0.00';
+        }
+      } else {
+        qtyWeight = '111.11';
       }
-      qtyWeight = ScanQrBinBluetooth.readWeight(btServices);
-      if (qtyWeight.isEmpty) {
-        qtyWeight = '0.00';
-      }
-    } else {
-      qtyWeight = '111.11';
     }
 
     if (ScanQrBinDuplicate.shouldBlockSave(qrcode, datas, qrcodeCanOver)) {

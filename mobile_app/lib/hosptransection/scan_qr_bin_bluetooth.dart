@@ -20,4 +20,21 @@ class ScanQrBinBluetooth {
     }
     return qtyWeight;
   }
+
+  /// รอค่าน้ำหนักจากเครื่องชั่งสั้นๆ หลังเชื่อมต่อแล้ว
+  static Future<String> waitForWeight(
+    BluetoothServices btServices, {
+    Duration timeout = const Duration(seconds: 4),
+    Duration interval = const Duration(milliseconds: 250),
+  }) async {
+    final deadline = DateTime.now().add(timeout);
+    while (DateTime.now().isBefore(deadline)) {
+      final weight = readWeight(btServices);
+      if ((double.tryParse(weight) ?? 0) > 0) {
+        return weight;
+      }
+      await Future<void>.delayed(interval);
+    }
+    return readWeight(btServices);
+  }
 }

@@ -97,6 +97,16 @@ class AppServiceProvider extends ServiceProvider
         $this->registerAuditableModelObservers();
         $this->warnIfCacheEnvMismatch();
         $this->configurePortalRateLimiting();
+        $this->configureMobileAppLogging();
+    }
+
+    protected function configureMobileAppLogging(): void
+    {
+        try {
+            app(\App\Services\Mobile\MobileAppLoggingService::class)->applyMonologRetention();
+        } catch (\Throwable) {
+            // DB อาจยังไม่พร้อมระหว่าง migrate / install
+        }
     }
 
     protected function configurePortalRateLimiting(): void

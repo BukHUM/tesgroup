@@ -1,0 +1,62 @@
+import 'package:flutterapp/empscan/empscan.model.dart';
+
+/// สถานะปุ่มล่างหน้างานชั่ง — เปิดตามลำดับ ชั่ง → รูป → PIN → ลายเซ็น TES
+class HosptransectionWorkBottomState {
+  const HosptransectionWorkBottomState({
+    required this.weighedTankCount,
+    required this.emp,
+    required this.signCount,
+  });
+
+  final int weighedTankCount;
+  final ResultTransectionEMP emp;
+  final int signCount;
+
+  bool get hasWeighed => weighedTankCount > 0;
+
+  bool get photosComplete => emp.photosComplete;
+
+  bool get pinComplete =>
+      emp.customerConfirmed || emp.hossign == 'Y';
+
+  bool get tesSignComplete => signCount >= 2;
+
+  bool get workflowLocked => tesSignComplete;
+
+  bool get canWeigh => !workflowLocked && signCount <= 1;
+
+  bool get canPhotos => hasWeighed && !photosComplete && !workflowLocked;
+
+  bool get canPin => hasWeighed && photosComplete && !pinComplete && !workflowLocked;
+
+  bool get canTesSign =>
+      hasWeighed && photosComplete && pinComplete && !tesSignComplete;
+
+  String get weighLabel => 'ชั่งน้ำหนัก';
+
+  String weighSubtitle(String tankCountLabel, String weightLabel) {
+    return 'สแกน QR → ชั่ง → ยืนยัน · $tankCountLabel / $weightLabel';
+  }
+
+  String get photosSubtitle {
+    if (!hasWeighed) return 'ชั่งก่อน';
+    if (photosComplete) return 'ครบแล้ว';
+    return 'ถัดไป';
+  }
+
+  String get pinLabel => pinComplete ? 'ยืนยันแล้ว' : 'ลูกค้า PIN';
+
+  String get pinSubtitle {
+    if (!hasWeighed) return 'ชั่งก่อน';
+    if (!photosComplete) return 'ถ่ายรูปก่อน';
+    if (pinComplete) return 'ลูกค้ายืนยัน';
+    return 'ถัดไป';
+  }
+
+  String get tesSubtitle {
+    if (!hasWeighed) return 'ชั่งก่อน';
+    if (!photosComplete) return 'ถ่ายรูปก่อน';
+    if (!pinComplete) return 'PIN ก่อน';
+    return 'TES';
+  }
+}

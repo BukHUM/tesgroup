@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutterapp/api/app_api_client.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/utils/token_secure_store.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -38,6 +39,9 @@ class MobileServerLogSink {
     String level = 'I',
     Map<String, dynamic>? extra,
   }) {
+    if (!_clientLoggingEnabled()) {
+      return;
+    }
     var m = message;
     if (m.length > 8000) {
       m = '${m.substring(0, 8000)}…';
@@ -68,6 +72,14 @@ class MobileServerLogSink {
     if (u == 'W' || u == 'WARN' || u == 'WARNING') return 'warning';
     if (u == 'D' || u == 'DEBUG') return 'debug';
     return 'info';
+  }
+
+  bool _clientLoggingEnabled() {
+    try {
+      return MobileConfigService.instance.config.flags.clientLoggingEnabled;
+    } catch (_) {
+      return true;
+    }
   }
 
   Future<String?> _bearerToken() async {

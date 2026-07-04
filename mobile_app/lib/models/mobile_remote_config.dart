@@ -126,6 +126,7 @@ class MobileRemoteConfigFlags {
     required this.blockTodayWhenScheduledDuePending,
     required this.requireEquipmentReturnBeforeEndDay,
     required this.showCheckinPrepareFactorySelector,
+    required this.clientLoggingEnabled,
   });
 
   final bool demoModeActive;
@@ -148,6 +149,7 @@ class MobileRemoteConfigFlags {
   final bool blockTodayWhenScheduledDuePending;
   final bool requireEquipmentReturnBeforeEndDay;
   final bool showCheckinPrepareFactorySelector;
+  final bool clientLoggingEnabled;
 
   factory MobileRemoteConfigFlags.defaults() {
     return const MobileRemoteConfigFlags(
@@ -171,6 +173,7 @@ class MobileRemoteConfigFlags {
       blockTodayWhenScheduledDuePending: true,
       requireEquipmentReturnBeforeEndDay: false,
       showCheckinPrepareFactorySelector: true,
+      clientLoggingEnabled: true,
     );
   }
 
@@ -214,6 +217,10 @@ class MobileRemoteConfigFlags {
         json['show_checkin_prepare_factory_selector'],
         defaultValue: true,
       ),
+      clientLoggingEnabled: _parseBool(
+        json['client_logging_enabled'],
+        defaultValue: true,
+      ),
     );
   }
 
@@ -238,6 +245,7 @@ class MobileRemoteConfigFlags {
         'block_today_when_scheduled_due_pending': blockTodayWhenScheduledDuePending,
         'require_equipment_return_before_end_day': requireEquipmentReturnBeforeEndDay,
         'show_checkin_prepare_factory_selector': showCheckinPrepareFactorySelector,
+        'client_logging_enabled': clientLoggingEnabled,
       };
 }
 

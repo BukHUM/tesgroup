@@ -42,6 +42,9 @@ return [
         'mobile_maintenance_enabled' => '0',
         'mobile_maintenance_message' => 'ระบบปิดปรับปรุงชั่วคราว กรุณาลองใหม่ภายหลัง',
 
+        // Client logging → Laravel storage/logs/mobile-app-*.log
+        'mobile_client_logging_enabled' => '1',
+
         // Menu feature flags
         'mobile_menu_collection_enabled' => '1',
         'mobile_menu_factory_enabled' => '1',
@@ -116,6 +119,7 @@ return [
         'mobile_require_equipment_before_departure' => 'บังคับสแกนอุปกรณ์ก่อนเดินทาง',
         'mobile_require_tank_on_truck_before_departure' => 'บังคับสแกนถังขึ้นรถก่อนเดินทาง',
         'mobile_maintenance_enabled' => 'ปิดปรับปรุงแอป',
+        'mobile_client_logging_enabled' => 'ส่ง log แอปขึ้นเซิร์ฟเวอร์',
         'mobile_hospital_checkin_radius_km' => 'รัศมีเช็คอิน รพ.',
         'mobile_factory_checkin_radius_km' => 'รัศมีเช็คอินโรงกำจัด',
     ],

@@ -174,6 +174,18 @@ class MobileRemoteConfigService
     {
         $this->saveFieldSection($input);
         $this->saveMaintenanceSection($input);
+        $this->saveLoggingSection($input);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    private function saveLoggingSection(array $input): void
+    {
+        $this->settings->set(
+            'mobile_client_logging_enabled',
+            $this->boolToStored($input['mobile_client_logging_enabled'] ?? true),
+        );
     }
 
     /**
@@ -517,6 +529,7 @@ class MobileRemoteConfigService
                 'require_equipment_before_departure' => $this->requireEquipmentBeforeDeparture(),
                 'require_tank_on_truck_before_departure' => $this->requireTankOnTruckBeforeDeparture(),
                 'show_checkin_prepare_factory_selector' => $this->showCheckinPrepareFactorySelector(),
+                'client_logging_enabled' => app(MobileAppLoggingService::class)->clientLoggingEnabled(),
             ],
             'departure_prerequisites' => $this->shouldBypassDeparturePrerequisitesForUser($user)
                 ? [
