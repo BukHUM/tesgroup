@@ -12,13 +12,17 @@
     $configVersion = (int) ($values['mobile_config_version'] ?? 1);
     $demoActive = $checked('mobile_demo_mode_enabled');
     $maintenanceActive = $checked('mobile_maintenance_enabled');
-    $menuEnabledCount = collect([
+    $menuKeys = [
         'mobile_menu_collection_enabled',
         'mobile_menu_factory_enabled',
         'mobile_menu_checkin_prepare_enabled',
         'mobile_menu_tank_change_enabled',
         'mobile_menu_first_weight_enabled',
-    ])->filter(fn ($k) => $checked($k))->count();
+        'mobile_menu_factory_visit_enabled',
+        'mobile_menu_end_of_day_enabled',
+    ];
+    $menuEnabledCount = collect($menuKeys)->filter(fn ($k) => $checked($k))->count();
+    $menuTotalCount = count($menuKeys);
 
     $tabMeta = $tabs[$tab] ?? [];
     $tabLabel = $tabMeta['label'] ?? $tab;
@@ -33,7 +37,7 @@
 
     <x-page-header
         title="ตั้งค่าแอปมือถือ"
-        subtitle="Remote config สำหรับ WTMS Mobile — แยกตามประเภทในแต่ละแท็บ">
+        subtitle="Remote config สำหรับ WTMS Mobile — จัดกลุ่มตามประเภทในแต่ละแท็บ">
         <x-slot:actions>
             @if(Auth::user()->hasWebPermission('users'))
                 <a href="{{ route('users.index') }}"
@@ -66,7 +70,7 @@
         </div>
         <div class="rounded-lg border border-gray-200 bg-white px-3 py-2.5 shadow-sm">
             <p class="text-[11px] font-medium uppercase tracking-wide text-gray-500">เมนูเปิด</p>
-            <p class="text-sm font-semibold text-gray-900">{{ $menuEnabledCount }}/5</p>
+            <p class="text-sm font-semibold text-gray-900">{{ $menuEnabledCount }}/{{ $menuTotalCount }}</p>
         </div>
     </div>
 
@@ -91,13 +95,20 @@
     {{-- เนื้อหาแต่ละแท็บ --}}
     @if($tab === 'overview')
         <div class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm md:p-6">
-            @include('settings.partials.mobile.tab-overview', compact('configVersion', 'demoActive', 'maintenanceActive'))
+            @include('settings.partials.mobile.tab-overview', compact(
+                'configVersion',
+                'demoActive',
+                'maintenanceActive',
+                'settingsDeviations',
+                'menuEnabledCount',
+                'menuTotalCount',
+            ))
         </div>
     @elseif(! empty($tabMeta['form']) && view()->exists($tabPartial))
         <x-settings.mobile-tab-form :tab="$tab" :tab-label="$tabLabel">
             @include($tabPartial, array_merge(
                 compact('values', 'checked'),
-                $tab === 'home_roles' ? compact(
+                $tab === 'home' ? compact(
                     'homeRoles',
                     'selectedRoleId',
                     'selectedRole',
@@ -153,6 +164,30 @@
 
         master.addEventListener('change', syncDemoPanel);
         syncDemoPanel();
+    })();
+    </script>
+    @endpush
+@endif
+
+@if($tab === 'rules')
+    @push('scripts')
+    <script>
+    (function () {
+        var modeSelect = document.getElementById('mobile_checkin_gate_mode');
+        var hoursWrap = document.getElementById('mobile-checkin-stale-hours-wrap');
+        var hoursInput = document.getElementById('mobile_checkin_stale_hours');
+        if (!modeSelect || !hoursWrap) return;
+
+        function syncGateHours() {
+            var isHoursMode = modeSelect.value === 'last_active_hours';
+            hoursWrap.classList.toggle('hidden', !isHoursMode);
+            if (hoursInput) {
+                hoursInput.disabled = !isHoursMode;
+            }
+        }
+
+        modeSelect.addEventListener('change', syncGateHours);
+        syncGateHours();
     })();
     </script>
     @endpush

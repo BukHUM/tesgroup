@@ -2,6 +2,7 @@
     'name',
     'label',
     'hint' => null,
+    'hintInDetails' => false,
     'checked' => false,
     'accent' => 'primary',
     'inputId' => null,
@@ -28,7 +29,14 @@
     <span class="min-w-0 flex-1">
         <span class="block text-sm font-medium text-gray-900">{{ $label }}</span>
         @if(filled($hint))
-            <span class="mt-0.5 block text-xs leading-relaxed text-gray-500">{{ $hint }}</span>
+            @if($hintInDetails)
+                <details class="mt-1">
+                    <summary class="cursor-pointer text-xs font-medium text-primary-600 hover:text-primary-700">รายละเอียด</summary>
+                    <span class="mt-1 block text-xs leading-relaxed text-gray-500">{{ $hint }}</span>
+                </details>
+            @else
+                <span class="mt-0.5 block text-xs leading-relaxed text-gray-500">{{ $hint }}</span>
+            @endif
         @endif
     </span>
 </label>

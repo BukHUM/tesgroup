@@ -22,7 +22,7 @@
     <p class="text-xs font-medium text-amber-900">นโยบายเช็คอินเริ่มงาน (แอปมือถือ)</p>
     <p class="text-[11px] leading-relaxed text-amber-800/90">
         เลือก <strong>ใช้ค่าทั้งระบบ</strong> เพื่อใช้การตั้งค่าจาก
-        <a href="{{ route('settings.mobile.index', ['tab' => 'field']) }}" class="underline" target="_blank" rel="noopener">ตั้งค่าแอปมือถือ → กฎภาคสนาม</a>
+        <a href="{{ route('settings.mobile.index', ['tab' => 'rules']) }}" class="underline" target="_blank" rel="noopener">ตั้งค่าแอปมือถือ → กฎการใช้งาน</a>
         — ค่ารายบุคคลจะแทนที่ค่าทั้งระบบเมื่อไม่ใช่ "ใช้ค่าทั้งระบบ"
     </p>
 

@@ -53,9 +53,10 @@ class MobileRemoteConfigService
     {
         match ($tab) {
             'demo' => $this->saveDemoSection($input),
+            'rules' => $this->saveRulesSection($input),
             'field' => $this->saveFieldSection($input),
             'maintenance' => $this->saveMaintenanceSection($input),
-            'menus' => $this->saveMenusSection($input),
+            'home', 'menus' => $this->saveMenusSection($input),
             default => throw new \InvalidArgumentException('Unknown mobile settings tab: '.$tab),
         };
 
@@ -147,6 +148,15 @@ class MobileRemoteConfigService
             'mobile_require_equipment_return_before_end_day',
             $this->boolToStored($input['mobile_require_equipment_return_before_end_day'] ?? false),
         );
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     */
+    private function saveRulesSection(array $input): void
+    {
+        $this->saveFieldSection($input);
+        $this->saveMaintenanceSection($input);
     }
 
     /**

@@ -59,6 +59,8 @@ return [
 
     /**
      * Web admin tabs for /settings/mobile (add new tabs here as config grows).
+     *
+     * Legacy tab keys (field, maintenance, menus, home_roles) redirect to rules/home.
      */
     'settings_tabs' => [
         'overview' => [
@@ -67,36 +69,47 @@ return [
             'icon_color' => 'text-indigo-600',
             'form' => false,
         ],
-        'demo' => [
-            'label' => 'โหมดทดสอบ',
-            'icon' => 'fa-flask',
-            'icon_color' => 'text-amber-600',
-            'form' => true,
-        ],
-        'field' => [
-            'label' => 'กฎภาคสนาม',
+        'rules' => [
+            'label' => 'กฎการใช้งาน',
             'icon' => 'fa-location-crosshairs',
             'icon_color' => 'text-emerald-600',
             'form' => true,
         ],
-        'maintenance' => [
-            'label' => 'ปิดปรับปรุง',
-            'icon' => 'fa-screwdriver-wrench',
-            'icon_color' => 'text-red-600',
-            'form' => true,
-        ],
-        'menus' => [
-            'label' => 'เมนู (ทั้งระบบ)',
+        'home' => [
+            'label' => 'หน้าแรก & เมนู',
             'icon' => 'fa-table-cells-large',
             'icon_color' => 'text-sky-600',
             'form' => true,
         ],
-        'home_roles' => [
-            'label' => 'Home ตามบทบาท',
-            'icon' => 'fa-users-gear',
-            'icon_color' => 'text-violet-600',
+        'demo' => [
+            'label' => 'ทดสอบ & ขั้นสูง',
+            'icon' => 'fa-flask',
+            'icon_color' => 'text-amber-600',
             'form' => true,
         ],
+    ],
+
+    'settings_tab_aliases' => [
+        'field' => 'rules',
+        'maintenance' => 'rules',
+        'menus' => 'home',
+        'home_roles' => 'home',
+    ],
+
+    'settings_labels' => [
+        'mobile_demo_mode_enabled' => 'โหมดทดสอบ global',
+        'mobile_require_gps' => 'บังคับเปิด GPS',
+        'mobile_checkin_gate_mode' => 'โหมดล็อกเมนูหน้าแรก',
+        'mobile_checkin_stale_hours' => 'ชั่วโมงล็อกเมนู (ตามการใช้งานล่าสุด)',
+        'mobile_block_today_when_backlog_pending' => 'เคลียร์งานค้างก่อนวันนี้',
+        'mobile_block_today_when_scheduled_due_pending' => 'เคลียร์งานตามกำหนดก่อนอื่น',
+        'mobile_allow_outside_factory_checkin' => 'เช็คอินนอกพื้นที่โรงกำจัด',
+        'mobile_show_all_start_work_factories' => 'แสดงโรงกำจัดทั้งหมด',
+        'mobile_checkin_prepare_factory_selector_enabled' => 'กล่องเลือกโรงกำจัดหน้าเช็คอิน',
+        'mobile_require_equipment_return_before_end_day' => 'บังคับคืนอุปกรณ์ก่อนจบวัน',
+        'mobile_maintenance_enabled' => 'ปิดปรับปรุงแอป',
+        'mobile_hospital_checkin_radius_km' => 'รัศมีเช็คอิน รพ.',
+        'mobile_factory_checkin_radius_km' => 'รัศมีเช็คอินโรงกำจัด',
     ],
 
     'home_layout' => [

@@ -177,6 +177,24 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertSame('1', \DB::table('tb_app_settings')->where('key', 'mobile_demo_bypass_scheduled_due_gate')->value('value'));
     }
 
+    public function test_save_rules_tab_persists_field_and_maintenance(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        $service->saveFromFormTab([
+            'mobile_require_gps' => '0',
+            'mobile_maintenance_enabled' => '1',
+            'mobile_maintenance_message' => 'ปิดชั่วคราว',
+            'mobile_checkin_gate_mode' => 'first_checkin_today',
+            'mobile_checkin_stale_hours' => '12',
+        ], 'rules');
+
+        $this->assertSame('0', \DB::table('tb_app_settings')->where('key', 'mobile_require_gps')->value('value'));
+        $this->assertSame('1', \DB::table('tb_app_settings')->where('key', 'mobile_maintenance_enabled')->value('value'));
+        $this->assertSame('ปิดชั่วคราว', \DB::table('tb_app_settings')->where('key', 'mobile_maintenance_message')->value('value'));
+        $this->assertSame('first_checkin_today', \DB::table('tb_app_settings')->where('key', 'mobile_checkin_gate_mode')->value('value'));
+    }
+
     public function test_save_demo_tab_clears_banner_when_demo_disabled(): void
     {
         $service = app(MobileRemoteConfigService::class);
