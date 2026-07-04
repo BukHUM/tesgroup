@@ -128,4 +128,75 @@ class MobileTransactionSignatureController extends Controller
             'appver' => $this->mobileApiAppVersion(),
         ], 200);
     }
+
+    /**
+     * Load signature PNGs for preview (mobile Flutter: transection_id).
+     */
+    public function getSignature(Request $request)
+    {
+        $msg = '';
+        $success = 'true';
+        $base64Tes = '';
+        $base64Hos = '';
+        $base64Fac = '';
+        $rows = [];
+        $totalWasteWeight = 0.0;
+
+        try {
+            $transactionId = (int) ($request->input('transaction_id') ?? $request->input('transection_id') ?? 0);
+            if ($transactionId < 1) {
+                throw new \Exception('Missing transaction_id (or transection_id)');
+            }
+
+            $transactionCheck = DB::select(
+                'SELECT id FROM tb_transaction WHERE id = ? AND inactive = 0',
+                [$transactionId]
+            );
+            if (empty($transactionCheck)) {
+                throw new \Exception('Transaction not found or inactive');
+            }
+
+            $signs = DB::table('tb_transaction_sign')
+                ->where('transaction_id', $transactionId)
+                ->where('inactive', 0)
+                ->orderByDesc('id')
+                ->get(['sign_type', 'sign_name', 'sign_image', 'created_at']);
+
+            $map = ['tes' => '', 'hos' => '', 'fac' => ''];
+            foreach ($signs as $s) {
+                $type = strtolower((string) ($s->sign_type ?? ''));
+                if (! isset($map[$type]) || $map[$type] !== '') {
+                    continue;
+                }
+                $map[$type] = (string) ($s->sign_image ?? '');
+            }
+
+            $base64Tes = $map['tes'];
+            $base64Hos = $map['hos'];
+            $base64Fac = $map['fac'];
+            $rows = $signs->map(fn ($s) => [
+                'sign_type' => (string) ($s->sign_type ?? ''),
+                'sign_name' => (string) ($s->sign_name ?? ''),
+            ])->values()->all();
+
+            $totalWasteWeight = (float) (DB::table('tb_transaction_dtl')
+                ->where('transaction_id', $transactionId)
+                ->where('inactive', 0)
+                ->sum('tank_waste_weight') ?? 0);
+        } catch (\Throwable $e) {
+            $msg = $e->getMessage();
+            $success = 'false';
+        }
+
+        return response()->json([
+            'fnsuccess' => $success,
+            'message' => $msg,
+            'base64_tes' => $base64Tes,
+            'base64_hos' => $base64Hos,
+            'base64_fac' => $base64Fac,
+            'total_waste_weight' => $totalWasteWeight,
+            'data' => $rows,
+            'appver' => $this->mobileApiAppVersion(),
+        ], 200);
+    }
 }

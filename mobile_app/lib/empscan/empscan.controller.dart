@@ -176,9 +176,6 @@ class EmpSacnController {
           customerConfirmed = cc['confirmed'] == true;
           photosComplete = cc['photos_complete'] == true;
           equipmentOnTruck = cc['equipment_on_truck'] == true;
-          if (customerConfirmed) {
-            hossign = 'Y';
-          }
         }
         personnelReady = body['personnel_ready'] == true;
         personnelSource = body['personnel_source']?.toString() ?? '';

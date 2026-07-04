@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
+import 'package:flutterapp/signature/signature_image_utils.dart';
 import 'package:flutterapp/signature/signature_preview.dart';
 import 'package:flutterapp/signature/signature_save.dart';
 import 'package:flutterapp/signature/signature_speed_dial.dart';
@@ -51,7 +52,7 @@ class _SignaturePageState extends State<SignaturePage> {
   void initState() {
     super.initState();
     _controller.addListener(() {});
-    Future.delayed(const Duration(milliseconds: 10), getSignature);
+    Future.delayed(const Duration(milliseconds: 10), () => loadSignatureImages());
   }
 
   @override
@@ -240,44 +241,90 @@ class _SignaturePageState extends State<SignaturePage> {
     }
   }
 
-  void getSignature() {
+  Future<void> loadSignatureImages() async {
+    if (!mounted) return;
+
     dataImageTES = Uint8List(0);
     dataImageHOS = Uint8List(0);
     dataImageFAC = Uint8List(0);
-
     fieldSignName.text = '';
     if (widget.signatueType == 'tes') {
       fieldSignName.text = widget.resultTransectionEMP.drivername;
     }
-
     _sign = 0;
 
-    final base64TES = widget.resultTransectionEMP.tessign;
-    final base64HOS = widget.resultTransectionEMP.hossign;
-    final base64FAC = widget.resultTransectionEMP.facsign;
-
+    var base64TES = '';
+    var base64HOS = '';
+    var base64FAC = '';
     totalWasteWeight = widget.resultTransectionEMP.sumwg;
 
-    if (base64TES != '' && base64TES != '-') {
-      final dataImage = base64.decode(base64TES);
-      setState(() {
-        _sign++;
-        dataImageTES = dataImage;
-      });
+    try {
+      final sv = Services();
+      sv.apiUrl = 'api/transectiondtl/signature/get';
+      final res = await sv.postData(
+        {'transection_id': widget.parameters.id},
+        context,
+        null,
+      );
+      if (!mounted) return;
+      if (res['statusCode'].toString() == '200') {
+        final body = json.decode(res['body']);
+        if (body['fnsuccess'].toString() == 'true') {
+          base64TES = body['base64_tes']?.toString().replaceAll('null', '') ?? '';
+          base64HOS = body['base64_hos']?.toString().replaceAll('null', '') ?? '';
+          base64FAC = body['base64_fac']?.toString().replaceAll('null', '') ?? '';
+          totalWasteWeight =
+              double.tryParse(body['total_waste_weight']?.toString() ?? '') ??
+                  totalWasteWeight;
+        }
+      }
+    } catch (_) {
+      // Fall back to envelope markers when preview API is unavailable.
+      base64TES = widget.resultTransectionEMP.tessign;
+      base64HOS = widget.resultTransectionEMP.hossign;
+      base64FAC = widget.resultTransectionEMP.facsign;
     }
-    if (base64HOS != '' && base64HOS != '-') {
-      final dataImage = base64.decode(base64HOS);
-      setState(() {
-        _sign++;
-        dataImageHOS = dataImage;
-      });
+
+    _applySignaturePreview(base64TES, base64HOS, base64FAC);
+  }
+
+  void _applySignaturePreview(String base64TES, String base64HOS, String base64FAC) {
+    if (!mounted) return;
+
+    var signCount = 0;
+    Uint8List tes = Uint8List(0);
+    Uint8List hos = Uint8List(0);
+    Uint8List fac = Uint8List(0);
+
+    final tesBytes = SignatureImageUtils.tryDecode(base64TES);
+    if (tesBytes != null) {
+      tes = tesBytes;
+      signCount++;
+    } else if (SignatureImageUtils.isRecorded(base64TES)) {
+      signCount++;
     }
-    if (base64FAC != '' && base64FAC != '-') {
-      final dataImage = base64.decode(base64FAC);
-      setState(() {
-        _sign++;
-        dataImageFAC = dataImage;
-      });
+
+    final hosBytes = SignatureImageUtils.tryDecode(base64HOS);
+    if (hosBytes != null) {
+      hos = hosBytes;
+      signCount++;
+    } else if (SignatureImageUtils.isRecorded(base64HOS)) {
+      signCount++;
     }
+
+    final facBytes = SignatureImageUtils.tryDecode(base64FAC);
+    if (facBytes != null) {
+      fac = facBytes;
+      signCount++;
+    } else if (SignatureImageUtils.isRecorded(base64FAC)) {
+      signCount++;
+    }
+
+    setState(() {
+      _sign = signCount;
+      dataImageTES = tes;
+      dataImageHOS = hos;
+      dataImageFAC = fac;
+    });
   }
 }

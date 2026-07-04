@@ -95,7 +95,7 @@ void main() {
     expect(find.byKey(const Key('login_copy_device_id')), findsNothing);
   });
 
-  testWidgets('shows registered status instead of copy button', (tester) async {
+  testWidgets('hides registered status banner for registered device', (tester) async {
     await tester.pumpWidget(
       _loginBody(
         deviceIdFull: 'abc123fulldeviceid',
@@ -110,8 +110,9 @@ void main() {
       find.byKey(const Key('login_request_device_registration')),
       findsNothing,
     );
-    expect(find.text('ลงทะเบียนแล้ว'), findsOneWidget);
+    expect(find.text('ลงทะเบียนแล้ว'), findsNothing);
     expect(find.text('abc123fulldeviceid'), findsNothing);
+    expect(find.text('เข้าสู่ระบบ'), findsOneWidget);
   });
 
   testWidgets('shows pending status without copy button', (tester) async {

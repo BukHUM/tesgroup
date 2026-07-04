@@ -119,9 +119,6 @@ class _HospTransctionState extends State<HospTransction> {
               data['confirmed'] == true;
           _session.resultTransectionEMP.equipmentOnTruck =
               data['equipment_on_truck'] == true;
-          if (_session.resultTransectionEMP.customerConfirmed) {
-            _session.resultTransectionEMP.hossign = 'Y';
-          }
         });
       }
     } catch (_) {}
@@ -217,7 +214,6 @@ class _HospTransctionState extends State<HospTransction> {
     if (!mounted) return;
     if (ok == true) {
       setState(() {
-        _session.resultTransectionEMP.hossign = 'Y';
         _session.resultTransectionEMP.customerConfirmed = true;
       });
     }
@@ -241,13 +237,13 @@ class _HospTransctionState extends State<HospTransction> {
     );
     if (!mounted || value is! SignaturePage) return;
     final emp = value.resultTransectionEMP;
-    var sign = 0;
-    if (emp.tessign != '-') sign++;
-    if (emp.hossign != '-') sign++;
     setState(() {
       _session.resultTransectionEMP = emp;
-      _session.sign = sign;
+      _session.sign = emp.tessign.trim().isNotEmpty && emp.tessign.trim() != '-'
+          ? 2
+          : _session.sign;
     });
+    await _reloadList();
   }
 
   Future<void> _openWeigh() async {

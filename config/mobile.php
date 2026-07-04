@@ -145,11 +145,6 @@ return [
         ],
     ],
 
-    /**
-     * Map API path patterns (Laravel $request->is) → mobile menu key for M4 enforcement.
-     *
-     * @see App\Http\Middleware\EnsureMobileMenuAccess
-     */
     'menu_api_patterns' => [
         'checkin_prepare' => [
             'api/checkin',
@@ -186,6 +181,17 @@ return [
             'api/checkin/end-day-status',
             'api/checkin/end-day',
         ],
+    ],
+
+    /**
+     * API paths still allowed for authenticated users during maintenance shutdown.
+     *
+     * @see App\Http\Middleware\EnsureMobileMaintenanceMode
+     */
+    'maintenance_exempt_api_patterns' => [
+        'api/mobile/config',
+        'api/auth/logout',
+        'api/mobile/logs',
     ],
 
 ];

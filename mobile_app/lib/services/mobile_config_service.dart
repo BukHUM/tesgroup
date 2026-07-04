@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutterapp/api/app_api_client.dart';
 import 'package:flutterapp/models/mobile_public_config.dart';
 import 'package:flutterapp/models/mobile_remote_config.dart';
+import 'package:flutterapp/login/maintenance_session_guard.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,6 +90,7 @@ class MobileConfigService extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_publicPrefsKey, json.encode(body));
       notifyListeners();
+      unawaited(MaintenanceSessionGuard.enforceIfNeeded());
       return _public;
     } catch (e) {
       await _logConfigFetch('GET api/mobile/config/public', -1, error: e);
@@ -137,6 +139,7 @@ class MobileConfigService extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_prefsKey, json.encode(_current.toJson()));
       notifyListeners();
+      unawaited(MaintenanceSessionGuard.enforceIfNeeded());
       return true;
     } catch (e) {
       await _logConfigFetch('GET api/mobile/config', -1, error: e);

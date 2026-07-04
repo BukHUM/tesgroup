@@ -199,17 +199,6 @@ class LoginScreenBody extends StatelessWidget {
   Widget _deviceRegistrationStatusPanel() {
     final message = deviceRegistrationMessage.trim();
     switch (deviceRegistrationStatus) {
-      case MobileDeviceRegistrationStatus.registered:
-        return _deviceStatusBanner(
-          icon: FontAwesomeIcons.circleCheck,
-          iconColor: const Color(0xFF15803D),
-          backgroundColor: const Color(0xFFF0FDF4),
-          borderColor: const Color(0xFFBBF7D0),
-          title: 'ลงทะเบียนแล้ว',
-          subtitle: message.isNotEmpty
-              ? message
-              : 'เครื่องนี้ลงทะเบียนแล้ว — กดเข้าสู่ระบบได้',
-        );
       case MobileDeviceRegistrationStatus.pending:
         return _deviceStatusBanner(
           icon: FontAwesomeIcons.clock,
@@ -221,6 +210,7 @@ class LoginScreenBody extends StatelessWidget {
               ? message
               : 'ส่งคำขอลงทะเบียนแล้ว — รอผู้ดูแลระบบอนุมัติ',
         );
+      case MobileDeviceRegistrationStatus.registered:
       case MobileDeviceRegistrationStatus.unregistered:
       case MobileDeviceRegistrationStatus.unknown:
         return const SizedBox.shrink();
@@ -509,9 +499,7 @@ class LoginScreenBody extends StatelessWidget {
                     ],
                   ),
                   if (deviceRegistrationStatus ==
-                          MobileDeviceRegistrationStatus.registered ||
-                      deviceRegistrationStatus ==
-                          MobileDeviceRegistrationStatus.pending) ...[
+                      MobileDeviceRegistrationStatus.pending) ...[
                     const SizedBox(height: 10),
                     _deviceRegistrationStatusPanel(),
                   ] else if (_copyableDeviceId != null &&

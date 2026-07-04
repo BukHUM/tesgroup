@@ -19,7 +19,10 @@ class HosptransectionWorkBottomState {
   bool get pinComplete =>
       emp.customerConfirmed || emp.hossign == 'Y';
 
-  bool get tesSignComplete => signCount >= 2;
+  bool get tesSignComplete {
+    final t = emp.tessign.trim();
+    return t.isNotEmpty && t != '-';
+  }
 
   bool get workflowLocked => tesSignComplete;
 

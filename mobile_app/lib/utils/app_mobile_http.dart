@@ -6,6 +6,7 @@ import 'package:flutterapp/api/app_api_client.dart';
 import 'package:flutterapp/api/mobile_api_body_codec.dart';
 import 'package:flutterapp/api/mobile_api_envelope.dart';
 import 'package:flutterapp/api/mobile_api_retry.dart';
+import 'package:flutterapp/login/maintenance_session_guard.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
@@ -212,6 +213,9 @@ class AppMobileHttp {
     }
 
     _logApiResult(method, apiUrl, msg);
+    if (MaintenanceSessionGuard.transportIndicatesMaintenance(msg)) {
+      unawaited(MaintenanceSessionGuard.handleApiTransport(msg));
+    }
     return msg;
   }
 

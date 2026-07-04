@@ -100,8 +100,13 @@ class HosptransectionActions {
     );
   }
 
+  bool _isTesSigned(HosptransectionSession session) {
+    final t = session.resultTransectionEMP.tessign.trim();
+    return t.isNotEmpty && t != '-';
+  }
+
   void deleteTransection(HospTransectionModel data) {
-    if (session.sign > 1) {
+    if (session.sign > 1 || _isTesSigned(session)) {
       Services().flushBarAlert(
         context,
         'ผิดพลาด!!!',
@@ -181,7 +186,7 @@ class HosptransectionActions {
   Future<void> openScanQr() async {
     weighFlowLog('openScanQr.start', 'sign=${session.sign} gps=${session.posGPS != null}');
 
-    if (session.sign > 1) {
+    if (session.sign > 1 || _isTesSigned(session)) {
       weighFlowLog('openScanQr.blocked', 'signed');
       Services().flushBarAlert(
         context,

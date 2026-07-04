@@ -66,7 +66,14 @@ class SignaturePreviewList extends StatelessWidget {
       height: MediaQuery.of(context).size.height / 7,
       padding: const EdgeInsets.all(15),
       width: MediaQuery.of(context).size.width,
-      child: Image.memory(dataImage),
+      child: dataImage.isEmpty
+          ? Center(
+              child: Text(
+                'ยังไม่มีลายเซ็น',
+                style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray500),
+              ),
+            )
+          : Image.memory(dataImage),
     );
   }
 

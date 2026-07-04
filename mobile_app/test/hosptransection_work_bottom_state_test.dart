@@ -84,13 +84,14 @@ void main() {
     );
   });
 
-  test('weigh blocked when signatures complete', () {
+  test('weigh blocked when tes signature recorded', () {
     final state = HosptransectionWorkBottomState(
-      weighedTankCount: 0,
-      emp: ResultTransectionEMP(),
-      signCount: 2,
+      weighedTankCount: 1,
+      emp: ResultTransectionEMP(tessign: 'Y'),
+      signCount: 0,
     );
 
     expect(state.canWeigh, isFalse);
+    expect(state.canTesSign, isFalse);
   });
 }

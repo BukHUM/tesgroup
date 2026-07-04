@@ -69,14 +69,14 @@ Route::get('/getdatetime', [MobileCollectionListController::class, 'getDateTimeS
 
 // Legacy path spelling — must match authenticated mobiletransection/hos (no public list).
 Route::post('/mobiletransaction/hos', [MobileCollectionListController::class, 'getTransactionsHOS'])
-    ->middleware('auth:sanctum');
+    ->middleware(['auth:sanctum', 'mobile.maintenance']);
 
 // Transactions routes (no auth required for now)
 Route::get('/transactions', [TransactionController::class, 'getTransactions']);
 Route::post('/transactions', [TransactionController::class, 'getTransactions']);
 
 // Protected API routes (require authentication)
-Route::middleware(['auth:sanctum', 'mobile.menu'])->group(function () {
+Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(function () {
     // Authentication routes
     Route::post('/auth/saveNewPassword', [AuthController::class, 'saveNewPassword']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -163,6 +163,9 @@ Route::middleware(['auth:sanctum', 'mobile.menu'])->group(function () {
     }
     foreach (['/transactiondtl/signature/save', '/transectiondtl/signature/save'] as $mobileSignSavePath) {
         Route::post($mobileSignSavePath, [MobileTransactionSignatureController::class, 'saveSignature']);
+    }
+    foreach (['/transactiondtl/signature/get', '/transectiondtl/signature/get'] as $mobileSignGetPath) {
+        Route::post($mobileSignGetPath, [MobileTransactionSignatureController::class, 'getSignature']);
     }
     Route::post('/tanknoscan/changeto', [MobileTransactionDetailController::class, 'saveTanknoScanQrcodeTankChange']);
     foreach (['/transactionemp/get', '/transectionemp/get'] as $mobileEmpGetPath) {

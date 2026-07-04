@@ -15,6 +15,7 @@ import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/services/mobile_outbox_sync_service.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
+import 'package:flutterapp/login/maintenance_session_guard.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 
@@ -70,20 +71,37 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    MobileConfigService.instance.addListener(_onRemoteConfigChanged);
   }
 
   @override
   void dispose() {
+    MobileConfigService.instance.removeListener(_onRemoteConfigChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onRemoteConfigChanged() {
+    unawaited(MaintenanceSessionGuard.enforceIfNeeded());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(MobileOutboxSyncService.instance.flushPending());
-      unawaited(_recheckGpsAfterResumeIfLoggedIn());
+      unawaited(_recheckSessionAfterResume());
     }
+  }
+
+  Future<void> _recheckSessionAfterResume() async {
+    final token = await Services().getToken();
+    if (token.trim().isEmpty) {
+      return;
+    }
+    await MobileConfigService.instance.refreshPublicFromServer();
+    await MobileConfigService.instance.refreshFromServer(force: true);
+    await MaintenanceSessionGuard.enforceIfNeeded();
+    await _recheckGpsAfterResumeIfLoggedIn();
   }
 
   /// Avoid GPS prompts on the login screen (conflicts with post-login permission flow).

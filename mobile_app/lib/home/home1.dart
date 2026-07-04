@@ -12,6 +12,7 @@ import 'package:flutterapp/services/mobile_master_sync_service.dart';
 import 'package:flutterapp/services/mobile_outbox_sync_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
+import 'package:flutterapp/login/maintenance_session_guard.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/widgets/employee_profile_card.dart';
@@ -127,7 +128,9 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
 
   Future<void> _refreshRemoteConfig() async {
     if (!mounted) return;
-    await MobileConfigService.instance.refreshFromServer();
+    await MobileConfigService.instance.refreshFromServer(force: true);
+    if (!mounted) return;
+    await MaintenanceSessionGuard.enforceIfNeeded();
   }
 
   Future<void> _recheckGpsAfterResume() async {

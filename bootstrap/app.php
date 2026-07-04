@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'portal.hospital' => \App\Http\Middleware\EnsurePortalHospitalSelected::class,
             'portal.access.log' => \App\Http\Middleware\LogPortalAccess::class,
             'mobile.menu' => \App\Http\Middleware\EnsureMobileMenuAccess::class,
+            'mobile.maintenance' => \App\Http\Middleware\EnsureMobileMaintenanceMode::class,
         ]);
 
 
