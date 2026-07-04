@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Mobile\MobileEmployeeTransactionScope;
 use App\Services\TransactionBacklogResolutionService;
+use App\Support\BacklogResolutionPolicy;
 use App\Support\TransactionBacklogReason;
 use App\Support\TransactionBacklogScope;
 use Illuminate\Http\JsonResponse;
@@ -51,6 +52,13 @@ class MobileBacklogResolutionController extends Controller
         /** @var User $user */
         $user = $request->user();
         $ids = array_values(array_unique(array_map('intval', $request->input('ids', []))));
+
+        if (! BacklogResolutionPolicy::canResolve($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ไม่มีสิทธิ์จัดการงานค้าง — ติดต่อเจ้าหน้าที่โรงกำจัดหรือผู้ดูแลระบบ',
+            ], 403);
+        }
 
         if (! $this->userCanAccessTransactions($user, $ids)) {
             return response()->json([

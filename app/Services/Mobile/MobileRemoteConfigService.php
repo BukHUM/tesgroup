@@ -3,6 +3,7 @@
 namespace App\Services\Mobile;
 
 use App\Models\User;
+use App\Support\BacklogResolutionPolicy;
 use App\Services\AppSettingService;
 use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Support\Facades\DB;
@@ -480,6 +481,7 @@ class MobileRemoteConfigService
                 'training_mode' => $training,
                 'effective_demo' => $effectiveDemo,
                 'mobile_super_user' => $profileSuperUser,
+                'can_resolve_backlog' => BacklogResolutionPolicy::canResolve($user),
                 'allow_outside_factory_checkin' => $this->triStateOverrideLabel($user->mobile_allow_outside_factory_checkin),
                 'show_all_start_work_factories' => $this->triStateOverrideLabel($user->mobile_show_all_start_work_factories),
             ],

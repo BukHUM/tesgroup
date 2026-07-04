@@ -151,7 +151,10 @@
         </form>
 
         @php
-            $showBacklogResolve = $request->input('status') === 'overdue';
+            use App\Support\BacklogResolutionPolicy;
+            $isOverdueView = $request->input('status') === 'overdue';
+            $canUserResolveBacklog = auth()->user() && BacklogResolutionPolicy::canResolve(auth()->user());
+            $showBacklogResolve = $isOverdueView && $canUserResolveBacklog;
         @endphp
         @if($showBacklogResolve)
             @include('transactions.partials.backlog-resolve-bar')
@@ -169,7 +172,9 @@
             'returnTo' => $returnTo,
             'useFormModal' => true,
             'highlightTransactionId' => $seriesMode ? ($anchor?->id) : null,
+            'showBulkSelect' => ! $isOverdueView,
             'showBacklogResolveSelect' => $showBacklogResolve,
+            'showBacklogOperationalOnly' => $isOverdueView && ! $canUserResolveBacklog,
             'emptyMessage' => $seriesMode
                 ? 'ไม่มีรายการในชุดล่วงหน้านี้ในช่วงที่เลือก'
                 : 'ไม่มีรายการเก็บขนของโรงพยาบาลนี้ในช่วงที่เลือก',

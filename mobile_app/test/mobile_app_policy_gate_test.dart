@@ -105,5 +105,27 @@ void main() {
     );
     expect(MobileAppPolicy.isMenuEnabled('factory'), isTrue);
     expect(MobileAppPolicy.isMenuEnabled('factory_visit'), isFalse);
+    expect(MobileAppPolicy.canResolveBacklog(null), isFalse);
+  });
+
+  test('canResolveBacklog follows user override', () {
+    MobileConfigService.instance.replaceConfigForTesting(
+      MobileRemoteConfig(
+        configVersion: 4,
+        flags: MobileRemoteConfigFlags.defaults(),
+        features: MobileRemoteConfigFeatures.defaults(),
+        messages: MobileRemoteConfigMessages.defaults(),
+        userOverrides: const MobileRemoteConfigUserOverrides(
+          trainingMode: false,
+          effectiveDemo: false,
+          mobileSuperUser: false,
+          canResolveBacklog: true,
+          allowOutsideFactoryCheckin: 'inherit',
+          showAllStartWorkFactories: 'inherit',
+        ),
+        homeLayout: MobileHomeLayout.defaults(),
+      ),
+    );
+    expect(MobileAppPolicy.canResolveBacklog({}), isTrue);
   });
 }

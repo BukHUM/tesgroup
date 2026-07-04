@@ -4,6 +4,7 @@
     $highlightTransactionId = $highlightTransactionId ?? null;
     $showBulkSelect = $showBulkSelect ?? false;
     $showBacklogResolveSelect = $showBacklogResolveSelect ?? false;
+    $showBacklogOperationalOnly = $showBacklogOperationalOnly ?? false;
     $colspan = ($hideHospitalColumn ? 6 : 7) + ($showBulkSelect || $showBacklogResolveSelect ? 1 : 0);
 @endphp
 <div class="overflow-x-auto">
@@ -189,6 +190,28 @@
                                    onclick="event.stopPropagation()">
                                     ดูรายละเอียด
                                 </a>
+                                @endif
+                            </div>
+                        @elseif($showBacklogOperationalOnly)
+                            @php
+                                $backlogSkipReasonRow = \App\Support\TransactionBacklogScope::skipReason($transaction);
+                            @endphp
+                            <div class="tes-list-row-actions flex flex-col items-start gap-1.5">
+                                @if(\App\Support\TransactionListStatus::hasOperationalActivity($transaction))
+                                    @include('transactions.partials.backlog-operational-next-steps', [
+                                        'transaction' => $transaction,
+                                        'backlogSkipReasonRow' => $backlogSkipReasonRow,
+                                        'returnTo' => $returnTo ?? null,
+                                    ])
+                                @else
+                                    <p class="text-xs leading-snug text-gray-500" title="จัดการงานค้างต้องใช้สิทธิ์เจ้าหน้าที่โรงกำจัด">
+                                        ดูได้อย่างเดียว — จัดการงานค้างต้องใช้สิทธิ์เจ้าหน้าที่โรงกำจัด
+                                    </p>
+                                    <a href="{{ route('transactions.show', $transaction->id) }}"
+                                       class="text-xs text-primary-600 hover:text-primary-900"
+                                       onclick="event.stopPropagation()">
+                                        ดูรายละเอียด
+                                    </a>
                                 @endif
                             </div>
                         @else

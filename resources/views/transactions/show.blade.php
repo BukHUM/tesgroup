@@ -420,7 +420,11 @@
 </div>
 
 @php
-    $showBacklogResolveOnShow = \App\Support\TransactionBacklogScope::canResolve($transaction);
+    use App\Support\BacklogResolutionPolicy;
+    use App\Support\TransactionBacklogScope;
+    $showBacklogResolveOnShow = auth()->user()
+        && BacklogResolutionPolicy::canResolve(auth()->user())
+        && TransactionBacklogScope::canResolve($transaction);
 @endphp
 @if($showBacklogResolveOnShow)
     @include('transactions.partials.backlog-resolve-modal')

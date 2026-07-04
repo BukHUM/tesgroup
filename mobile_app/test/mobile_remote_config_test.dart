@@ -42,6 +42,7 @@ void main() {
       expect(cfg.features.menuFactory, isFalse);
       expect(cfg.features.homeEmployeeProfile, isFalse);
       expect(cfg.userOverrides.trainingMode, isTrue);
+      expect(cfg.userOverrides.canResolveBacklog, isFalse);
       expect(cfg.shouldShowBanner, isTrue);
       expect(cfg.bannerText, 'Staging');
     });

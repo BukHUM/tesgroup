@@ -1145,6 +1145,18 @@ class TransactionController extends Controller
 
         $ids = array_values(array_unique(array_map('intval', $request->input('ids', []))));
 
+        $user = auth()->user();
+        if (! $user || ! \App\Support\BacklogResolutionPolicy::canResolve($user)) {
+            return $this->respondAfterListMutation(
+                $request,
+                'transactions.index',
+                self::LIST_SESSION_KEY,
+                self::LIST_QUERY_KEYS,
+                'error',
+                'ไม่มีสิทธิ์จัดการงานค้าง — ติดต่อเจ้าหน้าที่โรงกำจัดหรือผู้ดูแลระบบ'
+            );
+        }
+
         try {
             $result = $resolution->apply(
                 $ids,
@@ -1152,7 +1164,7 @@ class TransactionController extends Controller
                 $request->string('reason_code')->toString(),
                 $request->input('reason_note'),
                 $request->input('target_doc_date'),
-                auth()->user(),
+                $user,
                 'web',
             );
         } catch (\InvalidArgumentException $e) {

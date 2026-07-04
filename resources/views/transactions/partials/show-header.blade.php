@@ -1,6 +1,10 @@
 @php
+    use App\Support\BacklogResolutionPolicy;
+    use App\Support\TransactionBacklogScope;
     $refNo = $transaction->display_ref_no;
-    $canBacklogResolve = \App\Support\TransactionBacklogScope::canResolve($transaction);
+    $canBacklogResolve = auth()->user()
+        && BacklogResolutionPolicy::canResolve(auth()->user())
+        && TransactionBacklogScope::canResolve($transaction);
     $canEdit = ! $canBacklogResolve && \App\Support\TransactionEditEligibility::canEdit($transaction, ! empty($isArchived));
     $canDelete = \App\Support\TransactionEditEligibility::canDelete($transaction, ! empty($isArchived));
     $hasSeries = ! empty($transaction->recurrence_series_id);

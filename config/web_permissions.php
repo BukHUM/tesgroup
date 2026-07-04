@@ -12,7 +12,7 @@ return [
     'groups' => [
         'work' => [
             'label' => 'งานหลัก',
-            'permissions' => ['dashboard', 'transactions'],
+            'permissions' => ['dashboard', 'transactions', 'backlog_resolve'],
         ],
         'organization' => [
             'label' => 'ข้อมูลองค์กร',
@@ -59,6 +59,10 @@ return [
         'transactions' => [
             'label' => 'รายการเก็บขน',
             'hint' => 'รายการทั้งหมด / เพิ่มรายการ',
+        ],
+        'backlog_resolve' => [
+            'label' => 'รายการเก็บขน — จัดการงานค้าง',
+            'hint' => 'ยกเลิก/รวมวันงานเก็บขนค้าง (เว็บและแอปมือถือ) — ค่าเริ่มต้นให้เฉพาะเจ้าหน้าที่โรงกำจัด/สำนักงาน',
         ],
         'users' => [
             'label' => 'พนักงาน',

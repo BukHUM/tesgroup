@@ -154,4 +154,12 @@ class MobileAppPolicy {
 
   static bool showHomeWidget(String widgetKey) =>
       MobileConfigService.instance.config.homeLayout.hasWidget(widgetKey);
+
+  /// จัดการงานเก็บขนค้าง (ยกเลิก/รวมวัน) — จากสิทธิ์บทบาทหลังบ้าน
+  static bool canResolveBacklog(dynamic userinfo) {
+    if (isProfileSuper(userinfo)) {
+      return true;
+    }
+    return MobileConfigService.instance.config.userOverrides.canResolveBacklog;
+  }
 }

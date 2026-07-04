@@ -378,7 +378,10 @@
             </div>
         </div>
         @php
-            $showBacklogResolve = request('status') === 'overdue';
+            use App\Support\BacklogResolutionPolicy;
+            $isOverdueView = request('status') === 'overdue';
+            $canUserResolveBacklog = auth()->user() && BacklogResolutionPolicy::canResolve(auth()->user());
+            $showBacklogResolve = $isOverdueView && $canUserResolveBacklog;
         @endphp
         @if($showBacklogResolve)
             @include('transactions.partials.backlog-resolve-bar')
@@ -393,8 +396,9 @@
         @endif
         @include('transactions.partials.index-table', [
             'transactions' => $transactions,
-            'showBulkSelect' => ! $showBacklogResolve,
+            'showBulkSelect' => ! $isOverdueView,
             'showBacklogResolveSelect' => $showBacklogResolve,
+            'showBacklogOperationalOnly' => $isOverdueView && ! $canUserResolveBacklog,
         ])
     </div>
 </div>

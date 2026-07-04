@@ -147,6 +147,9 @@ class _HospitalsState extends State<Hospitals> {
       widget.statsFilter == HospitalStatsFilter.pendingBacklog;
 
   bool get _backlogResolveMode {
+    if (!MobileAppPolicy.canResolveBacklog(widget.userinfo)) {
+      return false;
+    }
     if (_activeStatsFilter != HospitalStatsFilter.pendingBacklog) {
       return false;
     }

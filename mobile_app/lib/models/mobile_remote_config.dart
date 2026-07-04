@@ -402,6 +402,7 @@ class MobileRemoteConfigUserOverrides {
     required this.trainingMode,
     required this.effectiveDemo,
     required this.mobileSuperUser,
+    required this.canResolveBacklog,
     required this.allowOutsideFactoryCheckin,
     required this.showAllStartWorkFactories,
   });
@@ -409,6 +410,7 @@ class MobileRemoteConfigUserOverrides {
   final bool trainingMode;
   final bool effectiveDemo;
   final bool mobileSuperUser;
+  final bool canResolveBacklog;
   final String allowOutsideFactoryCheckin;
   final String showAllStartWorkFactories;
 
@@ -417,6 +419,7 @@ class MobileRemoteConfigUserOverrides {
       trainingMode: false,
       effectiveDemo: false,
       mobileSuperUser: false,
+      canResolveBacklog: false,
       allowOutsideFactoryCheckin: 'inherit',
       showAllStartWorkFactories: 'inherit',
     );
@@ -427,6 +430,7 @@ class MobileRemoteConfigUserOverrides {
       trainingMode: _parseBool(json['training_mode']),
       effectiveDemo: _parseBool(json['effective_demo']),
       mobileSuperUser: _parseBool(json['mobile_super_user']),
+      canResolveBacklog: _parseBool(json['can_resolve_backlog']),
       allowOutsideFactoryCheckin:
           json['allow_outside_factory_checkin']?.toString() ?? 'inherit',
       showAllStartWorkFactories:
@@ -438,6 +442,7 @@ class MobileRemoteConfigUserOverrides {
         'training_mode': trainingMode,
         'effective_demo': effectiveDemo,
         'mobile_super_user': mobileSuperUser,
+        'can_resolve_backlog': canResolveBacklog,
         'allow_outside_factory_checkin': allowOutsideFactoryCheckin,
         'show_all_start_work_factories': showAllStartWorkFactories,
       };
