@@ -5,8 +5,21 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hospital_work_stepper.dart';
 
 void main() {
-  test('unload step done when tankhos meets qty', () {
-    final parameters = HospitalsModel(tankhos: '2', qty: '2');
+  test('unload step done when tankhos meets planned qty', () {
+    final parameters = HospitalsModel(
+      tankhos: '2',
+      qty: '2',
+      transactionQty: '2',
+    );
+    expect(HospitalWorkStepper.unloadDone(parameters), isTrue);
+  });
+
+  test('unload step done after any drop when no planned qty', () {
+    final parameters = HospitalsModel(
+      tankhos: '2',
+      qty: '15',
+      transactionQty: '0',
+    );
     expect(HospitalWorkStepper.unloadDone(parameters), isTrue);
   });
 

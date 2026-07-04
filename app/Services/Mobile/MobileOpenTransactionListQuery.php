@@ -148,6 +148,7 @@ class MobileOpenTransactionListQuery
                 a.car_id,
                 e.car_no,
                 a.tankcar,
+                COALESCE(a.qty, 0) AS transaction_qty,
                 CASE
                     WHEN COALESCE(a.qty, 0) > 0 THEN a.qty
                     WHEN COALESCE(car_bins.truck_bin_count, 0) > 0 THEN car_bins.truck_bin_count
@@ -296,6 +297,7 @@ class MobileOpenTransactionListQuery
                 a.car_id,
                 e.car_no,
                 a.tankcar,
+                COALESCE(a.qty, 0) AS transaction_qty,
                 CASE
                     WHEN COALESCE(a.qty, 0) > 0 THEN a.qty
                     WHEN COALESCE(car_bins.truck_bin_count, 0) > 0 THEN car_bins.truck_bin_count

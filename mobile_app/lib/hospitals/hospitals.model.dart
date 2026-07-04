@@ -26,6 +26,8 @@ class HospitalsModel {
     String carno;
     String tankcar;
     String qty;
+    /// เป้าหมายถังจาก transaction.qty เท่านั้น (0 = ไม่ได้กำหนด)
+    String transactionQty;
     String zoneid;
     String tankhos;
     /// pending | departing | in_progress | en_route_factory | completed
@@ -68,6 +70,7 @@ class HospitalsModel {
       this.carno = '',
       this.tankcar = '',
       this.qty = '',
+      this.transactionQty = '',
       this.zoneid = '',
       this.tankhos = '',
       this.status = 'pending',
@@ -138,6 +141,7 @@ class HospitalsModel {
       carno: json['car_no'].toString(),
       tankcar: json['tankcar'].toString(),
       qty: json['qty'].toString(),
+      transactionQty: json['transaction_qty']?.toString() ?? '',
       zoneid: json['zone_id'].toString(),
       tankhos: json['tankhos'].toString(),
       dtgroup: dtgroup,
@@ -197,6 +201,7 @@ class HospitalsModel {
       data['car_no']=carno;
       data['tankcar']=tankcar;
       data['qty']=qty;
+      data['transaction_qty']=transactionQty;
       data['zone_id']=zoneid;
       data['tankhos']=tankhos;
       data['status']=status;
@@ -250,6 +255,7 @@ class HospitalsModel {
       carno: json['car_no']?.toString() ?? '',
       tankcar: json['tankcar']?.toString() ?? '',
       qty: json['qty']?.toString() ?? '',
+      transactionQty: json['transaction_qty']?.toString() ?? '',
       zoneid: json['zone_id']?.toString() ?? '',
       tankhos: json['tankhos']?.toString() ?? '',
       status: json['status']?.toString() ?? 'pending',

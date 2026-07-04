@@ -202,6 +202,7 @@ class MobileOpenTransactionListQueryTankhosTest extends TestCase
 
         $this->assertNotNull($match);
         $this->assertSame(1, (int) $match->tankhos);
+        $this->assertSame(0, (int) ($match->transaction_qty ?? -1));
         $this->assertSame(2, (int) $match->qty);
     }
 }

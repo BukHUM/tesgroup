@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/hospitals/hospitals.controller.dart';
+import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hospitals/hospitals_collection_actions.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -30,7 +31,7 @@ void handleHospitalQrScan({
         }
       }
       if (foundHos == 1 && hos != null) {
-        if (int.parse(hos.tankhos) < int.parse(hos.qty)) {
+        if (hospitalHasQtyTarget(hos) && !hospitalUnloadRequirementMet(hos)) {
           actions.gotoChangePage(hos);
         } else {
           actions.gotoEmpScanPage(hos);

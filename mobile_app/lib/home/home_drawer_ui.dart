@@ -81,75 +81,102 @@ String homeProfileField(dynamic userinfo, String key) {
 void showHomeProfileBottomSheet(BuildContext context, dynamic userinfo) {
   showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     showDragHandle: true,
-    builder: (ctx) {
-      Widget row(String label, String value) {
-        if (value.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 88,
-                child: Text(
-                  label,
-                  style: GoogleFonts.prompt(
-                    fontSize: 13,
-                    color: AppTheme.gray600,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  value,
-                  style: GoogleFonts.prompt(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-
-      String gv(String k) => homeProfileField(userinfo, k);
+    builder: (sheetContext) {
+      final bottomInset = MediaQuery.viewPaddingOf(sheetContext).bottom;
 
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'โปรไฟล์',
-              style: GoogleFonts.prompt(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 12),
-            row(
-              'ชื่อ',
-              gv('first_name').isNotEmpty
-                  ? gv('first_name')
-                  : gv('full_name').split(' ').first,
-            ),
-            row('นามสกุล', gv('last_name')),
-            row(
-              'รหัสพนักงาน',
-              gv('user_code').isNotEmpty ? gv('user_code') : gv('uname'),
-            ),
-            row('ตำแหน่ง', gv('position_name')),
-            row('สายงาน', gv('work_route_labels')),
-            row('อีเมล', gv('email')),
-            row('เบอร์', gv('phone')),
-          ],
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.5,
+          minChildSize: 0.32,
+          maxChildSize: 0.92,
+          snap: true,
+          snapSizes: const <double>[0.5, 0.92],
+          builder: (context, scrollController) {
+            return SingleChildScrollView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              child: _HomeProfileSheetContent(userinfo: userinfo),
+            );
+          },
         ),
       );
     },
   );
+}
+
+class _HomeProfileSheetContent extends StatelessWidget {
+  const _HomeProfileSheetContent({required this.userinfo});
+
+  final dynamic userinfo;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(String label, String value) {
+      if (value.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 88,
+              child: Text(
+                label,
+                style: GoogleFonts.prompt(
+                  fontSize: 13,
+                  color: AppTheme.gray600,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                value,
+                style: GoogleFonts.prompt(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    String gv(String k) => homeProfileField(userinfo, k);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'โปรไฟล์',
+          style: GoogleFonts.prompt(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 12),
+        row(
+          'ชื่อ',
+          gv('first_name').isNotEmpty
+              ? gv('first_name')
+              : gv('full_name').split(' ').first,
+        ),
+        row('นามสกุล', gv('last_name')),
+        row(
+          'รหัสพนักงาน',
+          gv('user_code').isNotEmpty ? gv('user_code') : gv('uname'),
+        ),
+        row('ตำแหน่ง', gv('position_name')),
+        row('สายงาน', gv('work_route_labels')),
+        row('อีเมล', gv('email')),
+        row('เบอร์', gv('phone')),
+      ],
+    );
+  }
 }
 
 Future<void> performHomeLogout(BuildContext context, dynamic userinfo) async {

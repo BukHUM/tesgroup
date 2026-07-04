@@ -133,8 +133,8 @@ bool isHospitalWorkReadyForCheckout(HospitalsModel d) {
     return true;
   }
   final tanks = int.tryParse(d.tankhos.trim()) ?? 0;
-  final qty = int.tryParse(d.qty.trim()) ?? 0;
-  return qty > 0 && tanks > 0;
+  final planned = int.tryParse(d.transactionQty.trim()) ?? 0;
+  return planned > 0 && tanks > 0;
 }
 
 String checkoutSubtitleFor(HospitalsModel d) {

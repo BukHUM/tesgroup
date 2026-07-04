@@ -3,6 +3,7 @@ import 'package:flutterapp/change/change.page.dart';
 import 'package:flutterapp/empscan/empscan.controller.dart';
 import 'package:flutterapp/hospitals/hospital_collection_action_state.dart';
 import 'package:flutterapp/hospitals/hospitals.controller.dart';
+import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection.page.dart';
@@ -210,11 +211,12 @@ class HospitalsCollectionActions {
   }
 
   Future<void> gotoEmpScanPage(HospitalsModel parameters) async {
-    if (int.parse(parameters.tankhos) < int.parse(parameters.qty)) {
-      Services().alertOK(
+    if (hospitalHasQtyTarget(parameters) &&
+        !hospitalUnloadRequirementMet(parameters)) {
+      await Services().alertOK(
         context,
         'ลงถังไม่ครบ!!!',
-        'โปรดลงถังให้ครบก่อนเก็บขน (${parameters.tankhos}/${parameters.qty} ถัง)',
+        'โปรดลงถังให้ครบก่อนเก็บขน (${hospitalTankCountLabel(parameters)} ถัง)',
       );
       return;
     }

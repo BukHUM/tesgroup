@@ -291,6 +291,8 @@ class HospitalCollectionStatusStepRow extends StatelessWidget {
 
   final List<HospitalCollectionStatusStep> steps;
 
+  static const double _indicatorSize = 24;
+
   @override
   Widget build(BuildContext context) {
     if (steps.isEmpty) {
@@ -301,24 +303,113 @@ class HospitalCollectionStatusStepRow extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Row(
         children: [
-          for (var i = 0; i < steps.length; i++) ...[
-            if (i > 0)
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 11),
-                    child: _StepConnector(
-                      left: steps[i - 1],
-                      right: steps[i],
-                    ),
-                  ),
-                ),
+          for (var i = 0; i < steps.length; i++)
+            Expanded(
+              child: _stepColumn(
+                step: steps[i],
+                left: i > 0 ? steps[i - 1] : null,
+                right: i < steps.length - 1 ? steps[i + 1] : null,
+                showLeftLine: i > 0,
+                showRightLine: i < steps.length - 1,
               ),
-            _StepNode(step: steps[i]),
-          ],
+            ),
         ],
       ),
+    );
+  }
+
+  Widget _stepColumn({
+    required HospitalCollectionStatusStep step,
+    required HospitalCollectionStatusStep? left,
+    required HospitalCollectionStatusStep? right,
+    required bool showLeftLine,
+    required bool showRightLine,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: showLeftLine && left != null
+                  ? _StepConnector(left: left, right: step)
+                  : const SizedBox.shrink(),
+            ),
+            _StepNodeIcon(step: step),
+            Expanded(
+              child: showRightLine && right != null
+                  ? _StepConnector(left: step, right: right)
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          step.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: AppTheme.prompt(
+            fontSize: 9,
+            height: 1.1,
+            fontWeight: step.state == HospitalCollectionStepState.current
+                ? FontWeight.w600
+                : FontWeight.w500,
+            color: _stepLabelColor(step.state),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Color _stepLabelColor(HospitalCollectionStepState state) {
+    return switch (state) {
+      HospitalCollectionStepState.done => AppTheme.successDark,
+      HospitalCollectionStepState.current =>
+        HospitalCollectionStatColors.inProgressAccent,
+      HospitalCollectionStepState.upcoming => AppTheme.gray500,
+    };
+  }
+}
+
+class _StepNodeIcon extends StatelessWidget {
+  const _StepNodeIcon({required this.step});
+
+  final HospitalCollectionStatusStep step;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg, border) = switch (step.state) {
+      HospitalCollectionStepState.done => (
+          AppTheme.success.withValues(alpha: 0.2),
+          AppTheme.successDark,
+          AppTheme.successDark,
+        ),
+      HospitalCollectionStepState.current => (
+          HospitalCollectionStatColors.inProgressBg.withValues(alpha: 0.45),
+          HospitalCollectionStatColors.inProgressAccent,
+          HospitalCollectionStatColors.inProgressAccent,
+        ),
+      HospitalCollectionStepState.upcoming => (
+          AppTheme.gray100,
+          AppTheme.gray500,
+          AppTheme.gray300,
+        ),
+    };
+
+    return Container(
+      width: HospitalCollectionStatusStepRow._indicatorSize,
+      height: HospitalCollectionStatusStepRow._indicatorSize,
+      decoration: BoxDecoration(
+        color: bg,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: border,
+          width: step.state == HospitalCollectionStepState.current ? 2 : 1,
+        ),
+      ),
+      child: Icon(step.icon, size: 13, color: fg),
     );
   }
 }
@@ -348,72 +439,83 @@ class _StepConnector extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = _color();
     if (!_animate) {
-      return Container(height: 2, color: color.withValues(alpha: 0.45));
+      return Container(
+        height: 2,
+        margin: const EdgeInsets.symmetric(horizontal: 2),
+        color: color.withValues(alpha: 0.45),
+      );
     }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(1),
-      child: LinearProgressIndicator(
-        minHeight: 2,
-        backgroundColor: color.withValues(alpha: 0.2),
-        color: color,
-      ),
-    );
+    return _SlowPulseConnector(color: color);
   }
 }
 
-class _StepNode extends StatelessWidget {
-  const _StepNode({required this.step});
+/// แอนิเมชันเส้นเชื่อม — ช้ากว่า LinearProgressIndicator เริ่มต้น
+class _SlowPulseConnector extends StatefulWidget {
+  const _SlowPulseConnector({required this.color});
 
-  final HospitalCollectionStatusStep step;
+  final Color color;
+
+  @override
+  State<_SlowPulseConnector> createState() => _SlowPulseConnectorState();
+}
+
+class _SlowPulseConnectorState extends State<_SlowPulseConnector>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg, border) = switch (step.state) {
-      HospitalCollectionStepState.done => (
-          AppTheme.success.withValues(alpha: 0.2),
-          AppTheme.successDark,
-          AppTheme.successDark,
-        ),
-      HospitalCollectionStepState.current => (
-          HospitalCollectionStatColors.inProgressBg.withValues(alpha: 0.45),
-          HospitalCollectionStatColors.inProgressAccent,
-          HospitalCollectionStatColors.inProgressAccent,
-        ),
-      HospitalCollectionStepState.upcoming => (
-          AppTheme.gray100,
-          AppTheme.gray500,
-          AppTheme.gray300,
-        ),
-    };
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(
-            color: bg,
-            shape: BoxShape.circle,
-            border: Border.all(color: border, width: step.state == HospitalCollectionStepState.current ? 2 : 1),
-          ),
-          child: Icon(step.icon, size: 13, color: fg),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          step.label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppTheme.prompt(
-            fontSize: 9,
-            height: 1.1,
-            fontWeight: step.state == HospitalCollectionStepState.current
-                ? FontWeight.w600
-                : FontWeight.w500,
-            color: fg,
-          ),
-        ),
-      ],
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final pulseWidth = width * 0.38;
+            final left = (width + pulseWidth) * _controller.value - pulseWidth;
+            return Container(
+              height: 2,
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              clipBehavior: Clip.hardEdge,
+              decoration: BoxDecoration(
+                color: widget.color.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(1),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: left,
+                    width: pulseWidth,
+                    top: 0,
+                    bottom: 0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: widget.color,
+                        borderRadius: BorderRadius.circular(1),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

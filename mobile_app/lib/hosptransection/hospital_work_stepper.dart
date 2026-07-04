@@ -28,12 +28,11 @@ class HospitalWorkStepper extends StatelessWidget {
   static const double _indicatorSize = 28;
 
   static bool unloadDone(HospitalsModel parameters) {
-    final dropped = int.tryParse(parameters.tankhos.trim()) ?? 0;
-    var target = int.tryParse(parameters.qty.trim()) ?? 0;
-    if (target < dropped) {
-      target = dropped;
+    final dropped = hospitalUnloadDropped(parameters);
+    if (!hospitalHasQtyTarget(parameters)) {
+      return dropped > 0;
     }
-    return target > 0 && dropped >= target;
+    return dropped >= hospitalUnloadTarget(parameters);
   }
 
   static bool weighDone(ResultTransectionEMP emp, int weighedTankCount) {

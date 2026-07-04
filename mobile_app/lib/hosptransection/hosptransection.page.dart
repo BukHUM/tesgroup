@@ -91,17 +91,8 @@ class _HospTransctionState extends State<HospTransction> {
       );
       if (!mounted) return;
       final dropped = _countUnloadBins(value.group1);
-      final onTruck = _countUnloadBins(value.group2);
-      var target = int.tryParse(_parameters.qty.trim()) ?? 0;
-      if (target <= 0) {
-        target = onTruck > 0 ? onTruck : dropped;
-      }
-      if (target < dropped) {
-        target = dropped;
-      }
       setState(() {
         _parameters.tankhos = dropped.toString();
-        _parameters.qty = target.toString();
       });
     } catch (_) {}
   }

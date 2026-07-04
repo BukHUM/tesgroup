@@ -92,7 +92,9 @@ class _HospitalsState extends State<Hospitals> {
             for (var i = 0; i < data.length; i++) {
               if (data[i].id == id) {
                 data[i].tankhos = tankhos.toString();
-                data[i].qty = qty.toString();
+                if (qty > 0) {
+                  data[i].qty = qty.toString();
+                }
                 break;
               }
             }

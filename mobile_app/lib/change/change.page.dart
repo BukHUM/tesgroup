@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.controller.dart';
 import 'package:flutterapp/change/change.model.dart';
+import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -340,12 +341,12 @@ class _ChangeState extends State<Change> {
     if (!mounted) return;
     if (widget.parameters.dtgroup == 'hos') {
       final dropped = _countBins(dataGroup1);
-      final parsedQty = int.tryParse(qty) ?? 0;
-      final target = parsedQty >= dropped ? parsedQty : dropped;
-      Navigator.of(context).pop(<String, int>{
-        'tankhos': dropped,
-        'qty': target,
-      });
+      final payload = <String, int>{'tankhos': dropped};
+      if (hospitalHasQtyTarget(widget.parameters)) {
+        final parsedQty = int.tryParse(qty) ?? 0;
+        payload['qty'] = parsedQty >= dropped ? parsedQty : dropped;
+      }
+      Navigator.of(context).pop(payload);
       return;
     }
     Navigator.of(context).pop();
