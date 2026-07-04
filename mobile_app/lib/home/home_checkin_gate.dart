@@ -83,10 +83,10 @@ String homeCheckinGateBannerTitle() =>
 String homeCheckinGateBannerDetail() {
   final mode = MobileAppPolicy.checkinGateMode();
   if (mode == 'first_checkin_today') {
-    return 'ยังไม่ได้เช็คอินเข้างานวันนี้ — กดปุ่มด้านล่างเพื่อสแกนบัตร แล้วเมนูอื่นจะแสดงให้ใช้งาน';
+    return 'ยังไม่ได้สแกนบัตรวันนี้ — กดปุ่มด้านล่างเพื่อเช็คอินเข้างาน แล้วเมนูอื่นจะแสดง';
   }
   final hours = MobileAppPolicy.checkinStaleHours();
-  return 'ไม่มีการเช็คอินบัตรพนักงานเกิน $hours ชั่วโมง — กดปุ่มด้านล่างเพื่อสแกนบัตร แล้วเมนูอื่นจะแสดงให้ใช้งาน';
+  return 'ไม่ได้สแกนบัตรเกิน $hours ชม. — กดปุ่มด้านล่างเพื่อเช็คอิน แล้วเมนูอื่นจะแสดง';
 }
 
 /// Hint under the check-in tile when the home menu is gated.

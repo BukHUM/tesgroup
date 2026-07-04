@@ -61,26 +61,70 @@
             :checked="$checked('mobile_require_equipment_return_before_end_day')"
         />
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div class="sm:col-span-2 lg:col-span-3">
-                <label for="mobile_checkin_gate_mode" class="{{ $fl }}">กฎล็อกเมนูหลังเช็คอิน</label>
-                @php
-                    $gateMode = old('mobile_checkin_gate_mode', $values['mobile_checkin_gate_mode'] ?? 'last_active_hours');
-                @endphp
-                <select id="mobile_checkin_gate_mode"
-                        name="mobile_checkin_gate_mode"
-                        class="{{ $fc }}">
-                    <option value="first_checkin_today" @selected($gateMode === 'first_checkin_today')>
-                        ล็อกจนกว่าจะสแกนบัตรพนักงานในวันนี้ (ตามปฏิทินไทย)
-                    </option>
-                    <option value="last_active_hours" @selected($gateMode === 'last_active_hours')>
-                        ล็อกเมื่อไม่มีการเช็คอินบัตรพนักงานเกินกำหนด (ชั่วโมง)
-                    </option>
-                </select>
-                <p class="{{ $fh }}">
-                    「วันนี้」= ตามเวลาไทย (Asia/Bangkok) — นับเฉพาะการสแกนบัตรพนักงาน (emp) ไม่รวมสแกนรถ/อุปกรณ์
+        <div class="rounded-lg border border-slate-200 bg-slate-50/80 p-4 sm:p-5 space-y-4">
+            <div>
+                <h4 class="text-sm font-semibold text-gray-900">ล็อกเมนูหน้าแรก (บังคับสแกนบัตรพนักงาน)</h4>
+                <p class="mt-1 text-xs leading-relaxed text-gray-600">
+                    เมื่อเข้าเงื่อนไข แอปจะซ่อนเมนูอื่น เหลือเฉพาะ「สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ」จนกว่าจะสแกนบัตรพนักงาน (emp) สำเร็จ
+                    — ไม่นับการสแกนรถหรืออุปกรณ์ · logout ไม่เกี่ยวกับกฎนี้
                 </p>
             </div>
+
+            <div class="rounded-lg border border-amber-100 bg-amber-50 p-3 sm:p-4 text-sm text-amber-950">
+                <p class="font-medium text-amber-900">
+                    <i class="fas fa-circle-info mr-1" aria-hidden="true"></i>
+                    ความต่างของแต่ละโหมด
+                </p>
+                <ul class="mt-2 space-y-2 text-xs sm:text-sm leading-relaxed list-none pl-0">
+                    <li>
+                        <span class="font-semibold text-amber-900">เริ่มวันใหม่</span>
+                        — ข้ามวันตามปฏิทินไทยแล้วต้องสแกนบัตรก่อนใช้เมนูอื่น
+                        <span class="block mt-0.5 text-amber-800/90">
+                            ตัวอย่าง: เช็คอินเมื่อวาน 18:00 → วันนี้ 08:00 ยังล็อก (ถือว่าวันใหม่)
+                        </span>
+                    </li>
+                    <li>
+                        <span class="font-semibold text-amber-900">ตามการใช้งานล่าสุด</span>
+                        — นับจากครั้งที่สแกนบัตรล่าสุด ถ้าเกินจำนวนชั่วโมงที่กำหนดจึงล็อกอีกครั้ง
+                        <span class="block mt-0.5 text-amber-800/90">
+                            ตัวอย่าง (15 ชม.): เช็คอินเมื่อวาน 18:00 → วันนี้ 08:00 ยังไม่ล็อก · วันนี้ 10:00 ล็อก
+                        </span>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="sm:col-span-2">
+                    <label for="mobile_checkin_gate_mode" class="{{ $fl }}">เลือกโหมด</label>
+                    @php
+                        $gateMode = old('mobile_checkin_gate_mode', $values['mobile_checkin_gate_mode'] ?? 'last_active_hours');
+                    @endphp
+                    <select id="mobile_checkin_gate_mode"
+                            name="mobile_checkin_gate_mode"
+                            class="{{ $fc }}">
+                        <option value="first_checkin_today" @selected($gateMode === 'first_checkin_today')>
+                            เริ่มวันใหม่ — ล็อกจนกว่าสแกนบัตรพนักงานวันนี้ (ปฏิทินไทย)
+                        </option>
+                        <option value="last_active_hours" @selected($gateMode === 'last_active_hours')>
+                            ตามการใช้งานล่าสุด — ล็อกเมื่อไม่สแกนบัตรเกินกำหนด (ชั่วโมง)
+                        </option>
+                    </select>
+                </div>
+                <div>
+                    <label for="mobile_checkin_stale_hours" class="{{ $fl }}">ชั่วโมงไม่สแกนบัตร → ล็อกเมนู</label>
+                    <input type="number"
+                           min="1"
+                           max="168"
+                           id="mobile_checkin_stale_hours"
+                           name="mobile_checkin_stale_hours"
+                           value="{{ old('mobile_checkin_stale_hours', $values['mobile_checkin_stale_hours'] ?? '15') }}"
+                           class="{{ $fc }}">
+                    <p class="{{ $fh }}">ใช้กับโหมด「ตามการใช้งานล่าสุด」เท่านั้น — 1 ถึง 168 ชม. (7 วัน)</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
                 <label for="mobile_hospital_checkin_radius_km" class="{{ $fl }}">รัศมีเช็คอิน รพ. (กม.)</label>
                 <input type="number"
@@ -104,17 +148,6 @@
                        value="{{ old('mobile_factory_checkin_radius_km', $values['mobile_factory_checkin_radius_km'] ?? '1.0') }}"
                        class="{{ $fc }}">
                 <p class="{{ $fh }}">ใช้กับหน้าเช็คอินเริ่มงานในแอปมือถือ</p>
-            </div>
-            <div>
-                <label for="mobile_checkin_stale_hours" class="{{ $fl }}">ชั่วโมงไม่เช็คอินบัตรพนักงาน → ล็อกเมนู</label>
-                <input type="number"
-                       min="1"
-                       max="168"
-                       id="mobile_checkin_stale_hours"
-                       name="mobile_checkin_stale_hours"
-                       value="{{ old('mobile_checkin_stale_hours', $values['mobile_checkin_stale_hours'] ?? '15') }}"
-                       class="{{ $fc }}">
-                <p class="{{ $fh }}">ใช้เมื่อเลือกกฎ「เกินกำหนด (ชั่วโมง)」— 1 ถึง 168 ชม. (7 วัน)</p>
             </div>
         </div>
     </div>
