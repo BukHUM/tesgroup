@@ -21,6 +21,18 @@ class MobileLegacyApiServicesTest extends TestCase
         $this->assertFalse($result['ok']);
     }
 
+    public function test_dtl_list_rows_does_not_reference_dropped_qrcode_column(): void
+    {
+        if (! Schema::hasTable('tb_transaction_dtl')) {
+            $this->markTestSkipped('tb_transaction_dtl not available in test database');
+        }
+
+        $rows = app(MobileTransactionDtlWriteService::class)->listRows(999999999);
+
+        $this->assertIsArray($rows);
+        $this->assertSame([], $rows);
+    }
+
     public function test_emp_save_requires_fields(): void
     {
         $result = app(MobileTransactionEmpService::class)->save([

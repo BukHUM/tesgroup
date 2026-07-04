@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
+import 'package:flutterapp/hosptransection/bluetooth_permission.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/services.dart';
 
@@ -88,34 +90,50 @@ class BluetoothServices {
   }
 
   Future<BluetoothDevice?> searchDeviceTES() async {
+    if (!await BluetoothPermission.ensureGranted()) {
+      appDebugLog('Bluetooth: runtime permission denied (CONNECT/SCAN or location).');
+      return null;
+    }
+
     BluetoothDevice? bt;
     var bluetoothIsAvailable = false;
-    await FlutterBluetoothSerial.instance.isAvailable.then((value) {
-      bluetoothIsAvailable = value ?? false;
-    });
+    try {
+      bluetoothIsAvailable =
+          await FlutterBluetoothSerial.instance.isAvailable ?? false;
+    } on PlatformException catch (e) {
+      appDebugLog('Bluetooth isAvailable failed: ${e.message}');
+      return null;
+    }
     if (!bluetoothIsAvailable) {
       return null;
     }
-    await FlutterBluetoothSerial.instance.getBondedDevices().then((dvc) {
-      for (var i = 0; i < dvc.length; i++) {
-        appDebugLog('BluetoothDevice Name:  ${dvc[i].name}');
-        final bluetoothName = dvc[i].name;
-        if (bluetoothName == null) continue;
-        if (bluetoothName == 'HC-05') {
-          appDebugLog('found : $bluetoothName');
-          bt = dvc[i];
+
+    List<BluetoothDevice> bonded;
+    try {
+      bonded = await FlutterBluetoothSerial.instance.getBondedDevices();
+    } on PlatformException catch (e) {
+      appDebugLog('Bluetooth getBondedDevices failed: ${e.message}');
+      return null;
+    }
+
+    for (var i = 0; i < bonded.length; i++) {
+      appDebugLog('BluetoothDevice Name:  ${bonded[i].name}');
+      final bluetoothName = bonded[i].name;
+      if (bluetoothName == null) continue;
+      if (bluetoothName == 'HC-05') {
+        appDebugLog('found : $bluetoothName');
+        bt = bonded[i];
+        break;
+      }
+      final prefix = Services().bluetoothName;
+      if (bluetoothName.length >= prefix.length) {
+        final bluetoothName0 = bluetoothName.substring(0, prefix.length);
+        if (bluetoothName0 == prefix) {
+          bt = bonded[i];
           break;
         }
-        final prefix = Services().bluetoothName;
-        if (bluetoothName.length >= prefix.length) {
-          final bluetoothName0 = bluetoothName.substring(0, prefix.length);
-          if (bluetoothName0 == prefix) {
-            bt = dvc[i];
-            break;
-          }
-        }
       }
-    });
+    }
     return bt;
   }
 

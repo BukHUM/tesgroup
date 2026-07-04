@@ -10,6 +10,11 @@ class AppSettingService
     /** @var array<string, mixed> Resolved values for the current HTTP/console request. */
     private array $resolved = [];
 
+    /** @var array<string, mixed> Pending writes while batching. */
+    private array $batchPending = [];
+
+    private bool $batchMode = false;
+
     public function get(string $key, mixed $default = null): mixed
     {
         if (array_key_exists($key, $this->resolved)) {
@@ -72,27 +77,64 @@ class AppSettingService
 
     public function set(string $key, mixed $value): void
     {
-        $stored = is_scalar($value) ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE);
-        $now = now();
+        if ($this->batchMode) {
+            $this->batchPending[$key] = $value;
+            unset($this->resolved[$key]);
 
-        $exists = DB::table('tb_app_settings')->where('key', $key)->exists();
-
-        if ($exists) {
-            DB::table('tb_app_settings')->where('key', $key)->update([
-                'value' => $stored,
-                'updated_at' => $now,
-            ]);
-        } else {
-            DB::table('tb_app_settings')->insert([
-                'key' => $key,
-                'value' => $stored,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+            return;
         }
 
-        unset($this->resolved[$key]);
-        Cache::forget($this->cacheKey($key));
+        $this->setMany([$key => $value]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $keyValues
+     */
+    public function setMany(array $keyValues): void
+    {
+        if ($keyValues === []) {
+            return;
+        }
+
+        $now = now();
+        $rows = [];
+
+        foreach ($keyValues as $key => $value) {
+            $rows[] = [
+                'key' => $key,
+                'value' => $this->normalizeStoredValue($value),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+
+            unset($this->resolved[$key]);
+            Cache::forget($this->cacheKey($key));
+        }
+
+        DB::table('tb_app_settings')->upsert($rows, ['key'], ['value', 'updated_at']);
+    }
+
+    public function beginBatch(): void
+    {
+        $this->batchMode = true;
+        $this->batchPending = [];
+    }
+
+    public function commitBatch(): void
+    {
+        if (! $this->batchMode) {
+            return;
+        }
+
+        $pending = $this->batchPending;
+        $this->batchMode = false;
+        $this->batchPending = [];
+        $this->setMany($pending);
+    }
+
+    private function normalizeStoredValue(mixed $value): string
+    {
+        return is_scalar($value) ? (string) $value : json_encode($value, JSON_UNESCAPED_UNICODE);
     }
 
     private function cacheKey(string $key): string

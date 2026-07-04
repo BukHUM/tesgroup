@@ -38,11 +38,17 @@ class MobileRemoteConfigService
      */
     public function saveFromForm(array $input): void
     {
-        $this->saveDemoSection($input);
-        $this->saveFieldSection($input);
-        $this->saveMaintenanceSection($input);
-        $this->saveMenusSection($input);
-        $this->bumpConfigVersion();
+        $this->settings->beginBatch();
+
+        try {
+            $this->saveDemoSection($input);
+            $this->saveFieldSection($input);
+            $this->saveMaintenanceSection($input);
+            $this->saveMenusSection($input);
+            $this->bumpConfigVersion();
+        } finally {
+            $this->settings->commitBatch();
+        }
     }
 
     /**
@@ -52,16 +58,22 @@ class MobileRemoteConfigService
      */
     public function saveFromFormTab(array $input, string $tab): void
     {
-        match ($tab) {
-            'demo' => $this->saveDemoSection($input),
-            'rules' => $this->saveRulesSection($input),
-            'field' => $this->saveFieldSection($input),
-            'maintenance' => $this->saveMaintenanceSection($input),
-            'home', 'menus' => $this->saveMenusSection($input),
-            default => throw new \InvalidArgumentException('Unknown mobile settings tab: '.$tab),
-        };
+        $this->settings->beginBatch();
 
-        $this->bumpConfigVersion();
+        try {
+            match ($tab) {
+                'demo' => $this->saveDemoSection($input),
+                'rules' => $this->saveRulesSection($input),
+                'field' => $this->saveFieldSection($input),
+                'maintenance' => $this->saveMaintenanceSection($input),
+                'home', 'menus' => $this->saveMenusSection($input),
+                default => throw new \InvalidArgumentException('Unknown mobile settings tab: '.$tab),
+            };
+
+            $this->bumpConfigVersion();
+        } finally {
+            $this->settings->commitBatch();
+        }
     }
 
     /**

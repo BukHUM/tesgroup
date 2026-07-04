@@ -14,6 +14,7 @@ import 'package:flutterapp/hosptransection/hosptransection_weigh_dialog.dart';
 import 'package:flutterapp/hosptransection/hosptransectionenterdata.page.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin_bluetooth.dart';
+import 'package:flutterapp/hosptransection/bluetooth_permission.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -305,6 +306,18 @@ class HosptransectionActions {
     if (!Services().runOnMobliePhone) {
       weighFlowLog('weigh_loop.mock_weight', '111.11');
       return '111.11';
+    }
+
+    if (!await BluetoothPermission.ensureGranted()) {
+      weighFlowLog('weigh_loop.bt_permission_denied');
+      if (context.mounted) {
+        await Services().alertOK(
+          context,
+          'สิทธิ์ Bluetooth',
+          'แอปต้องได้รับอนุญาต Bluetooth (เชื่อมอุปกรณ์ใกล้เคียง) จึงจะอ่านน้ำหนักจากเครื่องชั่งได้',
+        );
+      }
+      return null;
     }
 
     var connected = false;

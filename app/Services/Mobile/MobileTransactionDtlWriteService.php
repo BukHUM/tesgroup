@@ -74,7 +74,7 @@ class MobileTransactionDtlWriteService
             ->where('inactive', 0)
             ->max('seq') + 1;
 
-        $id = DB::table('tb_transaction_dtl')->insertGetId([
+        $id = DB::table('tb_transaction_dtl')->insertGetId(array_merge([
             'transaction_id' => $transactionId,
             'inactive' => 0,
             'seq' => $seq,
@@ -83,12 +83,11 @@ class MobileTransactionDtlWriteService
             'tank_weight' => $emptyWeight,
             'waste_weight' => $wasteWeight,
             'tank_waste_weight' => $tankWasteWeight,
-            'qrcode' => $qrcode,
             'is_scan' => $isScan,
             'update_by' => $updateBy,
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
+        ], $this->dtlHasQrcodeColumn() ? ['qrcode' => $qrcode] : []));
 
         $this->listCache->forgetForUser($updateBy);
         $this->factoryListCache->forget();
@@ -131,13 +130,23 @@ class MobileTransactionDtlWriteService
         }
         if ($qrcode !== '') {
             $q->where(function ($w) use ($qrcode) {
-                $w->where('qrcode', $qrcode)->orWhereIn('qr_id', function ($sub) use ($qrcode) {
-                    $sub->select('id')->from('tb_tank_qrcde')
-                        ->where('inactive', 0)
-                        ->where(function ($t) use ($qrcode) {
-                            $t->where('qrcode', $qrcode)->orWhere('tank_code', $qrcode);
-                        });
-                });
+                if ($this->dtlHasQrcodeColumn()) {
+                    $w->where('qrcode', $qrcode)->orWhereIn('qr_id', function ($sub) use ($qrcode) {
+                        $sub->select('id')->from('tb_tank_qrcde')
+                            ->where('inactive', 0)
+                            ->where(function ($t) use ($qrcode) {
+                                $t->where('qrcode', $qrcode)->orWhere('tank_code', $qrcode);
+                            });
+                    });
+                } else {
+                    $w->whereIn('qr_id', function ($sub) use ($qrcode) {
+                        $sub->select('id')->from('tb_tank_qrcde')
+                            ->where('inactive', 0)
+                            ->where(function ($t) use ($qrcode) {
+                                $t->where('qrcode', $qrcode)->orWhere('tank_code', $qrcode);
+                            });
+                    });
+                }
             });
         }
 
@@ -173,6 +182,8 @@ class MobileTransactionDtlWriteService
             ) THEN 1 ELSE 0 END"
             : '0';
 
+        $qrcodeSql = $this->qrcodeSelectExpression();
+
         $rows = DB::select("
             SELECT
                 d.id,
@@ -183,7 +194,7 @@ class MobileTransactionDtlWriteService
                 d.tank_weight,
                 d.waste_weight,
                 d.tank_waste_weight,
-                COALESCE(NULLIF(d.qrcode, ''), t.qrcode, t.tank_code, '') AS qrcode,
+                {$qrcodeSql},
                 {$scanSql} AS id_tank_no_scan,
                 '' AS moveto,
                 {$tankcarSql} AS tankcar
@@ -194,5 +205,19 @@ class MobileTransactionDtlWriteService
         ", [$transactionId]);
 
         return array_map(fn ($r) => (array) $r, $rows);
+    }
+
+    private function dtlHasQrcodeColumn(): bool
+    {
+        return Schema::hasColumn('tb_transaction_dtl', 'qrcode');
+    }
+
+    private function qrcodeSelectExpression(): string
+    {
+        if ($this->dtlHasQrcodeColumn()) {
+            return "COALESCE(NULLIF(d.qrcode, ''), t.qrcode, t.tank_code, '') AS qrcode";
+        }
+
+        return "COALESCE(t.qrcode, t.tank_code, '') AS qrcode";
     }
 }
