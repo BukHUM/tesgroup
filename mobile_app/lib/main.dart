@@ -66,19 +66,39 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  Timer? _maintenancePollTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     MobileConfigService.instance.addListener(_onRemoteConfigChanged);
+    _startMaintenancePoll();
   }
 
   @override
   void dispose() {
+    _maintenancePollTimer?.cancel();
     MobileConfigService.instance.removeListener(_onRemoteConfigChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _startMaintenancePoll() {
+    _maintenancePollTimer?.cancel();
+    _maintenancePollTimer = Timer.periodic(
+      const Duration(seconds: 45),
+      (_) => unawaited(_pollMaintenanceWhileSignedIn()),
+    );
+  }
+
+  Future<void> _pollMaintenanceWhileSignedIn() async {
+    final token = await Services().getToken();
+    if (token.trim().isEmpty) {
+      return;
+    }
+    await MobileConfigService.instance.refreshPublicFromServer();
+    await MaintenanceSessionGuard.enforceIfNeeded();
   }
 
   void _onRemoteConfigChanged() {

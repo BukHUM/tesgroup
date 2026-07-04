@@ -113,10 +113,12 @@ class MobileAppPolicy {
   }
 
   static bool isMaintenanceMode() =>
-      MobileConfigService.instance.publicConfig.maintenanceEnabled ||
-      MobileConfigService.instance.config.flags.maintenanceEnabled;
+      MobileConfigService.instance.publicConfig.maintenanceEnabled;
 
   static String maintenanceMessage() {
+    if (!isMaintenanceMode()) {
+      return '';
+    }
     final public = MobileConfigService.instance.publicConfig.maintenanceMessage
         .trim();
     if (public.isNotEmpty) {

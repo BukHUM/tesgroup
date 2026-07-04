@@ -70,7 +70,12 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   /// Paint home first with login [userinfo], then refresh APIs in background.
   Future<void> _warmUpHomeAfterMount() async {
     await MobileConfigService.instance.loadCached();
+    await MobileConfigService.instance.loadPublicCached();
     if (!mounted) return;
+    if (MobileAppPolicy.isMaintenanceMode()) {
+      await MaintenanceSessionGuard.enforceIfNeeded();
+      return;
+    }
     _clock.notifier.value = DateTime.now();
     _clock.hasError = false;
     setState(() {});

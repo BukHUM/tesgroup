@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
@@ -13,6 +14,7 @@ Future<void> performAppLogout(
       ? cacheUserKey!.trim()
       : MobileCacheUserKey.fromUserinfo(userinfo);
   await clearLocalAuthSession(userKey: cacheKey);
+  await MobileConfigService.instance.refreshPublicFromServer();
   if (!context.mounted) return;
   Navigator.of(context).pushAndRemoveUntil(
     MaterialPageRoute(builder: (_) => const Login(skipAutoImeiLogin: true)),

@@ -160,7 +160,7 @@ class AppMobileHttp {
           res = await send();
         }
 
-        if (retry) {
+        if (retry && !_responseIsMaintenanceShutdown(res)) {
           var attempt = 1;
           while (attempt < MobileApiRetry.defaultMaxAttempts &&
               MobileApiRetry.retryableHttpStatuses.contains(res.statusCode)) {
@@ -217,6 +217,14 @@ class AppMobileHttp {
       unawaited(MaintenanceSessionGuard.handleApiTransport(msg));
     }
     return msg;
+  }
+
+  bool _responseIsMaintenanceShutdown(http.Response res) {
+    if (res.statusCode != 503) {
+      return false;
+    }
+    final parsed = _tryDecodeMap(res.body);
+    return parsed?['code']?.toString().trim().toLowerCase() == 'maintenance';
   }
 
   Future<http.Response> _sendOnce({
@@ -298,11 +306,12 @@ class AppMobileHttp {
     final code = msg['statusCode'];
     final ok = code == 200 || code == '200';
     final level = ok ? 'I' : 'W';
+    final isMaintenance = MaintenanceSessionGuard.transportIndicatesMaintenance(msg);
     unawaited(
       AppFileLogger.instance.log(
         '$method $apiUrl → $code',
         level: level,
-        enqueueRemote: true,
+        enqueueRemote: ok || !isMaintenance,
       ),
     );
     if (!ok) {

@@ -6,11 +6,14 @@ use App\Models\User;
 use App\Support\BacklogResolutionPolicy;
 use App\Services\AppSettingService;
 use App\Support\MobileHomeLayoutDefinition;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class MobileRemoteConfigService
 {
+    private const MAINTENANCE_MODE_CACHE_KEY = 'mobile_maintenance_mode_v1';
+
     public function __construct(
         private readonly AppSettingService $settings,
         private readonly MobileHomeLayoutResolver $homeLayout,
@@ -221,6 +224,7 @@ class MobileRemoteConfigService
             'mobile_maintenance_message',
             $maintenanceMsg !== '' ? $maintenanceMsg : (string) ($defaults['mobile_maintenance_message'] ?? '')
         );
+        Cache::forget(self::MAINTENANCE_MODE_CACHE_KEY);
     }
 
     /**
@@ -267,7 +271,11 @@ class MobileRemoteConfigService
 
     public function isMaintenanceMode(): bool
     {
-        return $this->getBool('mobile_maintenance_enabled', false);
+        return (bool) Cache::remember(
+            self::MAINTENANCE_MODE_CACHE_KEY,
+            now()->addSeconds(2),
+            fn () => $this->getBool('mobile_maintenance_enabled', false)
+        );
     }
 
     public function maintenanceMessage(): string

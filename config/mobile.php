@@ -190,8 +190,10 @@ return [
      */
     'maintenance_exempt_api_patterns' => [
         'api/mobile/config',
+        'api/mobile/config/public',
         'api/auth/logout',
         'api/mobile/logs',
+        'api/getdatetime',
     ],
 
 ];

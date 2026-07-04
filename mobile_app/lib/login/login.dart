@@ -30,7 +30,7 @@ class Login extends StatefulWidget {
   State<Login> createState() => _LoginState();
 }
 
-class _LoginState extends State<Login> {
+class _LoginState extends State<Login> with WidgetsBindingObserver {
   final _formKey = GlobalKey<FormState>();
   final _unameController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -52,11 +52,57 @@ class _LoginState extends State<Login> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    MobileConfigService.instance.addListener(_onRemoteConfigChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(_bootstrapLoginScreen());
       }
     });
+  }
+
+  @override
+  void dispose() {
+    MobileConfigService.instance.removeListener(_onRemoteConfigChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    _unameController.dispose();
+    _passwordController.dispose();
+    _passwordFocus.dispose();
+    super.dispose();
+  }
+
+  void _onRemoteConfigChanged() {
+    if (!mounted) return;
+    setState(_applyPublicConfigState);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshPublicConfigInBackground());
+    }
+  }
+
+  bool _looksLikeMaintenanceAlert(String text) {
+    final t = text.trim();
+    if (t.isEmpty) return false;
+    return t.contains('ปิดปรับปรุง') || t == _maintenanceMessage.trim();
+  }
+
+  void _applyPublicConfigState() {
+    final wasMaintenance = _maintenanceMode;
+    _maintenanceMode = MobileAppPolicy.isMaintenanceMode();
+    _maintenanceMessage = MobileAppPolicy.maintenanceMessage();
+    if (_maintenanceMode) {
+      if (_maintenanceMessage.isNotEmpty) {
+        _loginAlert = _maintenanceMessage;
+      }
+      return;
+    }
+    if (wasMaintenance || _looksLikeMaintenanceAlert(_loginAlert)) {
+      _loginAlert = '';
+    }
+    _maintenanceMessage = '';
   }
 
   Future<void> _bootstrapLoginScreen() async {
@@ -83,14 +129,6 @@ class _LoginState extends State<Login> {
     setState(() {
       _loginAlert = '* ต้องเปิด GPS / อนุญาตตำแหน่งก่อนเข้าสู่ระบบ';
     });
-  }
-
-  void _applyPublicConfigState() {
-    _maintenanceMode = MobileAppPolicy.isMaintenanceMode();
-    _maintenanceMessage = MobileAppPolicy.maintenanceMessage();
-    if (_maintenanceMode && _maintenanceMessage.isNotEmpty) {
-      _loginAlert = _maintenanceMessage;
-    }
   }
 
   /// Disk cache first — opening login must not wait on the network (up to 12s).
@@ -138,14 +176,6 @@ class _LoginState extends State<Login> {
     final state = await fetchDeviceRegistrationStatus(identity);
     if (!mounted) return;
     setState(() => _deviceRegistrationState = state);
-  }
-
-  @override
-  void dispose() {
-    _unameController.dispose();
-    _passwordController.dispose();
-    _passwordFocus.dispose();
-    super.dispose();
   }
 
   /// If a prior login saved a token but navigation failed, restore instead of

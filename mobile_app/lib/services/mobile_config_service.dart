@@ -23,7 +23,9 @@ class MobileConfigService extends ChangeNotifier {
   bool _loadedFromDisk = false;
   bool _publicLoadedFromDisk = false;
   DateTime? _lastAuthRefreshAt;
+  DateTime? _lastPublicRefreshAt;
   static const Duration _authRefreshDebounce = Duration(seconds: 5);
+  static const Duration _publicRefreshDebounce = Duration(seconds: 3);
 
   MobileRemoteConfig get config => _current;
   MobilePublicConfig get publicConfig => _public;
@@ -32,6 +34,13 @@ class MobileConfigService extends ChangeNotifier {
   @visibleForTesting
   void replaceConfigForTesting(MobileRemoteConfig config) {
     _current = config;
+    notifyListeners();
+  }
+
+  /// ใช้ใน unit test เท่านั้น
+  @visibleForTesting
+  void replacePublicConfigForTesting(MobilePublicConfig config) {
+    _public = config;
     notifyListeners();
   }
 
@@ -71,8 +80,40 @@ class MobileConfigService extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<MobilePublicConfig> refreshPublicFromServer() async {
+  /// Apply maintenance flag from a 503 API body so logout is not blocked on cache.
+  Future<void> applyMaintenanceHintFromTransport(
+    Map<String, dynamic> transport,
+  ) async {
+    if (!MaintenanceSessionGuard.transportIndicatesMaintenance(transport)) {
+      return;
+    }
+    try {
+      final decoded = json.decode(transport['body']?.toString() ?? '');
+      if (decoded is! Map) {
+        return;
+      }
+      final map = Map<String, dynamic>.from(decoded);
+      final msg = map['message']?.toString().trim() ?? '';
+      _public = MobilePublicConfig(
+        maintenanceEnabled: true,
+        maintenanceMessage: msg.isNotEmpty
+            ? msg
+            : _public.maintenanceMessage,
+        requireGps: _public.requireGps,
+      );
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<MobilePublicConfig> refreshPublicFromServer({bool force = false}) async {
     await loadPublicCached();
+    if (!force) {
+      final at = _lastPublicRefreshAt;
+      if (at != null &&
+          DateTime.now().difference(at) < _publicRefreshDebounce) {
+        return _public;
+      }
+    }
     try {
       final res = await AppApiClient.instance.get(
         'api/mobile/config/public',
@@ -88,9 +129,9 @@ class MobileConfigService extends ChangeNotifier {
       }
       _public = MobilePublicConfig.fromJson(Map<String, dynamic>.from(body));
       final prefs = await SharedPreferences.getInstance();
+      _lastPublicRefreshAt = DateTime.now();
       await prefs.setString(_publicPrefsKey, json.encode(body));
       notifyListeners();
-      unawaited(MaintenanceSessionGuard.enforceIfNeeded());
       return _public;
     } catch (e) {
       await _logConfigFetch('GET api/mobile/config/public', -1, error: e);
@@ -139,7 +180,6 @@ class MobileConfigService extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_prefsKey, json.encode(_current.toJson()));
       notifyListeners();
-      unawaited(MaintenanceSessionGuard.enforceIfNeeded());
       return true;
     } catch (e) {
       await _logConfigFetch('GET api/mobile/config', -1, error: e);
