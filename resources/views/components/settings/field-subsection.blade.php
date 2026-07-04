@@ -5,11 +5,10 @@
     'icon' => 'fa-sliders',
     'iconBg' => 'bg-gray-100',
     'iconColor' => 'text-gray-600',
-    'open' => true,
 ])
 
-<section id="{{ $id }}" class="scroll-mt-24 rounded-xl border border-gray-200 bg-white overflow-hidden">
-    <details class="group" {{ $open ? 'open' : '' }}>
+<section id="{{ $id }}" class="scroll-mt-[calc(var(--tes-header-h,4rem)+1rem)] rounded-xl border border-gray-200 bg-white overflow-hidden">
+    <details class="group" data-rules-section="{{ $id }}">
         <summary class="flex cursor-pointer list-none items-center gap-3 border-b border-gray-100 bg-gradient-to-r from-gray-50/90 to-white px-4 py-3.5 transition hover:bg-gray-50/80 [&::-webkit-details-marker]:hidden">
             <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {{ $iconBg }}">
                 <i class="fas {{ $icon }} {{ $iconColor }} text-sm"></i>

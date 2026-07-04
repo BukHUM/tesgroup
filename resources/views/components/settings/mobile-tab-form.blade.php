@@ -4,7 +4,7 @@
     @csrf
     <input type="hidden" name="_tab" value="{{ $tab }}">
 
-    <div class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+    <div class="rounded-lg border border-gray-200 bg-white shadow-sm overflow-x-hidden">
         <div class="border-b border-gray-200 bg-slate-50 px-4 py-3 md:px-6">
             <p class="text-sm text-gray-600">
                 แก้ไขเฉพาะแท็บ <strong>{{ $tabLabel }}</strong> — กดบันทึกด้านล่าง (ไม่กระทบแท็บอื่น)

@@ -155,15 +155,14 @@
     />
 </x-settings.field-subsection>
 
-<x-settings.field-subsection
-    id="rules-end-day"
-    title="จบวัน"
-    description="เงื่อนไขก่อนกดปิดงาน"
-    icon="fa-moon"
-    icon-bg="bg-indigo-100"
-    icon-color="text-indigo-600"
-    :open="false"
->
+        <x-settings.field-subsection
+            id="rules-end-day"
+            title="จบวัน"
+            description="เงื่อนไขก่อนกดปิดงาน"
+            icon="fa-moon"
+            icon-bg="bg-indigo-100"
+            icon-color="text-indigo-600"
+        >
     <x-settings.toggle-row
         name="mobile_require_equipment_return_before_end_day"
         label="บังคับสแกนคืนอุปกรณ์ก่อนจบวัน"

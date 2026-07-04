@@ -25,7 +25,6 @@
             icon="fa-screwdriver-wrench"
             icon-bg="bg-red-100"
             icon-color="text-red-600"
-            :open="false"
         >
             @include('settings.partials.mobile.maintenance-fields', compact('values', 'checked'))
         </x-settings.field-subsection>

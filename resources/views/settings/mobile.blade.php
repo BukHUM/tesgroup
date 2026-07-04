@@ -168,27 +168,3 @@
     </script>
     @endpush
 @endif
-
-@if($tab === 'rules')
-    @push('scripts')
-    <script>
-    (function () {
-        var modeSelect = document.getElementById('mobile_checkin_gate_mode');
-        var hoursWrap = document.getElementById('mobile-checkin-stale-hours-wrap');
-        var hoursInput = document.getElementById('mobile_checkin_stale_hours');
-        if (!modeSelect || !hoursWrap) return;
-
-        function syncGateHours() {
-            var isHoursMode = modeSelect.value === 'last_active_hours';
-            hoursWrap.classList.toggle('hidden', !isHoursMode);
-            if (hoursInput) {
-                hoursInput.disabled = !isHoursMode;
-            }
-        }
-
-        modeSelect.addEventListener('change', syncGateHours);
-        syncGateHours();
-    })();
-    </script>
-    @endpush
-@endif
