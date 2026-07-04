@@ -134,6 +134,10 @@ class MobileRemoteConfigService
             $this->boolToStored($input['mobile_block_today_when_scheduled_due_pending'] ?? true),
         );
         $this->settings->set(
+            'mobile_skip_hospital_tank_qr_check',
+            $this->boolToStored($input['mobile_skip_hospital_tank_qr_check'] ?? false),
+        );
+        $this->settings->set(
             'mobile_allow_outside_factory_checkin',
             $this->boolToStored($input['mobile_allow_outside_factory_checkin'] ?? false),
         );
@@ -410,6 +414,11 @@ class MobileRemoteConfigService
         return $this->getBool('mobile_block_today_when_scheduled_due_pending', true);
     }
 
+    public function skipHospitalTankQrCheck(): bool
+    {
+        return $this->getBool('mobile_skip_hospital_tank_qr_check', false);
+    }
+
     public function requireEquipmentReturnBeforeEndDay(): bool
     {
         return $this->getBool('mobile_require_equipment_return_before_end_day', false);
@@ -523,6 +532,7 @@ class MobileRemoteConfigService
                 'bypass_work_route_scope' => $this->shouldBypassWorkRouteScopeForUser($user),
                 'block_today_when_backlog_pending' => $this->blockTodayWhenBacklogPending(),
                 'block_today_when_scheduled_due_pending' => $this->blockTodayWhenScheduledDuePending(),
+                'skip_hospital_tank_qr_check' => $this->skipHospitalTankQrCheck(),
                 'require_equipment_return_before_end_day' => $this->requireEquipmentReturnBeforeEndDay(),
                 'require_employee_before_departure' => $this->requireEmployeeBeforeDeparture(),
                 'require_car_before_departure' => $this->requireCarBeforeDeparture(),

@@ -14,6 +14,7 @@ class MobileTransactionDtlWriteService
         private readonly MobileFactoryBuiltListCache $factoryListCache,
         private readonly MobileTankDownScanGuard $downScanGuard,
         private readonly MobileTankHospitalGuard $hospitalGuard,
+        private readonly MobileRemoteConfigService $remoteConfig,
     ) {}
 
     /**
@@ -42,7 +43,7 @@ class MobileTransactionDtlWriteService
         }
 
         $txHospitalId = (int) ($tx->hospital_id ?? 0);
-        if ($txHospitalId > 0) {
+        if ($txHospitalId > 0 && ! $this->remoteConfig->skipHospitalTankQrCheck()) {
             $gateUser = Schema::hasTable('tb_user') ? User::query()->find($updateBy) : null;
             $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
                 $gateUser,

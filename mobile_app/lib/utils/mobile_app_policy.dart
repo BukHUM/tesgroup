@@ -81,6 +81,10 @@ class MobileAppPolicy {
         .blockTodayWhenScheduledDuePending;
   }
 
+  /// ข้ามตรวจ QR ถังกับรายการโรงพยาบาล (ตั้งค่าหลังบ้าน → งานเก็บขน)
+  static bool skipHospitalTankQrCheck() =>
+      MobileConfigService.instance.config.flags.skipHospitalTankQrCheck;
+
   static bool bypassWorkRouteScope(dynamic userinfo) =>
       _bypassFromConfig('work_route_scope', userinfo);
 

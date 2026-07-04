@@ -195,6 +195,21 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertSame('first_checkin_today', \DB::table('tb_app_settings')->where('key', 'mobile_checkin_gate_mode')->value('value'));
     }
 
+    public function test_save_rules_tab_persists_skip_hospital_tank_qr_check(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        $service->saveFromFormTab([
+            'mobile_skip_hospital_tank_qr_check' => '1',
+        ], 'rules');
+
+        $this->assertTrue($service->skipHospitalTankQrCheck());
+        $this->assertSame(
+            '1',
+            \DB::table('tb_app_settings')->where('key', 'mobile_skip_hospital_tank_qr_check')->value('value'),
+        );
+    }
+
     public function test_save_demo_tab_clears_banner_when_demo_disabled(): void
     {
         $service = app(MobileRemoteConfigService::class);

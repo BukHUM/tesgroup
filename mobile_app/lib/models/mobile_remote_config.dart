@@ -124,6 +124,7 @@ class MobileRemoteConfigFlags {
     required this.bypassWorkRouteScope,
     required this.blockTodayWhenBacklogPending,
     required this.blockTodayWhenScheduledDuePending,
+    required this.skipHospitalTankQrCheck,
     required this.requireEquipmentReturnBeforeEndDay,
     required this.showCheckinPrepareFactorySelector,
     required this.clientLoggingEnabled,
@@ -147,6 +148,7 @@ class MobileRemoteConfigFlags {
   final bool bypassWorkRouteScope;
   final bool blockTodayWhenBacklogPending;
   final bool blockTodayWhenScheduledDuePending;
+  final bool skipHospitalTankQrCheck;
   final bool requireEquipmentReturnBeforeEndDay;
   final bool showCheckinPrepareFactorySelector;
   final bool clientLoggingEnabled;
@@ -171,6 +173,7 @@ class MobileRemoteConfigFlags {
       bypassWorkRouteScope: false,
       blockTodayWhenBacklogPending: true,
       blockTodayWhenScheduledDuePending: true,
+      skipHospitalTankQrCheck: false,
       requireEquipmentReturnBeforeEndDay: false,
       showCheckinPrepareFactorySelector: true,
       clientLoggingEnabled: true,
@@ -210,6 +213,9 @@ class MobileRemoteConfigFlags {
         json['block_today_when_scheduled_due_pending'],
         defaultValue: true,
       ),
+      skipHospitalTankQrCheck: _parseBool(
+        json['skip_hospital_tank_qr_check'],
+      ),
       requireEquipmentReturnBeforeEndDay: _parseBool(
         json['require_equipment_return_before_end_day'],
       ),
@@ -243,6 +249,7 @@ class MobileRemoteConfigFlags {
         'bypass_work_route_scope': bypassWorkRouteScope,
         'block_today_when_backlog_pending': blockTodayWhenBacklogPending,
         'block_today_when_scheduled_due_pending': blockTodayWhenScheduledDuePending,
+        'skip_hospital_tank_qr_check': skipHospitalTankQrCheck,
         'require_equipment_return_before_end_day': requireEquipmentReturnBeforeEndDay,
         'show_checkin_prepare_factory_selector': showCheckinPrepareFactorySelector,
         'client_logging_enabled': clientLoggingEnabled,

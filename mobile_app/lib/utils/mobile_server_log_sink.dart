@@ -74,6 +74,15 @@ class MobileServerLogSink {
     return 'info';
   }
 
+  /// ส่งคิว log ทันที (ใช้หลังเหตุการณ์สำคัญ เช่น ชั่งน้ำหนัก)
+  Future<void> flushPending() async {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    for (var i = 0; i < 20 && _queue.isNotEmpty; i++) {
+      await _flush();
+    }
+  }
+
   bool _clientLoggingEnabled() {
     try {
       return MobileConfigService.instance.config.flags.clientLoggingEnabled;

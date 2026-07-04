@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/documents/imagesdoca5/imagesdoca5.page.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
@@ -8,6 +9,7 @@ import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection_list_loader.dart';
 import 'package:flutterapp/hosptransection/hosptransection_tank_change_host.dart';
 import 'package:flutterapp/hosptransection/hosptransection_session.dart';
+import 'package:flutterapp/hosptransection/hosptransection_qr_validation.dart';
 import 'package:flutterapp/hosptransection/hosptransection_weigh_dialog.dart';
 import 'package:flutterapp/hosptransection/hosptransectionenterdata.page.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
@@ -17,6 +19,7 @@ import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/hosptransection/weigh_flow_log.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 
 /// Scan, save, delete, and navigation for the weight entry screen.
 class HosptransectionActions {
@@ -227,14 +230,47 @@ class HosptransectionActions {
       final qrError = _validateQrOnSite(qr);
       if (qrError != null) {
         weighFlowLog('weigh_loop.qr_invalid', qrError);
+        if (!context.mounted) return;
+        Services().flushBarAlert(
+          context,
+          'QR ไม่ผ่าน',
+          qrError,
+          12,
+          true,
+        );
         await Services().alertOK(context, 'คิวอาร์โค้ดผิดพลาด!!!', qrError);
-        return;
+        continue;
       }
       weighFlowLog('weigh_loop.qr_ok', qr);
+      if (!context.mounted) return;
+      final qrOkTitle = MobileAppPolicy.skipHospitalTankQrCheck()
+          ? 'QR ผ่าน (โหมดทดสอบ)'
+          : 'QR ผ่าน';
+      Services().flushBarAlert(
+        context,
+        qrOkTitle,
+        'ถัง $qr — วางบนเครื่องชั่งแล้วรอน้ำหนักนิ่ง',
+        8,
+        false,
+      );
 
-      final weight = await _readScaleWeightAfterScan();
-      if (!isMounted()) return;
-      if (weight == null) return;
+      String? weight;
+      while (isMounted()) {
+        weight = await _readScaleWeightAfterScan();
+        if (weight != null) break;
+        if (!isMounted() || !context.mounted) return;
+        final retry = await Services().showDialogConfirm(
+          context,
+          'อ่านน้ำหนักไม่สำเร็จ',
+          'ลองอ่านน้ำหนักอีกครั้ง (ถังเดิม $qr) หรือยกเลิก?',
+        );
+        if (retry != true) {
+          weighFlowLog('weigh_loop.weight_retry_declined');
+          return;
+        }
+        weighFlowLog('weigh_loop.weight_retry');
+      }
+      if (!isMounted() || weight == null) return;
 
       final weightLabel = Services().fnnum(weight, 2);
       final confirmed = await showConfirmWeighDialog(
@@ -251,6 +287,14 @@ class HosptransectionActions {
       if (!saved || !isMounted()) return;
 
       weighFlowLog('weigh_loop.saved', qr);
+      if (!context.mounted) return;
+      Services().flushBarAlert(
+        context,
+        'บันทึกแล้ว',
+        'ถัง $qr น้ำหนัก $weightLabel กก.',
+        6,
+        false,
+      );
       final next = await showWeighNextTankDialog(context);
       if (!next || !isMounted()) return;
     }
@@ -259,6 +303,7 @@ class HosptransectionActions {
   /// หลังสแกน QR — เชื่อมเครื่องชั่งและรอน้ำหนักนิ่ง
   Future<String?> _readScaleWeightAfterScan() async {
     if (!Services().runOnMobliePhone) {
+      weighFlowLog('weigh_loop.mock_weight', '111.11');
       return '111.11';
     }
 
@@ -271,6 +316,19 @@ class HosptransectionActions {
     );
     if (!isMounted()) return null;
     if (!connected) {
+      if (kDebugMode) {
+        weighFlowLog('weigh_loop.mock_weight_debug', 'BT unavailable');
+        if (context.mounted) {
+          Services().flushBarAlert(
+            context,
+            'โหมดทดสอบ',
+            'เชื่อมต่อเครื่องชั่งไม่ได้ — ใช้น้ำหนักจำลอง 111.11 กก.',
+            10,
+            false,
+          );
+        }
+        return '111.11';
+      }
       await Services().alertOK(
         context,
         'เชื่อมต่อเครื่องชั่งไม่ได้',
@@ -323,37 +381,20 @@ class HosptransectionActions {
 
   /// คืนข้อความ error ถ้า QR ไม่ผ่าน — null = ใช้ได้
   String? _validateQrOnSite(String qrCode) {
-    var found = qrCode == '01-0000000';
-    var onsite = '';
-
-    if (!found) {
-      for (final row in session.tankhos) {
-        final qr = row['qr']?.toString() ?? '';
-        if (qrCode == qr) {
-          found = true;
-          onsite = row['onsite']?.toString() ?? '';
-          break;
-        }
-      }
+    if (MobileAppPolicy.skipHospitalTankQrCheck()) {
+      weighFlowLog('weigh_loop.qr_skip_check', qrCode);
+      return null;
     }
 
-    if (!found) {
-      if (parameters.tankcar == 'Y') {
-        return 'ไม่มีคิวอาร์โค้ดในโรงพยาบาลนี้!!!';
-      }
-      found = true;
-    }
-
-    if (!found) return 'ไม่พบคิวอาร์โค้ด';
-
-    var paramZoneId = parameters.zoneid;
-    if (qrCode == '01-0000000') {
-      paramZoneId = onsite;
-    }
-    if (paramZoneId != onsite) {
-      return 'คิวอาร์โค้ดไม่ตรงสาย โปรดตรวจสอบถังเบอร์นี้!!!';
-    }
-    return null;
+    final tanks = session.tankhos
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    return validateQrOnSite(
+      qrCode: qrCode,
+      tankhos: tanks,
+      zoneid: parameters.zoneid,
+      tankcar: parameters.tankcar,
+    );
   }
 
   Future<void> _runBusyOverlay({

@@ -112,6 +112,14 @@
         hint-in-details
         :checked="$checked('mobile_block_today_when_scheduled_due_pending')"
     />
+
+    <x-settings.toggle-row
+        name="mobile_skip_hospital_tank_qr_check"
+        label="ข้ามการตรวจ QR ถังโรงพยาบาล (โหมดทดสอบ)"
+        hint="เปิด = สแกน QR ถังใดก็ได้ในขั้นชั่งน้ำหนัก ไม่ตรวจรายการถังที่โรงพยาบาล · ถังยังต้องมีในระบบ"
+        hint-in-details
+        :checked="$checked('mobile_skip_hospital_tank_qr_check')"
+    />
 </x-settings.field-subsection>
 
 <x-settings.field-subsection
