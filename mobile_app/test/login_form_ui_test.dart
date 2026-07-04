@@ -10,6 +10,8 @@ Widget _loginBody({
   MobileDeviceRegistrationStatus deviceRegistrationStatus =
       MobileDeviceRegistrationStatus.unregistered,
   String deviceRegistrationMessage = '',
+  bool maintenanceMode = false,
+  String loginAlert = '',
 }) {
   return MaterialApp(
     theme: AppTheme.light(),
@@ -20,7 +22,8 @@ Widget _loginBody({
         passwordController: TextEditingController(),
         passwordFocus: FocusNode(),
         obscurePassword: true,
-        loginAlert: '',
+        loginAlert: loginAlert,
+        maintenanceMode: maintenanceMode,
         deviceIdFull: deviceIdFull,
         deviceRegistrationStatus: deviceRegistrationStatus,
         deviceRegistrationMessage: deviceRegistrationMessage,
@@ -122,5 +125,19 @@ void main() {
 
     expect(find.byKey(const Key('login_copy_device_id')), findsNothing);
     expect(find.text('รออนุมัติการลงทะเบียน'), findsOneWidget);
+  });
+
+  testWidgets('maintenance mode shows one banner only', (tester) async {
+    const msg = 'ระบบปิดปรับปรุงชั่วคราว กรุณารอสักครู่';
+    await tester.pumpWidget(
+      _loginBody(
+        maintenanceMode: true,
+        loginAlert: msg,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text(msg), findsOneWidget);
+    expect(find.byIcon(Icons.build_circle_outlined), findsOneWidget);
   });
 }

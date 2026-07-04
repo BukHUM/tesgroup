@@ -78,6 +78,8 @@ class ResultTransectionEMP {
   bool customerConfirmed;
   bool photosComplete;
   bool equipmentOnTruck;
+  bool personnelReady;
+  String personnelSource;
 
   ResultTransectionEMP({
     List<EmpScanModel>? datas,
@@ -104,5 +106,7 @@ class ResultTransectionEMP {
     this.customerConfirmed = false,
     this.photosComplete = false,
     this.equipmentOnTruck = false,
+    this.personnelReady = false,
+    this.personnelSource = '',
   }) : datas = datas ?? <EmpScanModel>[];
 }

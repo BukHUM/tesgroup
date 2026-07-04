@@ -33,7 +33,8 @@ class ScanQrBinScanFlow {
     var qtyWeight = '0.00';
 
     if (Services().runOnMobliePhone) {
-      if (!btServices.isConnectedBluetooth) {
+      final connected = await btServices.ensureConnected(context);
+      if (!connected) {
         if (context.mounted) {
           await Services().alertOK(
             context,

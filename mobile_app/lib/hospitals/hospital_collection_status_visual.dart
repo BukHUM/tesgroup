@@ -308,9 +308,9 @@ class HospitalCollectionStatusStepRow extends StatelessWidget {
                   alignment: Alignment.topCenter,
                   child: Padding(
                     padding: const EdgeInsets.only(top: 11),
-                    child: Container(
-                      height: 2,
-                      color: _connectorColor(steps[i - 1], steps[i]),
+                    child: _StepConnector(
+                      left: steps[i - 1],
+                      right: steps[i],
                     ),
                   ),
                 ),
@@ -321,18 +321,43 @@ class HospitalCollectionStatusStepRow extends StatelessWidget {
       ),
     );
   }
+}
 
-  Color _connectorColor(
-    HospitalCollectionStatusStep left,
-    HospitalCollectionStatusStep right,
-  ) {
+/// เส้นเชื่อมขั้นตอน — ขยับเมื่อกำลังอยู่ขั้นปัจจุบันและมีขั้นถัดไป
+class _StepConnector extends StatelessWidget {
+  const _StepConnector({required this.left, required this.right});
+
+  final HospitalCollectionStatusStep left;
+  final HospitalCollectionStatusStep right;
+
+  bool get _animate =>
+      left.state == HospitalCollectionStepState.current &&
+      right.state == HospitalCollectionStepState.upcoming;
+
+  Color _color() {
     if (left.state == HospitalCollectionStepState.done) {
       return AppTheme.success.withValues(alpha: 0.55);
     }
     if (left.state == HospitalCollectionStepState.current) {
-      return HospitalCollectionStatColors.inProgressAccent.withValues(alpha: 0.45);
+      return HospitalCollectionStatColors.inProgressAccent;
     }
     return AppTheme.gray300;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = _color();
+    if (!_animate) {
+      return Container(height: 2, color: color.withValues(alpha: 0.45));
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(1),
+      child: LinearProgressIndicator(
+        minHeight: 2,
+        backgroundColor: color.withValues(alpha: 0.2),
+        color: color,
+      ),
+    );
   }
 }
 

@@ -42,7 +42,7 @@ class HosptransectionSpeedDial extends StatelessWidget {
 
   List<SpeedDialChild> _children() {
     if (signCount < 2) {
-      return [_scanChild()];
+      return [];
     }
     return [_printChild()];
   }

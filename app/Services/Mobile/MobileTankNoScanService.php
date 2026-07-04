@@ -12,6 +12,7 @@ class MobileTankNoScanService
         private readonly MobileTankQrResolver $tanks,
         private readonly MobileTankDownScanGuard $downScanGuard,
         private readonly MobileTankHospitalGuard $hospitalGuard,
+        private readonly MobileHospitalBuiltListCache $listCache,
     ) {}
 
     /**
@@ -116,6 +117,10 @@ class MobileTankNoScanService
             ->where('dt_group', 'car')
             ->when($groupId > 0, fn ($q) => $q->where('group_id', $groupId))
             ->count();
+
+        if ($this->isDownScanGroup($dtGroup) && $updateBy > 0) {
+            $this->listCache->forgetForUser($updateBy);
+        }
 
         return [
             'ok' => true,

@@ -43,10 +43,9 @@ class HosptransectionEnterDataActions {
   }
 
   Future<String> readWeightFromBluetooth() async {
-    btServices.initState(context);
-    await Future.delayed(const Duration(milliseconds: 500));
+    final connected = await btServices.ensureConnected(context);
     if (!isMounted()) return '';
-    if (btServices.isConnectedBluetooth) {
+    if (connected) {
       return btServices.stringData
           .toString()
           .replaceAll('+', '')

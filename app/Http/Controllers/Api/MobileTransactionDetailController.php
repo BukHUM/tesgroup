@@ -101,7 +101,8 @@ class MobileTransactionDetailController extends Controller
     {
         try {
             $transactionId = (int) ($request->input('transaction_id') ?? $request->input('transection_id') ?? 0);
-            $envelope = $this->emp->envelope($transactionId);
+            $actorId = (int) ($request->user()?->id ?? 1);
+            $envelope = $this->emp->envelope($transactionId, $actorId);
 
             return $this->mobileJsonResponse(array_merge([
                 'fnsuccess' => 'true',

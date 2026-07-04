@@ -42,8 +42,11 @@ class CollectionFlowApi {
     return _sv.postEnvelope({'pin': pin}, null);
   }
 
-  Future<MobileApiEnvelope> markEquipmentOnTruck(int transactionId) async {
+  Future<MobileApiEnvelope> markEquipmentOnTruck(
+    int transactionId, {
+    required String qrcode,
+  }) async {
     _sv.apiUrl = _txnPath(transactionId, 'equipment-on-truck');
-    return _sv.postEnvelope({}, null);
+    return _sv.postEnvelope({'qrcode': qrcode}, null);
   }
 }

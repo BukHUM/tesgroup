@@ -428,7 +428,7 @@ class LoginScreenBody extends StatelessWidget {
   }
 
   Widget _loginAlertBox() {
-    if (loginAlert.isEmpty) {
+    if (loginAlert.isEmpty || maintenanceMode) {
       return const SizedBox.shrink();
     }
     return Column(

@@ -139,6 +139,7 @@ Future<void> loginFinishTokenRestore(
   final userinfo = loginUserinfoFromAuthBody(bodyMap);
   if (userinfo == null) return;
   if (!context.mounted) return;
+  unawaited(MobileConfigService.instance.refreshFromServer(force: true));
   unawaited(loginSendEnterDataManual(context));
   await loginNavigateToHome(context, userinfo, reuseGps: true);
 }

@@ -171,7 +171,10 @@ class MobileTransactionCollectionController extends Controller
             return $this->notFound();
         }
 
-        $result = $this->confirmation->markEquipmentOnTruck($transaction);
+        $result = $this->confirmation->markEquipmentOnTruck(
+            $transaction,
+            $request->input('qrcode') ?? $request->input('qr'),
+        );
         if (! ($result['ok'] ?? false)) {
             return $this->mobileJsonResponse([
                 'fnsuccess' => 'false',

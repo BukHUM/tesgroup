@@ -82,7 +82,44 @@ class MobileHospitalCollectionListBuilder
             $out[] = (object) $item;
         }
 
+        $this->attachCheckoutStatus($out);
+
         return $out;
+    }
+
+    /**
+     * @param  array<int, object>  $out
+     */
+    private function attachCheckoutStatus(array $out): void
+    {
+        if ($out === []) {
+            return;
+        }
+
+        $txIds = [];
+        foreach ($out as $item) {
+            $id = (int) ($item->id ?? 0);
+            if ($id > 0) {
+                $txIds[] = $id;
+            }
+        }
+
+        if ($txIds === []) {
+            return;
+        }
+
+        $statuses = app(TransactionCustomerConfirmationService::class)
+            ->batchCheckoutStatus($txIds);
+
+        foreach ($out as $item) {
+            $id = (int) ($item->id ?? 0);
+            $st = $statuses[$id] ?? [
+                'checkout_ready' => false,
+                'checkout_hint' => '',
+            ];
+            $item->checkout_ready = (bool) ($st['checkout_ready'] ?? false);
+            $item->checkout_hint = (string) ($st['checkout_hint'] ?? '');
+        }
     }
 
     private function distanceKm(?float $lat1, ?float $lon1, mixed $lat2, mixed $lon2): float

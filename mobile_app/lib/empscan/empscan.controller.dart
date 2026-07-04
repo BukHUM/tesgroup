@@ -147,6 +147,8 @@ class EmpSacnController {
     bool customerConfirmed = false;
     bool photosComplete = false;
     bool equipmentOnTruck = false;
+    bool personnelReady = false;
+    String personnelSource = '';
 
     if (res['statusCode'].toString() == '200') {
       var body = json.decode(res['body']);
@@ -178,6 +180,8 @@ class EmpSacnController {
             hossign = 'Y';
           }
         }
+        personnelReady = body['personnel_ready'] == true;
+        personnelSource = body['personnel_source']?.toString() ?? '';
       }
     }
     for (EmpScanModel item in datas) {
@@ -216,6 +220,8 @@ class EmpSacnController {
     result.customerConfirmed = customerConfirmed;
     result.photosComplete = photosComplete;
     result.equipmentOnTruck = equipmentOnTruck;
+    result.personnelReady = personnelReady;
+    result.personnelSource = personnelSource;
     
     return result;
   }

@@ -283,8 +283,13 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                       },
                     ),
                     if (isNeedCheckIN)
-                      const SliverToBoxAdapter(
-                        child: HomeCheckinGateBanner(),
+                      SliverToBoxAdapter(
+                        child: ListenableBuilder(
+                          listenable: MobileConfigService.instance,
+                          builder: (context, _) => HomeCheckinGateBanner(
+                            userinfo: _userinfo,
+                          ),
+                        ),
                       ),
                     ListenableBuilder(
                       listenable: MobileConfigService.instance,

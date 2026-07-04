@@ -15,7 +15,7 @@ bool homeNeedsCheckIn(dynamic userinfo) {
 }
 
 bool _evaluateCheckinGateLocally(dynamic userinfo) {
-  final mode = MobileAppPolicy.checkinGateMode();
+  final mode = _resolveCheckinGateMode(userinfo);
   if (mode == 'first_checkin_today') {
     final today = _bangkokTodayDateString();
     final lastDate = userinfo?['last_emp_checkin_date']?.toString().trim() ?? '';
@@ -31,7 +31,7 @@ bool _evaluateCheckinGateLocally(dynamic userinfo) {
       return true;
     }
     final diff = int.parse(raw.toString().replaceAll('null', '999'));
-    return diff > MobileAppPolicy.checkinStaleHours();
+    return diff > _resolveCheckinStaleHours(userinfo);
   } catch (_) {
     return false;
   }
@@ -80,14 +80,50 @@ String homeCheckinGateBannerTitle() =>
     'กรุณาสแกนบัตรพนักงานเพื่อทำงานต่อ';
 
 /// รายละเอียดใต้หัวข้อเตือน
-String homeCheckinGateBannerDetail() {
-  final mode = MobileAppPolicy.checkinGateMode();
+String homeCheckinGateBannerDetail({dynamic userinfo}) {
+  final mode = _resolveCheckinGateMode(userinfo);
   if (mode == 'first_checkin_today') {
     return 'ยังไม่ได้สแกนบัตรวันนี้ — กดปุ่มด้านล่างเพื่อเช็คอินเข้างาน แล้วเมนูอื่นจะแสดง';
   }
-  final hours = MobileAppPolicy.checkinStaleHours();
-  return 'ไม่ได้สแกนบัตรเกิน $hours ชม. — กดปุ่มด้านล่างเพื่อเช็คอิน แล้วเมนูอื่นจะแสดง';
+  final threshold = _resolveCheckinStaleHours(userinfo);
+  final diff = _parseCheckinDiffHours(userinfo);
+  if (diff != null) {
+    return 'ไม่ได้สแกนบัตรแล้ว $diff ชม. (เกินกำหนด $threshold ชม.) — กดปุ่มด้านล่างเพื่อเช็คอิน แล้วเมนูอื่นจะแสดง';
+  }
+  return 'ไม่ได้สแกนบัตรเกินกำหนด $threshold ชม. — กดปุ่มด้านล่างเพื่อเช็คอิน แล้วเมนูอื่นจะแสดง';
 }
 
 /// Hint under the check-in tile when the home menu is gated.
-String homeCheckinGateHint() => homeCheckinGateBannerDetail();
+String homeCheckinGateHint({dynamic userinfo}) =>
+    homeCheckinGateBannerDetail(userinfo: userinfo);
+
+String _resolveCheckinGateMode(dynamic userinfo) {
+  final fromProfile = userinfo?['checkin_gate_mode']?.toString().trim() ?? '';
+  if (fromProfile == 'first_checkin_today' ||
+      fromProfile == 'last_active_hours') {
+    return fromProfile;
+  }
+  return MobileAppPolicy.checkinGateMode();
+}
+
+int _resolveCheckinStaleHours(dynamic userinfo) {
+  final fromProfile = int.tryParse(
+    userinfo?['checkin_stale_hours']?.toString() ?? '',
+  );
+  if (fromProfile != null && fromProfile > 0) {
+    return fromProfile;
+  }
+  return MobileAppPolicy.checkinStaleHours();
+}
+
+int? _parseCheckinDiffHours(dynamic userinfo) {
+  final raw = userinfo?['checkin_diff_hh'];
+  if (raw == null) {
+    return null;
+  }
+  final parsed = int.tryParse(raw.toString().replaceAll('null', ''));
+  if (parsed == null || parsed < 0) {
+    return null;
+  }
+  return parsed;
+}

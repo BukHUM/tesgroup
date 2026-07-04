@@ -120,10 +120,13 @@ HospitalCardActionPhase phaseFor(HospitalsModel d) {
   return HospitalCardActionPhase.notStarted;
 }
 
-/// พร้อมเช็คเอาท์ — เช็คอินแล้วและมีข้อมูลเก็บขน/ถัง
+/// พร้อมเช็คเอาท์ — ชั่ง + รูป + PIN + อุปกรณ์ขึ้นรถ (จาก API checkout_ready)
 bool isHospitalWorkReadyForCheckout(HospitalsModel d) {
   if (!d.hasCheckedIn) {
     return false;
+  }
+  if (d.checkoutHint.isNotEmpty) {
+    return d.checkoutReady;
   }
   final sumKg = double.tryParse(d.sumwg.trim()) ?? 0;
   if (sumKg > 0) {
@@ -132,6 +135,16 @@ bool isHospitalWorkReadyForCheckout(HospitalsModel d) {
   final tanks = int.tryParse(d.tankhos.trim()) ?? 0;
   final qty = int.tryParse(d.qty.trim()) ?? 0;
   return qty > 0 && tanks > 0;
+}
+
+String checkoutSubtitleFor(HospitalsModel d) {
+  if (isHospitalWorkReadyForCheckout(d)) {
+    return 'แจ้ง LINE ประเมิน';
+  }
+  if (d.checkoutHint.trim().isNotEmpty) {
+    return d.checkoutHint.trim();
+  }
+  return 'ถ่ายรูป + PIN + อุปกรณ์ก่อนเช็คเอาท์';
 }
 
 HospitalCollectionActionUi buildHospitalCollectionActionUi({
@@ -180,11 +193,9 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableUnload: true,
         showCollect: true,
         enableCollect: true,
-        showCheckOut: true,
+        showCheckOut: readyCheckout,
         enableCheckOut: readyCheckout,
-        checkOutSubtitle: readyCheckout
-            ? 'แจ้ง LINE ประเมิน'
-            : 'ถ่ายรูป + PIN + อุปกรณ์ก่อนเช็คเอาท์',
+        checkOutSubtitle: checkoutSubtitleFor(d),
       );
     case HospitalCardActionPhase.enRoute:
       return HospitalCollectionActionUi(

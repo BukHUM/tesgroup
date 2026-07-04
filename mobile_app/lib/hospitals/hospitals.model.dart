@@ -39,6 +39,8 @@ class HospitalsModel {
     bool scheduledDueStat;
     /// งานค้าง doc_date ก่อนวันนี้ (ตรง pending_backlog)
     bool pendingBacklogStat;
+    bool checkoutReady;
+    String checkoutHint;
 
     HospitalsModel({
       this.id = '',
@@ -75,6 +77,8 @@ class HospitalsModel {
       this.driverId = '',
       this.scheduledDueStat = false,
       this.pendingBacklogStat = false,
+      this.checkoutReady = false,
+      this.checkoutHint = '',
     });
 
     bool isAssignedToUser(int userId) {
@@ -144,6 +148,8 @@ class HospitalsModel {
       driverId: json['driver_id']?.toString() ?? '',
       scheduledDueStat: _parseBool(json['scheduled_due']),
       pendingBacklogStat: _parseBool(json['pending_backlog']),
+      checkoutReady: _parseBool(json['checkout_ready']),
+      checkoutHint: json['checkout_hint']?.toString() ?? '',
     );
   }
 
@@ -200,6 +206,8 @@ class HospitalsModel {
       data['driver_id']=driverId;
       data['scheduled_due']=scheduledDueStat;
       data['pending_backlog']=pendingBacklogStat;
+      data['checkout_ready']=checkoutReady;
+      data['checkout_hint']=checkoutHint;
     return data;
   }
 
@@ -251,6 +259,8 @@ class HospitalsModel {
       driverId: json['driver_id']?.toString() ?? '',
       scheduledDueStat: _parseBool(json['scheduled_due']),
       pendingBacklogStat: _parseBool(json['pending_backlog']),
+      checkoutReady: _parseBool(json['checkout_ready']),
+      checkoutHint: json['checkout_hint']?.toString() ?? '',
     );
   }
 

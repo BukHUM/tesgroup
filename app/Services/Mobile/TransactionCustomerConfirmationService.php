@@ -4,6 +4,7 @@ namespace App\Services\Mobile;
 
 use App\Models\Transaction;
 use App\Models\TransactionCustomerConfirmation;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -123,11 +124,21 @@ class TransactionCustomerConfirmationService
     /**
      * @return array{ok: bool, message: string}
      */
-    public function markEquipmentOnTruck(Transaction $transaction): array
+    public function markEquipmentOnTruck(Transaction $transaction, ?string $qrcode = null): array
     {
         $confirmation = $this->findOrCreate((int) $transaction->id);
         if (! $confirmation->isConfirmed()) {
             return ['ok' => false, 'message' => 'กรุณาให้ลูกค้ายืนยันก่อนสแกนอุปกรณ์ขึ้นรถ'];
+        }
+
+        $qrcode = trim((string) ($qrcode ?? ''));
+        if ($qrcode === '') {
+            return ['ok' => false, 'message' => 'กรุณาสแกน QR อุปกรณ์ขึ้นรถ'];
+        }
+
+        $equipment = app(MobileEquipmentQrResolver::class)->resolve($qrcode);
+        if ($equipment === null) {
+            return ['ok' => false, 'message' => 'ไม่พบอุปกรณ์ในระบบ — สแกน QR อุปกรณ์ที่ถูกต้อง'];
         }
 
         $confirmation->equipment_on_truck_at = now();
@@ -138,19 +149,69 @@ class TransactionCustomerConfirmationService
 
     public function isReadyForHospitalCheckout(Transaction $transaction): bool
     {
+        return $this->checkoutHintForTransaction((int) $transaction->id) === '';
+    }
+
+    public function checkoutHintForTransaction(int $transactionId): string
+    {
+        if ($transactionId <= 0) {
+            return 'ไม่พบรายการ';
+        }
+
+        $sumWg = (float) (DB::table('tb_transaction_dtl')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->sum('tank_waste_weight') ?? 0);
+
+        if ($sumWg <= 0) {
+            $hasDetails = DB::table('tb_transaction_dtl')
+                ->where('transaction_id', $transactionId)
+                ->where('inactive', 0)
+                ->exists();
+            if (! $hasDetails) {
+                return 'ยังไม่ชั่งน้ำหนัก';
+            }
+        }
+
+        if (! $this->photos->hasRequiredPhotos($transactionId)) {
+            return 'ยังไม่ถ่ายรูปครบ';
+        }
+
         $confirmation = TransactionCustomerConfirmation::query()
-            ->where('transaction_id', (int) $transaction->id)
+            ->where('transaction_id', $transactionId)
             ->first();
 
         if ($confirmation === null || ! $confirmation->isConfirmed()) {
-            return false;
+            return 'รอลูกค้ายืนยัน PIN';
         }
 
-        if (! $this->photos->hasRequiredPhotos((int) $transaction->id)) {
-            return false;
+        if ($confirmation->equipment_on_truck_at === null) {
+            return 'รอสแกนอุปกรณ์ขึ้นรถ';
         }
 
-        return $confirmation->equipment_on_truck_at !== null;
+        return '';
+    }
+
+    /**
+     * @param  array<int, int>  $transactionIds
+     * @return array<int, array{checkout_ready: bool, checkout_hint: string}>
+     */
+    public function batchCheckoutStatus(array $transactionIds): array
+    {
+        $out = [];
+        foreach ($transactionIds as $id) {
+            $id = (int) $id;
+            if ($id <= 0) {
+                continue;
+            }
+            $hint = $this->checkoutHintForTransaction($id);
+            $out[$id] = [
+                'checkout_ready' => $hint === '',
+                'checkout_hint' => $hint === '' ? 'แจ้ง LINE ประเมิน' : $hint,
+            ];
+        }
+
+        return $out;
     }
 
     private function findOrCreate(int $transactionId): TransactionCustomerConfirmation

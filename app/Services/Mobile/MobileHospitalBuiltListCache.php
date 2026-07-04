@@ -15,7 +15,7 @@ final class MobileHospitalBuiltListCache
 
     /**
      * @param  callable(): array<int, object>  $buildFullList
-     * @return array{0: array<int, object>, 1: int}
+     * @return array{0: array<int, object>, 1: int, 2: bool}
      */
     public function paginate(
         User $user,
@@ -54,7 +54,9 @@ final class MobileHospitalBuiltListCache
     public function forgetForUser(int $userId): void
     {
         $today = now()->format('Y-m-d');
-        Cache::forget($this->keyFor($userId, $today, 'none'));
+        $genKey = $this->generationKey($userId, $today);
+        $next = (int) Cache::get($genKey, 0) + 1;
+        Cache::put($genKey, $next, 86400);
     }
 
     private function cacheKey(User $user, ?float $lat, ?float $lng): string
@@ -70,6 +72,13 @@ final class MobileHospitalBuiltListCache
 
     private function keyFor(int $userId, string $today, string $gpsKey): string
     {
-        return 'mobile_hos_built:v4:'.$userId.':'.$today.':'.$gpsKey;
+        $gen = (int) Cache::get($this->generationKey($userId, $today), 0);
+
+        return 'mobile_hos_built:v5:'.$userId.':'.$today.':'.$gpsKey.':g'.$gen;
+    }
+
+    private function generationKey(int $userId, string $today): string
+    {
+        return 'mobile_hos_built_gen:'.$userId.':'.$today;
     }
 }

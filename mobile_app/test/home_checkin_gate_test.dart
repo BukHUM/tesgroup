@@ -22,12 +22,20 @@ void main() {
       );
     });
 
-    test('banner copy explains scan requirement', () {
-      expect(
-        homeCheckinGateBannerTitle(),
-        'กรุณาสแกนบัตรพนักงานเพื่อทำงานต่อ',
+    test('banner copy uses profile diff and stale hours', () {
+      MobileConfigService.instance.replaceConfigForTesting(
+        MobileRemoteConfig.defaults(),
       );
-      expect(homeCheckinGateBannerDetail(), isNotEmpty);
+      final detail = homeCheckinGateBannerDetail(
+        userinfo: {
+          'checkin_diff_hh': '6',
+          'checkin_stale_hours': 4,
+          'checkin_gate_mode': 'last_active_hours',
+        },
+      );
+      expect(detail, contains('6 ชม.'));
+      expect(detail, contains('4 ชม.'));
+      expect(detail, isNot(contains('15 ชม.')));
     });
 
     test('first_checkin_today mode uses last_emp_checkin_date fallback', () {

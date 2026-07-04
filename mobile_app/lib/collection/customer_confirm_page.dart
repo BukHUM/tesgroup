@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/collection/equipment_on_truck_scan_page.dart';
 import 'package:flutterapp/printpos/printreceipt.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -72,7 +73,7 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
       }
       setState(() => _confirmed = true);
       await _offerPrint();
-      await _markEquipment();
+      await _openEquipmentScan();
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -106,13 +107,18 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
     }
   }
 
-  Future<void> _markEquipment() async {
-    final envelope = await _api.markEquipmentOnTruck(widget.transactionId);
+  Future<void> _openEquipmentScan() async {
     if (!mounted) return;
-    if (envelope.success) {
-      Navigator.of(context).pop(true);
-    } else {
-      await Services().alertOK(context, 'สแกนอุปกรณ์', envelope.userMessage.isNotEmpty ? envelope.userMessage : 'บันทึกไม่สำเร็จ');
+    final ok = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => EquipmentOnTruckScanPage(
+          parameters: widget.parameters,
+          transactionId: widget.transactionId,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (ok == true) {
       Navigator.of(context).pop(true);
     }
   }

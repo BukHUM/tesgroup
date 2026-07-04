@@ -157,7 +157,7 @@ class HosptransectionActions {
     );
   }
 
-  void openScanQr() {
+  void openScanQr() async {
     if (session.sign > 1) {
       Services().flushBarAlert(
         context,
@@ -168,29 +168,28 @@ class HosptransectionActions {
       );
       return;
     }
-    scanQrBin.btSevices.initState(context);
-    Future.delayed(const Duration(milliseconds: 500), () {
+
+    final connected = await scanQrBin.btSevices.ensureConnected(context);
+    if (!isMounted()) return;
+
+    if (connected) {
+      final res = await scanQrBin.scan(context, session.datas, parameters);
       if (!isMounted()) return;
-      if (scanQrBin.btSevices.isConnectedBluetooth) {
-        scanQrBin.scan(context, session.datas, parameters).then((res) {
-          if (!isMounted()) return;
-          if (res != '') {
-            checkQRcodeOnSite(res);
-          }
-        });
-      } else if (!Services().runOnMobliePhone) {
-        session.qrcodeTest = '01-0000000';
-        checkQRcodeOnSite(session.qrcodeTest);
-      } else {
-        Services().flushBarAlert(
-          context,
-          'Blutooth!!!',
-          'การเชิ่อมต่อ บลูธูท ผิดพลาด!!!',
-          15,
-          true,
-        );
+      if (res != '') {
+        checkQRcodeOnSite(res);
       }
-    });
+    } else if (!Services().runOnMobliePhone) {
+      session.qrcodeTest = '01-0000000';
+      checkQRcodeOnSite(session.qrcodeTest);
+    } else {
+      Services().flushBarAlert(
+        context,
+        'Blutooth!!!',
+        'การเชิ่อมต่อ บลูธูท ผิดพลาด!!!',
+        15,
+        true,
+      );
+    }
   }
 
   void checkQRcodeOnSite(String qrCode) {

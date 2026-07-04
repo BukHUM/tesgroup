@@ -16,9 +16,75 @@ class BluetoothServices {
   bool isConnectedBluetooth = false;
 
   final List<int> _listData = <int>[];
+  Future<bool>? _connectFuture;
+
+  static const Duration defaultConnectTimeout = Duration(seconds: 10);
 
   void initState(dynamic context) {
-    getInputFromBT(context);
+    ensureConnected(context);
+  }
+
+  /// Wait until the scale link is up (single in-flight connect attempt).
+  Future<bool> ensureConnected(
+    dynamic context, {
+    Duration timeout = defaultConnectTimeout,
+  }) {
+    if (_isLinkUp) {
+      return Future<bool>.value(true);
+    }
+
+    _connectFuture ??= _connectOnce(context).whenComplete(() {
+      _connectFuture = null;
+    });
+
+    return _connectFuture!.timeout(
+      timeout,
+      onTimeout: () => _isLinkUp,
+    );
+  }
+
+  bool get _isLinkUp =>
+      isConnectedBluetooth &&
+      connection != null &&
+      connection!.isConnected;
+
+  Future<bool> _connectOnce(dynamic context) async {
+    if (_isLinkUp) {
+      return true;
+    }
+
+    final server = await searchDeviceTES();
+    if (server == null) {
+      appDebugLog('Bluetooth: no bonded HC-05 / TES-GROUP device found.');
+      return false;
+    }
+
+    try {
+      final conn = await BluetoothConnection.toAddress(server.address);
+      if (!conn.isConnected) {
+        isConnectedBluetooth = false;
+        connection = null;
+        appDebugLog('Bluetooth: connection object not connected.');
+        return false;
+      }
+
+      connection = conn;
+      isConnectedBluetooth = true;
+      appDebugLog('Connected to the device');
+
+      conn.input!.listen(_onDataReceived).onDone(() {
+        isConnectedBluetooth = false;
+        connection = null;
+        appDebugLog('Bluetooth input stream closed.');
+      });
+
+      return true;
+    } catch (error) {
+      isConnectedBluetooth = false;
+      connection = null;
+      appDebugLog('Bluetooth connect failed: $error');
+      return false;
+    }
   }
 
   Future<BluetoothDevice?> searchDeviceTES() async {
@@ -53,37 +119,9 @@ class BluetoothServices {
     return bt;
   }
 
+  @Deprecated('Use ensureConnected')
   void getInputFromBT(dynamic context) {
-    if (isConnectedBluetooth) return;
-    searchDeviceTES().then((server) async {
-      if (server == null) return;
-      try {
-        BluetoothConnection.toAddress(server.address).then((conn) {
-          appDebugLog('Connected to the device');
-          connection = conn;
-          appDebugLog(connection!.isConnected);
-          isConnectedBluetooth = true;
-
-          connection!.input!.listen(_onDataReceived).onDone(() {
-            isConnectedBluetooth = false;
-            appDebugLog('Bluetooth input stream closed.');
-          });
-        }).catchError((error) {
-          isConnectedBluetooth = false;
-          appDebugLog(error);
-          appDebugLog('listen: Cannot connect, exception occured');
-          Services().alertOK(
-            context,
-            'Blutooth!!!',
-            'การเชิ่อมต่อ บลูธูท ผิดพลาด!!!',
-          );
-        });
-      } catch (exception) {
-        isConnectedBluetooth = false;
-        appDebugLog('SearchDeviceTES: Cannot connect, exception occured');
-        appDebugLog(exception.toString());
-      }
-    });
+    ensureConnected(context);
   }
 
   void _onDataReceived(Uint8List data) {

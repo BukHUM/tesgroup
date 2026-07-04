@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.page.dart';
-import 'package:flutterapp/empscan/empscan.page.dart';
+import 'package:flutterapp/empscan/empscan.controller.dart';
 import 'package:flutterapp/hospitals/hospital_collection_action_state.dart';
 import 'package:flutterapp/hospitals/hospitals.controller.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/hosptransection/hosptransection.model.dart';
+import 'package:flutterapp/hosptransection/hosptransection.page.dart';
 import 'package:flutterapp/services/collection_status_service.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -18,6 +20,7 @@ class HospitalsCollectionActions {
     required this.refreshList,
     required this.onStatusChanged,
     required this.onSumWgChanged,
+    this.onTankCountsChanged,
   });
 
   final BuildContext context;
@@ -25,6 +28,8 @@ class HospitalsCollectionActions {
   final Future<void> Function({bool force}) refreshList;
   final void Function(String transactionId, String status) onStatusChanged;
   final void Function(String transactionId, String sumWg) onSumWgChanged;
+  final void Function(String transactionId, int tankhos, int qty)?
+      onTankCountsChanged;
 
   Future<void> startDeparture(
     HospitalsModel d, {
@@ -187,15 +192,24 @@ class HospitalsCollectionActions {
 
   void gotoChangePage(HospitalsModel parameters) {
     Navigator.of(context)
-        .push(
-          MaterialPageRoute<void>(
+        .push<Object?>(
+          MaterialPageRoute<Object?>(
             builder: (BuildContext ctx) => Change(parameters: parameters),
           ),
         )
-        .then((_) => refreshList());
+        .then((result) async {
+      if (result is Map) {
+        final tankhos = int.tryParse('${result['tankhos'] ?? ''}');
+        final qty = int.tryParse('${result['qty'] ?? ''}');
+        if (tankhos != null && qty != null) {
+          onTankCountsChanged?.call(parameters.id, tankhos, qty);
+        }
+      }
+      await refreshList(force: true);
+    });
   }
 
-  void gotoEmpScanPage(HospitalsModel parameters) {
+  Future<void> gotoEmpScanPage(HospitalsModel parameters) async {
     if (int.parse(parameters.tankhos) < int.parse(parameters.qty)) {
       Services().alertOK(
         context,
@@ -204,15 +218,40 @@ class HospitalsCollectionActions {
       );
       return;
     }
-    Navigator.of(context)
-        .push<HospitalsModel>(
-          MaterialPageRoute<HospitalsModel>(
-            builder: (BuildContext ctx) => EmpScan(parameters: parameters),
+
+    final emp = EmpSacnController();
+    final result = await emp.getData(parameters.id, context);
+    if (!context.mounted) return;
+
+    final hasPersonnel = result.personnelReady ||
+        int.parse(result.countCAR) > 0 ||
+        int.parse(result.countDRIVER) > 0;
+
+    if (!hasPersonnel && result.carno.trim().isEmpty && result.drivername.trim().isEmpty) {
+      await Services().alertOK(
+        context,
+        'ไม่พบข้อมูลทีม',
+        'ยังไม่มีข้อมูลรถ/พนักงานจากการเริ่มงาน — กรุณาสแกนเริ่มงานที่หน้าเช็คอินเตรียมงานก่อน',
+      );
+      return;
+    }
+
+    await Navigator.of(context)
+        .push<List<HospTransectionModel>>(
+          MaterialPageRoute<List<HospTransectionModel>>(
+            builder: (BuildContext ctx) => HospTransction(
+              parameters: parameters,
+              resultTransectionEMP: result,
+            ),
           ),
         )
-        .then((res) {
-      if (!context.mounted || res == null) return;
-      onSumWgChanged(res.id, res.sumwg);
+        .then((rows) {
+      if (!context.mounted || rows == null) return;
+      var sumwg = 0.0;
+      for (final row in rows) {
+        sumwg += double.tryParse(row.wasteweight) ?? 0;
+      }
+      onSumWgChanged(parameters.id, sumwg.toStringAsFixed(2));
     });
   }
 }

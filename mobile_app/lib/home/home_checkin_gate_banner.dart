@@ -4,7 +4,9 @@ import 'package:flutterapp/theme/app_theme.dart';
 
 /// เตือนบนหน้าแรกเมื่อยังไม่ผ่าน check-in gate — เมนูอื่นถูกซ่อน
 class HomeCheckinGateBanner extends StatelessWidget {
-  const HomeCheckinGateBanner({super.key});
+  const HomeCheckinGateBanner({super.key, this.userinfo});
+
+  final dynamic userinfo;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +52,7 @@ class HomeCheckinGateBanner extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    homeCheckinGateBannerDetail(),
+                    homeCheckinGateBannerDetail(userinfo: userinfo),
                     style: AppTheme.prompt(
                       fontSize: 12,
                       color: AppTheme.gray700,

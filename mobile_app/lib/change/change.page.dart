@@ -44,9 +44,14 @@ class _ChangeState extends State<Change> {
 
   @override
   Widget build(BuildContext context) {
-
-
-    return TesScreenScaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _finishAndPop();
+        }
+      },
+      child: TesScreenScaffold(
       title: widget.parameters.dtgroup == 'hos'
           ? 'สแกนถังลงโรงพยาบาล'
           : 'ลงถังไว้$titleAppbar',
@@ -119,6 +124,7 @@ class _ChangeState extends State<Change> {
           btnScanQrToHospital(),
         ),
       ],),),
+    ),
     );
   }
 
@@ -328,5 +334,20 @@ class _ChangeState extends State<Change> {
 
   int _countBins(List<TankChangeModel> list) {
     return list.where((d) => d.id != '0' && d.id.isNotEmpty).length;
+  }
+
+  void _finishAndPop() {
+    if (!mounted) return;
+    if (widget.parameters.dtgroup == 'hos') {
+      final dropped = _countBins(dataGroup1);
+      final parsedQty = int.tryParse(qty) ?? 0;
+      final target = parsedQty >= dropped ? parsedQty : dropped;
+      Navigator.of(context).pop(<String, int>{
+        'tankhos': dropped,
+        'qty': target,
+      });
+      return;
+    }
+    Navigator.of(context).pop();
   }
 }

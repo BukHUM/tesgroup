@@ -114,14 +114,14 @@ stateDiagram-v2
 
 - เช็คอินแล้ว (`checked_in_at` / `status` ≥ `in_progress`)
 - ยังไม่ `completed_at`
-- **และ** พนักงานทำ「นำถังลง」และ「เก็บขน」ครบตามที่ธุรกิจกำหนด
+- **และ** API ส่ง `checkout_ready: true` จาก `TransactionCustomerConfirmationService::isReadyForHospitalCheckout()` (ชั่ง + รูป + PIN + สแกนอุปกรณ์ขึ้นรถ)
 
-| กรณีธุรกิจ (ตกลง implement) | เงื่อนไขขั้นต่ำ |
-|-----------------------------|----------------|
-| มาตรฐาน | มี `checked_in_at` + บันทึกเก็บขน/ถังแล้ว (เช่น `sum_wg` > 0 หรือ `tankhos` ตรงตามที่กำหนด) |
-| ยืดหยุ่น (โหมดทดสอบ) | เช็คอินแล้วก็แสดงเช็คเอาท์ได้ — **ไม่แนะนำ production** |
+| กรณีธุรกิจ | เงื่อนไขขั้นต่ำ |
+|------------|----------------|
+| มาตรฐาน (ก.ค. 2026) | `checkout_ready` จาก list API — ครบทุกขั้นใน stepper งานที่ รพ. |
+| Fallback (ไม่มี hint จาก API) | มี `sum_wg` > 0 หรือ `tankhos` ตรงตามที่กำหนด |
 
-ถ้ายังไม่ครบ ให้แสดงปุ่มเช็คเอาท์แบบ **disabled** พร้อมข้อความสั้น (เช่น 「ทำเก็บขนให้ครบก่อน」) — ตัดสินใจตอน implement
+ถ้ายังไม่ครบ แสดงปุ่มเช็คเอาท์แบบ **disabled** พร้อม `checkout_hint` จาก API (เช่น 「ยังไม่ชั่งน้ำหนัก」「ยังไม่ถ่ายรูป」「ยังไม่ยืนยัน PIN」「ยังไม่สแกนอุปกรณ์ขึ้นรถ」)
 
 ---
 
@@ -168,7 +168,7 @@ stateDiagram-v2
 - [x] ซ่อนแผนที่จนเริ่มเดินทางแล้ว
 - [x] แสดงเช็คอินเฉพาะระยะ `enRoute` + proximity
 - [x] disable ถัง/เก็บขน จน `hasCheckedIn`
-- [x] เช็คเอาท์เมื่อมี sum_wg หรือ tankhos ครบ + `stop()` track หลังเช็คเอาท์
+- [x] เช็คเอาท์เมื่อ `checkout_ready` จาก API + subtitle จาก `checkout_hint` + `stop()` track หลังเช็คเอาท์
 - [ ] ทดสอบ manual: 2 รพ. — เดินทาง A → ล็อก B → เช็คเอาท์ A → ปลด B
 - [x] unit test `hospital_collection_action_state_test.dart`
 

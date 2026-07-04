@@ -108,9 +108,93 @@ class MobileTransactionEmpService
      *
      * @return array<string, mixed>
      */
-    public function envelope(int $transactionId): array
+    public function envelope(int $transactionId, int $actorId = 0): array
     {
+        if ($transactionId > 0 && Schema::hasTable('tb_transaction_emp')) {
+            $seeded = $this->ensurePersonnelFromShift($transactionId, $actorId > 0 ? $actorId : 1);
+            if ($seeded) {
+                $this->envelopeCache->forget($transactionId);
+            }
+        }
+
         return $this->envelopeCache->remember($transactionId, fn () => $this->buildEnvelope($transactionId));
+    }
+
+    /**
+     * Seed car / driver / workers from transaction plan (shift start) — idempotent.
+     */
+    public function ensurePersonnelFromShift(int $transactionId, int $actorId): bool
+    {
+        if ($transactionId <= 0 || ! Schema::hasTable('tb_transaction_emp')) {
+            return false;
+        }
+
+        $transaction = Transaction::query()->find($transactionId);
+        if ($transaction === null) {
+            return false;
+        }
+
+        $inserted = false;
+        $now = now();
+
+        $carId = (int) ($transaction->car_id ?? 0);
+        if ($carId > 0) {
+            $car = DB::table('tb_car')
+                ->where('inactive', 0)
+                ->where('id', $carId)
+                ->first(['id', 'qrcode']);
+            $carQr = trim((string) ($car->qrcode ?? ''));
+            if ($car !== null && $carQr !== '') {
+                $inserted = $this->insertEmpRowIfMissing(
+                    $transactionId,
+                    'car_no',
+                    (int) $car->id,
+                    $carQr,
+                    $actorId,
+                    $now,
+                ) || $inserted;
+            }
+        }
+
+        $driverId = $this->personnel->resolveDriverId($transaction);
+        if ($driverId !== null && $driverId > 0) {
+            $driverQr = $this->userQrcode($driverId);
+            if ($driverQr !== null) {
+                $inserted = $this->insertEmpRowIfMissing(
+                    $transactionId,
+                    'driver',
+                    $driverId,
+                    $driverQr,
+                    $actorId,
+                    $now,
+                ) || $inserted;
+            }
+        }
+
+        $workerIds = [];
+        for ($seq = 1; $seq <= 5; $seq++) {
+            $workerId = $this->personnel->resolveWorkerId($transaction, $seq);
+            if ($workerId !== null && $workerId > 0) {
+                $workerIds[$workerId] = true;
+            }
+        }
+
+        foreach (array_keys($workerIds) as $workerId) {
+            $workerQr = $this->userQrcode((int) $workerId);
+            if ($workerQr === null) {
+                continue;
+            }
+            $inserted = $this->insertEmpRowIfMissing(
+                $transactionId,
+                'worker',
+                (int) $workerId,
+                $workerQr,
+                $actorId,
+                $now,
+            ) || $inserted;
+        }
+
+        return $inserted;
     }
 
     /**
@@ -206,7 +290,82 @@ class MobileTransactionEmpService
             'hos_sign_name' => $signNameMap['hos'],
             'fac_sign_name' => $signNameMap['fac'],
             'customer_confirmation' => $confirmationStatus,
+            'personnel_ready' => $this->personnelReadyFromData($data),
+            'personnel_source' => 'shift',
         ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $data
+     */
+    private function personnelReadyFromData(array $data): bool
+    {
+        $hasCar = false;
+        $hasDriver = false;
+        $hasWorker = false;
+        foreach ($data as $row) {
+            $group = (string) ($row['dt_group'] ?? '');
+            if ($group === 'car_no') {
+                $hasCar = true;
+            } elseif ($group === 'driver') {
+                $hasDriver = true;
+            } elseif ($group === 'worker') {
+                $hasWorker = true;
+            }
+        }
+
+        return $hasCar && $hasDriver && $hasWorker;
+    }
+
+    private function insertEmpRowIfMissing(
+        int $transactionId,
+        string $dtGroup,
+        int $qrId,
+        string $qr,
+        int $actorId,
+        $now,
+    ): bool {
+        $existsQuery = DB::table('tb_transaction_emp')
+            ->where('inactive', 0)
+            ->where('tn_id', $transactionId)
+            ->where('dt_group', $dtGroup);
+
+        if ($dtGroup === 'worker') {
+            $existsQuery->where('qr_id', $qrId);
+        }
+
+        if ($existsQuery->exists()) {
+            return false;
+        }
+
+        DB::table('tb_transaction_emp')->insert([
+            'inactive' => 0,
+            'tn_id' => $transactionId,
+            'qr_id' => $qrId,
+            'qr' => $qr,
+            'dt_group' => $dtGroup,
+            'update_by' => $actorId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return true;
+    }
+
+    private function userQrcode(int $userId): ?string
+    {
+        $user = DB::table('tb_user')
+            ->where('inactive', 0)
+            ->where('id', $userId)
+            ->first(['qrcode']);
+
+        if ($user === null) {
+            return null;
+        }
+
+        $qr = trim((string) ($user->qrcode ?? ''));
+
+        return $qr !== '' ? $qr : null;
     }
 
     private function validateScanOrder(int $transactionId, string $dtGroup): ?string

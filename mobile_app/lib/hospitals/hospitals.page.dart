@@ -87,6 +87,17 @@ class _HospitalsState extends State<Hospitals> {
             }
           });
         },
+        onTankCountsChanged: (id, tankhos, qty) {
+          setState(() {
+            for (var i = 0; i < data.length; i++) {
+              if (data[i].id == id) {
+                data[i].tankhos = tankhos.toString();
+                data[i].qty = qty.toString();
+                break;
+              }
+            }
+          });
+        },
       );
 
   void _onListSnapshot(HospitalListSnapshot snap) {

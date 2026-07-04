@@ -10,6 +10,8 @@ void main() {
     final userinfo = <String, dynamic>{
       'needs_checkin_gate': 1,
       'checkin_diff_hh': '20',
+      'checkin_stale_hours': 4,
+      'checkin_gate_mode': 'last_active_hours',
       'full_name': 'Tester',
     };
 
@@ -26,6 +28,8 @@ void main() {
       find.text('กรุณาสแกนบัตรพนักงานเพื่อทำงานต่อ'),
       findsOneWidget,
     );
+    expect(find.textContaining('20 ชม.'), findsOneWidget);
+    expect(find.textContaining('4 ชม.'), findsOneWidget);
     expect(
       find.textContaining('สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ'),
       findsWidgets,

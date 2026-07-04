@@ -10,6 +10,8 @@ void main() {
     String sumwg = '0',
     String tankhos = '0',
     String qty = '0',
+    bool checkoutReady = false,
+    String checkoutHint = '',
   }) {
     return HospitalsModel(
       id: id,
@@ -19,6 +21,8 @@ void main() {
       sumwg: sumwg,
       tankhos: tankhos,
       qty: qty,
+      checkoutReady: checkoutReady,
+      checkoutHint: checkoutHint,
     );
   }
 
@@ -65,12 +69,13 @@ void main() {
     expect(ui.enableUnload, isFalse);
   });
 
-  test('atHospital enables work and checkout when sum recorded', () {
+  test('atHospital enables work and checkout when ready from API', () {
     final ui = buildHospitalCollectionActionUi(
       d: row(
         status: 'in_progress',
         checkedInAt: '2026-06-04 10:00',
-        sumwg: '12.5',
+        checkoutReady: true,
+        checkoutHint: 'แจ้ง LINE ประเมิน',
       ),
       activeDepartureTransactionId: '1',
       withinCheckInRadius: true,
@@ -90,13 +95,43 @@ void main() {
       d: row(
         status: 'in_progress',
         checkedInAt: '2026-06-04 10:00',
+        checkoutHint: 'ยังไม่ชั่งน้ำหนัก',
       ),
       activeDepartureTransactionId: '1',
       withinCheckInRadius: true,
       checkingProximity: false,
     );
+    expect(ui.showCheckOut, isFalse);
     expect(ui.enableCheckOut, isFalse);
-    expect(ui.checkOutSubtitle, 'ทำเก็บขนให้ครบก่อน');
+    expect(ui.checkOutSubtitle, 'ยังไม่ชั่งน้ำหนัก');
+  });
+
+  test('checkout hidden until ready then shown', () {
+    final hidden = buildHospitalCollectionActionUi(
+      d: row(
+        status: 'in_progress',
+        checkedInAt: '2026-06-04 10:00',
+        checkoutHint: 'ยังไม่ถ่ายรูป',
+      ),
+      activeDepartureTransactionId: '1',
+      withinCheckInRadius: true,
+      checkingProximity: false,
+    );
+    expect(hidden.showCheckOut, isFalse);
+
+    final ready = buildHospitalCollectionActionUi(
+      d: row(
+        status: 'in_progress',
+        checkedInAt: '2026-06-04 10:00',
+        checkoutReady: true,
+        checkoutHint: 'แจ้ง LINE ประเมิน',
+      ),
+      activeDepartureTransactionId: '1',
+      withinCheckInRadius: true,
+      checkingProximity: false,
+    );
+    expect(ready.showCheckOut, isTrue);
+    expect(ready.enableCheckOut, isTrue);
   });
 
   test('resolveActiveDepartureTransactionId from list status', () {

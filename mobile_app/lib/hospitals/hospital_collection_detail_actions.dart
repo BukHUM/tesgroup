@@ -9,6 +9,7 @@ import 'package:flutterapp/utils/hospital_proximity.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/hospitals/hospital_collection_action_button.dart';
+import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 
 /// ปุ่มในการ์ดรายการเก็บขน — สเปก [docs/MOBILE_HOSPITAL_CARD_ACTIONS.md]
 class HospitalCollectionDetailActions extends StatefulWidget {
@@ -271,7 +272,7 @@ class _HospitalCollectionDetailActionsState
             Expanded(
               child: HospitalCollectionActionButton(
                 label: 'นำถังลง',
-                subtitle: '${d.tankhos}/${d.qty} ถัง',
+                subtitle: '${hospitalTankCountLabel(d)} ถัง',
                 icon: HospitalCollectionActionIcons.unload,
                 gradientColors: AppGradients.unload,
                 enabled: ui.enableUnload,

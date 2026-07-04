@@ -59,11 +59,37 @@ class MobileOpenTransactionListQuery
 
     private const DTL_AGG_SUBQUERY = '
         SELECT transaction_id,
-            SUM(COALESCE(tank_waste_weight, 0)) AS sum_wg,
-            COUNT(DISTINCT qr_id) AS tankhos
+            SUM(COALESCE(tank_waste_weight, 0)) AS sum_wg
         FROM tb_transaction_dtl
         WHERE inactive = 0
         GROUP BY transaction_id
+    ';
+
+    /** ถังที่สแกนลงโรงพยาบาล (หน้านำถังลง) */
+    private const HOS_DROP_AGG_SUBQUERY = '
+        SELECT tn_id AS transaction_id,
+            COUNT(*) AS tank_hos_drop
+        FROM tb_tank_no_scan
+        WHERE inactive = 0 AND dt_group = \'hos\'
+        GROUP BY tn_id
+    ';
+
+    /** ถังที่สแกนลงศูนย์กำจัด */
+    private const FAC_DROP_AGG_SUBQUERY = '
+        SELECT tn_id AS transaction_id,
+            COUNT(*) AS tank_fac_drop
+        FROM tb_tank_no_scan
+        WHERE inactive = 0 AND dt_group = \'fac\'
+        GROUP BY tn_id
+    ';
+
+    /** ถังบนรถ (เช็คอินเตรียมงาน) — ใช้เป็นจำนวนเป้าหมายเมื่อ transaction.qty = 0 */
+    private const CAR_BIN_AGG_SUBQUERY = '
+        SELECT group_id AS car_id,
+            COUNT(*) AS truck_bin_count
+        FROM tb_tank_no_scan
+        WHERE inactive = 0 AND dt_group = \'car\'
+        GROUP BY group_id
     ';
 
     private static function tankAggJoinSql(): string
@@ -122,9 +148,13 @@ class MobileOpenTransactionListQuery
                 a.car_id,
                 e.car_no,
                 a.tankcar,
-                a.qty,
+                CASE
+                    WHEN COALESCE(a.qty, 0) > 0 THEN a.qty
+                    WHEN COALESCE(car_bins.truck_bin_count, 0) > 0 THEN car_bins.truck_bin_count
+                    ELSE COALESCE(hos_drop.tank_hos_drop, 0)
+                END AS qty,
                 b.zone_id,
-                COALESCE(td_agg.tankhos, 0) AS tankhos,
+                COALESCE(hos_drop.tank_hos_drop, 0) AS tankhos,
                 CASE
                     WHEN a.completed_at IS NOT NULL THEN 'completed'
                     WHEN a.hospital_checked_out_at IS NOT NULL THEN 'en_route_factory'
@@ -138,6 +168,8 @@ class MobileOpenTransactionListQuery
             LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
             LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
             LEFT JOIN (".self::DTL_AGG_SUBQUERY.") td_agg ON td_agg.transaction_id = a.id
+            LEFT JOIN (".self::HOS_DROP_AGG_SUBQUERY.") hos_drop ON hos_drop.transaction_id = a.id
+            LEFT JOIN (".self::CAR_BIN_AGG_SUBQUERY.") car_bins ON car_bins.car_id = a.car_id AND a.car_id > 0
             LEFT JOIN ".self::tankAggJoinSql()."
             WHERE a.inactive = 0
             AND a.completed_at IS NULL
@@ -264,9 +296,13 @@ class MobileOpenTransactionListQuery
                 a.car_id,
                 e.car_no,
                 a.tankcar,
-                a.qty,
+                CASE
+                    WHEN COALESCE(a.qty, 0) > 0 THEN a.qty
+                    WHEN COALESCE(car_bins.truck_bin_count, 0) > 0 THEN car_bins.truck_bin_count
+                    ELSE COALESCE(hos_drop.tank_hos_drop, 0)
+                END AS qty,
                 b.zone_id,
-                COALESCE(td_agg.tankhos, 0) AS tankhos,
+                COALESCE(hos_drop.tank_hos_drop, 0) AS tankhos,
                 'completed' AS status
             FROM tb_transaction a
             INNER JOIN tb_hospital b ON a.hospital_id = b.id AND b.inactive = 0
@@ -274,6 +310,8 @@ class MobileOpenTransactionListQuery
             LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
             LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
             LEFT JOIN (".self::DTL_AGG_SUBQUERY.") td_agg ON td_agg.transaction_id = a.id
+            LEFT JOIN (".self::HOS_DROP_AGG_SUBQUERY.") hos_drop ON hos_drop.transaction_id = a.id
+            LEFT JOIN (".self::CAR_BIN_AGG_SUBQUERY.") car_bins ON car_bins.car_id = a.car_id AND a.car_id > 0
             LEFT JOIN ".self::tankAggJoinSql()."
             WHERE a.inactive = 0
             AND a.hospital_id > 0
@@ -470,7 +508,7 @@ class MobileOpenTransactionListQuery
                 a.tankcar,
                 a.qty,
                 b.zone_id,
-                COALESCE(td_agg.tankhos, 0) AS tankhos,
+                COALESCE(fac_drop.tank_fac_drop, 0) AS tankhos,
                 CASE
                     WHEN a.completed_at IS NOT NULL THEN 'completed'
                     WHEN a.hospital_checked_out_at IS NOT NULL THEN 'en_route_factory'
@@ -484,6 +522,7 @@ class MobileOpenTransactionListQuery
             LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
             LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
             LEFT JOIN (".self::DTL_AGG_SUBQUERY.") td_agg ON td_agg.transaction_id = a.id
+            LEFT JOIN (".self::FAC_DROP_AGG_SUBQUERY.") fac_drop ON fac_drop.transaction_id = a.id
             LEFT JOIN ".self::tankAggJoinSql()."
             WHERE a.inactive = 0
             AND a.completed_at IS NULL

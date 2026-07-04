@@ -323,12 +323,15 @@ class MobileAuthService
         $workRouteLabels = $workRouteList->implode(', ');
 
         $gate = app(MobileCheckinGateService::class)->evaluateForUser((int) $gateUser->id);
+        $gateService = app(MobileCheckinGateService::class);
 
         foreach ($rows as $row) {
             $row->needs_checkin_gate = $gate['needs_checkin'] ? 1 : 0;
             $row->checkin_diff_hh = $gate['checkin_diff_hh'];
             $row->last_emp_checkin_at = $gate['last_emp_checkin_at'];
             $row->last_emp_checkin_date = $gate['last_emp_checkin_date'];
+            $row->checkin_stale_hours = $gateService->staleHours();
+            $row->checkin_gate_mode = $gateService->mode();
             $row->mobile_super_user = $super ? 1 : 0;
             $full = trim((string) ($row->full_name ?? ''));
             $parts = $full !== '' ? preg_split('/\s+/u', $full, 2) : [];

@@ -1,17 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutterapp/change/change.controller.dart';
+import 'package:flutterapp/change/change.model.dart';
+import 'package:flutterapp/collection/collection_flow_api.dart';
+import 'package:flutterapp/collection/collection_photos_page.dart';
+import 'package:flutterapp/collection/customer_confirm_page.dart';
+import 'package:flutterapp/empscan/empscan.controller.dart';
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/hosptransection/hospital_personnel_strip.dart';
+import 'package:flutterapp/hosptransection/hospital_work_stepper.dart';
 import 'package:flutterapp/hosptransection/hosptransection_actions.dart';
 import 'package:flutterapp/hosptransection/hosptransection_session.dart';
-import 'package:flutterapp/hosptransection/hosptransection_sign_buttons.dart';
 import 'package:flutterapp/hosptransection/hosptransection_speed_dial.dart';
 import 'package:flutterapp/hosptransection/hosptransection_summary_header.dart';
 import 'package:flutterapp/hosptransection/hosptransection_weight_table.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
+import 'package:flutterapp/signature/signature.page.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:flutterapp/theme/app_theme.dart';
 
 class HospTransction extends StatefulWidget {
   final HospitalsModel parameters;
@@ -30,16 +39,19 @@ class _HospTransctionState extends State<HospTransction> {
   final ScrollController scrollController = ScrollController();
   final HosptransectionSession _session = HosptransectionSession();
   final ScanQrBin _scanQrBin = ScanQrBin();
+  final CollectionFlowApi _flowApi = CollectionFlowApi();
 
   late final HosptransectionActions _actions;
+  late final HospitalsModel _parameters;
 
   @override
   void initState() {
     super.initState();
+    _parameters = widget.parameters;
     _session.resultTransectionEMP = widget.resultTransectionEMP;
     _actions = HosptransectionActions(
       context: context,
-      parameters: widget.parameters,
+      parameters: _parameters,
       session: _session,
       scanQrBin: _scanQrBin,
       onChanged: () => setState(() {}),
@@ -63,6 +75,70 @@ class _HospTransctionState extends State<HospTransction> {
   Future<void> _bootstrap() async {
     _scanQrBin.initStateBluetooth(context);
     await _reloadList();
+    await _syncTankUnloadCounts();
+    await _refreshConfirmationStatus();
+  }
+
+  /// อัปเดต นำถังลง x/y จาก API (ไม่ใช้แค่ค่าตอนเปิดหน้าจากการ์ด)
+  Future<void> _syncTankUnloadCounts() async {
+    try {
+      final value = await TankChangeService().getTankChange(
+        _parameters.dtgroup,
+        _parameters.groupid(),
+        context,
+        _parameters.id,
+        transactionCarId: _parameters.carid,
+      );
+      if (!mounted) return;
+      final dropped = _countUnloadBins(value.group1);
+      final onTruck = _countUnloadBins(value.group2);
+      var target = int.tryParse(_parameters.qty.trim()) ?? 0;
+      if (target <= 0) {
+        target = onTruck > 0 ? onTruck : dropped;
+      }
+      if (target < dropped) {
+        target = dropped;
+      }
+      setState(() {
+        _parameters.tankhos = dropped.toString();
+        _parameters.qty = target.toString();
+      });
+    } catch (_) {}
+  }
+
+  int _countUnloadBins(List<TankChangeModel> list) {
+    return list.where((d) => d.id != '0' && d.id.isNotEmpty).length;
+  }
+
+  Future<void> _refreshConfirmationStatus() async {
+    final txnId = int.tryParse(_parameters.id) ?? 0;
+    if (txnId <= 0) return;
+    try {
+      final envelope = await _flowApi.fetchStatus(txnId);
+      final data = envelope.data;
+      if (data is Map) {
+        setState(() {
+          _session.resultTransectionEMP.photosComplete =
+              data['photos_complete'] == true;
+          _session.resultTransectionEMP.customerConfirmed =
+              data['confirmed'] == true;
+          _session.resultTransectionEMP.equipmentOnTruck =
+              data['equipment_on_truck'] == true;
+          if (_session.resultTransectionEMP.customerConfirmed) {
+            _session.resultTransectionEMP.hossign = 'Y';
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _reloadEmpEnvelope() async {
+    final emp = EmpSacnController();
+    final res = await emp.getData(_parameters.id, context);
+    if (!mounted) return;
+    setState(() {
+      _session.resultTransectionEMP = res;
+    });
   }
 
   Future<void> _reloadList() async {
@@ -72,7 +148,98 @@ class _HospTransctionState extends State<HospTransction> {
     if (!mounted) return;
     if (shouldPop) {
       Navigator.of(context).pop();
+      return;
     }
+    setState(() => _session.isLoading = false);
+    await _reloadEmpEnvelope();
+  }
+
+  bool _validateTankCarForSign(BuildContext context) {
+    if (_session.datas.isEmpty) {
+      Services().flushBarAlert(
+        context,
+        'ผิดพลาด!!!',
+        'ไม่พบน้ำหนักมูลฝอยในรายการ — ชั่งน้ำหนักก่อน',
+        10,
+        true,
+      );
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _openPhotos() async {
+    if (!_validateTankCarForSign(context)) return;
+    final txnId = int.tryParse(_parameters.id) ?? 0;
+    if (txnId <= 0) return;
+    final ok = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CollectionPhotosPage(
+          parameters: widget.parameters,
+          transactionId: txnId,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (ok == true) {
+      setState(() {
+        _session.resultTransectionEMP.hossign = 'Y';
+        _session.resultTransectionEMP.customerConfirmed = true;
+      });
+    }
+    await _refreshConfirmationStatus();
+  }
+
+  Future<void> _openPin() async {
+    if (!_validateTankCarForSign(context)) return;
+    final txnId = int.tryParse(_parameters.id) ?? 0;
+    if (txnId <= 0) return;
+    if (!_session.resultTransectionEMP.photosComplete) {
+      await Services().alertOK(
+        context,
+        'ถ่ายรูปก่อน',
+        'ต้องถ่ายรูปหลักฐานก่อนให้ลูกค้ายืนยัน PIN',
+      );
+      return;
+    }
+    final ok = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CustomerConfirmPage(
+          parameters: widget.parameters,
+          transactionId: txnId,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (ok == true) {
+      setState(() {
+        _session.resultTransectionEMP.hossign = 'Y';
+        _session.resultTransectionEMP.customerConfirmed = true;
+      });
+    }
+    await _refreshConfirmationStatus();
+  }
+
+  Future<void> _openTesSign() async {
+    if (!_validateTankCarForSign(context)) return;
+    final value = await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SignaturePage(
+          parameters: widget.parameters,
+          signatueType: 'tes',
+          resultTransectionEMP: _session.resultTransectionEMP,
+        ),
+      ),
+    );
+    if (!mounted || value is! SignaturePage) return;
+    final emp = value.resultTransectionEMP;
+    var sign = 0;
+    if (emp.tessign != '-') sign++;
+    if (emp.hossign != '-') sign++;
+    setState(() {
+      _session.resultTransectionEMP = emp;
+      _session.sign = sign;
+    });
   }
 
   @override
@@ -86,6 +253,9 @@ class _HospTransctionState extends State<HospTransction> {
 
   @override
   Widget build(BuildContext context) {
+    final pinDone = _session.resultTransectionEMP.customerConfirmed ||
+        _session.resultTransectionEMP.hossign == 'Y';
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) {
@@ -93,58 +263,114 @@ class _HospTransctionState extends State<HospTransction> {
         Navigator.of(context).pop(_session.datas);
       },
       child: TesScreenScaffold(
-        title: 'บันทึกน้ำหนักมูลฝอย',
+        title: 'งานที่ รพ. — ชั่งน้ำหนัก',
         actions: [
           IconButton(
             tooltip: 'โหลดใหม่',
             icon: const Icon(Icons.refresh),
-            onPressed: _reloadList,
+            onPressed: () async {
+              await _reloadList();
+              await _syncTankUnloadCounts();
+              await _refreshConfirmationStatus();
+            },
           ),
         ],
         body: ListView(
-          shrinkWrap: true,
           controller: scrollController,
+          padding: const EdgeInsets.fromLTRB(0, 8, 0, 120),
           children: <Widget>[
             if (_session.isLoading)
               const InlineLoadingBanner(message: 'กำลังโหลดรายการ…'),
             if (_session.isSavingNoData)
               const InlineLoadingBanner(message: 'กำลังบันทึก…'),
-            const SizedBox(height: 20),
+            HospitalPersonnelStrip(emp: _session.resultTransectionEMP),
+            const SizedBox(height: 8),
+            HospitalWorkStepper(
+              parameters: _parameters,
+              emp: _session.resultTransectionEMP,
+              weighedTankCount: _session.datas.length,
+            ),
+            const SizedBox(height: 12),
             Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 HosptransectionSummaryHeader(
-                  hospitalName: widget.parameters.hospitalname,
+                  hospitalName: _parameters.hospitalname,
                   totalWasteWeight: _session.totalWasteWeight,
                   totalTankWeight: _session.totalTankWeight,
                 ),
                 HosptransectionWeightTable(
-                  parameters: widget.parameters,
+                  parameters: _parameters,
                   datas: _session.datas,
                   onDelete: _actions.deleteTransection,
                   onChangeTankToCar: _actions.changeTankToCar,
                 ),
               ],
             ),
-            const SizedBox(height: 80),
+            const SizedBox(height: 12),
           ],
         ),
-        floatingActionButton: HosptransectionSpeedDial(
-          signCount: _session.sign,
-          onScanQr: _actions.openScanQr,
-          onPrintDocuments: _actions.openPrintDocuments,
-        ),
+        floatingActionButton: _session.sign >= 2
+            ? HosptransectionSpeedDial(
+                signCount: _session.sign,
+                onScanQr: _actions.openScanQr,
+                onPrintDocuments: _actions.openPrintDocuments,
+              )
+            : null,
         bottomNavigationBar: TesBottomBar(
-          child: HosptransectionSignButtons(
-            parameters: widget.parameters,
-            datas: _session.datas,
-            resultTransectionEMP: _session.resultTransectionEMP,
-            onSignatureResult: (emp, signCount) {
-              setState(() {
-                _session.resultTransectionEMP = emp;
-                _session.sign = signCount;
-              });
-            },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TesGradientActionButton(
+                      height: 44,
+                      label: 'ถ่ายรูป',
+                      subtitle: _session.resultTransectionEMP.photosComplete
+                          ? 'ครบแล้ว'
+                          : 'หลักฐาน',
+                      gradientColors: AppGradients.homeMenuHospital,
+                      onPressed: _openPhotos,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TesGradientActionButton(
+                      height: 44,
+                      label: pinDone ? 'ยืนยันแล้ว' : 'ลูกค้า PIN',
+                      subtitle: 'ลูกค้ายืนยัน',
+                      enabled: !pinDone,
+                      gradientColors: AppGradients.arrived,
+                      onPressed: _openPin,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TesGradientActionButton(
+                      height: 44,
+                      label: 'ลายเซ็นต์',
+                      subtitle: 'TES',
+                      gradientColors: const [
+                        Color(0xFF2962FF),
+                        Color(0xFF64B5F6),
+                      ],
+                      onPressed: _openTesSign,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TesGradientActionButton(
+                height: 52,
+                label: '+ ชั่งถังถัดไป (สแกน QR)',
+                subtitle:
+                    '${Services().fnnum(_session.datas.length, 0)} ถัง / นน. ${Services().fnnum(_session.totalWasteWeight, 2)} กก.',
+                gradientColors: AppGradients.hospital,
+                onPressed: _actions.openScanQr,
+              ),
+            ],
           ),
         ),
       ),
