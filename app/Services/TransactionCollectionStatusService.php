@@ -122,7 +122,7 @@ class TransactionCollectionStatusService
 
         if (! $bypassFieldRequirements && ! $this->customerConfirmation->isReadyForHospitalCheckout($transaction)) {
             return $this->fail(
-                'กรุณาถ่ายรูป ให้ลูกค้ายืนยัน PIN และสแกนอุปกรณ์ขึ้นรถก่อนเช็คเอาท์',
+                'กรุณาถ่ายรูปและให้ลูกค้ายืนยัน PIN ก่อนเช็คเอาท์',
                 lineSent: false,
             );
         }

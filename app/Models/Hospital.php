@@ -31,6 +31,7 @@ class Hospital extends Model
         'billing_monthly_cap_kg',
         'billing_note',
         'note',
+        'customer_confirm_pin_hash',
         'collection_schedule_note',
         'collection_schedule',
         'collection_schedule_strict',
@@ -116,6 +117,16 @@ class Hospital extends Model
     public function effectiveContractEndDate(): ?\Carbon\CarbonInterface
     {
         return $this->contract_end_date;
+    }
+
+    public function hasCustomerConfirmPin(): bool
+    {
+        return filled($this->customer_confirm_pin_hash);
+    }
+
+    public function setCustomerConfirmPin(string $pin): void
+    {
+        $this->customer_confirm_pin_hash = \Illuminate\Support\Facades\Hash::make($pin);
     }
 
     public function transactions()

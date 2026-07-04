@@ -1,0 +1,180 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\Mobile\TransactionCustomerConfirmationService;
+use App\Services\Mobile\TransactionCollectionPhotoService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Mockery;
+use Tests\TestCase;
+
+class HospitalCustomerConfirmPinTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Schema::dropIfExists('tb_transaction_customer_confirmation');
+        Schema::dropIfExists('tb_transaction_collection_photo');
+        Schema::dropIfExists('tb_transaction_dtl');
+        Schema::dropIfExists('tb_transaction');
+        Schema::dropIfExists('tb_hospital');
+
+        Schema::create('tb_hospital', function (Blueprint $table) {
+            $table->id();
+            $table->integer('inactive')->default(0);
+            $table->string('hospital_name', 255)->nullable();
+            $table->string('customer_confirm_pin_hash', 255)->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('tb_transaction', function (Blueprint $table) {
+            $table->id();
+            $table->integer('inactive')->default(0);
+            $table->unsignedBigInteger('hospital_id')->nullable();
+            $table->timestamp('customer_confirmed_at')->nullable();
+            $table->string('customer_confirmed_via', 32)->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('tb_transaction_dtl', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->integer('inactive')->default(0);
+            $table->decimal('tank_waste_weight', 10, 2)->default(0);
+        });
+
+        Schema::create('tb_transaction_customer_confirmation', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->string('pin_hash', 255)->nullable();
+            $table->timestamp('pin_expires_at')->nullable();
+            $table->timestamp('confirmed_at')->nullable();
+            $table->string('confirmed_via', 32)->nullable();
+            $table->string('confirmed_by_line_user_id', 64)->nullable();
+            $table->unsignedBigInteger('confirmed_by_user_id')->nullable();
+            $table->timestamp('equipment_on_truck_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    public function test_confirm_with_hospital_pin_succeeds(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Test Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txn = new \App\Models\Transaction;
+        $txn->forceFill(['id' => $txnId, 'hospital_id' => $hospitalId, 'inactive' => 0]);
+        $txn->exists = true;
+
+        $photos = Mockery::mock(TransactionCollectionPhotoService::class);
+        $photos->shouldReceive('hasRequiredPhotos')->andReturn(true);
+        $this->app->instance(TransactionCollectionPhotoService::class, $photos);
+
+        $service = app(TransactionCustomerConfirmationService::class);
+        $result = $service->confirmWithPin($txn, '123456', 'mobile');
+
+        $this->assertTrue($result['ok']);
+        $this->assertNotNull(DB::table('tb_transaction')->where('id', $txnId)->value('customer_confirmed_at'));
+    }
+
+    public function test_confirm_fails_when_hospital_has_no_pin(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'No Pin Hosp',
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txn = new \App\Models\Transaction;
+        $txn->forceFill(['id' => $txnId, 'hospital_id' => $hospitalId, 'inactive' => 0]);
+        $txn->exists = true;
+
+        $photos = Mockery::mock(TransactionCollectionPhotoService::class);
+        $photos->shouldReceive('hasRequiredPhotos')->andReturn(true);
+        $this->app->instance(TransactionCollectionPhotoService::class, $photos);
+
+        $service = app(TransactionCustomerConfirmationService::class);
+        $result = $service->confirmWithPin($txn, '123456', 'mobile');
+
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('ยังไม่ได้ตั้ง PIN', $result['message']);
+    }
+
+    public function test_generate_pin_is_disabled(): void
+    {
+        $txn = new \App\Models\Transaction;
+        $txn->forceFill(['id' => 1, 'inactive' => 0]);
+        $txn->exists = true;
+
+        $result = app(TransactionCustomerConfirmationService::class)->generatePin($txn);
+
+        $this->assertFalse($result['ok']);
+    }
+
+    public function test_checkout_ready_after_pin_without_equipment_scan(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Test Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_dtl')->insert([
+            'transaction_id' => $txnId,
+            'inactive' => 0,
+            'tank_waste_weight' => 12.5,
+        ]);
+
+        DB::table('tb_transaction_customer_confirmation')->insert([
+            'transaction_id' => $txnId,
+            'confirmed_at' => now(),
+            'confirmed_via' => 'mobile',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $photos = Mockery::mock(TransactionCollectionPhotoService::class);
+        $photos->shouldReceive('hasRequiredPhotos')->andReturn(true);
+        $this->app->instance(TransactionCollectionPhotoService::class, $photos);
+
+        $service = app(TransactionCustomerConfirmationService::class);
+
+        $this->assertSame('', $service->checkoutHintForTransaction($txnId));
+        $this->assertTrue($service->isReadyForHospitalCheckout(
+            (new \App\Models\Transaction)->forceFill(['id' => $txnId, 'inactive' => 0])
+        ));
+    }
+}

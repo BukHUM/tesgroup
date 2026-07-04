@@ -156,7 +156,7 @@ class _SignaturePageState extends State<SignaturePage> {
       );
       return;
     }
-    if (widget.signatueType == 'tes') {
+    if (widget.signatueType == 'tes' && dataImageTES.isNotEmpty) {
       Services().flushBarAlert(
         context,
         'ผิดพลาด!!!',
@@ -166,7 +166,7 @@ class _SignaturePageState extends State<SignaturePage> {
       );
       return;
     }
-    if (widget.signatueType == 'hos') {
+    if (widget.signatueType == 'hos' && dataImageHOS.isNotEmpty) {
       Services().flushBarAlert(
         context,
         'ผิดพลาด!!!',
@@ -176,7 +176,7 @@ class _SignaturePageState extends State<SignaturePage> {
       );
       return;
     }
-    if (widget.signatueType == 'fac') {
+    if (widget.signatueType == 'fac' && dataImageFAC.isNotEmpty) {
       Services().flushBarAlert(
         context,
         'ผิดพลาด!!!',

@@ -1,13 +1,11 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
+import 'package:flutterapp/collection/collection_photo_capture.dart';
 import 'package:flutterapp/collection/customer_confirm_page.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
-import 'package:image_picker/image_picker.dart';
 
 class CollectionPhotosPage extends StatefulWidget {
   const CollectionPhotosPage({
@@ -25,7 +23,6 @@ class CollectionPhotosPage extends StatefulWidget {
 
 class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
   final CollectionFlowApi _api = CollectionFlowApi();
-  final ImagePicker _picker = ImagePicker();
   bool _loading = true;
   bool _uploading = false;
   int _photoCount = 0;
@@ -59,18 +56,14 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
   }
 
   Future<void> _capture() async {
-    final file = await _picker.pickImage(source: ImageSource.camera, imageQuality: 75);
-    if (file == null || !mounted) return;
     setState(() => _uploading = true);
     try {
-      final bytes = await file.readAsBytes();
-      final b64 = base64Encode(bytes);
-      final envelope = await _api.savePhoto(widget.transactionId, base64: b64);
-      if (!mounted) return;
-      if (!envelope.success) {
-        await Services().alertOK(context, 'ผิดพลาด', envelope.userMessage);
-        return;
-      }
+      final ok = await CollectionPhotoCapture.captureAndUpload(
+        context,
+        transactionId: widget.transactionId,
+        api: _api,
+      );
+      if (!mounted || !ok) return;
       await _load();
     } finally {
       if (mounted) setState(() => _uploading = false);

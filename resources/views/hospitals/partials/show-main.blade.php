@@ -35,6 +35,11 @@
         @endcomponent
         @component('hospitals.partials.show-detail-field', ['label' => 'เบอร์โทรศัพท์', 'value' => $hospital->tel])
         @endcomponent
+        @component('hospitals.partials.show-detail-field', [
+            'label' => 'PIN ยืนยันลูกค้า',
+            'value' => $hospital->hasCustomerConfirmPin() ? 'ตั้งค่าแล้ว' : 'ยังไม่ตั้ง',
+        ])
+        @endcomponent
         @component('hospitals.partials.show-detail-field', ['label' => 'อีเมลหลัก', 'value' => $hospital->resolvedPrimaryEmail()])
         @endcomponent
         @php

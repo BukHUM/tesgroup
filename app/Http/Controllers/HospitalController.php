@@ -752,9 +752,11 @@ class HospitalController extends Controller
             'billing_rate_amount' => ['nullable', 'numeric', 'min:0'],
             'billing_monthly_cap_kg' => ['nullable', 'numeric', 'min:0'],
             'billing_note' => ['nullable', 'string', 'max:2000'],
+            'customer_confirm_pin' => ['nullable', 'string', 'regex:/^\d{6}$/'],
             'default_factory_id' => ['nullable', 'integer', Rule::exists('tb_factory', 'id')->where('inactive', 0)],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
+            'customer_confirm_pin.regex' => 'PIN ลูกค้าต้องเป็นตัวเลข 6 หลัก',
         ]);
 
         try {
@@ -800,6 +802,7 @@ class HospitalController extends Controller
 
             $this->storeContractDocumentIfUploaded($request, $hospital);
             $this->persistLineRecipientsFromStash($hospital, $request->input('line_recipients_json'));
+            $this->applyCustomerConfirmPinFromRequest($hospital, $request);
             $fresh = $hospital->fresh();
             app(HospitalTypeSyncService::class)->afterSave($fresh, $request->input('hospital_type'));
             app(HospitalEmailSyncService::class)->afterSave($fresh, HospitalEmailPayload::fromRequest($request));
@@ -1064,9 +1067,11 @@ class HospitalController extends Controller
             'billing_rate_amount' => ['nullable', 'numeric', 'min:0'],
             'billing_monthly_cap_kg' => ['nullable', 'numeric', 'min:0'],
             'billing_note' => ['nullable', 'string', 'max:2000'],
+            'customer_confirm_pin' => ['nullable', 'string', 'regex:/^\d{6}$/'],
             'default_factory_id' => ['nullable', 'integer', Rule::exists('tb_factory', 'id')->where('inactive', 0)],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
+            'customer_confirm_pin.regex' => 'PIN ลูกค้าต้องเป็นตัวเลข 6 หลัก',
         ]);
 
         try {
@@ -1121,6 +1126,7 @@ class HospitalController extends Controller
             $fresh = $hospital->fresh();
             app(HospitalTypeSyncService::class)->afterSave($fresh, $request->input('hospital_type'));
             app(HospitalEmailSyncService::class)->afterSave($fresh, HospitalEmailPayload::fromRequest($request));
+            $this->applyCustomerConfirmPinFromRequest($hospital, $request);
 
             DB::commit();
 
@@ -1962,5 +1968,20 @@ class HospitalController extends Controller
             'billing_monthly_cap_kg' => $monthlyCap,
             'billing_note' => $note !== '' ? $note : null,
         ];
+    }
+
+    private function applyCustomerConfirmPinFromRequest(Hospital $hospital, Request $request): void
+    {
+        if (! $request->filled('customer_confirm_pin')) {
+            return;
+        }
+
+        $pin = trim((string) $request->input('customer_confirm_pin'));
+        if ($pin === '') {
+            return;
+        }
+
+        $hospital->setCustomerConfirmPin($pin);
+        $hospital->save();
     }
 }

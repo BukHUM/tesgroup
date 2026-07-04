@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.controller.dart';
 import 'package:flutterapp/change/change.model.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
-import 'package:flutterapp/collection/collection_photos_page.dart';
+import 'package:flutterapp/collection/collection_photo_capture.dart';
 import 'package:flutterapp/collection/customer_confirm_page.dart';
 import 'package:flutterapp/empscan/empscan.controller.dart';
 import 'package:flutterapp/empscan/empscan.model.dart';
@@ -171,20 +171,21 @@ class _HospTransctionState extends State<HospTransction> {
     if (!_validateTankCarForSign(context)) return;
     final txnId = int.tryParse(_parameters.id) ?? 0;
     if (txnId <= 0) return;
-    final ok = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => CollectionPhotosPage(
-          parameters: widget.parameters,
-          transactionId: txnId,
-        ),
-      ),
+
+    final saved = await CollectionPhotoCapture.captureAndUpload(
+      context,
+      transactionId: txnId,
+      api: _flowApi,
     );
     if (!mounted) return;
-    if (ok == true) {
-      setState(() {
-        _session.resultTransectionEMP.hossign = 'Y';
-        _session.resultTransectionEMP.customerConfirmed = true;
-      });
+    if (saved) {
+      Services().flushBarAlert(
+        context,
+        'บันทึกรูป',
+        'อัปโหลดรูปหลักฐานแล้ว',
+        4,
+        false,
+      );
     }
     await _refreshConfirmationStatus();
   }

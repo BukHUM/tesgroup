@@ -155,7 +155,7 @@ class _HosptransectionWeighLiveScreenState
                     const SizedBox(height: 20),
                     Text(
                       live
-                          ? 'วางถังบนเครื่องชั่ง รอให้ตัวเลขนิ่งแล้วกด「ยืนยันน้ำหนัก」'
+                          ? 'วางถังบนเครื่องชั่ง รอให้ตัวเลขนิ่งแล้วกด\n「ยืนยันน้ำหนัก」'
                           : 'โหมดทดสอบ — ตรวจสอบค่าแล้วกดยืนยัน',
                       style: AppTheme.prompt(
                         fontSize: 13,

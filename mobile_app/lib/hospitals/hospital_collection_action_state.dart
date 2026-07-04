@@ -120,7 +120,7 @@ HospitalCardActionPhase phaseFor(HospitalsModel d) {
   return HospitalCardActionPhase.notStarted;
 }
 
-/// พร้อมเช็คเอาท์ — ชั่ง + รูป + PIN + อุปกรณ์ขึ้นรถ (จาก API checkout_ready)
+/// พร้อมเช็คเอาท์ — ชั่ง + รูป + PIN (จาก API checkout_ready)
 bool isHospitalWorkReadyForCheckout(HospitalsModel d) {
   if (!d.hasCheckedIn) {
     return false;

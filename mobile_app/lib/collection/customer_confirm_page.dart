@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
-import 'package:flutterapp/collection/equipment_on_truck_scan_page.dart';
 import 'package:flutterapp/printpos/printreceipt.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -25,8 +24,6 @@ class CustomerConfirmPage extends StatefulWidget {
 class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
   final CollectionFlowApi _api = CollectionFlowApi();
   final _pinController = TextEditingController();
-  String _staffPin = '';
-  String _pinExpires = '';
   bool _loading = false;
   bool _confirmed = false;
 
@@ -34,27 +31,6 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
   void dispose() {
     _pinController.dispose();
     super.dispose();
-  }
-
-  Future<void> _generatePin() async {
-    setState(() => _loading = true);
-    try {
-      final envelope = await _api.generatePin(widget.transactionId);
-      if (!mounted) return;
-      if (!envelope.success) {
-        await Services().alertOK(context, 'ไม่สามารถสร้าง PIN', envelope.userMessage);
-        return;
-      }
-      final data = envelope.data;
-      if (data is Map) {
-        setState(() {
-          _staffPin = '${data['pin'] ?? ''}';
-          _pinExpires = '${data['expires_at'] ?? ''}';
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
   }
 
   Future<void> _submitPin() async {
@@ -73,7 +49,9 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
       }
       setState(() => _confirmed = true);
       await _offerPrint();
-      await _openEquipmentScan();
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -107,22 +85,6 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
     }
   }
 
-  Future<void> _openEquipmentScan() async {
-    if (!mounted) return;
-    final ok = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => EquipmentOnTruckScanPage(
-          parameters: widget.parameters,
-          transactionId: widget.transactionId,
-        ),
-      ),
-    );
-    if (!mounted) return;
-    if (ok == true) {
-      Navigator.of(context).pop(true);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return TesScreenScaffold(
@@ -132,27 +94,26 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(widget.parameters.hospitalname, textAlign: TextAlign.center, style: AppTheme.prompt(fontSize: 15)),
-            const SizedBox(height: 16),
-            if (_loading) const LinearProgressIndicator(),
-            if (_staffPin.isNotEmpty) ...[
-              Text('PIN สำหรับลูกค้า (แจ้งให้กรอก)', style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600)),
-              Text(_staffPin, textAlign: TextAlign.center, style: AppTheme.prompt(fontSize: 32, color: AppTheme.primary700)),
-              if (_pinExpires.isNotEmpty)
-                Text('หมดอายุ: $_pinExpires', textAlign: TextAlign.center, style: AppTheme.prompt(fontSize: 12)),
-              const SizedBox(height: 16),
-            ],
-            TesGradientActionButton(
-              label: _staffPin.isEmpty ? 'สร้าง PIN' : 'สร้าง PIN ใหม่',
-              onPressed: _generatePin,
-              enabled: !_loading,
-              gradientColors: AppGradients.homeMenuCheckIn,
+            Text(
+              widget.parameters.hospitalname,
+              textAlign: TextAlign.center,
+              style: AppTheme.prompt(fontSize: 15),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
+            Text(
+              'ให้ลูกค้ากรอก PIN 6 หลักที่โรงพยาบาลตั้งไว้\n(ตั้งโดยเจ้าหน้าที่โรงกำจัดในข้อมูลโรงพยาบาล)',
+              textAlign: TextAlign.center,
+              style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600, height: 1.45),
+            ),
+            const SizedBox(height: 20),
+            if (_loading) const LinearProgressIndicator(),
             TextField(
               controller: _pinController,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
               decoration: const InputDecoration(
                 labelText: 'ลูกค้ากรอก PIN',
                 border: OutlineInputBorder(),

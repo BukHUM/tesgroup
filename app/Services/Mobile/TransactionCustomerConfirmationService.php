@@ -2,6 +2,7 @@
 
 namespace App\Services\Mobile;
 
+use App\Models\Hospital;
 use App\Models\Transaction;
 use App\Models\TransactionCustomerConfirmation;
 use Illuminate\Support\Facades\DB;
@@ -26,46 +27,20 @@ class TransactionCustomerConfirmationService
             'confirmed' => $confirmation->isConfirmed(),
             'confirmed_at' => $confirmation->confirmed_at?->toIso8601String(),
             'confirmed_via' => $confirmation->confirmed_via,
-            'pin_active' => $confirmation->pinIsActive(),
+            'pin_active' => $this->hospitalHasCustomerPin($transactionId),
             'equipment_on_truck' => $confirmation->equipment_on_truck_at !== null,
             'equipment_on_truck_at' => $confirmation->equipment_on_truck_at?->toIso8601String(),
         ];
     }
 
     /**
-     * @return array{ok: bool, message: string, pin?: string, expires_at?: string}
+     * @return array{ok: bool, message: string}
      */
     public function generatePin(Transaction $transaction): array
     {
-        if (! $this->photos->hasRequiredPhotos((int) $transaction->id)) {
-            return ['ok' => false, 'message' => 'กรุณาถ่ายรูปหลักฐานก่อนยืนยัน'];
-        }
-
-        if ((float) $transaction->details()->where('inactive', 0)->sum('tank_waste_weight') <= 0) {
-            $hasDetails = DB::table('tb_transaction_dtl')
-                ->where('transaction_id', $transaction->id)
-                ->where('inactive', 0)
-                ->exists();
-            if (! $hasDetails) {
-                return ['ok' => false, 'message' => 'กรุณาชั่งน้ำหนักก่อนยืนยัน'];
-            }
-        }
-
-        $confirmation = $this->findOrCreate((int) $transaction->id);
-        if ($confirmation->isConfirmed()) {
-            return ['ok' => false, 'message' => 'ลูกค้ายืนยันแล้ว'];
-        }
-
-        $pin = (string) random_int(100000, 999999);
-        $confirmation->pin_hash = Hash::make($pin);
-        $confirmation->pin_expires_at = now()->addMinutes(15);
-        $confirmation->save();
-
         return [
-            'ok' => true,
-            'message' => '',
-            'pin' => $pin,
-            'expires_at' => $confirmation->pin_expires_at->toIso8601String(),
+            'ok' => false,
+            'message' => 'PIN ตั้งที่ข้อมูลโรงพยาบาลแล้ว — ให้ลูกค้ากรอก PIN ที่เจ้าหน้าที่โรงกำจัดตั้งไว้',
         ];
     }
 
@@ -93,11 +68,15 @@ class TransactionCustomerConfirmationService
             return ['ok' => true, 'message' => 'ยืนยันแล้วก่อนหน้า'];
         }
 
-        if (! $confirmation->pinIsActive() || $confirmation->pin_hash === null) {
-            return ['ok' => false, 'message' => 'PIN หมดอายุหรือยังไม่ได้สร้าง กรุณาสร้าง PIN ใหม่'];
+        $hospital = $this->hospitalForTransaction($transaction);
+        if ($hospital === null || ! $hospital->hasCustomerConfirmPin()) {
+            return [
+                'ok' => false,
+                'message' => 'โรงพยาบาลยังไม่ได้ตั้ง PIN ลูกค้า — ติดต่อเจ้าหน้าที่โรงกำจัด',
+            ];
         }
 
-        if (! Hash::check($pin, $confirmation->pin_hash)) {
+        if (! Hash::check($pin, (string) $hospital->customer_confirm_pin_hash)) {
             RateLimiter::hit($rateKey, 900);
 
             return ['ok' => false, 'message' => 'PIN ไม่ถูกต้อง'];
@@ -185,10 +164,6 @@ class TransactionCustomerConfirmationService
             return 'รอลูกค้ายืนยัน PIN';
         }
 
-        if ($confirmation->equipment_on_truck_at === null) {
-            return 'รอสแกนอุปกรณ์ขึ้นรถ';
-        }
-
         return '';
     }
 
@@ -220,5 +195,36 @@ class TransactionCustomerConfirmationService
             ['transaction_id' => $transactionId],
             [],
         );
+    }
+
+    private function hospitalHasCustomerPin(int $transactionId): bool
+    {
+        $hospitalId = (int) (DB::table('tb_transaction')
+            ->where('id', $transactionId)
+            ->where('inactive', 0)
+            ->value('hospital_id') ?? 0);
+
+        if ($hospitalId < 1) {
+            return false;
+        }
+
+        return Hospital::query()
+            ->where('id', $hospitalId)
+            ->where('inactive', 0)
+            ->whereNotNull('customer_confirm_pin_hash')
+            ->exists();
+    }
+
+    private function hospitalForTransaction(Transaction $transaction): ?Hospital
+    {
+        $hospitalId = (int) ($transaction->hospital_id ?? 0);
+        if ($hospitalId < 1) {
+            return null;
+        }
+
+        return Hospital::query()
+            ->where('id', $hospitalId)
+            ->where('inactive', 0)
+            ->first();
     }
 }
