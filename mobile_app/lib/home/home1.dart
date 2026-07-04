@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/home/home_checkin_gate.dart';
 import 'package:flutterapp/home/home_drawer_ui.dart';
+import 'package:flutterapp/home/home_checkin_gate_banner.dart';
 import 'package:flutterapp/home/home_menu.dart';
 import 'package:flutterapp/home/home_server_clock.dart';
 import 'package:flutterapp/login/login_session.dart';
@@ -281,6 +282,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                         );
                       },
                     ),
+                    if (isNeedCheckIN)
+                      const SliverToBoxAdapter(
+                        child: HomeCheckinGateBanner(),
+                      ),
                     ListenableBuilder(
                       listenable: MobileConfigService.instance,
                       builder: (context, _) {

@@ -98,6 +98,9 @@ class MobileAppPolicy {
   static int checkinStaleHours() =>
       MobileConfigService.instance.config.flags.checkinStaleHours;
 
+  static String checkinGateMode() =>
+      MobileConfigService.instance.config.flags.checkinGateMode;
+
   static bool effectiveDemo(dynamic userinfo) {
     if (isProfileSuper(userinfo) || isTrainingMode(userinfo)) {
       return true;

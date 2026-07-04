@@ -276,7 +276,6 @@ class MobileAuthService
         $rows = DB::select("
                 SELECT
                     a.id,
-                    TIMESTAMPDIFF(HOUR, MAX(checkin_datetime), NOW()) as checkin_diff_hh,
                     a.uname,
                     a.full_name,
                     a.user_code,
@@ -286,9 +285,7 @@ class MobileAuthService
                     b.dep_name as position_name
                 FROM tb_user a
                 LEFT JOIN tb_department b ON a.user_level = b.dep_id AND b.inactive IN (0,99)
-                LEFT JOIN tb_checkin c ON c.user_id = a.id AND c.inactive = 0
-                WHERE a.id = ? AND a.inactive = 0
-                GROUP BY a.id, a.uname, a.full_name, a.user_code, a.user_level, a.user_img, b.inactive, b.dep_name",
+                WHERE a.id = ? AND a.inactive = 0",
             [$userId]);
 
         return $this->attachMobileProfileFields($rows, $gateUser);
@@ -325,7 +322,13 @@ class MobileAuthService
             ->values();
         $workRouteLabels = $workRouteList->implode(', ');
 
+        $gate = app(MobileCheckinGateService::class)->evaluateForUser((int) $gateUser->id);
+
         foreach ($rows as $row) {
+            $row->needs_checkin_gate = $gate['needs_checkin'] ? 1 : 0;
+            $row->checkin_diff_hh = $gate['checkin_diff_hh'];
+            $row->last_emp_checkin_at = $gate['last_emp_checkin_at'];
+            $row->last_emp_checkin_date = $gate['last_emp_checkin_date'];
             $row->mobile_super_user = $super ? 1 : 0;
             $full = trim((string) ($row->full_name ?? ''));
             $parts = $full !== '' ? preg_split('/\s+/u', $full, 2) : [];

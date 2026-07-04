@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Role;
 use App\Services\Dashboard\DashboardRoleAssignmentService;
+use App\Services\Mobile\MobileCheckinGateService;
 use App\Services\Mobile\MobileRemoteConfigService;
 use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Http\Request;
@@ -109,6 +110,10 @@ class SettingsMobileController extends Controller
                 'mobile_require_equipment_return_before_end_day' => ['nullable', 'boolean'],
                 'mobile_factory_checkin_radius_km' => ['nullable', 'numeric', 'min:'.($limits['mobile_factory_checkin_radius_km']['min'] ?? 0.1), 'max:'.($limits['mobile_factory_checkin_radius_km']['max'] ?? 50)],
                 'mobile_hospital_checkin_radius_km' => ['nullable', 'numeric', 'min:'.($limits['mobile_hospital_checkin_radius_km']['min'] ?? 0.1), 'max:'.($limits['mobile_hospital_checkin_radius_km']['max'] ?? 50)],
+                'mobile_checkin_gate_mode' => ['nullable', 'string', Rule::in([
+                    MobileCheckinGateService::MODE_FIRST_CHECKIN_TODAY,
+                    MobileCheckinGateService::MODE_LAST_ACTIVE_HOURS,
+                ])],
                 'mobile_checkin_stale_hours' => ['nullable', 'integer', 'min:'.($limits['mobile_checkin_stale_hours']['min'] ?? 1), 'max:'.($limits['mobile_checkin_stale_hours']['max'] ?? 168)],
             ],
             'maintenance' => [

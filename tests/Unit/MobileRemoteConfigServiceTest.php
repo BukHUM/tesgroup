@@ -99,6 +99,7 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertTrue($payload['flags']['demo_mode_active']);
         $this->assertSame(2.5, $payload['flags']['hospital_checkin_radius_km']);
         $this->assertSame(20, $payload['flags']['checkin_stale_hours']);
+        $this->assertSame('last_active_hours', $payload['flags']['checkin_gate_mode']);
         $this->assertTrue($payload['user_overrides']['effective_demo']);
     }
 

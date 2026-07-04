@@ -62,6 +62,25 @@
         />
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="sm:col-span-2 lg:col-span-3">
+                <label for="mobile_checkin_gate_mode" class="{{ $fl }}">กฎล็อกเมนูหลังเช็คอิน</label>
+                @php
+                    $gateMode = old('mobile_checkin_gate_mode', $values['mobile_checkin_gate_mode'] ?? 'last_active_hours');
+                @endphp
+                <select id="mobile_checkin_gate_mode"
+                        name="mobile_checkin_gate_mode"
+                        class="{{ $fc }}">
+                    <option value="first_checkin_today" @selected($gateMode === 'first_checkin_today')>
+                        ล็อกจนกว่าจะสแกนบัตรพนักงานในวันนี้ (ตามปฏิทินไทย)
+                    </option>
+                    <option value="last_active_hours" @selected($gateMode === 'last_active_hours')>
+                        ล็อกเมื่อไม่มีการเช็คอินบัตรพนักงานเกินกำหนด (ชั่วโมง)
+                    </option>
+                </select>
+                <p class="{{ $fh }}">
+                    「วันนี้」= ตามเวลาไทย (Asia/Bangkok) — นับเฉพาะการสแกนบัตรพนักงาน (emp) ไม่รวมสแกนรถ/อุปกรณ์
+                </p>
+            </div>
             <div>
                 <label for="mobile_hospital_checkin_radius_km" class="{{ $fl }}">รัศมีเช็คอิน รพ. (กม.)</label>
                 <input type="number"
@@ -87,7 +106,7 @@
                 <p class="{{ $fh }}">ใช้กับหน้าเช็คอินเริ่มงานในแอปมือถือ</p>
             </div>
             <div>
-                <label for="mobile_checkin_stale_hours" class="{{ $fl }}">ชั่วโมงไม่เช็คอิน → ล็อกเมนู</label>
+                <label for="mobile_checkin_stale_hours" class="{{ $fl }}">ชั่วโมงไม่เช็คอินบัตรพนักงาน → ล็อกเมนู</label>
                 <input type="number"
                        min="1"
                        max="168"
@@ -95,7 +114,7 @@
                        name="mobile_checkin_stale_hours"
                        value="{{ old('mobile_checkin_stale_hours', $values['mobile_checkin_stale_hours'] ?? '15') }}"
                        class="{{ $fc }}">
-                <p class="{{ $fh }}">1 – 168 ชม. (7 วัน)</p>
+                <p class="{{ $fh }}">ใช้เมื่อเลือกกฎ「เกินกำหนด (ชั่วโมง)」— 1 ถึง 168 ชม. (7 วัน)</p>
             </div>
         </div>
     </div>

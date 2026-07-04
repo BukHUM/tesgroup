@@ -102,6 +102,7 @@ class MobileRemoteConfigFlags {
     required this.hospitalCheckinRadiusKm,
     required this.factoryCheckinRadiusKm,
     required this.checkinStaleHours,
+    required this.checkinGateMode,
     required this.showEnvironmentBanner,
     required this.bypassGps,
     required this.bypassProximity,
@@ -123,6 +124,7 @@ class MobileRemoteConfigFlags {
   final double hospitalCheckinRadiusKm;
   final double factoryCheckinRadiusKm;
   final int checkinStaleHours;
+  final String checkinGateMode;
   final bool showEnvironmentBanner;
   final bool bypassGps;
   final bool bypassProximity;
@@ -145,6 +147,7 @@ class MobileRemoteConfigFlags {
       hospitalCheckinRadiusKm: 1.0,
       factoryCheckinRadiusKm: 1.0,
       checkinStaleHours: 15,
+      checkinGateMode: 'last_active_hours',
       showEnvironmentBanner: false,
       bypassGps: false,
       bypassProximity: false,
@@ -171,6 +174,7 @@ class MobileRemoteConfigFlags {
       factoryCheckinRadiusKm:
           _parseDouble(json['factory_checkin_radius_km'], 1.0),
       checkinStaleHours: _parseInt(json['checkin_stale_hours'], 15),
+      checkinGateMode: _parseCheckinGateMode(json['checkin_gate_mode']),
       showEnvironmentBanner: _parseBool(json['show_environment_banner']),
       bypassGps: _parseBool(json['bypass_gps']),
       bypassProximity: _parseBool(json['bypass_proximity']),
@@ -210,6 +214,7 @@ class MobileRemoteConfigFlags {
         'hospital_checkin_radius_km': hospitalCheckinRadiusKm,
         'factory_checkin_radius_km': factoryCheckinRadiusKm,
         'checkin_stale_hours': checkinStaleHours,
+        'checkin_gate_mode': checkinGateMode,
         'show_environment_banner': showEnvironmentBanner,
         'bypass_gps': bypassGps,
         'bypass_proximity': bypassProximity,
@@ -436,6 +441,14 @@ class MobileRemoteConfigUserOverrides {
         'allow_outside_factory_checkin': allowOutsideFactoryCheckin,
         'show_all_start_work_factories': showAllStartWorkFactories,
       };
+}
+
+String _parseCheckinGateMode(dynamic value) {
+  final raw = value?.toString().trim() ?? '';
+  if (raw == 'first_checkin_today') {
+    return 'first_checkin_today';
+  }
+  return 'last_active_hours';
 }
 
 bool _parseBool(dynamic value, {bool defaultValue = false}) {

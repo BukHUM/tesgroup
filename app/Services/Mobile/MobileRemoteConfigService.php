@@ -114,8 +114,14 @@ class MobileRemoteConfigService
         $staleMax = (int) config('mobile.limits.mobile_checkin_stale_hours.max', 168);
         $stale = max($staleMin, min($staleMax, $stale));
 
+        $gateMode = (string) ($input['mobile_checkin_gate_mode'] ?? $defaults['mobile_checkin_gate_mode'] ?? MobileCheckinGateService::MODE_LAST_ACTIVE_HOURS);
+        if (! in_array($gateMode, [MobileCheckinGateService::MODE_FIRST_CHECKIN_TODAY, MobileCheckinGateService::MODE_LAST_ACTIVE_HOURS], true)) {
+            $gateMode = MobileCheckinGateService::MODE_LAST_ACTIVE_HOURS;
+        }
+
         $this->settings->set('mobile_hospital_checkin_radius_km', (string) $radius);
         $this->settings->set('mobile_factory_checkin_radius_km', (string) $factoryRadius);
+        $this->settings->set('mobile_checkin_gate_mode', $gateMode);
         $this->settings->set('mobile_checkin_stale_hours', (string) $stale);
         $this->settings->set(
             'mobile_block_today_when_backlog_pending',
@@ -435,7 +441,8 @@ class MobileRemoteConfigService
                 'require_gps' => $this->getBool('mobile_require_gps', true),
                 'hospital_checkin_radius_km' => $this->hospitalCheckinRadiusKm(),
                 'factory_checkin_radius_km' => $this->factoryCheckinRadiusKm(),
-                'checkin_stale_hours' => $this->getInt('mobile_checkin_stale_hours', 15),
+                'checkin_gate_mode' => app(MobileCheckinGateService::class)->mode(),
+                'checkin_stale_hours' => app(MobileCheckinGateService::class)->staleHours(),
                 'show_environment_banner' => $this->isDemoModeEnabled()
                     && $this->getBool('mobile_show_environment_banner', false),
                 'bypass_gps' => $this->shouldBypassGpsForUser($user),

@@ -1,0 +1,35 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutterapp/home/home1.dart';
+import 'package:flutterapp/theme/app_theme.dart';
+
+void main() {
+  testWidgets('MyHome shows check-in gate banner when menu is locked', (
+    tester,
+  ) async {
+    final userinfo = <String, dynamic>{
+      'needs_checkin_gate': 1,
+      'checkin_diff_hh': '20',
+      'full_name': 'Tester',
+    };
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: MyHome(userinfo: userinfo),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(
+      find.text('กรุณาสแกนบัตรพนักงานเพื่อทำงานต่อ'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ'),
+      findsWidgets,
+    );
+    expect(find.textContaining('รวมรายการเก็บขนมูลฝอย'), findsNothing);
+  });
+}
