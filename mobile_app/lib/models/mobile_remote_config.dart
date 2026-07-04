@@ -7,6 +7,7 @@ class MobileRemoteConfig {
     required this.messages,
     required this.userOverrides,
     required this.homeLayout,
+    required this.departurePrerequisites,
   });
 
   final int configVersion;
@@ -15,6 +16,7 @@ class MobileRemoteConfig {
   final MobileRemoteConfigMessages messages;
   final MobileRemoteConfigUserOverrides userOverrides;
   final MobileHomeLayout homeLayout;
+  final MobileDeparturePrerequisites departurePrerequisites;
 
   factory MobileRemoteConfig.defaults() {
     return MobileRemoteConfig(
@@ -24,6 +26,7 @@ class MobileRemoteConfig {
       messages: MobileRemoteConfigMessages.defaults(),
       userOverrides: MobileRemoteConfigUserOverrides.defaults(),
       homeLayout: MobileHomeLayout.defaults(),
+      departurePrerequisites: MobileDeparturePrerequisites.defaults(),
     );
   }
 
@@ -33,6 +36,7 @@ class MobileRemoteConfig {
     final messagesRaw = json['messages'];
     final overridesRaw = json['user_overrides'];
     final homeLayoutRaw = json['home_layout'];
+    final departureRaw = json['departure_prerequisites'];
 
     return MobileRemoteConfig(
       configVersion: _parseInt(json['config_version'], 0),
@@ -61,6 +65,11 @@ class MobileRemoteConfig {
               Map<String, dynamic>.from(homeLayoutRaw),
             )
           : MobileHomeLayout.defaults(),
+      departurePrerequisites: departureRaw is Map
+          ? MobileDeparturePrerequisites.fromJson(
+              Map<String, dynamic>.from(departureRaw),
+            )
+          : MobileDeparturePrerequisites.defaults(),
     );
   }
 
@@ -71,6 +80,7 @@ class MobileRemoteConfig {
         'messages': messages.toJson(),
         'user_overrides': userOverrides.toJson(),
         'home_layout': homeLayout.toJson(),
+        'departure_prerequisites': departurePrerequisites.toJson(),
       };
 
   /// Banner visibility follows backend `show_environment_banner` only.
@@ -395,6 +405,72 @@ class MobileHomeLayout {
   bool hasWidget(String widgetKey) => widgets.contains(widgetKey);
 
   bool isMenuAllowed(String menuKey) => menus[menuKey] ?? true;
+}
+
+class MobileDeparturePrerequisites {
+  const MobileDeparturePrerequisites({
+    required this.canDepart,
+    required this.missing,
+  });
+
+  final bool canDepart;
+  final List<MobileDepartureMissingItem> missing;
+
+  factory MobileDeparturePrerequisites.defaults() {
+    return const MobileDeparturePrerequisites(
+      canDepart: true,
+      missing: [],
+    );
+  }
+
+  factory MobileDeparturePrerequisites.fromJson(Map<String, dynamic> json) {
+    final missingRaw = json['missing'];
+    final items = <MobileDepartureMissingItem>[];
+    if (missingRaw is List) {
+      for (final row in missingRaw) {
+        if (row is Map) {
+          items.add(MobileDepartureMissingItem.fromJson(
+            Map<String, dynamic>.from(row),
+          ));
+        }
+      }
+    }
+
+    return MobileDeparturePrerequisites(
+      canDepart: _parseBool(json['can_depart'], defaultValue: true),
+      missing: items,
+    );
+  }
+
+  List<String> get missingLabels =>
+      missing.map((e) => e.label).where((s) => s.isNotEmpty).toList();
+
+  Map<String, dynamic> toJson() => {
+        'can_depart': canDepart,
+        'missing': missing.map((e) => e.toJson()).toList(),
+      };
+}
+
+class MobileDepartureMissingItem {
+  const MobileDepartureMissingItem({
+    required this.code,
+    required this.label,
+  });
+
+  final String code;
+  final String label;
+
+  factory MobileDepartureMissingItem.fromJson(Map<String, dynamic> json) {
+    return MobileDepartureMissingItem(
+      code: json['code']?.toString() ?? '',
+      label: json['label']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'code': code,
+        'label': label,
+      };
 }
 
 class MobileRemoteConfigUserOverrides {

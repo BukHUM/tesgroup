@@ -60,6 +60,7 @@ void main() {
           messages: MobileRemoteConfigMessages.defaults(),
           userOverrides: MobileRemoteConfigUserOverrides.defaults(),
           homeLayout: MobileHomeLayout.defaults(),
+          departurePrerequisites: MobileDeparturePrerequisites.defaults(),
         ),
       );
 

@@ -34,6 +34,7 @@ void main() {
         messages: MobileRemoteConfigMessages.defaults(),
         userOverrides: MobileRemoteConfigUserOverrides.defaults(),
         homeLayout: MobileHomeLayout.defaults(),
+        departurePrerequisites: MobileDeparturePrerequisites.defaults(),
       ),
     );
   });
@@ -74,6 +75,7 @@ void main() {
         messages: MobileRemoteConfigMessages.defaults(),
         userOverrides: MobileRemoteConfigUserOverrides.defaults(),
         homeLayout: MobileHomeLayout.defaults(),
+        departurePrerequisites: MobileDeparturePrerequisites.defaults(),
       ),
     );
     const user = {'mobile_super_user': 0};
@@ -101,6 +103,7 @@ void main() {
             'end_of_day': true,
           },
         ),
+        departurePrerequisites: MobileDeparturePrerequisites.defaults(),
       ),
     );
     expect(MobileAppPolicy.isMenuEnabled('factory'), isTrue);
@@ -124,8 +127,36 @@ void main() {
           showAllStartWorkFactories: 'inherit',
         ),
         homeLayout: MobileHomeLayout.defaults(),
+        departurePrerequisites: MobileDeparturePrerequisites.defaults(),
       ),
     );
     expect(MobileAppPolicy.canResolveBacklog({}), isTrue);
+  });
+
+  test('departure blocked when prerequisites missing', () {
+    MobileConfigService.instance.replaceConfigForTesting(
+      MobileRemoteConfig(
+        configVersion: 5,
+        flags: MobileRemoteConfigFlags.defaults(),
+        features: MobileRemoteConfigFeatures.defaults(),
+        messages: MobileRemoteConfigMessages.defaults(),
+        userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+        homeLayout: MobileHomeLayout.defaults(),
+        departurePrerequisites: const MobileDeparturePrerequisites(
+          canDepart: false,
+          missing: [
+            MobileDepartureMissingItem(
+              code: 'car',
+              label: 'สแกนรถ (หน้าเช็คอินเตรียมงาน)',
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(MobileAppPolicy.canStartDeparture({}), isFalse);
+    expect(
+      MobileAppPolicy.departureBlockMessage({}),
+      contains('สแกนรถ'),
+    );
   });
 }

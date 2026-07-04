@@ -16,7 +16,7 @@
     "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-v4compatibility.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-CEwdgEX6.css",
+    "file": "assets/app-B6SEm4mR.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "names": [
@@ -32,13 +32,13 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-C5gqJDAE.js",
+    "file": "assets/app-Cmj1PABu.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "dynamicImports": [
       "resources/js/pages/login.js",
-      "resources/js/pages/mobile-settings-rules.js"
+      "resources/js/pages/mobile-settings-sections.js"
     ],
     "css": [
       "assets/app-DnwGBDdq.css"
@@ -56,10 +56,10 @@
     "src": "resources/js/pages/login.js",
     "isDynamicEntry": true
   },
-  "resources/js/pages/mobile-settings-rules.js": {
-    "file": "assets/mobile-settings-rules-CURvQpWQ.js",
-    "name": "mobile-settings-rules",
-    "src": "resources/js/pages/mobile-settings-rules.js",
+  "resources/js/pages/mobile-settings-sections.js": {
+    "file": "assets/mobile-settings-sections-BSEqqyLb.js",
+    "name": "mobile-settings-sections",
+    "src": "resources/js/pages/mobile-settings-sections.js",
     "isDynamicEntry": true
   }
 }

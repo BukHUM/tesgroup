@@ -425,9 +425,9 @@ html.dark .search-highlight {
     color: #fff !important;
 }
 
-/* Mobile settings — rules tab subsection nav (sticky within page scroll) */
+/* Mobile settings — subsection anchor nav (sticky within page scroll) */
 @media (min-width: 1024px) {
-    .mobile-settings-rules-nav {
+    .mobile-settings-anchor-nav {
         position: sticky;
         top: calc(var(--tes-header-h, 4rem) + 1rem);
         z-index: 10;

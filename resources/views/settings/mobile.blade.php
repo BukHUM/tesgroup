@@ -31,7 +31,7 @@
 
 <div class="p-4 md:p-6">
     <a href="{{ route('settings.index') }}"
-       class="mb-4 inline-flex items-center text-sm text-gray-600 transition hover:text-gray-900">
+                       class="mb-4 inline-flex cursor-pointer items-center text-sm text-gray-600 transition hover:text-gray-900">
         <i class="fas fa-arrow-left mr-2 text-xs"></i>กลับไปตั้งค่าระบบ
     </a>
 
@@ -83,7 +83,7 @@
                     <a href="{{ route('settings.mobile.index', ['tab' => $key]) }}"
                        role="tab"
                        aria-selected="{{ $tabActive ? 'true' : 'false' }}"
-                       class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors {{ $tabActive ? 'bg-primary-600 text-white shadow-sm' : 'border border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100' }}">
+                       class="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors {{ $tabActive ? 'bg-primary-600 text-white shadow-sm' : 'border border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100' }}">
                         <i class="fas {{ $meta['icon'] ?? 'fa-circle' }} {{ $tabActive ? 'text-white' : ($meta['icon_color'] ?? 'text-gray-500') }}"></i>
                         {{ $meta['label'] ?? $key }}
                     </a>
@@ -94,15 +94,22 @@
 
     {{-- เนื้อหาแต่ละแท็บ --}}
     @if($tab === 'overview')
-        <div class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm md:p-6">
-            @include('settings.partials.mobile.tab-overview', compact(
-                'configVersion',
-                'demoActive',
-                'maintenanceActive',
-                'settingsDeviations',
-                'menuEnabledCount',
-                'menuTotalCount',
-            ))
+        <div class="rounded-lg border border-gray-200 bg-white shadow-sm">
+            <div class="border-b border-gray-200 bg-slate-50 px-4 py-3 md:px-6">
+                <p class="text-sm text-gray-600">
+                    แท็บ <strong>{{ $tabLabel }}</strong> — สรุปสถานะและทางลัดไปตั้งค่า (อ่านอย่างเดียว)
+                </p>
+            </div>
+            <div class="p-4 md:p-6">
+                @include('settings.partials.mobile.tab-overview', compact(
+                    'configVersion',
+                    'demoActive',
+                    'maintenanceActive',
+                    'settingsDeviations',
+                    'menuEnabledCount',
+                    'menuTotalCount',
+                ))
+            </div>
         </div>
     @elseif(! empty($tabMeta['form']) && view()->exists($tabPartial))
         <x-settings.mobile-tab-form :tab="$tab" :tab-label="$tabLabel">
@@ -128,43 +135,3 @@
     @endif
 </div>
 @endsection
-
-@if($tab === 'demo')
-    @push('scripts')
-    <script>
-    (function () {
-        var master = document.getElementById('mobile-demo-master-toggle');
-        var bypassPanel = document.getElementById('mobile-demo-bypass-panel');
-        var bannerPanel = document.getElementById('mobile-demo-banner-panel');
-        if (!master) return;
-
-        function syncDemoPanel() {
-            var on = master.checked;
-
-            if (bypassPanel) {
-                bypassPanel.classList.toggle('opacity-60', !on);
-                bypassPanel.querySelectorAll('.demo-bypass-toggle input[type="checkbox"]').forEach(function (el) {
-                    el.disabled = !on;
-                });
-            }
-
-            if (bannerPanel) {
-                bannerPanel.classList.toggle('opacity-60', !on);
-                bannerPanel.querySelectorAll('.demo-banner-toggle input[type="checkbox"]').forEach(function (el) {
-                    el.disabled = !on;
-                    if (!on) {
-                        el.checked = false;
-                    }
-                });
-                bannerPanel.querySelectorAll('.demo-banner-text').forEach(function (el) {
-                    el.disabled = !on;
-                });
-            }
-        }
-
-        master.addEventListener('change', syncDemoPanel);
-        syncDemoPanel();
-    })();
-    </script>
-    @endpush
-@endif

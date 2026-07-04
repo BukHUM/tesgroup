@@ -10,17 +10,29 @@
     ];
 
     $menuKeyToGlobal = collect($globalMenuItems)->mapWithKeys(fn ($meta, $field) => [$meta[4] => $field])->all();
+
+    $anchorSections = [
+        ['id' => 'home-global-menus', 'label' => 'เมนูทั้งระบบ', 'icon' => 'fa-table-cells-large'],
+        ['id' => 'home-by-role', 'label' => 'Home ต่อบทบาท', 'icon' => 'fa-users-gear'],
+    ];
 @endphp
 
-<div class="space-y-8">
-    {{-- ชั้น 1: master switches --}}
-    <section id="home-global-menus" class="scroll-mt-24">
-        <div class="mb-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-sky-700">ชั้นที่ 1 — ทั้งระบบ</p>
-            <h3 class="mt-1 text-base font-semibold text-gray-900">เปิด/ปิดเมนู (master)</h3>
-            <p class="mt-1 text-sm text-gray-600">ปิดที่นี่แล้วทุกบทบาทจะไม่เห็นเมนูนั้น — ไม่ว่าจะเปิดไว้ในชั้นที่ 2</p>
-        </div>
-
+<x-settings.mobile-settings-tab-layout
+    :anchor-sections="$anchorSections"
+    nav-id="mobile-settings-home-nav"
+    storage-key="tes.mobile-settings.home.sections"
+    aside-label="เมนูย่อยหน้าแรกและเมนู"
+    banner="ชั้นที่ 1 = master เปิด/ปิดทั้งองค์กร · ชั้นที่ 2 = ปรับ widget และเมนูต่อบทบาท (แสดงได้เฉพาะเมนูที่เปิดในชั้น 1)"
+    banner-class="border-sky-100 bg-sky-50 text-sky-900"
+>
+    <x-settings.field-subsection
+        id="home-global-menus"
+        title="เมนูทั้งระบบ (master)"
+        description="ปิดที่นี่แล้วทุกบทบาทจะไม่เห็นเมนูนั้น"
+        icon="fa-table-cells-large"
+        icon-bg="bg-sky-100"
+        icon-color="text-sky-600"
+    >
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
             @foreach($globalMenuItems as $field => [$label, $icon, $iconColor, $iconBg, $menuKey])
                 <label class="group flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 transition hover:border-primary-200 hover:shadow-sm">
@@ -32,13 +44,13 @@
                     <input type="checkbox"
                            name="{{ $field }}"
                            value="1"
-                           class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                           class="cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                            @checked($checked($field))>
                 </label>
             @endforeach
         </div>
 
-        <div class="mt-5 border-t border-gray-200 pt-5">
+        <div class="mt-4 border-t border-gray-200 pt-4">
             <p class="mb-3 text-xs font-medium uppercase tracking-wide text-gray-500">องค์ประกอบหน้าแรก (ทั้งระบบ)</p>
             <label class="group flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 transition hover:border-primary-200 hover:shadow-sm">
                 <input type="hidden" name="mobile_home_employee_profile_enabled" value="0">
@@ -55,20 +67,20 @@
                 <input type="checkbox"
                        name="mobile_home_employee_profile_enabled"
                        value="1"
-                       class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                       class="cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
                        @checked($checked('mobile_home_employee_profile_enabled'))>
             </label>
         </div>
-    </section>
+    </x-settings.field-subsection>
 
-    {{-- ชั้น 2: per role --}}
-    <section id="home-by-role" class="scroll-mt-24 border-t border-gray-200 pt-8">
-        <div class="mb-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-violet-700">ชั้นที่ 2 — ต่อบทบาท</p>
-            <h3 class="mt-1 text-base font-semibold text-gray-900">หน้า Home ตามบทบาท</h3>
-            <p class="mt-1 text-sm text-gray-600">กำหนด widget และปุ่มเมนูบนหน้าแรก — แสดงได้เฉพาะเมนูที่เปิดในชั้นที่ 1</p>
-        </div>
-
+    <x-settings.field-subsection
+        id="home-by-role"
+        title="Home ตามบทบาท"
+        description="Widget และปุ่มเมนูบนหน้าแรก — แยกตามบทบาท"
+        icon="fa-users-gear"
+        icon-bg="bg-violet-100"
+        icon-color="text-violet-600"
+    >
         @if(($homeRoles ?? collect())->isEmpty())
             <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 ยังไม่มีบทบาทที่ใช้งาน — สร้างบทบาทที่เมนู ผู้ใช้และสิทธิ์
@@ -77,7 +89,7 @@
             <div class="mb-6 max-w-xl">
                 <label for="home-role-select" class="mb-1 block text-sm font-medium text-gray-700">เลือกบทบาท</label>
                 <select id="home-role-select"
-                        class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                        class="w-full cursor-pointer rounded-lg border border-gray-300 px-3 py-2 text-sm"
                         onchange="if (this.value) { window.location.href = '{{ route('settings.mobile.index', ['tab' => 'home']) }}&role_id=' + encodeURIComponent(this.value); }">
                     @foreach($homeRoles as $role)
                         <option value="{{ $role->id }}" @selected((int) ($selectedRoleId ?? 0) === (int) $role->id)>
@@ -118,7 +130,7 @@
                                 <input type="checkbox"
                                        name="mobile_widgets[]"
                                        value="{{ $widgetKey }}"
-                                       class="mt-1 rounded border-gray-300 text-primary-600"
+                                       class="mt-1 cursor-pointer rounded border-gray-300 text-primary-600"
                                        @checked($wChecked)>
                                 <span class="min-w-0">
                                     <span class="block text-sm font-medium text-gray-900">{{ $mobileWidgetLabels[$widgetKey] ?? $widgetKey }}</span>
@@ -147,7 +159,7 @@
                                     <input type="checkbox"
                                            name="mobile_menus[{{ $menuKey }}]"
                                            value="1"
-                                           class="mt-1 rounded border-gray-300 text-primary-600"
+                                           class="mt-1 cursor-pointer rounded border-gray-300 text-primary-600"
                                            @checked($mChecked)>
                                 @else
                                     <input type="hidden" name="mobile_menus[{{ $menuKey }}]" value="0">
@@ -174,7 +186,7 @@
 
         <p class="mt-4 text-xs text-gray-500">
             มอบแดชบอร์ด (ชุด layout เริ่มต้น) ที่
-            <a href="{{ route('roles.index') }}" class="text-primary-600 hover:underline">ผู้ใช้และสิทธิ์ → บทบาท</a>
+            <a href="{{ route('roles.index') }}" class="cursor-pointer text-primary-600 hover:underline">ผู้ใช้และสิทธิ์ → บทบาท</a>
         </p>
-    </section>
-</div>
+    </x-settings.field-subsection>
+</x-settings.mobile-settings-tab-layout>

@@ -7,7 +7,9 @@ use App\Http\Concerns\HandlesMobileIdempotency;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\LineCollectionNotificationService;
+use App\Services\Mobile\MobileDeparturePrerequisiteService;
 use App\Services\Mobile\MobileMutationGuard;
+use App\Services\Mobile\MobileRemoteConfigService;
 use App\Services\TransactionCollectionStatusService;
 use App\Support\GeoDistance;
 use Illuminate\Http\Request;
@@ -46,6 +48,25 @@ class MobileLineController extends Controller
                 'message' => 'ไม่พบรายการขนส่ง',
                 'line_sent' => false,
             ], 200);
+        }
+
+        /** @var User|null $actor */
+        $actor = $request->user();
+        if ($actor instanceof User) {
+            $mobileConfig = app(MobileRemoteConfigService::class);
+            if (! $mobileConfig->shouldBypassDeparturePrerequisitesForUser($actor)) {
+                $block = app(MobileDeparturePrerequisiteService::class)->blockMessageForDriver((int) $actor->id);
+                if ($block !== null) {
+                    return response()->json([
+                        'fnsuccess' => 'false',
+                        'message' => $block,
+                        'line_sent' => false,
+                        'departure_blocked' => true,
+                        'missing' => app(MobileDeparturePrerequisiteService::class)
+                            ->statusForDriver((int) $actor->id)['missing'],
+                    ], 200);
+                }
+            }
         }
 
         $result = $this->lineNotifications->startDeparture(

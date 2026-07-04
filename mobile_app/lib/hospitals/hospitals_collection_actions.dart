@@ -7,6 +7,7 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/services/collection_status_service.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 
 /// การกระทำบนการ์ดรายการเก็บขน (เดินทาง / เช็คอิน / นำทาง / เปลี่ยนหน้า)
@@ -46,6 +47,15 @@ class HospitalsCollectionActions {
         context,
         'แจ้งการเดินไปยัง ${d.hospitalname}',
         'ระบบกำลังติดตามตำแหน่งสำหรับรายการนี้อยู่แล้ว',
+      );
+      return;
+    }
+    final departBlock = MobileAppPolicy.departureBlockMessage(userinfo);
+    if (departBlock != null) {
+      await Services().alertOK(
+        context,
+        'ไม่สามารถเริ่มเดินทาง',
+        departBlock,
       );
       return;
     }

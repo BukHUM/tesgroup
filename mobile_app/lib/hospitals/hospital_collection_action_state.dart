@@ -140,6 +140,7 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
   required bool withinCheckInRadius,
   required bool checkingProximity,
   bool bypassProximity = false,
+  bool departureAllowed = true,
 }) {
   final phase = phaseFor(d);
   final tracking =
@@ -207,8 +208,8 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
       return HospitalCollectionActionUi(
         phase: phase,
         showDepart: true,
-        enableDepart: !otherActive && !departDone,
-        departLabel: 'กำลังเดินทาง',
+        enableDepart: departureAllowed && !otherActive && !departDone,
+        departLabel: departureAllowed ? 'กำลังเดินทาง' : 'สแกนไม่ครบ',
         showMap: false,
         enableMap: false,
         showCheckIn: false,

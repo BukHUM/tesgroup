@@ -61,6 +61,39 @@
             :checked="$checked('mobile_require_equipment_return_before_end_day')"
         />
 
+        <div class="rounded-lg border border-blue-100 bg-blue-50/70 p-4 sm:p-5 space-y-3">
+            <div>
+                <h4 class="text-sm font-semibold text-gray-900">บังคับสแกนก่อนกด「เดินทาง」</h4>
+                <p class="mt-1 text-xs leading-relaxed text-gray-600">
+                    เลือกว่าต้องสแกนอะไรที่หน้า「สแกนเข้างาน / อุปกรณ์ขึ้นรถ」ก่อนเริ่มเดินทางไปโรงพยาบาล — แอปและ API จะบล็อกถ้ายังไม่ครบ
+                </p>
+            </div>
+            <x-settings.toggle-row
+                name="mobile_require_employee_before_departure"
+                label="สแกนบัตรพนักงาน"
+                hint="ตรวจจากกฎล็อกเมนูหน้าแรก — ต้องสแกนบัตรพนักงานวันนี้ (หรือภายในเวลาที่กำหนด)"
+                :checked="$checked('mobile_require_employee_before_departure')"
+            />
+            <x-settings.toggle-row
+                name="mobile_require_car_before_departure"
+                label="สแกนรถเก็บขน"
+                hint="ต้องสแกนรถที่หน้าเช็คอินเตรียมงานก่อนกดเดินทาง"
+                :checked="$checked('mobile_require_car_before_departure')"
+            />
+            <x-settings.toggle-row
+                name="mobile_require_equipment_before_departure"
+                label="สแกนอุปกรณ์ที่นำไป"
+                hint="ต้องสแกนอุปกรณ์ (เครื่องชั่ง ปริ๊นเตอร์ ฯลฯ) อย่างน้อย 1 รายการก่อนเดินทาง"
+                :checked="$checked('mobile_require_equipment_before_departure')"
+            />
+            <x-settings.toggle-row
+                name="mobile_require_tank_on_truck_before_departure"
+                label="สแกนถังขึ้นรถ"
+                hint="ต้องสแกนถังขึ้นรถที่หน้าเช็คอินเตรียมงานอย่างน้อย 1 ถังก่อนเดินทาง"
+                :checked="$checked('mobile_require_tank_on_truck_before_departure')"
+            />
+        </div>
+
         <div class="rounded-lg border border-slate-200 bg-slate-50/80 p-4 sm:p-5 space-y-4">
             <div>
                 <h4 class="text-sm font-semibold text-gray-900">ล็อกเมนูหน้าแรก (บังคับสแกนบัตรพนักงาน)</h4>

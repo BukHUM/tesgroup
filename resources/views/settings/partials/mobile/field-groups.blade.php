@@ -171,3 +171,41 @@
         :checked="$checked('mobile_require_equipment_return_before_end_day')"
     />
 </x-settings.field-subsection>
+
+        <x-settings.field-subsection
+            id="rules-departure"
+            title="ก่อนเดินทาง"
+            description="เงื่อนไขสแกนก่อนกด「เดินทาง」ไปโรงพยาบาล"
+            icon="fa-truck-fast"
+            icon-bg="bg-blue-100"
+            icon-color="text-blue-600"
+        >
+    <x-settings.toggle-row
+        name="mobile_require_employee_before_departure"
+        label="บังคับสแกนบัตรพนักงาน"
+        hint="ต้องสแกนบัตรพนักงานตามกฎล็อกเมนูหน้าแรกก่อนเดินทาง"
+        hint-in-details
+        :checked="$checked('mobile_require_employee_before_departure')"
+    />
+    <x-settings.toggle-row
+        name="mobile_require_car_before_departure"
+        label="บังคับสแกนรถเก็บขน"
+        hint="ต้องสแกนรถที่หน้าเช็คอินเตรียมงานก่อนเดินทาง"
+        hint-in-details
+        :checked="$checked('mobile_require_car_before_departure')"
+    />
+    <x-settings.toggle-row
+        name="mobile_require_equipment_before_departure"
+        label="บังคับสแกนอุปกรณ์ที่นำไป"
+        hint="ต้องสแกนอุปกรณ์อย่างน้อย 1 รายการก่อนเดินทาง"
+        hint-in-details
+        :checked="$checked('mobile_require_equipment_before_departure')"
+    />
+    <x-settings.toggle-row
+        name="mobile_require_tank_on_truck_before_departure"
+        label="บังคับสแกนถังขึ้นรถ"
+        hint="ต้องสแกนถังขึ้นรถอย่างน้อย 1 ถังก่อนเดินทาง"
+        hint-in-details
+        :checked="$checked('mobile_require_tank_on_truck_before_departure')"
+    />
+</x-settings.field-subsection>

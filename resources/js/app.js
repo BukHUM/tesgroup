@@ -49,6 +49,6 @@ window.showAppToast = function showAppToast(options = {}) {
 if (document.getElementById('loginForm')) {
     import('./pages/login');
 }
-if (document.getElementById('mobile-settings-rules-nav')) {
-    import('./pages/mobile-settings-rules');
+if (document.querySelector('[data-settings-anchor-nav]')) {
+    import('./pages/mobile-settings-sections');
 }

@@ -6,6 +6,7 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/hospital_proximity.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/hospitals/hospital_collection_action_button.dart';
 
@@ -112,11 +113,23 @@ class _HospitalCollectionDetailActionsState
         withinCheckInRadius: _withinCheckInRadius,
         checkingProximity: _checkingProximity,
         bypassProximity: widget.bypassProximity,
+        departureAllowed: MobileAppPolicy.canStartDeparture(null),
       );
 
   void _onDepartPressed() {
     final ui = _ui;
     if (!ui.enableDepart) {
+      final departBlock = MobileAppPolicy.departureBlockMessage(null);
+      if (departBlock != null) {
+        unawaited(
+          Services().alertOK(
+            context,
+            'ไม่สามารถเริ่มเดินทาง',
+            departBlock,
+          ),
+        );
+        return;
+      }
       if (widget.activeDepartureTransactionId != null &&
           widget.activeDepartureTransactionId != widget.d.id) {
         unawaited(

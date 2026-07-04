@@ -162,4 +162,33 @@ class MobileAppPolicy {
     }
     return MobileConfigService.instance.config.userOverrides.canResolveBacklog;
   }
+
+  static bool bypassDeparturePrerequisites(dynamic userinfo) {
+    if (isProfileSuper(userinfo) || isTrainingMode(userinfo)) {
+      return true;
+    }
+    return bypassCheckinGate(userinfo);
+  }
+
+  static bool canStartDeparture(dynamic userinfo) {
+    if (bypassDeparturePrerequisites(userinfo)) {
+      return true;
+    }
+    return MobileConfigService.instance.config.departurePrerequisites.canDepart;
+  }
+
+  static String? departureBlockMessage(dynamic userinfo) {
+    if (canStartDeparture(userinfo)) {
+      return null;
+    }
+    final labels = MobileConfigService
+        .instance
+        .config
+        .departurePrerequisites
+        .missingLabels;
+    if (labels.isEmpty) {
+      return 'ยังสแกนไม่ครบก่อนเดินทาง — ไปที่หน้า「สแกนเข้างาน / นำอุปกรณ์ขึ้นรถ」';
+    }
+    return 'ยังสแกนไม่ครบก่อนเดินทาง — โปรด${labels.join(' · ')}';
+  }
 }

@@ -11,18 +11,18 @@
             </p>
         </div>
 
-        <div class="p-4 md:p-6">
+        <div class="p-4 pb-24 md:p-6 md:pb-28">
             {{ $slot }}
         </div>
 
-        <div class="flex flex-col-reverse gap-3 border-t border-gray-200 bg-gray-50/90 px-4 py-4 sm:flex-row sm:justify-end md:px-6">
+        <div class="sticky bottom-0 z-20 flex flex-col-reverse gap-3 rounded-b-lg border-t border-gray-200 bg-white/95 px-4 py-4 shadow-[0_-8px_24px_-8px_rgba(15,23,42,0.12)] backdrop-blur-md sm:flex-row sm:justify-end md:px-6">
             <a href="{{ route('settings.mobile.index', ['tab' => $tab]) }}"
-               class="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+               class="inline-flex cursor-pointer items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50">
                 รีเซ็ต
             </a>
             <button type="submit"
-                    class="inline-flex items-center justify-center rounded-md bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">
-                <i class="fas fa-save mr-1.5"></i>บันทึกแท็บ «{{ $tabLabel }}»
+                    class="inline-flex cursor-pointer items-center justify-center rounded-md border-0 bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700">
+                <i class="fas fa-save mr-1.5" aria-hidden="true"></i>บันทึก
             </button>
         </div>
     </div>

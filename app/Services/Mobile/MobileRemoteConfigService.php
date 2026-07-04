@@ -149,6 +149,22 @@ class MobileRemoteConfigService
             'mobile_require_equipment_return_before_end_day',
             $this->boolToStored($input['mobile_require_equipment_return_before_end_day'] ?? false),
         );
+        $this->settings->set(
+            'mobile_require_employee_before_departure',
+            $this->boolToStored($input['mobile_require_employee_before_departure'] ?? true),
+        );
+        $this->settings->set(
+            'mobile_require_car_before_departure',
+            $this->boolToStored($input['mobile_require_car_before_departure'] ?? true),
+        );
+        $this->settings->set(
+            'mobile_require_equipment_before_departure',
+            $this->boolToStored($input['mobile_require_equipment_before_departure'] ?? false),
+        );
+        $this->settings->set(
+            'mobile_require_tank_on_truck_before_departure',
+            $this->boolToStored($input['mobile_require_tank_on_truck_before_departure'] ?? false),
+        );
     }
 
     /**
@@ -363,6 +379,15 @@ class MobileRemoteConfigService
         );
     }
 
+    public function shouldBypassDeparturePrerequisitesForUser(User $user): bool
+    {
+        if ($user->bypassesMobileEmployeeScope() || $this->userInTrainingMode($user)) {
+            return true;
+        }
+
+        return $this->shouldBypassCheckinGateForUser($user);
+    }
+
     public function blockTodayWhenBacklogPending(): bool
     {
         return $this->getBool('mobile_block_today_when_backlog_pending', true);
@@ -376,6 +401,26 @@ class MobileRemoteConfigService
     public function requireEquipmentReturnBeforeEndDay(): bool
     {
         return $this->getBool('mobile_require_equipment_return_before_end_day', false);
+    }
+
+    public function requireEmployeeBeforeDeparture(): bool
+    {
+        return $this->getBool('mobile_require_employee_before_departure', true);
+    }
+
+    public function requireCarBeforeDeparture(): bool
+    {
+        return $this->getBool('mobile_require_car_before_departure', true);
+    }
+
+    public function requireEquipmentBeforeDeparture(): bool
+    {
+        return $this->getBool('mobile_require_equipment_before_departure', false);
+    }
+
+    public function requireTankOnTruckBeforeDeparture(): bool
+    {
+        return $this->getBool('mobile_require_tank_on_truck_before_departure', false);
     }
 
     public function showCheckinPrepareFactorySelector(): bool
@@ -467,8 +512,19 @@ class MobileRemoteConfigService
                 'block_today_when_backlog_pending' => $this->blockTodayWhenBacklogPending(),
                 'block_today_when_scheduled_due_pending' => $this->blockTodayWhenScheduledDuePending(),
                 'require_equipment_return_before_end_day' => $this->requireEquipmentReturnBeforeEndDay(),
+                'require_employee_before_departure' => $this->requireEmployeeBeforeDeparture(),
+                'require_car_before_departure' => $this->requireCarBeforeDeparture(),
+                'require_equipment_before_departure' => $this->requireEquipmentBeforeDeparture(),
+                'require_tank_on_truck_before_departure' => $this->requireTankOnTruckBeforeDeparture(),
                 'show_checkin_prepare_factory_selector' => $this->showCheckinPrepareFactorySelector(),
             ],
+            'departure_prerequisites' => $this->shouldBypassDeparturePrerequisitesForUser($user)
+                ? [
+                    'requirements' => app(MobileDeparturePrerequisiteService::class)->requirementFlags(),
+                    'can_depart' => true,
+                    'missing' => [],
+                ]
+                : app(MobileDeparturePrerequisiteService::class)->statusForDriver((int) $user->id),
             'features' => $this->featureFlags(),
             'messages' => [
                 'maintenance' => $this->maintenanceMessage(),

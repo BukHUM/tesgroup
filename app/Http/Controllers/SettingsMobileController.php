@@ -85,6 +85,10 @@ class SettingsMobileController extends Controller
                 'mobile_show_all_start_work_factories' => ['nullable', 'boolean'],
                 'mobile_checkin_prepare_factory_selector_enabled' => ['nullable', 'boolean'],
                 'mobile_require_equipment_return_before_end_day' => ['nullable', 'boolean'],
+                'mobile_require_employee_before_departure' => ['nullable', 'boolean'],
+                'mobile_require_car_before_departure' => ['nullable', 'boolean'],
+                'mobile_require_equipment_before_departure' => ['nullable', 'boolean'],
+                'mobile_require_tank_on_truck_before_departure' => ['nullable', 'boolean'],
                 'mobile_factory_checkin_radius_km' => ['nullable', 'numeric', 'min:'.($limits['mobile_factory_checkin_radius_km']['min'] ?? 0.1), 'max:'.($limits['mobile_factory_checkin_radius_km']['max'] ?? 50)],
                 'mobile_hospital_checkin_radius_km' => ['nullable', 'numeric', 'min:'.($limits['mobile_hospital_checkin_radius_km']['min'] ?? 0.1), 'max:'.($limits['mobile_hospital_checkin_radius_km']['max'] ?? 50)],
                 'mobile_checkin_gate_mode' => ['nullable', 'string', Rule::in([

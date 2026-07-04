@@ -33,6 +33,10 @@ return [
         'mobile_block_today_when_backlog_pending' => '1',
         'mobile_block_today_when_scheduled_due_pending' => '1',
         'mobile_require_equipment_return_before_end_day' => '0',
+        'mobile_require_employee_before_departure' => '1',
+        'mobile_require_car_before_departure' => '1',
+        'mobile_require_equipment_before_departure' => '0',
+        'mobile_require_tank_on_truck_before_departure' => '0',
 
         // Maintenance
         'mobile_maintenance_enabled' => '0',
@@ -107,6 +111,10 @@ return [
         'mobile_show_all_start_work_factories' => 'แสดงโรงกำจัดทั้งหมด',
         'mobile_checkin_prepare_factory_selector_enabled' => 'กล่องเลือกโรงกำจัดหน้าเช็คอิน',
         'mobile_require_equipment_return_before_end_day' => 'บังคับคืนอุปกรณ์ก่อนจบวัน',
+        'mobile_require_employee_before_departure' => 'บังคับสแกนพนักงานก่อนเดินทาง',
+        'mobile_require_car_before_departure' => 'บังคับสแกนรถก่อนเดินทาง',
+        'mobile_require_equipment_before_departure' => 'บังคับสแกนอุปกรณ์ก่อนเดินทาง',
+        'mobile_require_tank_on_truck_before_departure' => 'บังคับสแกนถังขึ้นรถก่อนเดินทาง',
         'mobile_maintenance_enabled' => 'ปิดปรับปรุงแอป',
         'mobile_hospital_checkin_radius_km' => 'รัศมีเช็คอิน รพ.',
         'mobile_factory_checkin_radius_km' => 'รัศมีเช็คอินโรงกำจัด',

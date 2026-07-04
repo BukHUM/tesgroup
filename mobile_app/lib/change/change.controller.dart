@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.model.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_dialogs.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -256,45 +257,64 @@ class TankChangeService {
       await changeFlowLog('scanQr save params=$params');
       svSave.apiUrl = 'api/savetanknoscanqrcode';
 
-      if (!context.mounted) {
+      final dialogCtx = resolveCheckInPrepareDialogContext(context) ?? context;
+      if (!dialogCtx.mounted) {
+        await changeFlowLog('scanQr lost context before save', level: 'W');
         return null;
       }
-      final res = await svSave.postData(params, context, null);
-      final body = json.decode(res['body']);
-      final fnsuccess = body['fnsuccess']?.toString() ?? '';
 
-      if (fnsuccess == 'true') {
-        await changeFlowLog('scanQr save ok id=${body['id']} qr=$qrcode');
-        final tmp = <String, dynamic>{
-          'id': body['id']?.toString() ?? '',
-          'tank_weight': body['tank_weight']?.toString() ?? '',
-          'tank_id': body['tank_id']?.toString() ?? '',
-          'qr': qrcode,
-          'qty_scan': body['qty_scan']?.toString() ?? '0',
-        };
-        return TankChangeModel.fromJson(tmp);
-      }
+      final envelope = await svSave.postEnvelope(params, dialogCtx);
+      await changeFlowLog(
+        'scanQr save http=${envelope.httpStatus} ok=${envelope.success} msg=${envelope.message}',
+      );
 
-      final msg = body['message']?.toString().trim() ?? 'บันทึกไม่สำเร็จ';
-      await changeFlowLog('scanQr save fail: $msg', level: 'W');
-      if (context.mounted) {
-        var title = 'สแกนถังไม่สำเร็จ';
-        if (msg.contains('สแกนลงแล้ว') || msg.contains('สแกนซ้ำ')) {
-          title = 'สแกนถังซ้ำ';
-        } else if (msg.contains('โรงพยาบาล')) {
-          title = 'ถังไม่ตรงโรงพยาบาล';
-        } else if (msg.contains('ไม่อยู่ในรถ')) {
-          title = 'ถังไม่อยู่ในรถ';
+      if (!envelope.ok) {
+        if (dialogCtx.mounted) {
+          await Services().alertOK(
+            dialogCtx,
+            'สแกนถังไม่สำเร็จ',
+            envelope.userMessage,
+          );
         }
-        await Services().alertOK(context, title, msg);
+        return null;
       }
-      return null;
+
+      if (!envelope.success) {
+        final msg = envelope.userMessage.trim().isNotEmpty
+            ? envelope.userMessage.trim()
+            : 'บันทึกไม่สำเร็จ';
+        await changeFlowLog('scanQr save fail: $msg', level: 'W');
+        if (dialogCtx.mounted) {
+          var title = 'สแกนถังไม่สำเร็จ';
+          if (msg.contains('สแกนลงแล้ว') || msg.contains('สแกนซ้ำ')) {
+            title = 'สแกนถังซ้ำ';
+          } else if (msg.contains('โรงพยาบาล')) {
+            title = 'ถังไม่ตรงโรงพยาบาล';
+          } else if (msg.contains('ไม่อยู่ในรถ') || msg.contains('ขึ้นรถ')) {
+            title = 'ถังไม่อยู่ในรถ';
+          }
+          await Services().alertOK(dialogCtx, title, msg);
+        }
+        return null;
+      }
+
+      final body = envelope.raw;
+      await changeFlowLog('scanQr save ok id=${body['id']} qr=$qrcode');
+      final tmp = <String, dynamic>{
+        'id': body['id']?.toString() ?? '',
+        'tank_weight': body['tank_weight']?.toString() ?? '',
+        'tank_id': body['tank_id']?.toString() ?? '',
+        'qr': qrcode,
+        'qty_scan': body['qty_scan']?.toString() ?? '0',
+      };
+      return TankChangeModel.fromJson(tmp);
     } catch (e, st) {
       appDebugLog('err ScanQr(): $e');
       await changeFlowLog('scanQr error: $e\n$st', level: 'E');
-      if (context.mounted) {
+      final dialogCtx = resolveCheckInPrepareDialogContext(context) ?? context;
+      if (dialogCtx.mounted) {
         await Services().alertOK(
-          context,
+          dialogCtx,
           'สแกนไม่สำเร็จ',
           'เปิดกล้องหรือบันทึกไม่สำเร็จ — ลองอีกครั้ง',
         );
