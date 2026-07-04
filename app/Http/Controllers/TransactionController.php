@@ -1010,6 +1010,7 @@ class TransactionController extends Controller
             $transaction,
             auth()->id(),
             $detailRows,
+            bypassFieldRequirements: \App\Support\TransactionCollectionWebPolicy::canOverrideCollectionStatus(auth()->user()),
         );
 
         $message = $result['fnsuccess'] === 'true'

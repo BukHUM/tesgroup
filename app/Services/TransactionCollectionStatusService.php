@@ -84,6 +84,7 @@ class TransactionCollectionStatusService
         Transaction $transaction,
         ?int $updateBy = null,
         ?array $detailRows = null,
+        bool $bypassFieldRequirements = false,
     ): array {
         $transaction->loadMissing(['hospital', 'factory', 'driver', 'details']);
         if ($transaction->inactive) {
@@ -119,11 +120,19 @@ class TransactionCollectionStatusService
             return $this->fail('กรุณาเช็คอิน (ถึงหน้างาน) ก่อนเช็คเอาท์', lineSent: false);
         }
 
-        if (! $this->customerConfirmation->isReadyForHospitalCheckout($transaction)) {
+        if (! $bypassFieldRequirements && ! $this->customerConfirmation->isReadyForHospitalCheckout($transaction)) {
             return $this->fail(
                 'กรุณาถ่ายรูป ให้ลูกค้ายืนยัน PIN และสแกนอุปกรณ์ขึ้นรถก่อนเช็คเอาท์',
                 lineSent: false,
             );
+        }
+
+        if ($bypassFieldRequirements) {
+            Log::info('Hospital checkout bypassed mobile field requirements', [
+                'transaction_id' => $transaction->id,
+                'update_by' => $updateBy,
+                'source' => 'web_admin',
+            ]);
         }
 
         if ($detailRows !== null && $detailRows !== []) {

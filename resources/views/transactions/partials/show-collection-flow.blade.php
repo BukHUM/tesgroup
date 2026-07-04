@@ -212,8 +212,14 @@
                                 class="inline-flex items-center gap-1.5 text-sm font-medium text-amber-700 hover:text-amber-900">
                             <i class="fas fa-plus-circle"></i>เพิ่มถัง
                         </button>
-                        <div class="rounded-lg border border-amber-100 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
-                            หลังบันทึก ระบบจะเช็คเอาท์จาก รพ. และส่ง LINE แจ้งลูกค้าพร้อมลิงก์ประเมิน
+                        <div class="rounded-lg border border-amber-100 bg-amber-50/70 px-4 py-3 text-xs text-amber-900 space-y-2">
+                            <p>หลังบันทึก ระบบจะเช็คเอาท์จาก รพ. และส่ง LINE แจ้งลูกค้าพร้อมลิงก์ประเมิน</p>
+                            @if($canOverrideCollectionStatus)
+                                <p class="font-medium text-amber-950">
+                                    <i class="fas fa-user-shield mr-1" aria-hidden="true"></i>
+                                    Admin: ข้ามกฎมือถืออัตโนมัติ (ไม่ต้องถ่ายรูป / ยืนยันลูกค้า / สแกนอุปกรณ์) — ใช้เคลียร์งานค้างจากหลังบ้าน
+                                </p>
+                            @endif
                         </div>
                         <div class="flex justify-end gap-2 pt-1">
                             <button type="button"
