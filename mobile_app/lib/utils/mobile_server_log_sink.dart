@@ -49,7 +49,7 @@ class MobileServerLogSink {
     _queue.add({
       'level': _normalizeLevel(level),
       'message': m,
-      'occurred_at': DateTime.now().toUtc().toIso8601String(),
+      'occurred_at': DateTime.now().toIso8601String(),
       if (extra != null && extra.isNotEmpty) 'extra': extra,
     });
     while (_queue.length > _maxQueue) {
@@ -195,7 +195,7 @@ class MobileServerLogSink {
               'lat': p.latitude,
               'lng': p.longitude,
               'accuracy_m': p.accuracy,
-              'ts': DateTime.now().toUtc().toIso8601String(),
+              'ts': DateTime.now().toIso8601String(),
             };
           }
         }

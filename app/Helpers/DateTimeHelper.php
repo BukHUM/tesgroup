@@ -16,6 +16,19 @@ class DateTimeHelper
     ];
 
     /**
+     * Format Unix timestamp for admin UI (file mtime, etc.) in app timezone.
+     * Carbon 3 defaults createFromTimestamp to UTC without an explicit timezone.
+     */
+    public static function formatUnixTimestamp(int $timestamp, string $format = 'd/m/Y H:i'): string
+    {
+        if ($timestamp <= 0) {
+            return '-';
+        }
+
+        return Carbon::createFromTimestamp($timestamp, config('app.timezone', 'Asia/Bangkok'))->format($format);
+    }
+
+    /**
      * Format datetime with timezone (Thai format)
      */
     public static function format($datetime, $format = 'd/m/Y H:i')

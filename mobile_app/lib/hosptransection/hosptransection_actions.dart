@@ -11,9 +11,9 @@ import 'package:flutterapp/hosptransection/hosptransection_tank_change_host.dart
 import 'package:flutterapp/hosptransection/hosptransection_session.dart';
 import 'package:flutterapp/hosptransection/hosptransection_qr_validation.dart';
 import 'package:flutterapp/hosptransection/hosptransection_weigh_dialog.dart';
+import 'package:flutterapp/hosptransection/hosptransection_weigh_live_screen.dart';
 import 'package:flutterapp/hosptransection/hosptransectionenterdata.page.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
-import 'package:flutterapp/hosptransection/scan_qr_bin_bluetooth.dart';
 import 'package:flutterapp/hosptransection/bluetooth_permission.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
@@ -21,6 +21,17 @@ import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/hosptransection/weigh_flow_log.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
+
+/// โหมดอ่านน้ำหนักก่อนเปิดหน้าจอชั่ง real-time
+class ScaleWeighSession {
+  const ScaleWeighSession({
+    required this.useLiveBluetooth,
+    this.mockWeightKg,
+  });
+
+  final bool useLiveBluetooth;
+  final String? mockWeightKg;
+}
 
 /// Scan, save, delete, and navigation for the weight entry screen.
 class HosptransectionActions {
@@ -244,46 +255,50 @@ class HosptransectionActions {
       }
       weighFlowLog('weigh_loop.qr_ok', qr);
       if (!context.mounted) return;
-      final qrOkTitle = MobileAppPolicy.skipHospitalTankQrCheck()
-          ? 'QR ผ่าน (โหมดทดสอบ)'
-          : 'QR ผ่าน';
-      Services().flushBarAlert(
-        context,
-        qrOkTitle,
-        'ถัง $qr — วางบนเครื่องชั่งแล้วรอน้ำหนักนิ่ง',
-        8,
-        false,
-      );
 
-      String? weight;
+      ScaleWeighSession? scaleSession;
       while (isMounted()) {
-        weight = await _readScaleWeightAfterScan();
-        if (weight != null) break;
+        scaleSession = await _prepareScaleSession();
+        if (scaleSession != null) break;
         if (!isMounted() || !context.mounted) return;
         final retry = await Services().showDialogConfirm(
           context,
-          'อ่านน้ำหนักไม่สำเร็จ',
-          'ลองอ่านน้ำหนักอีกครั้ง (ถังเดิม $qr) หรือยกเลิก?',
+          'เชื่อมต่อเครื่องชั่งไม่สำเร็จ',
+          'ลองเชื่อมต่อ Bluetooth อีกครั้ง (ถัง $qr) หรือยกเลิก?',
         );
         if (retry != true) {
-          weighFlowLog('weigh_loop.weight_retry_declined');
+          weighFlowLog('weigh_loop.scale_retry_declined');
           return;
         }
-        weighFlowLog('weigh_loop.weight_retry');
+        weighFlowLog('weigh_loop.scale_retry');
       }
-      if (!isMounted() || weight == null) return;
+      if (!isMounted() || scaleSession == null) return;
 
-      final weightLabel = Services().fnnum(weight, 2);
-      final confirmed = await showConfirmWeighDialog(
+      final weight = await showWeighLiveScreen(
         context,
         qrCode: qr,
-        weightKg: weightLabel,
+        btServices: scanQrBin.btSevices,
+        useLiveBluetooth: scaleSession.useLiveBluetooth,
+        mockWeightKg: scaleSession.mockWeightKg,
       );
-      if (!confirmed || !isMounted()) {
-        weighFlowLog('weigh_loop.confirm_cancelled');
+      if (!isMounted()) return;
+      if (weight == null || weight.isEmpty) {
+        weighFlowLog('weigh_loop.live_cancelled');
         return;
       }
+      if ((double.tryParse(weight) ?? 0) <= 0) {
+        if (context.mounted) {
+          await Services().alertOK(
+            context,
+            'น้ำหนักไม่ถูกต้อง',
+            'น้ำหนักต้องมากกว่า 0 กก.',
+          );
+        }
+        continue;
+      }
+      weighFlowLog('weigh_loop.weight_ok', weight);
 
+      final weightLabel = Services().fnnum(weight, 2);
       final saved = await _saveTankWeigh(qr, weight);
       if (!saved || !isMounted()) return;
 
@@ -301,11 +316,14 @@ class HosptransectionActions {
     }
   }
 
-  /// หลังสแกน QR — เชื่อมเครื่องชั่งและรอน้ำหนักนิ่ง
-  Future<String?> _readScaleWeightAfterScan() async {
+  /// เตรียมเชื่อมต่อเครื่องชั่งก่อนเปิดหน้าจอ real-time
+  Future<ScaleWeighSession?> _prepareScaleSession() async {
     if (!Services().runOnMobliePhone) {
       weighFlowLog('weigh_loop.mock_weight', '111.11');
-      return '111.11';
+      return const ScaleWeighSession(
+        useLiveBluetooth: false,
+        mockWeightKg: '111.11',
+      );
     }
 
     if (!await BluetoothPermission.ensureGranted()) {
@@ -322,7 +340,7 @@ class HosptransectionActions {
 
     var connected = false;
     await _runBusyOverlay(
-      message: 'วางถังบนเครื่องชั่ง…\nกำลังเชื่อมต่อและอ่านน้ำหนัก',
+      message: 'กำลังเชื่อมต่อเครื่องชั่ง…\nวางถังบนเครื่องชั่งเมื่อพร้อม',
       task: () async {
         connected = await scanQrBin.btSevices.ensureConnected(context);
       },
@@ -335,12 +353,15 @@ class HosptransectionActions {
           Services().flushBarAlert(
             context,
             'โหมดทดสอบ',
-            'เชื่อมต่อเครื่องชั่งไม่ได้ — ใช้น้ำหนักจำลอง 111.11 กก.',
-            10,
+            'เชื่อมต่อเครื่องชั่งไม่ได้ — ใช้น้ำหนักจำลอง',
+            8,
             false,
           );
         }
-        return '111.11';
+        return const ScaleWeighSession(
+          useLiveBluetooth: false,
+          mockWeightKg: '111.11',
+        );
       }
       await Services().alertOK(
         context,
@@ -350,21 +371,8 @@ class HosptransectionActions {
       return null;
     }
 
-    final weight = await ScanQrBinBluetooth.waitForWeight(
-      scanQrBin.btSevices,
-      timeout: const Duration(seconds: 8),
-    );
-    if ((double.tryParse(weight) ?? 0) <= 0) {
-      if (!isMounted()) return null;
-      await Services().alertOK(
-        context,
-        'น้ำหนักไม่ถูกต้อง',
-        'วางถังบนเครื่องชั่งให้ครบ รอให้น้ำหนักนิ่งแล้วลองใหม่',
-      );
-      return null;
-    }
-    weighFlowLog('weigh_loop.weight_ok', weight);
-    return weight;
+    weighFlowLog('weigh_loop.bt_connected');
+    return const ScaleWeighSession(useLiveBluetooth: true);
   }
 
   Future<bool> _saveTankWeigh(String qr, String weightKg) async {

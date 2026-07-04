@@ -396,7 +396,7 @@
                             <option value="">— เลือกไฟล์ —</option>
                             @foreach($applicationLogFiles as $lf)
                                 <option value="{{ $lf['name'] }}" {{ request('log_file') === $lf['name'] ? 'selected' : '' }}>
-                                    {{ $lf['name'] }} ({{ number_format($lf['size'] / 1024, 1) }} KB{{ ($lf['modified'] ?? 0) > 0 ? ', ' . \Carbon\Carbon::createFromTimestamp($lf['modified'])->format('d/m/Y H:i') : '' }})
+                                    {{ $lf['name'] }} ({{ number_format($lf['size'] / 1024, 1) }} KB{{ ($lf['modified'] ?? 0) > 0 ? ', ' . \App\Helpers\DateTimeHelper::formatUnixTimestamp((int) $lf['modified']) : '' }})
                                 </option>
                             @endforeach
                         </select>
