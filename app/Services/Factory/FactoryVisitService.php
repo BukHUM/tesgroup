@@ -25,7 +25,7 @@ class FactoryVisitService
     public function listForDate(string $date, ?array $routeIds = null): array
     {
         $query = FactoryVisit::query()
-            ->with(['factory:id,full_name,shot_name', 'car:id,car_no', 'routeParentZone:id,parent_zone_name,parent_zone_code'])
+            ->with(['factory:id,full_name,shot_name', 'car:id,car_no', 'driver:id,full_name,uname', 'routeParentZone:id,parent_zone_name,parent_zone_code'])
             ->where('inactive', 0)
             ->whereDate('visit_date', $date)
             ->orderByDesc('arrived_at')

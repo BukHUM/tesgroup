@@ -3,7 +3,6 @@ import 'package:flutterapp/api/mobile_api_envelope.dart';
 import 'package:flutterapp/factory_visit/factory_visit_api.dart';
 import 'package:flutterapp/factory_visit/factory_visit_wizard_phase.dart';
 import 'package:flutterapp/factory_visit/factory_visit_wizard_ui.dart';
-import 'package:flutterapp/hosptransection/bluetooth_services.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
@@ -25,7 +24,6 @@ class FactoryVisitWizardPage extends StatefulWidget {
 class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
   final FactoryVisitApi _api = FactoryVisitApi();
   final _weightCtrl = TextEditingController();
-  final BluetoothServices _bt = BluetoothServices();
   Map<String, dynamic> _visit = <String, dynamic>{};
   bool _loading = true;
   bool _submitting = false;
@@ -64,16 +62,6 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     }
   }
 
-  Future<void> _readScale() async {
-    if (!mounted) return;
-    _bt.initState(context);
-    await Future<void>.delayed(const Duration(seconds: 2));
-    final w = _bt.stringData.trim();
-    if (w.isNotEmpty) {
-      _weightCtrl.text = w.replaceAll(RegExp(r'[^0-9.]'), '');
-    }
-  }
-
   Future<void> _runStep(Future<void> Function() action) async {
     if (_submitting) return;
     setState(() => _submitting = true);
@@ -93,7 +81,7 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
   Future<void> _gross() async {
     final w = double.tryParse(_weightCtrl.text.trim());
     if (w == null || w <= 0) {
-      await Services().alertOK(context, 'น้ำหนัก', 'กรุณาชั่งหรือกรอกน้ำหนักรถมีของ');
+      await Services().alertOK(context, 'น้ำหนัก', 'กรุณากรอกน้ำหนักรถมีของ');
       return;
     }
     final envelope = await _api.weighGross(widget.visitId, w);
@@ -125,7 +113,7 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
   Future<void> _tare() async {
     final w = double.tryParse(_weightCtrl.text.trim());
     if (w == null || w <= 0) {
-      await Services().alertOK(context, 'น้ำหนัก', 'กรุณาชั่งหรือกรอกน้ำหนักรถเปล่า');
+      await Services().alertOK(context, 'น้ำหนัก', 'กรุณากรอกน้ำหนักรถเปล่า');
       return;
     }
     final envelope = await _api.weighTare(widget.visitId, w);
@@ -178,11 +166,9 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
               color: AppTheme.primary600,
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppTheme.screenPaddingH,
-                  AppTheme.gapMd,
-                  AppTheme.screenPaddingH,
-                  AppTheme.gapXl,
+                padding: const EdgeInsets.only(
+                  top: AppTheme.gapMd,
+                  bottom: AppTheme.gapXl,
                 ),
                 children: [
                   FactoryVisitHeaderCard(visit: _visit, phase: _phase),
@@ -192,9 +178,14 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                   FactoryVisitStepIndicator(phase: _phase),
                   if (_phase.awaitingApproval) ...[
                     const SizedBox(height: AppTheme.gapSm),
-                    FactoryVisitPendingBanner(
-                      visit: _visit,
-                      driverMode: widget.driverMode,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.screenPaddingH,
+                      ),
+                      child: FactoryVisitPendingBanner(
+                        visit: _visit,
+                        driverMode: widget.driverMode,
+                      ),
                     ),
                   ],
                   if (!_phase.weighingComplete) ...[
@@ -205,11 +196,16 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                   FactoryVisitTransactionsCard(visit: _visit),
                   if (_canApprove && _pendingCount > 0) ...[
                     const SizedBox(height: AppTheme.gapSm),
-                    TesGradientActionButton(
-                      label: 'อนุมัติรับมอบทั้งหมด',
-                      enabled: !_submitting,
-                      onPressed: () => _runStep(_approve),
-                      gradientColors: AppGradients.arrived,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.screenPaddingH,
+                      ),
+                      child: TesGradientActionButton(
+                        label: 'อนุมัติรับมอบทั้งหมด',
+                        enabled: !_submitting,
+                        onPressed: () => _runStep(_approve),
+                        gradientColors: AppGradients.arrived,
+                      ),
                     ),
                   ],
                 ],
@@ -219,66 +215,61 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
   }
 
   Widget _buildActionCard() {
-    return TesListCard(
-      padding: const EdgeInsets.all(AppTheme.gapMd),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'ขั้นตอนบันทึกชั่ง',
-            style: AppTheme.prompt(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.gray800,
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (_phase.needsGross) ...[
-            _weightField(hint: 'น้ำหนักรถมีของ (กก.)'),
-            const SizedBox(height: 8),
-            TesGradientActionButton(
-              label: 'อ่านจากเครื่องชั่ง BT',
-              enabled: !_submitting,
-              onPressed: _readScale,
-              gradientColors: AppGradients.homeMenuFirstWeight,
-            ),
-            const SizedBox(height: 12),
-            TesGradientActionButton(
-              label: 'บันทึกน้ำหนักทั้งหมด',
-              enabled: !_submitting,
-              onPressed: () => _runStep(_gross),
-              gradientColors: AppGradients.homeMenuHospital,
-            ),
-          ] else if (_phase.needsUnload) ...[
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenPaddingH),
+      child: Container(
+        padding: const EdgeInsets.all(AppTheme.gapMd),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          border: Border.all(color: AppTheme.gray200),
+          boxShadow: AppTheme.cardShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             Text(
-              'นำของลงถังที่โรงกำจัดก่อนชั่งรถเปล่า',
-              style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+              'ขั้นตอนบันทึกชั่ง',
+              style: AppTheme.prompt(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.gray800,
+              ),
             ),
             const SizedBox(height: 12),
-            TesGradientActionButton(
-              label: 'บันทึกลงถังแล้ว',
-              enabled: !_submitting,
-              onPressed: () => _runStep(_unload),
-              gradientColors: AppGradients.homeMenuFactory,
-            ),
-          ] else if (_phase.needsTare) ...[
-            _weightField(hint: 'น้ำหนักรถเปล่า (กก.)'),
-            const SizedBox(height: 8),
-            TesGradientActionButton(
-              label: 'อ่านจากเครื่องชั่ง BT',
-              enabled: !_submitting,
-              onPressed: _readScale,
-              gradientColors: AppGradients.homeMenuFirstWeight,
-            ),
-            const SizedBox(height: 12),
-            TesGradientActionButton(
-              label: 'บันทึกน้ำหนักรถเปล่า',
-              enabled: !_submitting,
-              onPressed: () => _runStep(_tare),
-              gradientColors: AppGradients.homeMenuFirstWeight,
-            ),
+            if (_phase.needsGross) ...[
+              _weightField(hint: 'น้ำหนักรถมีของ (กก.)'),
+              const SizedBox(height: 12),
+              TesGradientActionButton(
+                label: 'บันทึกน้ำหนักทั้งหมด',
+                enabled: !_submitting,
+                onPressed: () => _runStep(_gross),
+                gradientColors: AppGradients.homeMenuHospital,
+              ),
+            ] else if (_phase.needsUnload) ...[
+              Text(
+                'นำของลงถังที่โรงกำจัดก่อนชั่งรถเปล่า',
+                style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+              ),
+              const SizedBox(height: 12),
+              TesGradientActionButton(
+                label: 'บันทึกลงถังแล้ว',
+                enabled: !_submitting,
+                onPressed: () => _runStep(_unload),
+                gradientColors: AppGradients.homeMenuFactory,
+              ),
+            ] else if (_phase.needsTare) ...[
+              _weightField(hint: 'น้ำหนักรถเปล่า (กก.)'),
+              const SizedBox(height: 12),
+              TesGradientActionButton(
+                label: 'บันทึกน้ำหนักรถเปล่า',
+                enabled: !_submitting,
+                onPressed: () => _runStep(_tare),
+                gradientColors: AppGradients.homeMenuFirstWeight,
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

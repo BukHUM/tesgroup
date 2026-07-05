@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/factory_visit/factory_visit_wizard_phase.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
-import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 String factoryVisitFormatKg(double? kg, {int decimals = 2}) {
@@ -15,6 +14,33 @@ Color factoryVisitDeltaColor(double? delta) {
   if (delta > 0.009) return AppTheme.error;
   if (delta < -0.009) return AppTheme.successDark;
   return AppTheme.gray600;
+}
+
+class _WizardSectionCard extends StatelessWidget {
+  const _WizardSectionCard({
+    required this.child,
+    this.padding = const EdgeInsets.all(AppTheme.gapMd),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenPaddingH),
+      child: Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          border: Border.all(color: AppTheme.gray200),
+          boxShadow: AppTheme.cardShadow,
+        ),
+        child: child,
+      ),
+    );
+  }
 }
 
 class FactoryVisitHeaderCard extends StatelessWidget {
@@ -32,10 +58,10 @@ class FactoryVisitHeaderCard extends StatelessWidget {
     final carNo = '${visit['car_no'] ?? ''}'.trim();
     final factoryName = '${visit['factory_name'] ?? ''}'.trim();
     final routeCode = '${visit['route_code_label'] ?? ''}'.trim();
+    final driverName = '${visit['driver_name'] ?? ''}'.trim();
     final visitId = '${visit['id'] ?? ''}';
 
-    return TesListCard(
-      padding: const EdgeInsets.all(AppTheme.gapMd),
+    return _WizardSectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -91,10 +117,13 @@ class FactoryVisitHeaderCard extends StatelessWidget {
               _StatusChip(label: phase.statusLabel),
             ],
           ),
-          if (routeCode.isNotEmpty && routeCode != '—') ...[
+          if ((routeCode.isNotEmpty && routeCode != '—') || driverName.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              'สายงาน $routeCode',
+              [
+                if (routeCode.isNotEmpty && routeCode != '—') 'สายงาน $routeCode',
+                if (driverName.isNotEmpty) 'คนขับ $driverName',
+              ].join(' · '),
               style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
             ),
           ],
@@ -140,8 +169,7 @@ class FactoryVisitWeightMetricsCard extends StatelessWidget {
     final delta = phase.deltaKg;
     final deltaPrefix = delta != null && delta > 0 ? '+' : '';
 
-    return TesListCard(
-      padding: const EdgeInsets.all(AppTheme.gapMd),
+    return _WizardSectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -254,11 +282,10 @@ class _MetricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.gray200),
+        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -324,7 +351,7 @@ class FactoryVisitStepIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TesListCard(
+    return _WizardSectionCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       child: Row(
         children: [
@@ -448,8 +475,7 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
     final approved = int.tryParse('${visit['transactions_approved'] ?? 0}') ?? 0;
     final total = int.tryParse('${visit['transactions_total'] ?? txs.length}') ?? txs.length;
 
-    return TesListCard(
-      padding: const EdgeInsets.all(AppTheme.gapMd),
+    return _WizardSectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -457,7 +483,7 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'รายการลูกค้าในรถ',
+                  'รายการเก็บขน',
                   style: AppTheme.prompt(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -474,7 +500,7 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
           if (txs.isEmpty) ...[
             const SizedBox(height: 12),
             Text(
-              'ไม่มีรายการลูกค้าในรถ',
+              'ไม่มีรายการเก็บขน',
               style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray500),
             ),
           ] else ...[

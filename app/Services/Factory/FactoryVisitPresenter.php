@@ -28,6 +28,8 @@ class FactoryVisitPresenter
             'factory_name' => $visit->factory?->full_name ?? $visit->factory?->shot_name ?? '',
             'car_id' => (int) $visit->car_id,
             'car_no' => $visit->car?->car_no ?? '',
+            'driver_id' => (int) ($visit->driver_id ?? 0),
+            'driver_name' => trim((string) ($visit->driver?->full_name ?: $visit->driver?->uname ?: '')),
             'route_parent_zone_id' => (int) $visit->route_parent_zone_id,
             'route_label' => $visit->routeParentZone?->routeListLabel() ?? '',
             'route_code_label' => $visit->routeParentZone?->routeCodeLabel() ?? '—',
