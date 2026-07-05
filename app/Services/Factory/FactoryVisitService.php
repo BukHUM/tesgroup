@@ -295,8 +295,27 @@ class FactoryVisitService
 
     public function markUnloaded(FactoryVisit $visit, int $userId): FactoryVisit
     {
-        if (! in_array($visit->status, [FactoryVisitStatus::GROSS_WEIGHED, FactoryVisitStatus::UNLOADED], true)) {
-            throw new \InvalidArgumentException('ต้องชั่งรถมีของก่อนลงถัง');
+        if ($visit->gross_weight_kg === null || (float) $visit->gross_weight_kg <= 0) {
+            throw new \InvalidArgumentException('ต้องชั่งรถมีของก่อนลงถัง — บันทึกน้ำหนักทั้งหมดก่อน');
+        }
+
+        if (in_array($visit->status, [
+            FactoryVisitStatus::UNLOADED,
+            FactoryVisitStatus::TARE_WEIGHED,
+            FactoryVisitStatus::PENDING_APPROVAL,
+            FactoryVisitStatus::APPROVED,
+            FactoryVisitStatus::CLOSED,
+        ], true)) {
+            return $visit->fresh();
+        }
+
+        if (! in_array($visit->status, [
+            FactoryVisitStatus::ARRIVED,
+            FactoryVisitStatus::GROSS_WEIGHED,
+        ], true)) {
+            throw new \InvalidArgumentException(
+                'ไม่สามารถบันทึกลงถังในสถานะ '.$visit->statusLabel().' — ชั่งรถมีของก่อน'
+            );
         }
 
         $visit->status = FactoryVisitStatus::UNLOADED;

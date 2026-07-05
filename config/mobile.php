@@ -165,6 +165,10 @@ return [
         'factory' => [
             'api/mobiletransaction/fac',
             'api/mobiletransection/fac',
+            'api/mobile/factory-visit/list',
+            'api/mobile/factory-visit/eligible',
+            'api/mobile/factory-visit/open',
+            'api/mobile/factory-visit/*',
         ],
         'factory_visit' => [
             'api/mobile/factory-visit',
