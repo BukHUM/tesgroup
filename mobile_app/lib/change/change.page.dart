@@ -10,6 +10,7 @@ import 'package:flutterapp/utils/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 
@@ -26,6 +27,7 @@ class Change extends StatefulWidget {
 class _ChangeState extends State<Change> {
   List<TankChangeModel> dataGroup1 = <TankChangeModel>[];
   List<TankChangeModel> dataGroup2 = <TankChangeModel>[];
+  List<HospitalAssignedTank> _assignedTanks = <HospitalAssignedTank>[];
   bool _isLoading = true;
   bool _isScanning = false;
 
@@ -34,13 +36,23 @@ class _ChangeState extends State<Change> {
   Position? pos;
   String qty = '0';
 
+  bool get _isHospitalDrop => widget.parameters.dtgroup == 'hos';
+
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 10), getData);
-    
-    if(widget.parameters.dtgroup=='hos'){titleAppbar='โรงพยาบาล';titleBody=widget.parameters.hospitalname;}
-    if(widget.parameters.dtgroup=='fac'){titleAppbar='โรงกำจัด';titleBody=widget.parameters.factoryname;}
+    if (widget.parameters.dtgroup == 'hos') {
+      titleAppbar = 'โรงพยาบาล';
+      titleBody = widget.parameters.hospitalname;
+      _isLoading = false;
+      unawaited(_loadHospitalDropPage());
+    } else {
+      if (widget.parameters.dtgroup == 'fac') {
+        titleAppbar = 'โรงกำจัด';
+        titleBody = widget.parameters.factoryname;
+      }
+      Future.delayed(const Duration(milliseconds: 10), getData);
+    }
   }
 
   @override
@@ -53,82 +65,189 @@ class _ChangeState extends State<Change> {
         }
       },
       child: TesScreenScaffold(
-      title: widget.parameters.dtgroup == 'hos'
-          ? 'สแกนถังลงโรงพยาบาล'
-          : 'ลงถังไว้$titleAppbar',
-      body: ListView(
-        children: <Widget>[
-          if (_isLoading || _isScanning) _statusBanner(),
-          GestureDetector(
-            onLongPress: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const DebugLogPage(),
-                ),
-              );
-            },
-            child: Text(
-              titleBody,
-              textAlign: TextAlign.center,
-              style: AppTheme.prompt(fontSize: 14, color: AppTheme.primary600),
-            ),
+        title: _isHospitalDrop
+            ? 'สแกนถังลงโรงพยาบาล'
+            : 'ลงถังไว้$titleAppbar',
+        body: _isHospitalDrop ? _hospitalDropBody() : _factoryDropBody(),
+        bottomNavigationBar: TesBottomBar(
+          child: Row(
+            children: <Widget>[
+              Expanded(child: btnScanQrToHospital()),
+            ],
           ),
-          const SizedBox(height: 8.0),
-          if (widget.parameters.dtgroup == 'hos')
-            dataTableGroup(
-              dataGroup1,
-              AppTheme.primary600,
-              AppTheme.primary500,
-              fullWidth: true,
-            )
-          else ...<Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Center(
-                    child: Text('รายการถังใน$titleAppbar', style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray700)),
-                  ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: Text('รายการถังในรถ TES.', style: AppTheme.prompt(fontSize: 11, color: AppTheme.primary600)),
-                  ),
-                ),
-              ],
-            ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  child: dataTableGroup(
-                    dataGroup1,
-                    AppTheme.gray700,
-                    AppTheme.gray600,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: dataTableGroup(
-                    dataGroup2,
-                    AppTheme.primary600,
-                    AppTheme.primary500,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-      bottomNavigationBar: TesBottomBar(
-        child: Row(children: <Widget>[
-        Expanded(child: 
-          btnScanQrToHospital(),
         ),
-      ],),),
-    ),
+      ),
     );
   }
 
+  Widget _hospitalDropBody() {
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        AppTheme.gapMd,
+        AppTheme.screenPaddingH,
+        AppTheme.gapXl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (_isLoading)
+            const InlineLoadingBanner(
+              message: 'กำลังโหลดรายการถังที่ลงแล้ว…',
+            ),
+          if (_isScanning)
+            const InlineLoadingBanner(
+              message: 'กำลังบันทึกถัง…',
+            ),
+          _hospitalTitle(),
+          if (_assignedTanks.isNotEmpty) ...[
+            const SizedBox(height: AppTheme.gapMd),
+            _assignedTanksPanel(),
+          ],
+          const SizedBox(height: AppTheme.gapMd),
+          dataTableGroup(
+            dataGroup1,
+            AppTheme.primary600,
+            AppTheme.primary500,
+            fullWidth: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _factoryDropBody() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        AppTheme.gapMd,
+        AppTheme.screenPaddingH,
+        AppTheme.gapXl,
+      ),
+      children: <Widget>[
+        if (_isLoading || _isScanning) _statusBanner(),
+        _hospitalTitle(),
+        const SizedBox(height: AppTheme.gapMd),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Center(
+                child: Text(
+                  'รายการถังใน$titleAppbar',
+                  style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray700),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: Text(
+                  'รายการถังในรถ TES.',
+                  style: AppTheme.prompt(fontSize: 11, color: AppTheme.primary600),
+                ),
+              ),
+            ),
+          ],
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: dataTableGroup(
+                dataGroup1,
+                AppTheme.gray700,
+                AppTheme.gray600,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: dataTableGroup(
+                dataGroup2,
+                AppTheme.primary600,
+                AppTheme.primary500,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _hospitalTitle() {
+    return GestureDetector(
+      onLongPress: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const DebugLogPage(),
+          ),
+        );
+      },
+      child: Text(
+        titleBody,
+        textAlign: TextAlign.center,
+        style: AppTheme.prompt(fontSize: 14, color: AppTheme.primary600),
+      ),
+    );
+  }
+
+  Widget _assignedTanksPanel() {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.primary50,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: AppTheme.primary200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'ถังที่ผูกกับโรงพยาบาลนี้ (${_assignedTanks.length} ถัง)',
+            style: AppTheme.prompt(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.primary700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'สแกนลงได้เฉพาะถังในรายการนี้',
+            style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray600),
+          ),
+          const SizedBox(height: 8),
+          ..._assignedTanks.map(_assignedTankRow),
+        ],
+      ),
+    );
+  }
+
+  Widget _assignedTankRow(HospitalAssignedTank tank) {
+    final weight = tank.tankWeight.trim();
+    final weightLabel = weight.isNotEmpty ? '$weight กก.' : '—';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.qr_code_2, size: 16, color: AppTheme.primary600),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              tank.qr,
+              style: AppTheme.prompt(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.gray800,
+              ),
+            ),
+          ),
+          Text(
+            weightLabel,
+            style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray600),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget dataTableGroup(
     List<TankChangeModel> dataGroup1,
@@ -140,26 +259,18 @@ class _ChangeState extends State<Change> {
     List<TankChangeModel> dataGroup = <TankChangeModel>[];
     for (var item in dataGroup1) {
       item.no = i.toString();
-      if(item.id!="0"){dataGroup.add(item);i++;}
+      if (item.id != '0') {
+        dataGroup.add(item);
+        i++;
+      }
     }
-    
-      // if(dataGroup.length<=0){
-      //   TankChangeModel empty = new TankChangeModel();
-      //   empty.qr = '';
-      //   empty.tankid = '';
-      //   empty.tankweight = '';
-      //   dataGroup.add(empty);
-      //   dataGroup.add(empty);
-      //   dataGroup.add(empty);
-      // }
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 5, 8, 0),
+      padding: const EdgeInsets.fromLTRB(0, 0, 0, 0),
       width: fullWidth
-          ? MediaQuery.of(context).size.width - 16
+          ? double.infinity
           : (MediaQuery.of(context).size.width - 40) / 2,
       child: DataTable(
-        //columnSpacing: 0.0,
         horizontalMargin: 0.0,
         headingRowHeight: 28.0,
         dataRowMinHeight: 28,
@@ -180,27 +291,29 @@ class _ChangeState extends State<Change> {
               (data) => DataRow(
                 cells: [
                   DataCell(
-                      Container(
-                        // color: Colors.red,
-                        alignment: Alignment.centerLeft,
-                        // width: 125.0,
-                        child: Text(
-                          (data.id=="0"?'(?)   ':'${data.no}.  ') + data.qr,style: AppTheme.prompt(color: dataColor,fontSize: 11.0),
-                        ),
-                      ), onTap: () {
-                    appDebugLog('Selected ${data.qr}');
-                  }),
+                    Container(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        (data.id == '0' ? '(?)   ' : '${data.no}.  ') + data.qr,
+                        style: AppTheme.prompt(color: dataColor, fontSize: 11.0),
+                      ),
+                    ),
+                    onTap: () {
+                      appDebugLog('Selected ${data.qr}');
+                    },
+                  ),
                   DataCell(
-                      Container(
-                        // color: Colors.red,
-                        alignment: Alignment.centerRight,
-                        // width: 60.0,
-                        child: Text(
-                          data.tankweight,style: AppTheme.prompt(color: dataColor,fontSize: 11.0),
-                        ),
-                      ), onTap: () {
-                    appDebugLog('Selected ${data.tankweight}');
-                  }),
+                    Container(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        data.tankweight,
+                        style: AppTheme.prompt(color: dataColor, fontSize: 11.0),
+                      ),
+                    ),
+                    onTap: () {
+                      appDebugLog('Selected ${data.tankweight}');
+                    },
+                  ),
                 ],
               ),
             )
@@ -212,7 +325,7 @@ class _ChangeState extends State<Change> {
   Widget btnScanQrToHospital() {
     final droppedCount = _countBins(dataGroup1);
     return TesGradientActionButton(
-      label: widget.parameters.dtgroup == 'hos'
+      label: _isHospitalDrop
           ? 'สแกนถังลงไว้โรงพยาบาล ($droppedCount ถัง)'
           : 'ลงถังไว้ $titleAppbar',
       height: 50,
@@ -221,11 +334,11 @@ class _ChangeState extends State<Change> {
       onPressed: () => unawaited(_onScanTank()),
     );
   }
-  
+
   Widget _statusBanner() {
     final text = _isScanning ? 'กำลังบันทึกถัง…' : 'กำลังโหลดรายการถัง…';
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.only(bottom: AppTheme.gapMd),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -289,6 +402,40 @@ class _ChangeState extends State<Change> {
     } finally {
       if (mounted) {
         setState(() => _isScanning = false);
+      }
+    }
+  }
+
+  /// โหลดเฉพาะถังที่ลงแล้ว + รายการถังผูก รพ. — ไม่ดึงถังบนรถตอนเปิดหน้า
+  Future<void> _loadHospitalDropPage() async {
+    if (!mounted) return;
+    setState(() => _isLoading = true);
+    try {
+      unawaited(
+        GeoLocateServices().getUserLocation().then((gps) {
+          if (mounted) setState(() => pos = gps);
+        }).catchError((_) {}),
+      );
+
+      final value = await TankChangeService().getTankChange(
+        widget.parameters.dtgroup,
+        widget.parameters.groupid(),
+        context,
+        widget.parameters.id,
+        transactionCarId: widget.parameters.carid,
+        skipTruckBins: true,
+      );
+      if (!mounted) return;
+      setState(() {
+        dataGroup1 = value.group1;
+        _assignedTanks = value.hospitalAssignedTanks;
+        qty = _countBins(value.group1).toString();
+      });
+    } catch (onError) {
+      appDebugLog('Change._loadHospitalDropPage: $onError');
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
       }
     }
   }

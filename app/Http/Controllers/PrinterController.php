@@ -9,6 +9,7 @@ use App\Models\ParentZone;
 use App\Models\Printer;
 use App\Services\PrinterQrCodeGenerator;
 use App\Services\PrinterQrPdfExporter;
+use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -296,20 +297,7 @@ class PrinterController extends Controller
      */
     private function parentZoneRoutesForSelect(): Collection
     {
-        return ParentZone::query()
-            ->active()
-            ->routes()
-            ->with(['parentZone:id,parent_zone_name'])
-            ->orderBy('parent_id')
-            ->orderBy('parent_zone_code')
-            ->orderBy('parent_zone_name')
-            ->get()
-            ->map(fn (ParentZone $z) => [
-                'id' => $z->id,
-                'label' => $z->display_label,
-                'region_name' => $z->parentZone->parent_zone_name ?? '—',
-                'parent_id' => $z->parent_id,
-            ]);
+        return ParentZoneRouteLookup::routesForEquipmentIndexSelect();
     }
 
     private function validateRouteAndHospital(?int $routeId, ?int $hospitalId): void

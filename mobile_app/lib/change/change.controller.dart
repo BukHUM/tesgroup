@@ -109,9 +109,11 @@ class TankChangeService {
     BuildContext context,
     String tnid, {
     String? transactionCarId,
+    bool skipTruckBins = false,
   }) async {
     List<TankChangeModel> listDataGroup1 = <TankChangeModel>[];
     List<TankChangeModel> listDataGroup2 = <TankChangeModel>[];
+    List<HospitalAssignedTank> assignedTanks = <HospitalAssignedTank>[];
     String qtyscan = '0';
 
     final carID = await resolveCarId(transactionCarId: transactionCarId);
@@ -123,6 +125,7 @@ class TankChangeService {
         'group2': 'car',
         'gid2': carID,
         'tnid': tnid,
+        if (skipTruckBins) 'skip_group2': '1',
       };
       appDebugLog(params);
       sv.apiUrl = 'api/mobiletankforchange';
@@ -136,6 +139,16 @@ class TankChangeService {
             qtyscan = body['qty_scan']?.toString() ?? '0';
             listDataGroup1 = x.toMyLIST(data['group1'], null);
             listDataGroup2 = x.toMyLIST(data['group2'], null);
+            final assignedRaw = data['hospital_assigned_tanks'];
+            if (assignedRaw is List) {
+              assignedTanks = assignedRaw
+                  .whereType<Map>()
+                  .map((row) => HospitalAssignedTank.fromJson(
+                        Map<String, dynamic>.from(row),
+                      ))
+                  .where((t) => t.qr.trim().isNotEmpty)
+                  .toList();
+            }
           } else {
             appDebugLog(res['body']);
             await changeFlowLog('getTankChange API fail: ${res['body']}', level: 'W');
@@ -152,7 +165,7 @@ class TankChangeService {
       await changeFlowLog('getTankChange no car id txnCar=$transactionCarId', level: 'W');
     }
 
-    if (listDataGroup2.isEmpty) {
+    if (!skipTruckBins && listDataGroup2.isEmpty) {
       listDataGroup2 = await loadSessionTruckBins();
       if (listDataGroup2.isNotEmpty) {
         await changeFlowLog('getTankChange truck bins from session: ${listDataGroup2.length}');
@@ -160,13 +173,14 @@ class TankChangeService {
     }
 
     await changeFlowLog(
-      'getTankChange done car=$carID tn=$tnid hos=${listDataGroup1.length} truck=${listDataGroup2.length}',
+      'getTankChange done car=$carID tn=$tnid hos=${listDataGroup1.length} truck=${listDataGroup2.length} assigned=${assignedTanks.length}',
     );
 
     return ResultGroupData(
       group1: listDataGroup1,
       group2: listDataGroup2,
       qtyscan: qtyscan,
+      hospitalAssignedTanks: assignedTanks,
     );
   }
 

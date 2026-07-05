@@ -47,10 +47,29 @@ class ResultGroupData {
   List<TankChangeModel> group1;
   List<TankChangeModel> group2;
   String qtyscan;
+  List<HospitalAssignedTank> hospitalAssignedTanks;
 
   ResultGroupData({
     required this.group1,
     required this.group2,
     required this.qtyscan,
+    this.hospitalAssignedTanks = const [],
   });
+}
+
+class HospitalAssignedTank {
+  const HospitalAssignedTank({
+    required this.qr,
+    required this.tankWeight,
+  });
+
+  final String qr;
+  final String tankWeight;
+
+  factory HospitalAssignedTank.fromJson(Map<String, dynamic> json) {
+    return HospitalAssignedTank(
+      qr: json['qr']?.toString() ?? '',
+      tankWeight: json['tank_weight']?.toString() ?? '',
+    );
+  }
 }

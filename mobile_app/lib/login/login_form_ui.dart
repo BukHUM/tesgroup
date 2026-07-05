@@ -105,6 +105,7 @@ class LoginScreenBody extends StatelessWidget {
     this.onSwitchToImeiLogin,
     this.showUsernameLoginOption = false,
     this.onRequestDeviceRegistration,
+    this.onRefresh,
   });
 
   final GlobalKey<FormState> formKey;
@@ -128,6 +129,7 @@ class LoginScreenBody extends StatelessWidget {
   final VoidCallback? onSwitchToImeiLogin;
   final bool showUsernameLoginOption;
   final VoidCallback? onRequestDeviceRegistration;
+  final Future<void> Function()? onRefresh;
 
   bool get _formLocked => isRestoringSession || loginInProgress;
 
@@ -289,8 +291,12 @@ class LoginScreenBody extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: RefreshIndicator(
+                color: AppTheme.primary600,
+                onRefresh: onRefresh ?? () async {},
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -408,6 +414,7 @@ class LoginScreenBody extends StatelessWidget {
                       ),
                   ],
                 ),
+              ),
               ),
             ),
             _copyrightFooter(context),

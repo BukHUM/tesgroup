@@ -139,9 +139,17 @@ class _LoginState extends State<Login> with WidgetsBindingObserver {
   }
 
   Future<void> _refreshPublicConfigInBackground() async {
-    await MobileConfigService.instance.refreshPublicFromServer();
+    await MobileConfigService.instance.refreshPublicFromServer(force: true);
     if (!mounted) return;
     setState(_applyPublicConfigState);
+  }
+
+  /// Pull-to-refresh: sync maintenance banner + device registration from server.
+  Future<void> _refreshLoginScreen() async {
+    await Future.wait<void>([
+      _refreshPublicConfigInBackground(),
+      _refreshDeviceRegistrationStatus(),
+    ]);
   }
 
   Future<void> _prepareDeviceIdentity() async {
@@ -534,6 +542,7 @@ class _LoginState extends State<Login> with WidgetsBindingObserver {
       onSwitchToImeiLogin: _switchToImeiLogin,
       showUsernameLoginOption: true,
       onRequestDeviceRegistration: () => unawaited(_requestDeviceRegistration()),
+      onRefresh: _refreshLoginScreen,
     );
   }
 }

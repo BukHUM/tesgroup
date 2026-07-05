@@ -19,7 +19,10 @@ class ParentZoneRouteLookup
             self::$activeRoutes = ParentZone::query()
                 ->active()
                 ->routes()
-                ->with(['parentZone:id,parent_zone_name,parent_zone_code'])
+                ->with([
+                    'parentZone:id,parent_zone_name,parent_zone_code',
+                    'thailandProvinces:id,name_th',
+                ])
                 ->orderBy('parent_id')
                 ->orderBy('parent_zone_code')
                 ->orderBy('parent_zone_name')
@@ -38,9 +41,10 @@ class ParentZoneRouteLookup
     {
         return self::activeRoutes()->map(fn (ParentZone $zone) => [
             'id' => $zone->id,
-            'label' => $zone->display_label,
-            'region_name' => $zone->parentZone->parent_zone_name ?? '—',
+            'label' => $zone->routeHospitalDisplayLabel(),
+            'region_name' => $zone->routeRegionLabel(),
             'parent_id' => $zone->parent_id,
+            'code' => $zone->parent_zone_code,
         ]);
     }
 

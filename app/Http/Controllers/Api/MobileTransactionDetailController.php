@@ -33,6 +33,7 @@ class MobileTransactionDetailController extends Controller
                 'data' => [
                     'group1' => $payload['group1'],
                     'group2' => $payload['group2'],
+                    'hospital_assigned_tanks' => $payload['hospital_assigned_tanks'] ?? [],
                 ],
                 'qty_scan' => $payload['qty_scan'],
                 'message' => '',

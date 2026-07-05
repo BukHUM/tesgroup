@@ -191,13 +191,14 @@
                     if (searchTerm.length === 0) return true;
                     const lab = (item.label || '').toLocaleLowerCase('th');
                     const reg = (item.region_name || '').toLocaleLowerCase('th');
-                    return lab.includes(searchTerm) || reg.includes(searchTerm) || String(item.id).includes(searchTerm);
+                    const code = (item.code || '').toLocaleLowerCase('th');
+                    return lab.includes(searchTerm) || reg.includes(searchTerm) || code.includes(searchTerm) || String(item.id).includes(searchTerm);
                 });
 
                 if (filtered.length === 0) {
                     const noResults = document.createElement('div');
                     noResults.className = 'p-8 text-center text-gray-500';
-                    noResults.innerHTML = '<div class="text-sm font-semibold mb-2 text-gray-600">ไม่พบสายงาน</div><div class="text-xs text-gray-400">ลองค้นหาด้วยชื่อสายงาน หรือภูมิภาค</div>';
+                    noResults.innerHTML = '<div class="text-sm font-semibold mb-2 text-gray-600">ไม่พบสายงาน</div><div class="text-xs text-gray-400">ลองค้นหาด้วยหมายเลขสาย ชื่อจังหวัด หรือภูมิภาค</div>';
                     suggestions.appendChild(noResults);
                     return;
                 }

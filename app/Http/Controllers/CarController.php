@@ -11,6 +11,7 @@ use App\Models\Factory;
 use App\Models\ParentZone;
 use App\Services\CarQrPdfExporter;
 use App\Services\CarWorkRouteTransferService;
+use App\Support\ParentZoneRouteLookup;
 use App\Support\TransactionTables;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -688,20 +689,7 @@ class CarController extends Controller
      */
     private function parentZoneRoutesForSelect(): Collection
     {
-        return ParentZone::query()
-            ->active()
-            ->routes()
-            ->with(['parentZone:id,parent_zone_name'])
-            ->orderBy('parent_id')
-            ->orderBy('parent_zone_code')
-            ->orderBy('parent_zone_name')
-            ->get()
-            ->map(fn (ParentZone $z) => [
-                'id' => $z->id,
-                'label' => $z->display_label,
-                'region_name' => $z->parentZone->parent_zone_name ?? '—',
-                'parent_id' => $z->parent_id,
-            ]);
+        return ParentZoneRouteLookup::routesForEquipmentIndexSelect();
     }
 
     private function assertRouteIsWorkLine(int $routeParentZoneId): void

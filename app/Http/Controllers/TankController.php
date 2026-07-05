@@ -11,6 +11,7 @@ use App\Models\TankQrcode;
 use App\Services\TankCodeGenerator;
 use App\Services\TankOptionSyncService;
 use App\Services\TankQrPdfExporter;
+use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
 use App\Support\TankQr;
 use Illuminate\Database\Eloquent\Builder;
@@ -639,20 +640,7 @@ class TankController extends Controller
      */
     private function parentZoneRoutesForSelect(): Collection
     {
-        return ParentZone::query()
-            ->active()
-            ->routes()
-            ->with(['parentZone:id,parent_zone_name'])
-            ->orderBy('parent_id')
-            ->orderBy('parent_zone_code')
-            ->orderBy('parent_zone_name')
-            ->get()
-            ->map(fn (ParentZone $z) => [
-                'id' => $z->id,
-                'label' => $z->display_label,
-                'region_name' => $z->parentZone->parent_zone_name ?? '—',
-                'parent_id' => $z->parent_id,
-            ]);
+        return ParentZoneRouteLookup::routesForEquipmentIndexSelect();
     }
 
     private function resolveFormRouteId(TankQrcode $tank): ?int
