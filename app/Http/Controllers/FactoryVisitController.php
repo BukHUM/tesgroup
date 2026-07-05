@@ -30,10 +30,12 @@ class FactoryVisitController extends Controller
         $previewAll = $user && $user->isAdmin() && $request->boolean('all_routes');
         $routeIds = $previewAll ? null : ($user?->workRouteIds() ?? []);
 
+        $lists = $this->trucks->indexTruckLists($date, $routeIds);
+
         return view('factory-visits.index', [
             'date' => $date,
-            'trucks' => $this->trucks->listActiveTrucks($date, $routeIds),
-            'overdueTrucks' => $this->trucks->listOverdueFactoryPendingTrucks($date, $routeIds),
+            'trucks' => $lists['trucks'],
+            'overdueTrucks' => $lists['overdueTrucks'],
             'previewAllRoutes' => $previewAll,
         ]);
     }

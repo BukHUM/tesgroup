@@ -19,6 +19,21 @@ use Illuminate\Support\Facades\Schema;
  */
 class FactoryTruckOperationsService
 {
+    /** @var array<string, array<int|string, array{at: string, type: string}>> */
+    private array $checkinsByDateCache = [];
+
+    /** @var array<string, array<string, FactoryVisit>> */
+    private array $visitsByDateCache = [];
+
+    /** @var array<int, array{driver_name: ?string, worker_names: list<string>}> */
+    private array $personnelByTxCache = [];
+
+    private ?bool $checkinTableExists = null;
+
+    private ?string $checkinTimeColumn = null;
+
+    private ?bool $transactionWorkerTableExists = null;
+
     public function __construct(
         private readonly TransactionBulkStatusService $bulkStatus,
         private readonly FactoryVisitService $visits,
@@ -118,31 +133,69 @@ class FactoryTruckOperationsService
     }
 
     /**
+     * รายการรถสำหรับหน้า factory-visits — โหลด check-in / visit / personnel แบบ batch
+     *
+     * @param  list<int>|null  $routeIds
+     * @return array{trucks: list<array<string, mixed>>, overdueTrucks: list<array<string, mixed>>}
+     */
+    public function indexTruckLists(string $viewDate, ?array $routeIds = null): array
+    {
+        $viewDateNorm = Carbon::parse($viewDate)->format('Y-m-d');
+        $allRows = $this->queryIndexTransactions($viewDateNorm, $routeIds);
+
+        $activeRows = $allRows->filter(
+            fn (Transaction $tx) => Carbon::parse($tx->doc_date)->format('Y-m-d') === $viewDateNorm,
+        );
+        $overdueRows = $allRows->filter(
+            fn (Transaction $tx) => Carbon::parse($tx->doc_date)->format('Y-m-d') !== $viewDateNorm,
+        );
+
+        $workDates = $allRows
+            ->map(fn (Transaction $tx) => Carbon::parse($tx->doc_date)->format('Y-m-d'))
+            ->push($viewDateNorm)
+            ->unique()
+            ->values()
+            ->all();
+
+        $this->ensureCheckinsCached($workDates);
+        $this->ensureVisitsCached($workDates, $routeIds);
+
+        if ($allRows->isNotEmpty()) {
+            $this->personnelByTransaction($allRows->pluck('id')->map(fn ($id) => (int) $id)->all());
+        }
+
+        return [
+            'trucks' => $this->buildActiveTruckGroupsFromRows($activeRows, $viewDateNorm, $routeIds),
+            'overdueTrucks' => $this->buildOverdueTruckGroupsFromRows($overdueRows, $routeIds),
+        ];
+    }
+
+    /**
      * @param  list<int>|null  $routeIds
      * @return list<array<string, mixed>>
      */
     public function listActiveTrucks(string $date, ?array $routeIds = null): array
     {
-        $query = Transaction::query()
-            ->where('inactive', 0)
-            ->whereDate('doc_date', $date);
+        $date = Carbon::parse($date)->format('Y-m-d');
+        $rows = $this->queryTransactionsForActiveDate($date, $routeIds);
 
-        if ($routeIds !== null && $routeIds !== []) {
-            $query->whereIn('route_parent_zone_id', $routeIds);
+        if ($rows->isEmpty()) {
+            return [];
         }
 
-        $rows = $query
-            ->with([
-                'car:id,car_no',
-                'factory:id,full_name,shot_name',
-                'routeParentZone:id,parent_id,applies_all_regions,parent_zone_name,parent_zone_code',
-                'driver:id,full_name',
-                'details',
-            ])
-            ->orderBy('car_id')
-            ->orderBy('id')
-            ->get();
+        $this->ensureCheckinsCached([$date]);
+        $this->ensureVisitsCached([$date], $routeIds);
 
+        return $this->buildActiveTruckGroupsFromRows($rows, $date, $routeIds);
+    }
+
+    /**
+     * @param  Collection<int, Transaction>  $rows
+     * @param  list<int>|null  $routeIds
+     * @return list<array<string, mixed>>
+     */
+    private function buildActiveTruckGroupsFromRows(Collection $rows, string $date, ?array $routeIds): array
+    {
         if ($rows->isEmpty()) {
             return [];
         }
@@ -221,32 +274,31 @@ class FactoryTruckOperationsService
      */
     public function listOverdueFactoryPendingTrucks(string $viewDate, ?array $routeIds = null): array
     {
-        $query = Transaction::query()
-            ->where('inactive', 0)
-            ->whereNull('completed_at')
-            ->whereDate('doc_date', '<', $viewDate)
-            ->where(function ($q) {
-                $q->whereNotNull('hospital_checked_out_at')
-                    ->orWhereNotNull('factory_checked_in_at');
-            });
+        $viewDateNorm = Carbon::parse($viewDate)->format('Y-m-d');
+        $rows = $this->queryOverdueTransactions($viewDateNorm, $routeIds);
 
-        if ($routeIds !== null && $routeIds !== []) {
-            $query->whereIn('route_parent_zone_id', $routeIds);
+        if ($rows->isEmpty()) {
+            return [];
         }
 
-        $rows = $query
-            ->with([
-                'car:id,car_no',
-                'factory:id,full_name,shot_name',
-                'routeParentZone:id,parent_id,applies_all_regions,parent_zone_name,parent_zone_code',
-                'driver:id,full_name',
-                'details',
-            ])
-            ->orderBy('doc_date')
-            ->orderBy('car_id')
-            ->orderBy('id')
-            ->get();
+        $workDates = $rows
+            ->map(fn (Transaction $tx) => Carbon::parse($tx->doc_date)->format('Y-m-d'))
+            ->unique()
+            ->values()
+            ->all();
+        $this->ensureCheckinsCached($workDates);
+        $this->ensureVisitsCached($workDates, $routeIds);
 
+        return $this->buildOverdueTruckGroupsFromRows($rows, $routeIds);
+    }
+
+    /**
+     * @param  Collection<int, Transaction>  $rows
+     * @param  list<int>|null  $routeIds
+     * @return list<array<string, mixed>>
+     */
+    private function buildOverdueTruckGroupsFromRows(Collection $rows, ?array $routeIds): array
+    {
         if ($rows->isEmpty()) {
             return [];
         }
@@ -254,18 +306,6 @@ class FactoryTruckOperationsService
         $personnelByTx = $this->personnelByTransaction($rows->pluck('id')->map(fn ($id) => (int) $id)->all());
 
         $grouped = $rows->groupBy(fn (Transaction $tx) => $this->groupKey($tx).'|'.Carbon::parse($tx->doc_date)->format('Y-m-d'));
-        $checkinsByDate = [];
-        $visitsByDate = [];
-        foreach ($grouped as $txs) {
-            /** @var Transaction $first */
-            $first = $txs->first();
-            $workDate = Carbon::parse($first->doc_date)->format('Y-m-d');
-            if (! isset($checkinsByDate[$workDate])) {
-                $checkinsByDate[$workDate] = $this->factoryCheckinsForDate($workDate);
-                $visitsByDate[$workDate] = $this->visitsByCarForDate($workDate, $routeIds);
-            }
-        }
-
         $groups = [];
 
         foreach ($grouped as $txs) {
@@ -280,8 +320,8 @@ class FactoryTruckOperationsService
                 continue;
             }
 
-            $checkins = $checkinsByDate[$workDate];
-            $visit = $visitsByDate[$workDate][$carId.'|'.$factoryId] ?? null;
+            $checkins = $this->factoryCheckinsForDate($workDate);
+            $visit = $this->visitsByCarForDate($workDate, $routeIds)[$carId.'|'.$factoryId] ?? null;
             $checkin = $this->resolveGroupCheckin($txs, $carId, (int) ($first->driver_id ?? 0), $checkins, $visit);
 
             $phase = $this->resolveTruckPhase($stats, $visit, $checkin);
@@ -326,6 +366,103 @@ class FactoryTruckOperationsService
         usort($groups, fn ($a, $b) => [$a['work_date'], $a['car_no']] <=> [$b['work_date'], $b['car_no']]);
 
         return $groups;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function truckListEagerLoads(): array
+    {
+        return [
+            'car:id,car_no',
+            'factory:id,full_name,shot_name',
+            'routeParentZone:id,parent_id,applies_all_regions,parent_zone_name,parent_zone_code',
+            'routeParentZone.thailandProvinces:id,name_th',
+            'driver:id,full_name',
+            'details',
+        ];
+    }
+
+    /**
+     * โหลดรายการเก็บขนสำหรับหน้า index ครั้งเดียว (วันนี้ + งานค้าง)
+     *
+     * @param  list<int>|null  $routeIds
+     * @return Collection<int, Transaction>
+     */
+    private function queryIndexTransactions(string $viewDate, ?array $routeIds): Collection
+    {
+        $query = Transaction::query()
+            ->where('inactive', 0)
+            ->where(function ($q) use ($viewDate) {
+                $q->whereDate('doc_date', $viewDate)
+                    ->orWhere(function ($q2) use ($viewDate) {
+                        $q2->whereNull('completed_at')
+                            ->whereDate('doc_date', '<', $viewDate)
+                            ->where(function ($q3) {
+                                $q3->whereNotNull('hospital_checked_out_at')
+                                    ->orWhereNotNull('factory_checked_in_at');
+                            });
+                    });
+            });
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        return $query
+            ->with($this->truckListEagerLoads())
+            ->orderBy('doc_date')
+            ->orderBy('car_id')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @param  list<int>|null  $routeIds
+     * @return Collection<int, Transaction>
+     */
+    private function queryTransactionsForActiveDate(string $date, ?array $routeIds): Collection
+    {
+        $query = Transaction::query()
+            ->where('inactive', 0)
+            ->whereDate('doc_date', $date);
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        return $query
+            ->with($this->truckListEagerLoads())
+            ->orderBy('car_id')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * @param  list<int>|null  $routeIds
+     * @return Collection<int, Transaction>
+     */
+    private function queryOverdueTransactions(string $viewDate, ?array $routeIds): Collection
+    {
+        $query = Transaction::query()
+            ->where('inactive', 0)
+            ->whereNull('completed_at')
+            ->whereDate('doc_date', '<', $viewDate)
+            ->where(function ($q) {
+                $q->whereNotNull('hospital_checked_out_at')
+                    ->orWhereNotNull('factory_checked_in_at');
+            });
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        return $query
+            ->with($this->truckListEagerLoads())
+            ->orderBy('doc_date')
+            ->orderBy('car_id')
+            ->orderBy('id')
+            ->get();
     }
 
     /**
@@ -761,16 +898,43 @@ class FactoryTruckOperationsService
      */
     private function personnelByTransaction(array $transactionIds): array
     {
+        $transactionIds = array_values(array_unique(array_map('intval', $transactionIds)));
         if ($transactionIds === []) {
             return [];
         }
 
+        $missing = array_values(array_filter(
+            $transactionIds,
+            fn (int $id) => ! array_key_exists($id, $this->personnelByTxCache),
+        ));
+
+        if ($missing !== []) {
+            foreach ($this->loadPersonnelForTransactions($missing) as $txId => $row) {
+                $this->personnelByTxCache[$txId] = $row;
+            }
+        }
+
+        $map = [];
+        foreach ($transactionIds as $txId) {
+            $map[$txId] = $this->personnelByTxCache[$txId]
+                ?? ['driver_name' => null, 'worker_names' => []];
+        }
+
+        return $map;
+    }
+
+    /**
+     * @param  list<int>  $transactionIds
+     * @return array<int, array{driver_name: ?string, worker_names: list<string>}>
+     */
+    private function loadPersonnelForTransactions(array $transactionIds): array
+    {
         $map = [];
         foreach ($transactionIds as $txId) {
             $map[$txId] = ['driver_name' => null, 'worker_names' => []];
         }
 
-        if (Schema::hasTable('tb_transaction_worker')) {
+        if ($this->hasTransactionWorkerTable()) {
             $junctionRows = TransactionWorker::query()
                 ->whereIn('transaction_id', $transactionIds)
                 ->where('inactive', 0)
@@ -857,61 +1021,152 @@ class FactoryTruckOperationsService
     }
 
     /**
+     * @param  list<string>  $dates
+     */
+    private function ensureCheckinsCached(array $dates): void
+    {
+        $missing = array_values(array_filter(
+            $dates,
+            fn (string $date) => ! array_key_exists($date, $this->checkinsByDateCache),
+        ));
+
+        if ($missing === []) {
+            return;
+        }
+
+        foreach ($missing as $date) {
+            $this->checkinsByDateCache[$date] = [];
+        }
+
+        $timeCol = $this->checkinTimeColumn();
+        if ($timeCol === null) {
+            return;
+        }
+
+        $minDate = min($missing);
+        $maxDate = max($missing);
+
+        $rows = DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->whereDate($timeCol, '>=', $minDate)
+            ->whereDate($timeCol, '<=', $maxDate)
+            ->orderBy('id')
+            ->get(['checkin_type', 'user_id', $timeCol]);
+
+        foreach ($rows as $row) {
+            $at = (string) ($row->{$timeCol} ?? '');
+            if ($at === '') {
+                continue;
+            }
+
+            $rowDate = Carbon::parse($at)->format('Y-m-d');
+            if (! array_key_exists($rowDate, $this->checkinsByDateCache)) {
+                continue;
+            }
+
+            if ($row->checkin_type === 'car') {
+                $this->checkinsByDateCache[$rowDate][(int) $row->user_id] = ['at' => $at, 'type' => 'car'];
+            } elseif ($row->checkin_type === 'emp') {
+                $this->checkinsByDateCache[$rowDate]['driver:'.(int) $row->user_id] = ['at' => $at, 'type' => 'emp'];
+            }
+        }
+    }
+
+    /**
      * @return array<int|string, array{at: string, type: string}>
      */
     private function factoryCheckinsForDate(string $date): array
     {
-        if (! Schema::hasTable('tb_checkin')) {
-            return [];
+        $this->ensureCheckinsCached([$date]);
+
+        return $this->checkinsByDateCache[$date];
+    }
+
+    private function checkinTimeColumn(): ?string
+    {
+        if ($this->checkinTableExists === false) {
+            return null;
         }
 
-        $timeCol = Schema::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
-
-        $rows = DB::table('tb_checkin')
-            ->where('inactive', 0)
-            ->whereDate($timeCol, $date)
-            ->orderBy('id')
-            ->get(['checkin_type', 'user_id', $timeCol]);
-
-        $map = [];
-        foreach ($rows as $row) {
-            $at = (string) ($row->{$timeCol} ?? '');
-            if ($row->checkin_type === 'car') {
-                $map[(int) $row->user_id] = ['at' => $at, 'type' => 'car'];
-            } elseif ($row->checkin_type === 'emp') {
-                $map['driver:'.(int) $row->user_id] = ['at' => $at, 'type' => 'emp'];
+        if ($this->checkinTableExists === null) {
+            $this->checkinTableExists = Schema::hasTable('tb_checkin');
+            if (! $this->checkinTableExists) {
+                return null;
             }
         }
 
-        return $map;
+        if ($this->checkinTimeColumn === null) {
+            $this->checkinTimeColumn = Schema::hasColumn('tb_checkin', 'checkin_datetime')
+                ? 'checkin_datetime'
+                : 'checkin_time';
+        }
+
+        return $this->checkinTimeColumn;
+    }
+
+    private function hasTransactionWorkerTable(): bool
+    {
+        if ($this->transactionWorkerTableExists === null) {
+            $this->transactionWorkerTableExists = Schema::hasTable('tb_transaction_worker');
+        }
+
+        return $this->transactionWorkerTableExists;
     }
 
     /**
-     * รอบรับรถล่าสุดต่อ car+factory ในวันนั้น (รวมรอบที่ปิดแล้ว — สอดคล้องกับ truckDetail)
-     *
+     * @param  list<string>  $dates
      * @param  list<int>|null  $routeIds
-     * @return array<string, FactoryVisit>
      */
-    private function visitsByCarForDate(string $date, ?array $routeIds): array
+    private function ensureVisitsCached(array $dates, ?array $routeIds): void
     {
+        $missing = array_values(array_filter(
+            $dates,
+            fn (string $date) => ! array_key_exists($date, $this->visitsByDateCache),
+        ));
+
+        if ($missing === []) {
+            return;
+        }
+
+        foreach ($missing as $date) {
+            $this->visitsByDateCache[$date] = [];
+        }
+
         $query = FactoryVisit::query()
             ->where('inactive', 0)
-            ->whereDate('visit_date', $date)
+            ->where(function ($q) use ($missing) {
+                foreach ($missing as $date) {
+                    $q->orWhereDate('visit_date', $date);
+                }
+            })
             ->orderByDesc('id');
 
         if ($routeIds !== null && $routeIds !== []) {
             $query->whereIn('route_parent_zone_id', $routeIds);
         }
 
-        $map = [];
         foreach ($query->get() as $visit) {
+            $date = Carbon::parse($visit->visit_date)->format('Y-m-d');
+            if (! array_key_exists($date, $this->visitsByDateCache)) {
+                continue;
+            }
+
             $key = (int) $visit->car_id.'|'.(int) $visit->factory_id;
-            if (! isset($map[$key])) {
-                $map[$key] = $visit;
+            if (! isset($this->visitsByDateCache[$date][$key])) {
+                $this->visitsByDateCache[$date][$key] = $visit;
             }
         }
+    }
 
-        return $map;
+    /**
+     * @param  list<int>|null  $routeIds
+     * @return array<string, FactoryVisit>
+     */
+    private function visitsByCarForDate(string $date, ?array $routeIds): array
+    {
+        $this->ensureVisitsCached([$date], $routeIds);
+
+        return $this->visitsByDateCache[$date];
     }
 
     /**
