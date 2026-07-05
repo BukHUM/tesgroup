@@ -3,17 +3,15 @@ import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 
-/// FAB speed dial: scan QR or print documents when signed.
+/// FAB speed dial: print documents after both signatures are complete.
 class HosptransectionSpeedDial extends StatelessWidget {
   const HosptransectionSpeedDial({
     super.key,
     required this.signCount,
-    required this.onScanQr,
     required this.onPrintDocuments,
   });
 
   final int signCount;
-  final VoidCallback onScanQr;
   final VoidCallback onPrintDocuments;
 
   @override
@@ -45,16 +43,6 @@ class HosptransectionSpeedDial extends StatelessWidget {
       return [];
     }
     return [_printChild()];
-  }
-
-  SpeedDialChild _scanChild() {
-    return SpeedDialChild(
-      child: Image.asset('images/qrcode24.png'),
-      backgroundColor: AppTheme.primary700,
-      label: 'สแกนโค้ด',
-      labelStyle: AppTheme.prompt(fontSize: 18),
-      onTap: onScanQr,
-    );
   }
 
   SpeedDialChild _printChild() {

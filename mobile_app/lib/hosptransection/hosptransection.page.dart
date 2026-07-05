@@ -358,7 +358,6 @@ class _HospTransctionState extends State<HospTransction> {
         floatingActionButton: _session.sign >= 2
             ? HosptransectionSpeedDial(
                 signCount: _session.sign,
-                onScanQr: _actions.openScanQr,
                 onPrintDocuments: _actions.openPrintDocuments,
               )
             : null,

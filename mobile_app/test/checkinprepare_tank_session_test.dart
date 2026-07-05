@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_apply_results.dart';
-import 'package:flutterapp/checkinprepare/checkinprepare_tank_models.dart';
 
 void main() {
   test('applyTankSaveToBin appends only scanned tank not full server list', () async {
