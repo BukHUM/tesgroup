@@ -12,6 +12,7 @@ import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/thai_date_format.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class FactoryPage extends StatefulWidget {
@@ -282,7 +283,7 @@ class _FactoryPageState extends State<FactoryPage> {
     final sv = Services();
     final carLabel = _truckSummary.carNo.isNotEmpty
         ? _truckSummary.carNo
-        : (data.isNotEmpty ? data.first.carno : '—');
+        : (data.isNotEmpty ? data.first.carno : '');
     final bins = _truckSummary.binCount;
     final tankKg = sv.fnnum(_truckSummary.tankWeightKg, 1);
     final wasteKg = sv.fnnum(_truckSummary.wasteWeightKg, 1);
@@ -294,24 +295,147 @@ class _FactoryPageState extends State<FactoryPage> {
         AppTheme.gapSm,
       ),
       child: TesListCard(
+        padding: const EdgeInsets.all(AppTheme.gapMd),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'สรุปบนรถ${carLabel != '—' ? ' · $carLabel' : ''}',
-              style: AppTheme.prompt(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.gray800,
-              ),
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary50,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    FontAwesomeIcons.truck,
+                    size: 18,
+                    color: AppTheme.primary600,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'สรุปบนรถ',
+                        style: AppTheme.prompt(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.gray800,
+                        ),
+                      ),
+                      if (carLabel.isNotEmpty)
+                        Text(
+                          carLabel,
+                          style: AppTheme.prompt(
+                            fontSize: 12,
+                            color: AppTheme.gray600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _truckSummaryStatTile(
+                    icon: FontAwesomeIcons.dumpster,
+                    iconColor: AppTheme.primary700,
+                    iconBg: AppTheme.primary50,
+                    label: 'ถังบนรถ',
+                    value: '$bins',
+                    unit: 'ถัง',
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _truckSummaryStatTile(
+                    icon: FontAwesomeIcons.weightScale,
+                    iconColor: AppTheme.warningDark,
+                    iconBg: const Color(0xFFFFF3E0),
+                    label: 'น้ำหนักถัง',
+                    value: tankKg,
+                    unit: 'กก.',
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _truckSummaryStatTile(
+                    icon: FontAwesomeIcons.biohazard,
+                    iconColor: AppTheme.error,
+                    iconBg: const Color(0xFFFFEBEE),
+                    label: 'น้ำหนักขยะ',
+                    value: wasteKg,
+                    unit: 'กก.',
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
             Text(
-              'ถังบนรถ $bins ถัง · น้ำหนักถัง $tankKg กก. · น้ำหนักขยะ $wasteKg กก.',
-              style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray700),
+              'ถังนับจากรายการสแกนขึ้นรถ · น้ำหนักรวมจากรายการที่กำลังส่ง',
+              style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _truckSummaryStatTile({
+    required IconData icon,
+    required Color iconColor,
+    required Color iconBg,
+    required String label,
+    required String value,
+    required String unit,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.gray50,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppTheme.gray200),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: iconBg,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 14, color: iconColor),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.prompt(fontSize: 10, color: AppTheme.gray600),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: AppTheme.prompt(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.gray900,
+            ),
+          ),
+          Text(
+            unit,
+            style: AppTheme.prompt(fontSize: 10, color: AppTheme.gray500),
+          ),
+        ],
       ),
     );
   }

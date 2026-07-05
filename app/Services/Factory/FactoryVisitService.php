@@ -207,7 +207,7 @@ class FactoryVisitService
         $query = Transaction::query()
             ->where('inactive', 0)
             ->where('factory_id', $factoryId)
-            ->whereDate('doc_date', $visitDate)
+            ->whereDate('doc_date', '<=', $visitDate)
             ->whereNotNull('hospital_checked_out_at')
             ->whereNull('completed_at');
 
@@ -273,7 +273,7 @@ class FactoryVisitService
             ->where('inactive', 0)
             ->where('car_id', $carId)
             ->where('factory_id', $factoryId)
-            ->whereDate('doc_date', $visitDate)
+            ->whereDate('doc_date', '<=', $visitDate)
             ->whereNotNull('hospital_checked_out_at')
             ->whereNull('completed_at');
 
@@ -341,8 +341,9 @@ class FactoryVisitService
             if ((int) $transaction->factory_id !== $factoryId) {
                 throw new \InvalidArgumentException('รายการไม่ตรงกับโรงกำจัด');
             }
-            if (Carbon::parse($transaction->doc_date)->format('Y-m-d') !== $visitDate) {
-                throw new \InvalidArgumentException('รายการไม่ตรงกับวันที่รับรถ');
+            $docDate = Carbon::parse($transaction->doc_date)->format('Y-m-d');
+            if ($docDate > $visitDate) {
+                throw new \InvalidArgumentException('รายการ #'.$transaction->id.' มีวันที่ในอนาคต — ไม่สามารถเปิดรอบรับรถได้');
             }
             if (! $transaction->hospital_checked_out_at) {
                 throw new \InvalidArgumentException('รายการ #'.$transaction->id.' ยังไม่เช็คเอาท์จาก รพ.');

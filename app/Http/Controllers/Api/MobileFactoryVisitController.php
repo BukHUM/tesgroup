@@ -79,13 +79,21 @@ class MobileFactoryVisitController extends Controller
             'date' => 'nullable|date_format:Y-m-d',
         ]);
 
-        $result = $this->visits->openVisit(
-            (int) $request->car_id,
-            (int) $request->factory_id,
-            array_map('intval', $request->input('transaction_ids', [])),
-            (int) ($request->user()?->id ?? 0),
-            $request->input('date'),
-        );
+        try {
+            $result = $this->visits->openVisit(
+                (int) $request->car_id,
+                (int) $request->factory_id,
+                array_map('intval', $request->input('transaction_ids', [])),
+                (int) ($request->user()?->id ?? 0),
+                $request->input('date'),
+            );
+        } catch (\InvalidArgumentException $e) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => $e->getMessage(),
+            ], 422);
+        }
 
         if ($result['ok'] ?? false) {
             $this->forgetFactoryListCache($request);
