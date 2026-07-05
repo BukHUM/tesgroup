@@ -117,15 +117,29 @@
         <div id="appLogEntryModalError" class="hidden p-4 m-4 rounded-lg bg-red-50 text-red-800 text-sm border border-red-100"></div>
         <div id="appLogEntryModalToolbar" class="hidden flex-shrink-0 px-4 py-2 border-b border-gray-100 bg-white flex flex-wrap items-center justify-between gap-2">
             <p id="appLogViewHint" class="text-xs text-gray-500">แถวเต็มความกว้าง · แบ่งตามวัน · ไฮไลต์ระดับ log</p>
-            <div class="flex rounded-lg border border-gray-200 p-0.5 text-xs" role="group" aria-label="รูปแบบการแสดง">
-                <button type="button" id="appLogViewFormatted" class="app-log-view-mode px-3 py-1 rounded-md bg-primary-600 text-white font-medium">จัดรูปแบบ</button>
-                <button type="button" id="appLogViewRaw" class="app-log-view-mode px-3 py-1 rounded-md text-gray-600 hover:bg-gray-50">ข้อความเดิม</button>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="appLogCopyBtn"
+                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        disabled>
+                    <i class="fas fa-copy" aria-hidden="true"></i>
+                    <span id="appLogCopyBtnLabel">คัดลอก</span>
+                </button>
+                <div class="flex rounded-lg border border-gray-200 p-0.5 text-xs" role="group" aria-label="รูปแบบการแสดง">
+                    <button type="button" id="appLogViewFormatted" class="app-log-view-mode px-3 py-1 rounded-md bg-primary-600 text-white font-medium">จัดรูปแบบ</button>
+                    <button type="button" id="appLogViewRaw" class="app-log-view-mode px-3 py-1 rounded-md text-gray-600 hover:bg-gray-50">ข้อความเดิม</button>
+                </div>
             </div>
         </div>
         <div id="appLogEntryModalContent" class="hidden flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden bg-gray-50 font-mono text-xs leading-relaxed"></div>
         <pre id="appLogEntryModalContentRaw" class="hidden flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden p-4 text-xs text-gray-800 bg-gray-50 font-mono leading-relaxed whitespace-pre-wrap break-all [overflow-wrap:anywhere]"></pre>
-        <div class="px-5 py-3 border-t border-gray-200 bg-gray-50 flex justify-end flex-shrink-0">
-            <button type="button" data-close-app-log-modal class="px-4 py-2 text-sm rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50">
+        <div class="px-5 py-3 border-t border-gray-200 bg-gray-50 flex justify-end gap-2 flex-shrink-0">
+            <button type="button" id="appLogCopyBtnFooter"
+                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled>
+                <i class="fas fa-copy" aria-hidden="true"></i>
+                <span>คัดลอก</span>
+            </button>
+            <button type="button" data-close-app-log-modal class="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
                 ปิด
             </button>
         </div>
@@ -227,11 +241,69 @@
     const viewFormattedBtn = document.getElementById('appLogViewFormatted');
     const viewRawBtn = document.getElementById('appLogViewRaw');
     const viewHintEl = document.getElementById('appLogViewHint');
+    const copyBtn = document.getElementById('appLogCopyBtn');
+    const copyBtnFooter = document.getElementById('appLogCopyBtnFooter');
+    const copyBtnLabel = document.getElementById('appLogCopyBtnLabel');
     const entryUrl = @json(route('settings.audit-log.log-entry'));
     const tailUrl = @json(route('settings.audit-log.log-tail'));
 
     let lastRawContent = '';
     let viewMode = 'formatted';
+    let copyFeedbackTimer = null;
+
+    function updateCopyButtonsState() {
+        const hasContent = Boolean(lastRawContent && lastRawContent.trim());
+        [copyBtn, copyBtnFooter].forEach(function (btn) {
+            if (btn) {
+                btn.disabled = !hasContent;
+            }
+        });
+    }
+
+    function setCopyFeedback(success) {
+        if (copyFeedbackTimer) {
+            clearTimeout(copyFeedbackTimer);
+            copyFeedbackTimer = null;
+        }
+        if (copyBtnLabel) {
+            copyBtnLabel.textContent = success ? 'คัดลอกแล้ว' : 'คัดลอกไม่สำเร็จ';
+        }
+        copyFeedbackTimer = setTimeout(function () {
+            if (copyBtnLabel) {
+                copyBtnLabel.textContent = 'คัดลอก';
+            }
+            copyFeedbackTimer = null;
+        }, 2000);
+    }
+
+    async function copyLogToClipboard() {
+        const text = lastRawContent || '';
+        if (!text.trim()) {
+            return;
+        }
+
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(text);
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                if (!ok) {
+                    throw new Error('execCommand failed');
+                }
+            }
+            setCopyFeedback(true);
+        } catch (e) {
+            setCopyFeedback(false);
+        }
+    }
 
     const thDayFormatter = typeof Intl !== 'undefined'
         ? new Intl.DateTimeFormat('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -451,6 +523,7 @@
         setVisible(toolbarEl, true);
         setVisible(contentEl, viewMode === 'formatted');
         setVisible(contentRawEl, viewMode === 'raw');
+        updateCopyButtonsState();
     }
 
     function closeModal() {
@@ -461,6 +534,7 @@
         setVisible(contentEl, false);
         setVisible(contentRawEl, false);
         lastRawContent = '';
+        updateCopyButtonsState();
     }
 
     function openModal() {
@@ -613,6 +687,15 @@
             setViewMode('raw');
         });
     }
+
+    [copyBtn, copyBtnFooter].forEach(function (btn) {
+        if (!btn) {
+            return;
+        }
+        btn.addEventListener('click', function () {
+            copyLogToClipboard();
+        });
+    });
 
     window.AppLogModal = { openLogFileTail: openLogFileTail, close: closeModal };
 
