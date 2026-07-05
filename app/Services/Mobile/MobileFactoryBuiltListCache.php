@@ -2,10 +2,11 @@
 
 namespace App\Services\Mobile;
 
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Caches the full factory open-transaction list so page 2+ does not re-run the heavy JOIN.
+ * Caches the per-user factory delivery list so page 2+ does not re-run the heavy JOIN.
  */
 final class MobileFactoryBuiltListCache
 {
@@ -16,11 +17,12 @@ final class MobileFactoryBuiltListCache
      * @return array{0: array<int, object>, 1: int}
      */
     public function paginate(
+        User $user,
         MobileListPagination $pagination,
         bool $forceRefresh,
         callable $buildFullList,
     ): array {
-        $key = $this->cacheKey();
+        $key = $this->cacheKey($user);
 
         if ($forceRefresh) {
             Cache::forget($key);
@@ -42,12 +44,28 @@ final class MobileFactoryBuiltListCache
         return [$objects, $total];
     }
 
-    public function forget(): void
+    public function forget(?User $user = null): void
     {
-        Cache::forget($this->cacheKey());
+        if ($user !== null) {
+            Cache::forget($this->cacheKey($user));
+
+            return;
+        }
+
+        $this->forgetAllForToday();
     }
 
-    private function cacheKey(): string
+    public function forgetAllForToday(): void
+    {
+        Cache::forget($this->legacyCacheKey());
+    }
+
+    private function cacheKey(User $user): string
+    {
+        return 'mobile_fac_built:v2:'.now()->format('Y-m-d').':user:'.(int) $user->id;
+    }
+
+    private function legacyCacheKey(): string
     {
         return 'mobile_fac_built:v1:'.now()->format('Y-m-d');
     }

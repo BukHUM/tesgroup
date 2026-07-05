@@ -7,6 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Services\Factory\FactoryApprovalService;
 use App\Services\Factory\FactoryVisitService;
 use App\Services\Factory\FactoryWeighingService;
+use App\Services\Mobile\MobileAuthUserResolver;
+use App\Services\Mobile\MobileFactoryBuiltListCache;
+use App\Services\Mobile\MobileMenuGate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,6 +21,7 @@ class MobileFactoryVisitController extends Controller
         private readonly FactoryVisitService $visits,
         private readonly FactoryWeighingService $weighing,
         private readonly FactoryApprovalService $approval,
+        private readonly MobileMenuGate $menuGate,
     ) {}
 
     public function list(Request $request): JsonResponse
@@ -83,6 +87,10 @@ class MobileFactoryVisitController extends Controller
             $request->input('date'),
         );
 
+        if ($result['ok'] ?? false) {
+            $this->forgetFactoryListCache($request);
+        }
+
         return $this->mobileJsonResponse([
             'fnsuccess' => $result['ok'] ? 'true' : 'false',
             'data' => $result['visit'] ?? [],
@@ -94,6 +102,10 @@ class MobileFactoryVisitController extends Controller
     {
         try {
             $data = $this->visits->show($id);
+            $gateUser = MobileAuthUserResolver::toUser($request->user());
+            if ($gateUser !== null && is_array($data)) {
+                $data['can_approve'] = $this->menuGate->allows($gateUser, 'factory_visit');
+            }
         } catch (\InvalidArgumentException $e) {
             return $this->mobileJsonResponse([
                 'fnsuccess' => 'false',
@@ -124,6 +136,8 @@ class MobileFactoryVisitController extends Controller
             ], 422);
         }
 
+        $this->forgetFactoryListCache($request);
+
         return $this->mobileJsonResponse([
             'fnsuccess' => 'true',
             'data' => app(\App\Services\Factory\FactoryVisitPresenter::class)->listItem($visit),
@@ -143,6 +157,8 @@ class MobileFactoryVisitController extends Controller
                 'message' => $e->getMessage(),
             ], 422);
         }
+
+        $this->forgetFactoryListCache($request);
 
         return $this->mobileJsonResponse([
             'fnsuccess' => 'true',
@@ -166,6 +182,8 @@ class MobileFactoryVisitController extends Controller
             ], 422);
         }
 
+        $this->forgetFactoryListCache($request);
+
         return $this->mobileJsonResponse([
             'fnsuccess' => 'true',
             'data' => app(\App\Services\Factory\FactoryVisitPresenter::class)->listItem($visit),
@@ -175,6 +193,15 @@ class MobileFactoryVisitController extends Controller
 
     public function approve(Request $request, int $id): JsonResponse
     {
+        $gateUser = MobileAuthUserResolver::toUser($request->user());
+        if ($gateUser === null || ! $this->menuGate->allows($gateUser, 'factory_visit')) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => 'ไม่มีสิทธิ์อนุมัติรับมอบ — รอเจ้าหน้าที่โรงกำจัด',
+            ], 403);
+        }
+
         $request->validate([
             'transaction_ids' => 'nullable|array',
             'transaction_ids.*' => 'integer|min:1',
@@ -194,6 +221,10 @@ class MobileFactoryVisitController extends Controller
             ], 422);
         }
 
+        if ($result['ok'] ?? false) {
+            $this->forgetFactoryListCache($request);
+        }
+
         return $this->mobileJsonResponse([
             'fnsuccess' => $result['ok'] ? 'true' : 'false',
             'data' => $result['ok']
@@ -202,5 +233,13 @@ class MobileFactoryVisitController extends Controller
             'message' => $result['message'],
             'approved_count' => $result['approved_count'],
         ], $result['ok'] ? 200 : 422);
+    }
+
+    private function forgetFactoryListCache(Request $request): void
+    {
+        $user = MobileAuthUserResolver::toUser($request->user());
+        if ($user !== null) {
+            app(MobileFactoryBuiltListCache::class)->forget($user);
+        }
     }
 }

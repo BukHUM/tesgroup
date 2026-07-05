@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\User;
 use App\Services\Mobile\MobileFactoryBuiltListCache;
 use App\Services\Mobile\MobileListPagination;
 use Illuminate\Support\Facades\Cache;
@@ -17,6 +18,9 @@ class MobileFactoryBuiltListCacheTest extends TestCase
 
     public function test_page_two_uses_cache_without_rebuilding(): void
     {
+        $user = new User;
+        $user->id = 42;
+
         $cache = new MobileFactoryBuiltListCache;
         $buildCount = 0;
 
@@ -31,16 +35,56 @@ class MobileFactoryBuiltListCacheTest extends TestCase
         };
 
         $p1 = new MobileListPagination(1, 2);
-        [$slice1, $total1] = $cache->paginate($p1, false, $build);
+        [$slice1, $total1] = $cache->paginate($user, $p1, false, $build);
         $this->assertSame(1, $buildCount);
         $this->assertCount(2, $slice1);
         $this->assertSame(3, $total1);
 
         $p2 = new MobileListPagination(2, 2);
-        [$slice2, $total2] = $cache->paginate($p2, false, $build);
+        [$slice2, $total2] = $cache->paginate($user, $p2, false, $build);
         $this->assertSame(1, $buildCount);
         $this->assertCount(1, $slice2);
         $this->assertSame(12, $slice2[0]->id);
         $this->assertSame(3, $total2);
+    }
+
+    public function test_cache_keys_are_separate_per_user(): void
+    {
+        $userA = new User;
+        $userA->id = 10;
+        $userB = new User;
+        $userB->id = 20;
+
+        $cache = new MobileFactoryBuiltListCache;
+        $buildA = 0;
+        $buildB = 0;
+
+        $cache->paginate($userA, new MobileListPagination(1, 10), false, function () use (&$buildA): array {
+            $buildA++;
+
+            return [(object) ['id' => 1]];
+        });
+        $cache->paginate($userB, new MobileListPagination(1, 10), false, function () use (&$buildB): array {
+            $buildB++;
+
+            return [(object) ['id' => 2]];
+        });
+
+        $this->assertSame(1, $buildA);
+        $this->assertSame(1, $buildB);
+
+        $cache->paginate($userA, new MobileListPagination(1, 10), false, function () use (&$buildA): array {
+            $buildA++;
+
+            return [(object) ['id' => 1]];
+        });
+        $cache->paginate($userB, new MobileListPagination(1, 10), false, function () use (&$buildB): array {
+            $buildB++;
+
+            return [(object) ['id' => 2]];
+        });
+
+        $this->assertSame(1, $buildA);
+        $this->assertSame(1, $buildB);
     }
 }

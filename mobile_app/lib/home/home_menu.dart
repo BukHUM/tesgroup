@@ -50,7 +50,8 @@ class HomeMainMenuColumn extends StatelessWidget {
     if (MobileAppPolicy.isMenuEnabled('factory')) {
       items.add(_factoryTile(context));
     }
-    if (MobileAppPolicy.isMenuEnabled('factory_visit')) {
+    if (MobileAppPolicy.isMenuEnabled('factory_visit') &&
+        !MobileAppPolicy.isMenuEnabled('factory')) {
       items.add(_factoryVisitTile(context));
     }
     if (MobileAppPolicy.isMenuEnabled('checkin_prepare')) {

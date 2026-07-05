@@ -444,10 +444,214 @@ class MobileOpenTransactionListQuery
      * All open factory rows for built-list cache (no per-request pagination).
      *
      * @return array<int, object>
+     *
+     * @deprecated use fetchAllFactoryRowsForUser for mobile driver list
      */
     public function fetchAllFactoryOpenRows(): array
     {
         return $this->fetchFactoryRows(0, self::FACTORY_OPEN_LIMIT);
+    }
+
+    /**
+     * Factory delivery rows for the signed-in driver (checked out from hospital, not completed).
+     *
+     * @return array<int, object>
+     */
+    public function fetchAllFactoryRowsForUser(User $user): array
+    {
+        return $this->fetchFactoryRowsForUser($user, 0, self::FACTORY_OPEN_LIMIT);
+    }
+
+    /**
+     * @return array<int, object>
+     */
+    public function fetchFactoryRowsForUser(User $user, int $offset = 0, int $limit = 100): array
+    {
+        $limit = max(1, min(self::FACTORY_OPEN_LIMIT, $limit));
+        $offset = max(0, $offset);
+        $today = now()->format('Y-m-d');
+        $tankIdsSelect = self::tankIdsSelect();
+
+        $sql = "
+            SELECT
+                a.id,
+                a.driver_id,
+                a.doc_date,
+                a.ref_no,
+                a.hospital_id,
+                b.hospital_name,
+                b.latitude AS hospt_lat,
+                b.longitude AS host_long,
+                a.factory_id,
+                c.shot_name AS factory_name,
+                c.latitude AS fac_lat,
+                c.longitude AS fac_long,
+                a.waste_type_id,
+                d.waste_name,
+                {$tankIdsSelect},
+                a.note,
+                CONCAT('000000000000000', a.id) AS orderno,
+                'fac' AS dt_group,
+                COALESCE(td_agg.sum_wg, 0) AS sum_wg,
+                c.address AS fac_address,
+                a.time_in,
+                a.time_out,
+                a.departure_started_at,
+                a.checked_in_at,
+                a.hospital_checked_out_at,
+                a.factory_checked_in_at,
+                a.completed_at,
+                a.car_id,
+                e.car_no,
+                a.tankcar,
+                a.qty,
+                b.zone_id,
+                COALESCE(fac_drop.tank_fac_drop, 0) AS tankhos,
+                CASE
+                    WHEN a.completed_at IS NOT NULL THEN 'completed'
+                    WHEN a.hospital_checked_out_at IS NOT NULL THEN 'en_route_factory'
+                    WHEN a.checked_in_at IS NOT NULL THEN 'in_progress'
+                    WHEN a.departure_started_at IS NOT NULL THEN 'departing'
+                    ELSE 'pending'
+                END AS status
+            FROM tb_transaction a
+            LEFT JOIN tb_hospital b ON a.hospital_id = b.id AND b.inactive = 0
+            INNER JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
+            LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
+            LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
+            LEFT JOIN (".self::DTL_AGG_SUBQUERY.") td_agg ON td_agg.transaction_id = a.id
+            LEFT JOIN (".self::FAC_DROP_AGG_SUBQUERY.") fac_drop ON fac_drop.transaction_id = a.id
+            LEFT JOIN ".self::tankAggJoinSql()."
+            WHERE a.inactive = 0
+            AND a.completed_at IS NULL
+            AND a.factory_id > 0
+            AND a.hospital_checked_out_at IS NOT NULL
+            AND DATE(a.doc_date) <= ?
+        ";
+
+        $bindings = [$today];
+
+        if (self::appliesEmployeePersonnelScope($user)) {
+            [$sql, $bindings] = $this->appendFactoryEmployeeScope(
+                $sql,
+                $bindings,
+                $user,
+                'ORDER BY a.doc_date',
+            );
+        }
+
+        $sql .= "
+            ORDER BY a.doc_date DESC, a.id DESC
+            LIMIT {$limit} OFFSET {$offset}
+        ";
+
+        return DB::select($sql, $bindings);
+    }
+
+    /**
+     * @param  array<int, object>  $rows
+     * @return array<string, mixed>
+     */
+    public function buildTruckLoadSummaryForUser(User $user, array $rows): array
+    {
+        $carId = 0;
+        $carNo = '';
+        foreach ($rows as $row) {
+            $cid = (int) ($row->car_id ?? 0);
+            if ($cid > 0) {
+                $carId = $cid;
+                $carNo = trim((string) ($row->car_no ?? ''));
+                break;
+            }
+        }
+
+        if ($carId <= 0 && self::appliesEmployeePersonnelScope($user)) {
+            $fallback = DB::table('tb_transaction')
+                ->where('inactive', 0)
+                ->whereNotNull('hospital_checked_out_at')
+                ->whereNull('completed_at')
+                ->where('factory_id', '>', 0)
+                ->where('car_id', '>', 0)
+                ->whereDate('doc_date', '<=', now()->format('Y-m-d'));
+            MobileEmployeeTransactionScope::constrainForUser($fallback, $user);
+            $latest = $fallback->orderByDesc('hospital_checked_out_at')->first(['car_id']);
+            if ($latest !== null) {
+                $carId = (int) ($latest->car_id ?? 0);
+                if ($carId > 0) {
+                    $carNo = trim((string) (DB::table('tb_car')->where('id', $carId)->value('car_no') ?? ''));
+                }
+            }
+        }
+
+        $binCount = 0;
+        if ($carId > 0) {
+            $binCount = (int) DB::table('tb_tank_no_scan')
+                ->where('inactive', 0)
+                ->where('dt_group', 'car')
+                ->where('group_id', $carId)
+                ->count();
+        }
+
+        $txnIds = [];
+        foreach ($rows as $row) {
+            $id = (int) ($row->id ?? 0);
+            if ($id > 0) {
+                $txnIds[] = $id;
+            }
+        }
+
+        $wasteKg = 0.0;
+        $tankKg = 0.0;
+        if ($txnIds !== []) {
+            $sums = DB::table('tb_transaction_dtl')
+                ->whereIn('transaction_id', $txnIds)
+                ->where('inactive', 0)
+                ->selectRaw('COALESCE(SUM(waste_weight), 0) AS waste_kg, COALESCE(SUM(tank_weight), 0) AS tank_kg')
+                ->first();
+            $wasteKg = (float) ($sums->waste_kg ?? 0);
+            $tankKg = (float) ($sums->tank_kg ?? 0);
+        }
+
+        return [
+            'car_id' => $carId,
+            'car_no' => $carNo,
+            'bin_count' => $binCount,
+            'tank_weight_kg' => round($tankKg, 2),
+            'waste_weight_kg' => round($wasteKg, 2),
+        ];
+    }
+
+    /**
+     * @param  array<int, mixed>  $bindingsBeforeOrderBy
+     * @return array{0: string, 1: array<int, mixed>}
+     */
+    private function appendFactoryEmployeeScope(
+        string $sql,
+        array $bindingsBeforeOrderBy,
+        User $user,
+        string $insertBeforeOrderBy,
+    ): array {
+        /** @var Builder $allowed */
+        $allowed = DB::table('tb_transaction as scope_tx')
+            ->select('scope_tx.id')
+            ->where('scope_tx.inactive', 0)
+            ->where('scope_tx.factory_id', '>', 0)
+            ->whereNotNull('scope_tx.hospital_checked_out_at')
+            ->whereNull('scope_tx.completed_at');
+        MobileEmployeeTransactionScope::constrainForUser($allowed, $user, 'scope_tx');
+
+        $scopeSql = ' AND a.id IN ('.$allowed->toSql().')';
+        $insertAt = stripos($sql, $insertBeforeOrderBy);
+        if ($insertAt === false) {
+            $sql .= $scopeSql;
+        } else {
+            $sql = substr($sql, 0, $insertAt).$scopeSql."\n            ".substr($sql, $insertAt);
+        }
+
+        return [
+            $sql,
+            array_merge($bindingsBeforeOrderBy, $allowed->getBindings()),
+        ];
     }
 
     /**

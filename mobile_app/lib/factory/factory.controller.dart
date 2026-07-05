@@ -8,12 +8,45 @@ import 'package:flutterapp/utils/map_launch_util.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 
+class TruckLoadSummary {
+  const TruckLoadSummary({
+    this.carId = 0,
+    this.carNo = '',
+    this.binCount = 0,
+    this.tankWeightKg = 0,
+    this.wasteWeightKg = 0,
+  });
+
+  final int carId;
+  final String carNo;
+  final int binCount;
+  final double tankWeightKg;
+  final double wasteWeightKg;
+
+  bool get hasData => carId > 0 || binCount > 0 || wasteWeightKg > 0;
+
+  static TruckLoadSummary fromJson(dynamic raw) {
+    if (raw is! Map) {
+      return const TruckLoadSummary();
+    }
+    final m = Map<String, dynamic>.from(raw);
+    return TruckLoadSummary(
+      carId: int.tryParse('${m['car_id'] ?? 0}') ?? 0,
+      carNo: '${m['car_no'] ?? ''}'.trim(),
+      binCount: int.tryParse('${m['bin_count'] ?? 0}') ?? 0,
+      tankWeightKg: double.tryParse('${m['tank_weight_kg'] ?? 0}') ?? 0,
+      wasteWeightKg: double.tryParse('${m['waste_weight_kg'] ?? 0}') ?? 0,
+    );
+  }
+}
+
 class FactoryListSnapshot {
   FactoryListSnapshot({
     required this.items,
     required this.updatedAt,
     required this.fromCache,
     required this.isRefreshing,
+    this.truckLoadSummary = const TruckLoadSummary(),
     this.networkFailed = false,
     this.hasMore = false,
     this.isLoadingMore = false,
@@ -23,6 +56,7 @@ class FactoryListSnapshot {
   final DateTime? updatedAt;
   final bool fromCache;
   final bool isRefreshing;
+  final TruckLoadSummary truckLoadSummary;
   final bool networkFailed;
   final bool hasMore;
   final bool isLoadingMore;
@@ -33,6 +67,7 @@ class FactoryServices {
   bool _loadingMore = false;
   int _currentPage = 1;
   static const int _perPage = 40;
+  TruckLoadSummary truckLoadSummary = const TruckLoadSummary();
 
   bool _parseHasMore(Map<String, dynamic> body) {
     final p = body['pagination'];
@@ -41,12 +76,14 @@ class FactoryServices {
     }
     return false;
   }
+
   Future<void> loadTransactions(
     BuildContext context, {
     required void Function(FactoryListSnapshot snap) onUpdate,
     bool forceRefresh = false,
     bool loadMore = false,
     List<HospitalsModel> existingItems = const [],
+    TruckLoadSummary existingSummary = const TruckLoadSummary(),
   }) async {
     if (loadMore) {
       if (!hasMore || _loadingMore) return;
@@ -57,6 +94,7 @@ class FactoryServices {
           updatedAt: null,
           fromCache: false,
           isRefreshing: false,
+          truckLoadSummary: existingSummary,
           hasMore: hasMore,
           isLoadingMore: true,
         ),
@@ -76,6 +114,7 @@ class FactoryServices {
           updatedAt: cached.updatedAt,
           fromCache: true,
           isRefreshing: true,
+          truckLoadSummary: existingSummary,
         ),
       );
     } else if (!loadMore && !forceRefresh) {
@@ -95,6 +134,7 @@ class FactoryServices {
 
     List<HospitalsModel> listData = <HospitalsModel>[];
     var networkOk = false;
+    var summary = existingSummary;
 
     final page = loadMore ? _currentPage + 1 : 1;
     try {
@@ -102,6 +142,7 @@ class FactoryServices {
         'id': '',
         'page': page.toString(),
         'per_page': _perPage.toString(),
+        if (forceRefresh) 'refresh': '1',
       }, context, null);
       if (res['statusCode'] == 200) {
         final body = json.decode(res['body']) as Map<String, dynamic>;
@@ -111,6 +152,8 @@ class FactoryServices {
           listData = loadMore ? [...existingItems, ...pageItems] : pageItems;
           hasMore = _parseHasMore(body);
           _currentPage = page;
+          summary = TruckLoadSummary.fromJson(body['truck_load_summary']);
+          truckLoadSummary = summary;
           networkOk = true;
           if (!loadMore) {
             await FactoryListCache.instance.save(listData);
@@ -134,6 +177,7 @@ class FactoryServices {
           updatedAt: DateTime.now(),
           fromCache: false,
           isRefreshing: false,
+          truckLoadSummary: summary,
           hasMore: hasMore,
           isLoadingMore: false,
         ),
@@ -148,6 +192,7 @@ class FactoryServices {
           updatedAt: cached.updatedAt,
           fromCache: true,
           isRefreshing: false,
+          truckLoadSummary: existingSummary,
           networkFailed: true,
           hasMore: false,
           isLoadingMore: false,
@@ -162,6 +207,7 @@ class FactoryServices {
         updatedAt: null,
         fromCache: false,
         isRefreshing: false,
+        truckLoadSummary: existingSummary,
         networkFailed: !loadMore,
         hasMore: hasMore,
         isLoadingMore: false,

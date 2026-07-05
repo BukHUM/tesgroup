@@ -17,6 +17,34 @@ class FactoryVisitApi {
     return _sv.getEnvelope(null);
   }
 
+  Future<MobileApiEnvelope> eligible({
+    required int carId,
+    required int factoryId,
+    String? date,
+  }) async {
+    _sv.apiUrl = 'api/mobile/factory-visit/eligible';
+    return _sv.postEnvelope({
+      'car_id': carId,
+      'factory_id': factoryId,
+      if (date != null) 'date': date,
+    }, null);
+  }
+
+  Future<MobileApiEnvelope> openVisit({
+    required int carId,
+    required int factoryId,
+    required List<int> transactionIds,
+    String? date,
+  }) async {
+    _sv.apiUrl = 'api/mobile/factory-visit/open';
+    return _sv.postEnvelope({
+      'car_id': carId,
+      'factory_id': factoryId,
+      'transaction_ids': transactionIds,
+      if (date != null) 'date': date,
+    }, null);
+  }
+
   Future<MobileApiEnvelope> weighGross(int visitId, double weightKg) async {
     _sv.apiUrl = 'api/mobile/factory-visit/$visitId/weigh-gross';
     return _sv.postEnvelope({'weight_kg': weightKg}, null);

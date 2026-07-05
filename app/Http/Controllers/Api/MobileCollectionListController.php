@@ -178,19 +178,49 @@ class MobileCollectionListController extends Controller
         $data = [];
         $msg = '';
         $success = 'true';
+        $truckLoadSummary = [
+            'car_id' => 0,
+            'car_no' => '',
+            'bin_count' => 0,
+            'tank_weight_kg' => 0.0,
+            'waste_weight_kg' => 0.0,
+        ];
 
         try {
+            $authUser = $request->user();
+            $user = MobileAuthUserResolver::toUser($authUser);
+            if ($user === null) {
+                return $this->mobileJsonResponse([
+                    'fnsuccess' => 'false',
+                    'data' => [],
+                    'hoscode' => [],
+                    'message' => 'กรุณาเข้าสู่ระบบใหม่',
+                    'truck_load_summary' => $truckLoadSummary,
+                ], 401);
+            }
+
             $pagination = MobileListPagination::fromRequest($request);
             $include = MobileListIncludeFlags::fromRequest($request);
             $listQuery = app(MobileOpenTransactionListQuery::class);
             $builtListCache = app(MobileFactoryBuiltListCache::class);
             $forceRefresh = in_array($request->input('refresh'), [1, '1', true, 'true'], true);
 
+            $fullRows = [];
             [$data, $total] = $builtListCache->paginate(
+                $user,
                 $pagination,
                 $forceRefresh,
-                static fn (): array => $listQuery->fetchAllFactoryOpenRows(),
+                function () use ($listQuery, $user, &$fullRows): array {
+                    $fullRows = $listQuery->fetchAllFactoryRowsForUser($user);
+
+                    return $fullRows;
+                },
             );
+
+            if ($fullRows === []) {
+                $fullRows = $listQuery->fetchAllFactoryRowsForUser($user);
+            }
+            $truckLoadSummary = $listQuery->buildTruckLoadSummaryForUser($user, $fullRows);
 
             $hoscode = $include->includeHoscode ? $listQuery->fetchHospitalCodes() : [];
 
@@ -200,6 +230,7 @@ class MobileCollectionListController extends Controller
                 'hoscode' => $hoscode,
                 'message' => $msg,
                 'pagination' => $pagination->meta($total),
+                'truck_load_summary' => $truckLoadSummary,
             ]);
         } catch (\Throwable $e) {
             $msg = $e->getMessage();
@@ -210,6 +241,7 @@ class MobileCollectionListController extends Controller
             'fnsuccess' => $success,
             'data' => $data,
             'message' => $msg,
+            'truck_load_summary' => $truckLoadSummary,
         ]);
     }
 

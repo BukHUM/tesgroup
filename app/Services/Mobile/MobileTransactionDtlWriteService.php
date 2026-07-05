@@ -90,7 +90,8 @@ class MobileTransactionDtlWriteService
         ], $this->dtlHasQrcodeColumn() ? ['qrcode' => $qrcode] : []));
 
         $this->listCache->forgetForUser($updateBy);
-        $this->factoryListCache->forget();
+        $gateUser = User::query()->find($updateBy);
+        $this->factoryListCache->forget($gateUser instanceof User ? $gateUser : null);
 
         return [
             'ok' => true,
@@ -159,7 +160,8 @@ class MobileTransactionDtlWriteService
         ]);
 
         $this->listCache->forgetForUser($updateBy);
-        $this->factoryListCache->forget();
+        $gateUser = User::query()->find($updateBy);
+        $this->factoryListCache->forget($gateUser instanceof User ? $gateUser : null);
 
         return ['ok' => true, 'data' => $this->listRows($transactionId)];
     }

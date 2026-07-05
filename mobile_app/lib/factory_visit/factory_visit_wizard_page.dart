@@ -6,9 +6,14 @@ import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
 class FactoryVisitWizardPage extends StatefulWidget {
-  const FactoryVisitWizardPage({super.key, required this.visitId});
+  const FactoryVisitWizardPage({
+    super.key,
+    required this.visitId,
+    this.driverMode = false,
+  });
 
   final int visitId;
+  final bool driverMode;
 
   @override
   State<FactoryVisitWizardPage> createState() => _FactoryVisitWizardPageState();
@@ -20,6 +25,18 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
   final BluetoothServices _bt = BluetoothServices();
   Map<String, dynamic> _visit = <String, dynamic>{};
   bool _loading = true;
+
+  bool get _canApprove {
+    if (widget.driverMode) return false;
+    return _visit['can_approve'] == true;
+  }
+
+  bool get _awaitingPlantApproval {
+    final status = '${_visit['status'] ?? ''}'.toLowerCase();
+    return status.contains('tare') ||
+        status.contains('pending') ||
+        _visit['tare_weight_kg'] != null;
+  }
 
   @override
   void dispose() {
@@ -95,6 +112,14 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     }
     _weightCtrl.clear();
     await _load();
+    if (!mounted) return;
+    if (widget.driverMode) {
+      await Services().alertOK(
+        context,
+        'บันทึกแล้ว',
+        'ชั่งรถเปล่าเรียบร้อย — รอโรงกำจัดอนุมัติรับมอบ',
+      );
+    }
   }
 
   Future<void> _approve() async {
@@ -111,6 +136,7 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
   @override
   Widget build(BuildContext context) {
     final status = '${_visit['status'] ?? ''}';
+    final showWeighSteps = !_awaitingPlantApproval || _visit['tare_weight_kg'] == null;
     return TesScreenScaffold(
         title: 'ชั่งทั้งคัน',
         body: _loading
@@ -125,22 +151,33 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                     Text('น้ำหนักรถเปล่า: ${_visit['tare_weight_kg']} kg'),
                   if (_visit['net_weight_kg'] != null)
                     Text('น้ำหนักสุทธิ: ${_visit['net_weight_kg']} kg', style: AppTheme.prompt(fontSize: 16, color: AppTheme.primary700)),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _weightCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'น้ำหนักจากเครื่องชั่ง (kg)', border: OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 8),
-                  TesGradientActionButton(label: 'อ่านจากเครื่องชั่ง BT', onPressed: _readScale, gradientColors: AppGradients.homeMenuFirstWeight),
-                  const SizedBox(height: 16),
-                  TesGradientActionButton(label: '1. ชั่งรวม (รถ+ของ)', onPressed: _gross, gradientColors: AppGradients.homeMenuHospital),
-                  const SizedBox(height: 8),
-                  TesGradientActionButton(label: '2. นำของลงแล้ว', onPressed: _unload, gradientColors: AppGradients.homeMenuFactory),
-                  const SizedBox(height: 8),
-                  TesGradientActionButton(label: '3. ชั่งรถเปล่า', onPressed: _tare, gradientColors: AppGradients.homeMenuFirstWeight),
-                  const SizedBox(height: 8),
-                  TesGradientActionButton(label: '4. อนุมัติรับมอบ', onPressed: _approve, gradientColors: AppGradients.arrived),
+                  if (widget.driverMode && _visit['tare_weight_kg'] != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'รอโรงกำจัดอนุมัติรับมอบ',
+                      style: AppTheme.prompt(fontSize: 15, color: AppTheme.warningDark),
+                    ),
+                  ],
+                  if (showWeighSteps) ...[
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _weightCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'น้ำหนักจากเครื่องชั่ง (kg)', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 8),
+                    TesGradientActionButton(label: 'อ่านจากเครื่องชั่ง BT', onPressed: _readScale, gradientColors: AppGradients.homeMenuFirstWeight),
+                    const SizedBox(height: 16),
+                    TesGradientActionButton(label: '1. ชั่งรวม (รถ+ของ)', onPressed: _gross, gradientColors: AppGradients.homeMenuHospital),
+                    const SizedBox(height: 8),
+                    TesGradientActionButton(label: '2. นำของลงแล้ว', onPressed: _unload, gradientColors: AppGradients.homeMenuFactory),
+                    const SizedBox(height: 8),
+                    TesGradientActionButton(label: '3. ชั่งรถเปล่า', onPressed: _tare, gradientColors: AppGradients.homeMenuFirstWeight),
+                  ],
+                  if (_canApprove) ...[
+                    const SizedBox(height: 8),
+                    TesGradientActionButton(label: '4. อนุมัติรับมอบ', onPressed: _approve, gradientColors: AppGradients.arrived),
+                  ],
                 ],
               ),
     );

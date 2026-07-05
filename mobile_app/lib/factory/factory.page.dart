@@ -3,6 +3,9 @@ import 'package:flutterapp/change/change.page.dart';
 import 'package:flutterapp/empscan/empscan.controller.dart';
 import 'package:flutterapp/factory/factory.controller.dart';
 import 'package:flutterapp/factory/factorydtl/factorydtl.page.dart';
+import 'package:flutterapp/factory_visit/factory_visit_api.dart';
+import 'package:flutterapp/factory_visit/factory_visit_wizard_page.dart';
+import 'package:flutterapp/hospitals/hospital_collection_status_visual.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
@@ -20,7 +23,9 @@ class FactoryPage extends StatefulWidget {
 
 class _FactoryPageState extends State<FactoryPage> {
   List<HospitalsModel> data = <HospitalsModel>[];
+  TruckLoadSummary _truckSummary = const TruckLoadSummary();
   bool _isRefreshing = true;
+  bool _openingWeighWizard = false;
   DateTime? _listUpdatedAt;
   bool _networkFailed = false;
   bool _hasMore = false;
@@ -50,10 +55,12 @@ class _FactoryPageState extends State<FactoryPage> {
       context,
       loadMore: true,
       existingItems: data,
+      existingSummary: _truckSummary,
       onUpdate: (snap) {
         if (!mounted) return;
         setState(() {
           data = snap.items;
+          _truckSummary = snap.truckLoadSummary;
           _hasMore = snap.hasMore;
           _loadingMore = snap.isLoadingMore;
         });
@@ -115,7 +122,7 @@ class _FactoryPageState extends State<FactoryPage> {
             child: Text(
               _networkFailed
                   ? 'ไม่สามารถโหลดรายการได้ — ดึงลงเพื่อลองใหม่'
-                  : 'ไม่มีรายการ',
+                  : 'ไม่มีรายการที่กำลังส่งไปโรงกำจัด — เช็คเอาท์จากโรงพยาบาลก่อน',
               textAlign: TextAlign.center,
               style: AppTheme.prompt(
                 fontSize: 15,
@@ -134,13 +141,14 @@ class _FactoryPageState extends State<FactoryPage> {
         top: AppTheme.gapMd,
         bottom: AppTheme.gapXl,
       ),
-      itemCount: data.length + (_bannerExtraItems()) + (_loadingMore ? 1 : 0),
+      itemCount: data.length + (_headerExtraItems()) + (_loadingMore ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index == 0 && _statusBanner() != null) {
-          return _statusBanner()!;
+        final header = _headerWidgetAt(index);
+        if (header != null) {
+          return header;
         }
-        final bannerOffset = _statusBanner() != null ? 1 : 0;
-        if (_loadingMore && index == data.length + bannerOffset) {
+        final headerOffset = _headerExtraItems();
+        if (_loadingMore && index == data.length + headerOffset) {
           return const Padding(
             padding: EdgeInsets.all(AppTheme.gapMd),
             child: Center(
@@ -152,8 +160,9 @@ class _FactoryPageState extends State<FactoryPage> {
             ),
           );
         }
-        final dataIndex = index - bannerOffset;
+        final dataIndex = index - headerOffset;
         final d = data[dataIndex];
+        final visual = HospitalCollectionStatusVisual.forModel(d);
         return TesListCard(
           margin: const EdgeInsets.symmetric(
             horizontal: AppTheme.screenPaddingH,
@@ -188,6 +197,29 @@ class _FactoryPageState extends State<FactoryPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    if (visual.showStatusChip)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: visual.backgroundColor,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: visual.borderColor),
+                          ),
+                          child: Text(
+                            visual.label,
+                            style: GoogleFonts.prompt(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: visual.accentColor,
+                            ),
+                          ),
+                        ),
+                      ),
                     Text(
                       'วันที่: ${ThaiDateFormat.formatDocDate(d.docdate)}   ${d.orderno}',
                       style: GoogleFonts.prompt(
@@ -222,7 +254,162 @@ class _FactoryPageState extends State<FactoryPage> {
     );
   }
 
-  int _bannerExtraItems() => _statusBanner() != null ? 1 : 0;
+  int _headerExtraItems() => _headerWidgets().length;
+
+  List<Widget> _headerWidgets() {
+    final items = <Widget>[];
+    final summary = _truckSummaryCard();
+    if (summary != null) items.add(summary);
+    final weigh = _weighAllButton();
+    if (weigh != null) items.add(weigh);
+    final banner = _statusBanner();
+    if (banner != null) items.add(banner);
+    return items;
+  }
+
+  Widget? _headerWidgetAt(int index) {
+    final headers = _headerWidgets();
+    if (index < headers.length) {
+      return headers[index];
+    }
+    return null;
+  }
+
+  Widget? _truckSummaryCard() {
+    if (!_truckSummary.hasData && data.isEmpty) {
+      return null;
+    }
+    final sv = Services();
+    final carLabel = _truckSummary.carNo.isNotEmpty
+        ? _truckSummary.carNo
+        : (data.isNotEmpty ? data.first.carno : '—');
+    final bins = _truckSummary.binCount;
+    final tankKg = sv.fnnum(_truckSummary.tankWeightKg, 1);
+    final wasteKg = sv.fnnum(_truckSummary.wasteWeightKg, 1);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        0,
+        AppTheme.screenPaddingH,
+        AppTheme.gapSm,
+      ),
+      child: TesListCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'สรุปบนรถ${carLabel != '—' ? ' · $carLabel' : ''}',
+              style: AppTheme.prompt(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.gray800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'ถังบนรถ $bins ถัง · น้ำหนักถัง $tankKg กก. · น้ำหนักขยะ $wasteKg กก.',
+              style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray700),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget? _weighAllButton() {
+    if (data.isEmpty) return null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        0,
+        AppTheme.screenPaddingH,
+        AppTheme.gapSm,
+      ),
+      child: TesGradientActionButton(
+        label: _openingWeighWizard ? 'กำลังเปิดชั่งทั้งคัน…' : 'ชั่งทั้งคัน',
+        gradientColors: AppGradients.homeMenuFactory,
+        enabled: !_openingWeighWizard,
+        onPressed: () => _startWeighAll(),
+      ),
+    );
+  }
+
+  Future<void> _startWeighAll() async {
+    if (data.isEmpty || _openingWeighWizard) return;
+
+    final carId = _truckSummary.carId > 0
+        ? _truckSummary.carId
+        : (int.tryParse(data.first.carid) ?? 0);
+    final factoryId = int.tryParse(data.first.factoryid) ?? 0;
+    if (carId <= 0 || factoryId <= 0) {
+      await Services().alertOK(
+        context,
+        'ชั่งทั้งคัน',
+        'ไม่พบข้อมูลรถหรือโรงกำจัด — โหลดรายการใหม่',
+      );
+      return;
+    }
+
+    final txnIds = data
+        .map((d) => int.tryParse(d.id) ?? 0)
+        .where((id) => id > 0)
+        .toList();
+    if (txnIds.isEmpty) {
+      await Services().alertOK(context, 'ชั่งทั้งคัน', 'ไม่มีรายการที่พร้อมชั่ง');
+      return;
+    }
+
+    setState(() => _openingWeighWizard = true);
+    try {
+      final api = FactoryVisitApi();
+      final openEnvelope = await api.openVisit(
+        carId: carId,
+        factoryId: factoryId,
+        transactionIds: txnIds,
+      );
+      if (!mounted) return;
+
+      var visitId = 0;
+      if (openEnvelope.data is Map) {
+        visitId = int.tryParse(
+              '${(openEnvelope.data as Map)['id']}',
+            ) ??
+            0;
+      }
+
+      if (!openEnvelope.success) {
+        if (visitId <= 0) {
+          await Services().alertOK(
+            context,
+            'ชั่งทั้งคัน',
+            openEnvelope.userMessage,
+          );
+          return;
+        }
+      }
+
+      if (visitId <= 0) {
+        await Services().alertOK(
+          context,
+          'ชั่งทั้งคัน',
+          'ไม่พบรหัสรอบชั่ง — ลองใหม่อีกครั้ง',
+        );
+        return;
+      }
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => FactoryVisitWizardPage(
+            visitId: visitId,
+            driverMode: true,
+          ),
+        ),
+      );
+      if (!mounted) return;
+      await getData(force: true);
+    } finally {
+      if (mounted) setState(() => _openingWeighWizard = false);
+    }
+  }
 
   Widget? _statusBanner() {
     if (_isPreparingDtl) {
@@ -383,6 +570,7 @@ class _FactoryPageState extends State<FactoryPage> {
         if (!mounted) return;
         setState(() {
           data = snap.items;
+          _truckSummary = snap.truckLoadSummary;
           _isRefreshing = snap.isRefreshing;
           _listUpdatedAt = snap.updatedAt;
           _networkFailed = snap.networkFailed;

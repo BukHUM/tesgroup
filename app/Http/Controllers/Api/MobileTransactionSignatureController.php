@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
+use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileFactoryBuiltListCache;
 use App\Services\Mobile\MobileHomeCollectionStatsCache;
 use App\Services\Mobile\MobileHospitalBuiltListCache;
@@ -105,7 +106,8 @@ class MobileTransactionSignatureController extends Controller
             if ($actorId > 0) {
                 app(MobileHospitalBuiltListCache::class)->forgetForUser($actorId);
                 app(MobileHomeCollectionStatsCache::class)->forgetForUser($actorId);
-                app(MobileFactoryBuiltListCache::class)->forget();
+                $gateUser = MobileAuthUserResolver::toUser($request->user());
+                app(MobileFactoryBuiltListCache::class)->forget($gateUser);
                 app(\App\Services\Mobile\MobileTransactionEmpEnvelopeCache::class)->forget((int) $transactionId);
             }
 
