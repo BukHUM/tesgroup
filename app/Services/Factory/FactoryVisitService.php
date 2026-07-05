@@ -71,6 +71,24 @@ class FactoryVisitService
     ): array {
         $visitDate = $visitDate ?? now()->format('Y-m-d');
 
+        $existingOpen = FactoryVisit::query()
+            ->where('inactive', 0)
+            ->where('car_id', $carId)
+            ->where('factory_id', $factoryId)
+            ->whereDate('visit_date', $visitDate)
+            ->whereIn('status', FactoryVisitStatus::openStatuses())
+            ->first();
+
+        if ($existingOpen) {
+            $this->syncEligibleTransactions($existingOpen, $carId, $factoryId, $visitDate);
+
+            return [
+                'ok' => true,
+                'message' => 'ดำเนินการชั่งต่อจากรอบที่เปิดอยู่',
+                'visit' => $this->presenter->listItem($existingOpen->fresh()),
+            ];
+        }
+
         $transactions = $this->loadEligibleTransactions($carId, $factoryId, $visitDate, $transactionIds);
         if ($transactions->isEmpty()) {
             return ['ok' => false, 'message' => 'ไม่พบรายการที่พร้อมรับเข้าโรงกำจัด'];
@@ -83,22 +101,6 @@ class FactoryVisitService
 
         $routeId = (int) $routeIds->first();
         $driverId = (int) ($transactions->first()->driver_id ?: $transactions->first()->resolvedDriverId() ?: 0);
-
-        $existingOpen = FactoryVisit::query()
-            ->where('inactive', 0)
-            ->where('car_id', $carId)
-            ->where('factory_id', $factoryId)
-            ->whereDate('visit_date', $visitDate)
-            ->whereIn('status', FactoryVisitStatus::openStatuses())
-            ->first();
-
-        if ($existingOpen) {
-            return [
-                'ok' => false,
-                'message' => 'มีรอบรับรถเปิดอยู่แล้วสำหรับคันนี้วันนี้',
-                'visit' => $this->presenter->listItem($existingOpen),
-            ];
-        }
 
         $visit = DB::transaction(function () use ($carId, $factoryId, $routeId, $driverId, $visitDate, $transactions, $userId) {
             $now = now();

@@ -5,6 +5,7 @@ import 'package:flutterapp/factory/factory.controller.dart';
 import 'package:flutterapp/factory/factorydtl/factorydtl.page.dart';
 import 'package:flutterapp/factory_visit/factory_visit_api.dart';
 import 'package:flutterapp/factory_visit/factory_visit_wizard_page.dart';
+import 'package:flutterapp/hospitals/hospitals_hub_list_ui.dart';
 import 'package:flutterapp/hospitals/hospital_collection_status_visual.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -14,6 +15,18 @@ import 'package:flutterapp/utils/thai_date_format.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+
+class _FactoryGroup {
+  const _FactoryGroup({
+    required this.factoryId,
+    required this.factoryName,
+    required this.items,
+  });
+
+  final String factoryId;
+  final String factoryName;
+  final List<HospitalsModel> items;
+}
 
 class FactoryPage extends StatefulWidget {
   const FactoryPage({super.key});
@@ -142,116 +155,181 @@ class _FactoryPageState extends State<FactoryPage> {
         top: AppTheme.gapMd,
         bottom: AppTheme.gapXl,
       ),
-      itemCount: data.length + (_headerExtraItems()) + (_loadingMore ? 1 : 0),
-      itemBuilder: (context, index) {
-        final header = _headerWidgetAt(index);
-        if (header != null) {
-          return header;
-        }
-        final headerOffset = _headerExtraItems();
-        if (_loadingMore && index == data.length + headerOffset) {
-          return const Padding(
-            padding: EdgeInsets.all(AppTheme.gapMd),
-            child: Center(
-              child: SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2),
+      itemCount: _listRowCount(),
+      itemBuilder: (context, index) => _buildListRow(context, index),
+    );
+  }
+
+  List<_FactoryGroup> get _factoryGroups {
+    final map = <String, _FactoryGroup>{};
+    final order = <String>[];
+    for (final d in data) {
+      final key = d.factoryid.trim().isNotEmpty ? d.factoryid : d.factoryname;
+      if (!map.containsKey(key)) {
+        map[key] = _FactoryGroup(
+          factoryId: d.factoryid,
+          factoryName: d.factoryname,
+          items: <HospitalsModel>[],
+        );
+        order.add(key);
+      }
+      map[key] = _FactoryGroup(
+        factoryId: map[key]!.factoryId,
+        factoryName: map[key]!.factoryName,
+        items: [...map[key]!.items, d],
+      );
+    }
+    return order.map((k) => map[k]!).toList();
+  }
+
+  int _listRowCount() {
+    var count = _headerExtraItems();
+    for (final group in _factoryGroups) {
+      count += 1 + group.items.length;
+    }
+    if (_loadingMore) count += 1;
+    return count;
+  }
+
+  Widget _buildListRow(BuildContext context, int index) {
+    final header = _headerWidgetAt(index);
+    if (header != null) return header;
+
+    var row = index - _headerExtraItems();
+    for (var gi = 0; gi < _factoryGroups.length; gi++) {
+      final group = _factoryGroups[gi];
+      if (row == 0) {
+        return _factorySectionHeader(group, isFirst: gi == 0);
+      }
+      row--;
+      if (row < group.items.length) {
+        return _factoryDisposalCard(context, group.items[row]);
+      }
+      row -= group.items.length;
+    }
+
+    if (_loadingMore) {
+      return const Padding(
+        padding: EdgeInsets.all(AppTheme.gapMd),
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _factorySectionHeader(_FactoryGroup group, {required bool isFirst}) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        isFirst ? AppTheme.gapSm : AppTheme.gapMd,
+        AppTheme.screenPaddingH,
+        AppTheme.gapSm,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(
+              FontAwesomeIcons.industry,
+              size: 14,
+              color: AppTheme.primary600,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              group.factoryName,
+              style: AppTheme.prompt(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.gray800,
+                height: 1.25,
               ),
             ),
-          );
-        }
-        final dataIndex = index - headerOffset;
-        final d = data[dataIndex];
-        final visual = HospitalCollectionStatusVisual.forModel(d);
-        return TesListCard(
-          margin: const EdgeInsets.symmetric(
-            horizontal: AppTheme.screenPaddingH,
-            vertical: AppTheme.gapSm,
           ),
-          padding: EdgeInsets.zero,
+          const SizedBox(width: 8),
+          Text(
+            '${group.items.length} รายการ',
+            style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _factoryDisposalCard(BuildContext context, HospitalsModel d) {
+    final visual = HospitalCollectionStatusVisual.forModel(d);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTheme.screenPaddingH,
+        vertical: 3,
+      ),
+      child: Material(
+        color: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          side: BorderSide(color: visual.borderColor, width: 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              left: BorderSide(color: visual.accentColor, width: 4),
+            ),
+          ),
           child: Theme(
             data: Theme.of(context).copyWith(
               dividerColor: Colors.transparent,
+              visualDensity: VisualDensity.compact,
             ),
             child: ExpansionTile(
-              tilePadding: const EdgeInsets.symmetric(
-                horizontal: AppTheme.screenPaddingH,
-                vertical: AppTheme.gapSm,
-              ),
+              tilePadding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
               childrenPadding: const EdgeInsets.fromLTRB(
-                AppTheme.gapMd,
+                AppTheme.gapSm,
                 0,
-                AppTheme.gapMd,
-                AppTheme.gapMd,
+                AppTheme.gapSm,
+                AppTheme.gapSm,
               ),
-              title: Text(
-                d.hospitalname,
-                style: GoogleFonts.prompt(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.gray800,
-                ),
+              leading: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: HospitalCollectionStatusLeading(visual: visual),
               ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    if (visual.showStatusChip)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: visual.backgroundColor,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: visual.borderColor),
-                          ),
-                          child: Text(
-                            visual.label,
-                            style: GoogleFonts.prompt(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: visual.accentColor,
-                            ),
-                          ),
-                        ),
-                      ),
-                    Text(
-                      'วันที่: ${ThaiDateFormat.formatDocDate(d.docdate)}   ${d.orderno}',
-                      style: GoogleFonts.prompt(
-                        fontSize: 12,
-                        color: AppTheme.gray600,
-                      ),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    d.hospitalname,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.prompt(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.gray800,
+                      height: 1.2,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      d.factoryname,
-                      style: GoogleFonts.prompt(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.primary600,
-                      ),
-                    ),
-                    Text(
-                      'ตำแหน่ง: ${d.faclat},${d.faclong}',
-                      style: GoogleFonts.prompt(
-                        fontSize: 13,
-                        color: AppTheme.primary500,
-                      ),
-                    ),
+                  ),
+                  if (visual.showStatusChip) ...[
+                    const SizedBox(height: 2),
+                    HospitalCollectionStatusChip(visual: visual),
                   ],
-                ),
+                  const SizedBox(height: 2),
+                  HospitalsHubListUi.transactionMeta(d),
+                ],
               ),
               children: <Widget>[expandScanQrCode(d)],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -294,23 +372,34 @@ class _FactoryPageState extends State<FactoryPage> {
         AppTheme.screenPaddingH,
         AppTheme.gapSm,
       ),
-      child: TesListCard(
-        padding: const EdgeInsets.all(AppTheme.gapMd),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.gapMd,
+          AppTheme.gapMd,
+          AppTheme.gapMd,
+          12,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          border: Border.all(color: AppTheme.gray200),
+          boxShadow: AppTheme.cardShadow,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
                     color: AppTheme.primary50,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(9),
                   ),
                   child: const Icon(
                     FontAwesomeIcons.truck,
-                    size: 18,
+                    size: 16,
                     color: AppTheme.primary600,
                   ),
                 ),
@@ -341,41 +430,43 @@ class _FactoryPageState extends State<FactoryPage> {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _truckSummaryStatTile(
-                    icon: FontAwesomeIcons.dumpster,
-                    iconColor: AppTheme.primary700,
-                    iconBg: AppTheme.primary50,
-                    label: 'ถังบนรถ',
-                    value: '$bins',
-                    unit: 'ถัง',
+            IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _truckSummaryStatTile(
+                      icon: FontAwesomeIcons.dumpster,
+                      iconColor: AppTheme.primary700,
+                      iconBg: AppTheme.primary50,
+                      label: 'ถังบนรถ',
+                      value: '$bins',
+                      unit: 'ถัง',
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _truckSummaryStatTile(
-                    icon: FontAwesomeIcons.weightScale,
-                    iconColor: AppTheme.warningDark,
-                    iconBg: const Color(0xFFFFF3E0),
-                    label: 'น้ำหนักถัง',
-                    value: tankKg,
-                    unit: 'กก.',
+                  const _TruckSummaryDivider(),
+                  Expanded(
+                    child: _truckSummaryStatTile(
+                      icon: FontAwesomeIcons.weightScale,
+                      iconColor: AppTheme.warningDark,
+                      iconBg: const Color(0xFFFFF3E0),
+                      label: 'น้ำหนักถัง',
+                      value: tankKg,
+                      unit: 'กก.',
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _truckSummaryStatTile(
-                    icon: FontAwesomeIcons.biohazard,
-                    iconColor: AppTheme.error,
-                    iconBg: const Color(0xFFFFEBEE),
-                    label: 'น้ำหนักขยะ',
-                    value: wasteKg,
-                    unit: 'กก.',
+                  const _TruckSummaryDivider(),
+                  Expanded(
+                    child: _truckSummaryStatTile(
+                      icon: FontAwesomeIcons.biohazard,
+                      iconColor: AppTheme.error,
+                      iconBg: const Color(0xFFFFEBEE),
+                      label: 'น้ำหนักขยะ',
+                      value: wasteKg,
+                      unit: 'กก.',
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             Text(
@@ -396,23 +487,18 @@ class _FactoryPageState extends State<FactoryPage> {
     required String value,
     required String unit,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppTheme.gray50,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppTheme.gray200),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: Column(
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: 28,
+            height: 28,
             decoration: BoxDecoration(
               color: iconBg,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 14, color: iconColor),
+            child: Icon(icon, size: 13, color: iconColor),
           ),
           const SizedBox(height: 6),
           Text(
@@ -422,7 +508,7 @@ class _FactoryPageState extends State<FactoryPage> {
             overflow: TextOverflow.ellipsis,
             style: AppTheme.prompt(fontSize: 10, color: AppTheme.gray600),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             value,
             style: AppTheme.prompt(
@@ -502,14 +588,12 @@ class _FactoryPageState extends State<FactoryPage> {
       }
 
       if (!openEnvelope.success) {
-        if (visitId <= 0) {
-          await Services().alertOK(
-            context,
-            'ชั่งทั้งคัน',
-            openEnvelope.userMessage,
-          );
-          return;
-        }
+        await Services().alertOK(
+          context,
+          'ชั่งทั้งคัน',
+          openEnvelope.userMessage,
+        );
+        return;
       }
 
       if (visitId <= 0) {
@@ -702,6 +786,19 @@ class _FactoryPageState extends State<FactoryPage> {
           _loadingMore = snap.isLoadingMore;
         });
       },
+    );
+  }
+}
+
+class _TruckSummaryDivider extends StatelessWidget {
+  const _TruckSummaryDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      color: AppTheme.gray200,
     );
   }
 }
