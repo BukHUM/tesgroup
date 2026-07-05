@@ -187,7 +187,7 @@ class Services {
   Future<bool> alertOK(dynamic context, String title, String content) =>
       ServicesDialogs.alertOK(context as BuildContext, title, content);
 
-  Flushbar flushBarAlert(
+  Flushbar? flushBarAlert(
     dynamic context,
     String title,
     String message,

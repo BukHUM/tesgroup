@@ -1,6 +1,7 @@
 import 'package:another_flushbar/flushbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 
 /// Alerts, confirms, and flush bars (extracted from [Services]).
@@ -142,34 +143,18 @@ class ServicesDialogs {
         false;
   }
 
-  static Flushbar flushBarAlert(
+  static Flushbar? flushBarAlert(
     BuildContext context,
     String title,
     String message,
     int duration,
     bool colorRED,
-  ) {
-    final color = colorRED ? Colors.red : Colors.white;
-    late final Flushbar fsh;
-    fsh = Flushbar(
-      titleText: Text(title, style: AppTheme.prompt(color: color)),
-      messageText: Text(
+  ) =>
+      AppUserAlert.showBanner(
+        context,
+        title,
         message,
-        style: AppTheme.prompt(color: Colors.white70, fontSize: 12),
-      ),
-      duration: Duration(seconds: duration),
-      reverseAnimationCurve: Curves.decelerate,
-      isDismissible: true,
-      mainButton: TextButton(
-        onPressed: () {
-          fsh.dismiss(true);
-        },
-        child: Text(
-          'ปิด',
-          style: AppTheme.prompt(color: const Color(0xFFFCD34D)),
-        ),
-      ),
-    )..show(context);
-    return fsh;
-  }
+        isError: colorRED,
+        durationSeconds: duration,
+      );
 }

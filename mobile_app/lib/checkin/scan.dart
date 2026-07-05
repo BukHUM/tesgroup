@@ -56,10 +56,10 @@ class _ScanState extends State<Scan> {
     var flsh = Services().flushBarAlert(context, 'GPS', 'กำลังค้นหาพิกัด...', 60, true);
     PositionAndAddress pos = await GeoLocateServices().getPositionAndAddress();
     if (!mounted) {
-      flsh.dismiss(true);
+      flsh?.dismiss(true);
       return;
     }
-    flsh.dismiss(true);
+    flsh?.dismiss(true);
     String latitude = pos.position!.latitude.toString();
     String longitude = pos.position!.longitude.toString();
     String chkaddress = pos.fullAddress;

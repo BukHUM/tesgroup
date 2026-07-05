@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.model.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_dialogs.dart';
+import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -22,6 +23,30 @@ Future<void> changeFlowLog(String message, {String level = 'I'}) async {
     level: level,
     enqueueRemote: level == 'E' || level == 'W',
   );
+}
+
+/// หัวข้อแจ้งเตือนเมื่อบันทึกสแกนถังไม่สำเร็จ (รวมสแกนซ้ำ)
+String changeScanFailTitle(String message) {
+  final msg = message.trim();
+  if (msg.contains('สแกนลงแล้ว') || msg.contains('สแกนซ้ำ')) {
+    return 'สแกนถังซ้ำ';
+  }
+  if (msg.contains('โรงพยาบาล')) {
+    return 'ถังไม่ตรงโรงพยาบาล';
+  }
+  if (msg.contains('ไม่อยู่ในรถ') || msg.contains('ขึ้นรถ')) {
+    return 'ถังไม่อยู่ในรถ';
+  }
+  return 'สแกนถังไม่สำเร็จ';
+}
+
+/// แจ้งเตือนหลังกล้อง/API — มาตรฐานเดียวกับทั้งแอป ([AppUserAlert])
+Future<void> showChangeScanAlert(
+  dynamic context,
+  String title,
+  String content,
+) async {
+  await AppUserAlert.showAlert(context, title, content);
 }
 
 class TankChangeService {
@@ -207,26 +232,22 @@ class TankChangeService {
 
       final isHospitalDrop = transection.dtgroup == 'hos';
       if (!isHospitalDrop && !hasQrCode(qrcode, dataGroup12)) {
-        if (context.mounted) {
-          await Services().alertOK(
-            context,
-            'ผิดพลาด!!!',
-            'ไม่มีคิวอาร์โค้ดชุดนี้ในรถ!!!',
-          );
-        }
+        await showChangeScanAlert(
+          context,
+          'ผิดพลาด!!!',
+          'ไม่มีคิวอาร์โค้ดชุดนี้ในรถ!!!',
+        );
         return null;
       }
 
       if (!isHospitalDrop &&
           transection.dtgroup != 'fac' &&
           !hasQrCodeOnSite(qrcode, dataGroup12, transection.zoneid)) {
-        if (context.mounted) {
-          await Services().alertOK(
-            context,
-            'คิวอาร์โค้ดผิดพลาด!!!',
-            'คิวอาร์โค้ดนี้ไม่ตรงสาย โปรดตรวจสอบข้อมูล!!!',
-          );
-        }
+        await showChangeScanAlert(
+          context,
+          'คิวอาร์โค้ดผิดพลาด!!!',
+          'คิวอาร์โค้ดนี้ไม่ตรงสาย โปรดตรวจสอบข้อมูล!!!',
+        );
         return null;
       }
 
@@ -235,13 +256,11 @@ class TankChangeService {
       String groupid;
       if (saveDtGroup == 'car') {
         if (carId.isEmpty) {
-          if (context.mounted) {
-            await Services().alertOK(
-              context,
-              'ทะเบียนรถผิดพลาด',
-              'โปรดสแกนทะเบียนรถ!!!',
-            );
-          }
+          await showChangeScanAlert(
+            context,
+            'ทะเบียนรถผิดพลาด',
+            'โปรดสแกนทะเบียนรถ!!!',
+          );
           return null;
         }
         groupid = carId;
@@ -271,25 +290,22 @@ class TankChangeService {
       await changeFlowLog('scanQr save params=$params');
       svSave.apiUrl = 'api/savetanknoscanqrcode';
 
-      final dialogCtx = resolveCheckInPrepareDialogContext(context) ?? context;
-      if (!dialogCtx.mounted) {
-        await changeFlowLog('scanQr lost context before save', level: 'W');
-        return null;
+      final postCtx = refreshCheckInPrepareDialogContext(context);
+      if (postCtx == null) {
+        await changeFlowLog('scanQr page context unmounted before save — retry alert after API', level: 'W');
       }
 
-      final envelope = await svSave.postEnvelope(params, dialogCtx);
+      final envelope = await svSave.postEnvelope(params, postCtx);
       await changeFlowLog(
         'scanQr save http=${envelope.httpStatus} ok=${envelope.success} msg=${envelope.message}',
       );
 
       if (!envelope.ok) {
-        if (dialogCtx.mounted) {
-          await Services().alertOK(
-            dialogCtx,
-            'สแกนถังไม่สำเร็จ',
-            envelope.userMessage,
-          );
-        }
+        final msg = envelope.userMessage.trim().isNotEmpty
+            ? envelope.userMessage.trim()
+            : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้';
+        await changeFlowLog('scanQr save transport fail: $msg', level: 'W');
+        await showChangeScanAlert(context, changeScanFailTitle(msg), msg);
         return null;
       }
 
@@ -298,17 +314,7 @@ class TankChangeService {
             ? envelope.userMessage.trim()
             : 'บันทึกไม่สำเร็จ';
         await changeFlowLog('scanQr save fail: $msg', level: 'W');
-        if (dialogCtx.mounted) {
-          var title = 'สแกนถังไม่สำเร็จ';
-          if (msg.contains('สแกนลงแล้ว') || msg.contains('สแกนซ้ำ')) {
-            title = 'สแกนถังซ้ำ';
-          } else if (msg.contains('โรงพยาบาล')) {
-            title = 'ถังไม่ตรงโรงพยาบาล';
-          } else if (msg.contains('ไม่อยู่ในรถ') || msg.contains('ขึ้นรถ')) {
-            title = 'ถังไม่อยู่ในรถ';
-          }
-          await Services().alertOK(dialogCtx, title, msg);
-        }
+        await showChangeScanAlert(context, changeScanFailTitle(msg), msg);
         return null;
       }
 
@@ -325,14 +331,11 @@ class TankChangeService {
     } catch (e, st) {
       appDebugLog('err ScanQr(): $e');
       await changeFlowLog('scanQr error: $e\n$st', level: 'E');
-      final dialogCtx = resolveCheckInPrepareDialogContext(context) ?? context;
-      if (dialogCtx.mounted) {
-        await Services().alertOK(
-          dialogCtx,
-          'สแกนไม่สำเร็จ',
-          'เปิดกล้องหรือบันทึกไม่สำเร็จ — ลองอีกครั้ง',
-        );
-      }
+      await showChangeScanAlert(
+        context,
+        'สแกนไม่สำเร็จ',
+        'เปิดกล้องหรือบันทึกไม่สำเร็จ — ลองอีกครั้ง',
+      );
       return null;
     }
   }

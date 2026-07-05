@@ -221,6 +221,8 @@ class TankController extends Controller
             'hospital:id,hospital_name,parent_zone_id',
             'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
             'hospital.parentZone.parentZone:id,parent_zone_name',
+            'materialOption:id,name',
+            'colorOption:id,name',
         ];
     }
 

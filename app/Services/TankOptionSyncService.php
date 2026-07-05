@@ -11,15 +11,18 @@ use Illuminate\Support\Facades\Schema;
  */
 class TankOptionSyncService
 {
+    /** @var array<string, bool> */
+    private static array $tankColumnExists = [];
+
     public function optionIdsFromNames(?string $material, ?string $color): array
     {
         $patch = [];
 
-        if (Schema::hasColumn('tb_tank_qrcde', 'material_option_id')) {
+        if ($this->hasTankColumn('material_option_id')) {
             $patch['material_option_id'] = $this->resolveOptionId(TankOption::TYPE_MATERIAL, $material);
         }
 
-        if (Schema::hasColumn('tb_tank_qrcde', 'color_option_id')) {
+        if ($this->hasTankColumn('color_option_id')) {
             $patch['color_option_id'] = $this->resolveOptionId(TankOption::TYPE_COLOR, $color);
         }
 
@@ -49,9 +52,9 @@ class TankOptionSyncService
             ? 'material_option_id'
             : 'color_option_id';
 
-        if (Schema::hasColumn('tb_tank_qrcde', $fkColumn)) {
+        if ($this->hasTankColumn($fkColumn)) {
             $optionId = (int) ($tank->{$fkColumn} ?? 0);
-            if ($optionId > 0) {
+            if ($optionId > 0 && ! $tank->relationLoaded($relationName)) {
                 $name = TankOption::query()->whereKey($optionId)->value('name');
                 if (filled($name)) {
                     return (string) $name;
@@ -60,13 +63,22 @@ class TankOptionSyncService
         }
 
         $stringColumn = $optionType === TankOption::TYPE_MATERIAL ? 'material' : 'color';
-        if (Schema::hasColumn('tb_tank_qrcde', $stringColumn)) {
+        if ($this->hasTankColumn($stringColumn)) {
             $legacy = trim((string) ($tank->{$stringColumn} ?? ''));
 
             return $legacy !== '' ? $legacy : null;
         }
 
         return null;
+    }
+
+    private function hasTankColumn(string $column): bool
+    {
+        if (! array_key_exists($column, self::$tankColumnExists)) {
+            self::$tankColumnExists[$column] = Schema::hasColumn('tb_tank_qrcde', $column);
+        }
+
+        return self::$tankColumnExists[$column];
     }
 
     private function resolveOptionId(string $optionType, mixed $name): ?int
