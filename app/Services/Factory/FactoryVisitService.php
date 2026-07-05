@@ -204,6 +204,11 @@ class FactoryVisitService
     /**
      * รายการในรอบชั่ง = ถึงโรงกำจัดแล้ว — ให้หน้ารายการที่โรงกำจัดอัปเดตสถานะตาม visit
      */
+    public function syncFactoryArrivalForVisit(FactoryVisit $visit): void
+    {
+        $this->syncFactoryArrivalOnTransactions($visit);
+    }
+
     private function syncFactoryArrivalOnTransactions(FactoryVisit $visit): void
     {
         $txIds = $visit->visitTransactions()

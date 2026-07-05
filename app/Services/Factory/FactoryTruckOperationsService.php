@@ -518,6 +518,7 @@ class FactoryTruckOperationsService
         $checkins = $this->factoryCheckinsForDate($date);
         $visit = $this->findVisitForTruck($carId, $factoryId, $date);
         if ($visit !== null) {
+            $this->visits->syncFactoryArrivalForVisit($visit);
             $visit->load(['visitTransactions:id,factory_visit_id,transaction_id,approval_status']);
         }
         $checkin = $this->resolveGroupCheckin($txs, $carId, (int) ($first->driver_id ?? 0), $checkins, $visit);
@@ -1151,10 +1152,68 @@ class FactoryTruckOperationsService
                 continue;
             }
 
-            $key = (int) $visit->car_id.'|'.(int) $visit->factory_id;
-            if (! isset($this->visitsByDateCache[$date][$key])) {
-                $this->visitsByDateCache[$date][$key] = $visit;
+            $this->indexVisitForTruckDate($visit, $date);
+        }
+
+        $this->indexVisitsByLinkedTransactionDocDates($missing, $routeIds);
+    }
+
+    /**
+     * รอบชั่งที่เปิดวันถึงโรงกำจัด แต่รายการ doc_date วันก่อน — ผูก visit กับวันที่รายการบนหน้ารถ
+     *
+     * @param  list<string>  $dates
+     * @param  list<int>|null  $routeIds
+     */
+    private function indexVisitsByLinkedTransactionDocDates(array $dates, ?array $routeIds): void
+    {
+        $backlogQuery = FactoryVisit::query()
+            ->where('inactive', 0)
+            ->whereHas('visitTransactions.transaction', function ($q) use ($dates) {
+                $q->where('inactive', 0)
+                    ->where(function ($dq) use ($dates) {
+                        foreach ($dates as $date) {
+                            $dq->orWhereDate('doc_date', $date);
+                        }
+                    });
+            })
+            ->with(['visitTransactions.transaction:id,doc_date,car_id,factory_id,inactive'])
+            ->orderByDesc('id');
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $backlogQuery->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        foreach ($backlogQuery->get() as $visit) {
+            foreach ($visit->visitTransactions as $pivot) {
+                $tx = $pivot->transaction;
+                if ($tx === null || (int) $tx->inactive !== 0) {
+                    continue;
+                }
+
+                if ((int) $tx->car_id !== (int) $visit->car_id
+                    || (int) $tx->factory_id !== (int) $visit->factory_id) {
+                    continue;
+                }
+
+                $docDate = Carbon::parse($tx->doc_date)->format('Y-m-d');
+                if (! array_key_exists($docDate, $this->visitsByDateCache)) {
+                    continue;
+                }
+
+                $this->indexVisitForTruckDate($visit, $docDate);
             }
+        }
+    }
+
+    private function indexVisitForTruckDate(FactoryVisit $visit, string $date): void
+    {
+        if (! array_key_exists($date, $this->visitsByDateCache)) {
+            return;
+        }
+
+        $key = (int) $visit->car_id.'|'.(int) $visit->factory_id;
+        if (! isset($this->visitsByDateCache[$date][$key])) {
+            $this->visitsByDateCache[$date][$key] = $visit;
         }
     }
 
@@ -1255,11 +1314,28 @@ class FactoryTruckOperationsService
      */
     private function findVisitForTruck(int $carId, int $factoryId, string $date): ?FactoryVisit
     {
-        return FactoryVisit::query()
+        $visit = FactoryVisit::query()
             ->where('inactive', 0)
             ->where('car_id', $carId)
             ->where('factory_id', $factoryId)
             ->whereDate('visit_date', $date)
+            ->orderByDesc('id')
+            ->first();
+
+        if ($visit !== null) {
+            return $visit;
+        }
+
+        return FactoryVisit::query()
+            ->where('inactive', 0)
+            ->where('car_id', $carId)
+            ->where('factory_id', $factoryId)
+            ->whereHas('visitTransactions.transaction', function ($q) use ($date, $carId, $factoryId) {
+                $q->where('inactive', 0)
+                    ->where('car_id', $carId)
+                    ->where('factory_id', $factoryId)
+                    ->whereDate('doc_date', $date);
+            })
             ->orderByDesc('id')
             ->first();
     }

@@ -32,7 +32,7 @@
     $stopStatusClass = fn (string $key): string => match ($key) {
         'factory_completed', 'factory_approved' => 'ops-status--approved',
         'pending_approval' => 'ops-status--approval',
-        'weighed', 'weighing', 'factory_checked_in', 'en_route_factory' => 'ops-status--factory',
+        'bins_unloaded', 'at_factory', 'weighed', 'weighing', 'factory_checked_in', 'en_route_factory' => 'ops-status--factory',
         'arrived', 'departing', 'near_arrival' => 'ops-status--collecting',
         default => 'ops-status--muted',
     };
@@ -258,7 +258,7 @@
     <div class="dashboard-panel ops-truck-panel mb-6">
         <div class="ops-truck-panel__head border-b border-gray-100">
             <div>
-                <h3 class="ops-truck-panel__title">รายการเก็บขนในรถ</h3>
+                <h3 class="ops-truck-panel__title">รายการเก็บขน</h3>
                 @if($approvalTotal > 0)
                     <p class="ops-truck-panel__sub">อนุมัติแล้ว {{ $approvedCount }}/{{ $approvalTotal }} รายการ</p>
                 @else
