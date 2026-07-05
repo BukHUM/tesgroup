@@ -28,6 +28,8 @@ class FactoryVisitWizardPhase {
 
   bool get needsGross => grossKg == null;
 
+  bool get binsDroppedAtFactory => _pastUnload;
+
   bool get _pastUnload => const {
         'unloaded',
         'tare_weighed',

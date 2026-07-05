@@ -118,6 +118,9 @@ class _ChangeState extends State<Change> {
   }
 
   Widget _factoryDropBody() {
+    final droppedCount = _countBins(dataGroup1);
+    final truckCount = _countBins(dataGroup2);
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppTheme.screenPaddingH,
@@ -130,46 +133,106 @@ class _ChangeState extends State<Change> {
         _hospitalTitle(),
         const SizedBox(height: AppTheme.gapMd),
         Row(
-          children: <Widget>[
-            Expanded(
-              child: Center(
-                child: Text(
-                  'รายการถังใน$titleAppbar',
-                  style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray700),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Center(
-                child: Text(
-                  'รายการถังในรถ TES.',
-                  style: AppTheme.prompt(fontSize: 11, color: AppTheme.primary600),
-                ),
-              ),
-            ),
-          ],
-        ),
-        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Expanded(
-              child: dataTableGroup(
-                dataGroup1,
-                AppTheme.gray700,
-                AppTheme.gray600,
+              child: _factoryBinPanel(
+                title: 'รายการถังใน$titleAppbar',
+                subtitle: 'ลงที่โรงกำจัดแล้ว',
+                count: droppedCount,
+                data: dataGroup1,
+                headColor: AppTheme.gray700,
+                dataColor: AppTheme.gray800,
+                backgroundColor: AppTheme.gray50,
+                borderColor: AppTheme.gray300,
+                icon: Icons.check_circle_outline,
+                iconColor: AppTheme.successDark,
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: dataTableGroup(
-                dataGroup2,
-                AppTheme.primary600,
-                AppTheme.primary500,
+              child: _factoryBinPanel(
+                title: 'รายการถังในรถเก็บขน',
+                subtitle: 'รอสแกนลง',
+                count: truckCount,
+                data: dataGroup2,
+                headColor: AppTheme.primary700,
+                dataColor: AppTheme.primary700,
+                backgroundColor: AppTheme.primary50,
+                borderColor: AppTheme.primary200,
+                icon: Icons.local_shipping_outlined,
+                iconColor: AppTheme.primary600,
               ),
             ),
           ],
         ),
       ],
+    );
+  }
+
+  Widget _factoryBinPanel({
+    required String title,
+    required String subtitle,
+    required int count,
+    required List<TankChangeModel> data,
+    required Color headColor,
+    required Color dataColor,
+    required Color backgroundColor,
+    required Color borderColor,
+    required IconData icon,
+    required Color iconColor,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        border: Border.all(color: borderColor, width: 1.5),
+        boxShadow: AppTheme.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, size: 16, color: iconColor),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: AppTheme.prompt(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: headColor,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '$subtitle · $count ถัง',
+                  style: AppTheme.prompt(fontSize: 10, color: AppTheme.gray600),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, thickness: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 4, 6, 8),
+            child: dataTableGroup(
+              data,
+              headColor,
+              dataColor,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -265,11 +328,8 @@ class _ChangeState extends State<Change> {
       }
     }
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(0, 0, 0, 0),
-      width: fullWidth
-          ? double.infinity
-          : (MediaQuery.of(context).size.width - 40) / 2,
+    return SizedBox(
+      width: double.infinity,
       child: DataTable(
         horizontalMargin: 0.0,
         headingRowHeight: 28.0,

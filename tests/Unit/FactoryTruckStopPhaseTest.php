@@ -144,6 +144,54 @@ class FactoryTruckStopPhaseTest extends TestCase
         ));
     }
 
+    public function test_stop_shows_pending_approval_when_in_visit_without_factory_check_in(): void
+    {
+        $tx = new Transaction([
+            'inactive' => 0,
+            'hospital_checked_out_at' => now(),
+            'factory_checked_in_at' => null,
+            'completed_at' => null,
+        ]);
+        $visit = new FactoryVisit([
+            'status' => FactoryVisitStatus::PENDING_APPROVAL,
+            'gross_weight_kg' => 1400,
+            'tare_weight_kg' => 1200,
+        ]);
+
+        $phase = $this->service->resolveStopPhaseForTruckPage(
+            $tx,
+            $visit,
+            FactoryVisitStatus::APPROVAL_PENDING,
+        );
+
+        $this->assertSame('pending_approval', $phase['key']);
+        $this->assertSame('รออนุมัติ', $phase['label']);
+    }
+
+    public function test_stop_shows_bins_unloaded_when_visit_unloaded(): void
+    {
+        $tx = new Transaction([
+            'inactive' => 0,
+            'hospital_checked_out_at' => now(),
+            'factory_checked_in_at' => null,
+            'completed_at' => null,
+        ]);
+        $visit = new FactoryVisit([
+            'status' => FactoryVisitStatus::UNLOADED,
+            'gross_weight_kg' => 1400,
+            'tare_weight_kg' => null,
+        ]);
+
+        $phase = $this->service->resolveStopPhaseForTruckPage(
+            $tx,
+            $visit,
+            FactoryVisitStatus::APPROVAL_PENDING,
+        );
+
+        $this->assertSame('bins_unloaded', $phase['key']);
+        $this->assertSame('ลงถังที่โรงกำจัดแล้ว', $phase['label']);
+    }
+
     public function test_cannot_edit_cargo_weights_before_truck_weigh(): void
     {
         $tx = new Transaction([

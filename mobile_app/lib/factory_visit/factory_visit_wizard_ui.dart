@@ -462,9 +462,14 @@ class _StepDot extends StatelessWidget {
 }
 
 class FactoryVisitTransactionsCard extends StatelessWidget {
-  const FactoryVisitTransactionsCard({super.key, required this.visit});
+  const FactoryVisitTransactionsCard({
+    super.key,
+    required this.visit,
+    required this.phase,
+  });
 
   final Map<String, dynamic> visit;
+  final FactoryVisitWizardPhase phase;
 
   @override
   Widget build(BuildContext context) {
@@ -514,6 +519,7 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
 
   Widget _transactionRow(Map<String, dynamic> tx) {
     final approved = '${tx['approval_status'] ?? ''}' == 'approved';
+    final binsDropped = phase.binsDroppedAtFactory;
     final waste = _num(tx['sum_waste_weight_kg']);
 
     return Padding(
@@ -543,25 +549,45 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
                 factoryVisitFormatKg(waste),
                 style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray700),
               ),
-              const SizedBox(height: 2),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: approved ? const Color(0xFFE8F5E9) : const Color(0xFFFFF3E0),
-                  borderRadius: BorderRadius.circular(4),
+              const SizedBox(height: 4),
+              if (binsDropped) ...[
+                _txnStatusChip(
+                  label: 'ลงถังที่โรงกำจัดแล้ว',
+                  bg: const Color(0xFFE3F2FD),
+                  fg: AppTheme.primary800,
                 ),
-                child: Text(
-                  approved ? 'อนุมัติแล้ว' : 'ยังไม่อนุมัติ',
-                  style: AppTheme.prompt(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                    color: approved ? AppTheme.successDark : AppTheme.warningDark,
-                  ),
-                ),
+                const SizedBox(height: 2),
+              ],
+              _txnStatusChip(
+                label: approved ? 'อนุมัติแล้ว' : 'ยังไม่อนุมัติ',
+                bg: approved ? const Color(0xFFE8F5E9) : const Color(0xFFFFF3E0),
+                fg: approved ? AppTheme.successDark : AppTheme.warningDark,
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _txnStatusChip({
+    required String label,
+    required Color bg,
+    required Color fg,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        style: AppTheme.prompt(
+          fontSize: 9,
+          fontWeight: FontWeight.w600,
+          color: fg,
+        ),
       ),
     );
   }

@@ -667,7 +667,7 @@ class FactoryTruckOperationsService
             ->where('car_id', $carId)
             ->where('factory_id', $factoryId)
             ->whereDate('doc_date', $date)
-            ->with(['hospital:id,hospital_name', 'car:id,car_no', 'factory:id,full_name,shot_name', 'routeParentZone:id,parent_id,applies_all_regions,parent_zone_name,parent_zone_code', 'driver:id,full_name', 'details'])
+            ->with(['hospital:id,hospital_name', 'car:id,car_no', 'factory:id,full_name,shot_name', 'routeParentZone:id,parent_id,applies_all_regions,parent_zone_name,parent_zone_code', 'driver:id,full_name', 'details', 'details.tank:id,qrcode,tank_code'])
             ->orderBy('id');
 
         if ($routeIds !== null && $routeIds !== []) {
@@ -1183,6 +1183,10 @@ class FactoryTruckOperationsService
             return ['key' => 'factory_completed', 'label' => 'เสร็จสิ้น (ศูนย์กำจัด)'];
         }
 
+        if ($visit !== null && $approvalStatus !== null) {
+            return $this->resolveStopPhaseFromVisit($visit, $approvalStatus);
+        }
+
         if (! TransactionListStatus::hasFactoryCheckedIn($tx)) {
             return TransactionListStatus::resolveOperationalPhase($tx);
         }
@@ -1192,25 +1196,40 @@ class FactoryTruckOperationsService
         }
 
         if ($visit !== null) {
-            $hasFullWeigh = $visit->gross_weight_kg !== null && $visit->tare_weight_kg !== null;
-
-            if ($hasFullWeigh || in_array($visit->status, [
-                FactoryVisitStatus::PENDING_APPROVAL,
-                FactoryVisitStatus::TARE_WEIGHED,
-                FactoryVisitStatus::APPROVED,
-            ], true)) {
-                return ['key' => 'pending_approval', 'label' => 'รออนุมัติ'];
-            }
-
-            if (in_array($visit->status, [
-                FactoryVisitStatus::GROSS_WEIGHED,
-                FactoryVisitStatus::UNLOADED,
-            ], true)) {
-                return ['key' => 'weighing', 'label' => 'กำลังชั่งน้ำหนัก'];
-            }
+            return $this->resolveStopPhaseFromVisit($visit, $approvalStatus);
         }
 
         return ['key' => 'factory_checked_in', 'label' => 'เช็คอินที่โรงกำจัด'];
+    }
+
+    /**
+     * @return array{key: string, label: string}
+     */
+    private function resolveStopPhaseFromVisit(FactoryVisit $visit, ?string $approvalStatus): array
+    {
+        if ($approvalStatus === FactoryVisitStatus::APPROVAL_APPROVED) {
+            return ['key' => 'factory_approved', 'label' => 'อนุมัติแล้ว'];
+        }
+
+        $hasFullWeigh = $visit->gross_weight_kg !== null && $visit->tare_weight_kg !== null;
+
+        if ($hasFullWeigh || in_array($visit->status, [
+            FactoryVisitStatus::PENDING_APPROVAL,
+            FactoryVisitStatus::TARE_WEIGHED,
+            FactoryVisitStatus::APPROVED,
+        ], true)) {
+            return ['key' => 'pending_approval', 'label' => 'รออนุมัติ'];
+        }
+
+        if ($visit->status === FactoryVisitStatus::UNLOADED) {
+            return ['key' => 'bins_unloaded', 'label' => 'ลงถังที่โรงกำจัดแล้ว'];
+        }
+
+        if ($visit->status === FactoryVisitStatus::GROSS_WEIGHED) {
+            return ['key' => 'weighing', 'label' => 'กำลังชั่งน้ำหนัก'];
+        }
+
+        return ['key' => 'at_factory', 'label' => 'ถึงโรงกำจัด / พร้อมชั่ง'];
     }
 
     /**

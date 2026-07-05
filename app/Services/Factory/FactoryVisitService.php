@@ -81,6 +81,7 @@ class FactoryVisitService
 
         if ($existingOpen) {
             $this->syncEligibleTransactions($existingOpen, $carId, $factoryId, $visitDate);
+            $this->syncFactoryArrivalOnTransactions($existingOpen->fresh());
 
             return [
                 'ok' => true,
@@ -124,6 +125,7 @@ class FactoryVisitService
             }
 
             $this->weights->refreshVisitTotals($visit)->save();
+            $this->syncFactoryArrivalOnTransactions($visit);
 
             return $visit->fresh();
         });
@@ -196,6 +198,30 @@ class FactoryVisitService
         }
 
         $this->weights->refreshVisitTotals($visit)->save();
+        $this->syncFactoryArrivalOnTransactions($visit);
+    }
+
+    /**
+     * รายการในรอบชั่ง = ถึงโรงกำจัดแล้ว — ให้หน้ารายการที่โรงกำจัดอัปเดตสถานะตาม visit
+     */
+    private function syncFactoryArrivalOnTransactions(FactoryVisit $visit): void
+    {
+        $txIds = $visit->visitTransactions()
+            ->pluck('transaction_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($txIds === []) {
+            return;
+        }
+
+        $at = $visit->arrived_at ?? now();
+
+        Transaction::query()
+            ->whereIn('id', $txIds)
+            ->whereNull('factory_checked_in_at')
+            ->whereNull('completed_at')
+            ->update(['factory_checked_in_at' => $at]);
     }
 
     /**
@@ -323,6 +349,7 @@ class FactoryVisitService
         $visit->status = FactoryVisitStatus::UNLOADED;
         $visit->update_by = $userId;
         $this->weights->refreshVisitTotals($visit)->save();
+        $this->syncFactoryArrivalOnTransactions($visit);
 
         return $visit->fresh();
     }

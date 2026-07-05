@@ -193,7 +193,7 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                     _buildActionCard(),
                   ],
                   const SizedBox(height: AppTheme.gapSm),
-                  FactoryVisitTransactionsCard(visit: _visit),
+                  FactoryVisitTransactionsCard(visit: _visit, phase: _phase),
                   if (_canApprove && _pendingCount > 0) ...[
                     const SizedBox(height: AppTheme.gapSm),
                     Padding(

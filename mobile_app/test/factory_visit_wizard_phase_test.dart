@@ -55,6 +55,15 @@ void main() {
       expect(phase.weighingComplete, isTrue);
       expect(phase.awaitingApproval, isTrue);
       expect(phase.activeStep, 4);
+      expect(phase.binsDroppedAtFactory, isTrue);
+    });
+
+    test('gross weighed has not dropped bins at factory yet', () {
+      final phase = FactoryVisitWizardPhase({
+        'status': 'gross_weighed',
+        'gross_weight_kg': 5200,
+      });
+      expect(phase.binsDroppedAtFactory, isFalse);
     });
   });
 }
