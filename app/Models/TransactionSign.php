@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\TransactionSignatureImage;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -41,5 +42,20 @@ class TransactionSign extends Model
     public function updater()
     {
         return $this->belongsTo(User::class, 'update_by');
+    }
+
+    public function imageDataUri(): ?string
+    {
+        return TransactionSignatureImage::toDataUri($this->sign_image);
+    }
+
+    public function signTypeLabel(): ?string
+    {
+        return match (strtolower((string) ($this->sign_type ?? ''))) {
+            'tes' => 'พนักงานเก็บขน',
+            'hos' => 'โรงพยาบาล',
+            'fac' => 'ศูนย์กำจัด',
+            default => null,
+        };
     }
 }

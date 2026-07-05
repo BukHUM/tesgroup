@@ -200,13 +200,26 @@
                             <i class="fas fa-pen-nib text-amber-600 text-sm"></i>
                             {{ $signature->sign_name }}
                         </h4>
-                        <span class="text-xs font-medium text-amber-800 bg-amber-100 px-2 py-1 rounded-full">#{{ $signature->seq }}</span>
-                    </div>
-                    <div class="space-y-2 text-sm">
-                        <div class="flex justify-between">
-                            <span class="text-gray-600">ไฟล์:</span>
-                            <span class="font-medium">{{ $signature->sign_image }}</span>
+                        <div class="flex items-center gap-2">
+                            @if($signature->signTypeLabel())
+                                <span class="text-xs font-medium text-amber-900 bg-amber-100 px-2 py-1 rounded-full">{{ $signature->signTypeLabel() }}</span>
+                            @endif
+                            <span class="text-xs font-medium text-amber-800 bg-amber-100 px-2 py-1 rounded-full">#{{ $signature->seq }}</span>
                         </div>
+                    </div>
+                    <div class="space-y-3 text-sm">
+                        @if($signature->imageDataUri())
+                            <div class="rounded-lg border border-amber-200 bg-white p-3">
+                                <img
+                                    src="{{ $signature->imageDataUri() }}"
+                                    alt="ลายเซ็นต์ {{ $signature->sign_name }}"
+                                    class="mx-auto max-h-36 w-full object-contain"
+                                    loading="lazy"
+                                >
+                            </div>
+                        @elseif($signature->sign_image)
+                            <p class="text-xs text-gray-500">ไม่สามารถแสดงรูปลายเซ็นต์ได้</p>
+                        @endif
                         @if($signature->latitude && $signature->longitude)
                         <div class="flex justify-between">
                             <span class="text-gray-600">ตำแหน่ง:</span>
