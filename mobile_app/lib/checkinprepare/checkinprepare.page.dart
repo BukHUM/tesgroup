@@ -58,10 +58,10 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
       await MobileConfigService.instance.loadCached();
       await contrl.restoreFacIdFromStorage();
       await contrl.restoreLocalSession(setState);
+      await contrl.syncPendingShiftFromServer(context, setState);
       await contrl.getdtFac(context, setState);
       contrl.ensureFactoryInDropdownList();
-      // ไม่โหลด today-list จากเซิร์ฟเวอร์ตอนเปิดหน้า — แสดงเฉพาะที่สแกนใน session บนเครื่อง
-      // (restoreLocalSession ด้านบน) เพื่อไม่ให้รายการอุปกรณ์ค้างจากรอบก่อนหลังติดตั้งใหม่
+      // โหลด pending-shift จากเซิร์ฟเวอร์แล้ว (ด้านบน) — แสดงรถ/อุปกรณ์ที่เช็คอินค้างแม้ session บนเครื่องหาย
       if (contrl.carID.isEmpty) {
         await contrl.restoreCarFromStorage(context, setState);
       }

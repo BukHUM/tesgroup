@@ -2,6 +2,9 @@
 
 namespace App\Services\Mobile;
 
+use App\Models\Hospital;
+use App\Models\ParentZone;
+use App\Support\ParentZoneRouteLookup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -10,6 +13,79 @@ class MobileFirstWeightService
     public function __construct(
         private readonly MobileTankQrResolver $tanks,
     ) {}
+
+    /**
+     * สายงานสำหรับ mobile picker (รูปแบบ legacy hospital row).
+     *
+     * @return list<array<string, string>>
+     */
+    public function listRoutesForPicker(): array
+    {
+        return ParentZoneRouteLookup::routesForEquipmentIndexSelect()
+            ->map(fn (array $route) => [
+                'id' => (string) $route['id'],
+                'hospital_name' => (string) $route['label'],
+                'zone_id' => (string) ($route['parent_id'] ?? ''),
+                'onsite_name' => (string) ($route['region_name'] ?? ''),
+                'onsite_id' => '',
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * โรงพยาบาลในสายงานที่เลือก (รูปแบบ legacy hospital row).
+     *
+     * @return list<array<string, string>>
+     */
+    public function listHospitalsForRoute(int $routeId): array
+    {
+        if ($routeId <= 0) {
+            return [];
+        }
+
+        $route = ParentZone::query()->active()->with('hospitalTypes')->find($routeId);
+        if (! $route instanceof ParentZone) {
+            return [];
+        }
+
+        return Hospital::active()
+            ->select('id', 'hospital_name', 'parent_zone_id', 'hospital_type_id')
+            ->orderBy('hospital_name')
+            ->get()
+            ->filter(fn (Hospital $hospital) => $route->matchesHospital($hospital))
+            ->map(fn (Hospital $hospital) => [
+                'id' => (string) $hospital->id,
+                'hospital_name' => (string) $hospital->hospital_name,
+                'zone_id' => (string) ($hospital->parent_zone_id ?? ''),
+                'onsite_name' => '',
+                'onsite_id' => '',
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * โรงพยาบาลทั้งหมด (legacy / ระบุตำแหน่งถัง).
+     *
+     * @return list<array<string, string>>
+     */
+    public function listAllHospitalsForPicker(): array
+    {
+        return Hospital::active()
+            ->select('id', 'hospital_name', 'parent_zone_id')
+            ->orderBy('hospital_name')
+            ->get()
+            ->map(fn (Hospital $hospital) => [
+                'id' => (string) $hospital->id,
+                'hospital_name' => (string) $hospital->hospital_name,
+                'zone_id' => (string) ($hospital->parent_zone_id ?? ''),
+                'onsite_name' => '',
+                'onsite_id' => '',
+            ])
+            ->values()
+            ->all();
+    }
 
     /**
      * @param  array<string, mixed>  $input

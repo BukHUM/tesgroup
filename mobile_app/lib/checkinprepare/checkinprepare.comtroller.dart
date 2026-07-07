@@ -92,6 +92,40 @@ class CheckInPrepareController {
     }
   }
 
+  /// โหลดรายการ check-in ที่ยังไม่เช็คเอาท์จากเซิร์ฟเวอร์ (sync กับ DB)
+  Future<void> syncPendingShiftFromServer(
+    dynamic context,
+    void Function(void Function()) setState,
+  ) async {
+    final sv = Services();
+    sv.apiUrl = 'api/checkin/pending-shift';
+    sv.showLoading = false;
+    try {
+      final res = await sv.postData(<String, dynamic>{}, context, null);
+      if (context is BuildContext &&
+          context.mounted &&
+          isUnauthorizedHttpStatus(res['statusCode'])) {
+        await handleUnauthorizedApiResponse(
+          context,
+          res['statusCode'],
+          cacheUserKey: sessionUserKey,
+        );
+        return;
+      }
+      await _results.applyCheckInList(
+        res,
+        context,
+        setState,
+        showOutsideFactoryAlert: false,
+        replaceAll: false,
+      );
+      syncCarNoFromDatas();
+      await persistSession();
+    } catch (e) {
+      appDebugLog('syncPendingShiftFromServer: $e');
+    }
+  }
+
   /// โหลดรายการ check-in วันนี้จากเซิร์ฟเวอร์ — ไม่เรียกตอนเปิดหน้าเตรียมงาน (ใช้ local session แทน)
   Future<void> restoreTodaySession(
     dynamic context,
@@ -672,6 +706,22 @@ class CheckInPrepareController {
               fallback: 'เช็คอินไม่สำเร็จ',
             );
             await _scanLog('checkin rejected: $msg', level: 'W');
+            if (body is Map &&
+                body['checkin'] is List &&
+                (body['checkin'] as List).isNotEmpty) {
+              await _results.applyCheckInList(
+                res,
+                ctx,
+                setState,
+                showOutsideFactoryAlert: false,
+                replaceAll: false,
+              );
+              final title = body['already_checked_in'] == true
+                  ? 'สแกนแล้ว'
+                  : 'สแกนไม่สำเร็จ';
+              await _showMessage(ctx, title, msg);
+              return;
+            }
             if (typeProcess == 'checkin_equip' && body is Map) {
               await EquipmentScanAlert.showFromApiBody(
                 ctx,

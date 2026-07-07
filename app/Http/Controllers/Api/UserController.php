@@ -368,13 +368,28 @@ class UserController extends Controller
                     (int) $target['user_id'],
                 );
                 if ($carBlock !== null) {
-                    return response()->json([
+                    $payload = [
                         'fnsuccess' => 'false',
                         'message' => $carBlock,
                         'checkin' => [],
                         'tankcar' => [],
                         'appver' => $this->getAppVersion(),
-                    ], 200);
+                    ];
+
+                    $activeCar = $this->activeCarCheckinForDriver($updateBy);
+                    if ($activeCar !== null
+                        && (int) ($target['user_id'] ?? 0) === (int) ($activeCar['car_id'] ?? 0)) {
+                        foreach ($this->pendingShiftCheckinRowsForDriver($updateBy) as $row) {
+                            if (($row['data_type'] ?? '') === 'car'
+                                && (int) ($row['user_id'] ?? 0) === (int) $target['user_id']) {
+                                $payload['checkin'] = [$row];
+                                $payload['already_checked_in'] = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    return response()->json($payload, 200);
                 }
             }
 
@@ -466,6 +481,43 @@ class UserController extends Controller
             }
 
             return response()->json($payload, 200);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => $e->getMessage(),
+                'checkin' => [],
+                'tankcar' => [],
+                'appver' => $this->getAppVersion(),
+            ], 200);
+        }
+    }
+
+    /**
+     * Mobile: รายการ check-in ที่ยังไม่เช็คเอาท์วันนี้ (ทุกโรงกำจัด) — สำหรับ sync หน้าเตรียมงาน
+     */
+    public function listPendingShiftCheckins(Request $request)
+    {
+        try {
+            $updateBy = (int) ($request->user()?->id ?? 0);
+            if ($updateBy < 1) {
+                return response()->json([
+                    'fnsuccess' => 'false',
+                    'message' => 'ไม่พบผู้ใช้',
+                    'checkin' => [],
+                    'tankcar' => [],
+                    'appver' => $this->getAppVersion(),
+                ], 401);
+            }
+
+            $checkin = $this->pendingShiftCheckinRowsForDriver($updateBy);
+
+            return response()->json([
+                'fnsuccess' => 'true',
+                'checkin' => $checkin,
+                'tankcar' => [],
+                'message' => '',
+                'appver' => $this->getAppVersion(),
+            ], 200);
         } catch (\Throwable $e) {
             return response()->json([
                 'fnsuccess' => 'false',
@@ -747,6 +799,24 @@ class UserController extends Controller
         }
 
         return $this->mapMobileCheckinRow($rows[0]);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function pendingShiftCheckinRowsForDriver(int $driverUserId): array
+    {
+        if ($driverUserId < 1) {
+            return [];
+        }
+
+        return $this->fetchTodayCheckinRowsForMobile(
+            CheckinTimeColumns::primary(),
+            'in',
+            null,
+            $driverUserId,
+            latestPerEntity: true,
+        );
     }
 
     /**

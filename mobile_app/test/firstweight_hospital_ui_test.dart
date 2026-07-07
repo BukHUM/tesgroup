@@ -43,8 +43,8 @@ void main() {
             isLoading: false,
             items: [
               FirstWeightHospitalModel(
-                hospitalname: 'รพ.ทดสอบ',
-                onsitename: 'สาย A',
+                hospitalname: 'สาย A',
+                onsitename: 'ภาคเหนือ',
               ),
             ],
             searchController: controller,
@@ -55,7 +55,7 @@ void main() {
       ),
     );
 
-    expect(find.text('สาย: สาย A'), findsOneWidget);
+    expect(find.text('สาย: สาย A · ภาคเหนือ'), findsOneWidget);
     expect(find.byIcon(Icons.alt_route_rounded), findsOneWidget);
   });
 }

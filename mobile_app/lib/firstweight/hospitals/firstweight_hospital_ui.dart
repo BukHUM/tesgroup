@@ -24,20 +24,27 @@ class FirstWeightHospitalPickerBody extends StatelessWidget {
   final void Function(String value) onSearchChanged;
   final void Function(FirstWeightHospitalModel item) onItemTap;
 
-  bool get _isOnsite => dataType == 'onsite';
+  bool get _isOnsite => dataType == 'onsite' || dataType == 'route';
 
-  String get _infoMessage => _isOnsite
-      ? 'เลือกสายงานที่ใช้ถังกลุ่มนี้ก่อนชั่งน้ำหนักครั้งแรก'
-      : 'เลือกโรงพยาบาลเจ้าของถังมูลฝอยก่อนชั่งน้ำหนักครั้งแรก';
+  String get _infoMessage {
+    if (_isOnsite) {
+      return 'เลือกสายงานที่ใช้ถังกลุ่มนี้ — จากนั้นเลือกโรงพยาบาลในสายงาน';
+    }
+    return 'เลือกโรงพยาบาลเจ้าของถังมูลฝอยในสายงานที่เลือก';
+  }
 
   String get _searchHint =>
-      _isOnsite ? 'ค้นหาสายงาน / โรงพยาบาล' : 'ค้นหาโรงพยาบาล';
+      _isOnsite ? 'ค้นหาสายงาน / ภูมิภาค' : 'ค้นหาโรงพยาบาล';
 
   String _displayLabel(FirstWeightHospitalModel item) {
     if (_isOnsite) {
-      final name = item.onsitename.trim().isNotEmpty
-          ? item.onsitename.trim()
-          : item.hospitalname.trim();
+      final name = item.hospitalname.trim().isNotEmpty
+          ? item.hospitalname.trim()
+          : item.onsitename.trim();
+      final region = item.onsitename.trim();
+      if (region.isNotEmpty && region != name) {
+        return 'สาย: $name · $region';
+      }
       return 'สาย: $name';
     }
     return 'รพ: ${item.hospitalname.trim()}';

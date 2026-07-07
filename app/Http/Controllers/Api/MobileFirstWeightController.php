@@ -7,7 +7,6 @@ use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Services\Mobile\MobileFirstWeightService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class MobileFirstWeightController extends Controller
 {
@@ -21,17 +20,22 @@ class MobileFirstWeightController extends Controller
     public function getHospitalFirstWeight(Request $request)
     {
         try {
-            $data = DB::select('
-                SELECT id, hospital_name
-                FROM tb_hospital
-                WHERE inactive = 0
-            ');
+            $datatype = strtolower((string) $request->input('datatype', ''));
+            $routeId = (int) $request->input('route_id', $request->input('zoneid', 0));
 
-            return $this->mobileSimpleResult('true', $data, '');
+            if (in_array($datatype, ['route', 'onsite'], true)) {
+                return $this->mobileSimpleResult('true', $this->firstWeight->listRoutesForPicker(), '');
+            }
+
+            if ($datatype === 'hos' && $routeId > 0) {
+                return $this->mobileSimpleResult('true', $this->firstWeight->listHospitalsForRoute($routeId), '');
+            }
+
+            return $this->mobileSimpleResult('true', $this->firstWeight->listAllHospitalsForPicker(), '');
         } catch (\Throwable $e) {
             report($e);
 
-            return $this->mobileSimpleResult('false', [], 'โหลดโรงพยาบาลไม่สำเร็จ');
+            return $this->mobileSimpleResult('false', [], 'โหลดรายการไม่สำเร็จ');
         }
     }
 

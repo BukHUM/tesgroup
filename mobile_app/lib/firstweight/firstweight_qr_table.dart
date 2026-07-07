@@ -4,17 +4,8 @@ import 'package:flutterapp/theme/app_theme.dart';
 
 /// QR + tank weight DataTable for first-weight capture.
 Widget firstWeightQrTable(BuildContext context, dynamic contrl, setState) {
-  bool showdata = true;
-  if (contrl.host.hospitalname == '' ||
-      contrl.host.onsitename == '' ||
-      contrl.host.onsitename.toString() == 'null') {
-    showdata = false;
-  }
-  if (contrl.paramsdatatype == 'setposition') {
-    showdata = true;
-  }
-
-  if (!showdata) {
+  final setupComplete = contrl.isSetupComplete == true;
+  if (!setupComplete) {
     return const SizedBox.shrink();
   }
 

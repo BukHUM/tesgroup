@@ -25,7 +25,7 @@ class FirstWeightHospitalController{
       final dummyListData = dummySearchList.where((item) {
         final hospital = item.hospitalname.toUpperCase();
         final onsite = item.onsitename.toUpperCase();
-        if (dataType == 'onsite') {
+        if (dataType == 'onsite' || dataType == 'route') {
           return hospital.contains(upper) || onsite.contains(upper);
         }
         return hospital.contains(upper);
@@ -47,10 +47,16 @@ class FirstWeightHospitalController{
 
 
 
-Future<void> getHospitalALL(context, setState, String hosid,String zoneid) async {
+Future<void> getHospitalALL(context, setState, String hosid, String zoneid) async {
   final sv = Services();
   sv.showLoading = false;
-  final params = {"hosid": hosid, "datatype":"hos"};
+  final params = <String, String>{
+    'hosid': hosid,
+    'datatype': 'hos',
+  };
+  if (zoneid.trim().isNotEmpty) {
+    params['route_id'] = zoneid.trim();
+  }
     sv.apiUrl = 'api/firstweight/hostpitals/get';
     await sv.postData(params,context,null).then((res) {
       if (res['statusCode'] == 200) {
@@ -80,7 +86,7 @@ Future<void> getHospitalALL(context, setState, String hosid,String zoneid) async
 Future<void> getDataOnSite(context, setState, String hosid,String zoneid) async {
   final sv = Services();
   sv.showLoading = false;
-  final params = {"hosid": hosid, "datatype":"onsite"};
+  final params = {"hosid": hosid, "datatype": "route"};
     sv.apiUrl = 'api/firstweight/hostpitals/get';
     await sv.postData(params,context,null).then((res) {
       if (res['statusCode'] == 200) {

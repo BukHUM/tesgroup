@@ -13,71 +13,39 @@ class FirstWeight extends StatefulWidget {
 }
 
 class _FirstWeightState extends State<FirstWeight> {
-FirstWeightController contrl = FirstWeightController();
-FirstWeightComponent compnt = FirstWeightComponent();
-// FirstWeightHospital selHostPage = new FirstWeightHospital();
+  FirstWeightController contrl = FirstWeightController();
+  FirstWeightComponent compnt = FirstWeightComponent();
 
-
-
-@override
+  @override
   void initState() {
-  super.initState();
-  contrl.setParamsDataType(widget.paramsdatatype,context,setState);
-  contrl.host.id = "";
-  contrl.host.onsiteid = "";
-  contrl.host.onsitename = "";
-  contrl.host.hospitalname = "";
-  contrl.btSevices.initState(context);
-  Future.delayed(const Duration(milliseconds: 10),(){
-    // contrl.getBinFirstWeightByHospital(context,setState);
-  });
+    super.initState();
+    contrl.setParamsDataType(widget.paramsdatatype, context, setState);
+    contrl.resetHostSelection();
+    contrl.btSevices.initState(context);
   }
 
   @override
   void dispose() {
-    // Avoid memory leak (`setState` after dispose) and disconnect
-    if (contrl.btSevices.isConnectedBluetooth){contrl.btSevices.connection?.dispose();}
+    if (contrl.btSevices.isConnectedBluetooth) {
+      contrl.btSevices.connection?.dispose();
+    }
+    contrl.fieldBinNumber.dispose();
     super.dispose();
-  }  
-
-  
-  
-
+  }
 
   @override
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: contrl.txtTitle,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: AppTheme.gapXl),
         children: <Widget>[
-          compnt.compLblHospitalName(contrl.host),
-          compnt.btnSearchHospital(context, contrl, setState),
-          compnt.btnSearchOnSite(context, contrl, setState),
+          compnt.setupPanel(contrl, setState),
           compnt.txtBinNumber(context, contrl, setState),
           compnt.btnScanQrBIN(context, contrl, setState),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: AppTheme.gapXl),
-              children: <Widget>[
-                compnt.compTableQrCodeAndWeight(context, contrl, setState),
-              ],
-            ),
-          ),
+          compnt.compTableQrCodeAndWeight(context, contrl, setState),
         ],
       ),
     );
   }
-
-
-
-
-
-
-
-
-
-
-
-
 }

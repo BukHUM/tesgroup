@@ -5,7 +5,6 @@ import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/mobile_offline_status_banner.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import 'manual.controller.dart';
 import 'manual.model.dart';
@@ -84,7 +83,13 @@ class _ManualPageState extends State<ManualPage> {
       child: Row(
         children: [
           Expanded(
-            child: FilledButton.icon(
+            flex: 3,
+            child: TesGradientActionButton(
+              label: 'สแกน+BT',
+              subtitle: 'QR / บลูทูธ',
+              height: 50,
+              labelFontSize: 13,
+              gradientColors: AppGradients.scanBin,
               onPressed: () {
                 contrl.scanQR(context, setState).then((qrcode) {
                   if (!mounted) return;
@@ -98,18 +103,17 @@ class _ManualPageState extends State<ManualPage> {
                   }
                 });
               },
-              icon: const FaIcon(FontAwesomeIcons.qrcode, size: 16),
-              label: const Text('สแกน+BT'),
             ),
           ),
-          const SizedBox(width: AppTheme.gapMd),
+          const SizedBox(width: AppTheme.gapSm),
           Expanded(
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                backgroundColor: AppTheme.warningContainer,
-                foregroundColor: AppTheme.warningDark,
-                side: BorderSide(color: AppTheme.warning.withValues(alpha: 0.5)),
-              ),
+            flex: 2,
+            child: TesGradientActionButton(
+              label: 'ไม่มี QR',
+              subtitle: 'กรอกน้ำหนัก',
+              height: 50,
+              labelFontSize: 13,
+              gradientColors: AppGradients.checkIn,
               onPressed: () {
                 Services()
                     .showDialogEnterData(
@@ -128,8 +132,6 @@ class _ManualPageState extends State<ManualPage> {
                   );
                 });
               },
-              icon: const FaIcon(FontAwesomeIcons.keyboard, size: 16),
-              label: const Text('ไม่มีคิวอาร์'),
             ),
           ),
         ],

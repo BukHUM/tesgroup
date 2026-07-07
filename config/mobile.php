@@ -169,6 +169,7 @@ return [
     'menu_api_patterns' => [
         'checkin_prepare' => [
             'api/checkin',
+            'api/checkin/pending-shift',
             'api/data/prepare',
             'api/localstorage/data/save',
             'api/mobiletransaction/allfacAndCheckin',

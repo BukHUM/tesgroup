@@ -1,116 +1,31 @@
 import 'package:flutter/material.dart';
 
+import 'firstweight.controller.dart';
 import 'firstweight_gradient_button.dart';
 import 'firstweight_qr_table.dart';
-import 'hospitals/firstweight.hospital.model.dart';
+import 'firstweight_setup_ui.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 
 class FirstWeightComponent {
-  static const List<Color> _gradHospital = AppGradients.hospital;
-  static const List<Color> _gradOnSite = AppGradients.factory;
   static const List<Color> _gradScan = AppGradients.firstWeight;
 
-  Widget compLblHospitalName(FirstWeightHospitalModel hos) {
-    String hosName = '';
-    if (hos.hospitalname != '') {
-      hosName = hos.hospitalname;
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTheme.screenPaddingH,
-        AppTheme.gapMd,
-        AppTheme.screenPaddingH,
-        AppTheme.gapSm,
-      ),
-      child: Text(
-        hosName,
-        style: AppTheme.prompt(
-          fontSize: 18,
-          color: AppTheme.primary600,
-          fontWeight: FontWeight.w600,
-        ),
-        textAlign: TextAlign.center,
-      ),
-    );
+  Widget setupPanel(
+    FirstWeightController contrl,
+    void Function(VoidCallback fn) setState,
+  ) {
+    return FirstWeightSetupPanel(contrl: contrl, setState: setState);
   }
 
   Widget compTableQrCodeAndWeight(context, contrl, setState) {
-    bool showdata = true;
-    if (contrl.host.hospitalname == '' || contrl.host.onsitename == '') {
-      showdata = false;
-    }
-    if (contrl.paramsdatatype == 'setposition') {
-      showdata = true;
-    }
-
-    if (!showdata) {
+    if (!contrl.isSetupComplete) {
       return const SizedBox.shrink();
     }
 
-    final host = contrl.host;
-
-    if (host.hospitalname != '') {
-      return firstWeightQrTable(context, contrl, setState);
-    }
-    if (contrl.paramsdatatype == 'setposition') {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppTheme.screenPaddingH,
-      ),
-      child: Center(
-        heightFactor: 4.0,
-        child: Text(
-          'โปรดเลือกหน่วยงาน-เจ้าของถังมูลฝอย\nเลือกสายงาน-ที่ใช้ถังกลุ่มนี้',
-          style: AppTheme.prompt(
-            color: AppTheme.error,
-            fontSize: 16,
-            height: 1.35,
-          ),
-          textAlign: TextAlign.center,
-        ),
-      ),
-    );
-  }
-
-  Widget btnSearchHospital(context, contrl, setState) {
-    if (contrl.host.hospitalname != '') {
-      return const SizedBox.shrink();
-    }
-    return firstWeightGradientActionButton(
-      context: context,
-      onPressed: () {
-        contrl.gotoSelectHospitalPage(context, setState, 'hos');
-      },
-      label: contrl.txtOnSite,
-      gradientColors: _gradHospital,
-      icon: Icons.business_rounded,
-    );
-  }
-
-  Widget btnSearchOnSite(context, contrl, setState) {
-    if (contrl.paramsdatatype == 'setposition') {
-      return const SizedBox.shrink();
-    }
-    if (contrl.host.onsitename != '') {
-      return const SizedBox.shrink();
-    }
-    return firstWeightGradientActionButton(
-      context: context,
-      margin: const EdgeInsets.only(top: AppTheme.gapMd),
-      onPressed: () {
-        contrl.gotoSelectHospitalPage(context, setState, 'onsite');
-      },
-      label: 'สายงาน (ที่ใช้ถังกลุ่มนี้)',
-      gradientColors: _gradOnSite,
-      icon: Icons.work_outline_rounded,
-    );
+    return firstWeightQrTable(context, contrl, setState);
   }
 
   Widget txtBinNumber(context, contrl, setState) {
-    if (contrl.host.hospitalname == '' || contrl.host.onsitename == '') {
+    if (!contrl.isSetupComplete || contrl.isSetPosition) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -158,16 +73,7 @@ class FirstWeightComponent {
   }
 
   Widget btnScanQrBIN(context, contrl, setState) {
-    bool showdata = true;
-    if (contrl.host.hospitalname == '' || contrl.host.onsitename == '') {
-      showdata = false;
-    }
-    if (contrl.paramsdatatype == 'setposition' &&
-        contrl.host.hospitalname != '') {
-      showdata = true;
-    }
-
-    if (!showdata) {
+    if (!contrl.isSetupComplete) {
       return const SizedBox.shrink();
     }
     return firstWeightGradientActionButton(
