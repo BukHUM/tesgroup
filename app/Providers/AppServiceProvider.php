@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
+use App\Services\DeployInfoService;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -98,6 +100,24 @@ class AppServiceProvider extends ServiceProvider
         $this->warnIfCacheEnvMismatch();
         $this->configurePortalRateLimiting();
         $this->configureMobileAppLogging();
+        $this->shareDeployInfoWithLayouts();
+    }
+
+    protected function shareDeployInfoWithLayouts(): void
+    {
+        View::composer('layouts.app', function ($view): void {
+            $user = auth()->user();
+            $showDeployInfo = $user !== null && (
+                $user->isAdmin()
+                || $user->hasWebPermission('system_health')
+                || $user->hasWebPermission('settings')
+            );
+
+            $view->with('showDeployInfo', $showDeployInfo);
+            $view->with('deployInfo', $showDeployInfo
+                ? app(DeployInfoService::class)->snapshot()
+                : ['available' => false]);
+        });
     }
 
     protected function configureMobileAppLogging(): void

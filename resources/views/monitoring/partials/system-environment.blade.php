@@ -1,4 +1,7 @@
 <div id="environment" class="mb-8 scroll-mt-6">
+    <div class="mb-6">
+        @include('monitoring.partials.deploy-source', ['deployInfo' => $systemInfo['deploy'] ?? []])
+    </div>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <h4 class="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-4">

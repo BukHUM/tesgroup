@@ -33,6 +33,7 @@ class SystemEnvironmentService
             'app_url' => config('app.url'),
             'timezone' => config('app.timezone'),
             'locale' => config('app.locale'),
+            'deploy' => app(DeployInfoService::class)->snapshot(),
         ];
     }
 

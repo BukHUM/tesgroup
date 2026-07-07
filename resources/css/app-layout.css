@@ -137,6 +137,14 @@ html {
     gap: 0.25rem;
 }
 
+.tes-sidebar__deploy {
+    background: rgb(0 0 0 / 0.12);
+}
+
+.tes-sidebar__deploy a {
+    text-decoration: none;
+}
+
 /* App footer (main content area) — compact single-line bar */
 .tes-app-footer {
     min-height: var(--tes-footer-h, 2.25rem);

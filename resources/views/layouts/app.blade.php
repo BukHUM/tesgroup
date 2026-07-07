@@ -45,6 +45,10 @@
             </div>
 
             @include('layouts.partials.sidebar-nav')
+
+            @if(! empty($showDeployInfo))
+                @include('layouts.partials.deploy-sidebar-footer', ['deployInfo' => $deployInfo ?? []])
+            @endif
         </div>
     </aside>
 
@@ -130,6 +134,10 @@
                         </button>
                     </div>
                 </div>
+
+                @if(! empty($showDeployInfo))
+                    @include('layouts.partials.deploy-badge', ['deployInfo' => $deployInfo ?? []])
+                @endif
 
                 <!-- Notifications -->
                 <div class="relative">
