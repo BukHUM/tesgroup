@@ -231,10 +231,11 @@ class TransactionController extends Controller
         $excludeIds = array_values(array_unique(array_filter($excludeIds, fn (int $id) => $id > 0)));
 
         $service = app(TransactionDailyPersonnelBlockService::class);
+        $assignments = $service->assignmentMapOnDate($docDate, $excludeIds);
 
         return response()->json([
-            'blocked_user_ids' => $service->blockedUserIdsOnDate($docDate, $excludeIds),
-            'assignments' => $service->assignmentMapOnDate($docDate, $excludeIds),
+            'blocked_user_ids' => array_map('intval', array_keys($assignments)),
+            'assignments' => $assignments,
         ]);
     }
 

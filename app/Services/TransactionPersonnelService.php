@@ -14,12 +14,17 @@ use Illuminate\Support\Facades\Schema;
  */
 class TransactionPersonnelService
 {
+    /** @var array<string, bool>|null */
+    private static ?array $transactionColumnExists = null;
+
+    /** @var bool|null */
+    private static ?bool $transactionWorkerTableExists = null;
     /**
      * @param  array<int, int>  $workersBySeq  seq 1–5 => user_id
      */
     public function persistPersonnel(int $transactionId, ?int $driverId, array $workersBySeq = []): void
     {
-        if ($transactionId <= 0 || ! Schema::hasTable('tb_transaction_worker')) {
+        if ($transactionId <= 0 || ! $this->transactionWorkerTableExists()) {
             return;
         }
 
@@ -97,7 +102,7 @@ class TransactionPersonnelService
             return $fromJunction;
         }
 
-        if (Schema::hasColumn($transaction->getTable(), 'worker_id'.$seq)) {
+        if ($this->transactionHasColumn('worker_id'.$seq)) {
             $legacy = (int) ($transaction->{'worker_id'.$seq} ?? 0);
 
             return $legacy > 0 ? $legacy : null;
@@ -199,7 +204,7 @@ class TransactionPersonnelService
             return $row !== null && (int) $row->user_id > 0 ? (int) $row->user_id : null;
         }
 
-        if (! Schema::hasTable('tb_transaction_worker')) {
+        if (! $this->transactionWorkerTableExists()) {
             return null;
         }
 
@@ -211,6 +216,24 @@ class TransactionPersonnelService
             ->value('user_id');
 
         return $userId !== null && (int) $userId > 0 ? (int) $userId : null;
+    }
+
+    private function transactionHasColumn(string $column): bool
+    {
+        if (self::$transactionColumnExists === null) {
+            self::$transactionColumnExists = [];
+        }
+
+        if (! array_key_exists($column, self::$transactionColumnExists)) {
+            self::$transactionColumnExists[$column] = Schema::hasColumn('tb_transaction', $column);
+        }
+
+        return self::$transactionColumnExists[$column];
+    }
+
+    private function transactionWorkerTableExists(): bool
+    {
+        return self::$transactionWorkerTableExists ??= Schema::hasTable('tb_transaction_worker');
     }
 
     /**
