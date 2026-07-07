@@ -1207,15 +1207,6 @@ document.addEventListener('DOMContentLoaded', function() {
                 el.disabled = true;
             }
         });
-
-        form.querySelectorAll('button, input, select, textarea').forEach(function (el) {
-            if (el.type === 'hidden') return;
-            if (el.closest('#tx-form-submit-overlay')) return;
-            if (!el.dataset.txSubmitWasDisabled) {
-                el.dataset.txSubmitWasDisabled = el.disabled ? '1' : '0';
-            }
-            el.disabled = true;
-        });
     }
 
     const txForm = document.querySelector('form[action*="transactions"]');
