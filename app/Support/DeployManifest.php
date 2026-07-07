@@ -86,6 +86,19 @@ class DeployManifest
         return $data;
     }
 
+    /**
+     * อ่าน HEAD จาก Git โดยไม่ตั้งเวลา deploy (ใช้แสดงผลเมื่อ manifest ค้าง)
+     *
+     * @return array<string, mixed>
+     */
+    public static function readGitHead(): array
+    {
+        $data = self::collectFromGit();
+        unset($data['deployed_at'], $data['written_at']);
+
+        return $data;
+    }
+
     private static function gitLine(string $base, array $args): ?string
     {
         if (! is_dir($base.DIRECTORY_SEPARATOR.'.git')) {

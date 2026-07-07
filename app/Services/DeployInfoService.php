@@ -16,30 +16,43 @@ class DeployInfoService
     public function snapshot(): array
     {
         $manifest = DeployManifest::read();
-        $fromGit = $manifest === null ? DeployManifest::collectFromGit() : [];
+        $liveGit = DeployManifest::readGitHead();
+        $hasLiveGit = ($liveGit['commit'] ?? '') !== '';
+
+        if ($hasLiveGit && ($manifest === null || $this->manifestIsStale($manifest, $liveGit))) {
+            $source = 'git';
+            $active = $liveGit;
+        } elseif ($manifest !== null) {
+            $source = 'manifest';
+            $active = $manifest;
+        } else {
+            $source = 'unknown';
+            $active = [];
+        }
+
         $env = (string) config('app.env');
         $envLabel = (string) (config('deploy.env_label') ?: $env);
 
-        $branch = (string) ($manifest['branch'] ?? $fromGit['branch'] ?? env('DEPLOY_GIT_BRANCH', ''));
-        $commitShort = (string) ($manifest['commit_short'] ?? $fromGit['commit_short'] ?? env('DEPLOY_GIT_COMMIT_SHORT', ''));
-        $commitFull = (string) ($manifest['commit'] ?? $fromGit['commit'] ?? env('DEPLOY_GIT_COMMIT', ''));
-        $commitMessage = (string) ($manifest['commit_message'] ?? $fromGit['commit_message'] ?? env('DEPLOY_GIT_COMMIT_MESSAGE', ''));
+        $branch = (string) ($active['branch'] ?? env('DEPLOY_GIT_BRANCH', ''));
+        $commitShort = (string) ($active['commit_short'] ?? env('DEPLOY_GIT_COMMIT_SHORT', ''));
+        $commitFull = (string) ($active['commit'] ?? env('DEPLOY_GIT_COMMIT', ''));
+        $commitMessage = (string) ($active['commit_message'] ?? env('DEPLOY_GIT_COMMIT_MESSAGE', ''));
 
         $committedAt = DeployManifest::parseTimestamp(
-            isset($manifest['committed_at']) ? (string) $manifest['committed_at'] : ($fromGit['committed_at'] ?? env('DEPLOY_GIT_COMMITTED_AT'))
+            isset($active['committed_at']) ? (string) $active['committed_at'] : env('DEPLOY_GIT_COMMITTED_AT')
         );
-        $deployedAt = DeployManifest::parseTimestamp(
-            isset($manifest['deployed_at']) ? (string) $manifest['deployed_at'] : (env('DEPLOY_GIT_DEPLOYED_AT') ?: null)
-        );
+        $deployedAt = $source === 'manifest'
+            ? DeployManifest::parseTimestamp(
+                isset($manifest['deployed_at']) ? (string) $manifest['deployed_at'] : (env('DEPLOY_GIT_DEPLOYED_AT') ?: null)
+            )
+            : null;
 
-        $hostname = (string) ($manifest['hostname'] ?? $fromGit['hostname'] ?? gethostname() ?: php_uname('n'));
+        $hostname = (string) ($active['hostname'] ?? gethostname() ?: php_uname('n'));
         $hasCommit = $commitShort !== '' || $commitFull !== '';
-
-        $source = $manifest !== null ? 'manifest' : ($hasCommit ? 'git' : 'unknown');
 
         return [
             'available' => $hasCommit,
-            'source' => $source,
+            'source' => $hasCommit ? $source : 'unknown',
             'env' => $env,
             'env_label' => $envLabel,
             'env_badge_class' => $this->envBadgeClass($envLabel),
@@ -57,6 +70,18 @@ class DeployInfoService
                 : '—',
             'app_version' => (string) config('app.version', '1.0.0'),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $manifest
+     * @param  array<string, mixed>  $liveGit
+     */
+    private function manifestIsStale(array $manifest, array $liveGit): bool
+    {
+        $manifestCommit = (string) ($manifest['commit'] ?? '');
+        $liveCommit = (string) ($liveGit['commit'] ?? '');
+
+        return $manifestCommit !== '' && $liveCommit !== '' && $manifestCommit !== $liveCommit;
     }
 
     private function envBadgeClass(string $envLabel): string

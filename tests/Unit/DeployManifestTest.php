@@ -49,12 +49,13 @@ class DeployManifestTest extends TestCase
     {
         $path = DeployManifest::path();
         $backup = is_file($path) ? file_get_contents($path) : null;
+        $gitHead = DeployManifest::readGitHead();
 
         try {
             DeployManifest::write([
-                'branch' => 'main',
-                'commit' => '2f8ddb1aaaa',
-                'commit_short' => '2f8ddb1',
+                'branch' => $gitHead['branch'] ?? 'main',
+                'commit' => $gitHead['commit'] ?? '2f8ddb1aaaa',
+                'commit_short' => $gitHead['commit_short'] ?? '2f8ddb1',
                 'commit_message' => 'Show signatures',
                 'committed_at' => '2026-07-05T17:07:00+07:00',
                 'deployed_at' => '2026-07-05T17:30:00+07:00',
@@ -64,9 +65,44 @@ class DeployManifestTest extends TestCase
             $snapshot = app(DeployInfoService::class)->snapshot();
 
             $this->assertTrue($snapshot['available']);
-            $this->assertSame('main@2f8ddb1', $snapshot['label_short']);
             $this->assertSame('manifest', $snapshot['source']);
+            $this->assertSame(($gitHead['branch'] ?? 'main').'@'.($gitHead['commit_short'] ?? '2f8ddb1'), $snapshot['label_short']);
             $this->assertSame('05/07/2026 17:30', $snapshot['deployed_at_label']);
+        } finally {
+            if ($backup !== null) {
+                File::put($path, $backup);
+            } elseif (is_file($path)) {
+                @unlink($path);
+            }
+        }
+    }
+
+    public function test_deploy_info_service_prefers_live_git_when_manifest_is_stale(): void
+    {
+        if (DeployManifest::readGitHead() === []) {
+            $this->markTestSkipped('Git repository not available.');
+        }
+
+        $path = DeployManifest::path();
+        $backup = is_file($path) ? file_get_contents($path) : null;
+        $gitHead = DeployManifest::readGitHead();
+
+        try {
+            DeployManifest::write([
+                'branch' => 'main',
+                'commit' => 'deadbeef00000000000000000000000000000000',
+                'commit_short' => 'deadbeef',
+                'commit_message' => 'Old deploy',
+                'committed_at' => '2026-07-05T10:00:00+07:00',
+                'deployed_at' => '2026-07-05T13:42:00+07:00',
+                'hostname' => 'TESM518',
+            ]);
+
+            $snapshot = app(DeployInfoService::class)->snapshot();
+
+            $this->assertSame('git', $snapshot['source']);
+            $this->assertSame($gitHead['commit_short'], $snapshot['commit_short']);
+            $this->assertNotSame('deadbeef', $snapshot['commit_short']);
         } finally {
             if ($backup !== null) {
                 File::put($path, $backup);

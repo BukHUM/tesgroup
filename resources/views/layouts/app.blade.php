@@ -135,10 +135,6 @@
                     </div>
                 </div>
 
-                @if(! empty($showDeployInfo))
-                    @include('layouts.partials.deploy-badge', ['deployInfo' => $deployInfo ?? []])
-                @endif
-
                 <!-- Notifications -->
                 <div class="relative">
                     <button id="notificationToggle" type="button" class="tes-header-btn relative group">
