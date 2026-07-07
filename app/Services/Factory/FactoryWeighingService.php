@@ -17,8 +17,16 @@ class FactoryWeighingService
             throw new \InvalidArgumentException('น้ำหนักต้องมากกว่า 0');
         }
 
-        if (! in_array($visit->status, [FactoryVisitStatus::ARRIVED, FactoryVisitStatus::GROSS_WEIGHED], true)) {
+        if (! in_array($visit->status, [
+            FactoryVisitStatus::ARRIVED,
+            FactoryVisitStatus::GROSS_WEIGHED,
+            FactoryVisitStatus::UNLOADED,
+        ], true)) {
             throw new \InvalidArgumentException('ไม่สามารถบันทึกชั่งรถมีของในสถานะนี้');
+        }
+
+        if ($visit->tare_weight_kg !== null) {
+            throw new \InvalidArgumentException('ชั่งรถเปล่าแล้ว — ไม่สามารถแก้น้ำหนักรถมีของ');
         }
 
         $now = now();
@@ -45,7 +53,7 @@ class FactoryWeighingService
 
         if ($weightKg >= (float) $visit->gross_weight_kg) {
             throw new \InvalidArgumentException(sprintf(
-                'น้ำหนักรถเปล่า (%.2f กก.) ต้องน้อยกว่าน้ำหนักรถมีของ (%.2f กก.)',
+                'น้ำหนักรถเปล่า (%.2f กก.) ต้องน้อยกว่าน้ำหนักรถมีของ (%.2f กก.) — ถ้าขั้นชั่งรวมใส่ผิด (เช่นใส่แค่น้ำหนักขยะ) ให้แก้ชั่งรวมก่อน',
                 $weightKg,
                 (float) $visit->gross_weight_kg,
             ));

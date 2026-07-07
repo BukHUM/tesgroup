@@ -27,6 +27,7 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
   Map<String, dynamic> _visit = <String, dynamic>{};
   bool _loading = true;
   bool _submitting = false;
+  bool _editingGross = false;
 
   FactoryVisitWizardPhase get _phase => FactoryVisitWizardPhase(_visit);
 
@@ -84,6 +85,16 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
       await Services().alertOK(context, 'น้ำหนัก', 'กรุณากรอกน้ำหนักรถมีของ');
       return;
     }
+    final sumCollected = _phase.sumCollectedKg;
+    if (sumCollected != null && w <= sumCollected) {
+      await Services().alertOK(
+        context,
+        'น้ำหนักไม่ถูกต้อง',
+        'น้ำหนักรถมีของต้องมากกว่าน้ำหนักขยะบนรถ (${Services().fnnum(sumCollected, 2)} กก.)\n\n'
+        'ให้อ่านจากตาชั่งรถทั้งคันพร้อมมูลฝอย — ไม่ใช่ใส่ผลรวมน้ำหนักเก็บขน',
+      );
+      return;
+    }
     final envelope = await _api.weighGross(widget.visitId, w);
     if (!mounted) return;
     if (!envelope.success) {
@@ -94,6 +105,7 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     setState(() {
       _applyVisitFromEnvelope(envelope);
       _weightCtrl.clear();
+      _editingGross = false;
     });
     await _load();
   }
@@ -114,6 +126,16 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     final w = double.tryParse(_weightCtrl.text.trim());
     if (w == null || w <= 0) {
       await Services().alertOK(context, 'น้ำหนัก', 'กรุณากรอกน้ำหนักรถเปล่า');
+      return;
+    }
+    final gross = _phase.grossKg;
+    if (gross != null && w >= gross) {
+      await Services().alertOK(
+        context,
+        'น้ำหนักไม่ถูกต้อง',
+        'น้ำหนักรถเปล่า (${Services().fnnum(w, 2)} กก.) ต้องน้อยกว่าน้ำหนักรถมีของ (${Services().fnnum(gross, 2)} กก.)\n\n'
+        'ถ้าขั้นชั่งรวมใส่ผิด (เช่นใส่แค่น้ำหนักขยะ ${Services().fnnum(_phase.sumCollectedKg ?? 0, 2)} กก.) ให้กด「แก้ชั่งรวม」ก่อน',
+      );
       return;
     }
     final envelope = await _api.weighTare(widget.visitId, w);
@@ -237,16 +259,52 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
               ),
             ),
             const SizedBox(height: 12),
-            if (_phase.needsGross) ...[
+            if (_phase.needsGross || _editingGross) ...[
+              Text(
+                'อ่านจากตาชั่งรถทั้งคันพร้อมมูลฝอยบนรถ (ต้องมากกว่าน้ำหนักขยะบนรถ)',
+                style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+              ),
+              const SizedBox(height: 12),
               _weightField(hint: 'น้ำหนักรถมีของ (กก.)'),
               const SizedBox(height: 12),
               TesGradientActionButton(
-                label: 'บันทึกน้ำหนักทั้งหมด',
+                label: _editingGross ? 'บันทึกแก้ชั่งรวม' : 'บันทึกน้ำหนักทั้งหมด',
                 enabled: !_submitting,
                 onPressed: () => _runStep(_gross),
                 gradientColors: AppGradients.homeMenuHospital,
               ),
+              if (_editingGross) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _submitting
+                      ? null
+                      : () => setState(() {
+                            _editingGross = false;
+                            _weightCtrl.clear();
+                          }),
+                  child: Text(
+                    'ยกเลิกแก้ชั่งรวม',
+                    style: AppTheme.prompt(color: AppTheme.gray600),
+                  ),
+                ),
+              ],
             ] else if (_phase.needsUnload || _phase.needsTare) ...[
+              if (_phase.grossLikelyWrong) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7ED),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    border: Border.all(color: const Color(0xFFFDBA74)),
+                  ),
+                  child: Text(
+                    'น้ำหนักรถมีของ (${factoryVisitFormatKg(_phase.grossKg)}) ใกล้เคียงน้ำหนักขยะบนรถ — '
+                    'น่าจะใส่ผิดขั้นตอน ให้แก้ชั่งรวมเป็นค่าจากตาชั่งรถทั้งคันก่อนชั่งรถเปล่า',
+                    style: AppTheme.prompt(fontSize: 12, color: const Color(0xFF9A3412)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               if (_phase.needsUnload) ...[
                 Text(
                   'นำของลงถังที่โรงกำจัดก่อนชั่งรถเปล่า (หรือชั่งรถเปล่าได้เลยหากลงถังแล้ว)',
@@ -262,6 +320,27 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                 const SizedBox(height: 12),
               ],
               if (_phase.needsTare) ...[
+                if (_phase.canCorrectGross) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _submitting
+                          ? null
+                          : () => setState(() {
+                                _editingGross = true;
+                                _weightCtrl.text = _phase.grossKg?.toString() ?? '';
+                              }),
+                      icon: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('แก้ชั่งรวม (น้ำหนักรถมีของ)'),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                ],
+                Text(
+                  'อ่านจากตาชั่งรถเปล่าหลังลงมูลฝอยแล้ว — ต้องน้อยกว่าน้ำหนักรถมีของ',
+                  style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+                ),
+                const SizedBox(height: 12),
                 _weightField(hint: 'น้ำหนักรถเปล่า (กก.)'),
                 const SizedBox(height: 12),
                 TesGradientActionButton(

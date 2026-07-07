@@ -65,5 +65,26 @@ void main() {
       });
       expect(phase.binsDroppedAtFactory, isFalse);
     });
+
+    test('grossLikelyWrong when gross equals collected waste sum', () {
+      final phase = FactoryVisitWizardPhase({
+        'status': 'unloaded',
+        'gross_weight_kg': 134.56,
+        'sum_waste_weight_kg': 134.56,
+        'sum_bin_weight_kg': 0,
+      });
+      expect(phase.grossLikelyWrong, isTrue);
+      expect(phase.canCorrectGross, isTrue);
+      expect(phase.needsTare, isTrue);
+    });
+
+    test('canCorrectGross false after tare saved', () {
+      final phase = FactoryVisitWizardPhase({
+        'status': 'pending_approval',
+        'gross_weight_kg': 5200,
+        'tare_weight_kg': 1800,
+      });
+      expect(phase.canCorrectGross, isFalse);
+    });
   });
 }

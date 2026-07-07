@@ -43,6 +43,19 @@ class FactoryVisitWizardPhase {
 
   bool get needsTare => !needsGross && !weighingComplete;
 
+  /// Gross equals collected waste sum — user likely entered waste weight, not scale.
+  bool get grossLikelyWrong {
+    final gross = grossKg;
+    final collected = sumCollectedKg;
+    if (gross == null || collected == null) {
+      return false;
+    }
+    return gross <= collected + 0.01;
+  }
+
+  bool get canCorrectGross =>
+      !needsGross && !weighingComplete && tareKg == null;
+
   bool get weighingComplete =>
       tareKg != null ||
       const {
