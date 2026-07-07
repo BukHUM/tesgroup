@@ -38,6 +38,7 @@ use App\Support\TransactionBacklogScope;
 use App\Support\TransactionBulkStatus;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\TransactionEditEligibility;
+use App\Support\TransactionShowParentZoneHydrator;
 use App\Support\TransactionRefNo;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
@@ -554,10 +555,6 @@ class TransactionController extends Controller
 
         $relations = [
             'hospital:id,hospital_name,parent_zone_id',
-            'hospital.parentZone:id,parent_id,parent_zone_code,parent_zone_name,applies_all_regions',
-            'hospital.parentZone.parentZone:id,parent_zone_name,parent_zone_code',
-            'routeParentZone:id,parent_id,parent_zone_code,parent_zone_name,applies_all_regions',
-            'routeParentZone.parentZone:id,parent_zone_name,parent_zone_code',
             'factory:id,full_name',
             'wasteType:id,waste_name',
             'driver:id,full_name,uname,user_code',
@@ -582,6 +579,10 @@ class TransactionController extends Controller
 
         $model = Transaction::with($relations)->find($id)
             ?? TransactionArchive::with($relations)->findOrFail($id);
+
+        if ($model instanceof Transaction) {
+            TransactionShowParentZoneHydrator::hydrate($model);
+        }
 
         $isArchived = $model instanceof TransactionArchive;
 

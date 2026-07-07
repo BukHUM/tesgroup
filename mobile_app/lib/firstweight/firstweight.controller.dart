@@ -40,7 +40,8 @@ class FirstWeightController{
       Navigator.of(context)
           .push(materialPageRoute) //เร้าท์นี้จะทำให้มีปุ่ม backButton
           .then((value) {
-            FirstWeightHospitalModel res = value;
+            if (value is! FirstWeightHospitalModel) return;
+            final res = value;
             // appDebugLog(res);
             setState((){
               if(dataType.toLowerCase()=="hos"){

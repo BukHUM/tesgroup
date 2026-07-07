@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\Transaction;
 use App\Models\TransactionRecurrenceSeries;
 use App\Services\TransactionPersonnelService;
@@ -9,6 +10,7 @@ use App\Support\AuditLogRecorder;
 use App\Support\TransactionEditEligibility;
 use App\Support\TransactionPersonnelPayload;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class TransactionSeriesUpdateService
 {
@@ -128,26 +130,44 @@ class TransactionSeriesUpdateService
      */
     public function deleteTargets(array $targets): array
     {
-        $deletedIds = [];
+        $deletable = [];
         $skipped = [];
         $seriesIds = [];
 
-        DB::transaction(function () use ($targets, &$deletedIds, &$skipped, &$seriesIds) {
-            foreach ($targets as $transaction) {
-                if ($transaction->recurrence_series_id) {
-                    $seriesIds[$transaction->recurrence_series_id] = true;
-                }
+        foreach ($targets as $transaction) {
+            if ($transaction->recurrence_series_id) {
+                $seriesIds[$transaction->recurrence_series_id] = true;
+            }
 
-                if (TransactionEditEligibility::canDelete($transaction)) {
-                    $transaction->delete();
-                    $deletedIds[] = (int) $transaction->id;
-                } else {
-                    $skipped[] = [
-                        'id' => (int) $transaction->id,
-                        'recurrence_index' => (int) ($transaction->recurrence_index ?? 0),
-                        'reason' => TransactionEditEligibility::lockReason($transaction) ?? 'ไม่สามารถลบได้',
-                    ];
-                }
+            if (TransactionEditEligibility::canDelete($transaction)) {
+                $deletable[] = $transaction;
+            } else {
+                $skipped[] = [
+                    'id' => (int) $transaction->id,
+                    'recurrence_index' => (int) ($transaction->recurrence_index ?? 0),
+                    'reason' => TransactionEditEligibility::lockReason($transaction) ?? 'ไม่สามารถลบได้',
+                ];
+            }
+        }
+
+        $deletedIds = array_map(static fn (Transaction $transaction): int => (int) $transaction->id, $deletable);
+
+        if ($deletedIds === []) {
+            return [
+                'deleted_count' => 0,
+                'skipped_count' => count($skipped),
+                'deleted_ids' => [],
+                'skipped' => $skipped,
+            ];
+        }
+
+        DB::transaction(function () use ($deletedIds, $seriesIds): void {
+            if (count($deletedIds) > 1) {
+                AuditLog::withoutRecording(function () use ($deletedIds): void {
+                    $this->bulkDeleteTransactionRows($deletedIds);
+                });
+            } else {
+                Transaction::query()->find($deletedIds[0])?->delete();
             }
 
             foreach (array_keys($seriesIds) as $seriesId) {
@@ -173,6 +193,43 @@ class TransactionSeriesUpdateService
             'deleted_ids' => $deletedIds,
             'skipped' => $skipped,
         ];
+    }
+
+    /**
+     * @param  list<int>  $ids
+     */
+    private function bulkDeleteTransactionRows(array $ids): void
+    {
+        foreach (array_chunk($ids, 200) as $chunk) {
+            $this->deleteTransactionChildren($chunk);
+            Transaction::query()->whereIn('id', $chunk)->delete();
+        }
+    }
+
+    /**
+     * @param  list<int>  $transactionIds
+     */
+    private function deleteTransactionChildren(array $transactionIds): void
+    {
+        if ($transactionIds === []) {
+            return;
+        }
+
+        $childTables = [
+            'tb_transaction_collection_photo',
+            'tb_transaction_worker',
+            'tb_transaction_emp',
+            'tb_transaction_sign',
+            'tb_transaction_dtl',
+        ];
+
+        foreach ($childTables as $table) {
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+
+            DB::table($table)->whereIn('transaction_id', $transactionIds)->delete();
+        }
     }
 
     private function normalizeScope(string $scope, Transaction $anchor): string
