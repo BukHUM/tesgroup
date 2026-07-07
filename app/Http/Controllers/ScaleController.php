@@ -8,6 +8,7 @@ use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Models\Scale;
 use App\Services\Mobile\EquipmentOperationalStatusService;
+use App\Services\ScaleQrCodeGenerator;
 use App\Services\ScaleQrPdfExporter;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;

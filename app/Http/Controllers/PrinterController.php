@@ -8,6 +8,7 @@ use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Models\Printer;
 use App\Services\Mobile\EquipmentOperationalStatusService;
+use App\Services\PrinterQrCodeGenerator;
 use App\Services\PrinterQrPdfExporter;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;

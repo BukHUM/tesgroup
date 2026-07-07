@@ -8,6 +8,7 @@ use App\Models\Hospital;
 use App\Models\Inverter;
 use App\Models\ParentZone;
 use App\Services\Mobile\EquipmentOperationalStatusService;
+use App\Services\InverterQrCodeGenerator;
 use App\Services\InverterQrPdfExporter;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
