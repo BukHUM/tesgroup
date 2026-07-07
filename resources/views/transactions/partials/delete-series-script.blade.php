@@ -97,14 +97,24 @@
         return 'กำลังลบรายการนี้ กรุณารอสักครู่';
     }
 
+    function lockFormInputs() {
+        form.querySelectorAll('input:not([type="hidden"])').forEach(function (el) {
+            el.disabled = true;
+        });
+    }
+
+    function unlockFormInputs() {
+        form.querySelectorAll('input:not([type="hidden"])').forEach(function (el) {
+            el.disabled = false;
+        });
+    }
+
     function resetDeletingState() {
         isDeleting = false;
         if (deleteStatus) {
             deleteStatus.classList.add('hidden');
         }
-        form.querySelectorAll('input').forEach(function (el) {
-            el.disabled = false;
-        });
+        unlockFormInputs();
         modal.querySelectorAll('[data-tx-delete-dismiss]').forEach(function (el) {
             el.disabled = false;
         });
@@ -124,9 +134,7 @@
         if (deleteStatusDetail) {
             deleteStatusDetail.textContent = deleteStatusMessage(scope);
         }
-        form.querySelectorAll('input').forEach(function (el) {
-            el.disabled = true;
-        });
+        lockFormInputs();
         modal.querySelectorAll('[data-tx-delete-dismiss]').forEach(function (el) {
             el.disabled = true;
         });
