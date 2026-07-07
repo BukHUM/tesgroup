@@ -254,7 +254,7 @@ class EquipmentOperationalStatusService
                 's.*',
                 'h.hospital_name',
                 'f.full_name as factory_name',
-                'c.license_plate',
+                'c.car_no',
             ]);
 
         $this->applyTankIdentity($q, 's', $tankId, $qr);
@@ -277,7 +277,7 @@ class EquipmentOperationalStatusService
                 's.*',
                 'h.hospital_name',
                 'f.full_name as factory_name',
-                'c.license_plate',
+                'c.car_no',
             ]);
 
         $this->applyTankIdentity($q, 's', $tankId, $qr);
@@ -340,8 +340,8 @@ class EquipmentOperationalStatusService
     {
         $group = (string) ($scan->dt_group ?? '');
         $label = match ($group) {
-            'car' => filled($scan->license_plate ?? null)
-                ? 'รถ '.trim((string) $scan->license_plate)
+            'car' => filled($scan->car_no ?? null)
+                ? 'รถ '.trim((string) $scan->car_no)
                 : 'บนรถ',
             'hos' => filled($scan->hospital_name ?? null)
                 ? 'โรงพยาบาล '.trim((string) $scan->hospital_name)

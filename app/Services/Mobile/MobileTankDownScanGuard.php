@@ -226,7 +226,7 @@ class MobileTankDownScanGuard
                 's.id',
                 's.tn_id',
                 's.created_at',
-                'c.license_plate',
+                'c.car_no',
             ]);
 
         $this->applyTankIdentityFilter($q, 's', $qrId, $qr);
@@ -242,7 +242,7 @@ class MobileTankDownScanGuard
     {
         $tnId = (int) ($row->tn_id ?? 0);
         $when = $this->formatWhen($row->created_at ?? null);
-        $plate = trim((string) ($row->license_plate ?? ''));
+        $plate = trim((string) ($row->car_no ?? ''));
         $place = $plate !== '' ? "รถ {$plate}" : 'รถอื่น';
 
         return "ถังนี้อยู่บน{$place}แล้ว (รายการ #{$tnId}{$when}) — ไม่สามารถสแกนขึ้นรถซ้ำได้";
