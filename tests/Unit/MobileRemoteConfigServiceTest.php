@@ -341,6 +341,22 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertFalse($payload['features']['menu_factory']);
         $this->assertTrue($payload['features']['home_employee_profile']);
         $this->assertTrue($public['maintenance']['enabled']);
+        $this->assertTrue($public['login']['emergency_manual_enabled']);
+    }
+
+    public function test_login_emergency_manual_can_be_disabled(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        $defaults = (array) config('mobile.defaults', []);
+        $service->saveFromFormTab(array_merge($defaults, [
+            'mobile_login_emergency_enabled' => '0',
+        ]), 'rules');
+
+        $public = $service->publicApiPayload();
+
+        $this->assertFalse($public['login']['emergency_manual_enabled']);
+        $this->assertFalse($service->loginEmergencyManualEnabled());
     }
 
     public function test_factory_selector_flag_can_be_disabled(): void

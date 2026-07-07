@@ -2,11 +2,12 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Support\CheckinTimeColumns;
 use App\Support\GeoDistance;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * ปิดวัน / เช็คเอาท์อัตโนมัติรายการที่เช็คอินเข้างานวันนี้
@@ -117,7 +118,7 @@ class MobileEndDayCheckoutService
      */
     public function pendingShiftEntities(int $driverUserId): Collection
     {
-        if ($driverUserId < 1 || ! Schema::hasTable('tb_checkin')) {
+        if ($driverUserId < 1 || ! SchemaCache::hasTable('tb_checkin')) {
             return collect();
         }
 
@@ -132,10 +133,10 @@ class MobileEndDayCheckoutService
             ->where('c.inactive', 0)
             ->whereDate("c.{$timeCol}", $today);
 
-        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             $inQuery->where('c.shift_direction', 'in');
         }
-        if (Schema::hasColumn('tb_checkin', 'update_by')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'update_by')) {
             $inQuery->where('c.update_by', $driverUserId);
         }
 
@@ -145,7 +146,7 @@ class MobileEndDayCheckoutService
             ->get(array_values(array_filter([
                 'c.id',
                 'c.checkin_type',
-                Schema::hasColumn('tb_checkin', 'data_type') ? 'c.data_type' : null,
+                SchemaCache::hasColumn('tb_checkin', 'data_type') ? 'c.data_type' : null,
                 'c.user_id',
                 'c.factory_id',
                 'c.note',
@@ -179,7 +180,7 @@ class MobileEndDayCheckoutService
             ->where('c.inactive', 0)
             ->whereDate("c.{$timeCol}", $today);
 
-        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             $outQuery->where('c.shift_direction', 'out');
         }
 
@@ -220,22 +221,22 @@ class MobileEndDayCheckoutService
             'updated_at' => $now,
         ], $now);
 
-        if (Schema::hasColumn('tb_checkin', 'transaction_id')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'transaction_id')) {
             $insert['transaction_id'] = null;
         }
-        if (Schema::hasColumn('tb_checkin', 'note')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'note')) {
             $insert['note'] = $entity['note'];
         }
-        if (Schema::hasColumn('tb_checkin', 'chk_address')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'chk_address')) {
             $insert['chk_address'] = mb_substr($locationText, 0, 255);
         }
-        if (Schema::hasColumn('tb_checkin', 'data_type')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'data_type')) {
             $insert['data_type'] = $entity['checkin_type'];
         }
-        if (($entity['factory_id'] ?? 0) > 0 && Schema::hasColumn('tb_checkin', 'factory_id')) {
+        if (($entity['factory_id'] ?? 0) > 0 && SchemaCache::hasColumn('tb_checkin', 'factory_id')) {
             $insert['factory_id'] = $entity['factory_id'];
         }
-        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             $insert['shift_direction'] = 'out';
         }
 
@@ -257,33 +258,33 @@ class MobileEndDayCheckoutService
             default => null,
         };
 
-        if ($table === null || ! Schema::hasTable($table)) {
+        if ($table === null || ! SchemaCache::hasTable($table)) {
             return;
         }
 
         $payload = [];
         if ($direction === 'in') {
-            if (Schema::hasColumn($table, 'last_mobile_checkin_at')) {
+            if (SchemaCache::hasColumn($table, 'last_mobile_checkin_at')) {
                 $payload['last_mobile_checkin_at'] = $at;
             }
-            if (Schema::hasColumn($table, 'last_mobile_scan_status')) {
+            if (SchemaCache::hasColumn($table, 'last_mobile_scan_status')) {
                 $payload['last_mobile_scan_status'] = 'checkin';
             }
         } else {
-            if (Schema::hasColumn($table, 'last_mobile_checkout_at')) {
+            if (SchemaCache::hasColumn($table, 'last_mobile_checkout_at')) {
                 $payload['last_mobile_checkout_at'] = $at;
             }
-            if (Schema::hasColumn($table, 'last_mobile_scan_status')) {
+            if (SchemaCache::hasColumn($table, 'last_mobile_scan_status')) {
                 $payload['last_mobile_scan_status'] = 'checkout';
             }
         }
-        if (Schema::hasColumn($table, 'last_mobile_latitude') && $latitude !== null) {
+        if (SchemaCache::hasColumn($table, 'last_mobile_latitude') && $latitude !== null) {
             $payload['last_mobile_latitude'] = $latitude;
         }
-        if (Schema::hasColumn($table, 'last_mobile_longitude') && $longitude !== null) {
+        if (SchemaCache::hasColumn($table, 'last_mobile_longitude') && $longitude !== null) {
             $payload['last_mobile_longitude'] = $longitude;
         }
-        if (Schema::hasColumn($table, 'last_mobile_location') && $locationText !== '') {
+        if (SchemaCache::hasColumn($table, 'last_mobile_location') && $locationText !== '') {
             $payload['last_mobile_location'] = mb_substr($locationText, 0, 255);
         }
 
@@ -291,7 +292,7 @@ class MobileEndDayCheckoutService
             return;
         }
 
-        if (Schema::hasColumn($table, 'updated_at')) {
+        if (SchemaCache::hasColumn($table, 'updated_at')) {
             $payload['updated_at'] = $at;
         }
 
@@ -301,7 +302,7 @@ class MobileEndDayCheckoutService
     private function resolveEquipmentTable(int $assetId): ?string
     {
         foreach (['tb_inverters', 'tb_printers', 'tb_scales'] as $table) {
-            if (Schema::hasTable($table) && DB::table($table)->where('id', $assetId)->exists()) {
+            if (SchemaCache::hasTable($table) && DB::table($table)->where('id', $assetId)->exists()) {
                 return $table;
             }
         }
@@ -311,13 +312,13 @@ class MobileEndDayCheckoutService
 
     private function resolveEntityName(string $type, int $userId, ?string $note): string
     {
-        if ($type === 'emp' && Schema::hasTable('tb_user')) {
+        if ($type === 'emp' && SchemaCache::hasTable('tb_user')) {
             $user = DB::table('tb_user')->where('id', $userId)->first(['full_name', 'uname']);
 
             return trim((string) ($user->full_name ?? $user->uname ?? "พนักงาน #{$userId}"));
         }
 
-        if ($type === 'car' && Schema::hasTable('tb_car')) {
+        if ($type === 'car' && SchemaCache::hasTable('tb_car')) {
             $car = DB::table('tb_car')->where('id', $userId)->first(['car_no']);
 
             return trim((string) ($car->car_no ?? "รถ #{$userId}"));

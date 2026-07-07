@@ -32,6 +32,7 @@ use App\Support\TransactionPersonnelPayload;
 use App\Models\TransactionWorker;
 use App\Services\TransactionEditHistoryService;
 use App\Services\TransactionBacklogResolutionService;
+use App\Services\TransactionBulkStatusService;
 use App\Services\TransactionTankService;
 use App\Services\TransactionUnifiedQueryService;
 use App\Support\TransactionBacklogScope;

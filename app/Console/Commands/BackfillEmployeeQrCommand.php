@@ -2,10 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Models\User;
 use App\Services\UserEmployeeQrService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Schema;
 
 class BackfillEmployeeQrCommand extends Command
 {
@@ -19,7 +20,7 @@ class BackfillEmployeeQrCommand extends Command
 
     public function handle(UserEmployeeQrService $qrService): int
     {
-        if (! Schema::hasTable('tb_user') || ! Schema::hasColumn('tb_user', 'qrcode')) {
+        if (! SchemaCache::hasTable('tb_user') || ! SchemaCache::hasColumn('tb_user', 'qrcode')) {
             $this->error('ไม่พบคอลัมน์ tb_user.qrcode');
 
             return self::FAILURE;

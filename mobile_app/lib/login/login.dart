@@ -543,6 +543,7 @@ class _LoginState extends State<Login> with WidgetsBindingObserver {
       showUsernameLoginOption: true,
       onRequestDeviceRegistration: () => unawaited(_requestDeviceRegistration()),
       onRefresh: _refreshLoginScreen,
+      showLoginEmergencyManual: MobileAppPolicy.showLoginEmergencyManual(),
     );
   }
 }

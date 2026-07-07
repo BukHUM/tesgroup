@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZipArchive;
@@ -1130,7 +1131,7 @@ class BackupService
         }
 
         foreach (['id', 'ID'] as $candidate) {
-            if (Schema::hasColumn($tableName, $candidate)) {
+            if (SchemaCache::hasColumn($tableName, $candidate)) {
                 return $cache[$tableName] = $candidate;
             }
         }

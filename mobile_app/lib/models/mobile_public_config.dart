@@ -4,6 +4,7 @@ class MobilePublicConfig {
     required this.maintenanceEnabled,
     required this.maintenanceMessage,
     required this.requireGps,
+    required this.loginEmergencyEnabled,
   });
 
   final bool maintenanceEnabled;
@@ -12,11 +13,15 @@ class MobilePublicConfig {
   /// กฎภาคสนามจากหลังบ้าน — ใช้บนหน้า login ก่อนรู้ตัวตน user (ไม่ใช้ bypass รายบุคคล)
   final bool requireGps;
 
+  /// แสดงปุ่ม「ทำรายการฉุกเฉิน」บนหน้า login
+  final bool loginEmergencyEnabled;
+
   factory MobilePublicConfig.defaults() {
     return const MobilePublicConfig(
       maintenanceEnabled: false,
       maintenanceMessage: '',
       requireGps: true,
+      loginEmergencyEnabled: true,
     );
   }
 
@@ -37,10 +42,21 @@ class MobilePublicConfig {
       requireGps = _parseBool(rules['require_gps'], defaultValue: true);
     }
 
+    var loginEmergencyEnabled = true;
+    final loginRaw = json['login'];
+    if (loginRaw is Map) {
+      final login = Map<String, dynamic>.from(loginRaw);
+      loginEmergencyEnabled = _parseBool(
+        login['emergency_manual_enabled'],
+        defaultValue: true,
+      );
+    }
+
     return MobilePublicConfig(
       maintenanceEnabled: maintenanceEnabled,
       maintenanceMessage: maintenanceMessage,
       requireGps: requireGps,
+      loginEmergencyEnabled: loginEmergencyEnabled,
     );
   }
 }

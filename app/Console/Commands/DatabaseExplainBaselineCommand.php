@@ -2,11 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Services\TransactionUnifiedQueryService;
 use Illuminate\Console\Command;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class DatabaseExplainBaselineCommand extends Command
 {
@@ -91,7 +92,7 @@ class DatabaseExplainBaselineCommand extends Command
                 WHERE w.transaction_id = 1 AND w.inactive = 0',
         ];
 
-        if (Schema::hasTable('tb_hospital_email')) {
+        if (SchemaCache::hasTable('tb_hospital_email')) {
             $out['hospital_primary_email'] = "SELECT h.id FROM tb_hospital h
                 WHERE EXISTS (
                     SELECT 1 FROM tb_hospital_email e
@@ -99,7 +100,7 @@ class DatabaseExplainBaselineCommand extends Command
                 ) LIMIT 10";
         }
 
-        if (Schema::hasTable('tb_hospital_contract_worker')) {
+        if (SchemaCache::hasTable('tb_hospital_contract_worker')) {
             $out['hospital_contract_workers'] = 'SELECT w.user_id FROM tb_hospital_contract_worker w
                 WHERE w.contract_id = 1 AND w.inactive = 0';
         }

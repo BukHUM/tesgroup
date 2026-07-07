@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Models\Department;
 use App\Models\User;
 use App\Services\UserAvatarProcessor;
@@ -9,7 +11,6 @@ use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class DeleteUsersBulkCommand extends Command
 {
@@ -25,7 +26,7 @@ class DeleteUsersBulkCommand extends Command
 
     public function handle(): int
     {
-        if (! Schema::hasTable('tb_user')) {
+        if (! SchemaCache::hasTable('tb_user')) {
             $this->error('ไม่พบตาราง tb_user');
 
             return self::FAILURE;
@@ -118,16 +119,16 @@ class DeleteUsersBulkCommand extends Command
                 DB::transaction(function () use ($user, $avatarProcessor) {
                     $avatarProcessor->deleteForUserId((int) $user->id);
                     $user->roles()->detach();
-                    if (Schema::hasTable('tb_user_department')) {
+                    if (SchemaCache::hasTable('tb_user_department')) {
                         DB::table('tb_user_department')->where('user_id', $user->id)->delete();
                     }
-                    if (Schema::hasTable('personal_access_tokens')) {
+                    if (SchemaCache::hasTable('personal_access_tokens')) {
                         DB::table('personal_access_tokens')
                             ->where('tokenable_type', User::class)
                             ->where('tokenable_id', $user->id)
                             ->delete();
                     }
-                    if (Schema::hasTable('sessions')) {
+                    if (SchemaCache::hasTable('sessions')) {
                         DB::table('sessions')->where('user_id', $user->id)->delete();
                     }
                     $user->delete();
@@ -283,7 +284,7 @@ class DeleteUsersBulkCommand extends Command
         if (! in_array('*', $departments, true)) {
             $query->where(function (Builder $q) use ($departments) {
                 $q->whereIn('user_level', $departments);
-                if (Schema::hasTable('tb_user_department')) {
+                if (SchemaCache::hasTable('tb_user_department')) {
                     $q->orWhereExists(function ($sub) use ($departments) {
                         $sub->select(DB::raw(1))
                             ->from('tb_user_department')

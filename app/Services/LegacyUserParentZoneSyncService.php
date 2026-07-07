@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\ParentZone;
 use App\Support\HospitalLegacyRouteMapper;
 use App\Support\LegacyUserIdMapper;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class LegacyUserParentZoneSyncService
 {
@@ -129,7 +130,7 @@ class LegacyUserParentZoneSyncService
      */
     public function applyPlan(array $planned, bool $onlyMissing = false): array
     {
-        if ($planned === [] || ! Schema::hasTable('tb_user_parent_zone')) {
+        if ($planned === [] || ! SchemaCache::hasTable('tb_user_parent_zone')) {
             return ['users' => 0, 'links' => 0];
         }
 
@@ -201,7 +202,7 @@ class LegacyUserParentZoneSyncService
         $this->validRouteIds = [];
         $this->hospitalRouteCache = [];
 
-        if (! Schema::hasTable('tb_parent_zone')) {
+        if (! SchemaCache::hasTable('tb_parent_zone')) {
             return;
         }
 
@@ -215,11 +216,11 @@ class LegacyUserParentZoneSyncService
      */
     private function collectContractWeights(array &$weightsByUser): void
     {
-        if (! Schema::hasTable('tb_hospital_contract')) {
+        if (! SchemaCache::hasTable('tb_hospital_contract')) {
             return;
         }
 
-        $driverCol = Schema::hasColumn('tb_hospital_contract', 'driver_id');
+        $driverCol = SchemaCache::hasColumn('tb_hospital_contract', 'driver_id');
 
         foreach (DB::table('tb_hospital_contract')->select('id', 'hospital_id', 'driver_id')->orderBy('id')->cursor() as $row) {
             $routeId = $this->routeIdForHospital((int) ($row->hospital_id ?? 0));
@@ -235,7 +236,7 @@ class LegacyUserParentZoneSyncService
             }
         }
 
-        if (! Schema::hasTable('tb_hospital_contract_worker')) {
+        if (! SchemaCache::hasTable('tb_hospital_contract_worker')) {
             return;
         }
 
@@ -259,7 +260,7 @@ class LegacyUserParentZoneSyncService
      */
     private function collectTransactionWeights(array &$weightsByUser): void
     {
-        if (Schema::hasTable('tb_transaction_worker')) {
+        if (SchemaCache::hasTable('tb_transaction_worker')) {
             $this->collectTransactionWeightsFromJunction($weightsByUser);
         }
 
@@ -274,11 +275,11 @@ class LegacyUserParentZoneSyncService
     private function collectTransactionWeightsFromJunction(array &$weightsByUser): void
     {
         foreach ($this->transactionTables() as $table) {
-            if (! Schema::hasTable($table)) {
+            if (! SchemaCache::hasTable($table)) {
                 continue;
             }
 
-            $hasRouteCol = Schema::hasColumn($table, 'route_parent_zone_id');
+            $hasRouteCol = SchemaCache::hasColumn($table, 'route_parent_zone_id');
             $select = ['t.id', 't.hospital_id'];
             if ($hasRouteCol) {
                 $select[] = 't.route_parent_zone_id';
@@ -318,15 +319,15 @@ class LegacyUserParentZoneSyncService
      */
     private function collectTransactionWeightsFromWideColumns(array &$weightsByUser, string $table): void
     {
-        if (! Schema::hasTable($table)) {
+        if (! SchemaCache::hasTable($table)) {
             return;
         }
 
-        $hasRouteCol = Schema::hasColumn($table, 'route_parent_zone_id');
+        $hasRouteCol = SchemaCache::hasColumn($table, 'route_parent_zone_id');
         $cols = ['id', 'hospital_id', 'driver_id'];
         foreach (range(1, 5) as $n) {
             $col = 'worker_id'.$n;
-            if (Schema::hasColumn($table, $col)) {
+            if (SchemaCache::hasColumn($table, $col)) {
                 $cols[] = $col;
             }
         }
@@ -370,9 +371,9 @@ class LegacyUserParentZoneSyncService
      */
     private function collectFactoryVisitWeights(array &$weightsByUser): void
     {
-        if (! Schema::hasTable('tb_factory_visit')
-            || ! Schema::hasColumn('tb_factory_visit', 'driver_id')
-            || ! Schema::hasColumn('tb_factory_visit', 'route_parent_zone_id')) {
+        if (! SchemaCache::hasTable('tb_factory_visit')
+            || ! SchemaCache::hasColumn('tb_factory_visit', 'driver_id')
+            || ! SchemaCache::hasColumn('tb_factory_visit', 'route_parent_zone_id')) {
             return;
         }
 
@@ -414,7 +415,7 @@ class LegacyUserParentZoneSyncService
             return $transactionRouteId;
         }
 
-        if ($hospitalId <= 0 || ! Schema::hasTable('tb_hospital')) {
+        if ($hospitalId <= 0 || ! SchemaCache::hasTable('tb_hospital')) {
             return null;
         }
 
@@ -492,7 +493,7 @@ class LegacyUserParentZoneSyncService
      */
     private function currentAssignmentsByUser(array $userIds): array
     {
-        if ($userIds === [] || ! Schema::hasTable('tb_user_parent_zone')) {
+        if ($userIds === [] || ! SchemaCache::hasTable('tb_user_parent_zone')) {
             return [];
         }
 
@@ -518,7 +519,7 @@ class LegacyUserParentZoneSyncService
      */
     private function targetUserIds(bool $includeInactive, ?int $onlyUserId): array
     {
-        if (! Schema::hasTable('tb_user')) {
+        if (! SchemaCache::hasTable('tb_user')) {
             return [];
         }
 
@@ -532,7 +533,7 @@ class LegacyUserParentZoneSyncService
         } else {
             $query->where(function ($q) {
                 $q->whereIn('u.user_level', self::TARGET_DEPARTMENTS);
-                if (Schema::hasTable('tb_user_department')) {
+                if (SchemaCache::hasTable('tb_user_department')) {
                     $q->orWhereIn('u.id', function ($sub) {
                         $sub->select('user_id')
                             ->from('tb_user_department')
@@ -556,7 +557,7 @@ class LegacyUserParentZoneSyncService
     {
         $ids = [];
 
-        if (Schema::hasTable('tb_user_department')) {
+        if (SchemaCache::hasTable('tb_user_department')) {
             $ids = DB::table('tb_user_department')
                 ->where('user_id', $userId)
                 ->whereIn('dep_id', self::TARGET_DEPARTMENTS)
@@ -591,7 +592,7 @@ class LegacyUserParentZoneSyncService
     private function transactionTables(): array
     {
         $tables = ['tb_transaction'];
-        if (Schema::hasTable('tb_transaction_archive')) {
+        if (SchemaCache::hasTable('tb_transaction_archive')) {
             $tables[] = 'tb_transaction_archive';
         }
 

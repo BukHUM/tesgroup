@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SchemaCache;
+
 use App\Exports\SpreadsheetExporter;
 use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
 use App\Http\Controllers\Concerns\HandlesListExportAndBulk;
@@ -14,7 +16,6 @@ use App\Services\RouteEntityAssignmentService;
 use App\Services\ThailandProvinceCatalog;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ParentZone;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
@@ -1051,7 +1052,7 @@ class ParentZoneController extends Controller
      */
     protected function hospitalTypesForRouteForm(): Collection
     {
-        if (! Schema::hasTable('tb_hospital_type')) {
+        if (! SchemaCache::hasTable('tb_hospital_type')) {
             return collect();
         }
 
@@ -1063,7 +1064,7 @@ class ParentZoneController extends Controller
      */
     protected function syncRouteHospitalTypes(ParentZone $zone, ?array $typeIds, bool $allRegions): void
     {
-        if (! Schema::hasTable('tb_parent_zone_hospital_type')) {
+        if (! SchemaCache::hasTable('tb_parent_zone_hospital_type')) {
             return;
         }
 
@@ -1172,7 +1173,7 @@ class ParentZoneController extends Controller
 
     protected function routeProvinceFormData(): array
     {
-        if (! Schema::hasTable('tb_thailand_province') || ! Schema::hasTable('tb_parent_zone_thailand_province')) {
+        if (! SchemaCache::hasTable('tb_thailand_province') || ! SchemaCache::hasTable('tb_parent_zone_thailand_province')) {
             return ['region_codes_by_id' => [], 'provinces' => []];
         }
 
@@ -1193,7 +1194,7 @@ class ParentZoneController extends Controller
             return $route->thailandProvinces->pluck('id')->map(fn ($id) => (int) $id)->all();
         }
 
-        if (! Schema::hasTable('tb_thailand_province') || ! $route->parent_id) {
+        if (! SchemaCache::hasTable('tb_thailand_province') || ! $route->parent_id) {
             return [];
         }
 
@@ -1238,7 +1239,7 @@ class ParentZoneController extends Controller
      */
     protected function resolveRouteProvinceIds(Request $request, int $regionParentZoneId, bool $allRegions): array
     {
-        if ($allRegions || ! Schema::hasTable('tb_parent_zone_thailand_province')) {
+        if ($allRegions || ! SchemaCache::hasTable('tb_parent_zone_thailand_province')) {
             return [];
         }
 
@@ -1294,7 +1295,7 @@ class ParentZoneController extends Controller
      */
     protected function syncRouteProvinces(ParentZone $zone, ?array $provinceIds, bool $allRegions): void
     {
-        if (! Schema::hasTable('tb_parent_zone_thailand_province')) {
+        if (! SchemaCache::hasTable('tb_parent_zone_thailand_province')) {
             return;
         }
 

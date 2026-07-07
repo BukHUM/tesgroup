@@ -2,6 +2,8 @@
 
 namespace App\Services\Factory;
 
+use App\Support\SchemaCache;
+
 use App\Models\FactoryVisit;
 use App\Models\Transaction;
 use App\Models\TransactionWorker;
@@ -12,7 +14,6 @@ use App\Support\TransactionRefNo;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * มุมมอง「รถที่กำลังปฏิบัติงาน」 — จากรายการเก็บขน + เช็คอินที่โรงกำจัด (ไม่ต้องเปิดรอบ)
@@ -1090,14 +1091,14 @@ class FactoryTruckOperationsService
         }
 
         if ($this->checkinTableExists === null) {
-            $this->checkinTableExists = Schema::hasTable('tb_checkin');
+            $this->checkinTableExists = SchemaCache::hasTable('tb_checkin');
             if (! $this->checkinTableExists) {
                 return null;
             }
         }
 
         if ($this->checkinTimeColumn === null) {
-            $this->checkinTimeColumn = Schema::hasColumn('tb_checkin', 'checkin_datetime')
+            $this->checkinTimeColumn = SchemaCache::hasColumn('tb_checkin', 'checkin_datetime')
                 ? 'checkin_datetime'
                 : 'checkin_time';
         }
@@ -1108,7 +1109,7 @@ class FactoryTruckOperationsService
     private function hasTransactionWorkerTable(): bool
     {
         if ($this->transactionWorkerTableExists === null) {
-            $this->transactionWorkerTableExists = Schema::hasTable('tb_transaction_worker');
+            $this->transactionWorkerTableExists = SchemaCache::hasTable('tb_transaction_worker');
         }
 
         return $this->transactionWorkerTableExists;

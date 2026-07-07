@@ -2,11 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Models\Hospital;
 use App\Support\HospitalLegacyRouteMapper;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class SyncHospitalLegacyRoutesCommand extends Command
 {
@@ -21,7 +22,7 @@ class SyncHospitalLegacyRoutesCommand extends Command
 
     public function handle(): int
     {
-        if (! Schema::hasTable('tb_hospital') || ! Schema::hasColumn('tb_hospital', 'zone_id')) {
+        if (! SchemaCache::hasTable('tb_hospital') || ! SchemaCache::hasColumn('tb_hospital', 'zone_id')) {
             $this->error('ไม่พบ tb_hospital.zone_id');
 
             return self::FAILURE;

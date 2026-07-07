@@ -2,9 +2,10 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Support\CheckinTimeColumns;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * ตรวจว่าพนักงานที่เช็คอินเข้างานวันนี้ (โดยคนขับ) เช็คเอาท์ครบแล้วหรือยัง
@@ -16,7 +17,7 @@ class MobileTeamCheckoutService
      */
     public function statusForDriver(int $driverUserId): array
     {
-        if ($driverUserId < 1 || ! Schema::hasTable('tb_checkin')) {
+        if ($driverUserId < 1 || ! SchemaCache::hasTable('tb_checkin')) {
             return [
                 'complete' => false,
                 'pending_count' => 0,
@@ -36,11 +37,11 @@ class MobileTeamCheckoutService
             ->where('checkin_type', 'emp')
             ->whereDate($timeCol, $today);
 
-        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             $checkedInQuery->where('shift_direction', 'in');
         }
 
-        if (Schema::hasColumn('tb_checkin', 'update_by')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'update_by')) {
             $checkedInQuery->where('update_by', $driverUserId);
         }
 
@@ -66,7 +67,7 @@ class MobileTeamCheckoutService
             ->whereDate($timeCol, $today)
             ->whereIn('user_id', $checkedInIds->all());
 
-        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             $checkedOutQuery->where('shift_direction', 'out');
         }
 
@@ -91,7 +92,7 @@ class MobileTeamCheckoutService
      */
     public function pendingEmployeesForDriver(int $driverUserId): array
     {
-        if ($driverUserId < 1 || ! Schema::hasTable('tb_checkin')) {
+        if ($driverUserId < 1 || ! SchemaCache::hasTable('tb_checkin')) {
             return [];
         }
 
@@ -107,11 +108,11 @@ class MobileTeamCheckoutService
             ->where('checkin_type', 'emp')
             ->whereDate($timeCol, $today);
 
-        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             $checkedInQuery->where('shift_direction', 'in');
         }
 
-        if (Schema::hasColumn('tb_checkin', 'update_by')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'update_by')) {
             $checkedInQuery->where('update_by', $driverUserId);
         }
 
@@ -132,7 +133,7 @@ class MobileTeamCheckoutService
             ->whereDate($timeCol, $today)
             ->whereIn('user_id', $checkedInIds->all());
 
-        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             $checkedOutQuery->where('shift_direction', 'out');
         }
 
@@ -146,7 +147,7 @@ class MobileTeamCheckoutService
 
         foreach ($pendingIds as $userId) {
             $name = "พนักงาน #{$userId}";
-            if (Schema::hasTable('tb_user')) {
+            if (SchemaCache::hasTable('tb_user')) {
                 $user = DB::table('tb_user')
                     ->where('id', $userId)
                     ->first(['full_name', 'uname']);

@@ -2,8 +2,9 @@
 
 namespace App\Services\Factory;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * ล้างข้อมูล workflow รถปฏิบัติงาน / factory visit สำหรับทดสอบ seeder ใหม่
@@ -57,7 +58,7 @@ class FactoryVisitWorkflowCleaner
             $txIds = $this->resolveTransactionIds($date, $scope);
             $visitIds = $this->resolveVisitIds($date, $scope, $txIds);
 
-            if (Schema::hasTable('tb_factory_visit_transaction')) {
+            if (SchemaCache::hasTable('tb_factory_visit_transaction')) {
                 $pivotQuery = DB::table('tb_factory_visit_transaction');
                 if ($visitIds !== []) {
                     $pivotQuery->where(function ($q) use ($visitIds, $txIds) {
@@ -74,13 +75,13 @@ class FactoryVisitWorkflowCleaner
                 $pivotQuery->delete();
             }
 
-            if (Schema::hasTable('tb_factory_visit') && $visitIds !== []) {
+            if (SchemaCache::hasTable('tb_factory_visit') && $visitIds !== []) {
                 DB::table('tb_factory_visit')->whereIn('id', $visitIds)->delete();
             }
 
             if ($txIds !== []) {
                 DB::table('tb_transaction_dtl')->whereIn('transaction_id', $txIds)->delete();
-                if (Schema::hasTable('tb_transaction_worker')) {
+                if (SchemaCache::hasTable('tb_transaction_worker')) {
                     DB::table('tb_transaction_worker')->whereIn('transaction_id', $txIds)->delete();
                 }
                 DB::table('tb_transaction')->whereIn('id', $txIds)->delete();
@@ -113,7 +114,7 @@ class FactoryVisitWorkflowCleaner
         $visitIds = $this->resolveVisitIds($date, $scope, $txIds);
 
         $fvtCount = 0;
-        if (Schema::hasTable('tb_factory_visit_transaction')) {
+        if (SchemaCache::hasTable('tb_factory_visit_transaction')) {
             $fvtQuery = DB::table('tb_factory_visit_transaction');
             if ($visitIds !== []) {
                 $fvtQuery->where(function ($q) use ($visitIds, $txIds) {
@@ -141,7 +142,7 @@ class FactoryVisitWorkflowCleaner
             'date' => $date,
             'transactions' => count($txIds),
             'transaction_details' => $txIds === [] ? 0 : (int) DB::table('tb_transaction_dtl')->whereIn('transaction_id', $txIds)->count(),
-            'transaction_workers' => $txIds === [] || ! Schema::hasTable('tb_transaction_worker')
+            'transaction_workers' => $txIds === [] || ! SchemaCache::hasTable('tb_transaction_worker')
                 ? 0
                 : (int) DB::table('tb_transaction_worker')->whereIn('transaction_id', $txIds)->count(),
             'factory_visits' => count($visitIds),
@@ -183,7 +184,7 @@ class FactoryVisitWorkflowCleaner
     {
         $visitIds = [];
 
-        if (Schema::hasTable('tb_factory_visit')) {
+        if (SchemaCache::hasTable('tb_factory_visit')) {
             if ($scope === 'date' && $date !== null && $date !== '') {
                 $visitIds = DB::table('tb_factory_visit')
                     ->where('inactive', 0)
@@ -191,7 +192,7 @@ class FactoryVisitWorkflowCleaner
                     ->pluck('id')
                     ->map(fn ($id) => (int) $id)
                     ->all();
-            } elseif ($txIds !== [] && Schema::hasTable('tb_factory_visit_transaction')) {
+            } elseif ($txIds !== [] && SchemaCache::hasTable('tb_factory_visit_transaction')) {
                 $visitIds = DB::table('tb_factory_visit_transaction')
                     ->whereIn('transaction_id', $txIds)
                     ->pluck('factory_visit_id')
@@ -219,11 +220,11 @@ class FactoryVisitWorkflowCleaner
      */
     protected function checkinDeleteQuery(?string $date, string $scope)
     {
-        if (! Schema::hasTable('tb_checkin')) {
+        if (! SchemaCache::hasTable('tb_checkin')) {
             return null;
         }
 
-        $timeCol = Schema::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
+        $timeCol = SchemaCache::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
         $query = DB::table('tb_checkin')->where('inactive', 0);
 
         if ($scope === 'date') {

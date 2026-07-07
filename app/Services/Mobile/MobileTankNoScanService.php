@@ -2,9 +2,10 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MobileTankNoScanService
 {
@@ -21,7 +22,7 @@ class MobileTankNoScanService
      */
     public function save(array $input, int $updateBy): array
     {
-        if (! Schema::hasTable('tb_tank_no_scan')) {
+        if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return ['ok' => false, 'msg' => 'ระบบถังยังไม่พร้อม'];
         }
 
@@ -40,7 +41,7 @@ class MobileTankNoScanService
             return ['ok' => false, 'msg' => 'ไม่พบถังในระบบ'];
         }
 
-        $gateUser = Schema::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+        $gateUser = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
         if ($dtGroup === 'car') {
             $hosMsg = $this->hospitalGuard->assertCanLoadOntoTruck($gateUser, $updateBy, $tank);
             if ($hosMsg !== null) {
@@ -101,10 +102,8 @@ class MobileTankNoScanService
             }
         }
 
-        $insertInactive = $dtGroup === 'fac' ? 1 : $inactive;
-
         $payload = [
-            'inactive' => $insertInactive,
+            'inactive' => $inactive,
             'qr_id' => (int) $tank->id,
             'qr' => $qr,
             'tn_id' => $tnId,
@@ -166,7 +165,7 @@ class MobileTankNoScanService
      */
     public function changeGroup(array $input, int $updateBy): array
     {
-        if (! Schema::hasTable('tb_tank_no_scan')) {
+        if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return ['ok' => false, 'msg' => 'ระบบถังยังไม่พร้อม'];
         }
 
@@ -195,7 +194,7 @@ class MobileTankNoScanService
         }
 
         if ($dtGroup === 'hos' && $groupId > 0) {
-            $gateUser = Schema::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+            $gateUser = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
             $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
                 $gateUser,
                 $tank,
@@ -232,7 +231,7 @@ class MobileTankNoScanService
         }
 
         DB::table('tb_tank_no_scan')->insert([
-            'inactive' => $dtGroup === 'fac' ? 1 : 0,
+            'inactive' => 0,
             'qr_id' => (int) $tank->id,
             'qr' => $qrcode,
             'tn_id' => $tnId,
@@ -320,13 +319,77 @@ class MobileTankNoScanService
         DB::table('tb_tank_no_scan')
             ->where('inactive', 0)
             ->where('qr_id', $qrId)
-            ->whereIn('dt_group', ['car', 'hos', 'fac'])
+            ->whereIn('dt_group', ['car', 'hos'])
             ->update(['inactive' => 1, 'updated_at' => $now]);
+    }
+
+    /**
+     * Bulk factory drop from visit unload — one row per transaction tank (idempotent).
+     */
+    public function recordFactoryDropFromVisit(
+        int $transactionId,
+        int $factoryId,
+        int $qrId,
+        int $updateBy,
+    ): bool {
+        if (! SchemaCache::hasTable('tb_tank_no_scan') || $transactionId < 1 || $factoryId < 1 || $qrId < 1) {
+            return false;
+        }
+
+        if ($this->hasActiveFactoryDrop($transactionId, $factoryId, $qrId)) {
+            return false;
+        }
+
+        $tank = DB::table('tb_tank_qrcde')
+            ->where('id', $qrId)
+            ->where('inactive', 0)
+            ->first(['id', 'qrcode', 'tank_code', 'tank_weight']);
+        if ($tank === null) {
+            return false;
+        }
+
+        $qr = trim((string) ($tank->qrcode ?? $tank->tank_code ?? ''));
+        if ($qr === '') {
+            return false;
+        }
+
+        $now = now();
+        $payload = [
+            'inactive' => 0,
+            'qr_id' => $qrId,
+            'qr' => $qr,
+            'tn_id' => $transactionId,
+            'dt_group' => 'fac',
+            'group_id' => $factoryId,
+            'tank_weight' => $this->tanks->tankWeightOf($tank),
+            'newscan' => '0',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        if (SchemaCache::hasColumn('tb_tank_no_scan', 'update_by') && $updateBy > 0) {
+            $payload['update_by'] = $updateBy;
+        }
+        DB::table('tb_tank_no_scan')->insert($payload);
+
+        $this->releaseTankAfterFactoryDrop($qrId, $now);
+
+        return true;
+    }
+
+    private function hasActiveFactoryDrop(int $transactionId, int $factoryId, int $qrId): bool
+    {
+        return DB::table('tb_tank_no_scan')
+            ->where('inactive', 0)
+            ->where('dt_group', 'fac')
+            ->where('tn_id', $transactionId)
+            ->where('group_id', $factoryId)
+            ->where('qr_id', $qrId)
+            ->exists();
     }
 
     private function assertTankOnTruckForHospitalDrop(int $qrId): ?string
     {
-        if ($qrId < 1 || ! Schema::hasTable('tb_tank_no_scan')) {
+        if ($qrId < 1 || ! SchemaCache::hasTable('tb_tank_no_scan')) {
             return 'ไม่พบถังในระบบ';
         }
 

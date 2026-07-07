@@ -2,10 +2,11 @@
 
 namespace App\Support;
 
+use App\Support\SchemaCache;
+
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Resolve latest mobile scan location for vehicles / equipment master rows.
@@ -76,16 +77,16 @@ class VehicleMobileScanDisplay
      */
     private static function fallbackFromCheckinLog(int $carId): ?array
     {
-        if ($carId < 1 || ! Schema::hasTable('tb_checkin')) {
+        if ($carId < 1 || ! SchemaCache::hasTable('tb_checkin')) {
             return null;
         }
 
-        $timeCol = Schema::hasColumn('tb_checkin', 'checkin_datetime')
+        $timeCol = SchemaCache::hasColumn('tb_checkin', 'checkin_datetime')
             ? 'checkin_datetime'
             : 'created_at';
-        $typeCol = Schema::hasColumn('tb_checkin', 'checkin_type')
+        $typeCol = SchemaCache::hasColumn('tb_checkin', 'checkin_type')
             ? 'checkin_type'
-            : (Schema::hasColumn('tb_checkin', 'data_type') ? 'data_type' : null);
+            : (SchemaCache::hasColumn('tb_checkin', 'data_type') ? 'data_type' : null);
         if ($typeCol === null) {
             return null;
         }
@@ -95,7 +96,7 @@ class VehicleMobileScanDisplay
             ->where('user_id', $carId)
             ->where($typeCol, 'car')
             ->when(
-                Schema::hasColumn('tb_checkin', 'shift_direction'),
+                SchemaCache::hasColumn('tb_checkin', 'shift_direction'),
                 fn ($q) => $q->where('shift_direction', 'in'),
             )
             ->orderByDesc($timeCol)
@@ -103,9 +104,9 @@ class VehicleMobileScanDisplay
                 $timeCol,
                 'latitude',
                 'longitude',
-                DB::raw(Schema::hasColumn('tb_checkin', 'location')
+                DB::raw(SchemaCache::hasColumn('tb_checkin', 'location')
                     ? 'location'
-                    : (Schema::hasColumn('tb_checkin', 'chk_address') ? 'chk_address as location' : "'' as location")),
+                    : (SchemaCache::hasColumn('tb_checkin', 'chk_address') ? 'chk_address as location' : "'' as location")),
             ]);
 
         if ($row === null) {

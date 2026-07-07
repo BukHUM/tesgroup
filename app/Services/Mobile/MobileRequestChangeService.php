@@ -2,9 +2,10 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Support\ParentZoneRouteLookup;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MobileRequestChangeService
 {
@@ -43,7 +44,7 @@ class MobileRequestChangeService
      */
     private function hospitals(): array
     {
-        if (! Schema::hasTable('tb_hospital')) {
+        if (! SchemaCache::hasTable('tb_hospital')) {
             return [];
         }
 
@@ -75,7 +76,7 @@ class MobileRequestChangeService
      */
     private function factories(): array
     {
-        if (! Schema::hasTable('tb_factory')) {
+        if (! SchemaCache::hasTable('tb_factory')) {
             return [];
         }
 
@@ -103,7 +104,7 @@ class MobileRequestChangeService
      */
     private function cars(): array
     {
-        if (! Schema::hasTable('tb_car')) {
+        if (! SchemaCache::hasTable('tb_car')) {
             return [];
         }
 
@@ -132,7 +133,7 @@ class MobileRequestChangeService
      */
     private function routes(): array
     {
-        if (! Schema::hasTable('tb_parent_zone')) {
+        if (! SchemaCache::hasTable('tb_parent_zone')) {
             return [];
         }
 

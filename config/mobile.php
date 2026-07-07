@@ -60,6 +60,9 @@ return [
         'mobile_menu_factory_visit_enabled' => '1',
         'mobile_menu_end_of_day_enabled' => '1',
         'mobile_home_employee_profile_enabled' => '1',
+
+        // Login screen (pre-auth public config)
+        'mobile_login_emergency_enabled' => '1',
     ],
 
     'sign_modes' => [
@@ -133,6 +136,7 @@ return [
         'mobile_require_equipment_before_departure' => 'บังคับสแกนอุปกรณ์ก่อนเดินทาง',
         'mobile_require_tank_on_truck_before_departure' => 'บังคับสแกนถังขึ้นรถก่อนเดินทาง',
         'mobile_maintenance_enabled' => 'ปิดปรับปรุงแอป',
+        'mobile_login_emergency_enabled' => 'เมนูทำรายการฉุกเฉินบนหน้า login',
         'mobile_client_logging_enabled' => 'ส่ง log แอปขึ้นเซิร์ฟเวอร์',
         'mobile_hospital_checkin_radius_km' => 'รัศมีเช็คอิน รพ.',
         'mobile_factory_checkin_radius_km' => 'รัศมีเช็คอินโรงกำจัด',

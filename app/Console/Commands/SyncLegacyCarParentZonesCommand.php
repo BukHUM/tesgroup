@@ -2,9 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Services\LegacyCarParentZoneSyncService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Schema;
 
 class SyncLegacyCarParentZonesCommand extends Command
 {
@@ -20,13 +21,13 @@ class SyncLegacyCarParentZonesCommand extends Command
 
     public function handle(LegacyCarParentZoneSyncService $service): int
     {
-        if (! Schema::hasTable('tb_car_parent_zone')) {
+        if (! SchemaCache::hasTable('tb_car_parent_zone')) {
             $this->error('ไม่พบตาราง tb_car_parent_zone');
 
             return self::FAILURE;
         }
 
-        if (! Schema::hasTable('tb_parent_zone')) {
+        if (! SchemaCache::hasTable('tb_parent_zone')) {
             $this->error('ไม่พบตาราง tb_parent_zone');
 
             return self::FAILURE;

@@ -2,9 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class CloseStaleTankScanRowsCommand extends Command
 {
@@ -15,7 +16,7 @@ class CloseStaleTankScanRowsCommand extends Command
 
     public function handle(): int
     {
-        if (! Schema::hasTable('tb_tank_no_scan')) {
+        if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             $this->error('ไม่พบตาราง tb_tank_no_scan');
 
             return self::FAILURE;

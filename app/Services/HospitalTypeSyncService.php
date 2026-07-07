@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\Hospital;
 use App\Models\HospitalType;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Phase 5/7 — ประเภท รพ. ผ่าน hospital_type_id เท่านั้น.
@@ -14,7 +15,7 @@ class HospitalTypeSyncService
     public function resolveTypeId(?string $typeName): ?int
     {
         $typeName = trim((string) $typeName);
-        if ($typeName === '' || ! Schema::hasTable('tb_hospital_type')) {
+        if ($typeName === '' || ! SchemaCache::hasTable('tb_hospital_type')) {
             return null;
         }
 
@@ -26,7 +27,7 @@ class HospitalTypeSyncService
      */
     public function applyTypeNameToHospital(Hospital $hospital, ?string $typeName): void
     {
-        if (! Schema::hasColumn('tb_hospital', 'hospital_type_id')) {
+        if (! SchemaCache::hasColumn('tb_hospital', 'hospital_type_id')) {
             return;
         }
 
@@ -45,11 +46,11 @@ class HospitalTypeSyncService
             return;
         }
 
-        if (! Schema::hasColumn('tb_hospital', 'hospital_type_id')) {
+        if (! SchemaCache::hasColumn('tb_hospital', 'hospital_type_id')) {
             return;
         }
 
-        if (Schema::hasColumn('tb_hospital', 'hospital_type')) {
+        if (SchemaCache::hasColumn('tb_hospital', 'hospital_type')) {
             $typeName = trim((string) ($hospital->hospital_type ?? ''));
             $this->applyTypeNameToHospital($hospital, $typeName);
             if ($hospital->isDirty('hospital_type_id')) {
@@ -68,7 +69,7 @@ class HospitalTypeSyncService
             }
         }
 
-        if (Schema::hasColumn('tb_hospital', 'hospital_type_id') && Schema::hasTable('tb_hospital_type')) {
+        if (SchemaCache::hasColumn('tb_hospital', 'hospital_type_id') && SchemaCache::hasTable('tb_hospital_type')) {
             $typeId = (int) ($hospital->hospital_type_id ?? 0);
             if ($typeId > 0) {
                 $name = HospitalType::query()->whereKey($typeId)->value('type_name');
@@ -78,7 +79,7 @@ class HospitalTypeSyncService
             }
         }
 
-        if (Schema::hasColumn('tb_hospital', 'hospital_type')) {
+        if (SchemaCache::hasColumn('tb_hospital', 'hospital_type')) {
             $legacy = trim((string) ($hospital->hospital_type ?? ''));
 
             return $legacy !== '' ? $legacy : null;

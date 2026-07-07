@@ -2,12 +2,13 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\TransactionPersonnelService;
 use App\Support\CheckinTimeColumns;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * บังคับสแกนเข้างาน: คนขับสแกนบัตรตนเองก่อน — ทีมงานสแกนได้เฉพาะผู้ที่ผูกในแผนวันนี้
@@ -54,7 +55,7 @@ class MobileCheckinEmployeeGuard
      */
     public function allowedTeamWorkerIds(int $driverUserId, ?string $date = null): array
     {
-        if ($driverUserId < 1 || ! Schema::hasTable('tb_transaction')) {
+        if ($driverUserId < 1 || ! SchemaCache::hasTable('tb_transaction')) {
             return [];
         }
 
@@ -93,7 +94,7 @@ class MobileCheckinEmployeeGuard
 
     public function driverCheckedInToday(int $userId): bool
     {
-        if (! Schema::hasTable('tb_checkin')) {
+        if (! SchemaCache::hasTable('tb_checkin')) {
             return false;
         }
 
@@ -108,7 +109,7 @@ class MobileCheckinEmployeeGuard
             ->where('checkin_type', 'emp')
             ->whereDate($timeCol, now()->toDateString());
 
-        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             $query->where('shift_direction', 'in');
         }
 

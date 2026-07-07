@@ -6,7 +6,7 @@ use App\Support\OnlineUserStats;
 use App\Support\PortalSession;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use App\Support\SchemaCache;
 use Illuminate\Support\Str;
 
 /**
@@ -14,8 +14,6 @@ use Illuminate\Support\Str;
  */
 class PortalPresenceService
 {
-    private static ?bool $tableAvailable = null;
-
     public static function table(): string
     {
         return 'tb_portal_online_presence';
@@ -23,11 +21,7 @@ class PortalPresenceService
 
     public static function isAvailable(): bool
     {
-        if (self::$tableAvailable === null) {
-            self::$tableAvailable = Schema::hasTable(self::table());
-        }
-
-        return self::$tableAvailable;
+        return SchemaCache::hasTable(self::table());
     }
 
     public static function registerLogin(Request $request): void

@@ -2,12 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Services\GooglePlacesSearchService;
 use App\Services\HospitalCoordinateFillJobService;
 use App\Services\HospitalCoordinateFillService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class FillHospitalCoordinatesCommand extends Command
 {
@@ -29,7 +30,7 @@ class FillHospitalCoordinatesCommand extends Command
         HospitalCoordinateFillJobService $jobService,
         GooglePlacesSearchService $placesSearch,
     ): int {
-        if (! Schema::hasTable('tb_hospital')) {
+        if (! SchemaCache::hasTable('tb_hospital')) {
             $this->error('ไม่พบตาราง tb_hospital');
 
             return self::FAILURE;
@@ -157,7 +158,7 @@ class FillHospitalCoordinatesCommand extends Command
             $address = trim((string) ($match['address'] ?? ''));
             $existingAddress = trim((string) ($hospital->address ?? ''));
             if ($address !== ''
-                && Schema::hasColumn('tb_hospital', 'address')
+                && SchemaCache::hasColumn('tb_hospital', 'address')
                 && ($existingAddress === '' || $overwrite)) {
                 $update['address'] = $address;
                 $stats['address_filled']++;

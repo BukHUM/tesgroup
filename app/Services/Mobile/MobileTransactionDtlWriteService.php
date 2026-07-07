@@ -2,9 +2,10 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MobileTransactionDtlWriteService
 {
@@ -44,7 +45,7 @@ class MobileTransactionDtlWriteService
 
         $txHospitalId = (int) ($tx->hospital_id ?? 0);
         if ($txHospitalId > 0 && ! $this->remoteConfig->skipHospitalTankQrCheck()) {
-            $gateUser = Schema::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+            $gateUser = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
             $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
                 $gateUser,
                 $tank,
@@ -171,7 +172,7 @@ class MobileTransactionDtlWriteService
      */
     public function listRows(int $transactionId): array
     {
-        $hasScan = Schema::hasTable('tb_tank_no_scan');
+        $hasScan = SchemaCache::hasTable('tb_tank_no_scan');
 
         $scanSql = $hasScan
             ? '(SELECT s.id FROM tb_tank_no_scan s WHERE s.inactive = 0 AND s.tn_id = d.transaction_id AND s.qr_id = d.qr_id ORDER BY s.id DESC LIMIT 1)'
@@ -211,7 +212,7 @@ class MobileTransactionDtlWriteService
 
     private function dtlHasQrcodeColumn(): bool
     {
-        return Schema::hasColumn('tb_transaction_dtl', 'qrcode');
+        return SchemaCache::hasColumn('tb_transaction_dtl', 'qrcode');
     }
 
     private function qrcodeSelectExpression(): string

@@ -65,6 +65,23 @@ final class FactoryVisitStatus
     }
 
     /**
+     * Driver finished gross → unload → tare in the factory visit wizard.
+     */
+    public static function isWeighingComplete(?string $status, mixed $tareWeightKg): bool
+    {
+        if ($tareWeightKg !== null && $tareWeightKg !== '') {
+            return true;
+        }
+
+        return in_array((string) $status, [
+            self::TARE_WEIGHED,
+            self::PENDING_APPROVAL,
+            self::APPROVED,
+            self::CLOSED,
+        ], true);
+    }
+
+    /**
      * @return array{net: ?float, delta: ?float}
      */
     public static function computeWeights(?float $gross, ?float $tare, ?float $sumWaste): array

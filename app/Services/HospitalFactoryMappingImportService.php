@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\Factory;
 use App\Models\Hospital;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Schema;
 
 class HospitalFactoryMappingImportService
 {
@@ -29,7 +30,7 @@ class HospitalFactoryMappingImportService
      */
     public function buildImportPlan(array $payload, bool $onlyChanged = true): array
     {
-        if (! Schema::hasColumn('tb_hospital', 'default_factory_id')) {
+        if (! SchemaCache::hasColumn('tb_hospital', 'default_factory_id')) {
             return [
                 'planned' => [],
                 'skipped_same' => 0,

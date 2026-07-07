@@ -2,11 +2,12 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\TransactionCollectionMode;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MobileBagWeighService
 {
@@ -66,7 +67,7 @@ class MobileBagWeighService
                 'qty' => $bagCount,
                 'updated_at' => $now,
             ];
-            if (Schema::hasColumn('tb_transaction', 'update_by') && $updateBy > 0) {
+            if (SchemaCache::hasColumn('tb_transaction', 'update_by') && $updateBy > 0) {
                 $txUpdate['update_by'] = $updateBy;
             }
             DB::table('tb_transaction')
@@ -120,6 +121,6 @@ class MobileBagWeighService
 
     private function dtlHasQrcodeColumn(): bool
     {
-        return Schema::hasColumn('tb_transaction_dtl', 'qrcode');
+        return SchemaCache::hasColumn('tb_transaction_dtl', 'qrcode');
     }
 }

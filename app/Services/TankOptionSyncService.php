@@ -4,16 +4,13 @@ namespace App\Services;
 
 use App\Models\TankOption;
 use App\Models\TankQrcode;
-use Illuminate\Support\Facades\Schema;
+use App\Support\SchemaCache;
 
 /**
  * Phase 5/7 — วัสดุ/สีถังผ่าน material_option_id / color_option_id.
  */
 class TankOptionSyncService
 {
-    /** @var array<string, bool> */
-    private static array $tankColumnExists = [];
-
     public function optionIdsFromNames(?string $material, ?string $color): array
     {
         $patch = [];
@@ -74,11 +71,7 @@ class TankOptionSyncService
 
     private function hasTankColumn(string $column): bool
     {
-        if (! array_key_exists($column, self::$tankColumnExists)) {
-            self::$tankColumnExists[$column] = Schema::hasColumn('tb_tank_qrcde', $column);
-        }
-
-        return self::$tankColumnExists[$column];
+        return SchemaCache::hasColumn('tb_tank_qrcde', $column);
     }
 
     private function resolveOptionId(string $optionType, mixed $name): ?int

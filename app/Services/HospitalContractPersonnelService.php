@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\HospitalContract;
 use App\Models\HospitalContractWorker;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class HospitalContractPersonnelService
 {
@@ -14,7 +15,7 @@ class HospitalContractPersonnelService
      */
     public function persist(int $contractId, ?int $driverId, array $workersBySeq = []): void
     {
-        if ($contractId <= 0 || ! Schema::hasTable('tb_hospital_contract_worker')) {
+        if ($contractId <= 0 || ! SchemaCache::hasTable('tb_hospital_contract_worker')) {
             return;
         }
 
@@ -55,7 +56,7 @@ class HospitalContractPersonnelService
             $payload['workers'] ?? [],
         );
 
-        if (Schema::hasColumn($contract->getTable(), 'driver_id')) {
+        if (SchemaCache::hasColumn($contract->getTable(), 'driver_id')) {
             $contract->update(['driver_id' => $payload['driver_id']]);
         }
     }

@@ -2,35 +2,24 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+use App\Support\TransactionTables;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class TransactionArchiveService
 {
     /** Retries for MySQL deadlocks / lock wait (see DB::transaction $attempts). */
     public const TRANSACTION_ATTEMPTS = 8;
 
-    private static ?bool $hasTransactionTable = null;
-
-    private static ?bool $hasTransactionArchiveTable = null;
-
     private static function transactionTableExists(): bool
     {
-        if (self::$hasTransactionTable === null) {
-            self::$hasTransactionTable = Schema::hasTable('tb_transaction');
-        }
-
-        return self::$hasTransactionTable;
+        return SchemaCache::hasTable('tb_transaction');
     }
 
     private static function transactionArchiveTableExists(): bool
     {
-        if (self::$hasTransactionArchiveTable === null) {
-            self::$hasTransactionArchiveTable = Schema::hasTable('tb_transaction_archive');
-        }
-
-        return self::$hasTransactionArchiveTable;
+        return TransactionTables::hasTransactionArchive();
     }
 
     /**

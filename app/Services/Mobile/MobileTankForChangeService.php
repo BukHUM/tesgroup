@@ -2,8 +2,9 @@
 
 namespace App\Services\Mobile;
 
+use App\Services\Factory\FactoryVisitTankDropSyncService;
+use App\Support\SchemaCache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Legacy mobiletankforchange envelope: group1 / group2 / qty_scan.
@@ -15,15 +16,16 @@ class MobileTankForChangeService
 
     public function __construct(
         private readonly MobileTankNoScanService $tankNoScan,
+        private readonly FactoryVisitTankDropSyncService $visitTankDropSync,
     ) {}
 
     /**
      * @param  array<string, mixed>  $input
      * @return array{group1: list<array<string, mixed>>, group2: list<array<string, mixed>>, qty_scan: int}
      */
-    public function build(array $input): array
+    public function build(array $input, int $userId = 0): array
     {
-        if (! Schema::hasTable('tb_tank_no_scan')) {
+        if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return ['group1' => [], 'group2' => [], 'qty_scan' => 0, 'hospital_assigned_tanks' => []];
         }
 
@@ -33,6 +35,10 @@ class MobileTankForChangeService
         $gid2 = (int) ($input['gid2'] ?? $input['group_id'] ?? 0);
         $tnId = (int) ($input['tnid'] ?? $input['tn_id'] ?? -1);
         $skipGroup2 = filter_var($input['skip_group2'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+        if ($group1Key === 'fac' && $tnId > 0 && $userId > 0) {
+            $this->visitTankDropSync->syncForTransactionIfNeeded($tnId, $userId);
+        }
 
         $group1 = ($group1Key !== '' && $gid1 > 0)
             ? $this->tankNoScan->binListForChange($tnId, $group1Key, $gid1)
@@ -71,13 +77,13 @@ class MobileTankForChangeService
      */
     public function hospitalAssignedTanks(int $hospitalId): array
     {
-        if ($hospitalId < 1 || ! Schema::hasTable('tb_tank_qrcde')) {
+        if ($hospitalId < 1 || ! SchemaCache::hasTable('tb_tank_qrcde')) {
             return [];
         }
 
         $tankIds = collect();
 
-        if (Schema::hasColumn('tb_tank_qrcde', 'hospital_id')) {
+        if (SchemaCache::hasColumn('tb_tank_qrcde', 'hospital_id')) {
             $tankIds = $tankIds->merge(
                 DB::table('tb_tank_qrcde')
                     ->where('hospital_id', $hospitalId)
@@ -86,7 +92,7 @@ class MobileTankForChangeService
             );
         }
 
-        if (Schema::hasTable('tb_hospital_contract') && Schema::hasTable('tb_hospital_contract_tank')) {
+        if (SchemaCache::hasTable('tb_hospital_contract') && SchemaCache::hasTable('tb_hospital_contract_tank')) {
             $tankIds = $tankIds->merge(
                 DB::table('tb_hospital_contract_tank as ct')
                     ->join('tb_hospital_contract as c', 'c.id', '=', 'ct.contract_id')

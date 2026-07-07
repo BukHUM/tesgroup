@@ -131,6 +131,10 @@ class MobileAppPolicy {
     return 'ระบบปิดปรับปรุงชั่วคราว กรุณาลองใหม่ภายหลัง';
   }
 
+  /// ปุ่ม「ทำรายการฉุกเฉิน」บนหน้า login — จาก public config ก่อนเข้าสู่ระบบ
+  static bool showLoginEmergencyManual() =>
+      MobileConfigService.instance.publicConfig.loginEmergencyEnabled;
+
   static bool isMenuEnabled(String menuKey) {
     final features = MobileConfigService.instance.config.features;
     final layout = MobileConfigService.instance.config.homeLayout;

@@ -12,6 +12,7 @@ Widget _loginBody({
   String deviceRegistrationMessage = '',
   bool maintenanceMode = false,
   String loginAlert = '',
+  bool showLoginEmergencyManual = true,
 }) {
   return MaterialApp(
     theme: AppTheme.light(),
@@ -32,6 +33,7 @@ Widget _loginBody({
         onSubmitImei: () {},
         showUsernameLoginOption: true,
         onRequestDeviceRegistration: () {},
+        showLoginEmergencyManual: showLoginEmergencyManual,
       ),
     ),
   );
@@ -126,6 +128,23 @@ void main() {
 
     expect(find.byKey(const Key('login_copy_device_id')), findsNothing);
     expect(find.text('รออนุมัติการลงทะเบียน'), findsOneWidget);
+  });
+
+  testWidgets('hides emergency button when disabled by config', (tester) async {
+    await tester.pumpWidget(
+      _loginBody(showLoginEmergencyManual: false),
+    );
+    await tester.pump();
+
+    expect(find.byKey(const Key('login_emergency_manual_button')), findsNothing);
+    expect(find.text('ทำรายการฉุกเฉิน'), findsNothing);
+  });
+
+  testWidgets('shows emergency button by default', (tester) async {
+    await tester.pumpWidget(_loginBody());
+    await tester.pump();
+
+    expect(find.byKey(const Key('login_emergency_manual_button')), findsOneWidget);
   });
 
   testWidgets('maintenance mode shows one banner only', (tester) async {

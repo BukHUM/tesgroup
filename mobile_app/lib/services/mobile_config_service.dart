@@ -100,6 +100,7 @@ class MobileConfigService extends ChangeNotifier {
             ? msg
             : _public.maintenanceMessage,
         requireGps: _public.requireGps,
+        loginEmergencyEnabled: _public.loginEmergencyEnabled,
       );
       notifyListeners();
     } catch (_) {}

@@ -6,10 +6,10 @@ use App\Models\MobileDeviceRegistrationRequest;
 use App\Models\User;
 use App\Support\AuditLogRecorder;
 use App\Support\MobileDeviceId;
+use App\Support\SchemaCache;
 use App\Support\UserIdentifierNormalizer;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MobileDeviceRegistrationRequestService
 {
@@ -157,11 +157,7 @@ class MobileDeviceRegistrationRequestService
 
     private function requestsTableExists(): bool
     {
-        if (self::$requestsTableExists === null) {
-            self::$requestsTableExists = Schema::hasTable('tb_mobile_device_registration_requests');
-        }
-
-        return self::$requestsTableExists;
+        return self::$requestsTableExists ??= SchemaCache::hasTable('tb_mobile_device_registration_requests');
     }
 
     public function latestPendingForUser(int $userId): ?MobileDeviceRegistrationRequest
@@ -341,7 +337,7 @@ class MobileDeviceRegistrationRequestService
             ];
         }
 
-        if (! Schema::hasTable('tb_user')) {
+        if (! SchemaCache::hasTable('tb_user')) {
             return [
                 'status' => 'unknown',
                 'message' => 'ไม่สามารถตรวจสอบสถานะเครื่องได้ในขณะนี้',

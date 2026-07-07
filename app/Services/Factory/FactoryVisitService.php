@@ -16,6 +16,7 @@ class FactoryVisitService
     public function __construct(
         private readonly FactoryVisitWeightAggregator $weights,
         private readonly FactoryVisitPresenter $presenter,
+        private readonly FactoryVisitTankDropSyncService $tankDropSync,
     ) {}
 
     /**
@@ -339,6 +340,8 @@ class FactoryVisitService
             FactoryVisitStatus::APPROVED,
             FactoryVisitStatus::CLOSED,
         ], true)) {
+            $this->tankDropSync->syncFromVisit($visit, $userId);
+
             return $visit->fresh();
         }
 
@@ -354,6 +357,7 @@ class FactoryVisitService
         $visit->status = FactoryVisitStatus::UNLOADED;
         $visit->update_by = $userId;
         $this->weights->refreshVisitTotals($visit)->save();
+        $this->tankDropSync->syncFromVisit($visit->fresh(), $userId);
         $this->syncFactoryArrivalOnTransactions($visit);
 
         return $visit->fresh();

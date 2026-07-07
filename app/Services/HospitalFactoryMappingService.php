@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\Factory;
 use App\Models\Hospital;
 use App\Models\ParentZone;
@@ -23,8 +25,8 @@ class HospitalFactoryMappingService
             return $this->hasDefaultFactoryColumn;
         }
 
-        $this->hasDefaultFactoryColumn = Schema::hasTable('tb_hospital')
-            && Schema::hasColumn('tb_hospital', 'default_factory_id');
+        $this->hasDefaultFactoryColumn = SchemaCache::hasTable('tb_hospital')
+            && SchemaCache::hasColumn('tb_hospital', 'default_factory_id');
 
         return $this->hasDefaultFactoryColumn;
     }
@@ -50,7 +52,7 @@ class HospitalFactoryMappingService
      */
     public function defaultFactoryIdsByHospital(): array
     {
-        if (! Schema::hasTable('tb_hospital') || ! Schema::hasColumn('tb_hospital', 'default_factory_id')) {
+        if (! SchemaCache::hasTable('tb_hospital') || ! SchemaCache::hasColumn('tb_hospital', 'default_factory_id')) {
             return [];
         }
 
@@ -68,12 +70,12 @@ class HospitalFactoryMappingService
      */
     public function contractFactoryIdsByHospital(): array
     {
-        if (! Schema::hasTable('tb_hospital_contract')) {
+        if (! SchemaCache::hasTable('tb_hospital_contract')) {
             return [];
         }
 
         $hospitalColumn = $this->hospitalContractHospitalColumn();
-        if ($hospitalColumn === null || ! Schema::hasColumn('tb_hospital_contract', 'factory_id')) {
+        if ($hospitalColumn === null || ! SchemaCache::hasColumn('tb_hospital_contract', 'factory_id')) {
             return [];
         }
 
@@ -99,9 +101,9 @@ class HospitalFactoryMappingService
      */
     public function planFactoryIdsByHospital(): array
     {
-        if (! Schema::hasTable('tb_plan_transport')
-            || ! Schema::hasColumn('tb_plan_transport', 'hospital_id')
-            || ! Schema::hasColumn('tb_plan_transport', 'factory_id')) {
+        if (! SchemaCache::hasTable('tb_plan_transport')
+            || ! SchemaCache::hasColumn('tb_plan_transport', 'hospital_id')
+            || ! SchemaCache::hasColumn('tb_plan_transport', 'factory_id')) {
             return [];
         }
 
@@ -127,7 +129,7 @@ class HospitalFactoryMappingService
      */
     public function latestTransactionFactoryByHospital(): array
     {
-        if (! Schema::hasTable('tb_transaction')) {
+        if (! SchemaCache::hasTable('tb_transaction')) {
             return [];
         }
 
@@ -509,10 +511,10 @@ class HospitalFactoryMappingService
 
     private function hospitalContractHospitalColumn(): ?string
     {
-        if (Schema::hasColumn('tb_hospital_contract', 'hospital_id')) {
+        if (SchemaCache::hasColumn('tb_hospital_contract', 'hospital_id')) {
             return 'hospital_id';
         }
-        if (Schema::hasColumn('tb_hospital_contract', 'hos_id')) {
+        if (SchemaCache::hasColumn('tb_hospital_contract', 'hos_id')) {
             return 'hos_id';
         }
 

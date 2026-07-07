@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Schema;
+use App\Support\SchemaCache;
 
 /**
  * tb_checkin time columns — legacy DBs use checkin_time; newer use checkin_datetime.
@@ -12,11 +12,11 @@ final class CheckinTimeColumns
 {
     public static function primary(): string
     {
-        if (! Schema::hasTable('tb_checkin')) {
+        if (! SchemaCache::hasTable('tb_checkin')) {
             return 'checkin_time';
         }
 
-        return Schema::hasColumn('tb_checkin', 'checkin_datetime')
+        return SchemaCache::hasColumn('tb_checkin', 'checkin_datetime')
             ? 'checkin_datetime'
             : 'checkin_time';
     }
@@ -30,7 +30,7 @@ final class CheckinTimeColumns
         $col = self::primary();
         $row[$col] = $at;
 
-        if ($col === 'checkin_datetime' && Schema::hasColumn('tb_checkin', 'checkin_time')) {
+        if ($col === 'checkin_datetime' && SchemaCache::hasColumn('tb_checkin', 'checkin_time')) {
             $row['checkin_time'] = $at;
         }
 

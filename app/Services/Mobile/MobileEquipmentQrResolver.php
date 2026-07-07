@@ -2,8 +2,9 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Resolve equipment QR codes (inverters, printers, scales) — same tables as check-in prepare.
@@ -45,7 +46,7 @@ final class MobileEquipmentQrResolver
         }
 
         foreach ($this->equipmentTables() as $cfg) {
-            if (! Schema::hasTable($cfg['table']) || ! Schema::hasColumn($cfg['table'], 'qr_code')) {
+            if (! SchemaCache::hasTable($cfg['table']) || ! SchemaCache::hasColumn($cfg['table'], 'qr_code')) {
                 continue;
             }
 

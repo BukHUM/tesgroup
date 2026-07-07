@@ -526,8 +526,25 @@ class _FactoryPageState extends State<FactoryPage> {
     );
   }
 
+  bool _isWeighAllLocked() {
+    if (data.isEmpty) return false;
+    final carId = _truckSummary.carId > 0
+        ? _truckSummary.carId
+        : (int.tryParse(data.first.carid) ?? 0);
+    final factoryId = int.tryParse(data.first.factoryid) ?? 0;
+    if (carId <= 0 || factoryId <= 0) return false;
+
+    return data.any(
+      (d) =>
+          (int.tryParse(d.carid) ?? 0) == carId &&
+          (int.tryParse(d.factoryid) ?? 0) == factoryId &&
+          d.factoryWeighingComplete,
+    );
+  }
+
   Widget? _weighAllButton() {
     if (data.isEmpty) return null;
+    final locked = _isWeighAllLocked();
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppTheme.screenPaddingH,
@@ -536,9 +553,11 @@ class _FactoryPageState extends State<FactoryPage> {
         AppTheme.gapSm,
       ),
       child: TesGradientActionButton(
-        label: _openingWeighWizard ? 'กำลังเปิดชั่งทั้งคัน…' : 'ชั่งทั้งคัน',
+        label: _openingWeighWizard
+            ? 'กำลังเปิดชั่งทั้งคัน…'
+            : (locked ? 'ชั่งทั้งคันแล้ว' : 'ชั่งทั้งคัน'),
         gradientColors: AppGradients.homeMenuFactory,
-        enabled: !_openingWeighWizard,
+        enabled: !_openingWeighWizard && !locked,
         onPressed: () => _startWeighAll(),
       ),
     );
@@ -721,6 +740,7 @@ class _FactoryPageState extends State<FactoryPage> {
           child: TesGradientActionButton(
             label: 'นำถังลง',
             gradientColors: AppGradients.unload,
+            enabled: !d.factoryWeighingComplete,
             onPressed: () => gotoChangePage(d),
           ),
         ),

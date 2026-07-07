@@ -2,9 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Services\UserAddDepartmentService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Schema;
 
 class AddUserDepartmentCommand extends Command
 {
@@ -19,7 +20,7 @@ class AddUserDepartmentCommand extends Command
 
     public function handle(UserAddDepartmentService $service): int
     {
-        if (! Schema::hasTable('tb_user') || ! Schema::hasTable('tb_user_department')) {
+        if (! SchemaCache::hasTable('tb_user') || ! SchemaCache::hasTable('tb_user_department')) {
             $this->error('ไม่พบตาราง tb_user หรือ tb_user_department');
 
             return self::FAILURE;

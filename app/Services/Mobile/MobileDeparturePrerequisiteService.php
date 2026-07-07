@@ -2,9 +2,10 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * เงื่อนไขก่อนกด「เดินทาง」— สแกนเข้างาน / รถ / อุปกรณ์ / ถังขึ้นรถ (ตั้งค่าได้)
@@ -119,7 +120,7 @@ class MobileDeparturePrerequisiteService
 
     private function hasTankOnTruckToday(int $driverUserId): bool
     {
-        if (! Schema::hasTable('tb_tank_no_scan')) {
+        if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return false;
         }
 
@@ -128,7 +129,7 @@ class MobileDeparturePrerequisiteService
             ->where('dt_group', 'car')
             ->whereDate('created_at', now()->toDateString());
 
-        if (Schema::hasColumn('tb_tank_no_scan', 'update_by')) {
+        if (SchemaCache::hasColumn('tb_tank_no_scan', 'update_by')) {
             $query->where('update_by', $driverUserId);
         }
 

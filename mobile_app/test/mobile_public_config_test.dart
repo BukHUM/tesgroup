@@ -11,6 +11,24 @@ void main() {
     expect(cfg.requireGps, isFalse);
   });
 
+  test('fromJson parses login.emergency_manual_enabled', () {
+    final enabled = MobilePublicConfig.fromJson({
+      'maintenance': {'enabled': false, 'message': ''},
+      'login': {'emergency_manual_enabled': false},
+    });
+    final disabled = MobilePublicConfig.fromJson({
+      'maintenance': {'enabled': false, 'message': ''},
+      'login': {'emergency_manual_enabled': true},
+    });
+
+    expect(enabled.loginEmergencyEnabled, isFalse);
+    expect(disabled.loginEmergencyEnabled, isTrue);
+  });
+
+  test('defaults enable login emergency manual', () {
+    expect(MobilePublicConfig.defaults().loginEmergencyEnabled, isTrue);
+  });
+
   test('defaults require gps', () {
     expect(MobilePublicConfig.defaults().requireGps, isTrue);
   });

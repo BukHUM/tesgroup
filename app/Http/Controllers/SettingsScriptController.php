@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SchemaCache;
+
 use App\Models\AuditLog;
 use App\Models\Department;
 use App\Models\Hospital;
@@ -16,7 +18,6 @@ use App\Support\ParentZoneRouteLookup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -280,7 +281,7 @@ class SettingsScriptController extends Controller
             ->where('inactive', 0)
             ->withCoordinates()
             ->count();
-        $missingAddressActive = Schema::hasColumn('tb_hospital', 'address')
+        $missingAddressActive = SchemaCache::hasColumn('tb_hospital', 'address')
             ? (int) Hospital::query()->where('inactive', 0)->withCoordinates()->withoutAddress()->count()
             : 0;
         $missingAll = (int) Hospital::query()->withoutCoordinates()->count();

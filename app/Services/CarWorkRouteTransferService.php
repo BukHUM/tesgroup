@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\Car;
 use App\Models\ParentZone;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class CarWorkRouteTransferService
 {
@@ -105,7 +106,7 @@ class CarWorkRouteTransferService
      */
     public function applyImportPlan(array $planned): array
     {
-        if ($planned === [] || ! Schema::hasTable('tb_car_parent_zone')) {
+        if ($planned === [] || ! SchemaCache::hasTable('tb_car_parent_zone')) {
             return ['cars' => 0, 'links' => 0];
         }
 

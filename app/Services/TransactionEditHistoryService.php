@@ -11,8 +11,8 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Models\WasteType;
 use App\Support\AuditLogRecorder;
+use App\Support\SchemaCache;
 use Carbon\Carbon;
-use Illuminate\Support\Collection;
 
 class TransactionEditHistoryService
 {
@@ -139,7 +139,7 @@ class TransactionEditHistoryService
      */
     public function eventsForTransaction(int $transactionId, int $limit = 30): array
     {
-        if ($transactionId <= 0 || ! \Illuminate\Support\Facades\Schema::hasTable('tb_audit_logs')) {
+        if ($transactionId <= 0 || ! SchemaCache::hasTable('tb_audit_logs')) {
             return [];
         }
 
@@ -155,11 +155,21 @@ class TransactionEditHistoryService
             return [];
         }
 
-        $userNames = $this->loadUserNames($logs);
+        $editorIds = $logs->pluck('user_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+        $rawChangesByLog = $logs
+            ->map(fn (AuditLog $log) => $this->rawChangesForLog($log))
+            ->all();
+        $valueResolver = $this->buildValueResolverFromMany($rawChangesByLog, $editorIds);
+        $userNames = $this->resolveUserNames($editorIds, $valueResolver);
 
         $events = [];
         foreach ($logs as $log) {
-            $event = $this->formatLog($log, $userNames);
+            $event = $this->formatLog($log, $userNames, $valueResolver);
             if ($event !== null) {
                 $events[] = $event;
             }
@@ -169,28 +179,11 @@ class TransactionEditHistoryService
     }
 
     /**
-     * @param  Collection<int, AuditLog>  $logs
-     * @return array<int, string>
-     */
-    private function loadUserNames(Collection $logs): array
-    {
-        $ids = $logs->pluck('user_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
-        if ($ids === []) {
-            return [];
-        }
-
-        return User::query()
-            ->whereIn('id', $ids)
-            ->get(['id', 'full_name', 'uname'])
-            ->mapWithKeys(fn (User $user) => [(int) $user->id => $this->userDisplayName($user)])
-            ->all();
-    }
-
-    /**
      * @param  array<int, string>  $userNames
+     * @param  array<string, array<int|string, string>>  $valueResolver
      * @return array<string, mixed>|null
      */
-    private function formatLog(AuditLog $log, array $userNames): ?array
+    private function formatLog(AuditLog $log, array $userNames, array $valueResolver): ?array
     {
         $editorName = $userNames[(int) ($log->user_id ?? 0)] ?? 'ระบบ';
         $editedAt = Carbon::parse($log->created_at)->timezone(config('app.timezone'))->format('d/m/Y H:i');
@@ -214,15 +207,15 @@ class TransactionEditHistoryService
 
         if ($log->action === 'create') {
             $newAttrs = $this->extractAttributes($log->new_values);
-            $summary = $this->buildCreateSummary($newAttrs);
+            $changes = $this->buildCreateChanges($newAttrs, $valueResolver);
 
             return [
                 'action' => $log->action,
                 'action_label' => self::ACTION_LABELS['create'],
                 'editor_name' => $editorName,
                 'edited_at' => $editedAt,
-                'summary' => $summary,
-                'changes' => $this->buildCreateChanges($newAttrs),
+                'summary' => $this->buildSummary($changes),
+                'changes' => $changes,
                 'note' => null,
             ];
         }
@@ -248,7 +241,7 @@ class TransactionEditHistoryService
             return null;
         }
 
-        $formattedChanges = $this->formatChanges($rawChanges);
+        $formattedChanges = $this->formatChanges($rawChanges, $valueResolver);
         if ($formattedChanges === [] && $note === null) {
             return null;
         }
@@ -296,11 +289,12 @@ class TransactionEditHistoryService
 
     /**
      * @param  array<string, array{0: mixed, 1: mixed}>  $rawChanges
+     * @param  array<string, array<int|string, string>>|null  $resolver
      * @return list<array{field: string, label: string, from: string, to: string}>
      */
-    private function formatChanges(array $rawChanges): array
+    private function formatChanges(array $rawChanges, ?array $resolver = null): array
     {
-        $resolver = $this->buildValueResolver($rawChanges);
+        $resolver ??= $this->buildValueResolver($rawChanges);
         $formatted = [];
 
         foreach ($rawChanges as $field => [$from, $to]) {
@@ -356,9 +350,10 @@ class TransactionEditHistoryService
 
     /**
      * @param  array<string, mixed>  $attributes
+     * @param  array<string, array<int|string, string>>|null  $resolver
      * @return list<array{field: string, label: string, from: string, to: string}>
      */
-    private function buildCreateChanges(array $attributes): array
+    private function buildCreateChanges(array $attributes, ?array $resolver = null): array
     {
         $keys = ['doc_date', 'time_in', 'time_out', 'driver_id', 'hospital_id', 'factory_id', 'waste_type_id'];
         $raw = [];
@@ -373,7 +368,133 @@ class TransactionEditHistoryService
             $raw[$field] = [null, $value];
         }
 
-        return $this->formatChanges($raw);
+        return $this->formatChanges($raw, $resolver);
+    }
+
+    /**
+     * @return array<string, array{0: mixed, 1: mixed}>
+     */
+    private function rawChangesForLog(AuditLog $log): array
+    {
+        if ($log->action === 'transaction_edit') {
+            return [];
+        }
+
+        if ($log->action === 'create') {
+            $attributes = $this->extractAttributes($log->new_values);
+            $keys = ['doc_date', 'time_in', 'time_out', 'driver_id', 'hospital_id', 'factory_id', 'waste_type_id'];
+            $raw = [];
+            foreach ($keys as $field) {
+                if (! array_key_exists($field, $attributes)) {
+                    continue;
+                }
+                $value = $attributes[$field];
+                if ($value === null || $value === '') {
+                    continue;
+                }
+                $raw[$field] = [null, $value];
+            }
+
+            return $raw;
+        }
+
+        if ($log->action === 'update') {
+            return $this->diffAttributes(
+                $this->extractAttributes($log->old_values),
+                $this->extractAttributes($log->new_values),
+            );
+        }
+
+        return [];
+    }
+
+    /**
+     * @param  list<array<string, array{0: mixed, 1: mixed}>>  $changeSets
+     * @param  list<int>  $extraUserIds
+     * @return array<string, array<int|string, string>>
+     */
+    private function buildValueResolverFromMany(array $changeSets, array $extraUserIds = []): array
+    {
+        $userIds = [];
+        $hospitalIds = [];
+        $factoryIds = [];
+        $routeIds = [];
+        $carIds = [];
+        $wasteTypeIds = [];
+
+        foreach ($changeSets as $changes) {
+            foreach ($changes as $field => [$from, $to]) {
+                foreach ([$from, $to] as $value) {
+                    $id = (int) $value;
+                    if ($id <= 0) {
+                        continue;
+                    }
+
+                    if ($field === 'driver_id' || str_starts_with($field, 'worker_')) {
+                        $userIds[] = $id;
+
+                        continue;
+                    }
+
+                    match ($field) {
+                        'hospital_id' => $hospitalIds[] = $id,
+                        'factory_id' => $factoryIds[] = $id,
+                        'route_parent_zone_id' => $routeIds[] = $id,
+                        'car_id' => $carIds[] = $id,
+                        'waste_type_id' => $wasteTypeIds[] = $id,
+                        default => null,
+                    };
+                }
+            }
+        }
+
+        return $this->queryValueResolver(
+            array_merge($userIds, $extraUserIds),
+            $hospitalIds,
+            $factoryIds,
+            $routeIds,
+            $carIds,
+            $wasteTypeIds,
+        );
+    }
+
+    /**
+     * @param  list<int>  $userIds
+     * @param  array<string, array<int|string, string>>  $valueResolver
+     * @return array<int, string>
+     */
+    private function resolveUserNames(array $userIds, array $valueResolver): array
+    {
+        $names = [];
+        $missing = [];
+
+        foreach (array_unique($userIds) as $id) {
+            $id = (int) $id;
+            if ($id <= 0) {
+                continue;
+            }
+
+            $resolved = $valueResolver['users'][$id] ?? null;
+            if ($resolved !== null && $resolved !== '') {
+                $names[$id] = (string) $resolved;
+
+                continue;
+            }
+
+            $missing[] = $id;
+        }
+
+        if ($missing === []) {
+            return $names;
+        }
+
+        $loaded = User::query()
+            ->whereIn('id', $missing)
+            ->get(['id', 'full_name', 'uname'])
+            ->mapWithKeys(fn (User $user) => [(int) $user->id => $this->userDisplayName($user)])
+            ->all();
+
+        return $names + $loaded;
     }
 
     /**
@@ -472,15 +593,6 @@ class TransactionEditHistoryService
      */
     private function buildValueResolver(array $changes): array
     {
-        $resolver = [
-            'users' => [],
-            'hospitals' => [],
-            'factories' => [],
-            'routes' => [],
-            'cars' => [],
-            'waste_types' => [],
-        ];
-
         $userIds = [];
         $hospitalIds = [];
         $factoryIds = [];
@@ -511,6 +623,42 @@ class TransactionEditHistoryService
                 };
             }
         }
+
+        return $this->queryValueResolver(
+            $userIds,
+            $hospitalIds,
+            $factoryIds,
+            $routeIds,
+            $carIds,
+            $wasteTypeIds,
+        );
+    }
+
+    /**
+     * @param  list<int>  $userIds
+     * @param  list<int>  $hospitalIds
+     * @param  list<int>  $factoryIds
+     * @param  list<int>  $routeIds
+     * @param  list<int>  $carIds
+     * @param  list<int>  $wasteTypeIds
+     * @return array<string, array<int|string, string>>
+     */
+    private function queryValueResolver(
+        array $userIds,
+        array $hospitalIds,
+        array $factoryIds,
+        array $routeIds,
+        array $carIds,
+        array $wasteTypeIds,
+    ): array {
+        $resolver = [
+            'users' => [],
+            'hospitals' => [],
+            'factories' => [],
+            'routes' => [],
+            'cars' => [],
+            'waste_types' => [],
+        ];
 
         if ($userIds !== []) {
             $resolver['users'] = User::query()

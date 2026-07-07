@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class DatabaseCacheRetentionService
 {
@@ -114,10 +115,10 @@ class DatabaseCacheRetentionService
             'tables_ready' => true,
             'cache_total' => (int) DB::table($cacheTable)->count(),
             'cache_expired' => (int) DB::table($cacheTable)->where('expiration', '<=', $now)->count(),
-            'locks_total' => Schema::hasTable($locksTable)
+            'locks_total' => SchemaCache::hasTable($locksTable)
                 ? (int) DB::table($locksTable)->count()
                 : 0,
-            'locks_expired' => Schema::hasTable($locksTable)
+            'locks_expired' => SchemaCache::hasTable($locksTable)
                 ? (int) DB::table($locksTable)->where('expiration', '<=', $now)->count()
                 : 0,
         ];
@@ -141,7 +142,7 @@ class DatabaseCacheRetentionService
 
         $locksDeleted = 0;
         $locksTable = $this->locksTable();
-        if (Schema::hasTable($locksTable)) {
+        if (SchemaCache::hasTable($locksTable)) {
             $locksDeleted = (int) DB::table($locksTable)
                 ->where('expiration', '<=', $now)
                 ->delete();
@@ -173,6 +174,6 @@ class DatabaseCacheRetentionService
 
     private function tablesExist(): bool
     {
-        return Schema::hasTable($this->cacheTable());
+        return SchemaCache::hasTable($this->cacheTable());
     }
 }

@@ -9,6 +9,7 @@ class FactoryWeighingService
 {
     public function __construct(
         private readonly FactoryVisitWeightAggregator $weights,
+        private readonly FactoryVisitTankDropSyncService $tankDropSync,
     ) {}
 
     public function recordGross(FactoryVisit $visit, float $weightKg, int $userId): FactoryVisit
@@ -78,6 +79,7 @@ class FactoryWeighingService
         $visit->weighed_by = $userId;
         $visit->update_by = $userId;
 
+        $this->tankDropSync->syncFromVisit($visit, $userId);
         $this->weights->refreshVisitTotals($visit)->save();
 
         return $visit->fresh();
@@ -95,6 +97,7 @@ class FactoryWeighingService
         if ($visit->status === FactoryVisitStatus::GROSS_WEIGHED) {
             $visit->status = FactoryVisitStatus::UNLOADED;
             $visit->update_by = $userId;
+            $this->tankDropSync->syncFromVisit($visit, $userId);
             $this->weights->refreshVisitTotals($visit)->save();
             $visit = $visit->fresh();
         }

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\AuditLog;
 use App\Models\Transaction;
 use App\Models\TransactionRecurrenceSeries;
@@ -10,7 +12,6 @@ use App\Support\AuditLogRecorder;
 use App\Support\TransactionEditEligibility;
 use App\Support\TransactionPersonnelPayload;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class TransactionSeriesUpdateService
 {
@@ -224,7 +225,7 @@ class TransactionSeriesUpdateService
         ];
 
         foreach ($childTables as $table => $foreignKey) {
-            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, $foreignKey)) {
+            if (! SchemaCache::hasTable($table) || ! SchemaCache::hasColumn($table, $foreignKey)) {
                 continue;
             }
 

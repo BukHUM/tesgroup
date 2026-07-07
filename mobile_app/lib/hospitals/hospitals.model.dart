@@ -43,6 +43,8 @@ class HospitalsModel {
     bool pendingBacklogStat;
     bool checkoutReady;
     String checkoutHint;
+    /// ชั่งทั้งคัน (gross → นำถังลง → tare) เสร็จแล้ว — ปิดปุ่มชั่งทั้งคัน/นำถังลง
+    bool factoryWeighingComplete;
 
     HospitalsModel({
       this.id = '',
@@ -82,6 +84,7 @@ class HospitalsModel {
       this.pendingBacklogStat = false,
       this.checkoutReady = false,
       this.checkoutHint = '',
+      this.factoryWeighingComplete = false,
     });
 
     bool isAssignedToUser(int userId) {
@@ -154,6 +157,7 @@ class HospitalsModel {
       pendingBacklogStat: _parseBool(json['pending_backlog']),
       checkoutReady: _parseBool(json['checkout_ready']),
       checkoutHint: json['checkout_hint']?.toString() ?? '',
+      factoryWeighingComplete: _parseBool(json['factory_weighing_complete']),
     );
   }
 
@@ -213,6 +217,7 @@ class HospitalsModel {
       data['pending_backlog']=pendingBacklogStat;
       data['checkout_ready']=checkoutReady;
       data['checkout_hint']=checkoutHint;
+      data['factory_weighing_complete']=factoryWeighingComplete;
     return data;
   }
 
@@ -267,6 +272,7 @@ class HospitalsModel {
       pendingBacklogStat: _parseBool(json['pending_backlog']),
       checkoutReady: _parseBool(json['checkout_ready']),
       checkoutHint: json['checkout_hint']?.toString() ?? '',
+      factoryWeighingComplete: _parseBool(json['factory_weighing_complete']),
     );
   }
 

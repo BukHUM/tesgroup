@@ -2,10 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Services\LegacyUserLevelSyncService;
 use App\Services\LegacyUserParentZoneSyncService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Schema;
 
 class SyncLegacyUserParentZonesCommand extends Command
 {
@@ -23,13 +24,13 @@ class SyncLegacyUserParentZonesCommand extends Command
         LegacyUserParentZoneSyncService $service,
         LegacyUserLevelSyncService $levelSync,
     ): int {
-        if (! Schema::hasTable('tb_user_parent_zone')) {
+        if (! SchemaCache::hasTable('tb_user_parent_zone')) {
             $this->error('ไม่พบตาราง tb_user_parent_zone');
 
             return self::FAILURE;
         }
 
-        if (! Schema::hasTable('tb_parent_zone')) {
+        if (! SchemaCache::hasTable('tb_parent_zone')) {
             $this->error('ไม่พบตาราง tb_parent_zone');
 
             return self::FAILURE;

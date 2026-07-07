@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\SchemaCache;
+
 use App\Http\Controllers\Controller;
 use App\Models\Hospital;
 use App\Models\HospitalContract;
@@ -16,7 +18,6 @@ use App\Support\HospitalEmailSql;
 use App\Support\TransactionPersonnelPayload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class HospitalController extends Controller
 {
@@ -90,7 +91,7 @@ class HospitalController extends Controller
         $success = 'true';
 
         try {
-            if (Schema::hasTable('tb_hospital_type')) {
+            if (SchemaCache::hasTable('tb_hospital_type')) {
                 $data = HospitalType::active()
                     ->orderBy('type_name')
                     ->get(['type_name as hospital_type']);

@@ -2,9 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Services\Factory\FactoryVisitWorkflowCleaner;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Schema;
 
 class ClearFactoryVisitWorkflowCommand extends Command
 {
@@ -18,7 +19,7 @@ class ClearFactoryVisitWorkflowCommand extends Command
 
     public function handle(FactoryVisitWorkflowCleaner $cleaner): int
     {
-        if (! Schema::hasTable('tb_transaction')) {
+        if (! SchemaCache::hasTable('tb_transaction')) {
             $this->error('ไม่พบตาราง tb_transaction');
 
             return self::FAILURE;

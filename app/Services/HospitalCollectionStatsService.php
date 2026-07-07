@@ -2,13 +2,14 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\Transaction;
 use App\Support\TransactionListStatus;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class HospitalCollectionStatsService
 {
@@ -99,7 +100,7 @@ class HospitalCollectionStatsService
      */
     public function linkedTanksSummary(int $hospitalId): array
     {
-        if (! Schema::hasTable('tb_tank_qrcde')) {
+        if (! SchemaCache::hasTable('tb_tank_qrcde')) {
             return ['tank_count' => 0, 'tank_weight_total' => 0.0, 'label' => 'ไม่มีถังที่ผูกกับโรงพยาบาล'];
         }
 
@@ -109,7 +110,7 @@ class HospitalCollectionStatsService
             ->pluck('id');
 
         $contractIds = collect();
-        if (Schema::hasTable('tb_hospital_contract') && Schema::hasTable('tb_hospital_contract_tank')) {
+        if (SchemaCache::hasTable('tb_hospital_contract') && SchemaCache::hasTable('tb_hospital_contract_tank')) {
             $contractIds = DB::table('tb_hospital_contract_tank as ct')
                 ->join('tb_hospital_contract as c', 'c.id', '=', 'ct.contract_id')
                 ->where('c.hospital_id', $hospitalId)

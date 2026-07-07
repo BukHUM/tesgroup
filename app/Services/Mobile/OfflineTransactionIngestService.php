@@ -2,13 +2,14 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\Car;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\TransactionPersonnelService;
 use App\Support\OfflineTransactionSyncStatus;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class OfflineTransactionIngestService
@@ -377,7 +378,7 @@ class OfflineTransactionIngestService
 
     public function findByClientId(string $clientTxnId): ?Transaction
     {
-        if (! Schema::hasColumn('tb_transaction', 'offline_client_id')) {
+        if (! SchemaCache::hasColumn('tb_transaction', 'offline_client_id')) {
             return null;
         }
 
@@ -433,14 +434,14 @@ class OfflineTransactionIngestService
         $updates = [
             'updated_at' => now(),
         ];
-        if ($actorId > 0 && Schema::hasColumn('tb_transaction', 'update_by')) {
+        if ($actorId > 0 && SchemaCache::hasColumn('tb_transaction', 'update_by')) {
             $updates['update_by'] = $actorId;
         }
 
         if ($this->isReadyToMarkSynced($fresh)) {
             $updates['sync_status'] = OfflineTransactionSyncStatus::SYNCED;
             $updates['offline_synced_at'] = now();
-        } elseif (Schema::hasColumn('tb_transaction', 'sync_status')) {
+        } elseif (SchemaCache::hasColumn('tb_transaction', 'sync_status')) {
             $updates['sync_status'] = OfflineTransactionSyncStatus::PENDING;
         }
 
@@ -541,7 +542,7 @@ class OfflineTransactionIngestService
 
     private function dtlHasQrcodeColumn(): bool
     {
-        return Schema::hasColumn('tb_transaction_dtl', 'qrcode');
+        return SchemaCache::hasColumn('tb_transaction_dtl', 'qrcode');
     }
 
     /**

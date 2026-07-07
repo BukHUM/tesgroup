@@ -2,12 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Services\HospitalRegionAssignerService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class AssignHospitalRegionsCommand extends Command
 {
@@ -28,7 +29,7 @@ class AssignHospitalRegionsCommand extends Command
 
     public function handle(HospitalRegionAssignerService $assigner): int
     {
-        if (! Schema::hasTable('tb_hospital') || ! Schema::hasColumn('tb_hospital', 'parent_zone_id')) {
+        if (! SchemaCache::hasTable('tb_hospital') || ! SchemaCache::hasColumn('tb_hospital', 'parent_zone_id')) {
             $this->error('ไม่พบตาราง/คอลัมน์ parent_zone_id');
 
             return self::FAILURE;

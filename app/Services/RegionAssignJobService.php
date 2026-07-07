@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\AuditLog;
 use App\Models\Factory;
 use App\Models\Hospital;
@@ -11,7 +13,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class RegionAssignJobService
@@ -112,7 +113,7 @@ class RegionAssignJobService
             return ['success' => false, 'message' => 'ประเภทข้อมูลไม่ถูกต้อง'];
         }
 
-        if (! Schema::hasTable($cfg['table']) || ! Schema::hasColumn($cfg['table'], 'parent_zone_id')) {
+        if (! SchemaCache::hasTable($cfg['table']) || ! SchemaCache::hasColumn($cfg['table'], 'parent_zone_id')) {
             return ['success' => false, 'message' => 'ไม่พบตารางหรือคอลัมน์ parent_zone_id'];
         }
 
@@ -557,7 +558,7 @@ class RegionAssignJobService
             'updated_by' => auth()->id() ?? 0,
         ]);
 
-        if ($cfg['table'] === 'tb_factory' && Schema::hasTable('tb_factory_parent_zone')) {
+        if ($cfg['table'] === 'tb_factory' && SchemaCache::hasTable('tb_factory_parent_zone')) {
             DB::table('tb_factory_parent_zone')->insertOrIgnore([
                 'factory_id' => $record->id,
                 'parent_zone_id' => $zoneId,

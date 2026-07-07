@@ -2,10 +2,13 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\User;
+use App\Support\FactoryVisitStatus;
+use App\Support\TransactionBacklogScope;
 use App\Support\TransactionTankSql;
 use Illuminate\Database\Query\Builder;
-use App\Support\TransactionBacklogScope;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -750,5 +753,58 @@ class MobileOpenTransactionListQuery
              WHERE inactive = 0 AND hospital_code IS NOT NULL AND hospital_code <> ''
              ORDER BY hospital_code"
         );
+    }
+
+    /**
+     * Mark rows whose transaction is linked to a factory visit with weighing complete.
+     *
+     * @param  array<int, object>  $rows
+     * @return array<int, object>
+     */
+    public function enrichFactoryRowsWithVisitLock(array $rows): array
+    {
+        if ($rows === []) {
+            return $rows;
+        }
+
+        $txnIds = [];
+        foreach ($rows as $row) {
+            $id = (int) ($row->id ?? 0);
+            if ($id > 0) {
+                $txnIds[] = $id;
+            }
+        }
+
+        $lockedTxnIds = [];
+        if (
+            $txnIds !== []
+            && SchemaCache::hasTable('tb_factory_visit')
+            && SchemaCache::hasTable('tb_factory_visit_transaction')
+        ) {
+            $lockedTxnIds = DB::table('tb_factory_visit_transaction as fvt')
+                ->join('tb_factory_visit as fv', 'fv.id', '=', 'fvt.factory_visit_id')
+                ->whereIn('fvt.transaction_id', $txnIds)
+                ->where('fv.inactive', 0)
+                ->where(function ($query): void {
+                    $query->whereNotNull('fv.tare_weight_kg')
+                        ->orWhereIn('fv.status', [
+                            FactoryVisitStatus::TARE_WEIGHED,
+                            FactoryVisitStatus::PENDING_APPROVAL,
+                            FactoryVisitStatus::APPROVED,
+                            FactoryVisitStatus::CLOSED,
+                        ]);
+                })
+                ->pluck('fvt.transaction_id')
+                ->map(static fn ($id) => (int) $id)
+                ->flip()
+                ->all();
+        }
+
+        foreach ($rows as $row) {
+            $id = (int) ($row->id ?? 0);
+            $row->factory_weighing_complete = isset($lockedTxnIds[$id]);
+        }
+
+        return $rows;
     }
 }

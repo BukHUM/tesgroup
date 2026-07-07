@@ -384,13 +384,14 @@ class _ChangeState extends State<Change> {
 
   Widget btnScanQrToHospital() {
     final droppedCount = _countBins(dataGroup1);
+    final locked = !_isHospitalDrop && widget.parameters.factoryWeighingComplete;
     return TesGradientActionButton(
       label: _isHospitalDrop
           ? 'สแกนถังลงไว้โรงพยาบาล ($droppedCount ถัง)'
-          : 'ลงถังไว้ $titleAppbar',
+          : (locked ? 'ลงถังแล้ว' : 'ลงถังไว้ $titleAppbar'),
       height: 50,
       gradientColors: const [Color(0xFFF57F17), Color(0xFFFDD835)],
-      enabled: !_isScanning,
+      enabled: !_isScanning && !locked,
       onPressed: () => unawaited(_onScanTank()),
     );
   }

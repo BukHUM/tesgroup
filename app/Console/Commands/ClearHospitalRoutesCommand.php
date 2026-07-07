@@ -2,10 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Models\Hospital;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class ClearHospitalRoutesCommand extends Command
 {
@@ -18,12 +19,12 @@ class ClearHospitalRoutesCommand extends Command
 
     public function handle(): int
     {
-        if (! Schema::hasTable('tb_hospital')) {
+        if (! SchemaCache::hasTable('tb_hospital')) {
             $this->error('ไม่พบตาราง tb_hospital');
 
             return self::FAILURE;
         }
-        if (! Schema::hasColumn('tb_hospital', 'parent_zone_id')) {
+        if (! SchemaCache::hasColumn('tb_hospital', 'parent_zone_id')) {
             $this->error('ไม่พบคอลัมน์ parent_zone_id ใน tb_hospital');
 
             return self::FAILURE;

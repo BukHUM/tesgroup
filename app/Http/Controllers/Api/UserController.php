@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\SchemaCache;
+
 use App\Http\Controllers\Controller;
 use App\Models\Department;
 use App\Models\Factory;
@@ -22,7 +24,6 @@ use App\Support\GeoDistance;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
 
 class UserController extends Controller
 {
@@ -223,7 +224,7 @@ class UserController extends Controller
 
             $fieldAlert = null;
 
-            if ($gateUser !== null && Schema::hasColumn('tb_checkin', 'factory_id') && $shiftDirection === 'in') {
+            if ($gateUser !== null && SchemaCache::hasColumn('tb_checkin', 'factory_id') && $shiftDirection === 'in') {
                 if ($factoryId < 1) {
                     return response()->json([
                         'fnsuccess' => 'false',
@@ -432,16 +433,16 @@ class UserController extends Controller
                 'created_at' => $now,
                 'updated_at' => $now,
             ], $now);
-            if (Schema::hasColumn('tb_checkin', 'chk_address')) {
+            if (SchemaCache::hasColumn('tb_checkin', 'chk_address')) {
                 $insert['chk_address'] = $chkAddress;
             }
-            if (Schema::hasColumn('tb_checkin', 'data_type')) {
+            if (SchemaCache::hasColumn('tb_checkin', 'data_type')) {
                 $insert['data_type'] = $target['type'];
             }
-            if ($factoryId > 0 && Schema::hasColumn('tb_checkin', 'factory_id')) {
+            if ($factoryId > 0 && SchemaCache::hasColumn('tb_checkin', 'factory_id')) {
                 $insert['factory_id'] = $factoryId;
             }
-            if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+            if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
                 $insert['shift_direction'] = $shiftDirection;
             }
             if ($target['type'] === 'other' && ! empty($target['label'])) {
@@ -844,18 +845,18 @@ class UserController extends Controller
         }
 
         $shiftFilter = '';
-        if (Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             $dir = $shiftDirection === 'out' ? 'out' : 'in';
             $shiftFilter = " AND c.shift_direction = '{$dir}' ";
         }
 
         $factoryFilter = '';
-        if ($factoryId !== null && $factoryId > 0 && Schema::hasColumn('tb_checkin', 'factory_id')) {
+        if ($factoryId !== null && $factoryId > 0 && SchemaCache::hasColumn('tb_checkin', 'factory_id')) {
             $factoryFilter = ' AND c.factory_id = '.(int) $factoryId.' ';
         }
 
         $updateByFilter = '';
-        if ($updateBy !== null && $updateBy > 0 && Schema::hasColumn('tb_checkin', 'update_by')) {
+        if ($updateBy !== null && $updateBy > 0 && SchemaCache::hasColumn('tb_checkin', 'update_by')) {
             $updateByFilter = ' AND c.update_by = '.(int) $updateBy.' ';
         }
 
@@ -917,7 +918,7 @@ class UserController extends Controller
      */
     private function excludeCheckedOutEntitiesToday(array $rows): array
     {
-        if ($rows === [] || ! Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if ($rows === [] || ! SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             return $rows;
         }
 
@@ -945,7 +946,7 @@ class UserController extends Controller
      */
     private function checkedOutEntityKeysToday(): array
     {
-        if (! Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if (! SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             return [];
         }
 

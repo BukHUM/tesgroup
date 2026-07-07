@@ -2,9 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Services\TransactionWorkerBackfillService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Schema;
 
 class BackfillTransactionWorkersCommand extends Command
 {
@@ -16,7 +17,7 @@ class BackfillTransactionWorkersCommand extends Command
 
     public function handle(TransactionWorkerBackfillService $service): int
     {
-        if (! Schema::hasTable('tb_transaction_worker')) {
+        if (! SchemaCache::hasTable('tb_transaction_worker')) {
             $this->error('ไม่พบตาราง tb_transaction_worker');
 
             return self::FAILURE;

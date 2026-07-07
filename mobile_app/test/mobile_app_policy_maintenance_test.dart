@@ -17,6 +17,7 @@ void main() {
         maintenanceEnabled: false,
         maintenanceMessage: '',
         requireGps: true,
+        loginEmergencyEnabled: true,
       ),
     );
     MobileConfigService.instance.replaceConfigForTesting(
@@ -68,10 +69,24 @@ void main() {
         maintenanceEnabled: false,
         maintenanceMessage: 'ข้อความเก่าค้าง',
         requireGps: true,
+        loginEmergencyEnabled: true,
       ),
     );
 
     expect(MobileAppPolicy.isMaintenanceMode(), isFalse);
     expect(MobileAppPolicy.maintenanceMessage(), isEmpty);
+  });
+
+  test('showLoginEmergencyManual follows public config', () {
+    MobileConfigService.instance.replacePublicConfigForTesting(
+      const MobilePublicConfig(
+        maintenanceEnabled: false,
+        maintenanceMessage: '',
+        requireGps: true,
+        loginEmergencyEnabled: false,
+      ),
+    );
+
+    expect(MobileAppPolicy.showLoginEmergencyManual(), isFalse);
   });
 }

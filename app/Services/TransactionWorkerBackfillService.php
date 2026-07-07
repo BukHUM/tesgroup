@@ -2,8 +2,9 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class TransactionWorkerBackfillService
 {
@@ -20,7 +21,7 @@ class TransactionWorkerBackfillService
      */
     public function preview(): array
     {
-        if (! Schema::hasTable('tb_transaction_worker')) {
+        if (! SchemaCache::hasTable('tb_transaction_worker')) {
             return [
                 'tables' => [],
                 'existing_links' => 0,
@@ -57,7 +58,7 @@ class TransactionWorkerBackfillService
      */
     public function backfill(bool $onlyMissing = true): array
     {
-        if (! Schema::hasTable('tb_transaction_worker')) {
+        if (! SchemaCache::hasTable('tb_transaction_worker')) {
             return ['inserted' => 0, 'tables' => []];
         }
 
@@ -100,10 +101,10 @@ class TransactionWorkerBackfillService
     {
         $tables = [];
         foreach (self::TX_TABLES as $table) {
-            if (! Schema::hasTable($table)) {
+            if (! SchemaCache::hasTable($table)) {
                 continue;
             }
-            if (! Schema::hasColumn($table, 'driver_id')) {
+            if (! SchemaCache::hasColumn($table, 'driver_id')) {
                 continue;
             }
             $tables[] = $table;
@@ -120,7 +121,7 @@ class TransactionWorkerBackfillService
         $cols = ['id', 'driver_id'];
         foreach (range(1, 5) as $n) {
             $col = 'worker_id'.$n;
-            if (Schema::hasColumn($table, $col)) {
+            if (SchemaCache::hasColumn($table, $col)) {
                 $cols[] = $col;
             }
         }

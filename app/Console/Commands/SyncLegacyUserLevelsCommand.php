@@ -2,9 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Services\LegacyUserLevelSyncService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Schema;
 
 class SyncLegacyUserLevelsCommand extends Command
 {
@@ -18,7 +19,7 @@ class SyncLegacyUserLevelsCommand extends Command
 
     public function handle(LegacyUserLevelSyncService $service): int
     {
-        if (! Schema::hasTable('tb_user') || ! Schema::hasColumn('tb_user', 'user_level')) {
+        if (! SchemaCache::hasTable('tb_user') || ! SchemaCache::hasColumn('tb_user', 'user_level')) {
             $this->error('ไม่พบคอลัมน์ tb_user.user_level');
 
             return self::FAILURE;

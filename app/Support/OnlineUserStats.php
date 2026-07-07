@@ -2,12 +2,13 @@
 
 namespace App\Support;
 
+use App\Support\SchemaCache;
+
 use App\Models\MyUser;
 use App\Services\Mobile\MobileAuthService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -82,7 +83,7 @@ class OnlineUserStats
 
     protected static function countMobileUsers(\DateTimeInterface $cutoff): int
     {
-        if (! Schema::hasTable('personal_access_tokens')) {
+        if (! SchemaCache::hasTable('personal_access_tokens')) {
             return 0;
         }
 
@@ -131,11 +132,11 @@ class OnlineUserStats
 
     protected static function collectMobileTokens(\DateTimeInterface $cutoff): Collection
     {
-        if (! Schema::hasTable('personal_access_tokens')) {
+        if (! SchemaCache::hasTable('personal_access_tokens')) {
             return collect();
         }
 
-        $hasLoginMeta = Schema::hasColumn('personal_access_tokens', 'login_method');
+        $hasLoginMeta = SchemaCache::hasColumn('personal_access_tokens', 'login_method');
         $select = [
             't.id as token_id',
             't.tokenable_id as user_id',
@@ -236,11 +237,11 @@ class OnlineUserStats
      */
     protected static function latestEmpCheckinLocationsForUserIds(array $userIds): array
     {
-        if ($userIds === [] || ! Schema::hasTable('tb_checkin')) {
+        if ($userIds === [] || ! SchemaCache::hasTable('tb_checkin')) {
             return [];
         }
 
-        $tcol = Schema::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
+        $tcol = SchemaCache::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
         if (! preg_match('/^[a-zA-Z0-9_]+$/', $tcol)) {
             $tcol = 'checkin_time';
         }
@@ -251,7 +252,7 @@ class OnlineUserStats
             ->whereIn('user_id', $userIds)
             ->whereNotNull('latitude')
             ->whereNotNull('longitude')
-            ->when(Schema::hasColumn('tb_checkin', 'checkin_type'), fn ($q) => $q->where('checkin_type', 'emp'))
+            ->when(SchemaCache::hasColumn('tb_checkin', 'checkin_type'), fn ($q) => $q->where('checkin_type', 'emp'))
             ->groupBy('user_id');
 
         $labelSql = self::checkinGeoLabelSql('c');
@@ -265,7 +266,7 @@ class OnlineUserStats
             ->whereIn('c.user_id', $userIds)
             ->whereNotNull('c.latitude')
             ->whereNotNull('c.longitude')
-            ->when(Schema::hasColumn('tb_checkin', 'checkin_type'), fn ($q) => $q->where('c.checkin_type', 'emp'))
+            ->when(SchemaCache::hasColumn('tb_checkin', 'checkin_type'), fn ($q) => $q->where('c.checkin_type', 'emp'))
             ->select([
                 'c.user_id',
                 'c.latitude',
@@ -327,7 +328,7 @@ class OnlineUserStats
 
     public static function webSessionsAvailable(): bool
     {
-        return config('session.driver') === 'database' && Schema::hasTable('sessions');
+        return config('session.driver') === 'database' && SchemaCache::hasTable('sessions');
     }
 
     protected static function webSessionsBase(\DateTimeInterface $cutoff)
@@ -363,8 +364,8 @@ class OnlineUserStats
 
     protected static function checkinGeoLabelSql(string $alias = 'c'): string
     {
-        $hasChk = Schema::hasColumn('tb_checkin', 'chk_address');
-        $hasLoc = Schema::hasColumn('tb_checkin', 'location');
+        $hasChk = SchemaCache::hasColumn('tb_checkin', 'chk_address');
+        $hasLoc = SchemaCache::hasColumn('tb_checkin', 'location');
         $p = $alias.'.';
 
         if ($hasChk && $hasLoc) {

@@ -2,9 +2,10 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Services\UserWorkRouteTransferService;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Schema;
 
 class ImportUserWorkRoutesCommand extends Command
 {
@@ -17,7 +18,7 @@ class ImportUserWorkRoutesCommand extends Command
 
     public function handle(UserWorkRouteTransferService $service): int
     {
-        if (! Schema::hasTable('tb_user_parent_zone')) {
+        if (! SchemaCache::hasTable('tb_user_parent_zone')) {
             $this->error('ไม่พบตาราง tb_user_parent_zone');
 
             return self::FAILURE;

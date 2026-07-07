@@ -106,6 +106,7 @@ class SettingsMobileController extends Controller
                 'mobile_checkin_stale_hours' => ['nullable', 'integer', 'min:'.($limits['mobile_checkin_stale_hours']['min'] ?? 1), 'max:'.($limits['mobile_checkin_stale_hours']['max'] ?? 168)],
                 'mobile_maintenance_enabled' => ['nullable', 'boolean'],
                 'mobile_maintenance_message' => ['nullable', 'string', 'max:'.($limits['mobile_maintenance_message']['max'] ?? 500)],
+                'mobile_login_emergency_enabled' => ['nullable', 'boolean'],
                 'mobile_client_logging_enabled' => ['nullable', 'boolean'],
                 'mobile_sign_mode_tes' => ['nullable', 'string', Rule::in(config('mobile.sign_modes.tes', []))],
                 'mobile_sign_mode_customer' => ['nullable', 'string', Rule::in(config('mobile.sign_modes.customer', []))],

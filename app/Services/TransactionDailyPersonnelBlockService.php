@@ -4,8 +4,8 @@ namespace App\Services;
 
 use App\Models\Transaction;
 use App\Models\TransactionWorker;
+use App\Support\SchemaCache;
 use App\Support\TransactionRefNo;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * บุคลากรที่ถูกมอบหมายในรายการเก็บขนวันเดียวกัน — ห้ามเลือกซ้ำทั้งวัน (ขับหรือเก็บขน)
@@ -150,7 +150,7 @@ class TransactionDailyPersonnelBlockService
 
     private function supportsLegacyWorkerColumns(): bool
     {
-        return self::$supportsLegacyWorkerColumns ??= Schema::hasColumn('tb_transaction', 'worker_id1');
+        return self::$supportsLegacyWorkerColumns ??= SchemaCache::hasColumn('tb_transaction', 'worker_id1');
     }
 
     /**

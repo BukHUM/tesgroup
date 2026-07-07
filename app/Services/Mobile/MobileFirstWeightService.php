@@ -2,11 +2,12 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Support\ParentZoneRouteLookup;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MobileFirstWeightService
 {
@@ -117,12 +118,12 @@ class MobileFirstWeightService
 
         $material = '';
         $color = '';
-        if (Schema::hasTable('tb_tank_option') && Schema::hasColumn('tb_tank_qrcde', 'material_option_id') && ! empty($tank->material_option_id)) {
+        if (SchemaCache::hasTable('tb_tank_option') && SchemaCache::hasColumn('tb_tank_qrcde', 'material_option_id') && ! empty($tank->material_option_id)) {
             $material = (string) (DB::table('tb_tank_option')
                 ->where('id', (int) $tank->material_option_id)
                 ->value('option_name') ?? '');
         }
-        if (Schema::hasTable('tb_tank_option') && Schema::hasColumn('tb_tank_qrcde', 'color_option_id') && ! empty($tank->color_option_id)) {
+        if (SchemaCache::hasTable('tb_tank_option') && SchemaCache::hasColumn('tb_tank_qrcde', 'color_option_id') && ! empty($tank->color_option_id)) {
             $color = (string) (DB::table('tb_tank_option')
                 ->where('id', (int) $tank->color_option_id)
                 ->value('option_name') ?? '');
@@ -221,7 +222,7 @@ class MobileFirstWeightService
             'hospital_id' => $hospitalId,
             'updated_at' => $now,
         ];
-        if (Schema::hasColumn('tb_tank_qrcde', 'update_by')) {
+        if (SchemaCache::hasColumn('tb_tank_qrcde', 'update_by')) {
             $tankUpdate['update_by'] = $updateBy;
         }
         DB::table('tb_tank_qrcde')->where('id', (int) $tank->id)->update($tankUpdate);

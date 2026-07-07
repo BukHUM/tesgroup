@@ -2,8 +2,9 @@
 
 namespace App\Support;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * แมป user id จาก transaction/สัญญา (มักเป็น legacy id) → tb_user.id ปัจจุบัน
@@ -38,7 +39,7 @@ final class LegacyUserIdMapper
         $this->byOldUid = [];
         $this->indexInactive = [];
 
-        if (! Schema::hasTable('tb_user')) {
+        if (! SchemaCache::hasTable('tb_user')) {
             return;
         }
 

@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\TankQrcode;
 use App\Models\Transaction;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Phase 3/7 — ถังจาก tb_transaction_dtl (+ join tb_tank_qrcde); ไม่ใช้ tank_ids บนหัวรายการ.
@@ -68,7 +69,7 @@ class TransactionTankService
                     return $code !== '' ? $code : null;
                 }
 
-                if (Schema::hasColumn($detail->getTable(), 'qrcode')) {
+                if (SchemaCache::hasColumn($detail->getTable(), 'qrcode')) {
                     $legacy = trim((string) ($detail->qrcode ?? ''));
 
                     return $legacy !== '' && ! in_array($legacy, ['null', 'NULL', '.00'], true)

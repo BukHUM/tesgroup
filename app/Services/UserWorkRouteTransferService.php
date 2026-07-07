@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\ParentZone;
 use App\Support\UserIdentifierNormalizer;
 use App\Support\UserImportMatcher;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class UserWorkRouteTransferService
 {
@@ -28,7 +29,7 @@ class UserWorkRouteTransferService
      */
     public function exportPayloadForUserIds(?array $userIds): array
     {
-        if (! Schema::hasTable('tb_user_parent_zone') || ! Schema::hasTable('tb_user')) {
+        if (! SchemaCache::hasTable('tb_user_parent_zone') || ! SchemaCache::hasTable('tb_user')) {
             return [
                 'exported_at' => now()->toIso8601String(),
                 'route_count' => 0,
@@ -223,7 +224,7 @@ class UserWorkRouteTransferService
      */
     public function applyImportPlan(array $planned): array
     {
-        if ($planned === [] || ! Schema::hasTable('tb_user_parent_zone')) {
+        if ($planned === [] || ! SchemaCache::hasTable('tb_user_parent_zone')) {
             return ['users' => 0, 'links' => 0];
         }
 

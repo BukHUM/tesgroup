@@ -2,7 +2,8 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Schema;
+use App\Support\SchemaCache;
+
 
 /**
  * SQL สำหรับ Mobile/legacy API — อีเมลจาก tb_hospital_email แทนคอลัมน์ email011…
@@ -21,7 +22,7 @@ final class HospitalEmailSql
 
     public static function legacyEmailSelect(string $hospitalAlias, string $legacyColumn): string
     {
-        if (! Schema::hasTable('tb_hospital_email')) {
+        if (! SchemaCache::hasTable('tb_hospital_email')) {
             return 'NULL';
         }
 
@@ -42,7 +43,7 @@ final class HospitalEmailSql
     {
         $h = $hospitalAlias;
 
-        if (Schema::hasColumn('tb_hospital', 'hospital_type_id') && Schema::hasTable('tb_hospital_type')) {
+        if (SchemaCache::hasColumn('tb_hospital', 'hospital_type_id') && SchemaCache::hasTable('tb_hospital_type')) {
             return "(
                 SELECT t.type_name
                 FROM tb_hospital_type t
@@ -51,7 +52,7 @@ final class HospitalEmailSql
             )";
         }
 
-        if (Schema::hasColumn('tb_hospital', 'hospital_type')) {
+        if (SchemaCache::hasColumn('tb_hospital', 'hospital_type')) {
             return "{$h}.hospital_type";
         }
 

@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\Hospital;
 use App\Models\HospitalEmail;
 use App\Support\HospitalEmailPayload;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Phase 5.3 / 7 — อีเมล รพ. ใน tb_hospital_email เท่านั้น.
@@ -28,7 +29,7 @@ class HospitalEmailSyncService
      */
     public function afterSave(Hospital $hospital, ?array $legacyEmails = null): void
     {
-        if (! Schema::hasTable('tb_hospital_email')) {
+        if (! SchemaCache::hasTable('tb_hospital_email')) {
             return;
         }
 
@@ -63,7 +64,7 @@ class HospitalEmailSyncService
             }
         }
 
-        if (Schema::hasTable('tb_hospital_email') && (int) $hospital->id > 0) {
+        if (SchemaCache::hasTable('tb_hospital_email') && (int) $hospital->id > 0) {
             $fromDb = HospitalEmail::query()
                 ->where('hospital_id', $hospital->id)
                 ->where('inactive', 0)

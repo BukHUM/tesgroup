@@ -2,11 +2,12 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Services\AppSettingService;
 use App\Support\CheckinTimeColumns;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MobileCheckinGateService
 {
@@ -50,7 +51,7 @@ class MobileCheckinGateService
      */
     public function evaluateForUser(int $userId): array
     {
-        if ($userId < 1 || ! Schema::hasTable('tb_checkin')) {
+        if ($userId < 1 || ! SchemaCache::hasTable('tb_checkin')) {
             return [
                 'needs_checkin' => true,
                 'checkin_diff_hh' => null,

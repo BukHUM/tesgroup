@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SchemaCache;
+
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
@@ -21,7 +23,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -501,7 +502,7 @@ class TankController extends Controller
 
     private function ajaxStoreTankOption(Request $request, string $type, string $label): JsonResponse
     {
-        if (! Schema::hasTable('tb_tank_option')) {
+        if (! SchemaCache::hasTable('tb_tank_option')) {
             return response()->json([
                 'message' => 'ยังไม่ได้ติดตั้งตารางตัวเลือกถัง — รัน php artisan migrate',
             ], 503);
@@ -588,7 +589,7 @@ class TankController extends Controller
      */
     private function tankOptionsForForm(string $type, ?string $currentValue = null): Collection
     {
-        if (Schema::hasTable('tb_tank_option')) {
+        if (SchemaCache::hasTable('tb_tank_option')) {
             $names = TankOption::query()
                 ->active()
                 ->ofType($type)

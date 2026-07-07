@@ -2,10 +2,11 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * ถังที่ผูกโรงพยาบาล — ขึ้นรถได้เฉพาะเมื่อคนขับมีแผนเก็บขนที่ รพ. นั้น / ลงที่ รพ. ต้องตรงกับที่ผูกไว้
@@ -19,11 +20,11 @@ class MobileTankHospitalGuard
      */
     public function scheduledHospitalIdsForDriver(int $driverUserId, ?string $date = null): array
     {
-        if ($driverUserId < 1 || ! Schema::hasTable('tb_transaction')) {
+        if ($driverUserId < 1 || ! SchemaCache::hasTable('tb_transaction')) {
             return [];
         }
 
-        if (! Schema::hasColumn('tb_transaction', 'hospital_id')) {
+        if (! SchemaCache::hasColumn('tb_transaction', 'hospital_id')) {
             return [];
         }
 
@@ -45,7 +46,7 @@ class MobileTankHospitalGuard
 
     public function resolveTankHospitalId(?object $tank): int
     {
-        if ($tank === null || ! Schema::hasColumn('tb_tank_qrcde', 'hospital_id')) {
+        if ($tank === null || ! SchemaCache::hasColumn('tb_tank_qrcde', 'hospital_id')) {
             return 0;
         }
 
@@ -132,7 +133,7 @@ class MobileTankHospitalGuard
 
     private function hospitalName(int $hospitalId): string
     {
-        if ($hospitalId < 1 || ! Schema::hasTable('tb_hospital')) {
+        if ($hospitalId < 1 || ! SchemaCache::hasTable('tb_hospital')) {
             return '';
         }
 

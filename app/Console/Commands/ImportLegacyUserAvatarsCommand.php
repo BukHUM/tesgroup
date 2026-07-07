@@ -2,12 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Models\User;
 use App\Services\LegacyUserAvatarImportService;
 use App\Services\UserAvatarProcessor;
 use Illuminate\Console\Command;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class ImportLegacyUserAvatarsCommand extends Command
@@ -30,7 +31,7 @@ class ImportLegacyUserAvatarsCommand extends Command
         LegacyUserAvatarImportService $importService,
         UserAvatarProcessor $avatarProcessor
     ): int {
-        if (! Schema::hasTable('tb_user') || ! Schema::hasColumn('tb_user', 'user_img')) {
+        if (! SchemaCache::hasTable('tb_user') || ! SchemaCache::hasColumn('tb_user', 'user_img')) {
             $this->error('ไม่พบคอลัมน์ tb_user.user_img');
 
             return self::FAILURE;

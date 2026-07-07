@@ -220,6 +220,9 @@ class MobileCollectionListController extends Controller
             if ($fullRows === []) {
                 $fullRows = $listQuery->fetchAllFactoryRowsForUser($user);
             }
+
+            $data = $listQuery->enrichFactoryRowsWithVisitLock($data);
+            $fullRows = $listQuery->enrichFactoryRowsWithVisitLock($fullRows);
             $truckLoadSummary = $listQuery->buildTruckLoadSummaryForUser($user, $fullRows);
 
             $hoscode = $include->includeHoscode ? $listQuery->fetchHospitalCodes() : [];

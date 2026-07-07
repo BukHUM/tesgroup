@@ -2,9 +2,10 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Prevents reusing a tank QR after it has been scanned down (hos/fac) or weighed elsewhere.
@@ -24,7 +25,7 @@ class MobileTankDownScanGuard
         string $qr,
         int $currentTnId = -1,
     ): ?string {
-        if (! Schema::hasTable('tb_tank_no_scan')) {
+        if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return null;
         }
 
@@ -46,7 +47,7 @@ class MobileTankDownScanGuard
      */
     public function assertTankOnTruckForFactoryDrop(int $qrId, string $qr = ''): ?string
     {
-        if (! Schema::hasTable('tb_tank_no_scan')) {
+        if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return 'ระบบถังยังไม่พร้อม';
         }
 
@@ -67,7 +68,7 @@ class MobileTankDownScanGuard
         int $currentTnId = -1,
         ?int $excludeScanRowId = null,
     ): ?string {
-        if (! Schema::hasTable('tb_tank_no_scan')) {
+        if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return null;
         }
 
@@ -84,7 +85,7 @@ class MobileTankDownScanGuard
      */
     public function assertQrAvailableForWeighing(int $qrId, string $qr, int $currentTnId): ?string
     {
-        if (! Schema::hasTable('tb_transaction_dtl')) {
+        if (! SchemaCache::hasTable('tb_transaction_dtl')) {
             return null;
         }
 
@@ -153,7 +154,7 @@ class MobileTankDownScanGuard
 
     private function findActiveWeighedLine(int $qrId, string $qr): ?object
     {
-        if (! Schema::hasTable('tb_transaction_dtl')) {
+        if (! SchemaCache::hasTable('tb_transaction_dtl')) {
             return null;
         }
 
@@ -190,7 +191,7 @@ class MobileTankDownScanGuard
             }
 
             if ($alias === 'd') {
-                if (Schema::hasColumn('tb_transaction_dtl', 'qrcode')) {
+                if (SchemaCache::hasColumn('tb_transaction_dtl', 'qrcode')) {
                     $qrId > 0 ? $w->orWhere("{$alias}.qrcode", $qr) : $w->where("{$alias}.qrcode", $qr);
                 } elseif ($qrId <= 0) {
                     $w->whereIn("{$alias}.qr_id", function ($sub) use ($qr): void {

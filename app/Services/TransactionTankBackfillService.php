@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Support\TransactionTankIds;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Phase 3 — สร้าง tb_transaction_dtl จาก tank_ids (CSV) เมื่อยังไม่มีแถวรายละเอียด.
@@ -16,7 +17,7 @@ class TransactionTankBackfillService
      */
     public function backfillTable(string $table, bool $dryRun = true, ?int $limit = null): array
     {
-        if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'tank_ids')) {
+        if (! SchemaCache::hasTable($table) || ! SchemaCache::hasColumn($table, 'tank_ids')) {
             return ['scanned' => 0, 'created' => 0, 'skipped' => 0, 'unresolved' => 0];
         }
 

@@ -2,11 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MergeDuplicateUsers extends Command
 {
@@ -56,7 +57,7 @@ class MergeDuplicateUsers extends Command
 
     public function handle(): int
     {
-        if (! Schema::hasTable('tb_user')) {
+        if (! SchemaCache::hasTable('tb_user')) {
             $this->error('ไม่พบตาราง tb_user');
 
             return self::FAILURE;
@@ -225,7 +226,7 @@ class MergeDuplicateUsers extends Command
         if ($fromId === $toId) {
             return;
         }
-        if (! Schema::hasTable($table) || ! Schema::hasColumn($table, $column)) {
+        if (! SchemaCache::hasTable($table) || ! SchemaCache::hasColumn($table, $column)) {
             return;
         }
         DB::table($table)->where($column, $fromId)->update([$column => $toId]);
@@ -233,7 +234,7 @@ class MergeDuplicateUsers extends Command
 
     private function remapSanctumTokens(int $fromId, int $toId): void
     {
-        if ($fromId === $toId || ! Schema::hasTable('personal_access_tokens')) {
+        if ($fromId === $toId || ! SchemaCache::hasTable('personal_access_tokens')) {
             return;
         }
         $type = User::class;
@@ -248,7 +249,7 @@ class MergeDuplicateUsers extends Command
      */
     private function mergeDepartments(int $masterId, array $allIds): void
     {
-        if (! Schema::hasTable('tb_user_department')) {
+        if (! SchemaCache::hasTable('tb_user_department')) {
             return;
         }
 
@@ -286,7 +287,7 @@ class MergeDuplicateUsers extends Command
      */
     private function mergeRoles(int $masterId, array $allIds): void
     {
-        if (! Schema::hasTable('tb_user_roles')) {
+        if (! SchemaCache::hasTable('tb_user_roles')) {
             return;
         }
         $dupIds = array_values(array_filter($allIds, fn (int $id) => $id !== $masterId));
@@ -367,7 +368,7 @@ class MergeDuplicateUsers extends Command
 
     private function syncPrimaryDepartment(int $masterId): void
     {
-        if (! Schema::hasTable('tb_user_department')) {
+        if (! SchemaCache::hasTable('tb_user_department')) {
             return;
         }
         $first = DB::table('tb_user_department')

@@ -6,7 +6,6 @@ use App\Support\TransactionTables;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Query helpers over vw_transaction_all (live ∪ archive) for listings and stats.
@@ -52,7 +51,7 @@ class TransactionUnifiedQueryService
             return TransactionTables::allTransactions();
         }
 
-        if (! Schema::hasTable('tb_transaction_archive')) {
+        if (! TransactionTables::hasTransactionArchive()) {
             return TransactionTables::liveTransactions();
         }
 
@@ -215,10 +214,11 @@ class TransactionUnifiedQueryService
      */
     public function indexStats(Request $request, string $startDate, string $endDate): array
     {
-        $mk = function (bool $applyDateRange = true, bool $forceUnified = false) use ($request, $startDate, $endDate) {
-            $table = $forceUnified
-                ? TransactionTables::allTransactions()
-                : $this->resolveIndexTable($request, $startDate, $endDate);
+        $indexTable = $this->resolveIndexTable($request, $startDate, $endDate);
+        $unifiedTable = TransactionTables::allTransactions();
+
+        $mk = function (bool $applyDateRange = true, bool $forceUnified = false) use ($request, $startDate, $endDate, $indexTable, $unifiedTable) {
+            $table = $forceUnified ? $unifiedTable : $indexTable;
             $q = $this->tableAlias($table, 't');
             $this->applyIndexFilters($q, $request, $startDate, $endDate, 't', $applyDateRange, true);
 

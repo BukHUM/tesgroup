@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\SchemaCache;
+
 use App\Imports\HospitalFactoryMappingExcelImport;
 use App\Exports\SpreadsheetExporter;
 use App\Http\Controllers\Concerns\DeletesInactiveThenPermanent;
@@ -41,7 +43,6 @@ use App\Services\TransactionFactorySelectionService;
 use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Models\ParentZone;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -640,7 +641,7 @@ class HospitalController extends Controller
      */
     public function ajaxStoreHospitalType(Request $request): JsonResponse
     {
-        if (! Schema::hasTable('tb_hospital_type')) {
+        if (! SchemaCache::hasTable('tb_hospital_type')) {
             return response()->json([
                 'message' => 'ยังไม่ได้ติดตั้งตารางประเภทโรงพยาบาล — รัน php artisan migrate',
             ], 503);
@@ -1245,7 +1246,7 @@ class HospitalController extends Controller
     {
         $rules = ['required', 'string', 'max:50'];
 
-        if (Schema::hasTable('tb_hospital_type')) {
+        if (SchemaCache::hasTable('tb_hospital_type')) {
             $rules[] = Rule::exists('tb_hospital_type', 'type_name')->where('inactive', 0);
         }
 
@@ -1257,7 +1258,7 @@ class HospitalController extends Controller
      */
     protected function hospitalTypesForFilter(): Collection
     {
-        if (! Schema::hasTable('tb_hospital_type')) {
+        if (! SchemaCache::hasTable('tb_hospital_type')) {
             return collect();
         }
 
@@ -1271,7 +1272,7 @@ class HospitalController extends Controller
      */
     protected function activeHospitalTypesForForm(?string $currentType = null): Collection
     {
-        if (! Schema::hasTable('tb_hospital_type')) {
+        if (! SchemaCache::hasTable('tb_hospital_type')) {
             return collect(['รัฐบาล', 'เอกชน', 'มหาวิทยาลัย', 'ทหาร'])
                 ->map(fn (string $name) => (object) ['type_name' => $name]);
         }
@@ -1452,7 +1453,7 @@ class HospitalController extends Controller
 
     protected function resolveInitialFactoryIdForForm(Hospital $hospital): ?int
     {
-        if (Schema::hasColumn('tb_hospital', 'default_factory_id')) {
+        if (SchemaCache::hasColumn('tb_hospital', 'default_factory_id')) {
             $saved = (int) ($hospital->default_factory_id ?? 0);
             if ($saved > 0) {
                 return $saved;

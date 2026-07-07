@@ -2,12 +2,13 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\AuditLog;
 use App\Models\Hospital;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class HospitalCoordinateFillJobService
@@ -354,7 +355,7 @@ class HospitalCoordinateFillJobService
     {
         $query->withCoordinates();
 
-        if (Schema::hasColumn('tb_hospital', 'address')) {
+        if (SchemaCache::hasColumn('tb_hospital', 'address')) {
             $query->withoutAddress();
         } else {
             $query->whereRaw('1 = 0');
@@ -540,7 +541,7 @@ class HospitalCoordinateFillJobService
         $address = trim((string) ($match['address'] ?? ''));
         $existingAddress = trim((string) ($hospital->address ?? ''));
         if ($address !== ''
-            && Schema::hasColumn('tb_hospital', 'address')
+            && SchemaCache::hasColumn('tb_hospital', 'address')
             && ($existingAddress === '' || $overwrite)) {
             $update['address'] = $address;
             if ($job !== null) {

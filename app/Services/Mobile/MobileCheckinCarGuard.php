@@ -2,10 +2,11 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * บังคับสแกนรถเข้างาน: ต้องตรงกับรถในรายการเก็บขนวันนี้ (ถ้ามีกำหนดไว้)
@@ -19,11 +20,11 @@ class MobileCheckinCarGuard
      */
     public function assignedCarIdsForDriver(int $driverUserId, ?string $date = null): array
     {
-        if ($driverUserId < 1 || ! Schema::hasTable('tb_transaction')) {
+        if ($driverUserId < 1 || ! SchemaCache::hasTable('tb_transaction')) {
             return [];
         }
 
-        if (! Schema::hasColumn('tb_transaction', 'car_id')) {
+        if (! SchemaCache::hasColumn('tb_transaction', 'car_id')) {
             return [];
         }
 
@@ -93,7 +94,7 @@ class MobileCheckinCarGuard
      */
     private function carLabels(array $carIds): array
     {
-        if ($carIds === [] || ! Schema::hasTable('tb_car')) {
+        if ($carIds === [] || ! SchemaCache::hasTable('tb_car')) {
             return [];
         }
 
@@ -110,7 +111,7 @@ class MobileCheckinCarGuard
 
     private function carLabel(int $carId): string
     {
-        if ($carId < 1 || ! Schema::hasTable('tb_car')) {
+        if ($carId < 1 || ! SchemaCache::hasTable('tb_car')) {
             return '';
         }
 

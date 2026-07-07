@@ -2,13 +2,14 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\User;
 use App\Support\BacklogResolutionPolicy;
 use App\Services\AppSettingService;
 use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MobileRemoteConfigService
 {
@@ -226,6 +227,10 @@ class MobileRemoteConfigService
             'mobile_maintenance_message',
             $maintenanceMsg !== '' ? $maintenanceMsg : (string) ($defaults['mobile_maintenance_message'] ?? '')
         );
+        $this->settings->set(
+            'mobile_login_emergency_enabled',
+            $this->boolToStored($input['mobile_login_emergency_enabled'] ?? true),
+        );
         Cache::forget(self::MAINTENANCE_MODE_CACHE_KEY);
     }
 
@@ -267,6 +272,9 @@ class MobileRemoteConfigService
             'field_rules' => [
                 'require_gps' => $this->getBool('mobile_require_gps', true),
             ],
+            'login' => [
+                'emergency_manual_enabled' => $this->loginEmergencyManualEnabled(),
+            ],
             'appver' => $this->appVersion(),
         ];
     }
@@ -289,6 +297,11 @@ class MobileRemoteConfigService
         ));
 
         return $msg !== '' ? $msg : 'ระบบปิดปรับปรุงชั่วคราว';
+    }
+
+    public function loginEmergencyManualEnabled(): bool
+    {
+        return $this->getBool('mobile_login_emergency_enabled', true);
     }
 
     public function userInTrainingMode(User $user): bool
@@ -355,7 +368,7 @@ class MobileRemoteConfigService
      */
     public function userWorkRouteAllowsOutsideFactoryCheckin(User $user): bool
     {
-        if (! Schema::hasColumn('tb_parent_zone', 'mobile_allow_outside_factory_checkin')) {
+        if (! SchemaCache::hasColumn('tb_parent_zone', 'mobile_allow_outside_factory_checkin')) {
             return false;
         }
 

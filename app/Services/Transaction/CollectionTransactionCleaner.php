@@ -2,9 +2,10 @@
 
 namespace App\Services\Transaction;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * ล้างบันทึกรายการเก็บขน (tb_transaction และตารางที่เกี่ยวข้อง) สำหรับทดสอบ seeder ใหม่
@@ -67,17 +68,17 @@ class CollectionTransactionCleaner
             'collection_satisfactions' => $this->countSatisfactions($includeInactive),
             'collection_satisfaction_media' => $this->countSatisfactionMedia($includeInactive),
             'line_message_logs' => $this->countLineMessageLogs($includeInactive),
-            'factory_visits' => Schema::hasTable('tb_factory_visit')
+            'factory_visits' => SchemaCache::hasTable('tb_factory_visit')
                 ? (int) DB::table('tb_factory_visit')->count()
                 : 0,
-            'factory_visit_transactions' => Schema::hasTable('tb_factory_visit_transaction')
+            'factory_visit_transactions' => SchemaCache::hasTable('tb_factory_visit_transaction')
                 ? (int) DB::table('tb_factory_visit_transaction')->count()
                 : 0,
             'checkins' => $this->countCheckins($includeInactive),
-            'recurrence_series' => Schema::hasTable('tb_transaction_recurrence_series')
+            'recurrence_series' => SchemaCache::hasTable('tb_transaction_recurrence_series')
                 ? (int) DB::table('tb_transaction_recurrence_series')->count()
                 : 0,
-            'ref_daily_seq' => Schema::hasTable('tb_transaction_ref_daily_seq')
+            'ref_daily_seq' => SchemaCache::hasTable('tb_transaction_ref_daily_seq')
                 ? (int) DB::table('tb_transaction_ref_daily_seq')->count()
                 : 0,
         ];
@@ -98,7 +99,7 @@ class CollectionTransactionCleaner
      */
     protected function sampleRefNos(bool $includeInactive, int $limit): array
     {
-        if (! Schema::hasTable('tb_transaction')) {
+        if (! SchemaCache::hasTable('tb_transaction')) {
             return [];
         }
 
@@ -112,7 +113,7 @@ class CollectionTransactionCleaner
 
     protected function deleteSatisfaction(bool $includeInactive): void
     {
-        if (! Schema::hasTable('tb_collection_satisfaction')) {
+        if (! SchemaCache::hasTable('tb_collection_satisfaction')) {
             return;
         }
 
@@ -122,7 +123,7 @@ class CollectionTransactionCleaner
         }
 
         $satisfactionIds = (clone $query)->pluck('id')->map(fn ($id) => (int) $id)->all();
-        if ($satisfactionIds !== [] && Schema::hasTable('tb_collection_satisfaction_media')) {
+        if ($satisfactionIds !== [] && SchemaCache::hasTable('tb_collection_satisfaction_media')) {
             foreach (array_chunk($satisfactionIds, 500) as $chunk) {
                 DB::table('tb_collection_satisfaction_media')
                     ->whereIn('collection_satisfaction_id', $chunk)
@@ -135,7 +136,7 @@ class CollectionTransactionCleaner
 
     protected function deleteLineMessageLogs(bool $includeInactive): void
     {
-        if (! Schema::hasTable('tb_line_message_log')) {
+        if (! SchemaCache::hasTable('tb_line_message_log')) {
             return;
         }
 
@@ -149,17 +150,17 @@ class CollectionTransactionCleaner
 
     protected function deleteFactoryVisits(): void
     {
-        if (Schema::hasTable('tb_factory_visit_transaction')) {
+        if (SchemaCache::hasTable('tb_factory_visit_transaction')) {
             DB::table('tb_factory_visit_transaction')->delete();
         }
-        if (Schema::hasTable('tb_factory_visit')) {
+        if (SchemaCache::hasTable('tb_factory_visit')) {
             DB::table('tb_factory_visit')->delete();
         }
     }
 
     protected function deleteCheckins(bool $includeInactive): void
     {
-        if (! Schema::hasTable('tb_checkin')) {
+        if (! SchemaCache::hasTable('tb_checkin')) {
             return;
         }
 
@@ -182,7 +183,7 @@ class CollectionTransactionCleaner
         ?string $archiveTable,
         string $foreignColumn = 'transaction_id',
     ): void {
-        if (Schema::hasTable($table) && Schema::hasColumn($table, $foreignColumn)) {
+        if (SchemaCache::hasTable($table) && SchemaCache::hasColumn($table, $foreignColumn)) {
             $query = DB::table($table);
             if (! $includeInactive) {
                 $query->whereIn($foreignColumn, $this->transactionIdSubquery('tb_transaction', false));
@@ -190,9 +191,9 @@ class CollectionTransactionCleaner
             $query->delete();
         }
 
-        if ($includeArchive && $archiveTable !== null && Schema::hasTable($archiveTable) && Schema::hasColumn($archiveTable, $foreignColumn)) {
+        if ($includeArchive && $archiveTable !== null && SchemaCache::hasTable($archiveTable) && SchemaCache::hasColumn($archiveTable, $foreignColumn)) {
             $query = DB::table($archiveTable);
-            if (! $includeInactive && Schema::hasTable('tb_transaction_archive')) {
+            if (! $includeInactive && SchemaCache::hasTable('tb_transaction_archive')) {
                 $query->whereIn($foreignColumn, $this->transactionIdSubquery('tb_transaction_archive', false));
             }
             $query->delete();
@@ -205,7 +206,7 @@ class CollectionTransactionCleaner
         bool $includeArchive,
         ?string $archiveTable,
     ): void {
-        if (Schema::hasTable($table)) {
+        if (SchemaCache::hasTable($table)) {
             $query = DB::table($table);
             if (! $includeInactive) {
                 $query->where('inactive', 0);
@@ -213,7 +214,7 @@ class CollectionTransactionCleaner
             $query->delete();
         }
 
-        if ($includeArchive && $archiveTable !== null && Schema::hasTable($archiveTable)) {
+        if ($includeArchive && $archiveTable !== null && SchemaCache::hasTable($archiveTable)) {
             $query = DB::table($archiveTable);
             if (! $includeInactive) {
                 $query->where('inactive', 0);
@@ -224,21 +225,21 @@ class CollectionTransactionCleaner
 
     protected function resetRecurrenceSeries(): void
     {
-        if (Schema::hasTable('tb_transaction_recurrence_series')) {
+        if (SchemaCache::hasTable('tb_transaction_recurrence_series')) {
             DB::table('tb_transaction_recurrence_series')->delete();
         }
     }
 
     protected function resetRefDailySeq(): void
     {
-        if (Schema::hasTable('tb_transaction_ref_daily_seq')) {
+        if (SchemaCache::hasTable('tb_transaction_ref_daily_seq')) {
             DB::table('tb_transaction_ref_daily_seq')->delete();
         }
     }
 
     protected function countHeaders(string $table, bool $includeInactive): int
     {
-        if (! Schema::hasTable($table)) {
+        if (! SchemaCache::hasTable($table)) {
             return 0;
         }
 
@@ -259,7 +260,7 @@ class CollectionTransactionCleaner
     ): int {
         $count = 0;
 
-        if (Schema::hasTable($table) && Schema::hasColumn($table, $foreignColumn)) {
+        if (SchemaCache::hasTable($table) && SchemaCache::hasColumn($table, $foreignColumn)) {
             $query = DB::table($table);
             if (! $includeInactive) {
                 $query->whereIn($foreignColumn, $this->transactionIdSubquery('tb_transaction', false));
@@ -267,9 +268,9 @@ class CollectionTransactionCleaner
             $count += (int) $query->count();
         }
 
-        if ($includeArchive && $archiveTable !== null && Schema::hasTable($archiveTable) && Schema::hasColumn($archiveTable, $foreignColumn)) {
+        if ($includeArchive && $archiveTable !== null && SchemaCache::hasTable($archiveTable) && SchemaCache::hasColumn($archiveTable, $foreignColumn)) {
             $query = DB::table($archiveTable);
-            if (! $includeInactive && Schema::hasTable('tb_transaction_archive')) {
+            if (! $includeInactive && SchemaCache::hasTable('tb_transaction_archive')) {
                 $query->whereIn($foreignColumn, $this->transactionIdSubquery('tb_transaction_archive', false));
             }
             $count += (int) $query->count();
@@ -280,7 +281,7 @@ class CollectionTransactionCleaner
 
     protected function countSatisfactions(bool $includeInactive): int
     {
-        if (! Schema::hasTable('tb_collection_satisfaction')) {
+        if (! SchemaCache::hasTable('tb_collection_satisfaction')) {
             return 0;
         }
 
@@ -294,7 +295,7 @@ class CollectionTransactionCleaner
 
     protected function countSatisfactionMedia(bool $includeInactive): int
     {
-        if (! Schema::hasTable('tb_collection_satisfaction') || ! Schema::hasTable('tb_collection_satisfaction_media')) {
+        if (! SchemaCache::hasTable('tb_collection_satisfaction') || ! SchemaCache::hasTable('tb_collection_satisfaction_media')) {
             return 0;
         }
 
@@ -310,7 +311,7 @@ class CollectionTransactionCleaner
 
     protected function countLineMessageLogs(bool $includeInactive): int
     {
-        if (! Schema::hasTable('tb_line_message_log')) {
+        if (! SchemaCache::hasTable('tb_line_message_log')) {
             return 0;
         }
 
@@ -324,7 +325,7 @@ class CollectionTransactionCleaner
 
     protected function countCheckins(bool $includeInactive): int
     {
-        if (! Schema::hasTable('tb_checkin')) {
+        if (! SchemaCache::hasTable('tb_checkin')) {
             return 0;
         }
 

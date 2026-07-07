@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Support\SchemaCache;
+
 use App\Models\ParentZone;
 use App\Services\LegacyUserLevelSyncService;
 use App\Services\LegacyUserParentZoneSyncService;
@@ -9,7 +11,6 @@ use App\Support\HospitalLegacyRouteMapper;
 use App\Support\LegacyUserIdMapper;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class DiagnoseLegacyUserRoutesCommand extends Command
 {
@@ -31,7 +32,7 @@ class DiagnoseLegacyUserRoutesCommand extends Command
 
         $this->newLine();
         $this->info('=== โรงพยาบาล ===');
-        if (Schema::hasTable('tb_hospital')) {
+        if (SchemaCache::hasTable('tb_hospital')) {
             $hospitals = (int) DB::table('tb_hospital')->where('inactive', 0)->count();
             $withZone = (int) DB::table('tb_hospital')->where('inactive', 0)->whereNotNull('zone_id')->where('zone_id', '!=', '')->count();
             $withRouteParent = (int) DB::table('tb_hospital')
@@ -48,10 +49,10 @@ class DiagnoseLegacyUserRoutesCommand extends Command
 
         $this->newLine();
         $this->info('=== Transaction / Worker ===');
-        if (Schema::hasTable('tb_transaction')) {
+        if (SchemaCache::hasTable('tb_transaction')) {
             $txTotal = (int) DB::table('tb_transaction')->count();
             $txDriver = (int) DB::table('tb_transaction')->where('driver_id', '>', 0)->count();
-            $txRouteCol = Schema::hasColumn('tb_transaction', 'route_parent_zone_id');
+            $txRouteCol = SchemaCache::hasColumn('tb_transaction', 'route_parent_zone_id');
             $txWithRoute = $txRouteCol
                 ? (int) DB::table('tb_transaction')->whereIn('route_parent_zone_id', $routeIds)->count()
                 : 0;
@@ -61,24 +62,24 @@ class DiagnoseLegacyUserRoutesCommand extends Command
             }
         }
 
-        if (Schema::hasTable('tb_transaction_worker')) {
+        if (SchemaCache::hasTable('tb_transaction_worker')) {
             $workerRows = (int) DB::table('tb_transaction_worker')->where('inactive', 0)->count();
             $this->line("tb_transaction_worker (inactive=0): {$workerRows}");
             if ($workerRows === 0) {
                 $this->warn('junction ว่าง — รัน: php artisan transactions:backfill-workers --execute');
-            } elseif (Schema::hasTable('tb_transaction') && $txDriver > $workerRows) {
+            } elseif (SchemaCache::hasTable('tb_transaction') && $txDriver > $workerRows) {
                 $this->warn('หัวรายการมี driver มากกว่า junction — รัน backfill-workers');
             }
         }
 
         $this->newLine();
         $this->info('=== สัญญาโรงพยาบาล ===');
-        if (Schema::hasTable('tb_hospital_contract')) {
+        if (SchemaCache::hasTable('tb_hospital_contract')) {
             $contracts = (int) DB::table('tb_hospital_contract')->count();
-            $withDriver = Schema::hasColumn('tb_hospital_contract', 'driver_id')
+            $withDriver = SchemaCache::hasColumn('tb_hospital_contract', 'driver_id')
                 ? (int) DB::table('tb_hospital_contract')->where('driver_id', '>', 0)->count()
                 : 0;
-            $contractWorkers = Schema::hasTable('tb_hospital_contract_worker')
+            $contractWorkers = SchemaCache::hasTable('tb_hospital_contract_worker')
                 ? (int) DB::table('tb_hospital_contract_worker')->count()
                 : 0;
             $this->line("สัญญา: {$contracts}, มี driver_id: {$withDriver}, worker links: {$contractWorkers}");
@@ -110,7 +111,7 @@ class DiagnoseLegacyUserRoutesCommand extends Command
             ],
         );
 
-        if (($plan['skipped_no_evidence'] ?? 0) > 0 && Schema::hasTable('tb_transaction')) {
+        if (($plan['skipped_no_evidence'] ?? 0) > 0 && SchemaCache::hasTable('tb_transaction')) {
             $sampleResolvable = $this->countResolvableTransactionSamples($routeIdSet);
             $this->newLine();
             $this->line("ตัวอย่างรายการ transaction ที่ resolve สายได้: {$sampleResolvable['resolvable']} / {$sampleResolvable['sampled']}");
@@ -164,13 +165,13 @@ class DiagnoseLegacyUserRoutesCommand extends Command
     {
         $rawIds = [];
 
-        if (Schema::hasTable('tb_transaction') && Schema::hasColumn('tb_transaction', 'driver_id')) {
+        if (SchemaCache::hasTable('tb_transaction') && SchemaCache::hasColumn('tb_transaction', 'driver_id')) {
             foreach (DB::table('tb_transaction')->where('driver_id', '>', 0)->distinct()->pluck('driver_id') as $id) {
                 $rawIds[(int) $id] = true;
             }
         }
 
-        if (Schema::hasTable('tb_transaction_worker')) {
+        if (SchemaCache::hasTable('tb_transaction_worker')) {
             foreach (DB::table('tb_transaction_worker')->where('inactive', 0)->distinct()->pluck('user_id') as $id) {
                 $rawIds[(int) $id] = true;
             }
@@ -214,7 +215,7 @@ class DiagnoseLegacyUserRoutesCommand extends Command
      */
     private function targetDepartmentUserIds(): array
     {
-        if (! Schema::hasTable('tb_user')) {
+        if (! SchemaCache::hasTable('tb_user')) {
             return [];
         }
 
@@ -224,7 +225,7 @@ class DiagnoseLegacyUserRoutesCommand extends Command
             ->where('u.inactive', 0)
             ->where(function ($q) use ($departments) {
                 $q->whereIn('u.user_level', $departments);
-                if (Schema::hasTable('tb_user_department')) {
+                if (SchemaCache::hasTable('tb_user_department')) {
                     $q->orWhereIn('u.id', function ($sub) use ($departments) {
                         $sub->select('user_id')
                             ->from('tb_user_department')
@@ -245,11 +246,11 @@ class DiagnoseLegacyUserRoutesCommand extends Command
      */
     private function countResolvableTransactionSamples(array $routeIdSet): array
     {
-        if (! Schema::hasTable('tb_transaction')) {
+        if (! SchemaCache::hasTable('tb_transaction')) {
             return ['sampled' => 0, 'resolvable' => 0];
         }
 
-        $hasRouteCol = Schema::hasColumn('tb_transaction', 'route_parent_zone_id');
+        $hasRouteCol = SchemaCache::hasColumn('tb_transaction', 'route_parent_zone_id');
         $cols = ['id', 'hospital_id'];
         if ($hasRouteCol) {
             $cols[] = 'route_parent_zone_id';
@@ -266,7 +267,7 @@ class DiagnoseLegacyUserRoutesCommand extends Command
                     $routeId = $direct;
                 }
             }
-            if ($routeId === null && Schema::hasTable('tb_hospital')) {
+            if ($routeId === null && SchemaCache::hasTable('tb_hospital')) {
                 $hospital = DB::table('tb_hospital')->select('parent_zone_id', 'zone_id')->where('id', (int) $row->hospital_id)->first();
                 if ($hospital !== null) {
                     $pz = (int) ($hospital->parent_zone_id ?? 0);

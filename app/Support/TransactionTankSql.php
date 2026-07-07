@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Support\SchemaCache;
+
 /**
  * SQL expression: tank_ids จาก tb_transaction_dtl + tb_tank_qrcde (Phase 7).
  */
@@ -52,7 +54,7 @@ final class TransactionTankSql
 
     private static function legacyQrcodeOrClause(): string
     {
-        if (\Illuminate\Support\Facades\Schema::hasColumn('tb_transaction_dtl', 'qrcode')) {
+        if (SchemaCache::hasColumn('tb_transaction_dtl', 'qrcode')) {
             return "OR (d.qrcode IS NOT NULL AND TRIM(d.qrcode) <> '')";
         }
 

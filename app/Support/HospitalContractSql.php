@@ -2,7 +2,8 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Schema;
+use App\Support\SchemaCache;
+
 
 /**
  * SQL สำหรับ Mobile API — คอลัมน์ legacy บนสัญญา รพ. จาก junction.
@@ -23,8 +24,8 @@ final class HospitalContractSql
     {
         $c = $alias;
 
-        if (! Schema::hasTable('tb_hospital_contract_tank')) {
-            if (Schema::hasColumn('tb_hospital_contract', 'tank_ids')) {
+        if (! SchemaCache::hasTable('tb_hospital_contract_tank')) {
+            if (SchemaCache::hasColumn('tb_hospital_contract', 'tank_ids')) {
                 return "{$c}.tank_ids";
             }
 
@@ -45,7 +46,7 @@ final class HospitalContractSql
     {
         $c = $alias;
 
-        if (Schema::hasTable('tb_hospital_contract_worker')) {
+        if (SchemaCache::hasTable('tb_hospital_contract_worker')) {
             return "(
                 SELECT w.user_id
                 FROM tb_hospital_contract_worker w
@@ -57,7 +58,7 @@ final class HospitalContractSql
             )";
         }
 
-        if (Schema::hasColumn('tb_hospital_contract', $legacyColumn)) {
+        if (SchemaCache::hasColumn('tb_hospital_contract', $legacyColumn)) {
             return "{$c}.{$legacyColumn}";
         }
 

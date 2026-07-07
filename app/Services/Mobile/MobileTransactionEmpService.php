@@ -2,10 +2,11 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\Transaction;
 use App\Services\TransactionPersonnelService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MobileTransactionEmpService
 {
@@ -20,7 +21,7 @@ class MobileTransactionEmpService
      */
     public function save(array $input, int $updateBy): array
     {
-        if (! Schema::hasTable('tb_transaction_emp')) {
+        if (! SchemaCache::hasTable('tb_transaction_emp')) {
             return ['ok' => false, 'msg' => 'ระบบพนักงานยังไม่พร้อม'];
         }
 
@@ -110,7 +111,7 @@ class MobileTransactionEmpService
      */
     public function envelope(int $transactionId, int $actorId = 0): array
     {
-        if ($transactionId > 0 && Schema::hasTable('tb_transaction_emp')) {
+        if ($transactionId > 0 && SchemaCache::hasTable('tb_transaction_emp')) {
             $seeded = $this->ensurePersonnelFromShift($transactionId, $actorId > 0 ? $actorId : 1);
             if ($seeded) {
                 $this->envelopeCache->forget($transactionId);
@@ -125,7 +126,7 @@ class MobileTransactionEmpService
      */
     public function ensurePersonnelFromShift(int $transactionId, int $actorId): bool
     {
-        if ($transactionId <= 0 || ! Schema::hasTable('tb_transaction_emp')) {
+        if ($transactionId <= 0 || ! SchemaCache::hasTable('tb_transaction_emp')) {
             return false;
         }
 
@@ -203,7 +204,7 @@ class MobileTransactionEmpService
     private function buildEnvelope(int $transactionId): array
     {
         $rows = [];
-        if ($transactionId > 0 && Schema::hasTable('tb_transaction_emp')) {
+        if ($transactionId > 0 && SchemaCache::hasTable('tb_transaction_emp')) {
             $rows = DB::table('tb_transaction_emp as e')
                 ->where('e.inactive', 0)
                 ->where('e.tn_id', $transactionId)
@@ -469,7 +470,7 @@ class MobileTransactionEmpService
      */
     private function workerNames(int $transactionId): array
     {
-        if (! Schema::hasTable('tb_transaction_worker')) {
+        if (! SchemaCache::hasTable('tb_transaction_worker')) {
             return [];
         }
 

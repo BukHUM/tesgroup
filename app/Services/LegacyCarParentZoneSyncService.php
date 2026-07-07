@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\Car;
 use App\Models\ParentZone;
 use App\Support\HospitalLegacyRouteMapper;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class LegacyCarParentZoneSyncService
 {
@@ -110,7 +111,7 @@ class LegacyCarParentZoneSyncService
      */
     public function applyPlan(array $planned, bool $onlyMissing = false): array
     {
-        if ($planned === [] || ! Schema::hasTable('tb_car_parent_zone')) {
+        if ($planned === [] || ! SchemaCache::hasTable('tb_car_parent_zone')) {
             return ['cars' => 0, 'links' => 0];
         }
 
@@ -182,7 +183,7 @@ class LegacyCarParentZoneSyncService
         $this->validRouteIds = [];
         $this->hospitalRouteCache = [];
 
-        if (! Schema::hasTable('tb_parent_zone')) {
+        if (! SchemaCache::hasTable('tb_parent_zone')) {
             return;
         }
 
@@ -196,15 +197,15 @@ class LegacyCarParentZoneSyncService
      */
     private function collectContractWeights(array &$weightsByCar): void
     {
-        if (! Schema::hasTable('tb_hospital_contract')) {
+        if (! SchemaCache::hasTable('tb_hospital_contract')) {
             return;
         }
 
-        $hospitalCol = Schema::hasColumn('tb_hospital_contract', 'hospital_id')
+        $hospitalCol = SchemaCache::hasColumn('tb_hospital_contract', 'hospital_id')
             ? 'hospital_id'
-            : (Schema::hasColumn('tb_hospital_contract', 'hos_id') ? 'hos_id' : null);
+            : (SchemaCache::hasColumn('tb_hospital_contract', 'hos_id') ? 'hos_id' : null);
 
-        if ($hospitalCol === null || ! Schema::hasColumn('tb_hospital_contract', 'car_id')) {
+        if ($hospitalCol === null || ! SchemaCache::hasColumn('tb_hospital_contract', 'car_id')) {
             return;
         }
 
@@ -229,9 +230,9 @@ class LegacyCarParentZoneSyncService
      */
     private function collectPlanTransportWeights(array &$weightsByCar): void
     {
-        if (! Schema::hasTable('tb_plan_transport')
-            || ! Schema::hasColumn('tb_plan_transport', 'car_id')
-            || ! Schema::hasColumn('tb_plan_transport', 'hospital_id')) {
+        if (! SchemaCache::hasTable('tb_plan_transport')
+            || ! SchemaCache::hasColumn('tb_plan_transport', 'car_id')
+            || ! SchemaCache::hasColumn('tb_plan_transport', 'hospital_id')) {
             return;
         }
 
@@ -256,11 +257,11 @@ class LegacyCarParentZoneSyncService
     private function collectTransactionWeights(array &$weightsByCar): void
     {
         foreach ($this->transactionTables() as $table) {
-            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, 'car_id')) {
+            if (! SchemaCache::hasTable($table) || ! SchemaCache::hasColumn($table, 'car_id')) {
                 continue;
             }
 
-            $hasRouteCol = Schema::hasColumn($table, 'route_parent_zone_id');
+            $hasRouteCol = SchemaCache::hasColumn($table, 'route_parent_zone_id');
             $cols = ['id', 'hospital_id', 'car_id'];
             if ($hasRouteCol) {
                 $cols[] = 'route_parent_zone_id';
@@ -294,9 +295,9 @@ class LegacyCarParentZoneSyncService
      */
     private function collectFactoryVisitWeights(array &$weightsByCar): void
     {
-        if (! Schema::hasTable('tb_factory_visit')
-            || ! Schema::hasColumn('tb_factory_visit', 'car_id')
-            || ! Schema::hasColumn('tb_factory_visit', 'route_parent_zone_id')) {
+        if (! SchemaCache::hasTable('tb_factory_visit')
+            || ! SchemaCache::hasColumn('tb_factory_visit', 'car_id')
+            || ! SchemaCache::hasColumn('tb_factory_visit', 'route_parent_zone_id')) {
             return;
         }
 
@@ -338,7 +339,7 @@ class LegacyCarParentZoneSyncService
             return $transactionRouteId;
         }
 
-        if ($hospitalId <= 0 || ! Schema::hasTable('tb_hospital')) {
+        if ($hospitalId <= 0 || ! SchemaCache::hasTable('tb_hospital')) {
             return null;
         }
 
@@ -409,7 +410,7 @@ class LegacyCarParentZoneSyncService
      */
     private function currentAssignmentsByCar(array $carIds): array
     {
-        if ($carIds === [] || ! Schema::hasTable('tb_car_parent_zone')) {
+        if ($carIds === [] || ! SchemaCache::hasTable('tb_car_parent_zone')) {
             return [];
         }
 
@@ -435,7 +436,7 @@ class LegacyCarParentZoneSyncService
      */
     private function targetCarIds(bool $includeInactive, ?int $onlyCarId): array
     {
-        if (! Schema::hasTable('tb_car')) {
+        if (! SchemaCache::hasTable('tb_car')) {
             return [];
         }
 
@@ -474,7 +475,7 @@ class LegacyCarParentZoneSyncService
     {
         $tables = [];
         foreach (['tb_transaction', 'tb_transection', 'tb_transaction_archive'] as $table) {
-            if (Schema::hasTable($table)) {
+            if (SchemaCache::hasTable($table)) {
                 $tables[] = $table;
             }
         }

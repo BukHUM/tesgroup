@@ -2,12 +2,13 @@
 
 namespace App\Support;
 
+use App\Support\SchemaCache;
+
 use App\Models\Hospital;
 use App\Services\Portal\PortalPresenceService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -158,7 +159,7 @@ class PortalOnlineStats
      */
     protected static function hospitalNamesMap(): array
     {
-        if (! Schema::hasTable('tb_hospital')) {
+        if (! SchemaCache::hasTable('tb_hospital')) {
             return [];
         }
 

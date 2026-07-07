@@ -2,9 +2,10 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Support\UserIdentifierNormalizer;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 class LegacyUserLevelSyncService
@@ -104,7 +105,7 @@ class LegacyUserLevelSyncService
      */
     public function activeDepartmentIds(): array
     {
-        if (! Schema::hasTable('tb_department')) {
+        if (! SchemaCache::hasTable('tb_department')) {
             return [];
         }
 
@@ -206,7 +207,7 @@ class LegacyUserLevelSyncService
             return 0;
         }
 
-        $hasPivot = Schema::hasTable('tb_user_department');
+        $hasPivot = SchemaCache::hasTable('tb_user_department');
         $applied = 0;
         $now = now();
 
@@ -240,7 +241,7 @@ class LegacyUserLevelSyncService
      */
     private function findUserForCsvRow(array $row): ?object
     {
-        if (! Schema::hasTable('tb_user')) {
+        if (! SchemaCache::hasTable('tb_user')) {
             return null;
         }
 
@@ -278,7 +279,7 @@ class LegacyUserLevelSyncService
      */
     private function currentDepartmentIds(int $userId, ?string $fallbackLevel): array
     {
-        if (! Schema::hasTable('tb_user_department')) {
+        if (! SchemaCache::hasTable('tb_user_department')) {
             return $fallbackLevel !== null ? [$fallbackLevel] : [];
         }
 

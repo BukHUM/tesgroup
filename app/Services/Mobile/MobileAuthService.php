@@ -2,6 +2,8 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\MyUser;
 use App\Models\User;
 use App\Services\Mobile\MobileRemoteConfigService;
@@ -12,7 +14,6 @@ use App\Support\UserIdentifierNormalizer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 
@@ -206,7 +207,7 @@ class MobileAuthService
         ?float $latitude,
         ?float $longitude,
     ): void {
-        if ($tokenRecord === null || ! Schema::hasColumn('personal_access_tokens', 'login_method')) {
+        if ($tokenRecord === null || ! SchemaCache::hasColumn('personal_access_tokens', 'login_method')) {
             return;
         }
 

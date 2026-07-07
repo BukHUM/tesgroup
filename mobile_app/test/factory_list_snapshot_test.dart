@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/factory/factory.controller.dart';
+import 'package:flutterapp/hospitals/hospitals.model.dart';
 
 void main() {
   group('TruckLoadSummary', () {
@@ -25,6 +26,41 @@ void main() {
       expect(TruckLoadSummary.fromJson(null), summary);
       expect(TruckLoadSummary.fromJson('bad'), summary);
       expect(TruckLoadSummary.fromJson({}).hasData, isFalse);
+    });
+  });
+
+  group('HospitalsModel factory weighing lock', () {
+    test('fromJsonToList parses factory_weighing_complete', () {
+      final row = HospitalsModel.fromJsonToList({
+        'id': 1,
+        'doc_date': '2026-07-07',
+        'ref_no': 'TN-1',
+        'hospital_id': 1,
+        'hospital_name': 'คลินิก',
+        'hospt_lat': '0',
+        'host_long': '0',
+        'factory_id': 3,
+        'factory_name': 'โรงกำจัด',
+        'fac_lat': '0',
+        'fac_long': '0',
+        'waste_type_id': 1,
+        'waste_name': 'ติดเชื้อ',
+        'tank_ids': '',
+        'note': '',
+        'sum_wg': '100',
+        'fac_address': '',
+        'time_in': '',
+        'time_out': '',
+        'car_id': 26,
+        'car_no': '84-5893',
+        'tankcar': '',
+        'qty': '0',
+        'zone_id': '1',
+        'tankhos': '0',
+        'factory_weighing_complete': true,
+      }, 'fac');
+
+      expect(row.factoryWeighingComplete, isTrue);
     });
   });
 }

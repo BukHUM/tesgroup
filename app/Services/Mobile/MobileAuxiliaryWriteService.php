@@ -2,8 +2,9 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class MobileAuxiliaryWriteService
 {
@@ -51,7 +52,7 @@ class MobileAuxiliaryWriteService
             return ['ok' => true, 'id' => $rowId];
         }
 
-        if (! Schema::hasTable('tb_request_change')) {
+        if (! SchemaCache::hasTable('tb_request_change')) {
             return ['ok' => false, 'msg' => 'ระบบคำขอเปลี่ยนถังยังไม่พร้อม'];
         }
 

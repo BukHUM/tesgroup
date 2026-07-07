@@ -106,6 +106,7 @@ class LoginScreenBody extends StatelessWidget {
     this.showUsernameLoginOption = false,
     this.onRequestDeviceRegistration,
     this.onRefresh,
+    this.showLoginEmergencyManual = true,
   });
 
   final GlobalKey<FormState> formKey;
@@ -130,6 +131,7 @@ class LoginScreenBody extends StatelessWidget {
   final bool showUsernameLoginOption;
   final VoidCallback? onRequestDeviceRegistration;
   final Future<void> Function()? onRefresh;
+  final bool showLoginEmergencyManual;
 
   bool get _formLocked => isRestoringSession || loginInProgress;
 
@@ -378,40 +380,43 @@ class LoginScreenBody extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 20),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.gray700,
-                          side: const BorderSide(
-                            color: AppTheme.gray300,
-                            width: 1,
-                          ),
-                          backgroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.radiusMd),
-                          ),
-                        ),
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) => const ManualPage(),
+                      if (showLoginEmergencyManual) ...[
+                        const SizedBox(height: 20),
+                        OutlinedButton.icon(
+                          key: const Key('login_emergency_manual_button'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.gray700,
+                            side: const BorderSide(
+                              color: AppTheme.gray300,
+                              width: 1,
                             ),
-                          );
-                        },
-                        icon: const FaIcon(
-                          FontAwesomeIcons.triangleExclamation,
-                          size: 16,
-                          color: AppTheme.error,
-                        ),
-                        label: Text(
-                          'ทำรายการฉุกเฉิน',
-                          style: GoogleFonts.prompt(
-                            fontWeight: FontWeight.w600,
+                            backgroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusMd),
+                            ),
+                          ),
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => const ManualPage(),
+                              ),
+                            );
+                          },
+                          icon: const FaIcon(
+                            FontAwesomeIcons.triangleExclamation,
+                            size: 16,
+                            color: AppTheme.error,
+                          ),
+                          label: Text(
+                            'ทำรายการฉุกเฉิน',
+                            style: GoogleFonts.prompt(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                   ],
                 ),
               ),

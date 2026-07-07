@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Support\SchemaCache;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use RuntimeException;
@@ -13,6 +14,7 @@ abstract class TestCase extends BaseTestCase
         $this->guardAgainstDestructiveDatabaseTesting();
         $this->applyTestingDatabaseEnvironment();
         parent::setUp();
+        SchemaCache::reset();
     }
 
     /**

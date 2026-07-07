@@ -26,7 +26,10 @@ class MobileTransactionDetailController extends Controller
     public function getTankScanForChange(Request $request)
     {
         try {
-            $payload = $this->tankForChange->build($request->all());
+            $payload = $this->tankForChange->build(
+                $request->all(),
+                (int) ($request->user()?->id ?? 0),
+            );
 
             return $this->mobileJsonResponse([
                 'fnsuccess' => 'true',

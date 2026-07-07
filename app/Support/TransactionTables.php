@@ -2,8 +2,6 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\Schema;
-
 /**
  * Live vs unified (live + archive) table names for queries.
  */
@@ -37,7 +35,7 @@ class TransactionTables
             return self::$resolvedAllTransactions;
         }
 
-        self::$resolvedAllTransactions = Schema::hasTable('vw_transaction_all')
+        self::$resolvedAllTransactions = SchemaCache::hasTable('vw_transaction_all')
             ? 'vw_transaction_all'
             : 'tb_transaction';
 
@@ -51,7 +49,7 @@ class TransactionTables
             return self::$resolvedAllTransactionDtl;
         }
 
-        self::$resolvedAllTransactionDtl = Schema::hasTable('vw_transaction_dtl_all')
+        self::$resolvedAllTransactionDtl = SchemaCache::hasTable('vw_transaction_dtl_all')
             ? 'vw_transaction_dtl_all'
             : 'tb_transaction_dtl';
 
@@ -64,10 +62,15 @@ class TransactionTables
             return self::$resolvedAllTransactionSign;
         }
 
-        self::$resolvedAllTransactionSign = Schema::hasTable('vw_transaction_sign_all')
+        self::$resolvedAllTransactionSign = SchemaCache::hasTable('vw_transaction_sign_all')
             ? 'vw_transaction_sign_all'
             : 'tb_transaction_sign';
 
         return self::$resolvedAllTransactionSign;
+    }
+
+    public static function hasTransactionArchive(): bool
+    {
+        return SchemaCache::hasTable('tb_transaction_archive');
     }
 }

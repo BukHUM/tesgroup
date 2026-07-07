@@ -36,6 +36,7 @@ void main() {
         maintenanceEnabled: false,
         maintenanceMessage: '',
         requireGps: true,
+        loginEmergencyEnabled: true,
       ),
     );
 

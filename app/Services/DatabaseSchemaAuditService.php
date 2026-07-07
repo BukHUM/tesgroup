@@ -2,8 +2,9 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Pre-migration integrity checks for schema normalization (see docs/PLAN_DATABASE_SCHEMA_MIGRATION.md).
@@ -17,9 +18,9 @@ class DatabaseSchemaAuditService
     {
         $checks = [];
 
-        if (Schema::hasTable('tb_transaction_dtl')) {
+        if (SchemaCache::hasTable('tb_transaction_dtl')) {
             $checks[] = $this->orphanDetailRows('tb_transaction', 'tb_transaction_dtl', 'transaction_id');
-            if (Schema::hasTable('tb_transaction_archive') && Schema::hasTable('tb_transaction_dtl_archive')) {
+            if (SchemaCache::hasTable('tb_transaction_archive') && SchemaCache::hasTable('tb_transaction_dtl_archive')) {
                 $checks[] = $this->orphanDetailRows(
                     'tb_transaction_archive',
                     'tb_transaction_dtl_archive',
@@ -30,9 +31,9 @@ class DatabaseSchemaAuditService
             $checks[] = $this->dtlQrIdTankCoverage('tb_transaction_dtl');
         }
 
-        if (Schema::hasTable('tb_transaction_sign')) {
+        if (SchemaCache::hasTable('tb_transaction_sign')) {
             $checks[] = $this->orphanDetailRows('tb_transaction', 'tb_transaction_sign', 'transaction_id', 'sign_live');
-            if (Schema::hasTable('tb_transaction_archive') && Schema::hasTable('tb_transaction_sign_archive')) {
+            if (SchemaCache::hasTable('tb_transaction_archive') && SchemaCache::hasTable('tb_transaction_sign_archive')) {
                 $checks[] = $this->orphanDetailRows(
                     'tb_transaction_archive',
                     'tb_transaction_sign_archive',
@@ -42,21 +43,21 @@ class DatabaseSchemaAuditService
             }
         }
 
-        if (Schema::hasTable('tb_transaction')) {
+        if (SchemaCache::hasTable('tb_transaction')) {
             $checks[] = $this->orphanFk('tb_transaction', 'hospital_id', 'tb_hospital', 'tx_hospital');
             $checks[] = $this->orphanFk('tb_transaction', 'factory_id', 'tb_factory', 'tx_factory');
             $checks[] = $this->transactionCarIdIssues('tb_transaction');
             $checks[] = $this->orphanFk('tb_transaction', 'waste_type_id', 'tb_waste_type', 'tx_waste_type');
-            if (Schema::hasColumn('tb_transaction', 'tank_ids')) {
+            if (SchemaCache::hasColumn('tb_transaction', 'tank_ids')) {
                 $checks[] = $this->invalidTankIdsCsv('tb_transaction', 'tx_tank_ids');
             }
         }
 
-        if (Schema::hasTable('tb_hospital_contract')) {
+        if (SchemaCache::hasTable('tb_hospital_contract')) {
             $checks[] = $this->orphanFk('tb_hospital_contract', 'hospital_id', 'tb_hospital', 'contract_hospital');
         }
 
-        if (Schema::hasTable('tb_tank_qrcde')) {
+        if (SchemaCache::hasTable('tb_tank_qrcde')) {
             $checks[] = $this->tankCodeQrcodeMismatch();
         }
 
@@ -99,7 +100,7 @@ class DatabaseSchemaAuditService
         string $parentTable,
         string $key,
     ): array {
-        if (! Schema::hasTable($parentTable)) {
+        if (! SchemaCache::hasTable($parentTable)) {
             return [
                 'key' => $key,
                 'label' => "Skip: {$parentTable} missing",
@@ -134,7 +135,7 @@ class DatabaseSchemaAuditService
      */
     private function dtlQrIdTankCoverage(string $dtlTable): array
     {
-        if (! Schema::hasTable('tb_tank_qrcde') || ! Schema::hasColumn($dtlTable, 'qrcode')) {
+        if (! SchemaCache::hasTable('tb_tank_qrcde') || ! SchemaCache::hasColumn($dtlTable, 'qrcode')) {
             return [
                 'key' => 'dtl_qr_coverage',
                 'label' => 'Skip: dtl qrcode coverage',
@@ -155,7 +156,7 @@ class DatabaseSchemaAuditService
         $count = (int) DB::selectOne($sql)->c;
 
         $idMismatch = 0;
-        if (Schema::hasColumn($dtlTable, 'qr_id')) {
+        if (SchemaCache::hasColumn($dtlTable, 'qr_id')) {
             $idMismatch = (int) DB::selectOne("
                 SELECT COUNT(*) AS c
                 FROM {$dtlTable} d
@@ -180,7 +181,7 @@ class DatabaseSchemaAuditService
      */
     private function transactionCarIdIssues(string $txTable): array
     {
-        if (! Schema::hasTable('tb_car')) {
+        if (! SchemaCache::hasTable('tb_car')) {
             return [
                 'key' => 'tx_car',
                 'label' => 'Skip: tb_car',
@@ -221,7 +222,7 @@ class DatabaseSchemaAuditService
      */
     private function invalidTankIdsCsv(string $txTable, string $key): array
     {
-        if (! Schema::hasColumn($txTable, 'tank_ids') || ! Schema::hasTable('tb_tank_qrcde')) {
+        if (! SchemaCache::hasColumn($txTable, 'tank_ids') || ! SchemaCache::hasTable('tb_tank_qrcde')) {
             return [
                 'key' => $key,
                 'label' => 'Skip: tank_ids',
@@ -278,7 +279,7 @@ class DatabaseSchemaAuditService
      */
     private function tankCodeQrcodeMismatch(): array
     {
-        if (! Schema::hasColumn('tb_tank_qrcde', 'tank_code') || ! Schema::hasColumn('tb_tank_qrcde', 'qrcode')) {
+        if (! SchemaCache::hasColumn('tb_tank_qrcde', 'tank_code') || ! SchemaCache::hasColumn('tb_tank_qrcde', 'qrcode')) {
             return [
                 'key' => 'tank_code_qrcode',
                 'label' => 'Skip: tank columns',

@@ -2,9 +2,10 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Support\CheckinTimeColumns;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Prevents the same equipment QR (scale / printer / inverter) from being active with two teams at once.
@@ -58,7 +59,7 @@ class MobileEquipmentScanGuard
      */
     public function activeHolderForEquipment(int $equipmentId, ?string $date = null): ?array
     {
-        if ($equipmentId < 1 || ! Schema::hasTable('tb_checkin')) {
+        if ($equipmentId < 1 || ! SchemaCache::hasTable('tb_checkin')) {
             return null;
         }
 
@@ -75,7 +76,7 @@ class MobileEquipmentScanGuard
             ->where('user_id', $equipmentId)
             ->whereDate($timeCol, $today);
 
-        if (! Schema::hasColumn('tb_checkin', 'shift_direction')) {
+        if (! SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             $latest = (clone $base)->orderByDesc('id')->first(['id', 'update_by']);
             if ($latest === null) {
                 return null;
@@ -109,7 +110,7 @@ class MobileEquipmentScanGuard
     private function mapHolder(int $equipmentId, int $driverId): array
     {
         $driverName = '';
-        if ($driverId > 0 && Schema::hasTable('tb_user')) {
+        if ($driverId > 0 && SchemaCache::hasTable('tb_user')) {
             $user = DB::table('tb_user')->where('id', $driverId)->first(['full_name', 'uname']);
             if ($user !== null) {
                 $driverName = trim((string) ($user->full_name ?? $user->uname ?? ''));

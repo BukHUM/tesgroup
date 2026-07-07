@@ -2,8 +2,9 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class UserAddDepartmentService
 {
@@ -61,7 +62,7 @@ class UserAddDepartmentService
      */
     public function applyPlan(array $planned): int
     {
-        if ($planned === [] || ! Schema::hasTable('tb_user_department')) {
+        if ($planned === [] || ! SchemaCache::hasTable('tb_user_department')) {
             return 0;
         }
 
@@ -101,7 +102,7 @@ class UserAddDepartmentService
 
     private function departmentExists(string $departmentId): bool
     {
-        if (! Schema::hasTable('tb_department')) {
+        if (! SchemaCache::hasTable('tb_department')) {
             return false;
         }
 
@@ -148,7 +149,7 @@ class UserAddDepartmentService
     {
         $ids = [];
 
-        if (Schema::hasTable('tb_user_department')) {
+        if (SchemaCache::hasTable('tb_user_department')) {
             $ids = DB::table('tb_user_department')
                 ->where('user_id', $userId)
                 ->pluck('dep_id')

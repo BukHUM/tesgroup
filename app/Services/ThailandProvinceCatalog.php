@@ -2,11 +2,12 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\ParentZone;
 use App\Models\ThailandProvince;
 use App\Support\ThailandProvinceRegionMapper;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Schema;
 
 class ThailandProvinceCatalog
 {
@@ -55,7 +56,7 @@ class ThailandProvinceCatalog
      */
     public function regionLabels(): array
     {
-        if (! Schema::hasTable('tb_parent_zone')) {
+        if (! SchemaCache::hasTable('tb_parent_zone')) {
             return $this->defaultRegionLabels();
         }
 
@@ -126,7 +127,7 @@ class ThailandProvinceCatalog
 
     private function tableReady(): bool
     {
-        return Schema::hasTable('tb_thailand_province');
+        return SchemaCache::hasTable('tb_thailand_province');
     }
 
     /**

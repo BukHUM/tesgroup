@@ -1,0 +1,45 @@
+---
+description: ป้องกัน duplicate query — ใช้ SchemaCache และ batch lookup
+globs: app/**/*.php
+alwaysApply: false
+---
+
+# Schema cache & duplicate queries
+
+## Schema introspection
+
+- ใน `app/` ใช้ **`App\Support\SchemaCache::hasTable()` / `hasColumn()`** เท่านั้น
+- **ห้าม** `Schema::hasTable` / `Schema::hasColumn` นอก `app/Support/SchemaCache.php`
+- ห้าม `Schema::getColumnListing` ใน service/controller — ให้ผ่าน `SchemaCache`
+
+```php
+// ❌ BAD — ยิง information_schema ซ้ำทุกครั้ง
+if (Schema::hasColumn('tb_transaction', 'driver_id')) { ... }
+
+// ✅ GOOD
+use App\Support\SchemaCache;
+if (SchemaCache::hasColumn('tb_transaction', 'driver_id')) { ... }
+```
+
+## Data lookup ใน loop / หลาย record
+
+- รวบรวม id ทั้งหมดก่อน แล้ว `whereIn` **ครั้งเดียว** (ดู `TransactionEditHistoryService::buildValueResolverFromMany`)
+- ห้าม query ชื่อ รพ./user/โรงงาน ซ้ำใน loop ต่อ log หรือต่อแถว
+
+## ค่าที่ใช้ซ้ำต่อ request
+
+- resolve ชื่อตาราง/view (archive, unified) **ครั้งเดียว** แล้วส่งต่อ — ดู `TransactionTables`, `TransactionUnifiedQueryService::indexStats()`
+- count ที่ sidebar/layout เรียกซ้ำ → memoize ใน service (เช่น `pendingCount()`)
+
+## ทดสอบ
+
+- test ที่สร้าง/ลบตารางต้องไม่พึ่ง cache ค้าง — `TestCase` เรียก `SchemaCache::reset()` แล้ว
+- ถ้าเพิ่ม service ที่เช็ค schema บ่อย ให้มี unit test ยืนยันพฤติกรรม
+
+## Review checklist (มนุษย์ / PR)
+
+ดูเต็ม: [`docs/checklists/pr-database-queries.md`](../../docs/checklists/pr-database-queries.md) · PR template: [`.github/pull_request_template.md`](../../.github/pull_request_template.md)
+
+1. ไม่มี `Schema::has*` ใหม่ใน `app/` (ยกเว้น `SchemaCache.php`)
+2. loop ที่ format ชื่อ entity → มี batch resolver
+3. method ที่ถูกเรียกจาก layout + controller → ไม่ query ซ้ำ

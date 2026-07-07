@@ -2,13 +2,14 @@
 
 namespace App\Services\Reports;
 
+use App\Support\SchemaCache;
+
 use App\Services\Mobile\MobileRemoteConfigService;
 use App\Support\GeoDistance;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class CheckInLocationReportService
 {
@@ -21,7 +22,7 @@ class CheckInLocationReportService
      */
     public function rows(Request $request): Collection
     {
-        if (! Schema::hasTable('tb_checkin')) {
+        if (! SchemaCache::hasTable('tb_checkin')) {
             return collect();
         }
 
@@ -31,7 +32,7 @@ class CheckInLocationReportService
         $routeId = (int) $request->input('route_id', 0);
         $checkinType = trim((string) $request->input('checkin_type', ''));
 
-        $timeCol = Schema::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
+        $timeCol = SchemaCache::hasColumn('tb_checkin', 'checkin_datetime') ? 'checkin_datetime' : 'checkin_time';
         if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
             $timeCol = 'checkin_time';
         }
@@ -39,11 +40,11 @@ class CheckInLocationReportService
         $query = DB::table('tb_checkin as c')
             ->where('c.inactive', 0)
             ->whereBetween("c.{$timeCol}", [$dateFrom, $dateTo])
-            ->when($factoryId > 0 && Schema::hasColumn('tb_checkin', 'factory_id'), fn ($q) => $q->where('c.factory_id', $factoryId))
+            ->when($factoryId > 0 && SchemaCache::hasColumn('tb_checkin', 'factory_id'), fn ($q) => $q->where('c.factory_id', $factoryId))
             ->when($checkinType !== '', fn ($q) => $q->where('c.checkin_type', $checkinType))
-            ->when(Schema::hasColumn('tb_checkin', 'shift_direction'), fn ($q) => $q->where('c.shift_direction', 'in'));
+            ->when(SchemaCache::hasColumn('tb_checkin', 'shift_direction'), fn ($q) => $q->where('c.shift_direction', 'in'));
 
-        if ($routeId > 0 && Schema::hasTable('tb_user_parent_zone')) {
+        if ($routeId > 0 && SchemaCache::hasTable('tb_user_parent_zone')) {
             $query->whereExists(function ($sub) use ($routeId) {
                 $sub->select(DB::raw(1))
                     ->from('tb_user_parent_zone as upz')
@@ -52,7 +53,7 @@ class CheckInLocationReportService
             });
         }
 
-        if (Schema::hasColumn('tb_checkin', 'factory_id')) {
+        if (SchemaCache::hasColumn('tb_checkin', 'factory_id')) {
             $query->leftJoin('tb_factory as f', 'f.id', '=', 'c.factory_id');
         } else {
             $query->leftJoin('tb_factory as f', DB::raw('1'), DB::raw('0'));

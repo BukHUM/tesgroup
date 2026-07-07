@@ -2,13 +2,14 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Models\Factory;
 use App\Models\FactoryVisit;
 use App\Models\ParentZone;
 use App\Models\User;
 use App\Support\GeoDistance;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * โรงกำจัดที่พนักงานภาคสนามควรเช็คอินเริ่มงาน — จากรายการวันนี้ / สายงาน / รอบรับรถ
@@ -253,7 +254,7 @@ class MobileStartWorkFactoryService
      */
     private function factoryIdsFromTodayTransactions(User $user, string $date): array
     {
-        if (! Schema::hasTable('tb_transaction')) {
+        if (! SchemaCache::hasTable('tb_transaction')) {
             return [];
         }
 
@@ -263,17 +264,17 @@ class MobileStartWorkFactoryService
             ->whereDate('doc_date', $date)
             ->where('factory_id', '>', 0)
             ->where(function ($q) use ($userId) {
-                $hasDriver = Schema::hasColumn('tb_transaction', 'driver_id');
+                $hasDriver = SchemaCache::hasColumn('tb_transaction', 'driver_id');
                 if ($hasDriver) {
                     $q->where('driver_id', $userId);
                 }
                 for ($seq = 1; $seq <= 5; $seq++) {
                     $col = 'worker_id'.$seq;
-                    if (Schema::hasColumn('tb_transaction', $col)) {
+                    if (SchemaCache::hasColumn('tb_transaction', $col)) {
                         $q->orWhere($col, $userId);
                     }
                 }
-                if (Schema::hasTable('tb_transaction_worker')) {
+                if (SchemaCache::hasTable('tb_transaction_worker')) {
                     $q->orWhereIn('id', function ($sub) use ($userId) {
                         $sub->select('transaction_id')
                             ->from('tb_transaction_worker')
@@ -298,7 +299,7 @@ class MobileStartWorkFactoryService
      */
     private function factoryIdsFromTodayVisits(User $user, string $date): array
     {
-        if (! Schema::hasTable('tb_factory_visit')) {
+        if (! SchemaCache::hasTable('tb_factory_visit')) {
             return [];
         }
 
@@ -378,7 +379,7 @@ class MobileStartWorkFactoryService
             ->pluck('id');
 
         $fromPivot = collect();
-        if (Schema::hasTable('tb_factory_parent_zone')) {
+        if (SchemaCache::hasTable('tb_factory_parent_zone')) {
             $fromPivot = DB::table('tb_factory_parent_zone')
                 ->whereIn('parent_zone_id', $zoneIds)
                 ->pluck('factory_id');

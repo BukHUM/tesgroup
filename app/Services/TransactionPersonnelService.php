@@ -6,19 +6,17 @@ use App\Models\Transaction;
 use App\Models\TransactionWorker;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use App\Support\SchemaCache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Phase 4/7 — พนักงาน/คนขับใน tb_transaction_worker (ไม่ใช้ worker_id1–5 บนหัวรายการ).
  */
 class TransactionPersonnelService
 {
-    /** @var array<string, bool>|null */
-    private static ?array $transactionColumnExists = null;
-
     /** @var bool|null */
     private static ?bool $transactionWorkerTableExists = null;
+
     /**
      * @param  array<int, int>  $workersBySeq  seq 1–5 => user_id
      */
@@ -220,20 +218,12 @@ class TransactionPersonnelService
 
     private function transactionHasColumn(string $column): bool
     {
-        if (self::$transactionColumnExists === null) {
-            self::$transactionColumnExists = [];
-        }
-
-        if (! array_key_exists($column, self::$transactionColumnExists)) {
-            self::$transactionColumnExists[$column] = Schema::hasColumn('tb_transaction', $column);
-        }
-
-        return self::$transactionColumnExists[$column];
+        return SchemaCache::hasColumn('tb_transaction', $column);
     }
 
     private function transactionWorkerTableExists(): bool
     {
-        return self::$transactionWorkerTableExists ??= Schema::hasTable('tb_transaction_worker');
+        return self::$transactionWorkerTableExists ??= SchemaCache::hasTable('tb_transaction_worker');
     }
 
     /**

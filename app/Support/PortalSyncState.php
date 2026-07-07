@@ -3,7 +3,7 @@
 namespace App\Support;
 
 use App\Models\Transaction;
-use Illuminate\Support\Facades\Schema;
+use App\Support\SchemaCache;
 
 final class PortalSyncState
 {
@@ -119,6 +119,6 @@ final class PortalSyncState
             return true;
         }
 
-        return Schema::hasColumn($transaction->getTable(), 'sync_status');
+        return SchemaCache::hasColumn($transaction->getTable(), 'sync_status');
     }
 }

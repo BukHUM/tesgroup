@@ -2,16 +2,17 @@
 
 namespace App\Services;
 
+use App\Support\SchemaCache;
+
 use App\Models\HospitalContract;
 use App\Support\TransactionTankIds;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class HospitalContractTankService
 {
     public function afterSave(HospitalContract $contract, ?string $tankIdsCsv): void
     {
-        if (! Schema::hasTable('tb_hospital_contract_tank') || (int) $contract->id <= 0) {
+        if (! SchemaCache::hasTable('tb_hospital_contract_tank') || (int) $contract->id <= 0) {
             return;
         }
 
@@ -50,7 +51,7 @@ class HospitalContractTankService
 
     private function resolveQrId(string $token): ?int
     {
-        if ($token === '' || ! Schema::hasTable('tb_tank_qrcde')) {
+        if ($token === '' || ! SchemaCache::hasTable('tb_tank_qrcde')) {
             return null;
         }
 

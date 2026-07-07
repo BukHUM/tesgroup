@@ -2,10 +2,11 @@
 
 namespace App\Services\Mobile;
 
+use App\Support\SchemaCache;
+
 use App\Support\CheckinTimeColumns;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Unified operational status for tanks and mobile equipment (scales, printers, inverters).
@@ -95,7 +96,7 @@ class EquipmentOperationalStatusService
      */
     public function forEquipmentTable(string $table, int $equipmentId, ?string $qr = null): array
     {
-        if (! Schema::hasTable($table)) {
+        if (! SchemaCache::hasTable($table)) {
             return $this->emptyPayload(self::STATUS_INACTIVE, 'ไม่พบในระบบ');
         }
 
@@ -239,7 +240,7 @@ class EquipmentOperationalStatusService
 
     private function findActiveTankScan(int $tankId, string $qr): ?object
     {
-        if (! Schema::hasTable('tb_tank_no_scan')) {
+        if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return null;
         }
 
@@ -264,7 +265,7 @@ class EquipmentOperationalStatusService
 
     private function findLatestTankScan(int $tankId, string $qr): ?object
     {
-        if (! Schema::hasTable('tb_tank_no_scan')) {
+        if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return null;
         }
 
@@ -287,7 +288,7 @@ class EquipmentOperationalStatusService
 
     private function findActiveWeighedLine(int $tankId, string $qr): ?object
     {
-        if (! Schema::hasTable('tb_transaction_dtl')) {
+        if (! SchemaCache::hasTable('tb_transaction_dtl')) {
             return null;
         }
 
@@ -318,7 +319,7 @@ class EquipmentOperationalStatusService
                 return;
             }
             if ($isDtl) {
-                if (Schema::hasColumn('tb_transaction_dtl', 'qrcode')) {
+                if (SchemaCache::hasColumn('tb_transaction_dtl', 'qrcode')) {
                     $tankId > 0 ? $w->orWhere("{$alias}.qrcode", $qr) : $w->where("{$alias}.qrcode", $qr);
                 }
 
@@ -376,7 +377,7 @@ class EquipmentOperationalStatusService
 
     private function lastEquipmentCheckinRow(int $equipmentId): ?object
     {
-        if (! Schema::hasTable('tb_checkin')) {
+        if (! SchemaCache::hasTable('tb_checkin')) {
             return null;
         }
 
@@ -414,7 +415,7 @@ class EquipmentOperationalStatusService
         }
 
         $label = trim((string) ($checkin->location ?? $checkin->onsite ?? ''));
-        if ($label === '' && Schema::hasColumn('tb_checkin', 'latitude')) {
+        if ($label === '' && SchemaCache::hasColumn('tb_checkin', 'latitude')) {
             $lat = $this->nullableFloat($checkin->latitude ?? null);
             $lng = $this->nullableFloat($checkin->longitude ?? null);
             if ($lat !== null && $lng !== null) {

@@ -22,3 +22,12 @@
               placeholder="ระบบปิดปรับปรุงชั่วคราว กรุณาลองใหม่ภายหลัง">{{ old('mobile_maintenance_message', $values['mobile_maintenance_message'] ?? '') }}</textarea>
     <p class="{{ $fh }}">สูงสุด 500 ตัวอักษร · แสดงบนหน้า login แอป</p>
 </div>
+
+<x-settings.toggle-row
+    name="mobile_login_emergency_enabled"
+    label="แสดงเมนู「ทำรายการฉุกเฉิน」บนหน้า login"
+    hint="ปิดแล้วผู้ใช้จะไม่เห็นปุ่มทำรายการฉุกเฉินก่อนเข้าสู่ระบบ (ไม่กระทบเมนูหลัง login)"
+    hint-in-details
+    :checked="$checked('mobile_login_emergency_enabled')"
+    accent="warning"
+/>
