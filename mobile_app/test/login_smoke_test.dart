@@ -20,10 +20,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(
-      find.textContaining('WTMS (E-Manifest System)'),
-      findsOneWidget,
-    );
+    expect(find.text('WTMS'), findsOneWidget);
+    expect(find.text('E-Manifest System'), findsOneWidget);
     expect(
       find.textContaining('เข้าสู่ระบบด้วยเครื่องที่ลงทะเบียน'),
       findsOneWidget,

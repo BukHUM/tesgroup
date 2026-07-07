@@ -7,7 +7,7 @@ import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/manual/manual.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/inline_loading_banner.dart';
-import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:flutterapp/widgets/tes_shell_buttons.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -20,63 +20,49 @@ InputDecoration loginFieldDecoration({
     labelText: label,
     labelStyle: GoogleFonts.prompt(
       fontWeight: FontWeight.w500,
-      fontSize: 15,
+      fontSize: 14,
       color: AppTheme.gray600,
     ),
     floatingLabelStyle: GoogleFonts.prompt(
       fontWeight: FontWeight.w600,
-      color: AppTheme.primary600,
+      color: AppTheme.primary700,
     ),
-    prefixIcon: Icon(prefix, color: AppTheme.gray600, size: 20),
+    prefixIcon: Icon(prefix, color: AppTheme.primary700, size: 20),
     suffixIcon: suffix,
     filled: true,
-    fillColor: Colors.white,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    fillColor: AppTheme.gray100,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
     border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-      borderSide: const BorderSide(color: AppTheme.gray300, width: 1),
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide.none,
     ),
     enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-      borderSide: const BorderSide(color: AppTheme.gray300, width: 1),
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide.none,
     ),
     focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-      borderSide: const BorderSide(color: AppTheme.primary500, width: 1.5),
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide.none,
     ),
     errorBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      borderRadius: BorderRadius.circular(16),
+      borderSide: const BorderSide(color: AppTheme.error, width: 1),
+    ),
+    focusedErrorBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
       borderSide: const BorderSide(color: AppTheme.error, width: 1.5),
     ),
   );
 }
 
 Widget loginGradientButton({required VoidCallback? onPressed}) {
-  return ElevatedButton(
-    onPressed: onPressed,
-    style: ElevatedButton.styleFrom(
-      backgroundColor: AppTheme.primary600,
-      foregroundColor: Colors.white,
-      elevation: 0,
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-      ),
-    ),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const FaIcon(FontAwesomeIcons.rightToBracket, size: 18),
-        const SizedBox(width: 10),
-        Text(
-          'เข้าสู่ระบบ',
-          style: GoogleFonts.prompt(
-            fontSize: 17,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    ),
+  return TesGradientActionButton(
+    label: 'เข้าสู่ระบบ',
+    gradientColors: AppGradients.factory,
+    height: 52,
+    labelFontSize: 17,
+    enabled: onPressed != null,
+    onPressed: onPressed ?? () {},
   );
 }
 
@@ -152,22 +138,29 @@ class LoginScreenBody extends StatelessWidget {
     required IconData icon,
     required Color iconColor,
     required Color backgroundColor,
-    required Color borderColor,
     required String title,
     String? subtitle,
   }) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FaIcon(icon, size: 18, color: iconColor),
-          const SizedBox(width: 10),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: iconColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            alignment: Alignment.center,
+            child: FaIcon(icon, size: 16, color: iconColor),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -208,7 +201,6 @@ class LoginScreenBody extends StatelessWidget {
           icon: FontAwesomeIcons.clock,
           iconColor: const Color(0xFFB45309),
           backgroundColor: const Color(0xFFFFFBEB),
-          borderColor: const Color(0xFFFDE68A),
           title: 'รออนุมัติการลงทะเบียน',
           subtitle: message.isNotEmpty
               ? message
@@ -244,20 +236,20 @@ class LoginScreenBody extends StatelessWidget {
 
   Widget _copyrightFooter(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
       child: Column(
         children: [
           Text(
             'ระบบจัดการขนส่งมูลฝอยติดเชื้อ',
             textAlign: TextAlign.center,
             style: GoogleFonts.prompt(
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w500,
-              color: AppTheme.gray600,
+              color: AppTheme.gray500,
               height: 1.35,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Tooltip(
             message: 'กดค้างเพื่อเปิดไฟล์ล็อก',
             child: GestureDetector(
@@ -272,9 +264,9 @@ class LoginScreenBody extends StatelessWidget {
                 '© TES Group',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.prompt(
-                  fontSize: 11,
+                  fontSize: 10,
                   fontWeight: FontWeight.w500,
-                  color: AppTheme.gray600,
+                  color: AppTheme.gray400,
                 ),
               ),
             ),
@@ -284,147 +276,198 @@ class LoginScreenBody extends StatelessWidget {
     );
   }
 
+  Widget _loginHero() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      child: Column(
+        children: [
+          Image.asset(
+            'images/logo-removebg-preview.png',
+            width: 220,
+            height: 64,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'WTMS',
+            style: GoogleFonts.prompt(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              letterSpacing: 0.5,
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'E-Manifest System',
+            style: GoogleFonts.prompt(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Colors.white.withValues(alpha: 0.88),
+              height: 1.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _loginSheet({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.primary800.withValues(alpha: 0.12),
+            blurRadius: 24,
+            offset: const Offset(0, -6),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.primary50,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: RefreshIndicator(
-                color: AppTheme.primary600,
-                onRefresh: onRefresh ?? () async {},
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                      const SizedBox(height: 12),
-                      TesElevatedCard(
-                        padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Center(
-                              child: Image.asset(
-                                'images/logo-removebg-preview.png',
-                                width: 260,
-                                height: 72,
-                                fit: BoxFit.contain,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            if (maintenanceMode) ...[
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFEF2F2),
-                                  borderRadius:
-                                      BorderRadius.circular(AppTheme.radiusMd),
-                                  border: Border.all(
-                                    color: const Color(0xFFFECACA),
-                                  ),
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Icon(
-                                      Icons.build_circle_outlined,
-                                      color: Color(0xFFB91C1C),
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        loginAlert.isNotEmpty
-                                            ? loginAlert
-                                            : 'ระบบปิดปรับปรุงชั่วคราว',
-                                        style: GoogleFonts.prompt(
-                                          fontSize: 13,
-                                          color: const Color(0xFF991B1B),
-                                          height: 1.35,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                            ],
-                            Text(
-                              'WTMS (E-Manifest System)',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.prompt(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: AppTheme.gray600,
-                                height: 1.35,
-                              ),
-                            ),
-                            if (isRestoringSession || (loginInProgress && !useUsernameLogin)) ...[
-                              const SizedBox(height: 16),
-                              InlineLoadingBanner(
-                                message: isRestoringSession
-                                    ? 'กำลังเข้าสู่ระบบ…'
-                                    : 'กำลังเข้าสู่ระบบด้วยเครื่อง…',
-                              ),
-                            ],
-                            const SizedBox(height: 28),
-                            if (!useUsernameLogin)
-                              _imeiLoginPanel(context)
-                            else
-                              _usernameLoginPanel(context),
-                          ],
-                        ),
-                      ),
-                      if (showLoginEmergencyManual) ...[
-                        const SizedBox(height: 20),
-                        OutlinedButton.icon(
-                          key: const Key('login_emergency_manual_button'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.gray700,
-                            side: const BorderSide(
-                              color: AppTheme.gray300,
-                              width: 1,
-                            ),
-                            backgroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(AppTheme.radiusMd),
-                            ),
-                          ),
-                          onPressed: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => const ManualPage(),
-                              ),
-                            );
-                          },
-                          icon: const FaIcon(
-                            FontAwesomeIcons.triangleExclamation,
-                            size: 16,
-                            color: AppTheme.error,
-                          ),
-                          label: Text(
-                            'ทำรายการฉุกเฉิน',
-                            style: GoogleFonts.prompt(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                  ],
-                ),
-              ),
+      backgroundColor: AppTheme.primary700,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  AppTheme.primary800,
+                  AppTheme.primary600,
+                  AppTheme.primary500.withValues(alpha: 0.92),
+                ],
               ),
             ),
-            _copyrightFooter(context),
-          ],
-        ),
+          ),
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _loginHero(),
+                const SizedBox(height: 20),
+                Expanded(
+                  child: RefreshIndicator(
+                    color: AppTheme.primary600,
+                    edgeOffset: 24,
+                    onRefresh: onRefresh ?? () async {},
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: constraints.maxHeight,
+                            ),
+                            child: IntrinsicHeight(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: _loginSheet(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          if (maintenanceMode) ...[
+                                            _deviceStatusBanner(
+                                              icon: Icons.build_circle_outlined,
+                                              iconColor: const Color(0xFFB91C1C),
+                                              backgroundColor:
+                                                  const Color(0xFFFEF2F2),
+                                              title: loginAlert.isNotEmpty
+                                                  ? loginAlert
+                                                  : 'ระบบปิดปรับปรุงชั่วคราว',
+                                            ),
+                                            const SizedBox(height: 20),
+                                          ],
+                                          if (isRestoringSession ||
+                                              (loginInProgress &&
+                                                  !useUsernameLogin)) ...[
+                                            InlineLoadingBanner(
+                                              message: isRestoringSession
+                                                  ? 'กำลังเข้าสู่ระบบ…'
+                                                  : 'กำลังเข้าสู่ระบบด้วยเครื่อง…',
+                                            ),
+                                            const SizedBox(height: 20),
+                                          ],
+                                          if (!useUsernameLogin)
+                                            _imeiLoginPanel(context)
+                                          else
+                                            _usernameLoginPanel(context),
+                                          if (showLoginEmergencyManual) ...[
+                                            const SizedBox(height: 20),
+                                            TextButton.icon(
+                                              key: const Key(
+                                                'login_emergency_manual_button',
+                                              ),
+                                              style: TextButton.styleFrom(
+                                                foregroundColor:
+                                                    AppTheme.errorDark,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  vertical: 12,
+                                                  horizontal: 8,
+                                                ),
+                                              ),
+                                              onPressed: () {
+                                                Navigator.of(context).push(
+                                                  MaterialPageRoute(
+                                                    builder: (context) =>
+                                                        const ManualPage(),
+                                                  ),
+                                                );
+                                              },
+                                              icon: const FaIcon(
+                                                FontAwesomeIcons
+                                                    .triangleExclamation,
+                                                size: 15,
+                                                color: AppTheme.error,
+                                              ),
+                                              label: Text(
+                                                'ทำรายการฉุกเฉิน',
+                                                style: GoogleFonts.prompt(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                ColoredBox(
+                  color: Colors.white,
+                  child: _copyrightFooter(context),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -437,38 +480,49 @@ class LoginScreenBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppTheme.error.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppTheme.error.withValues(alpha: 0.35),
-            ),
-          ),
+        _deviceStatusBanner(
+          icon: FontAwesomeIcons.triangleExclamation,
+          iconColor: AppTheme.error,
+          backgroundColor: AppTheme.error.withValues(alpha: 0.08),
+          title: loginAlert,
+        ),
+      ],
+    );
+  }
+
+  Widget _secondaryActionButton({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required VoidCallback? onPressed,
+    Color? backgroundColor,
+  }) {
+    return Material(
+      color: backgroundColor ?? AppTheme.gray100,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        key: key,
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const FaIcon(
-                FontAwesomeIcons.triangleExclamation,
-                size: 18,
-                color: AppTheme.error,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  loginAlert,
-                  style: GoogleFonts.prompt(
-                    fontSize: 13,
-                    color: const Color(0xFF991B1B),
-                    height: 1.35,
-                  ),
+              FaIcon(icon, size: 14, color: AppTheme.primary700),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: GoogleFonts.prompt(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: AppTheme.primary800,
                 ),
               ),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -484,20 +538,28 @@ class LoginScreenBody extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: AppTheme.primary50,
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                border: Border.all(color: AppTheme.primary100),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
-                      const FaIcon(
-                        FontAwesomeIcons.mobileScreen,
-                        size: 20,
-                        color: AppTheme.primary600,
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: AppTheme.primary100,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: Alignment.center,
+                        child: const FaIcon(
+                          FontAwesomeIcons.mobileScreen,
+                          size: 18,
+                          color: AppTheme.primary700,
+                        ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           'เข้าสู่ระบบด้วยเครื่องที่ลงทะเบียน',
@@ -505,6 +567,7 @@ class LoginScreenBody extends StatelessWidget {
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                             color: AppTheme.gray800,
+                            height: 1.35,
                           ),
                         ),
                       ),
@@ -512,90 +575,61 @@ class LoginScreenBody extends StatelessWidget {
                   ),
                   if (deviceRegistrationStatus ==
                       MobileDeviceRegistrationStatus.pending) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     _deviceRegistrationStatusPanel(),
                   ] else if (_copyableDeviceId != null &&
                       _showDeviceRegistrationActions) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 14),
                     Text(
-                      'รหัสเครื่อง (แจ้งผู้ดูแลระบบเพื่อลงทะเบียน):',
+                      'รหัสเครื่อง (แจ้งผู้ดูแลระบบ)',
                       style: GoogleFonts.prompt(
                         fontSize: 11,
+                        fontWeight: FontWeight.w500,
                         color: AppTheme.gray600,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    SelectableText(
-                      _copyableDeviceId!,
-                      style: GoogleFonts.prompt(
-                        fontSize: 12,
-                        color: AppTheme.gray800,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ).copyWith(fontFamily: 'monospace'),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      key: const Key('login_copy_device_id'),
-                      onPressed: _formLocked
-                          ? null
-                          : () => _copyDeviceId(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppTheme.primary700,
-                        side: const BorderSide(color: AppTheme.primary200),
-                        backgroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppTheme.radiusMd),
-                        ),
+                    const SizedBox(height: 6),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
                       ),
-                      icon: const FaIcon(
-                        FontAwesomeIcons.copy,
-                        size: 14,
-                        color: AppTheme.primary700,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      label: Text(
-                        'คัดลอกรหัสเครื่อง',
+                      child: SelectableText(
+                        _copyableDeviceId!,
                         style: GoogleFonts.prompt(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
+                          fontSize: 12,
+                          color: AppTheme.gray800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ).copyWith(fontFamily: 'monospace'),
                       ),
+                    ),
+                    const SizedBox(height: 10),
+                    _secondaryActionButton(
+                      key: const Key('login_copy_device_id'),
+                      icon: FontAwesomeIcons.copy,
+                      label: 'คัดลอกรหัสเครื่อง',
+                      onPressed:
+                          _formLocked ? null : () => _copyDeviceId(context),
                     ),
                     if (onRequestDeviceRegistration != null) ...[
                       const SizedBox(height: 8),
-                      OutlinedButton.icon(
+                      _secondaryActionButton(
                         key: const Key('login_request_device_registration'),
-                        onPressed: _formLocked
-                            ? null
-                            : onRequestDeviceRegistration,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.primary700,
-                          side: const BorderSide(color: AppTheme.primary200),
-                          backgroundColor: AppTheme.primary50,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.radiusMd),
-                          ),
-                        ),
-                        icon: const FaIcon(
-                          FontAwesomeIcons.paperPlane,
-                          size: 14,
-                          color: AppTheme.primary700,
-                        ),
-                        label: Text(
-                          'ส่งคำขอลงทะเบียนเครื่อง',
-                          style: GoogleFonts.prompt(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                          ),
-                        ),
+                        icon: FontAwesomeIcons.paperPlane,
+                        label: 'ส่งคำขอลงทะเบียนเครื่อง',
+                        onPressed:
+                            _formLocked ? null : onRequestDeviceRegistration,
+                        backgroundColor: AppTheme.primary100,
                       ),
                     ],
                   ] else if (deviceIdDisplay.isNotEmpty &&
                       _showDeviceRegistrationActions) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Text(
                       'รหัสเครื่อง: $deviceIdDisplay',
                       style: GoogleFonts.prompt(
@@ -605,13 +639,13 @@ class LoginScreenBody extends StatelessWidget {
                     ),
                   ],
                   if (_showDeviceRegistrationActions) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Text(
                       'ระบบจะใช้รหัสเครื่องนี้ตรวจสอบกับที่ผู้ดูแลระบบลงทะเบียนไว้',
                       style: GoogleFonts.prompt(
                         fontSize: 12,
                         color: AppTheme.gray600,
-                        height: 1.35,
+                        height: 1.4,
                       ),
                     ),
                   ],
@@ -628,13 +662,13 @@ class LoginScreenBody extends StatelessWidget {
                       onSubmitImei?.call();
                     },
             ),
-            const SizedBox(height: 12),
-            if (showUsernameLoginOption)
+            if (showUsernameLoginOption) ...[
+              const SizedBox(height: 8),
               TextButton.icon(
                 onPressed: _formLocked ? null : onSwitchToUsernameLogin,
                 icon: const FaIcon(
                   FontAwesomeIcons.lock,
-                  size: 16,
+                  size: 15,
                   color: AppTheme.primary700,
                 ),
                 label: Text(
@@ -645,6 +679,7 @@ class LoginScreenBody extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
           ],
         ),
       ),
@@ -661,6 +696,15 @@ class LoginScreenBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(
+                'ล็อกอินด้วยชื่อผู้ใช้',
+                style: GoogleFonts.prompt(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.gray800,
+                ),
+              ),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: unameController,
                 textInputAction: TextInputAction.next,
@@ -678,7 +722,7 @@ class LoginScreenBody extends StatelessWidget {
                 },
                 onFieldSubmitted: (_) => passwordFocus.requestFocus(),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               TextFormField(
                 controller: passwordController,
                 focusNode: passwordFocus,
@@ -716,7 +760,7 @@ class LoginScreenBody extends StatelessWidget {
                 },
               ),
               _loginAlertBox(),
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
               loginGradientButton(
                 onPressed: maintenanceMode || _formLocked
                     ? null
@@ -726,7 +770,7 @@ class LoginScreenBody extends StatelessWidget {
                       },
               ),
               if (onSwitchToImeiLogin != null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 TextButton(
                   onPressed: _formLocked ? null : onSwitchToImeiLogin,
                   child: Text(
