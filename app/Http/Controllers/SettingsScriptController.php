@@ -12,6 +12,7 @@ use App\Services\HospitalCoordinateScheduleService;
 use App\Services\HospitalRegionAssignerService;
 use App\Services\RegionAssignJobService;
 use App\Support\ConsoleScriptRegistry;
+use App\Support\ParentZoneRouteLookup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -57,6 +58,19 @@ class SettingsScriptController extends Controller
             $viewData['regionAssignStats'] = $regionJob->statsForEntity($entity);
             $viewData['regionAssignEntity'] = $entity;
             $viewData['regionDryRunPreview'] = $regionJob->previewSummaryForUser((int) auth()->id(), $entity);
+        }
+
+        if (($script['options_view'] ?? '') === 'create-tanks-bulk') {
+            $viewData['parentZoneRoutes'] = ParentZoneRouteLookup::routesForEquipmentIndexSelect();
+            $viewData['hospitals'] = Hospital::active()
+                ->select('id', 'hospital_name', 'parent_zone_id')
+                ->orderBy('hospital_name')
+                ->get()
+                ->map(fn (Hospital $h) => [
+                    'id' => $h->id,
+                    'hospital_name' => $h->hospital_name,
+                    'parent_zone_id' => $h->parent_zone_id,
+                ]);
         }
 
         return view('settings.scripts.show', $viewData);
@@ -327,6 +341,7 @@ class SettingsScriptController extends Controller
                     ? match ($slug) {
                         'assign-hospital-regions', 'assign-factory-regions' => 'บันทึกภูมิภาคเรียบร้อย',
                         'fill-hospital-coordinates' => 'บันทึกพิกัดเรียบร้อย',
+                        'create-tanks-bulk' => 'สร้างถังขยะเรียบร้อย',
                         default => 'รันสคริปต์เรียบร้อย',
                     }
                     : 'Dry run เสร็จสิ้น — ยังไม่มีการแก้ไขข้อมูล')
@@ -516,6 +531,31 @@ class SettingsScriptController extends Controller
             }
             if ($request->boolean('include_inactive')) {
                 $options['--include-inactive'] = true;
+            }
+
+            return $options;
+        }
+
+        if ($view === 'create-tanks-bulk') {
+            $request->validate([
+                'count' => 'required|integer|min:1|max:500',
+                'route_parent_zone_id' => 'nullable|integer|exists:tb_parent_zone,id',
+                'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
+                'execute' => 'nullable|boolean',
+            ]);
+
+            $options = [
+                '--count' => (string) $request->integer('count'),
+            ];
+
+            if ($request->filled('route_parent_zone_id')) {
+                $options['--route'] = (string) $request->integer('route_parent_zone_id');
+            }
+            if ($request->filled('hospital_id')) {
+                $options['--hospital'] = (string) $request->integer('hospital_id');
+            }
+            if ($request->boolean('execute')) {
+                $options['--execute'] = true;
             }
 
             return $options;

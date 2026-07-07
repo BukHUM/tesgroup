@@ -47,6 +47,8 @@
                     การบันทึกพิกัดและที่อยู่มีผลต่อข้อมูลจริง — ตรวจสอบผล dry-run ให้ครบก่อนกดบันทึก
                 @elseif(in_array($script['options_view'] ?? '', ['assign-hospital-regions', 'assign-factory-regions'], true))
                     การระบุภูมิภาคมีผลต่อข้อมูลจริง — ตรวจสอบผล dry-run ให้ครบก่อนบันทึก
+                @elseif(($script['options_view'] ?? '') === 'create-tanks-bulk')
+                    การสร้างถังมีผลต่อข้อมูลจริง — ตรวจสอบผล dry-run ให้ครบก่อนกดสร้างจริง
                 @else
                     การลบจริงไม่สามารถย้อนกลับได้ ตรวจสอบผล dry-run ให้ครบก่อนกดลบ
                 @endif
@@ -69,6 +71,11 @@
                     @include('settings.scripts.partials.assign-factory-regions')
                 @elseif(($script['options_view'] ?? '') === 'fill-hospital-coordinates')
                     @include('settings.scripts.partials.fill-hospital-coordinates')
+                @elseif(($script['options_view'] ?? '') === 'create-tanks-bulk')
+                    @include('settings.scripts.partials.create-tanks-bulk', [
+                        'parentZoneRoutes' => $parentZoneRoutes ?? collect(),
+                        'hospitals' => $hospitals ?? collect(),
+                    ])
                 @else
                     <p class="text-gray-500 text-sm">ยังไม่มีฟอร์มสำหรับสคริปต์นี้</p>
                 @endif

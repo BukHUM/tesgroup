@@ -22,6 +22,11 @@ return [
             'icon' => 'fa-truck-loading',
             'description' => 'จัดการข้อมูลบันทึกรายการขนส่งและเก็บรวบรวม',
         ],
+        'equipment' => [
+            'label' => 'อุปกรณ์และถัง',
+            'icon' => 'fa-trash-alt',
+            'description' => 'จัดการข้อมูลถังขยะและอุปกรณ์',
+        ],
     ],
 
     'scripts' => [
@@ -103,6 +108,15 @@ return [
             'danger_level' => 'medium',
             'options_view' => 'fill-hospital-coordinates',
             'cli_hint' => 'php scripts/fill-hospital-coordinates.php --limit=100',
+        ],
+        'create-tanks-bulk' => [
+            'group' => 'equipment',
+            'title' => 'สร้างถังขยะหลายรายการ',
+            'description' => 'สร้างถังขยะพร้อมรหัสอัตโนมัติ (BIN-YYMMDDxxxx) — ระบุจำนวน และเลือกสายงาน/โรงพยาบาลได้หรือปล่อยว่าง',
+            'command' => 'tanks:create-bulk',
+            'danger_level' => 'medium',
+            'options_view' => 'create-tanks-bulk',
+            'cli_hint' => 'php artisan tanks:create-bulk --count=10 --execute',
         ],
     ],
 
