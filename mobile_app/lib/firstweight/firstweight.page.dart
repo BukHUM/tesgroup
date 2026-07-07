@@ -29,7 +29,6 @@ class _FirstWeightState extends State<FirstWeight> {
     if (contrl.btSevices.isConnectedBluetooth) {
       contrl.btSevices.connection?.dispose();
     }
-    contrl.fieldBinNumber.dispose();
     super.dispose();
   }
 
@@ -41,7 +40,6 @@ class _FirstWeightState extends State<FirstWeight> {
         padding: const EdgeInsets.only(bottom: AppTheme.gapXl),
         children: <Widget>[
           compnt.setupPanel(contrl, setState),
-          compnt.txtBinNumber(context, contrl, setState),
           compnt.btnScanQrBIN(context, contrl, setState),
           compnt.compTableQrCodeAndWeight(context, contrl, setState),
         ],

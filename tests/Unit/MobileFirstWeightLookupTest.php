@@ -23,7 +23,12 @@ class MobileFirstWeightLookupTest extends TestCase
         }
     }
 
-    public function test_list_hospitals_for_route_returns_empty_when_route_missing(): void
+    public function test_lookup_tank_returns_null_for_empty_qrcode(): void
+    {
+        $this->assertNull(app(MobileFirstWeightService::class)->lookupTank(''));
+    }
+
+    public function test_list_for_route_without_hospital_filters_by_onsite(): void
     {
         $rows = app(MobileFirstWeightService::class)->listHospitalsForRoute(0);
 

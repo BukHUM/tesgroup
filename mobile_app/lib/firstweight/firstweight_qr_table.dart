@@ -49,6 +49,16 @@ Widget firstWeightQrTable(BuildContext context, dynamic contrl, setState) {
               ),
               DataColumn(
                 label: Text(
+                  'เบอร์ถัง',
+                  style: AppTheme.prompt(
+                    fontSize: fontSize,
+                    color: AppTheme.success,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              DataColumn(
+                label: Text(
                   'คิวอาร์โค้ด',
                   style: AppTheme.prompt(
                     fontSize: fontSize,
@@ -95,6 +105,16 @@ Widget firstWeightQrTable(BuildContext context, dynamic contrl, setState) {
                       DataCell(
                         Text(
                           data.seq,
+                          style: AppTheme.prompt(
+                            color: AppTheme.gray700,
+                            fontSize: fontSizeData,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      DataCell(
+                        Text(
+                          data.tankCode.isNotEmpty ? data.tankCode : '-',
                           style: AppTheme.prompt(
                             color: AppTheme.gray700,
                             fontSize: fontSizeData,

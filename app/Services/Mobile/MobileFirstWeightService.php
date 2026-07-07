@@ -88,6 +88,61 @@ class MobileFirstWeightService
     }
 
     /**
+     * @return array<string, mixed>|null
+     */
+    public function lookupTank(string $qrcode): ?array
+    {
+        $qrcode = trim($qrcode);
+        if ($qrcode === '') {
+            return null;
+        }
+
+        $tank = DB::table('tb_tank_qrcde')
+            ->where('inactive', 0)
+            ->where(function ($q) use ($qrcode) {
+                $q->where('qrcode', $qrcode)->orWhere('tank_code', $qrcode);
+            })
+            ->first();
+        if ($tank === null) {
+            return null;
+        }
+
+        $hospitalName = '';
+        $hospitalId = (int) ($tank->hospital_id ?? 0);
+        if ($hospitalId > 0) {
+            $hospitalName = (string) (DB::table('tb_hospital')
+                ->where('id', $hospitalId)
+                ->value('hospital_name') ?? '');
+        }
+
+        $material = '';
+        $color = '';
+        if (Schema::hasTable('tb_tank_option') && Schema::hasColumn('tb_tank_qrcde', 'material_option_id') && ! empty($tank->material_option_id)) {
+            $material = (string) (DB::table('tb_tank_option')
+                ->where('id', (int) $tank->material_option_id)
+                ->value('option_name') ?? '');
+        }
+        if (Schema::hasTable('tb_tank_option') && Schema::hasColumn('tb_tank_qrcde', 'color_option_id') && ! empty($tank->color_option_id)) {
+            $color = (string) (DB::table('tb_tank_option')
+                ->where('id', (int) $tank->color_option_id)
+                ->value('option_name') ?? '');
+        }
+
+        return [
+            'qr_id' => (string) $tank->id,
+            'qrcode' => (string) ($tank->qrcode ?? $qrcode),
+            'tank_code' => (string) ($tank->tank_code ?? ''),
+            'tank_name' => (string) ($tank->tank_name ?? ''),
+            'tankweight' => (string) ($tank->tank_weight ?? 0),
+            'hospital_id' => (string) $hospitalId,
+            'hospital_name' => $hospitalName,
+            'material' => $material,
+            'color' => $color,
+            'location_note' => (string) ($tank->location_note ?? ''),
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
@@ -97,9 +152,9 @@ class MobileFirstWeightService
         $qrcode = trim((string) ($input['qrcode'] ?? ''));
         $weight = (float) ($input['tankweight'] ?? $input['tank_weight'] ?? 0);
         $onsite = (string) ($input['onsite'] ?? '');
-        $binNumber = (string) ($input['number'] ?? '');
+        $binNumber = trim((string) ($input['number'] ?? ''));
 
-        if ($hospitalId <= 0 || $qrcode === '') {
+        if ($qrcode === '' || $onsite === '') {
             return ['ok' => false, 'err' => '1', 'msg' => 'ข้อมูลไม่ครบ'];
         }
 
@@ -108,10 +163,18 @@ class MobileFirstWeightService
             return ['ok' => false, 'err' => '1', 'msg' => 'ไม่พบถัง #'.$qrcode];
         }
 
+        if ($hospitalId <= 0) {
+            $hospitalId = (int) ($tank->hospital_id ?? 0);
+        }
+
+        if ($binNumber === '') {
+            $binNumber = trim((string) ($tank->tank_code ?? ''));
+        }
+
         $now = now();
         DB::table('tb_first_weight')->insert([
             'inactive' => 0,
-            'hospital_id' => $hospitalId,
+            'hospital_id' => max(0, $hospitalId),
             'qr_id' => (int) $tank->id,
             'qrcode' => $qrcode,
             'tank_weight' => $weight,
@@ -127,7 +190,7 @@ class MobileFirstWeightService
             'updated_at' => $now,
         ]);
 
-        return ['ok' => true, 'data' => $this->listForHospital($hospitalId, $onsite)];
+        return ['ok' => true, 'data' => $this->listEntries($hospitalId, $onsite)];
     }
 
     /**
@@ -198,7 +261,7 @@ class MobileFirstWeightService
                 ]);
         }
 
-        return ['ok' => true, 'data' => $this->listForHospital($hospitalId, $onsite)];
+        return ['ok' => true, 'data' => $this->listEntries($hospitalId, $onsite)];
     }
 
     /**
@@ -211,7 +274,15 @@ class MobileFirstWeightService
             ->where('id', $qrid)
             ->update(['inactive' => 1, 'updated_at' => $now, 'update_by' => $updateBy]);
 
-        return ['ok' => true, 'data' => $this->listForHospital($hospitalId, $onsite)];
+        return ['ok' => true, 'data' => $this->listEntries($hospitalId, $onsite)];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listEntries(int $hospitalId, string $onsite): array
+    {
+        return $this->listForHospital($hospitalId, $onsite);
     }
 
     /**
@@ -219,19 +290,23 @@ class MobileFirstWeightService
      */
     public function listForHospital(int $hospitalId, string $onsite): array
     {
-        $q = DB::table('tb_first_weight')
-            ->where('inactive', 0)
-            ->where('hospital_id', $hospitalId)
-            ->orderByDesc('id');
+        $q = DB::table('tb_first_weight as fw')
+            ->where('fw.inactive', 0)
+            ->orderByDesc('fw.id');
 
         if ($onsite !== '' && $onsite !== 'setposition') {
-            $q->where('onsite', $onsite);
+            $q->where('fw.onsite', $onsite);
+        }
+
+        if ($hospitalId > 0) {
+            $q->where('fw.hospital_id', $hospitalId);
         }
 
         return $q->limit(500)->get()->map(fn ($r) => [
             'id' => (string) $r->id,
             'qrcode' => (string) $r->qrcode,
             'tankweight' => (string) $r->tank_weight,
+            'tank_code' => (string) ($r->bin_number ?? ''),
             'createdate' => optional($r->created_at)->format('Y-m-d H:i') ?? '',
         ])->all();
     }

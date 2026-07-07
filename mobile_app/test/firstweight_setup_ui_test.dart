@@ -43,6 +43,25 @@ void main() {
     expect(find.text('เลือกสายงานก่อน'), findsNothing);
   });
 
+  testWidgets('setup panel shows skip hospital option after route', (tester) async {
+    final contrl = FirstWeightController()
+      ..host.onsiteid = '10'
+      ..host.onsitename = 'สาย 01';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FirstWeightSetupPanel(
+            contrl: contrl,
+            setState: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('ข้าม — ถังไม่ผูกโรงพยาบาล'), findsOneWidget);
+  });
+
   testWidgets('setup panel shows summary when complete', (tester) async {
     final contrl = FirstWeightController()
       ..host.onsiteid = '10'

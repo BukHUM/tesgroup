@@ -3,12 +3,14 @@ class FirstWeightModel {
   String seq;
   String qrcode;
   String tankweight;
+  String tankCode;
   String createdate;
   FirstWeightModel({
     this.qrid = '',
     this.seq = '',
     this.qrcode = '',
     this.tankweight = '',
+    this.tankCode = '',
     this.createdate = '',
   });
 
@@ -29,6 +31,7 @@ class FirstWeightModel {
       qrid: json['id'].toString(),
       qrcode: json['qrcode'].toString(),
       tankweight: json['tankweight'].toString(),
+      tankCode: json['tank_code']?.toString() ?? '',
       createdate: json['createdate'].toString(),
     );
   }

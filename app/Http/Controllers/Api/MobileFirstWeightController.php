@@ -39,6 +39,28 @@ class MobileFirstWeightController extends Controller
         }
     }
 
+    public function lookupTankFirstWeight(Request $request)
+    {
+        try {
+            $qrcode = trim((string) $request->input('qrcode', ''));
+            $data = $this->firstWeight->lookupTank($qrcode);
+            if ($data === null) {
+                return $this->mobileJsonResponse([
+                    'fnsuccess' => 'false',
+                    'err' => '1',
+                    'message' => 'ไม่พบถัง #'.$qrcode,
+                    'data' => [],
+                ]);
+            }
+
+            return $this->mobileSimpleResult('true', $data, '');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->mobileSimpleResult('false', [], 'โหลดข้อมูลถังไม่สำเร็จ');
+        }
+    }
+
     public function getFirstWeightByHospital(Request $request)
     {
         try {

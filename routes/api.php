@@ -183,6 +183,7 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     }
 
     // First Weight routes
+    Route::post('/firstweight/tank/lookup', [MobileFirstWeightController::class, 'lookupTankFirstWeight']);
     Route::post('/firstweight/hostpitals/get', [MobileFirstWeightController::class, 'getHospitalFirstWeight']);
     Route::post('/firstweight/binsbyhospital/get', [MobileFirstWeightController::class, 'getFirstWeightByHospital']);
     Route::post('/firstweight/binsbyhospital/save', [MobileFirstWeightController::class, 'saveFirstWeightByHospital']);

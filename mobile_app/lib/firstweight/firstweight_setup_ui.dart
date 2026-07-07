@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/firstweight/firstweight.controller.dart';
+import 'package:flutterapp/firstweight/firstweight_stepper.dart';
 import 'package:flutterapp/firstweight/hospitals/firstweight.hospital.model.dart';
 import 'package:flutterapp/firstweight/hospitals/firstweight_hospital_ui.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -29,7 +30,12 @@ class FirstWeightSetupPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _stepIndicator(),
+          FirstWeightStepper(
+            isSetPosition: _isSetPosition,
+            routeDone: contrl.routeSelected,
+            hospitalDone: contrl.hospitalStepDone,
+            saveDone: contrl.datas.isNotEmpty,
+          ),
           const SizedBox(height: AppTheme.gapMd),
           Container(
             padding: const EdgeInsets.all(14),
@@ -53,7 +59,7 @@ class FirstWeightSetupPanel extends StatelessWidget {
                   child: Text(
                     _isSetPosition
                         ? 'เลือกโรงพยาบาล แล้วสแกนคิวอาร์โค้ดเพื่อบันทึกตำแหน่งถัง'
-                        : 'เลือกสายงาน → โรงพยาบาล → กรอกเบอร์ถัง → สแกนคิวอาร์โค้ด',
+                        : 'เลือกสายงาน → โรงพยาบาล (หรือข้าม) → สแกน QR → ชั่งน้ำหนักถังเปล่า',
                     style: AppTheme.prompt(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -93,89 +99,25 @@ class FirstWeightSetupPanel extends StatelessWidget {
             enabled: _isSetPosition || contrl.host.onsiteid.isNotEmpty,
             onTap: () => contrl.openHospitalPicker(context, setState),
           ),
+          if (!_isSetPosition && contrl.host.onsiteid.isNotEmpty) ...[
+            const SizedBox(height: AppTheme.gapSm),
+            TextButton.icon(
+              onPressed: contrl.hospitalSkipped
+                  ? null
+                  : () => contrl.skipHospitalSelection(setState),
+              icon: const Icon(Icons.link_off_rounded, size: 18),
+              label: const Text('ข้าม — ถังไม่ผูกโรงพยาบาล'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppTheme.primary700,
+              ),
+            ),
+          ],
           if (contrl.isSetupComplete) ...[
             const SizedBox(height: AppTheme.gapMd),
             _summaryCard(),
           ],
         ],
       ),
-    );
-  }
-
-  Widget _stepIndicator() {
-    final steps = _isSetPosition
-        ? const ['เลือก รพ.', 'สแกน QR']
-        : const ['เลือกสายงาน', 'เลือก รพ.', 'บันทึกถัง'];
-
-    return Row(
-      children: [
-        for (var i = 0; i < steps.length; i++) ...[
-          if (i > 0)
-            Expanded(
-              child: Container(
-                height: 2,
-                color: _stepDone(i) ? AppTheme.primary400 : AppTheme.gray200,
-              ),
-            ),
-          _stepChip(index: i + 1, label: steps[i], done: _stepDone(i)),
-        ],
-      ],
-    );
-  }
-
-  bool _stepDone(int index) {
-    if (_isSetPosition) {
-      if (index == 0) {
-        return contrl.host.hospitalname.isNotEmpty;
-      }
-      return contrl.isSetupComplete;
-    }
-    if (index == 0) {
-      return contrl.host.onsitename.isNotEmpty;
-    }
-    if (index == 1) {
-      return contrl.host.hospitalname.isNotEmpty;
-    }
-    return contrl.isSetupComplete;
-  }
-
-  Widget _stepChip({
-    required int index,
-    required String label,
-    required bool done,
-  }) {
-    final color = done ? AppTheme.primary600 : AppTheme.gray400;
-    return Column(
-      children: [
-        CircleAvatar(
-          radius: 13,
-          backgroundColor: done ? AppTheme.primary100 : AppTheme.gray100,
-          child: Text(
-            '$index',
-            style: AppTheme.prompt(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        SizedBox(
-          width: 72,
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.prompt(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: color,
-              height: 1.2,
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -285,10 +227,12 @@ class FirstWeightSetupPanel extends StatelessWidget {
               style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray700),
             ),
           ],
-          if (contrl.host.hospitalname.isNotEmpty) ...[
+          if (contrl.hospitalStepDone) ...[
             const SizedBox(height: 4),
             Text(
-              'โรงพยาบาล: ${contrl.host.hospitalname}',
+              contrl.hospitalSkipped
+                  ? 'โรงพยาบาล: ไม่ผูก (ถังอิสระ)'
+                  : 'โรงพยาบาล: ${contrl.host.hospitalname}',
               style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray700),
             ),
           ],

@@ -16,6 +16,7 @@ Future<WeighLiveOutcome> showWeighLiveScreen(
   required BluetoothServices btServices,
   required bool useLiveBluetooth,
   String? mockWeightKg,
+  String title = 'ชั่งน้ำหนัก',
 }) {
   return Navigator.of(context).push<WeighLiveOutcome>(
     MaterialPageRoute(
@@ -25,6 +26,7 @@ Future<WeighLiveOutcome> showWeighLiveScreen(
         btServices: btServices,
         useLiveBluetooth: useLiveBluetooth,
         mockWeightKg: mockWeightKg,
+        title: title,
       ),
     ),
   ).then((v) => v);
@@ -37,12 +39,14 @@ class HosptransectionWeighLiveScreen extends StatefulWidget {
     required this.btServices,
     required this.useLiveBluetooth,
     this.mockWeightKg,
+    this.title = 'ชั่งน้ำหนัก',
   });
 
   final String qrCode;
   final BluetoothServices btServices;
   final bool useLiveBluetooth;
   final String? mockWeightKg;
+  final String title;
 
   @override
   State<HosptransectionWeighLiveScreen> createState() =>
@@ -120,7 +124,7 @@ class _HosptransectionWeighLiveScreenState
       backgroundColor: AppTheme.gray50,
       appBar: AppBar(
         title: Text(
-          'ชั่งน้ำหนัก',
+          widget.title,
           style: AppTheme.prompt(fontWeight: FontWeight.w700, color: Colors.white),
         ),
         backgroundColor: AppTheme.primary700,
