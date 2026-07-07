@@ -44,14 +44,18 @@ class _TransectionState extends State<Transection> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'รายการธุรกรรม',
+      onRefresh: fetchPostView,
       body: transections.isEmpty
-          ? Center(
-              child: Text(
-                'ไม่มีข้อมูล',
-                style: AppTheme.prompt(fontSize: 15, color: AppTheme.gray600),
+          ? TesScrollableForRefresh(
+              child: Center(
+                child: Text(
+                  'ไม่มีข้อมูล',
+                  style: AppTheme.prompt(fontSize: 15, color: AppTheme.gray600),
+                ),
               ),
             )
           : ListView(
+              physics: tesRefreshScrollPhysics,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppTheme.screenPaddingH,
                 vertical: AppTheme.gapMd,

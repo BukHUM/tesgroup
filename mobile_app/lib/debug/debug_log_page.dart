@@ -63,12 +63,8 @@ class _DebugLogPageState extends State<DebugLogPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'ล็อกแอป',
+      onRefresh: _load,
       actions: [
-        IconButton(
-          tooltip: 'รีเฟรช',
-          onPressed: _loading ? null : _load,
-          icon: const Icon(Icons.refresh),
-        ),
         IconButton(
           tooltip: 'คัดลอกทั้งหมด',
           onPressed: _text.isEmpty
@@ -97,7 +93,12 @@ class _DebugLogPageState extends State<DebugLogPage> {
         ),
       ],
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const TesScrollableForRefresh(
+              child: SizedBox(
+                height: 200,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -111,6 +112,7 @@ class _DebugLogPageState extends State<DebugLogPage> {
                 const Divider(height: 1),
                 Expanded(
                   child: SingleChildScrollView(
+                    physics: tesRefreshScrollPhysics,
                     padding: const EdgeInsets.all(12),
                     child: SelectableText(
                       _text.isEmpty ? '(ว่าง)' : _text,

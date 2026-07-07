@@ -308,19 +308,14 @@ class _HospTransctionState extends State<HospTransction> {
       },
       child: TesScreenScaffold(
         title: 'งานที่ รพ. — ชั่งน้ำหนัก',
-        actions: [
-          IconButton(
-            tooltip: 'โหลดใหม่',
-            icon: const Icon(Icons.refresh),
-            onPressed: () async {
-              await _reloadList();
-              await _syncTankUnloadCounts();
-              await _refreshConfirmationStatus();
-            },
-          ),
-        ],
+        onRefresh: () async {
+          await _reloadList();
+          await _syncTankUnloadCounts();
+          await _refreshConfirmationStatus();
+        },
         body: ListView(
           controller: scrollController,
+          physics: tesRefreshScrollPhysics,
           padding: const EdgeInsets.fromLTRB(0, 8, 0, 120),
           children: <Widget>[
             if (_session.isLoading)

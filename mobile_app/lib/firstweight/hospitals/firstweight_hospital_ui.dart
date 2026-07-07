@@ -150,6 +150,7 @@ class FirstWeightHospitalPickerBody extends StatelessWidget {
         else
           Expanded(
             child: ListView.builder(
+              physics: tesRefreshScrollPhysics,
               padding: const EdgeInsets.only(bottom: AppTheme.gapXl),
               itemCount: items.length,
               itemBuilder: (context, index) {

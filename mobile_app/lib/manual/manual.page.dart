@@ -62,6 +62,7 @@ class _ManualPageState extends State<ManualPage> {
       },
       child: TesScreenScaffold(
         title: 'ทำรายการฉุกเฉิน',
+        onRefresh: () async => getDATA(),
         actions: [detectBluetooth()],
         body: Column(
           children: [

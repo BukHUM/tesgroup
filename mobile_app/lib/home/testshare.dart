@@ -18,10 +18,13 @@ class _TestShareState extends State<TestShare> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'ทดสอบแชร์',
-      body: const Center(
-        child: Image(
-          image: AssetImage(_assetPath),
-          fit: BoxFit.contain,
+      onRefresh: () async => setState(() {}),
+      body: const TesScrollableForRefresh(
+        child: Center(
+          child: Image(
+            image: AssetImage(_assetPath),
+            fit: BoxFit.contain,
+          ),
         ),
       ),
       floatingActionButton: FloatingActionButton(

@@ -116,11 +116,11 @@ class _PrintReceiptState extends State<PrintReceipt> {
 
     return TesScreenScaffold(
       title: 'พิมพ์ใบเสร็จ',
-      body: RefreshIndicator(
-        onRefresh: _loadDevices,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+      onRefresh: _loadDevices,
+      body: ListView(
+        physics: tesRefreshScrollPhysics,
+        padding: const EdgeInsets.all(16),
+        children: [
             if (docno.isNotEmpty)
               Text(
                 'ธุรกรรม: $docno',
@@ -176,7 +176,6 @@ class _PrintReceiptState extends State<PrintReceipt> {
             ),
           ],
         ),
-      ),
       bottomNavigationBar: preview != null && preview.isNotEmpty
           ? TesBottomBar(
               child: TesGradientActionButton(

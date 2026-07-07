@@ -84,10 +84,12 @@ class PrintPOS extends StatelessWidget {
 
     return TesScreenScaffold(
       title: 'Thermal Printer',
+      onRefresh: () async {},
       body: Column(
         children: <Widget>[
           Expanded(
             child: ListView.builder(
+              physics: tesRefreshScrollPhysics,
               itemCount: data.length,
               itemBuilder: (c, i) {
                 return ListTile(

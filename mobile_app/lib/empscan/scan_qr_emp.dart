@@ -113,13 +113,12 @@ class _ScanQrEmpState extends State<ScanQrEmp> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'สแกนบัตรพนักงาน',
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+      onRefresh: () async => setState(() {}),
+      body: TesScrollableForRefresh(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
                 if (_isSubmitting) ...[
                   const SizedBox(
                     width: 28,
@@ -137,8 +136,6 @@ class _ScanQrEmpState extends State<ScanQrEmp> {
                 btnOK(),
               ],
             ),
-          ),
-        ),
       ),
     );
   }

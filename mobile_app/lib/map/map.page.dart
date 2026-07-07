@@ -11,13 +11,16 @@ class MapPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'แผนที่',
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            'หน้าแผนที่ยังไม่เปิดใช้งาน — รอตั้งค่าแพ็กเกจแผนที่และ API',
-            textAlign: TextAlign.center,
-            style: AppTheme.prompt(fontSize: 15, color: AppTheme.gray600),
+      onRefresh: () async {},
+      body: TesScrollableForRefresh(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'หน้าแผนที่ยังไม่เปิดใช้งาน — รอตั้งค่าแพ็กเกจแผนที่และ API',
+              textAlign: TextAlign.center,
+              style: AppTheme.prompt(fontSize: 15, color: AppTheme.gray600),
+            ),
           ),
         ),
       ),

@@ -49,17 +49,11 @@ class _EmpScanState extends State<EmpScan> {
       },
       child: TesScreenScaffold(
         title: 'ทำรายการเก็บขน',
-        actions: [
-          IconButton(
-            tooltip: 'โหลดใหม่',
-            icon: const Icon(Icons.refresh),
-            onPressed: () => getData(),
-          ),
-        ],
+        onRefresh: getData,
         body: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
+              physics: tesRefreshScrollPhysics,
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Padding(

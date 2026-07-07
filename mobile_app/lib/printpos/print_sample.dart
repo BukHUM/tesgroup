@@ -11,10 +11,13 @@ class Print extends StatelessWidget {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'Print (sample)',
-      body: Center(
-        child: Text(
-          'Stub — ${data.length} rows',
-          style: AppTheme.prompt(fontSize: 15, color: AppTheme.gray600),
+      onRefresh: () async {},
+      body: TesScrollableForRefresh(
+        child: Center(
+          child: Text(
+            'Stub — ${data.length} rows',
+            style: AppTheme.prompt(fontSize: 15, color: AppTheme.gray600),
+          ),
         ),
       ),
     );

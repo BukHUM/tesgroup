@@ -93,18 +93,8 @@ class _FactoryPageState extends State<FactoryPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'รายการกำจัดมูลฝอย',
-      actions: [
-        IconButton(
-          tooltip: 'โหลดใหม่',
-          icon: const Icon(Icons.refresh),
-          onPressed: () => getData(force: true),
-        ),
-      ],
-      body: RefreshIndicator(
-        color: AppTheme.primary600,
-        onRefresh: () async => getData(force: true),
-        child: _buildBody(),
-      ),
+      onRefresh: () => getData(force: true),
+      body: _buildBody(),
     );
   }
 

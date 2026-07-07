@@ -278,16 +278,31 @@ class LoginScreenBody extends StatelessWidget {
 
   Widget _loginHero() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
       child: Column(
         children: [
-          Image.asset(
-            'images/logo-removebg-preview.png',
-            width: 220,
-            height: 64,
-            fit: BoxFit.contain,
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0D47A1).withValues(alpha: 0.22),
+                  blurRadius: 20,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Image.asset(
+              'images/logo-removebg-preview.png',
+              width: 200,
+              height: 58,
+              fit: BoxFit.contain,
+            ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           Text(
             'WTMS',
             style: GoogleFonts.prompt(
@@ -296,6 +311,13 @@ class LoginScreenBody extends StatelessWidget {
               color: Colors.white,
               letterSpacing: 0.5,
               height: 1.2,
+              shadows: const [
+                Shadow(
+                  color: Color(0x40000000),
+                  blurRadius: 6,
+                  offset: Offset(0, 1),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 4),
@@ -304,8 +326,15 @@ class LoginScreenBody extends StatelessWidget {
             style: GoogleFonts.prompt(
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: Colors.white.withValues(alpha: 0.88),
+              color: Colors.white.withValues(alpha: 0.92),
               height: 1.3,
+              shadows: const [
+                Shadow(
+                  color: Color(0x33000000),
+                  blurRadius: 4,
+                  offset: Offset(0, 1),
+                ),
+              ],
             ),
           ),
         ],
@@ -345,10 +374,12 @@ class LoginScreenBody extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
+                  const Color(0xFF0D47A1),
                   AppTheme.primary800,
                   AppTheme.primary600,
-                  AppTheme.primary500.withValues(alpha: 0.92),
+                  AppTheme.primary100,
                 ],
+                stops: const [0.0, 0.35, 0.72, 1.0],
               ),
             ),
           ),

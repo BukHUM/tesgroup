@@ -220,7 +220,7 @@ class FactoryTruckOperationsService
             $visit = $visitsByCar[$carId.'|'.$factoryId] ?? null;
             $checkin = $this->resolveGroupCheckin($txs, $carId, (int) ($first->driver_id ?? 0), $checkins, $visit);
 
-            if (! $this->isActiveTruck($stats)) {
+            if (! $this->isActiveTruck($stats, $visit)) {
                 continue;
             }
 
@@ -317,12 +317,12 @@ class FactoryTruckOperationsService
             $factoryId = (int) $first->factory_id;
 
             $stats = $this->summarizeTransactions($txs);
-            if ($stats['stops_total'] === 0 || ! $this->isActiveTruck($stats)) {
-                continue;
-            }
-
             $checkins = $this->factoryCheckinsForDate($workDate);
             $visit = $this->visitsByCarForDate($workDate, $routeIds)[$carId.'|'.$factoryId] ?? null;
+
+            if ($stats['stops_total'] === 0 || ! $this->isActiveTruck($stats, $visit)) {
+                continue;
+            }
             $checkin = $this->resolveGroupCheckin($txs, $carId, (int) ($first->driver_id ?? 0), $checkins, $visit);
 
             $phase = $this->resolveTruckPhase($stats, $visit, $checkin);
@@ -1010,13 +1010,21 @@ class FactoryTruckOperationsService
 
     /**
      * แสดงรถที่มีแผนเก็บขนวันนี้และยังไม่รับมอบครบทุกจุด (ไม่บังคับเช็คอินก่อน)
+     * รวมรถที่ชั่งครบแล้วแต่ visit ยังรออนุมัติ
      *
      * @param  array<string, mixed>  $stats
      */
-    private function isActiveTruck(array $stats): bool
+    private function isActiveTruck(array $stats, ?FactoryVisit $visit = null): bool
     {
         if ($stats['stops_total'] === 0) {
             return false;
+        }
+
+        if ($visit !== null && in_array($visit->status, [
+            FactoryVisitStatus::PENDING_APPROVAL,
+            FactoryVisitStatus::TARE_WEIGHED,
+        ], true)) {
+            return true;
         }
 
         return $stats['stops_done_factory'] < $stats['stops_total'];

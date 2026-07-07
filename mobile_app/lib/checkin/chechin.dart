@@ -39,6 +39,7 @@ class _CheckINState extends State<CheckIN> {
       },
       child: TesScreenScaffold(
         title: 'รายการสแกนเข้างาน',
+        onRefresh: () async => getLocalCheckIN(),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context, chkinUserinfo),
@@ -55,6 +56,7 @@ class _CheckINState extends State<CheckIN> {
         ],
         body: Center(
           child: SingleChildScrollView(
+            physics: tesRefreshScrollPhysics,
             padding: const EdgeInsets.all(AppTheme.screenPaddingH),
             child: Column(
               children: <Widget>[

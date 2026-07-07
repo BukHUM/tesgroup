@@ -44,16 +44,11 @@ class _FactoryDTLPageState extends State<FactoryDTLPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'รายการกำจัดมูลฝอย',
-      actions: [
-        IconButton(
-          tooltip: 'โหลดใหม่',
-          icon: const Icon(Icons.refresh),
-          onPressed: () => unawaited(getData()),
-        ),
-      ],
+      onRefresh: getData,
       body: ListView(
         shrinkWrap: true,
         controller: scrollController,
+        physics: tesRefreshScrollPhysics,
         children: <Widget>[
           if (_isLoading) const FactoryDtlLoadingBanner(),
           const SizedBox(height: 20),

@@ -166,7 +166,14 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'ลูกค้ายืนยัน PIN',
-      body: Padding(
+      onRefresh: () async {
+        if (_waitingPortal) {
+          await _pollPortalConfirm();
+        } else {
+          setState(() {});
+        }
+      },
+      body: TesScrollableForRefresh(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

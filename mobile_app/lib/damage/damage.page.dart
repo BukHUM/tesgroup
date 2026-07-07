@@ -46,17 +46,12 @@ class DamagePageState extends State<DamagePage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'แจ้งถังชำรุด / จำหน่ายถัง',
-      actions: [
-        IconButton(
-          tooltip: 'โหลดใหม่',
-          icon: const Icon(Icons.refresh),
-          onPressed: _loadList,
-        ),
-      ],
+      onRefresh: _loadList,
       body: Column(
         children: <Widget>[
           Expanded(
             child: ListView(
+              physics: tesRefreshScrollPhysics,
               children: <Widget>[
                 if (_isLoading)
                   const InlineLoadingBanner(message: 'กำลังโหลดรายการ…'),

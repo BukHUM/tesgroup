@@ -57,14 +57,18 @@ class _ImagesDocA5PageState extends State<ImagesDocA5Page> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'รายการพิมพ์เอกสาร',
+      onRefresh: _loadDocs,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_isLoading) _loadingBanner(),
           Expanded(
             child: _isLoading && contrl.doca5.isEmpty
-                ? const SizedBox.shrink()
+                ? const TesScrollableForRefresh(
+                    child: SizedBox.shrink(),
+                  )
                 : ListView.builder(
+              physics: tesRefreshScrollPhysics,
               shrinkWrap: true,
               itemCount: contrl.doca5.length,
               itemBuilder: (context, index) {

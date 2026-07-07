@@ -81,9 +81,11 @@ class _OpenCameraPageState extends State<OpenCameraPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'ถ่าย / เลือกรูป',
+      onRefresh: () async => setState(() {}),
       body: Stack(
         children: <Widget>[
           ListView(
+            physics: tesRefreshScrollPhysics,
             padding: const EdgeInsets.all(AppTheme.screenPaddingH),
             children: <Widget>[
               Center(child: ClipRRect(

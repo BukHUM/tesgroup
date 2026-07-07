@@ -119,6 +119,67 @@ class FactoryTruckDashboardStatusTest extends TestCase
         $this->assertSame('at_factory', $status['key']);
     }
 
+    public function test_active_truck_stays_visible_while_visit_pending_approval(): void
+    {
+        $stats = [
+            'stops_total' => 1,
+            'stops_done_factory' => 1,
+            'stops_collected' => 0,
+            'stops_en_route' => 0,
+            'stops_factory_checked_in' => 0,
+            'stops_in_progress' => 0,
+            'stops_pending' => 0,
+        ];
+        $visit = new FactoryVisit(['status' => FactoryVisitStatus::PENDING_APPROVAL]);
+
+        $this->assertTrue($this->invokeIsActiveTruck($stats, $visit));
+    }
+
+    public function test_active_truck_hidden_when_all_stops_done_and_no_open_visit(): void
+    {
+        $stats = [
+            'stops_total' => 1,
+            'stops_done_factory' => 1,
+            'stops_collected' => 0,
+            'stops_en_route' => 0,
+            'stops_factory_checked_in' => 0,
+            'stops_in_progress' => 0,
+            'stops_pending' => 0,
+        ];
+
+        $this->assertFalse($this->invokeIsActiveTruck($stats, null));
+    }
+
+    public function test_dashboard_status_pending_approval_when_visit_weighed(): void
+    {
+        $stats = [
+            'stops_total' => 1,
+            'stops_done_factory' => 0,
+            'stops_collected' => 1,
+            'stops_en_route' => 0,
+            'stops_factory_checked_in' => 1,
+            'stops_in_progress' => 0,
+            'stops_pending' => 0,
+        ];
+        $visit = new FactoryVisit(['status' => FactoryVisitStatus::PENDING_APPROVAL]);
+
+        $status = $this->invokeDashboardStatus($stats, $visit, null);
+
+        $this->assertSame('pending_approval', $status['key']);
+        $this->assertSame('รออนุมัติ', $status['label']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $stats
+     */
+    private function invokeIsActiveTruck(array $stats, ?FactoryVisit $visit): bool
+    {
+        $method = new ReflectionMethod(FactoryTruckOperationsService::class, 'isActiveTruck');
+        $method->setAccessible(true);
+
+        return $method->invoke($this->service, $stats, $visit);
+    }
+
     /**
      * @param  array<string, mixed>  $stats
      * @return array{key: string, label: string}

@@ -68,6 +68,13 @@ class _ChangeState extends State<Change> {
         title: _isHospitalDrop
             ? 'สแกนถังลงโรงพยาบาล'
             : 'ลงถังไว้$titleAppbar',
+        onRefresh: () async {
+          if (_isHospitalDrop) {
+            await _loadHospitalDropPage();
+          } else {
+            await getData();
+          }
+        },
         body: _isHospitalDrop ? _hospitalDropBody() : _factoryDropBody(),
         bottomNavigationBar: TesBottomBar(
           child: Row(
@@ -82,7 +89,7 @@ class _ChangeState extends State<Change> {
 
   Widget _hospitalDropBody() {
     return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
+      physics: tesRefreshScrollPhysics,
       padding: const EdgeInsets.fromLTRB(
         AppTheme.screenPaddingH,
         AppTheme.gapMd,
@@ -122,6 +129,7 @@ class _ChangeState extends State<Change> {
     final truckCount = _countBins(dataGroup2);
 
     return ListView(
+      physics: tesRefreshScrollPhysics,
       padding: const EdgeInsets.fromLTRB(
         AppTheme.screenPaddingH,
         AppTheme.gapMd,

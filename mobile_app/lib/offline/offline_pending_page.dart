@@ -93,14 +93,18 @@ class _OfflinePendingPageState extends State<OfflinePendingPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'รายการรอส่ง',
+      onRefresh: _load,
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(AppTheme.screenPaddingH),
-                children: [
+          ? const TesScrollableForRefresh(
+              child: SizedBox(
+                height: 200,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            )
+          : ListView(
+              physics: tesRefreshScrollPhysics,
+              padding: const EdgeInsets.all(AppTheme.screenPaddingH),
+              children: [
                   if (_error != null) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -147,7 +151,6 @@ class _OfflinePendingPageState extends State<OfflinePendingPage> {
                     ),
                 ],
               ),
-            ),
       bottomNavigationBar: TesBottomBar(
         child: FilledButton.icon(
           onPressed: _syncing ? null : _retrySync,

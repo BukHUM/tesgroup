@@ -36,14 +36,10 @@ class _CaptureBinPageState extends State<CaptureBinPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'ภาพถ่ายถัง #${widget.qrcode}',
+      onRefresh: () async {
+        contrl.getImageServer(context, setState);
+      },
       actions: [
-        IconButton(
-          tooltip: 'โหลดรูปจากเซิร์ฟเวอร์',
-          icon: const Icon(Icons.refresh),
-          onPressed: () {
-            contrl.getImageServer(context, setState);
-          },
-        ),
         IconButton(
           tooltip: 'หน้าทดสอบกล้อง',
           icon: const Icon(Icons.camera_alt_outlined),
@@ -56,6 +52,7 @@ class _CaptureBinPageState extends State<CaptureBinPage> {
         children: <Widget>[
           Expanded(
             child: ListView(
+              physics: tesRefreshScrollPhysics,
               children: <Widget>[
                 const SizedBox(height: 24),
                 compnt.boxImage(context, setState, contrl, contrl.img1, 1),

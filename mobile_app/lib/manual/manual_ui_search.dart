@@ -61,6 +61,7 @@ class ManualSearchPanel extends StatelessWidget {
         ),
         Expanded(
           child: ListView.builder(
+            physics: tesRefreshScrollPhysics,
             padding: const EdgeInsets.only(bottom: AppTheme.gapXl),
             itemCount: contrl.allPOS.length,
             itemBuilder: (context, index) {

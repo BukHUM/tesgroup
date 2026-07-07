@@ -2,6 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// Scroll physics for pull-to-refresh on list and form screens.
+const tesRefreshScrollPhysics = AlwaysScrollableScrollPhysics();
+
+/// Wraps short content so [RefreshIndicator] can trigger when pulled down.
+class TesScrollableForRefresh extends StatelessWidget {
+  const TesScrollableForRefresh({
+    super.key,
+    required this.child,
+    this.controller,
+    this.padding,
+  });
+
+  final Widget child;
+  final ScrollController? controller;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          controller: controller,
+          physics: tesRefreshScrollPhysics,
+          padding: padding,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// Inner flows: [AppTheme.gray50] scaffold + themed app bar + optional FAB.
 class TesScreenScaffold extends StatelessWidget {
   const TesScreenScaffold({
@@ -14,6 +48,7 @@ class TesScreenScaffold extends StatelessWidget {
     this.floatingActionButton,
     this.resizeToAvoidBottomInset,
     this.bottomNavigationBar,
+    this.onRefresh,
   });
 
   final String title;
@@ -24,10 +59,20 @@ class TesScreenScaffold extends StatelessWidget {
   final Widget? floatingActionButton;
   final bool? resizeToAvoidBottomInset;
   final Widget? bottomNavigationBar;
+  final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
     final canPop = Navigator.of(context).canPop();
+    Widget bodyContent = body;
+    if (onRefresh != null) {
+      bodyContent = RefreshIndicator(
+        color: AppTheme.primary600,
+        onRefresh: onRefresh!,
+        child: bodyContent,
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppTheme.gray50,
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
@@ -57,7 +102,7 @@ class TesScreenScaffold extends StatelessWidget {
         child: MediaQuery.removePadding(
           context: context,
           removeBottom: true,
-          child: body,
+          child: bodyContent,
         ),
       ),
       floatingActionButton: floatingActionButton,

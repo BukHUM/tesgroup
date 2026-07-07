@@ -157,13 +157,12 @@ class _ScanState extends State<Scan> {
         },
         child: TesScreenScaffold(
           title: 'สแกนบัตรเข้างาน',
-          body: SafeArea(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
+          onRefresh: () async => setState(() {}),
+          body: TesScrollableForRefresh(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
                     Text(
                       'Qrcode: $_qrcode',
                       textAlign: TextAlign.center,
@@ -204,11 +203,10 @@ class _ScanState extends State<Scan> {
                     btnOK(),
                     const SizedBox(height: 24),
                   ],
-                ),
-              ),
             ),
           ),
-        ));
+        ),
+    );
   }
 
 

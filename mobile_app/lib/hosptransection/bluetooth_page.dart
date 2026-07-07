@@ -45,7 +45,9 @@ class _BluetoothMyPageState extends State<BluetoothMyPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'Bluetooth',
+      onRefresh: () async => setState(() {}),
       body: ListView(
+        physics: tesRefreshScrollPhysics,
         padding: const EdgeInsets.all(AppTheme.screenPaddingH),
         children: <Widget>[
           FilledButton(

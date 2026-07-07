@@ -208,24 +208,21 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'ชั่งทั้งคัน',
-      actions: [
-        IconButton(
-          tooltip: 'โหลดใหม่',
-          icon: const Icon(Icons.refresh),
-          onPressed: _loading ? null : _load,
-        ),
-      ],
+      onRefresh: _load,
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              color: AppTheme.primary600,
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.only(
-                  top: AppTheme.gapMd,
-                  bottom: AppTheme.gapXl,
-                ),
-                children: [
+          ? const TesScrollableForRefresh(
+              child: SizedBox(
+                height: 240,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            )
+          : ListView(
+              physics: tesRefreshScrollPhysics,
+              padding: const EdgeInsets.only(
+                top: AppTheme.gapMd,
+                bottom: AppTheme.gapXl,
+              ),
+              children: [
                   FactoryVisitHeaderCard(visit: _visit, phase: _phase),
                   const SizedBox(height: AppTheme.gapSm),
                   FactoryVisitWeightMetricsCard(phase: _phase),
@@ -269,7 +266,6 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                   ],
                 ],
               ),
-            ),
     );
   }
 

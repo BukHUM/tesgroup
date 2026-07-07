@@ -36,14 +36,22 @@ class _FactoryVisitListPageState extends State<FactoryVisitListPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'รับมอบที่โรงกำจัด',
-      actions: [
-        IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
-      ],
+      onRefresh: _load,
       body: _loading
-          ? const InlineLoadingBanner(message: 'กำลังโหลด…')
+          ? const TesScrollableForRefresh(
+              child: InlineLoadingBanner(message: 'กำลังโหลด…'),
+            )
           : _items.isEmpty
-              ? Center(child: Text('ไม่มีรถรอรับวันนี้', style: AppTheme.prompt(fontSize: 15)))
+              ? TesScrollableForRefresh(
+                  child: Center(
+                    child: Text(
+                      'ไม่มีรถรอรับวันนี้',
+                      style: AppTheme.prompt(fontSize: 15),
+                    ),
+                  ),
+                )
               : ListView.separated(
+                  physics: tesRefreshScrollPhysics,
                   padding: const EdgeInsets.all(12),
                   itemCount: _items.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 8),

@@ -65,7 +65,9 @@ class _SignaturePageState extends State<SignaturePage> {
       },
       child: TesScreenScaffold(
         title: 'ลงลายเซ็นต์ ${SignaturePreviewList.typeDisplayName(widget.signatueType)}',
+        onRefresh: () async => setState(() {}),
         body: ListView(
+          physics: tesRefreshScrollPhysics,
           children: <Widget>[
             if (_isSaving)
               const InlineLoadingBanner(message: 'กำลังบันทึกลายเซ็น…'),

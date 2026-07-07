@@ -116,6 +116,7 @@ class ManualTankPanel extends StatelessWidget {
 
   Widget _listTank(BuildContext context) {
     return ListView.builder(
+      physics: tesRefreshScrollPhysics,
       padding: const EdgeInsets.only(bottom: 100),
       itemCount: contrl.datas.length,
       itemBuilder: (context, index) {

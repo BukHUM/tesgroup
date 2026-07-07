@@ -64,6 +64,7 @@ class _FirstWeightHospitalState extends State<FirstWeightHospital> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: txtTitleAppBar,
+      onRefresh: getDATA,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),
         onPressed: () => Navigator.pop(context, null),

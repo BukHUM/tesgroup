@@ -66,7 +66,7 @@
             'subtitle' => 'คัน',
             'color' => 'warning',
             'icon' => 'fas fa-clock',
-            'description' => 'เก็บเสร็จแล้วจากวันก่อนหน้า — ยังไม่เช็คอินที่โรงกำจัด',
+            'description' => 'งานค้างจากวันก่อน + รถที่ถึงโรง/รออนุมัติวันนี้',
             'filter' => 'overdue_carryover',
             'emphasis' => $overdueTrucksCount > 0,
         ],
@@ -173,7 +173,7 @@
                                 </div>
                                 <p class="text-[10px] text-gray-400 mt-0.5">{{ $pct }}% · {{ $trucksActive }} คัน</p>
                             @elseif(($stat['filter'] ?? '') === 'overdue_carryover' && $overdueTrucksCount > 0)
-                                <p class="text-[10px] font-medium text-amber-700 mt-0.5">กดเพื่อดูรายการ — เช็คอิน / รับมอบ</p>
+                                <p class="text-[10px] font-medium text-amber-700 mt-0.5">กดเพื่อดูงานค้างและรถที่โรงวันนี้</p>
                             @endif
                         </div>
                     @endif
@@ -223,19 +223,21 @@
                                 $workDateLabel = $isOverdueCarryover
                                     ? \Carbon\Carbon::parse($t['work_date'] ?? $date)->format('d/m/Y')
                                     : null;
-                                $statusKey = $isOverdueCarryover
-                                    ? 'overdue_carryover'
-                                    : ($t['dashboard_status_key'] ?? $t['phase'] ?? '');
-                                if ($statusKey === 'weighed') {
-                                    $statusKey = 'pending_approval';
+                                $dashboardKey = $t['dashboard_status_key'] ?? $t['phase'] ?? '';
+                                if ($dashboardKey === 'weighed') {
+                                    $dashboardKey = 'pending_approval';
                                 }
-                                $statusLabel = $isOverdueCarryover
+                                $statusKey = $isOverdueCarryover
+                                    && ! in_array($dashboardKey, ['pending_approval', 'at_factory'], true)
+                                    ? 'overdue_carryover'
+                                    : $dashboardKey;
+                                $statusLabel = $statusKey === 'overdue_carryover'
                                     ? 'รอรับที่โรงกำจัด'
                                     : ($statusKey === 'pending_approval'
                                         ? 'รออนุมัติ'
                                         : ($t['dashboard_status_label'] ?? $t['phase_label'] ?? '—'));
-                                $pendingApproval = ! $isOverdueCarryover && $statusKey === 'pending_approval';
-                                $atFactory = ! $isOverdueCarryover && $statusKey === 'at_factory';
+                                $pendingApproval = $statusKey === 'pending_approval';
+                                $atFactory = $statusKey === 'at_factory';
                                 $routeCode = $t['route_code_label'] ?? '—';
                                 $collected = (int) ($t['stops_collected'] ?? 0);
                                 $total = max(1, (int) ($t['stops_total'] ?? 0));
@@ -348,6 +350,8 @@
         warning: 'border-amber-500 bg-amber-50/70 shadow-[0_4px_14px_-2px_rgb(245_158_11/0.3)]',
     };
 
+    const fvFactoryAttentionKeys = ['at_factory', 'pending_approval', 'weighed'];
+
     function filterFactoryTrucks(status) {
         const cards = document.querySelectorAll('.fv-stats-card');
         const rows = document.querySelectorAll('.fv-truck-row');
@@ -373,7 +377,7 @@
             const key = row.dataset.statusKey || '';
             const isCarryover = row.dataset.carryover === '1';
             const show = status === 'all'
-                || (status === 'overdue_carryover' && isCarryover)
+                || (status === 'overdue_carryover' && (isCarryover || fvFactoryAttentionKeys.includes(key)))
                 || (! isCarryover && key === status)
                 || (! isCarryover && status === 'pending_approval' && key === 'weighed');
             row.classList.toggle('hidden', !show);

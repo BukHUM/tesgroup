@@ -36,7 +36,9 @@ class _FirstWeightState extends State<FirstWeight> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: contrl.txtTitle,
+      onRefresh: () async => setState(() {}),
       body: ListView(
+        physics: tesRefreshScrollPhysics,
         padding: const EdgeInsets.only(bottom: AppTheme.gapXl),
         children: <Widget>[
           compnt.setupPanel(contrl, setState),

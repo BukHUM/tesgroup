@@ -21,11 +21,14 @@ class _Doc011PageState extends State<Doc011Page> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
         title: title,
-        body: Center(
-          child: FilledButton.icon(
-            icon: const Icon(Icons.print),
-            label: const Text('พิมพ์ตัวอย่าง'),
-            onPressed: _printDocument,
+        onRefresh: () async => setState(() {}),
+        body: TesScrollableForRefresh(
+          child: Center(
+            child: FilledButton.icon(
+              icon: const Icon(Icons.print),
+              label: const Text('พิมพ์ตัวอย่าง'),
+              onPressed: _printDocument,
+            ),
           ),
         ),
       );

@@ -376,13 +376,14 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
 
     return TesScreenScaffold(
       title: 'ปิดงาน / คืนอุปกรณ์',
+      onRefresh: _bootstrap,
       body: Column(
         children: <Widget>[
           if (_submitting || _loadingStatus)
             const LinearProgressIndicator(minHeight: 2),
           Expanded(
             child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
+              physics: tesRefreshScrollPhysics,
               padding: const EdgeInsets.fromLTRB(
                 AppTheme.screenPaddingH,
                 AppTheme.gapLg,

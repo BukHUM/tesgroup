@@ -65,7 +65,8 @@ class _EquipmentOnTruckScanPageState extends State<EquipmentOnTruckScanPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'สแกนอุปกรณ์ขึ้นรถ',
-      body: Padding(
+      onRefresh: () async => setState(() {}),
+      body: TesScrollableForRefresh(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

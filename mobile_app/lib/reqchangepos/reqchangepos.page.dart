@@ -33,6 +33,7 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'ร้องขอเปลี่ยนข้อมูลถัง',
+      onRefresh: getDATA,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),
         onPressed: () => Navigator.pop(context, null),
@@ -168,6 +169,7 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
                       ),
                     )
                   : ListView.builder(
+            physics: tesRefreshScrollPhysics,
             padding: const EdgeInsets.only(bottom: 88),
             itemCount: contrl.host.length,
             itemBuilder: (context, index) {
@@ -209,6 +211,7 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
 
   Widget listTank() {
     return ListView.builder(
+      physics: tesRefreshScrollPhysics,
       padding: const EdgeInsets.symmetric(horizontal: AppTheme.gapSm),
       itemCount: contrl.reqData.length,
       itemBuilder: (context, index) {

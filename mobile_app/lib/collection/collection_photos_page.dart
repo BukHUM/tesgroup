@@ -95,7 +95,9 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'ถ่ายรูปหลักฐาน',
+      onRefresh: _load,
       body: ListView(
+        physics: tesRefreshScrollPhysics,
         padding: const EdgeInsets.all(16),
         children: [
           Text(widget.parameters.hospitalname, style: AppTheme.prompt(fontSize: 16, color: AppTheme.primary600)),

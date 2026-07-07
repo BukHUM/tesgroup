@@ -93,12 +93,13 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
       },
       child: TesScreenScaffold(
         title: 'สแกนเข้างาน / อุปกรณ์ขึ้นรถ',
+        onRefresh: getData,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(_exitResultForParent()),
         ),
         body: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
+          physics: tesRefreshScrollPhysics,
           padding: const EdgeInsets.fromLTRB(
             AppTheme.screenPaddingH,
             AppTheme.gapLg,

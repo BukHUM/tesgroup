@@ -11,12 +11,14 @@ class PrintReceiptByManual extends StatelessWidget {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'พิมพ์ใบเสร็จ (Manual)',
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
+      onRefresh: () async {},
+      body: TesScrollableForRefresh(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
               Icon(Icons.print_disabled, size: 56, color: AppTheme.primary500),
               const SizedBox(height: 16),
               Text(
@@ -29,6 +31,7 @@ class PrintReceiptByManual extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

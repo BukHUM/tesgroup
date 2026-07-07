@@ -149,7 +149,9 @@ class _BagWeighPageState extends State<BagWeighPage> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'ชั่งถุงติดเชื้อ',
+      onRefresh: () async => setState(() {}),
       body: ListView(
+        physics: tesRefreshScrollPhysics,
         padding: const EdgeInsets.all(16),
         children: [
           Text(

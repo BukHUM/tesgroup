@@ -515,23 +515,15 @@ class _HospitalsState extends State<Hospitals> {
               ),
             ),
           ),
-        IconButton(
-          tooltip: 'โหลดใหม่',
-          icon: const Icon(Icons.refresh),
-          onPressed: () => _reloadConfigAndList(),
-        ),
       ],
       bottomNavigationBar: _backlogResolveBottomBar(),
-      body: RefreshIndicator(
-        color: AppTheme.primary600,
-        onRefresh: () async {
-          await _reloadConfigAndList();
-          await _statsPanelKey.currentState?.refreshStats();
-        },
-        child: ListenableBuilder(
-          listenable: MobileConfigService.instance,
-          builder: (context, _) => _buildBody(),
-        ),
+      onRefresh: () async {
+        await _reloadConfigAndList();
+        await _statsPanelKey.currentState?.refreshStats();
+      },
+      body: ListenableBuilder(
+        listenable: MobileConfigService.instance,
+        builder: (context, _) => _buildBody(),
       ),
     );
   }

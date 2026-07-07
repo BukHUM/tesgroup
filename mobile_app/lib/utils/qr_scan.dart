@@ -62,6 +62,7 @@ class _BarcodeScanPageState extends State<_BarcodeScanPage> {
       },
       child: TesScreenScaffold(
         title: 'สแกน QR Code',
+        onRefresh: () async => setState(() {}),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => _finish(null),

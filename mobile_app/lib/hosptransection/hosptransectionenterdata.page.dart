@@ -80,6 +80,7 @@ class _HospTransectionEnterDataState extends State<HospTransectionEnterData> {
       },
       child: TesScreenScaffold(
         title: 'บันทึกน้ำหนักมูลฝอย(คีย์มือ)',
+        onRefresh: _bootstrap,
         actions: [
           IconButton(
             tooltip: 'สแกนคิวอาร์',
@@ -92,6 +93,7 @@ class _HospTransectionEnterDataState extends State<HospTransectionEnterData> {
           ),
         ],
         body: ListView(
+          physics: tesRefreshScrollPhysics,
           children: <Widget>[
             Column(
               children: <Widget>[
