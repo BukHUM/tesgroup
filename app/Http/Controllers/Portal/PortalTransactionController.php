@@ -65,19 +65,17 @@ class PortalTransactionController extends Controller
         abort_if(! $row, 404);
 
         $hospital = $this->portalQuery->hospital($hospitalId);
-        $status = $this->portalQuery->statusBadge($row);
-        $seriesBadge = TransactionListStatus::seriesBadge(
-            $row->recurrence_series_id,
-            (int) ($row->recurrence_index ?? 0),
-        );
-
         $confirmReview = $this->confirmPresenter->forTransaction($row);
+        $portalSyncState = $confirmReview['portal_sync_state'] ?? '';
+        $portalBadge = TransactionListStatus::portalListBadge(
+            $row,
+            is_string($portalSyncState) && $portalSyncState !== '' ? $portalSyncState : null,
+        );
 
         return view('portal.transactions.show', [
             'hospital' => $hospital,
             'transaction' => $row,
-            'status' => $status,
-            'seriesBadge' => $seriesBadge,
+            'portalBadge' => $portalBadge,
             'driverName' => $this->personnel->resolvedDriverName($row),
             'workerNames' => $this->personnel->workerNames($row),
             'timeIn' => $this->portalQuery->formatTime($row->time_in),

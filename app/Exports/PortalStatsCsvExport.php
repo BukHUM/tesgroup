@@ -20,7 +20,7 @@ class PortalStatsCsvExport
             fputcsv($out, ['โรงพยาบาล', $hospitalName]);
             fputcsv($out, ['ช่วงเวลา', $months.' เดือนล่าสุด']);
             fputcsv($out, []);
-            fputcsv($out, ['เดือน', 'งานทั้งหมด', 'ยืนยันแล้ว', 'คะแนนเฉลี่ย']);
+            fputcsv($out, ['เดือน', 'งานถึงกำหนด', 'ยืนยันแล้ว', 'คะแนนเฉลี่ย']);
             foreach ($rows as $row) {
                 fputcsv($out, [
                     $row['month'],

@@ -64,23 +64,147 @@ final class PortalSyncState
         };
     }
 
+    public static function customerLabelForTransaction(object $transaction, string $state): string
+    {
+        if (in_array($state, [self::SYNCING, self::AWAITING_EVIDENCE], true)
+            && ! TransactionListStatus::hasOperationalActivity($transaction)) {
+            return TransactionListStatus::resolve($transaction)['label'];
+        }
+
+        return self::customerLabel($state);
+    }
+
+    public static function shouldShowEvidenceWorkflow(object $transaction, string $state): bool
+    {
+        if (! self::isCustomerVisible($state)) {
+            return false;
+        }
+
+        if (in_array($state, [self::READY_TO_CONFIRM, self::CONFIRMED], true)) {
+            return true;
+        }
+
+        return TransactionListStatus::hasOperationalActivity($transaction);
+    }
+
     /**
-     * @return array{label: string, badge_class: string}|null
+     * แบนเนอร์สถานะบนหน้ารายละเอียดพอร์ทัล
+     *
+     * @return array{label: string, hint: string, modifier: string, icon: string}
+     */
+    public static function detailBannerForTransaction(object $transaction, string $state): array
+    {
+        if (self::shouldShowEvidenceWorkflow($transaction, $state)) {
+            return match ($state) {
+                self::READY_TO_CONFIRM => [
+                    'label' => self::customerLabel($state),
+                    'hint' => 'ตรวจสอบน้ำหนักและรูปด้านล่าง แล้วกรอก PIN เพื่อยืนยัน',
+                    'modifier' => 'confirm',
+                    'icon' => 'fa-key',
+                ],
+                self::CONFIRMED => [
+                    'label' => self::customerLabel($state),
+                    'hint' => '',
+                    'modifier' => 'confirmed',
+                    'icon' => 'fa-circle-check',
+                ],
+                self::SYNCING => [
+                    'label' => self::customerLabel($state),
+                    'hint' => 'ข้อมูลกำลังอัปเดต — รอสักครู่',
+                    'modifier' => 'syncing',
+                    'icon' => 'fa-cloud-arrow-up',
+                ],
+                default => [
+                    'label' => self::customerLabel($state),
+                    'hint' => 'ทีมกำลังบันทึกผลการเก็บขน',
+                    'modifier' => 'collecting',
+                    'icon' => 'fa-truck-ramp-box',
+                ],
+            };
+        }
+
+        $badge = TransactionListStatus::portalListBadge($transaction, null);
+
+        return [
+            'label' => $badge['label'],
+            'hint' => self::collectionHintForKey($badge['key']),
+            'modifier' => self::detailModifierFromBadge($badge['badge_class']),
+            'icon' => $badge['icon'],
+        ];
+    }
+
+    private static function collectionHintForKey(string $key): string
+    {
+        return match ($key) {
+            'scheduled' => 'รอทีมเข้าเก็บตามวันและเวลาที่กำหนด',
+            'pending' => 'ทีมเก็บขนจะเข้ามาตามเวลานัดหมาย',
+            'overdue' => 'เกินกำหนดนัด — ทีมจะจัดการโดยเร็วที่สุด',
+            'departing', 'near_arrival' => 'รถกำลังเดินทางมายังโรงพยาบาล',
+            'in_progress', 'arrived' => 'ทีมกำลังเก็บขนที่หน้างาน',
+            'en_route_factory' => 'ขยะกำลังถูกส่งไปยังศูนย์กำจัด',
+            'factory_checked_in' => 'ถึงศูนย์กำจัดแล้ว — รอดำเนินการเสร็จสิ้น',
+            'completed', 'factory_completed' => 'งานเก็บขนเสร็จสมบูรณ์แล้ว',
+            default => '',
+        };
+    }
+
+    private static function detailModifierFromBadge(string $badgeClass): string
+    {
+        if (preg_match('/--([a-z0-9-]+)/', $badgeClass, $matches)) {
+            return $matches[1];
+        }
+
+        return 'pending';
+    }
+
+    /**
+     * Badge รายการ — ใช้เฉพาะเมื่อเริ่มเก็บขนแล้ว (ไม่ทับสถานะ "รอเก็บขน" / "นัดเก็บขน")
+     *
+     * @return array{label: string, badge_class: string, icon: string, icon_wrap_class: string}|null
+     */
+    public static function listBadgeForTransaction(object $transaction, string $state): ?array
+    {
+        if (! self::isCustomerVisible($state)) {
+            return null;
+        }
+
+        if (in_array($state, [self::SYNCING, self::AWAITING_EVIDENCE], true)
+            && ! TransactionListStatus::hasOperationalActivity($transaction)) {
+            return null;
+        }
+
+        return self::listBadge($state);
+    }
+
+    /**
+     * @return array{label: string, badge_class: string, icon: string, icon_wrap_class: string}|null
      */
     public static function listBadge(string $state): ?array
     {
         return match ($state) {
-            self::SYNCING, self::AWAITING_EVIDENCE => [
-                'label' => 'รอข้อมูล',
-                'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800',
+            self::SYNCING => [
+                'label' => 'กำลังบันทึกข้อมูล',
+                'badge_class' => 'portal-txn-badge portal-txn-badge--syncing',
+                'icon' => 'fa-cloud-arrow-up',
+                'icon_wrap_class' => 'portal-txn-card__icon--syncing',
+            ],
+            self::AWAITING_EVIDENCE => [
+                'label' => 'กำลังเก็บขน',
+                'badge_class' => 'portal-txn-badge portal-txn-badge--collecting',
+                'icon' => 'fa-truck-ramp-box',
+                'icon_wrap_class' => 'portal-txn-card__icon--collecting',
             ],
             self::READY_TO_CONFIRM => [
                 'label' => 'รอยืนยัน',
-                'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800',
+                'badge_class' => 'portal-txn-badge portal-txn-badge--confirm',
+                'icon' => 'fa-key',
+                'icon_wrap_class' => 'portal-txn-card__icon--confirm',
             ],
             self::CONFIRMED => [
                 'label' => 'ยืนยันแล้ว',
-                'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-success-100 text-success-800',
+                'badge_class' => 'portal-txn-badge portal-txn-badge--confirmed',
+                'icon' => 'fa-circle-check',
+                'icon_wrap_class' => 'portal-txn-card__icon--confirmed',
             ],
             default => null,
         };

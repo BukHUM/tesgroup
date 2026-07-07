@@ -243,7 +243,7 @@ final class TransactionListStatus
         if ($docDate && $docDate->gt($today)) {
             return [
                 'key' => 'scheduled',
-                'label' => 'รอถึงวันเก็บขน',
+                'label' => 'นัดเก็บขน',
                 'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-violet-100 text-violet-800',
             ];
         }
@@ -275,7 +275,7 @@ final class TransactionListStatus
         if (self::hasCheckedIn($row)) {
             return [
                 'key' => 'in_progress',
-                'label' => 'กำลังดำเนินการ',
+                'label' => 'กำลังเก็บขน',
                 'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-info-100 text-info-800',
             ];
         }
@@ -295,16 +295,64 @@ final class TransactionListStatus
         if ($docDate && $docDate->lt($today)) {
             return [
                 'key' => 'overdue',
-                'label' => 'เกินกำหนด',
+                'label' => 'ค้างรอเก็บขน',
                 'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-800',
             ];
         }
 
         return [
             'key' => 'pending',
-            'label' => 'รอการดำเนินการ',
+            'label' => 'รอเก็บขน',
             'badge_class' => 'px-2 py-1 text-xs font-semibold rounded-full bg-warning-100 text-warning-800',
         ];
+    }
+
+    /**
+     * Badge สำหรับรายการเก็บขนในพอร์ทัลลูกค้า (ไอคอน + สี)
+     *
+     * @return array{key: string, label: string, badge_class: string, icon: string, icon_wrap_class: string}
+     */
+    public static function portalListBadge(object $row, ?string $syncState = null): array
+    {
+        $base = self::resolve($row);
+        $style = self::portalStyleForKey($base['key']);
+
+        $badge = [
+            'key' => $base['key'],
+            'label' => $base['label'],
+            'badge_class' => 'portal-txn-badge '.$style['badge'],
+            'icon' => $style['icon'],
+            'icon_wrap_class' => 'portal-txn-card__icon '.$style['wrap'],
+        ];
+
+        if ($syncState !== null && $syncState !== '') {
+            $syncBadge = PortalSyncState::listBadgeForTransaction($row, $syncState);
+            if ($syncBadge !== null) {
+                return array_merge($badge, $syncBadge);
+            }
+        }
+
+        return $badge;
+    }
+
+    /**
+     * @return array{badge: string, wrap: string, icon: string}
+     */
+    private static function portalStyleForKey(string $key): array
+    {
+        return match ($key) {
+            'scheduled' => ['badge' => 'portal-txn-badge--scheduled', 'wrap' => 'portal-txn-card__icon--scheduled', 'icon' => 'fa-calendar-check'],
+            'pending' => ['badge' => 'portal-txn-badge--pending', 'wrap' => 'portal-txn-card__icon--pending', 'icon' => 'fa-truck-clock'],
+            'overdue' => ['badge' => 'portal-txn-badge--overdue', 'wrap' => 'portal-txn-card__icon--overdue', 'icon' => 'fa-triangle-exclamation'],
+            'departing' => ['badge' => 'portal-txn-badge--departing', 'wrap' => 'portal-txn-card__icon--departing', 'icon' => 'fa-truck-fast'],
+            'near_arrival' => ['badge' => 'portal-txn-badge--near', 'wrap' => 'portal-txn-card__icon--near', 'icon' => 'fa-location-dot'],
+            'in_progress', 'arrived' => ['badge' => 'portal-txn-badge--in-progress', 'wrap' => 'portal-txn-card__icon--in-progress', 'icon' => 'fa-clipboard-check'],
+            'en_route_factory' => ['badge' => 'portal-txn-badge--en-route', 'wrap' => 'portal-txn-card__icon--en-route', 'icon' => 'fa-road'],
+            'factory_checked_in' => ['badge' => 'portal-txn-badge--factory', 'wrap' => 'portal-txn-card__icon--factory', 'icon' => 'fa-industry'],
+            'completed', 'factory_completed' => ['badge' => 'portal-txn-badge--completed', 'wrap' => 'portal-txn-card__icon--completed', 'icon' => 'fa-circle-check'],
+            'cancelled' => ['badge' => 'portal-txn-badge--cancelled', 'wrap' => 'portal-txn-card__icon--cancelled', 'icon' => 'fa-ban'],
+            default => ['badge' => 'portal-txn-badge--pending', 'wrap' => 'portal-txn-card__icon--pending', 'icon' => 'fa-truck-clock'],
+        };
     }
 
     public static function seriesBadge(?string $seriesId, int $index): ?string

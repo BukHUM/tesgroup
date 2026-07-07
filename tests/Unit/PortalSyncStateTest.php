@@ -52,4 +52,85 @@ class PortalSyncStateTest extends TestCase
         $this->assertSame(PortalSyncState::SYNC_FAILED, $state);
         $this->assertFalse(PortalSyncState::isCustomerVisible($state));
     }
+
+    public function test_list_badge_not_applied_before_collection_starts(): void
+    {
+        $transaction = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->addDay()->format('Y-m-d'),
+            'departure_started_at' => null,
+            'checked_in_at' => null,
+            'hospital_checked_out_at' => null,
+            'completed_at' => null,
+        ];
+
+        $this->assertNull(
+            PortalSyncState::listBadgeForTransaction($transaction, PortalSyncState::AWAITING_EVIDENCE),
+        );
+    }
+
+    public function test_list_badge_applied_after_collection_starts(): void
+    {
+        $transaction = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->format('Y-m-d'),
+            'departure_started_at' => null,
+            'checked_in_at' => now()->toDateTimeString(),
+            'hospital_checked_out_at' => null,
+            'completed_at' => null,
+        ];
+
+        $badge = PortalSyncState::listBadgeForTransaction($transaction, PortalSyncState::AWAITING_EVIDENCE);
+
+        $this->assertNotNull($badge);
+        $this->assertSame('กำลังเก็บขน', $badge['label']);
+    }
+
+    public function test_customer_label_before_collection_uses_schedule_label(): void
+    {
+        $transaction = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->addDays(2)->format('Y-m-d'),
+            'departure_started_at' => null,
+            'checked_in_at' => null,
+            'completed_at' => null,
+        ];
+
+        $this->assertSame(
+            'นัดเก็บขน',
+            PortalSyncState::customerLabelForTransaction($transaction, PortalSyncState::AWAITING_EVIDENCE),
+        );
+    }
+
+    public function test_evidence_workflow_hidden_before_collection_starts(): void
+    {
+        $transaction = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->addDays(2)->format('Y-m-d'),
+            'departure_started_at' => null,
+            'checked_in_at' => null,
+            'completed_at' => null,
+        ];
+
+        $this->assertFalse(
+            PortalSyncState::shouldShowEvidenceWorkflow($transaction, PortalSyncState::AWAITING_EVIDENCE),
+        );
+    }
+
+    public function test_detail_banner_for_scheduled_item(): void
+    {
+        $transaction = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->addDays(2)->format('Y-m-d'),
+            'departure_started_at' => null,
+            'checked_in_at' => null,
+            'completed_at' => null,
+        ];
+
+        $banner = PortalSyncState::detailBannerForTransaction($transaction, PortalSyncState::AWAITING_EVIDENCE);
+
+        $this->assertSame('นัดเก็บขน', $banner['label']);
+        $this->assertSame('รอทีมเข้าเก็บตามวันและเวลาที่กำหนด', $banner['hint']);
+        $this->assertSame('scheduled', $banner['modifier']);
+    }
 }

@@ -444,6 +444,7 @@ class CustomerPortalQueryService
         $until = now()->startOfDay()->addMonths((int) config('portal.upcoming_months', 12))->toDateString();
 
         match ($tab) {
+            PortalTransactionTab::ALL => null,
             PortalTransactionTab::COMPLETED => PortalCustomerCompletion::applyCompletedScope($query),
             PortalTransactionTab::UPCOMING => $query
                 ->tap(fn ($q) => PortalCustomerCompletion::applyOpenScope($q))
@@ -473,6 +474,12 @@ class CustomerPortalQueryService
 
     protected function applyTabOrdering(Builder $query, string $tab): void
     {
+        if ($tab === PortalTransactionTab::ALL) {
+            $query->orderByDesc('doc_date')->orderByDesc('id');
+
+            return;
+        }
+
         if ($tab === PortalTransactionTab::COMPLETED) {
             $query->orderByDesc('doc_date')
                 ->orderByDesc('hospital_checked_out_at')

@@ -17,6 +17,9 @@ final class PortalTransactionTab
 
     public const COMPLETED = 'completed';
 
+    /** แสดงทุกสถานะในช่วงวันที่ (ใช้จากหน้าสถิติ — ไม่แสดงในแท็บ) */
+    public const ALL = 'all';
+
     /**
      * @return array<string, string>
      */
@@ -33,11 +36,16 @@ final class PortalTransactionTab
 
     public static function isValid(?string $tab): bool
     {
-        return $tab !== null && array_key_exists($tab, self::labels());
+        return $tab === self::ALL
+            || ($tab !== null && array_key_exists($tab, self::labels()));
     }
 
     public static function normalize(?string $tab): string
     {
+        if ($tab === self::ALL) {
+            return self::ALL;
+        }
+
         return self::isValid($tab) ? (string) $tab : self::UPCOMING;
     }
 

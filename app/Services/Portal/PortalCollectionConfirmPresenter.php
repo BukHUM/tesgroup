@@ -41,7 +41,9 @@ class PortalCollectionConfirmPresenter
         return [
             'status' => $status,
             'portal_sync_state' => $portalSyncState,
-            'portal_sync_label' => PortalSyncState::customerLabel($portalSyncState),
+            'portal_sync_label' => PortalSyncState::customerLabelForTransaction($transaction, $portalSyncState),
+            'show_evidence_workflow' => PortalSyncState::shouldShowEvidenceWorkflow($transaction, $portalSyncState),
+            'detail_banner' => PortalSyncState::detailBannerForTransaction($transaction, $portalSyncState),
             'evidence_checklist' => PortalSyncState::evidenceChecklist($status, $totalKg),
             'is_bag_mode' => $isBag,
             'bag_count' => $isBag ? (int) ($transaction->qty ?? 0) : 0,

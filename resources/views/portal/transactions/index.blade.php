@@ -67,37 +67,46 @@
     <ul class="portal-list">
         @foreach($transactions as $tx)
             @php
-                $badge = \App\Support\TransactionListStatus::resolve($tx);
                 $syncState = $portalSyncStates[$tx->id] ?? '';
-                $syncBadge = $syncState !== '' ? \App\Support\PortalSyncState::listBadge($syncState) : null;
-                if ($syncBadge !== null && in_array($syncState, [
-                    \App\Support\PortalSyncState::SYNCING,
-                    \App\Support\PortalSyncState::AWAITING_EVIDENCE,
-                    \App\Support\PortalSyncState::READY_TO_CONFIRM,
-                ], true)) {
-                    $badge = $syncBadge;
-                }
+                $badge = \App\Support\TransactionListStatus::portalListBadge($tx, $syncState !== '' ? $syncState : null);
                 $needsPin = $syncState === \App\Support\PortalSyncState::READY_TO_CONFIRM;
             @endphp
             <li class="portal-list__item">
-                <a href="{{ route('portal.transactions.show', $tx->id) }}" class="portal-list__link">
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                            <p class="font-mono text-sm font-semibold text-gray-900">{{ $tx->display_ref_no }}</p>
-                            <p class="mt-0.5 text-sm text-gray-700">
-                                {{ $tx->doc_date?->format('d/m/Y') }}
-                                @if($tx->time_in) · {{ substr((string) $tx->time_in, 0, 5) }} @endif
-                            </p>
-                            @if($tx->wasteType)
-                                <p class="mt-1 text-xs text-gray-500">{{ $tx->wasteType->waste_name }}</p>
-                            @endif
-                            @if($needsPin)
-                                <p class="mt-1 text-xs font-medium text-indigo-800">
-                                    <i class="fas fa-key mr-0.5"></i> รอยืนยัน PIN
-                                </p>
-                            @endif
+                <a href="{{ route('portal.transactions.show', $tx->id) }}" class="portal-list__link portal-txn-card">
+                    <div class="flex items-center gap-3">
+                        <div class="{{ $badge['icon_wrap_class'] }}" aria-hidden="true">
+                            <i class="fas {{ $badge['icon'] }}"></i>
                         </div>
-                        <span class="{{ $badge['badge_class'] }} shrink-0 text-xs">{{ $badge['label'] }}</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="portal-txn-card__ref">{{ $tx->display_ref_no }}</p>
+                                    <p class="portal-txn-card__meta">
+                                        <i class="fas fa-calendar-day" aria-hidden="true"></i>
+                                        <span>
+                                            {{ $tx->doc_date?->format('d/m/Y') }}
+                                            @if($tx->time_in) · {{ substr((string) $tx->time_in, 0, 5) }} @endif
+                                        </span>
+                                    </p>
+                                    @if($tx->wasteType)
+                                        <p class="portal-txn-card__meta portal-txn-card__meta--waste">
+                                            <i class="fas fa-recycle" aria-hidden="true"></i>
+                                            <span>{{ $tx->wasteType->waste_name }}</span>
+                                        </p>
+                                    @endif
+                                    @if($needsPin)
+                                        <p class="portal-txn-card__hint">
+                                            <i class="fas fa-key" aria-hidden="true"></i> รอยืนยัน PIN
+                                        </p>
+                                    @endif
+                                </div>
+                                <span class="{{ $badge['badge_class'] }} shrink-0">
+                                    <i class="fas {{ $badge['icon'] }}" aria-hidden="true"></i>
+                                    {{ $badge['label'] }}
+                                </span>
+                            </div>
+                        </div>
+                        <i class="fas fa-chevron-right portal-txn-card__chevron shrink-0" aria-hidden="true"></i>
                     </div>
                 </a>
             </li>

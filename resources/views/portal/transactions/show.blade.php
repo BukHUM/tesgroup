@@ -12,57 +12,59 @@
 </a>
 
 <div class="tes-card tes-card-static portal-card">
-    <div class="flex flex-wrap items-start justify-between gap-2">
-        <div>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
             <h1 class="font-mono text-lg font-bold text-gray-900">{{ $transaction->display_ref_no }}</h1>
-            <p class="mt-1 text-sm text-gray-600">{{ $transaction->doc_date?->format('d/m/Y') }}</p>
+            <p class="portal-txn-card__meta mt-1">
+                <i class="fas fa-calendar-day" aria-hidden="true"></i>
+                <span>{{ $transaction->doc_date?->format('d/m/Y') }}</span>
+            </p>
         </div>
-        <span class="{{ $status['badge_class'] }}">{{ $status['label'] }}</span>
+        <span class="{{ $portalBadge['badge_class'] }} shrink-0">
+            <i class="fas {{ $portalBadge['icon'] }}" aria-hidden="true"></i>
+            {{ $portalBadge['label'] }}
+        </span>
     </div>
 
-    @if($seriesBadge)
-        <p class="mt-2 text-xs text-violet-700"><i class="fas fa-layer-group mr-1"></i>{{ $seriesBadge }}</p>
-    @endif
-
-    <dl class="mt-4 space-y-3 text-sm border-t border-gray-100 pt-4">
+    <dl class="mt-4 space-y-3 text-sm border-t border-gray-100 pt-4 portal-detail-facts">
         <div class="grid grid-cols-2 gap-3">
-            <div>
-                <dt class="portal-label mb-0">เวลาเข้า (ตามแผน)</dt>
-                <dd class="font-semibold">{{ $timeIn ?? '—' }}</dd>
+            <div class="portal-detail-fact">
+                <dt class="portal-detail-fact__label"><i class="fas fa-clock" aria-hidden="true"></i> เวลาเข้า (ตามแผน)</dt>
+                <dd class="portal-detail-fact__value">{{ $timeIn ?? '—' }}</dd>
             </div>
-            <div>
-                <dt class="portal-label mb-0">เวลาออก (ตามแผน)</dt>
-                <dd class="font-semibold">{{ $timeOut ?? '—' }}</dd>
+            <div class="portal-detail-fact">
+                <dt class="portal-detail-fact__label"><i class="fas fa-clock" aria-hidden="true"></i> เวลาออก (ตามแผน)</dt>
+                <dd class="portal-detail-fact__value">{{ $timeOut ?? '—' }}</dd>
             </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
-            <div>
-                <dt class="portal-label mb-0">เวลาเข้าจริง</dt>
-                <dd class="font-semibold {{ $actualTimeIn ? 'text-gray-900' : 'text-gray-400' }}">{{ $actualTimeIn ?? '—' }}</dd>
+            <div class="portal-detail-fact">
+                <dt class="portal-detail-fact__label"><i class="fas fa-right-to-bracket" aria-hidden="true"></i> เวลาเข้าจริง</dt>
+                <dd class="portal-detail-fact__value {{ $actualTimeIn ? '' : 'portal-detail-fact__value--muted' }}">{{ $actualTimeIn ?? '—' }}</dd>
             </div>
-            <div>
-                <dt class="portal-label mb-0">เวลาออกจริง</dt>
-                <dd class="font-semibold {{ $actualTimeOut ? 'text-gray-900' : 'text-gray-400' }}">{{ $actualTimeOut ?? '—' }}</dd>
+            <div class="portal-detail-fact">
+                <dt class="portal-detail-fact__label"><i class="fas fa-right-from-bracket" aria-hidden="true"></i> เวลาออกจริง</dt>
+                <dd class="portal-detail-fact__value {{ $actualTimeOut ? '' : 'portal-detail-fact__value--muted' }}">{{ $actualTimeOut ?? '—' }}</dd>
             </div>
         </div>
         @if($transaction->wasteType)
-            <div>
-                <dt class="portal-label mb-0">ประเภทขยะ</dt>
-                <dd class="font-semibold">{{ $transaction->wasteType->waste_name }}</dd>
+            <div class="portal-detail-fact">
+                <dt class="portal-detail-fact__label"><i class="fas fa-recycle" aria-hidden="true"></i> ประเภทขยะ</dt>
+                <dd class="portal-detail-fact__value">{{ $transaction->wasteType->waste_name }}</dd>
             </div>
         @endif
-        <div>
-            <dt class="portal-label mb-0">คนขับ</dt>
-            <dd class="font-semibold">{{ $driverName ?? '—' }}</dd>
+        <div class="portal-detail-fact">
+            <dt class="portal-detail-fact__label"><i class="fas fa-id-card" aria-hidden="true"></i> คนขับ</dt>
+            <dd class="portal-detail-fact__value">{{ $driverName ?? '—' }}</dd>
         </div>
-        <div>
-            <dt class="portal-label mb-0">ผู้เก็บ</dt>
-            <dd class="font-semibold">{{ count($workerNames) > 0 ? implode(', ', $workerNames) : '—' }}</dd>
+        <div class="portal-detail-fact">
+            <dt class="portal-detail-fact__label"><i class="fas fa-people-carry-box" aria-hidden="true"></i> ผู้เก็บ</dt>
+            <dd class="portal-detail-fact__value">{{ count($workerNames) > 0 ? implode(', ', $workerNames) : '—' }}</dd>
         </div>
         @if($transaction->collectionSatisfaction)
-            <div>
-                <dt class="portal-label mb-0">คะแนนประเมิน</dt>
-                <dd class="font-semibold">
+            <div class="portal-detail-fact">
+                <dt class="portal-detail-fact__label"><i class="fas fa-star" aria-hidden="true"></i> คะแนนประเมิน</dt>
+                <dd class="portal-detail-fact__value">
                     {{ $transaction->collectionSatisfaction->score }}/5
                     <span class="text-xs font-normal text-gray-500">
                         · {{ $transaction->collectionSatisfaction->submitted_at?->format('d/m/Y H:i') }}
@@ -101,7 +103,7 @@
         $confirm = $confirmationStatus ?? [];
         $review = $confirmReview ?? [];
         $portalSyncState = $review['portal_sync_state'] ?? '';
-        $portalSyncLabel = $review['portal_sync_label'] ?? '';
+        $detailBanner = $review['detail_banner'] ?? [];
         $weights = $review['weights'] ?? [];
         $photos = $review['photos'] ?? [];
         $totalKg = (float) ($review['total_kg'] ?? 0);
@@ -110,67 +112,61 @@
         $canConfirm = $portalSyncState === \App\Support\PortalSyncState::READY_TO_CONFIRM;
         $isConfirmed = $portalSyncState === \App\Support\PortalSyncState::CONFIRMED;
         $evidenceChecklist = $review['evidence_checklist'] ?? [];
+        $showEvidenceWorkflow = !empty($review['show_evidence_workflow']);
         $showWeightsTable = $totalKg > 0;
-        $showEvidenceSection = in_array($portalSyncState, [
-            \App\Support\PortalSyncState::SYNCING,
-            \App\Support\PortalSyncState::AWAITING_EVIDENCE,
-            \App\Support\PortalSyncState::READY_TO_CONFIRM,
-            \App\Support\PortalSyncState::CONFIRMED,
-        ], true);
     @endphp
 
-    @if($portalSyncLabel !== '')
-        <div class="mt-3 rounded-lg border px-3 py-2 text-sm
-            @if($canConfirm) border-indigo-200 bg-indigo-50 text-indigo-900
-            @elseif($isConfirmed) border-emerald-200 bg-emerald-50 text-emerald-900
-            @else border-amber-200 bg-amber-50 text-amber-900 @endif">
-            <i class="fas fa-info-circle mr-1"></i>{{ $portalSyncLabel }}
-            @if($canConfirm)
-                <span class="block mt-1 text-xs font-normal">กรอก PIN ด้านล่างเพื่อยืนยัน</span>
-            @elseif($isConfirmed && !empty($confirmationConfirmer['line_user_id']))
-                <span class="mt-1 block text-xs font-normal">
-                    <i class="fab fa-line mr-0.5" aria-hidden="true"></i>
-                    ยืนยันโดย LINE
-                    <span class="font-mono">{{ $confirmationConfirmer['line_user_id'] }}</span>
-                    @if(!empty($confirmationConfirmer['display_name']))
-                        <span class="font-sans">({{ $confirmationConfirmer['display_name'] }})</span>
-                    @endif
-                </span>
-            @endif
+    @if(!empty($detailBanner['label']))
+        <div class="portal-detail-banner portal-detail-banner--{{ $detailBanner['modifier'] ?? 'pending' }} mt-4">
+            <div class="portal-detail-banner__icon" aria-hidden="true">
+                <i class="fas {{ $detailBanner['icon'] ?? 'fa-truck-clock' }}"></i>
+            </div>
+            <div class="min-w-0">
+                <p class="portal-detail-banner__title">{{ $detailBanner['label'] }}</p>
+                @if(!empty($detailBanner['hint']))
+                    <p class="portal-detail-banner__hint">{{ $detailBanner['hint'] }}</p>
+                @endif
+                @if($isConfirmed && !empty($confirmationConfirmer['line_user_id']))
+                    <p class="portal-detail-banner__hint mt-1">
+                        <i class="fab fa-line" aria-hidden="true"></i>
+                        ยืนยันโดย LINE
+                        <span class="font-mono">{{ $confirmationConfirmer['line_user_id'] }}</span>
+                        @if(!empty($confirmationConfirmer['display_name']))
+                            <span>({{ $confirmationConfirmer['display_name'] }})</span>
+                        @endif
+                    </p>
+                @endif
+            </div>
         </div>
     @endif
 
-    @if($showEvidenceSection)
+    @if($showEvidenceWorkflow)
         <div class="mt-4 border-t border-gray-100 pt-4">
-            <h2 class="portal-label mb-2">สรุปน้ำหนักและหลักฐาน</h2>
+            <h2 class="portal-section-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i> สรุปน้ำหนักและหลักฐาน</h2>
 
             @if(!$canConfirm && !$isConfirmed)
-                <ul class="mb-3 space-y-1 text-sm text-gray-700">
-                    <li>
-                        @if(!empty($evidenceChecklist['weights_complete']))
-                            <i class="fas fa-check-circle text-emerald-600 mr-1"></i>
-                        @else
-                            <i class="far fa-circle text-gray-400 mr-1"></i>
-                        @endif
-                        น้ำหนักบันทึกแล้ว
-                    </li>
-                    <li>
-                        @if(!empty($evidenceChecklist['photos_complete']))
-                            <i class="fas fa-check-circle text-emerald-600 mr-1"></i>
-                        @else
-                            <i class="far fa-circle text-gray-400 mr-1"></i>
-                        @endif
-                        รูปหลักฐานครบ
-                    </li>
-                    <li>
-                        @if(!empty($evidenceChecklist['pin_active']))
-                            <i class="fas fa-check-circle text-emerald-600 mr-1"></i>
-                        @else
-                            <i class="far fa-circle text-gray-400 mr-1"></i>
-                        @endif
-                        พร้อมยืนยัน PIN
-                    </li>
-                </ul>
+                <div class="portal-evidence-grid mb-3">
+                    @php
+                        $checklistItems = [
+                            ['key' => 'weights_complete', 'label' => 'น้ำหนักบันทึกแล้ว', 'icon' => 'fa-weight-scale', 'tone' => 'weight'],
+                            ['key' => 'photos_complete', 'label' => 'รูปหลักฐานครบ', 'icon' => 'fa-camera', 'tone' => 'photo'],
+                            ['key' => 'pin_active', 'label' => 'พร้อมยืนยัน PIN', 'icon' => 'fa-key', 'tone' => 'pin'],
+                        ];
+                    @endphp
+                    @foreach($checklistItems as $item)
+                        @php $done = !empty($evidenceChecklist[$item['key']]); @endphp
+                        <div class="portal-evidence-card {{ $done ? 'portal-evidence-card--done' : '' }} portal-evidence-card--{{ $item['tone'] }}">
+                            <div class="portal-evidence-card__icon" aria-hidden="true">
+                                <i class="fas {{ $item['icon'] }}"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="portal-evidence-card__label">{{ $item['label'] }}</p>
+                                <p class="portal-evidence-card__status">{{ $done ? 'ครบแล้ว' : 'รอดำเนินการ' }}</p>
+                            </div>
+                            <i class="fas {{ $done ? 'fa-circle-check' : 'fa-circle' }} portal-evidence-card__mark" aria-hidden="true"></i>
+                        </div>
+                    @endforeach
+                </div>
             @endif
 
             @if($showWeightsTable && !empty($weights))
@@ -218,7 +214,10 @@
                     </table>
                 </div>
             @elseif(!$showWeightsTable)
-                <p class="text-sm text-gray-600">ข้อมูลน้ำหนักจะแสดงเมื่อทีมเก็บขนบันทึกเสร็จ</p>
+                <p class="portal-detail-note">
+                    <i class="fas fa-scale-balanced" aria-hidden="true"></i>
+                    ข้อมูลน้ำหนักจะแสดงเมื่อทีมเก็บขนบันทึกเสร็จ
+                </p>
             @endif
 
             @if(!empty($photos))
@@ -285,9 +284,12 @@
                 <i class="fas fa-receipt mr-1"></i> ดู/พิมพ์ใบเสร็จ
             </a>
         </div>
-    @elseif(!$canConfirm && !$isConfirmed && empty($evidenceChecklist['pin_active']))
+    @elseif($showEvidenceWorkflow && !$canConfirm && !$isConfirmed && empty($evidenceChecklist['pin_active']) && \App\Support\TransactionListStatus::hasOperationalActivity($transaction))
         <div class="mt-4 border-t border-gray-100 pt-4">
-            <p class="text-sm text-amber-800">โรงพยาบาลยังไม่ได้ตั้ง PIN ลูกค้า — ติดต่อเจ้าหน้าที่โรงกำจัด</p>
+            <p class="portal-detail-note portal-detail-note--warning">
+                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                โรงพยาบาลยังไม่ได้ตั้ง PIN ลูกค้า — ติดต่อเจ้าหน้าที่โรงกำจัด
+            </p>
         </div>
     @endif
 

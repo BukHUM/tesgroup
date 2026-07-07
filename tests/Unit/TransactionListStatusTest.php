@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Support\PortalSyncState;
 use App\Support\TransactionListStatus;
 use PHPUnit\Framework\TestCase;
 
@@ -53,6 +54,39 @@ class TransactionListStatusTest extends TestCase
         $status = TransactionListStatus::resolve($row);
 
         $this->assertSame('pending', $status['key']);
+        $this->assertSame('รอเก็บขน', $status['label']);
+    }
+
+    public function test_scheduled_future_label_is_nued_gep_khon(): void
+    {
+        $row = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->addDays(3)->format('Y-m-d'),
+            'departure_started_at' => null,
+            'checked_in_at' => null,
+            'completed_at' => null,
+        ];
+
+        $status = TransactionListStatus::resolve($row);
+
+        $this->assertSame('scheduled', $status['key']);
+        $this->assertSame('นัดเก็บขน', $status['label']);
+    }
+
+    public function test_portal_list_badge_uses_collection_label_not_sync_before_start(): void
+    {
+        $row = (object) [
+            'inactive' => 0,
+            'doc_date' => now()->addDays(3)->format('Y-m-d'),
+            'departure_started_at' => null,
+            'checked_in_at' => null,
+            'completed_at' => null,
+        ];
+
+        $badge = TransactionListStatus::portalListBadge($row, PortalSyncState::AWAITING_EVIDENCE);
+
+        $this->assertSame('นัดเก็บขน', $badge['label']);
+        $this->assertStringContainsString('portal-txn-badge--scheduled', $badge['badge_class']);
     }
 
     public function test_departing_status_not_pending(): void
