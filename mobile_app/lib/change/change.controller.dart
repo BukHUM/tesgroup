@@ -42,13 +42,13 @@ String changeScanFailTitle(String message) {
   return 'สแกนถังไม่สำเร็จ';
 }
 
-/// แจ้งเตือนหลังกล้อง/API — มาตรฐานเดียวกับทั้งแอป ([AppUserAlert])
+/// แจ้งเตือนหลังกล้อง/API — แถบด้านบนอย่างเดียว (ไม่เปิด dialog ซ้ำ)
 Future<void> showChangeScanAlert(
   dynamic context,
   String title,
   String content,
 ) async {
-  await AppUserAlert.showAlert(context, title, content);
+  await AppUserAlert.showAlert(context, title, content, showModal: false);
 }
 
 class TankChangeService {

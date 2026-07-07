@@ -89,7 +89,7 @@ class AppUserAlert {
     return bar;
   }
 
-  /// แจ้งเตือนเต็มรูปแบบ: แถบด้านบน + dialog ต้องกด OK (ทน context หลุดหลังสแกน)
+  /// แจ้งเตือน: แถบด้านบนเสมอ; dialog เมื่อ [showModal] เป็น true (เช่น เซสชันหมดอายุ)
   static Future<void> showAlert(
     dynamic context,
     String title,

@@ -56,6 +56,20 @@ class FactoryVisitWizardPhase {
   bool get canCorrectGross =>
       !needsGross && !weighingComplete && tareKg == null;
 
+  /// Furthest step reached in the weighing flow (1=gross, 2=unload, 3=tare).
+  int get furthestStep {
+    if (needsGross) return 1;
+    if (needsUnload) return 2;
+    if (!weighingComplete) return 3;
+    return 3;
+  }
+
+  /// Whether the user may open a previous step for correction before weighing is complete.
+  bool canGoToStep(int step) =>
+      !weighingComplete && step >= 1 && step <= 3 && step <= furthestStep;
+
+  bool get canNavigateSteps => !weighingComplete && furthestStep > 1;
+
   bool get weighingComplete =>
       tareKg != null ||
       const {

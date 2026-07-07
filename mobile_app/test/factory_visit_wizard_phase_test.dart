@@ -86,5 +86,40 @@ void main() {
       });
       expect(phase.canCorrectGross, isFalse);
     });
+
+    test('canGoToStep allows revisiting completed steps before tare saved', () {
+      final phase = FactoryVisitWizardPhase({
+        'status': 'unloaded',
+        'gross_weight_kg': 5200,
+      });
+      expect(phase.furthestStep, 3);
+      expect(phase.canNavigateSteps, isTrue);
+      expect(phase.canGoToStep(1), isTrue);
+      expect(phase.canGoToStep(2), isTrue);
+      expect(phase.canGoToStep(3), isTrue);
+    });
+
+    test('canGoToStep blocks navigation after weighing complete', () {
+      final phase = FactoryVisitWizardPhase({
+        'status': 'pending_approval',
+        'gross_weight_kg': 5200,
+        'tare_weight_kg': 1800,
+      });
+      expect(phase.weighingComplete, isTrue);
+      expect(phase.canNavigateSteps, isFalse);
+      expect(phase.canGoToStep(1), isFalse);
+      expect(phase.canGoToStep(2), isFalse);
+      expect(phase.canGoToStep(3), isFalse);
+    });
+
+    test('only step 1 reachable when gross not recorded', () {
+      final phase = FactoryVisitWizardPhase({
+        'status': 'arrived',
+      });
+      expect(phase.furthestStep, 1);
+      expect(phase.canGoToStep(1), isTrue);
+      expect(phase.canGoToStep(2), isFalse);
+      expect(phase.canNavigateSteps, isFalse);
+    });
   });
 }

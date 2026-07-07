@@ -27,9 +27,14 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
   Map<String, dynamic> _visit = <String, dynamic>{};
   bool _loading = true;
   bool _submitting = false;
-  bool _editingGross = false;
+  int? _selectedStep;
 
   FactoryVisitWizardPhase get _phase => FactoryVisitWizardPhase(_visit);
+
+  int get _displayStep => _selectedStep ?? _phase.activeStep;
+
+  bool get _viewingPastStep =>
+      _selectedStep != null && _selectedStep! < _phase.activeStep;
 
   bool get _canApprove {
     if (widget.driverMode) return false;
@@ -57,6 +62,10 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
       final envelope = await _api.showVisit(widget.visitId);
       if (envelope.success && envelope.data is Map) {
         _visit = Map<String, dynamic>.from(envelope.data as Map);
+        final step = _selectedStep;
+        if (step != null && !_phase.canGoToStep(step)) {
+          _selectedStep = null;
+        }
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -71,6 +80,27 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  void _goToStep(int step) {
+    if (!_phase.canGoToStep(step)) return;
+    setState(() {
+      _selectedStep = step;
+      _weightCtrl.clear();
+      if (step == 1) {
+        final gross = _phase.grossKg;
+        if (gross != null) {
+          _weightCtrl.text = gross.toString();
+        }
+      }
+    });
+  }
+
+  void _returnToCurrentStep() {
+    setState(() {
+      _selectedStep = null;
+      _weightCtrl.clear();
+    });
   }
 
   void _applyVisitFromEnvelope(MobileApiEnvelope envelope) {
@@ -105,7 +135,7 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     setState(() {
       _applyVisitFromEnvelope(envelope);
       _weightCtrl.clear();
-      _editingGross = false;
+      _selectedStep = null;
     });
     await _load();
   }
@@ -118,7 +148,10 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
       await _load();
       return;
     }
-    setState(() => _applyVisitFromEnvelope(envelope));
+    setState(() {
+      _applyVisitFromEnvelope(envelope);
+      _selectedStep = null;
+    });
     await _load();
   }
 
@@ -134,7 +167,7 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
         context,
         'น้ำหนักไม่ถูกต้อง',
         'น้ำหนักรถเปล่า (${Services().fnnum(w, 2)} กก.) ต้องน้อยกว่าน้ำหนักรถมีของ (${Services().fnnum(gross, 2)} กก.)\n\n'
-        'ถ้าขั้นชั่งรวมใส่ผิด (เช่นใส่แค่น้ำหนักขยะ ${Services().fnnum(_phase.sumCollectedKg ?? 0, 2)} กก.) ให้กด「แก้ชั่งรวม」ก่อน',
+        'ถ้าขั้นชั่งรวมใส่ผิด (เช่นใส่แค่น้ำหนักขยะ ${Services().fnnum(_phase.sumCollectedKg ?? 0, 2)} กก.) ให้กดขั้นตอน「ชั่งรวม」เพื่อแก้ไขก่อน',
       );
       return;
     }
@@ -197,7 +230,11 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                   const SizedBox(height: AppTheme.gapSm),
                   FactoryVisitWeightMetricsCard(phase: _phase),
                   const SizedBox(height: AppTheme.gapSm),
-                  FactoryVisitStepIndicator(phase: _phase),
+                  FactoryVisitStepIndicator(
+                    phase: _phase,
+                    selectedStep: _selectedStep,
+                    onStepTap: _phase.canNavigateSteps ? _goToStep : null,
+                  ),
                   if (_phase.awaitingApproval) ...[
                     const SizedBox(height: AppTheme.gapSm),
                     Padding(
@@ -237,6 +274,13 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
   }
 
   Widget _buildActionCard() {
+    final step = _displayStep;
+    final stepTitle = switch (step) {
+      1 => 'ขั้นตอนที่ 1 — ชั่งรวม',
+      2 => 'ขั้นตอนที่ 2 — ลงถัง',
+      _ => 'ขั้นตอนที่ 3 — ชั่งรถเปล่า',
+    };
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppTheme.screenPaddingH),
       child: Container(
@@ -258,103 +302,149 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                 color: AppTheme.gray800,
               ),
             ),
+            const SizedBox(height: 4),
+            Text(
+              stepTitle,
+              style: AppTheme.prompt(fontSize: 12, color: AppTheme.primary700),
+            ),
+            if (_viewingPastStep) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.primary50,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  border: Border.all(color: AppTheme.primary200),
+                ),
+                child: Text(
+                  'กำลังแก้ไขขั้นตอนก่อนหน้า — บันทึกแล้วกลับไปขั้นตอนปัจจุบันได้',
+                  style: AppTheme.prompt(fontSize: 11, color: AppTheme.primary800),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
-            if (_phase.needsGross || _editingGross) ...[
-              Text(
-                'อ่านจากตาชั่งรถทั้งคันพร้อมมูลฝอยบนรถ (ต้องมากกว่าน้ำหนักขยะบนรถ)',
-                style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+            if (step == 1) ..._buildGrossStep(),
+            if (step == 2) ..._buildUnloadStep(),
+            if (step == 3) ..._buildTareStep(),
+            if (_selectedStep != null && _selectedStep != _phase.activeStep) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: _submitting ? null : _returnToCurrentStep,
+                icon: const Icon(Icons.arrow_forward, size: 18),
+                label: Text(_currentStepLabel()),
               ),
-              const SizedBox(height: 12),
-              _weightField(hint: 'น้ำหนักรถมีของ (กก.)'),
-              const SizedBox(height: 12),
-              TesGradientActionButton(
-                label: _editingGross ? 'บันทึกแก้ชั่งรวม' : 'บันทึกน้ำหนักทั้งหมด',
-                enabled: !_submitting,
-                onPressed: () => _runStep(_gross),
-                gradientColors: AppGradients.homeMenuHospital,
-              ),
-              if (_editingGross) ...[
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: _submitting
-                      ? null
-                      : () => setState(() {
-                            _editingGross = false;
-                            _weightCtrl.clear();
-                          }),
-                  child: Text(
-                    'ยกเลิกแก้ชั่งรวม',
-                    style: AppTheme.prompt(color: AppTheme.gray600),
-                  ),
-                ),
-              ],
-            ] else if (_phase.needsUnload || _phase.needsTare) ...[
-              if (_phase.grossLikelyWrong) ...[
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF7ED),
-                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                    border: Border.all(color: const Color(0xFFFDBA74)),
-                  ),
-                  child: Text(
-                    'น้ำหนักรถมีของ (${factoryVisitFormatKg(_phase.grossKg)}) ใกล้เคียงน้ำหนักขยะบนรถ — '
-                    'น่าจะใส่ผิดขั้นตอน ให้แก้ชั่งรวมเป็นค่าจากตาชั่งรถทั้งคันก่อนชั่งรถเปล่า',
-                    style: AppTheme.prompt(fontSize: 12, color: const Color(0xFF9A3412)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-              if (_phase.needsUnload) ...[
-                Text(
-                  'นำของลงถังที่โรงกำจัดก่อนชั่งรถเปล่า (หรือชั่งรถเปล่าได้เลยหากลงถังแล้ว)',
-                  style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
-                ),
-                const SizedBox(height: 12),
-                TesGradientActionButton(
-                  label: 'บันทึกลงถังแล้ว',
-                  enabled: !_submitting,
-                  onPressed: () => _runStep(_unload),
-                  gradientColors: AppGradients.homeMenuFactory,
-                ),
-                const SizedBox(height: 12),
-              ],
-              if (_phase.needsTare) ...[
-                if (_phase.canCorrectGross) ...[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _submitting
-                          ? null
-                          : () => setState(() {
-                                _editingGross = true;
-                                _weightCtrl.text = _phase.grossKg?.toString() ?? '';
-                              }),
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('แก้ชั่งรวม (น้ำหนักรถมีของ)'),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                ],
-                Text(
-                  'อ่านจากตาชั่งรถเปล่าหลังลงมูลฝอยแล้ว — ต้องน้อยกว่าน้ำหนักรถมีของ',
-                  style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
-                ),
-                const SizedBox(height: 12),
-                _weightField(hint: 'น้ำหนักรถเปล่า (กก.)'),
-                const SizedBox(height: 12),
-                TesGradientActionButton(
-                  label: 'บันทึกน้ำหนักรถเปล่า',
-                  enabled: !_submitting,
-                  onPressed: () => _runStep(_tare),
-                  gradientColors: AppGradients.homeMenuFirstWeight,
-                ),
-              ],
             ],
           ],
         ),
       ),
     );
+  }
+
+  String _currentStepLabel() {
+    return switch (_phase.activeStep) {
+      1 => 'กลับขั้นตอนชั่งรวม',
+      2 => 'กลับขั้นตอนลงถัง',
+      _ => 'กลับขั้นตอนชั่งรถเปล่า',
+    };
+  }
+
+  List<Widget> _buildGrossStep() {
+    return [
+      if (_phase.grossLikelyWrong) ...[
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF7ED),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: Border.all(color: const Color(0xFFFDBA74)),
+          ),
+          child: Text(
+            'น้ำหนักรถมีของ (${factoryVisitFormatKg(_phase.grossKg)}) ใกล้เคียงน้ำหนักขยะบนรถ — '
+            'น่าจะใส่ผิดขั้นตอน ให้แก้เป็นค่าจากตาชั่งรถทั้งคันพร้อมมูลฝอย',
+            style: AppTheme.prompt(fontSize: 12, color: const Color(0xFF9A3412)),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+      Text(
+        'อ่านจากตาชั่งรถทั้งคันพร้อมมูลฝอยบนรถ (ต้องมากกว่าน้ำหนักขยะบนรถ)',
+        style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+      ),
+      const SizedBox(height: 12),
+      _weightField(hint: 'น้ำหนักรถมีของ (กก.)'),
+      const SizedBox(height: 12),
+      TesGradientActionButton(
+        label: _phase.needsGross ? 'บันทึกน้ำหนักทั้งหมด' : 'บันทึกแก้ชั่งรวม',
+        enabled: !_submitting,
+        onPressed: () => _runStep(_gross),
+        gradientColors: AppGradients.homeMenuHospital,
+      ),
+    ];
+  }
+
+  List<Widget> _buildUnloadStep() {
+    return [
+      if (_phase.needsUnload) ...[
+        Text(
+          'นำของลงถังที่โรงกำจัดก่อนชั่งรถเปล่า (หรือข้ามไปชั่งรถเปล่าได้หากลงถังแล้ว)',
+          style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+        ),
+        const SizedBox(height: 12),
+        TesGradientActionButton(
+          label: 'บันทึกลงถังแล้ว',
+          enabled: !_submitting,
+          onPressed: () => _runStep(_unload),
+          gradientColors: AppGradients.homeMenuFactory,
+        ),
+      ] else ...[
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE8F5E9),
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: Border.all(color: AppTheme.success),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.check_circle, color: AppTheme.successDark, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'บันทึกลงถังแล้ว — ไปขั้นตอนชั่งรถเปล่าเพื่อบันทึกน้ำหนักรถเปล่า',
+                  style: AppTheme.prompt(fontSize: 12, color: AppTheme.successDark),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_phase.canGoToStep(3)) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _submitting ? null : () => _goToStep(3),
+            icon: const Icon(Icons.arrow_forward, size: 18),
+            label: const Text('ไปขั้นตอนชั่งรถเปล่า'),
+          ),
+        ],
+      ],
+    ];
+  }
+
+  List<Widget> _buildTareStep() {
+    return [
+      Text(
+        'อ่านจากตาชั่งรถเปล่าหลังลงมูลฝอยแล้ว — ต้องน้อยกว่าน้ำหนักรถมีของ (${factoryVisitFormatKg(_phase.grossKg)})',
+        style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+      ),
+      const SizedBox(height: 12),
+      _weightField(hint: 'น้ำหนักรถเปล่า (กก.)'),
+      const SizedBox(height: 12),
+      TesGradientActionButton(
+        label: 'บันทึกน้ำหนักรถเปล่า',
+        enabled: !_submitting,
+        onPressed: () => _runStep(_tare),
+        gradientColors: AppGradients.homeMenuFirstWeight,
+      ),
+    ];
   }
 
   Widget _weightField({required String hint}) {

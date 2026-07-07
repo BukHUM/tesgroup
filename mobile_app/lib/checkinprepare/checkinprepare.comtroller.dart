@@ -328,6 +328,7 @@ class CheckInPrepareController {
             context,
             'เซสชันหมดอายุ',
             'กรุณาเข้าสู่ระบบใหม่',
+            showModal: true,
           );
           await handleUnauthorizedApiResponse(
             context,

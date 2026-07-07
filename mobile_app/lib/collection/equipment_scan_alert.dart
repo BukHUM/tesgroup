@@ -18,6 +18,7 @@ class EquipmentScanAlert {
       title,
       body,
       isError: true,
+      showModal: false,
     );
   }
 

@@ -345,35 +345,62 @@ class _SmallStat extends StatelessWidget {
 }
 
 class FactoryVisitStepIndicator extends StatelessWidget {
-  const FactoryVisitStepIndicator({super.key, required this.phase});
+  const FactoryVisitStepIndicator({
+    super.key,
+    required this.phase,
+    this.selectedStep,
+    this.onStepTap,
+  });
 
   final FactoryVisitWizardPhase phase;
+  final int? selectedStep;
+  final ValueChanged<int>? onStepTap;
+
+  int get _highlightStep => selectedStep ?? phase.activeStep;
 
   @override
   Widget build(BuildContext context) {
     return _WizardSectionCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _StepDot(
-            step: 1,
-            label: 'ชั่งรวม',
-            done: phase.isStepDone(1),
-            active: phase.isStepActive(1),
-          ),
-          _connector(phase.isStepDone(1)),
-          _StepDot(
-            step: 2,
-            label: 'ลงถัง',
-            done: phase.isStepDone(2),
-            active: phase.isStepActive(2),
-          ),
-          _connector(phase.isStepDone(2)),
-          _StepDot(
-            step: 3,
-            label: 'ชั่งรถเปล่า',
-            done: phase.isStepDone(3),
-            active: phase.isStepActive(3),
+          if (phase.canNavigateSteps) ...[
+            Text(
+              'แตะขั้นตอนที่เสร็จแล้วเพื่อกลับไปแก้ไข',
+              style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
+            ),
+            const SizedBox(height: 8),
+          ],
+          Row(
+            children: [
+              _StepDot(
+                step: 1,
+                label: 'ชั่งรวม',
+                done: phase.isStepDone(1),
+                active: _highlightStep == 1,
+                tappable: phase.canGoToStep(1),
+                onTap: onStepTap,
+              ),
+              _connector(phase.isStepDone(1)),
+              _StepDot(
+                step: 2,
+                label: 'ลงถัง',
+                done: phase.isStepDone(2),
+                active: _highlightStep == 2,
+                tappable: phase.canGoToStep(2),
+                onTap: onStepTap,
+              ),
+              _connector(phase.isStepDone(2)),
+              _StepDot(
+                step: 3,
+                label: 'ชั่งรถเปล่า',
+                done: phase.isStepDone(3),
+                active: _highlightStep == 3,
+                tappable: phase.canGoToStep(3),
+                onTap: onStepTap,
+              ),
+            ],
           ),
         ],
       ),
@@ -397,18 +424,22 @@ class _StepDot extends StatelessWidget {
     required this.label,
     required this.done,
     required this.active,
+    this.tappable = false,
+    this.onTap,
   });
 
   final int step;
   final String label;
   final bool done;
   final bool active;
+  final bool tappable;
+  final ValueChanged<int>? onTap;
 
   @override
   Widget build(BuildContext context) {
     final Color fill;
     final Color border;
-    if (done) {
+    if (done && !active) {
       fill = AppTheme.success;
       border = AppTheme.successDark;
     } else if (active) {
@@ -419,29 +450,41 @@ class _StepDot extends StatelessWidget {
       border = AppTheme.gray400;
     }
 
+    final dot = Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: fill,
+        shape: BoxShape.circle,
+        border: Border.all(color: border, width: 2),
+      ),
+      child: Center(
+        child: done && !active
+            ? const Icon(Icons.check, size: 14, color: Colors.white)
+            : Text(
+                '$step',
+                style: AppTheme.prompt(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: active ? Colors.white : AppTheme.gray600,
+                ),
+              ),
+      ),
+    );
+
     return Column(
       children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: fill,
-            shape: BoxShape.circle,
-            border: Border.all(color: border, width: 2),
-          ),
-          child: Center(
-            child: done
-                ? const Icon(Icons.check, size: 14, color: Colors.white)
-                : Text(
-                    '$step',
-                    style: AppTheme.prompt(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: active ? Colors.white : AppTheme.gray600,
-                    ),
-                  ),
-          ),
-        ),
+        if (tappable && onTap != null)
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => onTap!(step),
+              customBorder: const CircleBorder(),
+              child: dot,
+            ),
+          )
+        else
+          dot,
         const SizedBox(height: 6),
         SizedBox(
           width: 72,
