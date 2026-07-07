@@ -26,13 +26,22 @@ class FirstWeightController {
   String txtTitle = 'เก็บน้ำหนักถังครั้งแรก';
   String txtOnSite = 'หน่วยงาน(เจ้าของถัง)';
   bool hospitalSkipped = false;
+  bool routeSkipped = false;
+
+  static const String unboundRouteOnsiteId = '0';
 
   final FirstWeightHospitalController _hospitalLoader =
       FirstWeightHospitalController();
 
   bool get isSetPosition => paramsdatatype == 'setposition';
 
-  bool get routeSelected => host.onsiteid.trim().isNotEmpty;
+  bool get routeSelected =>
+      host.onsiteid.trim().isNotEmpty && !routeSkipped;
+
+  bool get routeStepDone => routeSelected || routeSkipped;
+
+  String get effectiveOnsiteId =>
+      routeSkipped ? unboundRouteOnsiteId : host.onsiteid;
 
   bool get hospitalStepDone =>
       isSetPosition ? host.id.isNotEmpty : (host.id.isNotEmpty || hospitalSkipped);
@@ -41,7 +50,7 @@ class FirstWeightController {
     if (isSetPosition) {
       return host.hospitalname.trim().isNotEmpty && host.id.isNotEmpty;
     }
-    return routeSelected && hospitalStepDone;
+    return routeStepDone && hospitalStepDone;
   }
 
   int get effectiveHospitalId {
@@ -90,6 +99,7 @@ class FirstWeightController {
     host.hospitalname = '';
     host.zoneid = '';
     hospitalSkipped = false;
+    routeSkipped = false;
     datas = <FirstWeightModel>[];
   }
 
@@ -133,8 +143,12 @@ class FirstWeightController {
     BuildContext context,
     void Function(VoidCallback fn) setState,
   ) async {
-    if (!isSetPosition && host.onsiteid.isEmpty) {
-      Services().alertOK(context, 'เลือกสายงาน', 'โปรดเลือกสายงานก่อนเลือกโรงพยาบาล');
+    if (!isSetPosition && !routeStepDone) {
+      Services().alertOK(
+        context,
+        'เลือกสายงาน',
+        'โปรดเลือกสายงานหรือกดข้ามก่อนเลือกโรงพยาบาล',
+      );
       return;
     }
 
@@ -145,7 +159,7 @@ class FirstWeightController {
       loadItems: () => _fetchPickerItems(
         context,
         'hos',
-        routeId: isSetPosition ? '' : host.onsiteid,
+        routeId: isSetPosition || routeSkipped ? '' : host.onsiteid,
       ),
     );
     if (picked == null || !context.mounted) {
@@ -164,12 +178,26 @@ class FirstWeightController {
     getBinFirstWeightByHospital(setState);
   }
 
+  void skipRouteSelection(void Function(VoidCallback fn) setState) {
+    setState(() {
+      routeSkipped = true;
+      hospitalSkipped = false;
+      host.onsiteid = unboundRouteOnsiteId;
+      host.onsitename = 'ไม่ผูกสายงาน';
+      host.zoneid = '';
+      host.id = '';
+      host.hospitalname = '';
+      datas = <FirstWeightModel>[];
+    });
+  }
+
   void applyRouteSelection(
     BuildContext context,
     void Function(VoidCallback fn) setState,
     FirstWeightHospitalModel route,
   ) {
     setState(() {
+      routeSkipped = false;
       host.onsiteid = route.id;
       host.onsitename = route.hospitalname;
       host.zoneid = route.zoneid;
@@ -238,7 +266,7 @@ class FirstWeightController {
 
   Future<void> scanQr(BuildContext context, void Function(VoidCallback) setState) async {
     await _log(
-      'scan tap route=${host.onsiteid} hos=${host.id} skipped=$hospitalSkipped',
+      'scan tap route=$effectiveOnsiteId hos=${host.id} routeSkipped=$routeSkipped skipped=$hospitalSkipped',
     );
 
     if (!context.mounted) return;
@@ -250,8 +278,12 @@ class FirstWeightController {
         return;
       }
     } else {
-      if (!routeSelected) {
-        await _alert(context, 'เลือกสายงาน', 'โปรดเลือกสายงานก่อนสแกนโค้ด');
+      if (!routeStepDone) {
+        await _alert(
+          context,
+          'เลือกสายงาน',
+          'โปรดเลือกสายงานหรือกดข้ามก่อนสแกนโค้ด',
+        );
         return;
       }
       if (!hospitalStepDone) {
@@ -385,7 +417,7 @@ class FirstWeightController {
       'hosid': effectiveHospitalId > 0 ? effectiveHospitalId.toString() : '',
       'qrcode': qrcode,
       'tankweight': tankweight,
-      'onsite': host.onsiteid,
+      'onsite': effectiveOnsiteId,
       'number': tankCode.trim(),
     };
     await _log('api save start params=$params');
@@ -447,7 +479,7 @@ class FirstWeightController {
     final params = {
       'hosid': host.id,
       'qrcode': qrcode,
-      'onsite': host.onsiteid,
+      'onsite': effectiveOnsiteId,
       'lat': gps.latitude.toString(),
       'lng': gps.longitude.toString(),
     };
@@ -482,7 +514,7 @@ class FirstWeightController {
   void getBinFirstWeightByHospital(void Function(VoidCallback) setState) async {
     final sv = Services();
     sv.showLoading = false;
-    String onsiteid = host.onsiteid;
+    String onsiteid = effectiveOnsiteId;
     if (isSetPosition) {
       onsiteid = paramsdatatype;
     }
@@ -526,7 +558,7 @@ class FirstWeightController {
         final params = {
           'qrid': data.qrid,
           'hosid': effectiveHospitalId > 0 ? effectiveHospitalId.toString() : '0',
-          'onsite': host.onsiteid,
+          'onsite': effectiveOnsiteId,
         };
         appDebugLog(params);
         sv.apiUrl = 'api/firstweight/binsbyhospital/delete';

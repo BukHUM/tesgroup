@@ -23,7 +23,7 @@ void main() {
     expect(find.text('WTMS'), findsOneWidget);
     expect(find.text('E-Manifest System'), findsOneWidget);
     expect(
-      find.textContaining('เข้าสู่ระบบด้วยเครื่องที่ลงทะเบียน'),
+      find.textContaining('ด้วยเครื่องที่ลงทะเบียน'),
       findsOneWidget,
     );
     expect(find.textContaining('ล็อกอินด้วยชื่อผู้ใช้'), findsOneWidget);

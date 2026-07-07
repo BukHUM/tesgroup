@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/login/login_device_status.dart';
 import 'package:flutterapp/login/login_form_ui.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/widgets/tes_shell_buttons.dart';
 
 Widget _loginBody({
   String deviceIdFull = '',
@@ -114,7 +115,7 @@ void main() {
     );
     expect(find.text('ลงทะเบียนแล้ว'), findsNothing);
     expect(find.text('abc123fulldeviceid'), findsNothing);
-    expect(find.text('เข้าสู่ระบบ'), findsOneWidget);
+    expect(find.byType(TesGradientActionButton), findsOneWidget);
   });
 
   testWidgets('shows pending status without copy button', (tester) async {

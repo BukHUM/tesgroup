@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\DB;
 
 class MobileFirstWeightService
 {
+    /** ค่า onsite เมื่อ mobile ข้ามการผูกสายงาน */
+    public const ONSITE_UNBOUND = '0';
+
     public function __construct(
         private readonly MobileTankQrResolver $tanks,
     ) {}
@@ -155,7 +158,7 @@ class MobileFirstWeightService
         $onsite = (string) ($input['onsite'] ?? '');
         $binNumber = trim((string) ($input['number'] ?? ''));
 
-        if ($qrcode === '' || $onsite === '') {
+        if ($qrcode === '' || ! $this->isValidOnsite($onsite)) {
             return ['ok' => false, 'err' => '1', 'msg' => 'ข้อมูลไม่ครบ'];
         }
 
@@ -310,5 +313,15 @@ class MobileFirstWeightService
             'tank_code' => (string) ($r->bin_number ?? ''),
             'createdate' => optional($r->created_at)->format('Y-m-d H:i') ?? '',
         ])->all();
+    }
+
+    public function isValidOnsite(string $onsite): bool
+    {
+        return $onsite !== '';
+    }
+
+    public function isUnboundOnsite(string $onsite): bool
+    {
+        return $onsite === self::ONSITE_UNBOUND;
     }
 }

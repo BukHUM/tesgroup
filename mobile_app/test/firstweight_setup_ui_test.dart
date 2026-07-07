@@ -20,7 +20,29 @@ void main() {
 
     expect(find.textContaining('เลือกสายงาน'), findsWidgets);
     expect(find.textContaining('โรงพยาบาล (เจ้าของถัง)'), findsOneWidget);
-    expect(find.text('เลือกสายงานก่อน'), findsOneWidget);
+    expect(find.text('เลือกสายงานหรือข้ามก่อน'), findsOneWidget);
+    expect(find.textContaining('ข้าม — ไม่ผูกสายงาน'), findsOneWidget);
+  });
+
+  testWidgets('setup panel enables hospital after route skipped', (tester) async {
+    final contrl = FirstWeightController();
+    contrl.skipRouteSelection((fn) => fn());
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FirstWeightSetupPanel(
+            contrl: contrl,
+            setState: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('แตะเพื่อเลือกโรงพยาบาล'), findsOneWidget);
+    expect(find.text('เลือกสายงานหรือข้ามก่อน'), findsNothing);
+    expect(find.textContaining('ข้าม — ถังไม่ผูกโรงพยาบาล'), findsOneWidget);
+    expect(find.text('ไม่ผูกสายงาน'), findsOneWidget);
   });
 
   testWidgets('setup panel enables hospital after route selected', (tester) async {
@@ -82,5 +104,28 @@ void main() {
 
     expect(find.text('พร้อมบันทึกถัง'), findsOneWidget);
     expect(find.textContaining('รพ.ทดสอบ'), findsWidgets);
+  });
+
+  testWidgets('setup panel shows summary when both route and hospital skipped', (tester) async {
+    final contrl = FirstWeightController()
+      ..routeSkipped = true
+      ..host.onsiteid = FirstWeightController.unboundRouteOnsiteId
+      ..host.onsitename = 'ไม่ผูกสายงาน'
+      ..hospitalSkipped = true
+      ..host.hospitalname = 'ไม่ผูกโรงพยาบาล';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FirstWeightSetupPanel(
+            contrl: contrl,
+            setState: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('พร้อมบันทึกถัง'), findsOneWidget);
+    expect(find.textContaining('ไม่ผูก (ถังอิสระ)'), findsNWidgets(2));
   });
 }

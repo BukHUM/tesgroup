@@ -32,7 +32,7 @@ class FirstWeightSetupPanel extends StatelessWidget {
         children: [
           FirstWeightStepper(
             isSetPosition: _isSetPosition,
-            routeDone: contrl.routeSelected,
+            routeDone: contrl.routeStepDone,
             hospitalDone: contrl.hospitalStepDone,
             saveDone: contrl.datas.isNotEmpty,
           ),
@@ -59,7 +59,7 @@ class FirstWeightSetupPanel extends StatelessWidget {
                   child: Text(
                     _isSetPosition
                         ? 'เลือกโรงพยาบาล แล้วสแกนคิวอาร์โค้ดเพื่อบันทึกตำแหน่งถัง'
-                        : 'เลือกสายงาน → โรงพยาบาล (หรือข้าม) → สแกน QR → ชั่งน้ำหนักถังเปล่า',
+                        : 'เลือกสายงาน (หรือข้าม) → โรงพยาบาล (หรือข้าม) → สแกน QR → ชั่งน้ำหนักถังเปล่า',
                     style: AppTheme.prompt(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -77,12 +77,23 @@ class FirstWeightSetupPanel extends StatelessWidget {
               context: context,
               step: 1,
               label: 'สายงาน (ที่ใช้ถังกลุ่มนี้)',
-              value: contrl.host.onsitename,
+              value: contrl.routeSkipped ? 'ไม่ผูกสายงาน' : contrl.host.onsitename,
               placeholder: 'แตะเพื่อเลือกสายงาน',
               icon: Icons.alt_route_rounded,
               enabled: true,
               onTap: () => contrl.openRoutePicker(context, setState),
             ),
+            if (!contrl.routeStepDone) ...[
+              const SizedBox(height: AppTheme.gapSm),
+              TextButton.icon(
+                onPressed: () => contrl.skipRouteSelection(setState),
+                icon: const Icon(Icons.alt_route_outlined, size: 18),
+                label: const Text('ข้าม — ไม่ผูกสายงาน'),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.primary700,
+                ),
+              ),
+            ],
             const SizedBox(height: AppTheme.gapSm),
           ],
           _selectionField(
@@ -92,14 +103,14 @@ class FirstWeightSetupPanel extends StatelessWidget {
             value: contrl.host.hospitalname,
             placeholder: _isSetPosition
                 ? 'แตะเพื่อเลือกโรงพยาบาล'
-                : (contrl.host.onsiteid.isEmpty
-                    ? 'เลือกสายงานก่อน'
-                    : 'แตะเพื่อเลือกโรงพยาบาล'),
+                : (contrl.routeStepDone
+                    ? 'แตะเพื่อเลือกโรงพยาบาล'
+                    : 'เลือกสายงานหรือข้ามก่อน'),
             icon: Icons.local_hospital_outlined,
-            enabled: _isSetPosition || contrl.host.onsiteid.isNotEmpty,
+            enabled: _isSetPosition || contrl.routeStepDone,
             onTap: () => contrl.openHospitalPicker(context, setState),
           ),
-          if (!_isSetPosition && contrl.host.onsiteid.isNotEmpty) ...[
+          if (!_isSetPosition && contrl.routeStepDone) ...[
             const SizedBox(height: AppTheme.gapSm),
             TextButton.icon(
               onPressed: contrl.hospitalSkipped
@@ -220,10 +231,12 @@ class FirstWeightSetupPanel extends StatelessWidget {
               color: AppTheme.primary700,
             ),
           ),
-          if (!_isSetPosition && contrl.host.onsitename.isNotEmpty) ...[
+          if (!_isSetPosition && contrl.routeStepDone) ...[
             const SizedBox(height: 6),
             Text(
-              'สายงาน: ${contrl.host.onsitename}',
+              contrl.routeSkipped
+                  ? 'สายงาน: ไม่ผูก (ถังอิสระ)'
+                  : 'สายงาน: ${contrl.host.onsitename}',
               style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray700),
             ),
           ],

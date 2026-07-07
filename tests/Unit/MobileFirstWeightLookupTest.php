@@ -48,4 +48,15 @@ class MobileFirstWeightLookupTest extends TestCase
             $this->assertArrayHasKey('hospital_name', $rows[0]);
         }
     }
+
+    public function test_is_valid_onsite_allows_unbound_marker(): void
+    {
+        $service = app(MobileFirstWeightService::class);
+
+        $this->assertFalse($service->isValidOnsite(''));
+        $this->assertTrue($service->isValidOnsite(MobileFirstWeightService::ONSITE_UNBOUND));
+        $this->assertTrue($service->isValidOnsite('42'));
+        $this->assertTrue($service->isUnboundOnsite(MobileFirstWeightService::ONSITE_UNBOUND));
+        $this->assertFalse($service->isUnboundOnsite('42'));
+    }
 }

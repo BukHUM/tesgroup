@@ -3,6 +3,7 @@ import 'dart:ui' show FontFeature;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutterapp/login/login_device_status.dart';
+import 'package:flutterapp/login/login_screen_visuals.dart';
 import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/manual/manual.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -276,123 +277,24 @@ class LoginScreenBody extends StatelessWidget {
     );
   }
 
-  Widget _loginHero() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-      child: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0D47A1).withValues(alpha: 0.22),
-                  blurRadius: 20,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Image.asset(
-              'images/logo-removebg-preview.png',
-              width: 200,
-              height: 58,
-              fit: BoxFit.contain,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'WTMS',
-            style: GoogleFonts.prompt(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-              letterSpacing: 0.5,
-              height: 1.2,
-              shadows: const [
-                Shadow(
-                  color: Color(0x40000000),
-                  blurRadius: 6,
-                  offset: Offset(0, 1),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'E-Manifest System',
-            style: GoogleFonts.prompt(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: Colors.white.withValues(alpha: 0.92),
-              height: 1.3,
-              shadows: const [
-                Shadow(
-                  color: Color(0x33000000),
-                  blurRadius: 4,
-                  offset: Offset(0, 1),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _loginSheet({required Widget child}) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primary800.withValues(alpha: 0.12),
-            blurRadius: 24,
-            offset: const Offset(0, -6),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
-      child: child,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.primary700,
+      backgroundColor: const Color(0xFF0D47A1),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  const Color(0xFF0D47A1),
-                  AppTheme.primary800,
-                  AppTheme.primary600,
-                  AppTheme.primary100,
-                ],
-                stops: const [0.0, 0.35, 0.72, 1.0],
-              ),
-            ),
-          ),
+          const LoginAtmosphereBackground(),
           SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _loginHero(),
-                const SizedBox(height: 20),
+                const LoginHeroHeader(),
+                const SizedBox(height: 16),
                 Expanded(
                   child: RefreshIndicator(
                     color: AppTheme.primary600,
-                    edgeOffset: 24,
+                    edgeOffset: 32,
                     onRefresh: onRefresh ?? () async {},
                     child: LayoutBuilder(
                       builder: (context, constraints) {
@@ -409,7 +311,8 @@ class LoginScreenBody extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   Expanded(
-                                    child: _loginSheet(
+                                    child: LoginFormSheet(
+                                      footer: _copyrightFooter(context),
                                       child: Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.stretch,
@@ -441,7 +344,7 @@ class LoginScreenBody extends StatelessWidget {
                                           else
                                             _usernameLoginPanel(context),
                                           if (showLoginEmergencyManual) ...[
-                                            const SizedBox(height: 20),
+                                            const SizedBox(height: 16),
                                             TextButton.icon(
                                               key: const Key(
                                                 'login_emergency_manual_button',
@@ -490,10 +393,6 @@ class LoginScreenBody extends StatelessWidget {
                       },
                     ),
                   ),
-                ),
-                ColoredBox(
-                  color: Colors.white,
-                  child: _copyrightFooter(context),
                 ),
               ],
             ),
@@ -565,124 +464,137 @@ class LoginScreenBody extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppTheme.primary50,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        AppTheme.primary100,
+                        AppTheme.primary50,
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppTheme.primary200),
+                  ),
+                  alignment: Alignment.center,
+                  child: const FaIcon(
+                    FontAwesomeIcons.mobileScreen,
+                    size: 18,
+                    color: AppTheme.primary700,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: AppTheme.primary100,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        alignment: Alignment.center,
-                        child: const FaIcon(
-                          FontAwesomeIcons.mobileScreen,
-                          size: 18,
-                          color: AppTheme.primary700,
+                      Text(
+                        'เข้าสู่ระบบ',
+                        style: GoogleFonts.prompt(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.gray900,
+                          height: 1.2,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'เข้าสู่ระบบด้วยเครื่องที่ลงทะเบียน',
-                          style: GoogleFonts.prompt(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.gray800,
-                            height: 1.35,
-                          ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'ด้วยเครื่องที่ลงทะเบียนแล้ว',
+                        style: GoogleFonts.prompt(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.gray600,
+                          height: 1.35,
                         ),
                       ),
                     ],
                   ),
-                  if (deviceRegistrationStatus ==
-                      MobileDeviceRegistrationStatus.pending) ...[
-                    const SizedBox(height: 12),
-                    _deviceRegistrationStatusPanel(),
-                  ] else if (_copyableDeviceId != null &&
-                      _showDeviceRegistrationActions) ...[
-                    const SizedBox(height: 14),
-                    Text(
-                      'รหัสเครื่อง (แจ้งผู้ดูแลระบบ)',
-                      style: GoogleFonts.prompt(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: AppTheme.gray600,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: SelectableText(
-                        _copyableDeviceId!,
-                        style: GoogleFonts.prompt(
-                          fontSize: 12,
-                          color: AppTheme.gray800,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ).copyWith(fontFamily: 'monospace'),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _secondaryActionButton(
-                      key: const Key('login_copy_device_id'),
-                      icon: FontAwesomeIcons.copy,
-                      label: 'คัดลอกรหัสเครื่อง',
-                      onPressed:
-                          _formLocked ? null : () => _copyDeviceId(context),
-                    ),
-                    if (onRequestDeviceRegistration != null) ...[
-                      const SizedBox(height: 8),
-                      _secondaryActionButton(
-                        key: const Key('login_request_device_registration'),
-                        icon: FontAwesomeIcons.paperPlane,
-                        label: 'ส่งคำขอลงทะเบียนเครื่อง',
-                        onPressed:
-                            _formLocked ? null : onRequestDeviceRegistration,
-                        backgroundColor: AppTheme.primary100,
-                      ),
-                    ],
-                  ] else if (deviceIdDisplay.isNotEmpty &&
-                      _showDeviceRegistrationActions) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      'รหัสเครื่อง: $deviceIdDisplay',
-                      style: GoogleFonts.prompt(
-                        fontSize: 12,
-                        color: AppTheme.gray600,
-                      ),
-                    ),
-                  ],
-                  if (_showDeviceRegistrationActions) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      'ระบบจะใช้รหัสเครื่องนี้ตรวจสอบกับที่ผู้ดูแลระบบลงทะเบียนไว้',
-                      style: GoogleFonts.prompt(
-                        fontSize: 12,
-                        color: AppTheme.gray600,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
+            if (deviceRegistrationStatus ==
+                MobileDeviceRegistrationStatus.pending) ...[
+              const SizedBox(height: 16),
+              _deviceRegistrationStatusPanel(),
+            ] else if (_copyableDeviceId != null &&
+                _showDeviceRegistrationActions) ...[
+              const SizedBox(height: 18),
+              Text(
+                'รหัสเครื่อง (แจ้งผู้ดูแลระบบ)',
+                style: GoogleFonts.prompt(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.gray500,
+                  letterSpacing: 0.3,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppTheme.gray50,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.gray200),
+                ),
+                child: SelectableText(
+                  _copyableDeviceId!,
+                  style: GoogleFonts.prompt(
+                    fontSize: 12,
+                    color: AppTheme.gray800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ).copyWith(fontFamily: 'monospace'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _secondaryActionButton(
+                key: const Key('login_copy_device_id'),
+                icon: FontAwesomeIcons.copy,
+                label: 'คัดลอกรหัสเครื่อง',
+                onPressed: _formLocked ? null : () => _copyDeviceId(context),
+              ),
+              if (onRequestDeviceRegistration != null) ...[
+                const SizedBox(height: 8),
+                _secondaryActionButton(
+                  key: const Key('login_request_device_registration'),
+                  icon: FontAwesomeIcons.paperPlane,
+                  label: 'ส่งคำขอลงทะเบียนเครื่อง',
+                  onPressed:
+                      _formLocked ? null : onRequestDeviceRegistration,
+                  backgroundColor: AppTheme.primary50,
+                ),
+              ],
+            ] else if (deviceIdDisplay.isNotEmpty &&
+                _showDeviceRegistrationActions) ...[
+              const SizedBox(height: 14),
+              Text(
+                'รหัสเครื่อง: $deviceIdDisplay',
+                style: GoogleFonts.prompt(
+                  fontSize: 12,
+                  color: AppTheme.gray600,
+                ),
+              ),
+            ],
+            if (_showDeviceRegistrationActions) ...[
+              const SizedBox(height: 12),
+              Text(
+                'ระบบจะใช้รหัสเครื่องนี้ตรวจสอบกับที่ผู้ดูแลระบบลงทะเบียนไว้',
+                style: GoogleFonts.prompt(
+                  fontSize: 12,
+                  color: AppTheme.gray500,
+                  height: 1.45,
+                ),
+              ),
+            ],
             _loginAlertBox(),
             const SizedBox(height: 24),
             loginGradientButton(
@@ -694,19 +606,21 @@ class LoginScreenBody extends StatelessWidget {
                     },
             ),
             if (showUsernameLoginOption) ...[
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: _formLocked ? null : onSwitchToUsernameLogin,
-                icon: const FaIcon(
-                  FontAwesomeIcons.lock,
-                  size: 15,
-                  color: AppTheme.primary700,
-                ),
-                label: Text(
-                  'ล็อกอินด้วยชื่อผู้ใช้',
-                  style: GoogleFonts.prompt(
-                    fontWeight: FontWeight.w600,
+              const SizedBox(height: 12),
+              Center(
+                child: TextButton.icon(
+                  onPressed: _formLocked ? null : onSwitchToUsernameLogin,
+                  icon: const FaIcon(
+                    FontAwesomeIcons.userLock,
+                    size: 15,
                     color: AppTheme.primary700,
+                  ),
+                  label: Text(
+                    'ล็อกอินด้วยชื่อผู้ใช้',
+                    style: GoogleFonts.prompt(
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.primary700,
+                    ),
                   ),
                 ),
               ),
@@ -730,12 +644,20 @@ class LoginScreenBody extends StatelessWidget {
               Text(
                 'ล็อกอินด้วยชื่อผู้ใช้',
                 style: GoogleFonts.prompt(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.gray800,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.gray900,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 6),
+              Text(
+                'สำหรับพนักงานที่มีบัญชีระบบ',
+                style: GoogleFonts.prompt(
+                  fontSize: 13,
+                  color: AppTheme.gray500,
+                ),
+              ),
+              const SizedBox(height: 18),
               TextFormField(
                 controller: unameController,
                 textInputAction: TextInputAction.next,
