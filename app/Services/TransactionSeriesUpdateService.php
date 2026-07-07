@@ -216,19 +216,19 @@ class TransactionSeriesUpdateService
         }
 
         $childTables = [
-            'tb_transaction_collection_photo',
-            'tb_transaction_worker',
-            'tb_transaction_emp',
-            'tb_transaction_sign',
-            'tb_transaction_dtl',
+            'tb_transaction_collection_photo' => 'transaction_id',
+            'tb_transaction_worker' => 'transaction_id',
+            'tb_transaction_emp' => 'tn_id',
+            'tb_transaction_sign' => 'transaction_id',
+            'tb_transaction_dtl' => 'transaction_id',
         ];
 
-        foreach ($childTables as $table) {
-            if (! Schema::hasTable($table)) {
+        foreach ($childTables as $table => $foreignKey) {
+            if (! Schema::hasTable($table) || ! Schema::hasColumn($table, $foreignKey)) {
                 continue;
             }
 
-            DB::table($table)->whereIn('transaction_id', $transactionIds)->delete();
+            DB::table($table)->whereIn($foreignKey, $transactionIds)->delete();
         }
     }
 

@@ -20,6 +20,7 @@ class TransactionSeriesBulkDeleteTest extends TestCase
 
         foreach ([
             'tb_audit_logs',
+            'tb_transaction_emp',
             'tb_transaction_recurrence_series',
             'tb_transaction_dtl',
             'tb_transaction',
@@ -90,6 +91,17 @@ class TransactionSeriesBulkDeleteTest extends TestCase
             $table->unsignedBigInteger('created_by')->nullable();
             $table->timestamps();
         });
+
+        Schema::create('tb_transaction_emp', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->unsignedBigInteger('tn_id');
+            $table->unsignedBigInteger('qr_id')->default(0);
+            $table->string('qr', 50)->default('');
+            $table->string('dt_group', 15)->default('');
+            $table->unsignedBigInteger('update_by')->default(0);
+            $table->timestamps();
+        });
     }
 
     public function test_bulk_delete_uses_batch_transaction_delete(): void
@@ -138,6 +150,17 @@ class TransactionSeriesBulkDeleteTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        DB::table('tb_transaction_emp')->insert([
+            'inactive' => 0,
+            'tn_id' => $rows[0]->id,
+            'qr_id' => 1,
+            'qr' => '01-0000001',
+            'dt_group' => 'worker',
+            'update_by' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $headerDeleteQueries = 0;
         DB::listen(function ($query) use (&$headerDeleteQueries): void {
             if (preg_match('/delete from [`"]?tb_transaction[`"]? /i', $query->sql) === 1) {
@@ -151,6 +174,7 @@ class TransactionSeriesBulkDeleteTest extends TestCase
 
         $this->assertSame(3, $result['deleted_count']);
         $this->assertSame(0, Transaction::query()->count());
+        $this->assertSame(0, DB::table('tb_transaction_emp')->count());
         $this->assertSame(1, $headerDeleteQueries);
         $this->assertNull(DB::table('tb_transaction_recurrence_series')->where('id', $seriesId)->first());
     }
