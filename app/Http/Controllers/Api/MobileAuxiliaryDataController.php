@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Concerns\MobileSimpleApiResult;
 use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Services\Mobile\MobileAuxiliaryWriteService;
+use App\Services\Mobile\MobileRequestChangeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -16,16 +17,15 @@ class MobileAuxiliaryDataController extends Controller
 
     public function __construct(
         private readonly MobileAuxiliaryWriteService $writes,
+        private readonly MobileRequestChangeService $requestChange,
     ) {}
 
     public function getRequestChangeAllName(Request $request)
     {
         try {
-            $data = DB::select('
-                SELECT id, data_id, data_type, data_name, qrcode
-                FROM tb_request_change
-                WHERE inactive = 0
-            ');
+            $data = $this->requestChange->listDestinationNames(
+                (string) $request->input('name', ''),
+            );
 
             return $this->mobileSimpleResult('true', $data, '');
         } catch (\Throwable $e) {
@@ -58,6 +58,14 @@ class MobileAuxiliaryDataController extends Controller
         try {
             $userId = (int) ($request->user()?->id ?? 0);
             $result = $this->writes->saveRequestChange($request->all(), $userId, $userId ?: 1);
+
+            if (! ($result['ok'] ?? false)) {
+                return $this->mobileSimpleResult(
+                    'false',
+                    [],
+                    (string) ($result['msg'] ?? 'บันทึกไม่สำเร็จ'),
+                );
+            }
 
             return $this->mobileJsonResponse([
                 'fnsuccess' => 'true',

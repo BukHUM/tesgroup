@@ -450,6 +450,16 @@ class UserController extends Controller
 
             $insertId = (int) DB::table('tb_checkin')->insertGetId($insert);
 
+            if ($shiftDirection === 'in' && in_array($target['type'], ['car', 'other'], true)) {
+                app(MobileEndDayCheckoutService::class)->recordCheckinScanLocation(
+                    $target['type'],
+                    (int) $target['user_id'],
+                    GeoDistance::parseCoordinate($lat),
+                    GeoDistance::parseCoordinate($lng),
+                    $chkAddress,
+                );
+            }
+
             if ($shiftDirection === 'out' && in_array($target['type'], ['car', 'other'], true)) {
                 app(MobileEndDayCheckoutService::class)->recordManualCheckoutLocation(
                     $target['type'],

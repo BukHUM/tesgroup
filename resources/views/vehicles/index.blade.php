@@ -202,7 +202,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สายงาน</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ยี่ห้อ/รุ่นรถ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานที่จอดล่าสุด</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ตำแหน่งสแกนล่าสุด</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
                     </tr>
@@ -255,32 +255,8 @@
                                 <span class="text-sm text-gray-500">ไม่มี QR Code</span>
                             @endif
                         </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            @if($car->lastCheckoutTransaction && $car->lastCheckoutTransaction->factory)
-                                <div class="flex items-center">
-                                    <div class="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center mr-2">
-                                        <i class="fas fa-industry text-orange-600 text-sm"></i>
-                                    </div>
-                                    <div>
-                                        <div class="text-sm font-medium text-gray-900">
-                                            {{ $car->lastCheckoutTransaction->factory->shot_name }}
-                                        </div>
-                                        <div class="text-sm text-gray-500">
-                                            {{ $car->lastCheckoutTransaction->time_out ? \Carbon\Carbon::parse($car->lastCheckoutTransaction->time_out)->format('d/m/Y H:i') : 'ไม่ระบุเวลา' }}
-                                        </div>
-                                    </div>
-                                </div>
-                            @else
-                                <div class="flex items-center">
-                                    <div class="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center mr-2">
-                                        <i class="fas fa-question-circle text-gray-400 text-sm"></i>
-                                    </div>
-                                    <div>
-                                        <div class="text-sm text-gray-500">ยังไม่มีการ checkout</div>
-                                        <div class="text-sm text-gray-400">หรือไม่มีข้อมูล</div>
-                                    </div>
-                                </div>
-                            @endif
+                        <td class="px-6 py-4 align-top max-w-xs">
+                            @include('vehicles.partials.last-mobile-scan', ['car' => $car])
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
                             <span class="px-2 py-1 text-xs font-semibold rounded-full {{ $car->inactive ? 'bg-error-100 text-error-800' : 'bg-success-100 text-success-800' }}">

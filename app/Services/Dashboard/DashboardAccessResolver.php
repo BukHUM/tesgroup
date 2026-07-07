@@ -42,9 +42,9 @@ class DashboardAccessResolver
             ->values();
     }
 
-    public function resolveActive(User $user, ?Request $request = null): ?Dashboard
+    public function resolveActive(User $user, ?Request $request = null, ?Collection $allowed = null): ?Dashboard
     {
-        $allowed = $this->allowedFor($user);
+        $allowed ??= $this->allowedFor($user);
         if ($allowed->isEmpty()) {
             return null;
         }
@@ -72,13 +72,15 @@ class DashboardAccessResolver
         return $allowed->first();
     }
 
-    public function canAccess(User $user, string $code): bool
+    public function canAccess(User $user, string $code, ?Collection $allowed = null): bool
     {
         if ($user->isAdmin()) {
             return Dashboard::query()->active()->where('code', $code)->exists();
         }
 
-        return $this->allowedFor($user)->contains(fn (Dashboard $d) => $d->code === $code);
+        $allowed ??= $this->allowedFor($user);
+
+        return $allowed->contains(fn (Dashboard $d) => $d->code === $code);
     }
 
     public function persistPreview(User $user, string $code): void

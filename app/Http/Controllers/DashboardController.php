@@ -35,7 +35,7 @@ class DashboardController extends Controller
         /** @var User $user */
         $user = $request->user();
         $allowed = $this->access->allowedFor($user);
-        $active = $this->access->resolveActive($user, $request);
+        $active = $this->access->resolveActive($user, $request, $allowed);
 
         if (! $active) {
             abort(403, 'บัญชีนี้ยังไม่ได้รับมอบแดชบอร์ด — ติดต่อผู้ดูแลระบบ');
@@ -142,7 +142,9 @@ class DashboardController extends Controller
         $cacheKey = 'dashboard_stats_'.$dashboard->code.'_'.$period.'_'.now()->format('Y-m-d').'_'.md5(json_encode($routeIds));
         $all = cache()->remember($cacheKey, 300, fn () => $this->stats->allPeriods($routeIds));
 
-        return array_merge($all, $this->stats->forPeriod($period, $routeIds));
+        $periodStats = $all[$period] ?? $this->stats->forPeriod($period, $routeIds);
+
+        return array_merge($all, $periodStats);
     }
 
     private function normalizePeriod(string $period): string

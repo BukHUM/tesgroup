@@ -163,7 +163,23 @@ class CarController extends Controller
             });
         }
 
-        $query->select('id', 'car_no', 'brand', 'model', 'note', 'qrcode', 'mile_number', 'inactive', 'gen_lot')
+        $query->select(
+            'id',
+            'car_no',
+            'brand',
+            'model',
+            'note',
+            'qrcode',
+            'mile_number',
+            'inactive',
+            'gen_lot',
+            'last_mobile_checkin_at',
+            'last_mobile_checkout_at',
+            'last_mobile_scan_status',
+            'last_mobile_latitude',
+            'last_mobile_longitude',
+            'last_mobile_location',
+        )
             ->with(['parentZones' => function ($q) {
                 $q->select('tb_parent_zone.id', 'tb_parent_zone.parent_zone_name', 'tb_parent_zone.parent_zone_code', 'tb_parent_zone.parent_id')
                     ->orderBy('tb_parent_zone.parent_zone_name');

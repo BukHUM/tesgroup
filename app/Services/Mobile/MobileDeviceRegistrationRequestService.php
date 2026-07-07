@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Schema;
 
 class MobileDeviceRegistrationRequestService
 {
+    private static ?bool $requestsTableExists = null;
+
+    private static ?int $pendingCountCache = null;
     /**
      * @return array{fnsuccess: bool, message: string}
      */
@@ -125,7 +128,7 @@ class MobileDeviceRegistrationRequestService
      */
     public function pendingRequests(int $limit = 30): Collection
     {
-        if (! Schema::hasTable('tb_mobile_device_registration_requests')) {
+        if (! $this->requestsTableExists()) {
             return collect();
         }
 
@@ -139,13 +142,26 @@ class MobileDeviceRegistrationRequestService
 
     public function pendingCount(): int
     {
-        if (! Schema::hasTable('tb_mobile_device_registration_requests')) {
+        if (! $this->requestsTableExists()) {
             return 0;
         }
 
-        return MobileDeviceRegistrationRequest::query()
-            ->where('status', MobileDeviceRegistrationRequest::STATUS_PENDING)
-            ->count();
+        if (self::$pendingCountCache === null) {
+            self::$pendingCountCache = (int) MobileDeviceRegistrationRequest::query()
+                ->where('status', MobileDeviceRegistrationRequest::STATUS_PENDING)
+                ->count();
+        }
+
+        return self::$pendingCountCache;
+    }
+
+    private function requestsTableExists(): bool
+    {
+        if (self::$requestsTableExists === null) {
+            self::$requestsTableExists = Schema::hasTable('tb_mobile_device_registration_requests');
+        }
+
+        return self::$requestsTableExists;
     }
 
     public function latestPendingForUser(int $userId): ?MobileDeviceRegistrationRequest
@@ -180,7 +196,7 @@ class MobileDeviceRegistrationRequestService
      */
     public function approve(int $requestId, int $processedBy): array
     {
-        if (! Schema::hasTable('tb_mobile_device_registration_requests')) {
+        if (! $this->requestsTableExists()) {
             return [
                 'fnsuccess' => false,
                 'message' => 'ระบบคำขอลงทะเบียนเครื่องยังไม่พร้อมใช้งาน',
@@ -281,7 +297,7 @@ class MobileDeviceRegistrationRequestService
      */
     public function reject(int $requestId, int $processedBy): array
     {
-        if (! Schema::hasTable('tb_mobile_device_registration_requests')) {
+        if (! $this->requestsTableExists()) {
             return [
                 'fnsuccess' => false,
                 'message' => 'ระบบคำขอลงทะเบียนเครื่องยังไม่พร้อมใช้งาน',
@@ -343,7 +359,7 @@ class MobileDeviceRegistrationRequestService
             ];
         }
 
-        $hasPending = Schema::hasTable('tb_mobile_device_registration_requests')
+        $hasPending = $this->requestsTableExists()
             && MobileDeviceRegistrationRequest::query()
                 ->where('device_id', $normalizedDeviceId)
                 ->where('status', MobileDeviceRegistrationRequest::STATUS_PENDING)

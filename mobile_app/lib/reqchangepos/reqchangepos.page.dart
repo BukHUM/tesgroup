@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos.controller.dart';
+import 'package:flutterapp/reqchangepos/reqchangepos_labels.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/inline_loading_banner.dart';
@@ -152,7 +153,21 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
         Expanded(
           child: _isLoading && contrl.host.isEmpty
               ? const SizedBox.shrink()
-              : ListView.builder(
+              : contrl.host.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppTheme.screenPaddingH),
+                        child: Text(
+                          'ไม่พบรายการปลายทาง',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.prompt(
+                            fontSize: 15,
+                            color: AppTheme.gray600,
+                          ),
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
             padding: const EdgeInsets.only(bottom: 88),
             itemCount: contrl.host.length,
             itemBuilder: (context, index) {
@@ -186,19 +201,10 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
   }
 
   String dispName(int i) {
-    if (contrl.host[i].type == 'car') {
-      return 'ทะเบียนรถ: ${contrl.host[i].name}';
-    }
-    if (contrl.host[i].type == 'hos') {
-      return 'รพ: ${contrl.host[i].name}';
-    }
-    if (contrl.host[i].type == 'fac') {
-      return 'ศูนย์: ${contrl.host[i].name}';
-    }
-    if (contrl.host[i].type == 'zon') {
-      return 'สาย: ${contrl.host[i].name}';
-    }
-    return '';
+    return reqChangePosDestinationLabel(
+      contrl.host[i].type,
+      contrl.host[i].name,
+    );
   }
 
   Widget listTank() {

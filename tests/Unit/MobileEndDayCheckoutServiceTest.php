@@ -46,7 +46,9 @@ class MobileEndDayCheckoutServiceTest extends TestCase
         Schema::create('tb_car', function (Blueprint $table) {
             $table->id();
             $table->string('car_no')->nullable();
+            $table->timestamp('last_mobile_checkin_at')->nullable();
             $table->timestamp('last_mobile_checkout_at')->nullable();
+            $table->string('last_mobile_scan_status', 32)->nullable();
             $table->decimal('last_mobile_latitude', 10, 7)->nullable();
             $table->decimal('last_mobile_longitude', 11, 7)->nullable();
             $table->string('last_mobile_location', 255)->nullable();
@@ -131,5 +133,17 @@ class MobileEndDayCheckoutServiceTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
         $service->executeEndDay(100, 13.7, 100.5, 'test');
+    }
+
+    public function test_record_checkin_scan_location_updates_car_master(): void
+    {
+        $service = app(MobileEndDayCheckoutService::class);
+        $service->recordCheckinScanLocation('car', 26, 13.81, 100.55, 'ปทุมธานี');
+
+        $car = DB::table('tb_car')->where('id', 26)->first();
+        $this->assertNotNull($car->last_mobile_checkin_at);
+        $this->assertSame('checkin', $car->last_mobile_scan_status);
+        $this->assertEqualsWithDelta(13.81, (float) $car->last_mobile_latitude, 0.001);
+        $this->assertSame('ปทุมธานี', $car->last_mobile_location);
     }
 }

@@ -98,6 +98,7 @@ class MobileEndDayCheckoutService
                     $longitude,
                     $locationText,
                     $now,
+                    'out',
                 );
             }
         }
@@ -248,6 +249,7 @@ class MobileEndDayCheckoutService
         ?float $longitude,
         string $locationText,
         \DateTimeInterface $at,
+        string $direction = 'out',
     ): void {
         $table = match ($checkinType) {
             'car' => 'tb_car',
@@ -260,8 +262,20 @@ class MobileEndDayCheckoutService
         }
 
         $payload = [];
-        if (Schema::hasColumn($table, 'last_mobile_checkout_at')) {
-            $payload['last_mobile_checkout_at'] = $at;
+        if ($direction === 'in') {
+            if (Schema::hasColumn($table, 'last_mobile_checkin_at')) {
+                $payload['last_mobile_checkin_at'] = $at;
+            }
+            if (Schema::hasColumn($table, 'last_mobile_scan_status')) {
+                $payload['last_mobile_scan_status'] = 'checkin';
+            }
+        } else {
+            if (Schema::hasColumn($table, 'last_mobile_checkout_at')) {
+                $payload['last_mobile_checkout_at'] = $at;
+            }
+            if (Schema::hasColumn($table, 'last_mobile_scan_status')) {
+                $payload['last_mobile_scan_status'] = 'checkout';
+            }
         }
         if (Schema::hasColumn($table, 'last_mobile_latitude') && $latitude !== null) {
             $payload['last_mobile_latitude'] = $latitude;
@@ -343,6 +357,25 @@ class MobileEndDayCheckoutService
             GeoDistance::parseCoordinate($longitude),
             $locationText,
             now(),
+            'out',
+        );
+    }
+
+    public function recordCheckinScanLocation(
+        string $checkinType,
+        int $assetId,
+        ?float $latitude,
+        ?float $longitude,
+        string $locationText,
+    ): void {
+        $this->snapshotAssetLocation(
+            $checkinType,
+            $assetId,
+            $latitude,
+            $longitude,
+            $locationText,
+            now(),
+            'in',
         );
     }
 }

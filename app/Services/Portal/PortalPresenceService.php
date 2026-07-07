@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
  */
 class PortalPresenceService
 {
+    private static ?bool $tableAvailable = null;
+
     public static function table(): string
     {
         return 'tb_portal_online_presence';
@@ -21,7 +23,11 @@ class PortalPresenceService
 
     public static function isAvailable(): bool
     {
-        return Schema::hasTable(self::table());
+        if (self::$tableAvailable === null) {
+            self::$tableAvailable = Schema::hasTable(self::table());
+        }
+
+        return self::$tableAvailable;
     }
 
     public static function registerLogin(Request $request): void

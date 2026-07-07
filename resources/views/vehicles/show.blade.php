@@ -5,6 +5,7 @@
 @section('content')
 @php
     use App\Support\ThaiDateFormatter;
+    use App\Support\VehicleMobileScanDisplay;
 
     $car->makeVisible(['buy_id', 'seq', 'car_approve_id']);
 
@@ -13,6 +14,7 @@
         default => ['ใช้งาน', 'bg-green-100 text-green-800'],
     };
 
+    $mobileScan = VehicleMobileScanDisplay::resolve($car);
     $checkout = $car->lastCheckoutTransaction;
     $factory = $checkout?->factory;
     $checkoutAtThai = $checkout?->time_out
@@ -137,23 +139,43 @@
 
                     @component('partials.show-section', [
                         'id' => 'vehicle-show-parking',
-                        'title' => 'สถานที่จอดล่าสุด',
-                        'icon' => 'fas fa-industry',
-                        'accent' => 'amber',
+                        'title' => 'ตำแหน่งสแกนล่าสุด',
+                        'icon' => 'fas fa-location-dot',
+                        'accent' => 'sky',
                     ])
-                        @if($factory)
+                        @if($mobileScan)
                             <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
-                                @component('partials.show-detail-field', ['label' => 'โรงกำจัดมูลฝอย', 'value' => $factory->shot_name, 'colSpan' => 'sm:col-span-2'])
+                                @component('partials.show-detail-field', ['label' => 'สถานะ', 'value' => $mobileScan['status_label']])
                                 @endcomponent
-                                @component('partials.show-detail-field', ['label' => 'เวลา Checkout', 'value' => $checkoutAtThai])
+                                @component('partials.show-detail-field', ['label' => 'เวลาสแกน', 'value' => ThaiDateFormatter::dateTime($mobileScan['scanned_at'])])
                                 @endcomponent
-                                @component('partials.show-detail-field', ['label' => 'ที่อยู่', 'value' => $factory->address, 'colSpan' => 'sm:col-span-2'])
+                                @component('partials.show-detail-field', ['label' => 'ตำแหน่ง', 'value' => $mobileScan['location_label'] !== '' ? $mobileScan['location_label'] : '—', 'colSpan' => 'sm:col-span-2'])
                                 @endcomponent
+                                @if($mobileScan['latitude'] !== null && $mobileScan['longitude'] !== null)
+                                @component('partials.show-detail-field', ['label' => 'พิกัด GPS', 'value' => sprintf('%.5f, %.5f', $mobileScan['latitude'], $mobileScan['longitude']), 'mono' => true, 'colSpan' => 'sm:col-span-2'])
+                                @endcomponent
+                                @endif
                             </dl>
+                            @if($mobileScan['maps_url'])
+                                <a href="{{ $mobileScan['maps_url'] }}" target="_blank" rel="noopener noreferrer"
+                                   class="mt-3 inline-flex items-center text-sm font-medium text-primary-600 hover:text-primary-800">
+                                    <i class="fas fa-map-marker-alt mr-2"></i>เปิดใน Google Maps
+                                </a>
+                            @endif
                         @else
                             <div class="rounded-lg border border-dashed border-gray-200 bg-slate-50/80 px-4 py-8 text-center">
-                                <i class="fas fa-question-circle mb-2 text-2xl text-gray-300"></i>
-                                <p class="text-sm text-gray-500">ยังไม่มีการ checkout หรือไม่มีข้อมูล</p>
+                                <i class="fas fa-qrcode mb-2 text-2xl text-gray-300"></i>
+                                <p class="text-sm text-gray-500">ยังไม่มีการสแกนจากแอปมือถือ</p>
+                                <p class="mt-1 text-xs text-gray-400">สแกน QR ที่หน้าเริ่มงานเพื่อบันทึกพิกัดและสถานะ</p>
+                            </div>
+                        @endif
+                        @if($factory)
+                            <div class="mt-4 rounded-lg border border-gray-100 bg-slate-50/60 px-3.5 py-3">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-gray-500">โรงกำจัดล่าสุด (checkout รายการขนส่ง)</p>
+                                <p class="mt-1 text-sm font-medium text-gray-900">{{ $factory->shot_name }}</p>
+                                @if($checkoutAtThai)
+                                    <p class="text-sm text-gray-500">{{ $checkoutAtThai }}</p>
+                                @endif
                             </div>
                         @endif
                     @endcomponent
