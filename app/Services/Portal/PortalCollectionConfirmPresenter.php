@@ -68,18 +68,45 @@ class PortalCollectionConfirmPresenter
             ->get()
             ->keyBy('id');
 
+        $statuses = $this->confirmation->batchReadOnlyStatusForTransactions($transactionIds);
+        $totalKgs = $this->batchTotalKg($transactionIds);
+
         $out = [];
         foreach ($transactionIds as $id) {
             $transaction = $transactions->get($id);
             if (! $transaction instanceof Transaction) {
                 continue;
             }
-            $status = $this->confirmation->statusForTransaction($id);
-            $totalKg = $this->totalKg($id);
+            $status = $statuses[$id] ?? [
+                'photos_complete' => false,
+                'confirmed' => false,
+                'pin_active' => false,
+            ];
+            $totalKg = (float) ($totalKgs[$id] ?? 0);
             $out[$id] = PortalSyncState::resolve($transaction, $status, $totalKg);
         }
 
         return $out;
+    }
+
+    /**
+     * @param  array<int, int>  $transactionIds
+     * @return array<int, float>
+     */
+    private function batchTotalKg(array $transactionIds): array
+    {
+        if ($transactionIds === []) {
+            return [];
+        }
+
+        return DB::table('tb_transaction_dtl')
+            ->whereIn('transaction_id', $transactionIds)
+            ->where('inactive', 0)
+            ->groupBy('transaction_id')
+            ->selectRaw('transaction_id, SUM(tank_waste_weight) as total_kg')
+            ->pluck('total_kg', 'transaction_id')
+            ->map(fn ($value) => (float) $value)
+            ->all();
     }
 
     /**

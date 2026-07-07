@@ -153,7 +153,14 @@ class HospitalsPageListBody extends StatelessWidget {
       children.add(statsPanel!);
     }
     if (updateBanner != null) {
-      _appendBlock(children, updateBanner!);
+      if (statsPanel != null) {
+        children.add(
+          const SizedBox(height: HospitalsHubListUi.statsToUpdatedGap),
+        );
+        children.add(updateBanner!);
+      } else {
+        _appendBlock(children, updateBanner!);
+      }
     }
 
     if (hubShowsScheduledReminder) {

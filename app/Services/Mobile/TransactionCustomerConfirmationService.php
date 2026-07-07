@@ -45,6 +45,86 @@ class TransactionCustomerConfirmationService
         ];
     }
 
+    /**
+     * อ่านสถานะยืนยันแบบ batch สำหรับ list view — ไม่สร้างแถวใหม่ (read-only)
+     *
+     * @param  array<int, int>  $transactionIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function batchReadOnlyStatusForTransactions(array $transactionIds): array
+    {
+        $transactionIds = array_values(array_unique(array_filter(array_map('intval', $transactionIds))));
+        if ($transactionIds === []) {
+            return [];
+        }
+
+        $confirmations = TransactionCustomerConfirmation::query()
+            ->whereIn('transaction_id', $transactionIds)
+            ->get()
+            ->keyBy('transaction_id');
+
+        $photoCounts = DB::table('tb_transaction_collection_photo')
+            ->whereIn('transaction_id', $transactionIds)
+            ->where('inactive', 0)
+            ->groupBy('transaction_id')
+            ->selectRaw('transaction_id, COUNT(*) as photo_count')
+            ->pluck('photo_count', 'transaction_id');
+
+        $txnMeta = DB::table('tb_transaction')
+            ->whereIn('id', $transactionIds)
+            ->where('inactive', 0)
+            ->get(['id', 'hospital_id'])
+            ->keyBy('id');
+
+        $hospitalIds = $txnMeta->pluck('hospital_id')->unique()->filter()->map(fn ($id) => (int) $id)->all();
+        $hospitalsWithPin = $hospitalIds === []
+            ? collect()
+            : Hospital::query()
+                ->whereIn('id', $hospitalIds)
+                ->where('inactive', 0)
+                ->whereNotNull('customer_confirm_pin_hash')
+                ->pluck('id')
+                ->flip();
+
+        $customerModes = [];
+        foreach ($hospitalIds as $hospitalId) {
+            $customerModes[$hospitalId] = $this->signModes->customerModeForHospitalId($hospitalId);
+        }
+
+        $globalMode = $this->signModes->customerMode();
+        $minPhotos = TransactionCollectionPhotoService::MIN_PHOTOS_REQUIRED;
+        $out = [];
+
+        foreach ($transactionIds as $transactionId) {
+            $confirmation = $confirmations->get($transactionId);
+            $photoCount = (int) ($photoCounts[$transactionId] ?? 0);
+            $photosComplete = $photoCount >= $minPhotos;
+            $confirmed = $confirmation !== null && $confirmation->isConfirmed();
+            $hospitalId = (int) ($txnMeta->get($transactionId)?->hospital_id ?? 0);
+            $customerMode = $customerModes[$hospitalId] ?? $globalMode;
+            $pinActive = $customerMode === MobileSignModeService::MODE_PIN
+                && $hospitalsWithPin->has($hospitalId);
+
+            $out[$transactionId] = [
+                'photo_count' => $photoCount,
+                'photos_required' => $minPhotos,
+                'photos_complete' => $photosComplete,
+                'confirmed' => $confirmed,
+                'confirmed_at' => $confirmation?->confirmed_at?->toIso8601String(),
+                'confirmed_via' => $confirmation?->confirmed_via,
+                'customer_sign_mode' => $customerMode,
+                'global_customer_sign_mode' => $globalMode,
+                'pin_active' => $pinActive,
+                'awaiting_customer_confirm' => $photosComplete && ! $confirmed && $this->awaitingCustomerAction($customerMode, $pinActive),
+                'portal_confirm_ready' => $photosComplete && ! $confirmed && $customerMode === MobileSignModeService::MODE_PIN && $pinActive,
+                'equipment_on_truck' => $confirmation?->equipment_on_truck_at !== null,
+                'equipment_on_truck_at' => $confirmation?->equipment_on_truck_at?->toIso8601String(),
+            ];
+        }
+
+        return $out;
+    }
+
     private function awaitingCustomerAction(string $customerMode, bool $pinActive): bool
     {
         return match ($customerMode) {

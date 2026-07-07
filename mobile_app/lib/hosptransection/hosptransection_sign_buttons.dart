@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutterapp/collection/collection_photos_page.dart';
 import 'package:flutterapp/collection/sign_confirm_flow.dart';
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';

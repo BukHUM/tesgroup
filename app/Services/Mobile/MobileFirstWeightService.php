@@ -121,15 +121,11 @@ class MobileFirstWeightService
 
         $material = '';
         $color = '';
-        if (SchemaCache::hasTable('tb_tank_option') && SchemaCache::hasColumn('tb_tank_qrcde', 'material_option_id') && ! empty($tank->material_option_id)) {
-            $material = (string) (DB::table('tb_tank_option')
-                ->where('id', (int) $tank->material_option_id)
-                ->value('option_name') ?? '');
+        if (SchemaCache::hasColumn('tb_tank_qrcde', 'material_option_id') && ! empty($tank->material_option_id)) {
+            $material = $this->tankOptionName((int) $tank->material_option_id);
         }
-        if (SchemaCache::hasTable('tb_tank_option') && SchemaCache::hasColumn('tb_tank_qrcde', 'color_option_id') && ! empty($tank->color_option_id)) {
-            $color = (string) (DB::table('tb_tank_option')
-                ->where('id', (int) $tank->color_option_id)
-                ->value('option_name') ?? '');
+        if (SchemaCache::hasColumn('tb_tank_qrcde', 'color_option_id') && ! empty($tank->color_option_id)) {
+            $color = $this->tankOptionName((int) $tank->color_option_id);
         }
 
         return [
@@ -323,5 +319,18 @@ class MobileFirstWeightService
     public function isUnboundOnsite(string $onsite): bool
     {
         return $onsite === self::ONSITE_UNBOUND;
+    }
+
+    private function tankOptionName(int $optionId): string
+    {
+        if ($optionId <= 0
+            || ! SchemaCache::hasTable('tb_tank_option')
+            || ! SchemaCache::hasColumn('tb_tank_option', 'name')) {
+            return '';
+        }
+
+        return (string) (DB::table('tb_tank_option')
+            ->where('id', $optionId)
+            ->value('name') ?? '');
     }
 }

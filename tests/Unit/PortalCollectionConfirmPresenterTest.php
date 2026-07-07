@@ -22,6 +22,21 @@ class PortalCollectionConfirmPresenterTest extends TestCase
         Schema::dropIfExists('tb_transaction_dtl');
         Schema::dropIfExists('tb_transaction');
         Schema::dropIfExists('tb_hospital');
+        Schema::dropIfExists('tb_app_settings');
+
+        Schema::create('tb_app_settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('key', 128)->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
+        });
+
+        DB::table('tb_app_settings')->insert([
+            'key' => 'mobile_sign_mode_customer',
+            'value' => 'pin',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         Schema::create('tb_hospital', function (Blueprint $table) {
             $table->id();
@@ -110,6 +125,47 @@ class PortalCollectionConfirmPresenterTest extends TestCase
         $this->assertTrue($flags[$readyId]);
         $this->assertFalse($flags[$confirmedId]);
         $this->assertSame(1, $presenter->countAwaitingForHospital($hospitalId));
+    }
+
+    public function test_batch_portal_sync_states_uses_read_only_batch_status(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Portal Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $readyId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'checked_in_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_dtl')->insert([
+            'transaction_id' => $readyId,
+            'inactive' => 0,
+            'seq' => 1,
+            'tank_waste_weight' => 5.5,
+        ]);
+
+        DB::table('tb_transaction_collection_photo')->insert([
+            'transaction_id' => $readyId,
+            'kind' => 'evidence',
+            'storage_path' => 'collection-photos/'.$readyId.'/a.jpg',
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $presenter = app(PortalCollectionConfirmPresenter::class);
+        $states = $presenter->batchPortalSyncStates([$readyId]);
+
+        $this->assertSame(PortalSyncState::READY_TO_CONFIRM, $states[$readyId]);
+        $this->assertSame(0, DB::table('tb_transaction_customer_confirmation')->count());
     }
 
     public function test_for_transaction_includes_weights_and_awaiting_status(): void

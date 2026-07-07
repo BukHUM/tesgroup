@@ -35,7 +35,7 @@
     </div>
     <div class="hospital-stat-card hospital-stat-card--green">
         <p class="text-green-600">{{ number_format($r['completed']) }}</p>
-        <p>เก็บเสร็จแล้ว @if($r['completion_rate'] !== null)<span class="block text-[10px] opacity-80">{{ $r['completion_rate'] }}%</span>@endif</p>
+        <p>ยืนยันเสร็จแล้ว @if($r['completion_rate'] !== null)<span class="block text-[10px] opacity-80">{{ $r['completion_rate'] }}%</span>@endif</p>
     </div>
     <div class="hospital-stat-card hospital-stat-card--red">
         <p class="{{ $r['overdue_open'] > 0 ? 'text-red-600' : '' }}">{{ number_format($r['overdue_open']) }}</p>
@@ -89,7 +89,7 @@
                 labels,
                 datasets: [
                     { label: 'ทั้งหมด', data: total, backgroundColor: brandBlue },
-                    { label: 'เสร็จแล้ว', data: completed, backgroundColor: brandGreen },
+                    { label: 'ยืนยันแล้ว', data: completed, backgroundColor: brandGreen },
                 ],
             },
             options: {

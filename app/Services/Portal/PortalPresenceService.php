@@ -5,6 +5,7 @@ namespace App\Services\Portal;
 use App\Support\OnlineUserStats;
 use App\Support\PortalSession;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use App\Support\SchemaCache;
 use Illuminate\Support\Str;
@@ -39,6 +40,17 @@ class PortalPresenceService
             return;
         }
 
+        $sessionId = session()->getId();
+        if ($sessionId === '') {
+            return;
+        }
+
+        $debounceKey = 'portal:presence:touch:'.$sessionId;
+        if (Cache::has($debounceKey)) {
+            return;
+        }
+
+        Cache::put($debounceKey, 1, now()->addSeconds(60));
         self::upsertFromSession($request);
     }
 

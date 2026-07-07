@@ -7,11 +7,12 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'พอร์ทัลลูกค้า') — TES Group</title>
     <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
-    @vite(['resources/css/app.css', 'resources/css/portal.css'])
+    @vite(['resources/css/app.css', 'resources/css/portal.css', 'resources/js/portal.js'])
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     @stack('head')
 </head>
-<body class="font-prompt tes-portal-app @yield('body_class')">
+<body class="font-prompt tes-portal-app @yield('body_class')" x-data="portalShell" @click.capture="onNavClick">
+    <div class="portal-nav-progress" :class="{ 'portal-nav-progress--active': navigating }" aria-hidden="true"></div>
     @hasSection('header')
         @yield('header')
     @endif
@@ -23,7 +24,7 @@
             default => 'tes-portal-auth-wrap',
         };
     @endphp
-    <div class="{{ $portalShell }}">
+    <div class="{{ $portalShell }}" id="portal-main">
         @include('portal.partials.flash')
         @yield('content')
         @if($portalShell === 'tes-portal-shell')

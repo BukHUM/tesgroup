@@ -236,28 +236,25 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
             selectedFilter: widget.selectedFilter,
             onFilterTap: _openFilter,
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTheme.screenPaddingH,
-            ),
-            child: SizedBox(
-              height: HomeCollectionStatsGrid.statusLineHeight,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _error && !_showSpinner && _display.total == 0
-                    ? Text(
-                        'ไม่สามารถโหลดสถิติได้ — ดึงลงเพื่อลองใหม่',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.prompt(
-                          fontSize: 11,
-                          color: AppTheme.error,
-                        ),
-                      )
-                    : const SizedBox.shrink(),
+          if (_error && !_showSpinner && _display.total == 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.screenPaddingH,
+                AppTheme.gapSm,
+                AppTheme.screenPaddingH,
+                0,
+              ),
+              child: Text(
+                'ไม่สามารถโหลดสถิติได้ — ดึงลงเพื่อลองใหม่',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTheme.prompt(
+                  fontSize: 11,
+                  color: AppTheme.error,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

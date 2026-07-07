@@ -236,8 +236,10 @@ class LoginScreenBody extends StatelessWidget {
   }
 
   Widget _copyrightFooter(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+      padding: EdgeInsets.fromLTRB(20, 8, 20, 12 + bottomInset),
       child: Column(
         children: [
           Text(
@@ -292,105 +294,71 @@ class LoginScreenBody extends StatelessWidget {
                 const LoginHeroHeader(),
                 const SizedBox(height: 16),
                 Expanded(
-                  child: RefreshIndicator(
-                    color: AppTheme.primary600,
-                    edgeOffset: 32,
-                    onRefresh: onRefresh ?? () async {},
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        return SingleChildScrollView(
-                          physics: const AlwaysScrollableScrollPhysics(
-                            parent: BouncingScrollPhysics(),
+                  child: LoginFormSheet(
+                    onRefresh: onRefresh,
+                    footer: _copyrightFooter(context),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (maintenanceMode) ...[
+                          _deviceStatusBanner(
+                            icon: Icons.build_circle_outlined,
+                            iconColor: const Color(0xFFB91C1C),
+                            backgroundColor: const Color(0xFFFEF2F2),
+                            title: loginAlert.isNotEmpty
+                                ? loginAlert
+                                : 'ระบบปิดปรับปรุงชั่วคราว',
                           ),
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              minHeight: constraints.maxHeight,
+                          const SizedBox(height: 20),
+                        ],
+                        if (isRestoringSession ||
+                            (loginInProgress && !useUsernameLogin)) ...[
+                          InlineLoadingBanner(
+                            message: isRestoringSession
+                                ? 'กำลังเข้าสู่ระบบ…'
+                                : 'กำลังเข้าสู่ระบบด้วยเครื่อง…',
+                          ),
+                          const SizedBox(height: 20),
+                        ],
+                        if (!useUsernameLogin)
+                          _imeiLoginPanel(context)
+                        else
+                          _usernameLoginPanel(context),
+                        if (showLoginEmergencyManual) ...[
+                          const SizedBox(height: 16),
+                          TextButton.icon(
+                            key: const Key(
+                              'login_emergency_manual_button',
                             ),
-                            child: IntrinsicHeight(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Expanded(
-                                    child: LoginFormSheet(
-                                      footer: _copyrightFooter(context),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          if (maintenanceMode) ...[
-                                            _deviceStatusBanner(
-                                              icon: Icons.build_circle_outlined,
-                                              iconColor: const Color(0xFFB91C1C),
-                                              backgroundColor:
-                                                  const Color(0xFFFEF2F2),
-                                              title: loginAlert.isNotEmpty
-                                                  ? loginAlert
-                                                  : 'ระบบปิดปรับปรุงชั่วคราว',
-                                            ),
-                                            const SizedBox(height: 20),
-                                          ],
-                                          if (isRestoringSession ||
-                                              (loginInProgress &&
-                                                  !useUsernameLogin)) ...[
-                                            InlineLoadingBanner(
-                                              message: isRestoringSession
-                                                  ? 'กำลังเข้าสู่ระบบ…'
-                                                  : 'กำลังเข้าสู่ระบบด้วยเครื่อง…',
-                                            ),
-                                            const SizedBox(height: 20),
-                                          ],
-                                          if (!useUsernameLogin)
-                                            _imeiLoginPanel(context)
-                                          else
-                                            _usernameLoginPanel(context),
-                                          if (showLoginEmergencyManual) ...[
-                                            const SizedBox(height: 16),
-                                            TextButton.icon(
-                                              key: const Key(
-                                                'login_emergency_manual_button',
-                                              ),
-                                              style: TextButton.styleFrom(
-                                                foregroundColor:
-                                                    AppTheme.errorDark,
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  vertical: 12,
-                                                  horizontal: 8,
-                                                ),
-                                              ),
-                                              onPressed: () {
-                                                Navigator.of(context).push(
-                                                  MaterialPageRoute(
-                                                    builder: (context) =>
-                                                        const ManualPage(),
-                                                  ),
-                                                );
-                                              },
-                                              icon: const FaIcon(
-                                                FontAwesomeIcons
-                                                    .triangleExclamation,
-                                                size: 15,
-                                                color: AppTheme.error,
-                                              ),
-                                              label: Text(
-                                                'ทำรายการฉุกเฉิน',
-                                                style: GoogleFonts.prompt(
-                                                  fontWeight: FontWeight.w600,
-                                                  fontSize: 14,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppTheme.errorDark,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                                horizontal: 8,
+                              ),
+                            ),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (context) => const ManualPage(),
+                                ),
+                              );
+                            },
+                            icon: const FaIcon(
+                              FontAwesomeIcons.triangleExclamation,
+                              size: 15,
+                              color: AppTheme.error,
+                            ),
+                            label: Text(
+                              'ทำรายการฉุกเฉิน',
+                              style: GoogleFonts.prompt(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
                               ),
                             ),
                           ),
-                        );
-                      },
+                        ],
+                      ],
                     ),
                   ),
                 ),

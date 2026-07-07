@@ -3,6 +3,8 @@
 namespace App\Services\Portal;
 
 use App\Models\Transaction;
+use App\Support\PortalCustomerCompletion;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class CustomerPortalStatsService
@@ -26,6 +28,37 @@ class CustomerPortalStatsService
     public function report(int $hospitalId, int $months = 6): array
     {
         $months = max(1, min(24, $months));
+        $ttl = (int) config('portal.cache_seconds', 45);
+        if ($ttl > 0) {
+            return Cache::remember(
+                "portal:stats_report:{$hospitalId}:{$months}",
+                $ttl,
+                fn () => $this->buildReport($hospitalId, $months),
+            );
+        }
+
+        return $this->buildReport($hospitalId, $months);
+    }
+
+    /**
+     * @return array{
+     *   months: int,
+     *   range_label: string,
+     *   total_jobs: int,
+     *   completed: int,
+     *   completion_rate: float|null,
+     *   overdue_open: int,
+     *   avg_score: float|null,
+     *   rated_count: int,
+     *   chart_labels: list<string>,
+     *   chart_completed: list<int>,
+     *   chart_total: list<int>,
+     *   chart_scores: list<float|null>
+     * }
+     */
+    private function buildReport(int $hospitalId, int $months): array
+    {
+        $months = max(1, min(24, $months));
         $end = now()->startOfMonth();
         $start = $end->copy()->subMonths($months - 1);
         $startDate = $start->toDateString();
@@ -37,12 +70,12 @@ class CustomerPortalStatsService
             ->whereBetween('doc_date', [$startDate, $endDate]);
 
         $totalJobs = (clone $base)->count();
-        $completed = (clone $base)->whereNotNull('completed_at')->count();
+        $completed = (clone $base)->tap(fn ($q) => PortalCustomerCompletion::applyCompletedScope($q))->count();
         $today = now()->startOfDay()->toDateString();
         $overdueOpen = Transaction::query()
             ->where('hospital_id', $hospitalId)
             ->where('inactive', 0)
-            ->whereNull('completed_at')
+            ->tap(fn ($q) => PortalCustomerCompletion::applyOpenScope($q))
             ->where('doc_date', '<', $today)
             ->count();
 
@@ -61,7 +94,7 @@ class CustomerPortalStatsService
             ->whereBetween('t.doc_date', [$startDate, $endDate])
             ->selectRaw("DATE_FORMAT(t.doc_date, '%Y-%m') as ym")
             ->selectRaw('COUNT(*) as total')
-            ->selectRaw('SUM(CASE WHEN t.completed_at IS NOT NULL THEN 1 ELSE 0 END) as completed')
+            ->selectRaw('SUM(CASE WHEN t.customer_confirmed_at IS NOT NULL AND t.hospital_checked_out_at IS NOT NULL THEN 1 ELSE 0 END) as completed')
             ->groupBy('ym')
             ->orderBy('ym')
             ->get()

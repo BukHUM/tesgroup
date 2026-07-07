@@ -31,7 +31,6 @@ class HomeCollectionStatsGrid extends StatelessWidget {
 
   static const double gridGap = 6;
   static const double cellHeight = 78;
-  static const double statusLineHeight = 20;
 
   final int total;
   final int completed;
@@ -50,7 +49,7 @@ class HomeCollectionStatsGrid extends StatelessWidget {
         AppTheme.screenPaddingH,
         0,
         AppTheme.screenPaddingH,
-        AppTheme.gapSm,
+        0,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

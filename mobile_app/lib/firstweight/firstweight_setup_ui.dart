@@ -83,12 +83,16 @@ class FirstWeightSetupPanel extends StatelessWidget {
               enabled: true,
               onTap: () => contrl.openRoutePicker(context, setState),
             ),
-            if (!contrl.routeStepDone) ...[
+            if (!_isSetPosition && !contrl.routeSkipped) ...[
               const SizedBox(height: AppTheme.gapSm),
               TextButton.icon(
                 onPressed: () => contrl.skipRouteSelection(setState),
                 icon: const Icon(Icons.alt_route_outlined, size: 18),
-                label: const Text('ข้าม — ไม่ผูกสายงาน'),
+                label: Text(
+                  contrl.routeSelected
+                      ? 'เปลี่ยนเป็นไม่ผูกสายงาน'
+                      : 'ข้าม — ไม่ผูกสายงาน',
+                ),
                 style: TextButton.styleFrom(
                   foregroundColor: AppTheme.primary700,
                 ),

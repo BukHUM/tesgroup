@@ -58,4 +58,39 @@ void main() {
     expect(find.text('ครบทุกขั้นตอนแล้ว'), findsOneWidget);
     expect(find.byIcon(Icons.check), findsNWidgets(3));
   });
+
+  testWidgets('stepper animates when advancing to next step', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: FirstWeightStepper(
+            isSetPosition: false,
+            routeDone: false,
+            hospitalDone: false,
+            saveDone: false,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.alt_route_rounded), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: FirstWeightStepper(
+            isSetPosition: false,
+            routeDone: true,
+            hospitalDone: false,
+            saveDone: false,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 420));
+
+    expect(find.text('ขั้นตอนที่ 2 จาก 3'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsOneWidget);
+  });
 }

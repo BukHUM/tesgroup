@@ -46,7 +46,7 @@ final class PortalTransactionTab
      */
     public static function categoryForRow(object $row): string
     {
-        if (TransactionListStatus::hasCompleted($row)) {
+        if (PortalCustomerCompletion::isCompleted($row)) {
             return self::COMPLETED;
         }
 

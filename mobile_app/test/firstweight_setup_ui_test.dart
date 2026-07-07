@@ -84,6 +84,36 @@ void main() {
     expect(find.textContaining('ข้าม — ถังไม่ผูกโรงพยาบาล'), findsOneWidget);
   });
 
+  testWidgets('setup panel can revert to unbound route after selection', (tester) async {
+    final contrl = FirstWeightController()
+      ..host.onsiteid = '10'
+      ..host.onsitename = 'สาย 01';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            return Scaffold(
+              body: FirstWeightSetupPanel(
+                contrl: contrl,
+                setState: setState,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('เปลี่ยนเป็นไม่ผูกสายงาน'), findsOneWidget);
+
+    await tester.tap(find.text('เปลี่ยนเป็นไม่ผูกสายงาน'));
+    await tester.pump();
+
+    expect(contrl.routeSkipped, isTrue);
+    expect(find.text('ไม่ผูกสายงาน'), findsOneWidget);
+    expect(find.text('เปลี่ยนเป็นไม่ผูกสายงาน'), findsNothing);
+  });
+
   testWidgets('setup panel shows summary when complete', (tester) async {
     final contrl = FirstWeightController()
       ..host.onsiteid = '10'

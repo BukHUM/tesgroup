@@ -35,6 +35,16 @@
                 <dd class="font-semibold">{{ $timeOut ?? '—' }}</dd>
             </div>
         </div>
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <dt class="portal-label mb-0">เวลาเข้าจริง</dt>
+                <dd class="font-semibold {{ $actualTimeIn ? 'text-gray-900' : 'text-gray-400' }}">{{ $actualTimeIn ?? '—' }}</dd>
+            </div>
+            <div>
+                <dt class="portal-label mb-0">เวลาออกจริง</dt>
+                <dd class="font-semibold {{ $actualTimeOut ? 'text-gray-900' : 'text-gray-400' }}">{{ $actualTimeOut ?? '—' }}</dd>
+            </div>
+        </div>
         @if($transaction->wasteType)
             <div>
                 <dt class="portal-label mb-0">ประเภทขยะ</dt>
@@ -117,6 +127,15 @@
             <i class="fas fa-info-circle mr-1"></i>{{ $portalSyncLabel }}
             @if($canConfirm)
                 <span class="block mt-1 text-xs font-normal">กรอก PIN ด้านล่างเพื่อยืนยัน</span>
+            @elseif($isConfirmed && !empty($confirmationConfirmer['line_user_id']))
+                <span class="mt-1 block text-xs font-normal">
+                    <i class="fab fa-line mr-0.5" aria-hidden="true"></i>
+                    ยืนยันโดย LINE
+                    <span class="font-mono">{{ $confirmationConfirmer['line_user_id'] }}</span>
+                    @if(!empty($confirmationConfirmer['display_name']))
+                        <span class="font-sans">({{ $confirmationConfirmer['display_name'] }})</span>
+                    @endif
+                </span>
             @endif
         </div>
     @endif
@@ -204,14 +223,19 @@
 
             @if(!empty($photos))
                 <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    @foreach($photos as $photo)
+                    @foreach($photos as $index => $photo)
                         @if(!empty($photo['url']))
-                            <a href="{{ $photo['url'] }}" target="_blank" rel="noopener" class="group block overflow-hidden rounded-lg border border-gray-100 bg-gray-50">
-                                <img src="{{ $photo['url'] }}" alt="รูปหลักฐาน" class="aspect-[4/3] w-full object-cover transition group-hover:opacity-90">
-                            </a>
+                            <button type="button"
+                                    class="portal-lightbox-trigger group block w-full overflow-hidden rounded-lg border border-gray-100 bg-gray-50"
+                                    data-lightbox-src="{{ $photo['url'] }}"
+                                    data-lightbox-title="รูปหลักฐาน"
+                                    aria-label="ดูรูปหลักฐานขนาดใหญ่">
+                                <img src="{{ $photo['url'] }}" alt="รูปหลักฐาน" class="aspect-[4/3] w-full object-cover transition group-hover:opacity-90 group-active:opacity-80">
+                            </button>
                         @endif
                     @endforeach
                 </div>
+                @include('portal.partials.image-lightbox')
             @endif
         </div>
     @endif
@@ -247,6 +271,16 @@
                     <span class="font-normal text-gray-600">· ผ่านพอร์ทัลลูกค้า</span>
                 @endif
             </p>
+            @if(!empty($confirmationConfirmer['line_user_id']))
+                <p class="mt-1 text-xs text-gray-600">
+                    <i class="fab fa-line mr-0.5" aria-hidden="true"></i>
+                    LINE ID ผู้ยืนยัน:
+                    <span class="font-mono text-gray-800">{{ $confirmationConfirmer['line_user_id'] }}</span>
+                    @if(!empty($confirmationConfirmer['display_name']))
+                        <span>· {{ $confirmationConfirmer['display_name'] }}</span>
+                    @endif
+                </p>
+            @endif
             <a href="{{ route('portal.transactions.receipt', $transaction->id) }}" class="portal-btn portal-btn--secondary mt-3 inline-flex">
                 <i class="fas fa-receipt mr-1"></i> ดู/พิมพ์ใบเสร็จ
             </a>

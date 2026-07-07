@@ -15,6 +15,9 @@ class HospitalsHubListUi {
   /// ระยะระหว่างบล็อกเนื้อหา (แบนเนอร์, gate, หัวข้อรายการ)
   static const double blockGap = AppTheme.gapSm;
 
+  /// ระยะใต้การ์ดสถิติก่อนบรรทัดอัปเดตล่าสุด
+  static const double statsToUpdatedGap = 4;
+
   static EdgeInsets hubHorizontalInset({
     double top = 0,
     double bottom = 0,
@@ -100,6 +103,7 @@ class HospitalsHubListUi {
         padding: hubHorizontalInset(bottom: blockGap),
         child: Text(
           'อัปเดตล่าสุด: $t',
+          textAlign: TextAlign.center,
           style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
         ),
       );

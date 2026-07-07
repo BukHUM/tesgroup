@@ -19,6 +19,9 @@ return [
     /** จำนวนรายการแสดงใน preview งานล่วงหน้าบนแดชบอร์ด */
     'upcoming_preview_limit' => (int) env('PORTAL_UPCOMING_PREVIEW_LIMIT', 8),
 
+    /** Cache สรุปแดชบอร์ด/แท็บ/สถิติ (วินาที) — 0 = ปิด */
+    'cache_seconds' => (int) env('PORTAL_CACHE_SECONDS', 45),
+
     'features' => [
         'contract_download' => (bool) env('PORTAL_CONTRACT_DOWNLOAD', true),
         'contact_request' => (bool) env('PORTAL_CONTACT_REQUEST', true),

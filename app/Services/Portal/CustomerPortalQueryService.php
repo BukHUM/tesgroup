@@ -2,11 +2,14 @@
 
 namespace App\Services\Portal;
 
+use App\Models\HospitalLineRecipient;
 use App\Models\Hospital;
 use App\Models\Transaction;
+use App\Models\TransactionCustomerConfirmation;
 use App\Models\WasteType;
 use App\Support\HospitalCollectionSchedule;
 use App\Support\OfflineTransactionSyncStatus;
+use App\Support\PortalCustomerCompletion;
 use App\Support\PortalListFilters;
 use App\Support\PortalTransactionTab;
 use App\Support\TransactionBacklogReason;
@@ -16,6 +19,7 @@ use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class CustomerPortalQueryService
 {
@@ -128,7 +132,7 @@ class CustomerPortalQueryService
         $base = Transaction::query()
             ->where('hospital_id', $hospitalId)
             ->where('inactive', 0)
-            ->whereNull('completed_at')
+            ->tap(fn ($q) => PortalCustomerCompletion::applyOpenScope($q))
             ->whereBetween('doc_date', [$today, $until]);
 
         $upcomingCount = (clone $base)->count();
@@ -166,7 +170,7 @@ class CustomerPortalQueryService
         $base = Transaction::query()
             ->where('hospital_id', $hospitalId)
             ->where('inactive', 0)
-            ->whereNull('completed_at')
+            ->tap(fn ($q) => PortalCustomerCompletion::applyOpenScope($q))
             ->whereDate('doc_date', $tomorrow);
 
         $count = (clone $base)->count();
@@ -189,72 +193,82 @@ class CustomerPortalQueryService
         ];
     }
 
+    public function statusCounts(int $hospitalId): array
+    {
+        $ttl = (int) config('portal.cache_seconds', 45);
+        if ($ttl > 0) {
+            return Cache::remember(
+                "portal:status_counts:{$hospitalId}",
+                $ttl,
+                fn () => $this->computeStatusCounts($hospitalId),
+            );
+        }
+
+        return $this->computeStatusCounts($hospitalId);
+    }
+
     /**
      * @return array{pending_today: int, in_progress: int, completed_month: int, overdue: int}
      */
-    public function statusCounts(int $hospitalId): array
+    private function computeStatusCounts(int $hospitalId): array
     {
         $today = now()->startOfDay();
         $monthStart = $today->copy()->startOfMonth()->toDateString();
         $monthEnd = $today->copy()->endOfMonth()->toDateString();
         $todayStr = $today->toDateString();
 
-        $rows = Transaction::query()
+        $row = Transaction::query()
             ->where('hospital_id', $hospitalId)
             ->where('inactive', 0)
-            ->get(['id', 'doc_date', 'completed_at', 'checked_in_at', 'departure_started_at', 'hospital_checked_out_at', 'time_in', 'time_out', 'inactive', 'line_near_arrival_sent_at']);
-
-        $pendingToday = 0;
-        $inProgress = 0;
-        $overdue = 0;
-
-        foreach ($rows as $row) {
-            if (TransactionListStatus::hasCompleted($row)) {
-                continue;
-            }
-
-            $docDate = $row->doc_date ? Carbon::parse($row->doc_date)->startOfDay() : null;
-
-            if ($docDate && $docDate->lt($today)) {
-                $overdue++;
-            } elseif ($docDate && $docDate->eq($today) && ! TransactionListStatus::hasOperationalActivity($row)) {
-                $pendingToday++;
-            } elseif (TransactionListStatus::hasOperationalActivity($row)) {
-                $inProgress++;
-            }
-        }
+            ->tap(fn ($q) => PortalCustomerCompletion::applyOpenScope($q))
+            ->selectRaw(
+                'SUM(CASE WHEN doc_date < ? THEN 1 ELSE 0 END) as overdue_count,
+                SUM(CASE WHEN doc_date = ? AND departure_started_at IS NULL AND checked_in_at IS NULL AND hospital_checked_out_at IS NULL THEN 1 ELSE 0 END) as pending_today_count,
+                SUM(CASE WHEN doc_date < ? THEN 0 WHEN doc_date = ? AND departure_started_at IS NULL AND checked_in_at IS NULL AND hospital_checked_out_at IS NULL THEN 0 WHEN departure_started_at IS NOT NULL OR checked_in_at IS NOT NULL OR hospital_checked_out_at IS NOT NULL THEN 1 ELSE 0 END) as in_progress_count',
+                [$todayStr, $todayStr, $todayStr, $todayStr],
+            )
+            ->first();
 
         $completedMonth = Transaction::query()
             ->where('hospital_id', $hospitalId)
             ->where('inactive', 0)
-            ->whereNotNull('completed_at')
+            ->tap(fn ($q) => PortalCustomerCompletion::applyCompletedScope($q))
             ->whereBetween('doc_date', [$monthStart, $monthEnd])
             ->count();
 
         return [
-            'pending_today' => $pendingToday,
-            'in_progress' => $inProgress,
+            'pending_today' => (int) ($row->pending_today_count ?? 0),
+            'in_progress' => (int) ($row->in_progress_count ?? 0),
             'completed_month' => $completedMonth,
-            'overdue' => $overdue,
+            'overdue' => (int) ($row->overdue_count ?? 0),
         ];
+    }
+
+    public function tabCounts(int $hospitalId): array
+    {
+        $ttl = (int) config('portal.cache_seconds', 45);
+        if ($ttl > 0) {
+            return Cache::remember(
+                "portal:tab_counts:{$hospitalId}",
+                $ttl,
+                fn () => $this->computeTabCounts($hospitalId),
+            );
+        }
+
+        return $this->computeTabCounts($hospitalId);
     }
 
     /**
      * @return array<string, int>
      */
-    public function tabCounts(int $hospitalId): array
+    private function computeTabCounts(int $hospitalId): array
     {
         $counts = array_fill_keys(array_keys(PortalTransactionTab::labels()), 0);
 
-        $rows = $this->scopedQuery($hospitalId)
-            ->get([
-                'id', 'doc_date', 'completed_at', 'checked_in_at', 'departure_started_at',
-                'hospital_checked_out_at', 'time_in', 'time_out', 'inactive', 'line_near_arrival_sent_at',
-            ]);
-
-        foreach ($rows as $row) {
-            $cat = PortalTransactionTab::categoryForRow($row);
-            $counts[$cat] = ($counts[$cat] ?? 0) + 1;
+        foreach (array_keys(PortalTransactionTab::labels()) as $tab) {
+            $query = $this->scopedQuery($hospitalId);
+            $this->applyTabFilter($query, $tab);
+            $counts[$tab] = $query->count();
         }
 
         return $counts;
@@ -362,6 +376,52 @@ class CustomerPortalQueryService
         return strlen($raw) >= 5 ? substr($raw, 0, 5) : $raw;
     }
 
+    public function formatActualTime(?\DateTimeInterface $at, ?\DateTimeInterface $docDate = null): ?string
+    {
+        if ($at === null) {
+            return null;
+        }
+
+        $moment = Carbon::parse($at)->timezone(config('app.timezone'));
+        if ($docDate !== null) {
+            $docDay = Carbon::parse($docDate)->startOfDay();
+            if (! $moment->copy()->startOfDay()->equalTo($docDay)) {
+                return $moment->format('d/m/Y H:i');
+            }
+        }
+
+        return $moment->format('H:i');
+    }
+
+    /**
+     * @return array{line_user_id: string, display_name: ?string}|null
+     */
+    public function confirmationConfirmer(Transaction $transaction): ?array
+    {
+        $confirmation = TransactionCustomerConfirmation::query()
+            ->where('transaction_id', $transaction->id)
+            ->first();
+
+        if ($confirmation === null || ! $confirmation->isConfirmed()) {
+            return null;
+        }
+
+        $lineUserId = trim((string) ($confirmation->confirmed_by_line_user_id ?? ''));
+        if ($lineUserId === '') {
+            return null;
+        }
+
+        $displayName = HospitalLineRecipient::query()
+            ->where('hospital_id', $transaction->hospital_id)
+            ->where('line_user_id', $lineUserId)
+            ->value('display_name');
+
+        return [
+            'line_user_id' => $lineUserId,
+            'display_name' => is_string($displayName) && $displayName !== '' ? $displayName : null,
+        ];
+    }
+
     protected function scopedQuery(int $hospitalId): Builder
     {
         $query = Transaction::query()
@@ -384,17 +444,17 @@ class CustomerPortalQueryService
         $until = now()->startOfDay()->addMonths((int) config('portal.upcoming_months', 12))->toDateString();
 
         match ($tab) {
-            PortalTransactionTab::COMPLETED => $query->whereNotNull('completed_at'),
+            PortalTransactionTab::COMPLETED => PortalCustomerCompletion::applyCompletedScope($query),
             PortalTransactionTab::UPCOMING => $query
-                ->whereNull('completed_at')
+                ->tap(fn ($q) => PortalCustomerCompletion::applyOpenScope($q))
                 ->where('doc_date', '>', $today)
                 ->where('doc_date', '<=', $until),
             PortalTransactionTab::OVERDUE => $query
-                ->whereNull('completed_at')
+                ->tap(fn ($q) => PortalCustomerCompletion::applyOpenScope($q))
                 ->whereNull('backlog_resolved_at')
                 ->where('doc_date', '<', $today),
             PortalTransactionTab::IN_PROGRESS => $query
-                ->whereNull('completed_at')
+                ->tap(fn ($q) => PortalCustomerCompletion::applyOpenScope($q))
                 ->where('doc_date', '<=', $today)
                 ->where(function (Builder $q) {
                     $q->whereNotNull('departure_started_at')
@@ -402,7 +462,7 @@ class CustomerPortalQueryService
                         ->orWhereNotNull('hospital_checked_out_at');
                 }),
             PortalTransactionTab::PENDING => $query
-                ->whereNull('completed_at')
+                ->tap(fn ($q) => PortalCustomerCompletion::applyOpenScope($q))
                 ->whereDate('doc_date', $today)
                 ->whereNull('departure_started_at')
                 ->whereNull('checked_in_at')
@@ -414,7 +474,9 @@ class CustomerPortalQueryService
     protected function applyTabOrdering(Builder $query, string $tab): void
     {
         if ($tab === PortalTransactionTab::COMPLETED) {
-            $query->orderByDesc('doc_date')->orderByDesc('completed_at');
+            $query->orderByDesc('doc_date')
+                ->orderByDesc('hospital_checked_out_at')
+                ->orderByDesc('customer_confirmed_at');
 
             return;
         }

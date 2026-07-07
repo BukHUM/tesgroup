@@ -200,10 +200,12 @@ class LoginFormSheet extends StatelessWidget {
     super.key,
     required this.child,
     this.footer,
+    this.onRefresh,
   });
 
   final Widget child;
   final Widget? footer;
+  final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -235,9 +237,30 @@ class LoginFormSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: child,
+          Expanded(
+            child: RefreshIndicator(
+              color: AppTheme.primary600,
+              edgeOffset: 24,
+              onRefresh: onRefresh ?? () async {},
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                      parent: BouncingScrollPhysics(),
+                    ),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+                        child: child,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
           if (footer != null) footer!,
         ],

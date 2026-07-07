@@ -18,7 +18,7 @@
     </a>
     <a href="{{ route('portal.transactions.index', ['tab' => 'completed']) }}" class="hospital-stat-card hospital-stat-card--green">
         <p class="text-green-600">{{ $counts['completed_month'] }}</p>
-        <p>เสร็จเดือนนี้</p>
+        <p>ยืนยันเดือนนี้</p>
     </a>
     <a href="{{ route('portal.transactions.index', ['tab' => 'overdue']) }}" class="hospital-stat-card hospital-stat-card--red">
         <p class="text-red-600">{{ $counts['overdue'] }}</p>
@@ -90,14 +90,23 @@
         <h2 class="portal-card__title mb-0"><i class="fas fa-calendar-day"></i> พรุ่งนี้มีงานเก็บขน</h2>
         <span class="text-xl font-bold tabular-nums text-amber-700">{{ number_format($tomorrow['tomorrow_count']) }}</span>
     </div>
-    <ul class="portal-list mt-3 border-t border-amber-200/60 pt-3">
+    <ul class="portal-list portal-preview-list mt-3 border-t border-gray-100 pt-3">
         @foreach($tomorrow['tomorrow_preview'] as $row)
             <li class="portal-list__item">
-                <a href="{{ route('portal.transactions.show', $row['id']) }}" class="portal-list__link !py-2.5 text-xs">
-                    <span class="flex justify-between gap-2 text-gray-800">
-                        <span>{{ $row['time_in'] ? $row['time_in'].' · ' : '' }}{{ $row['doc_date'] }}</span>
-                        <span class="font-mono">{{ $row['ref_no'] }}</span>
-                    </span>
+                <a href="{{ route('portal.transactions.show', $row['id']) }}" class="portal-list__link">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="portal-list__ref">{{ $row['ref_no'] }}</p>
+                            <p class="portal-list__meta">
+                                <i class="fas fa-clock" aria-hidden="true"></i>
+                                <span>
+                                    {{ $row['doc_date'] }}
+                                    @if($row['time_in']) · {{ $row['time_in'] }} @endif
+                                </span>
+                            </p>
+                        </div>
+                        <i class="fas fa-chevron-right text-xs text-gray-300 shrink-0" aria-hidden="true"></i>
+                    </div>
                 </a>
             </li>
         @endforeach
@@ -109,29 +118,44 @@
 </div>
 @endif
 
-<div class="tes-card tes-card-static portal-card portal-card--accent-violet">
+<div class="tes-card tes-card-static portal-card">
     <div class="flex items-center justify-between gap-2">
         <h2 class="portal-card__title mb-0"><i class="fas fa-calendar-plus"></i> งานเก็บขนล่วงหน้า</h2>
         <a href="{{ route('portal.transactions.index', ['tab' => 'upcoming']) }}" class="text-xs font-medium text-primary-600 hover:underline">ดูทั้งหมด</a>
     </div>
-    <p class="mt-2 text-2xl font-bold tabular-nums text-violet-900">{{ number_format($upcoming['upcoming_count']) }}</p>
-    <p class="text-xs text-gray-600">รายการที่ยังไม่เสร็จ (ภายใน {{ config('portal.upcoming_months') }} เดือน)</p>
+    <div class="portal-preview-summary mt-3">
+        <span class="portal-preview-summary__count">{{ number_format($upcoming['upcoming_count']) }}</span>
+        <span class="portal-preview-summary__label">รายการที่ยังไม่เสร็จ (ภายใน {{ config('portal.upcoming_months') }} เดือน)</span>
+    </div>
     @if(count($upcoming['upcoming_preview']) > 0)
-        <ul class="portal-list mt-3 border-t border-violet-200/60 pt-3">
+        <ul class="portal-list portal-preview-list">
             @foreach($upcoming['upcoming_preview'] as $row)
                 <li class="portal-list__item">
-                    <a href="{{ route('portal.transactions.show', $row['id']) }}" class="portal-list__link !py-2.5 text-xs">
-                        <span class="flex justify-between gap-2">
-                            <span>{{ $row['doc_date'] }} @if($row['time_in']) · {{ $row['time_in'] }} @endif</span>
-                            <span class="font-mono">{{ $row['ref_no'] }}</span>
-                        </span>
+                    <a href="{{ route('portal.transactions.show', $row['id']) }}" class="portal-list__link">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="portal-list__ref">{{ $row['ref_no'] }}</p>
+                                <p class="portal-list__meta">
+                                    <i class="fas fa-calendar-day" aria-hidden="true"></i>
+                                    <span>
+                                        {{ $row['doc_date'] }}
+                                        @if($row['time_in']) · {{ $row['time_in'] }} @endif
+                                    </span>
+                                </p>
+                            </div>
+                            <i class="fas fa-chevron-right text-xs text-gray-300 shrink-0" aria-hidden="true"></i>
+                        </div>
                     </a>
                 </li>
             @endforeach
         </ul>
     @endif
     @if(($upcoming['upcoming_more'] ?? 0) > 0)
-        <p class="mt-2 text-xs text-violet-800">มีเพิ่มอีก {{ number_format($upcoming['upcoming_more']) }} รายการ</p>
+        <a href="{{ route('portal.transactions.index', ['tab' => 'upcoming']) }}"
+           class="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:underline">
+            มีเพิ่มอีก {{ number_format($upcoming['upcoming_more']) }} รายการ
+            <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
+        </a>
     @endif
 </div>
 

@@ -3,6 +3,9 @@
 namespace Tests\Unit;
 
 use App\Services\Mobile\MobileFirstWeightService;
+use App\Support\SchemaCache;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -58,5 +61,58 @@ class MobileFirstWeightLookupTest extends TestCase
         $this->assertTrue($service->isValidOnsite('42'));
         $this->assertTrue($service->isUnboundOnsite(MobileFirstWeightService::ONSITE_UNBOUND));
         $this->assertFalse($service->isUnboundOnsite('42'));
+    }
+
+    public function test_lookup_tank_resolves_material_and_color_option_names(): void
+    {
+        Schema::dropIfExists('tb_tank_qrcde');
+        Schema::dropIfExists('tb_tank_option');
+
+        Schema::create('tb_tank_option', function (Blueprint $table) {
+            $table->id();
+            $table->string('option_type', 20);
+            $table->string('name', 100);
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('tb_tank_qrcde', function (Blueprint $table) {
+            $table->id();
+            $table->string('qrcode', 50);
+            $table->string('tank_code', 50)->nullable();
+            $table->string('tank_name')->nullable();
+            $table->decimal('tank_weight', 10, 2)->default(0);
+            $table->unsignedBigInteger('material_option_id')->nullable();
+            $table->unsignedBigInteger('color_option_id')->nullable();
+            $table->unsignedBigInteger('hospital_id')->nullable();
+            $table->string('location_note')->nullable();
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        DB::table('tb_tank_option')->insert([
+            ['id' => 1, 'option_type' => 'material', 'name' => 'สแตนเลส', 'inactive' => 0, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => 9, 'option_type' => 'color', 'name' => 'เหลือง', 'inactive' => 0, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        DB::table('tb_tank_qrcde')->insert([
+            'qrcode' => 'QR-TEST-001',
+            'tank_code' => 'T001',
+            'tank_name' => 'ถังทดสอบ',
+            'tank_weight' => 12.5,
+            'material_option_id' => 1,
+            'color_option_id' => 9,
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        SchemaCache::reset();
+
+        $row = app(MobileFirstWeightService::class)->lookupTank('QR-TEST-001');
+
+        $this->assertNotNull($row);
+        $this->assertSame('สแตนเลส', $row['material']);
+        $this->assertSame('เหลือง', $row['color']);
     }
 }
