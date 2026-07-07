@@ -10,6 +10,9 @@ use Illuminate\Validation\ValidationException;
 
 class DashboardRoleAssignmentService
 {
+    /** @var array<int, Dashboard|null> */
+    private array $defaultDashboardCache = [];
+
     /**
      * @return array<int, Dashboard>
      */
@@ -28,7 +31,7 @@ class DashboardRoleAssignmentService
 
     public function defaultId(Role $role): ?int
     {
-        $default = $role->dashboards()->wherePivot('is_default', true)->first();
+        $default = $this->defaultDashboardForRole($role);
 
         return $default ? (int) $default->id : null;
     }
@@ -90,13 +93,12 @@ class DashboardRoleAssignmentService
      */
     public function mobileLayoutContextForRole(Role $role): array
     {
-        $defaultDashboard = $role->dashboards()->wherePivot('is_default', true)->first()
-            ?? $role->dashboards()->orderBy('tb_dashboards.sort_order')->first();
+        $layout = $this->mobileLayoutForForm($role);
 
         return [
-            'widgets' => $this->mobileLayoutForForm($role)['widgets'],
-            'menus' => $this->mobileLayoutForForm($role)['menus'],
-            'dashboard' => $defaultDashboard,
+            'widgets' => $layout['widgets'],
+            'menus' => $layout['menus'],
+            'dashboard' => $layout['dashboard'],
         ];
     }
 
@@ -129,26 +131,44 @@ class DashboardRoleAssignmentService
     }
 
     /**
-     * @return array{widgets: list<string>, menus: array<string, bool>}
+     * @return array{widgets: list<string>, menus: array<string, bool>, dashboard: ?Dashboard}
      */
     public function mobileLayoutForForm(Role $role): array
     {
-        $defaultDashboard = $role->dashboards()->wherePivot('is_default', true)->first()
-            ?? $role->dashboards()->orderBy('tb_dashboards.sort_order')->first();
+        $defaultDashboard = $this->defaultDashboardForRole($role);
 
         if ($defaultDashboard === null) {
-            return MobileHomeLayoutDefinition::fallback();
+            return array_merge(MobileHomeLayoutDefinition::fallback(), ['dashboard' => null]);
         }
 
         $pivotJson = $defaultDashboard->pivot->mobile_layout_json ?? null;
         if (! empty($pivotJson)) {
             $decoded = is_string($pivotJson) ? json_decode($pivotJson, true) : $pivotJson;
 
-            return MobileHomeLayoutDefinition::normalize($decoded, $defaultDashboard->code);
+            return array_merge(
+                MobileHomeLayoutDefinition::normalize($decoded, $defaultDashboard->code),
+                ['dashboard' => $defaultDashboard],
+            );
         }
 
         $resolver = app(\App\Services\Mobile\MobileHomeLayoutResolver::class);
 
-        return $resolver->layoutFromDashboard($defaultDashboard);
+        return array_merge(
+            $resolver->layoutFromDashboard($defaultDashboard),
+            ['dashboard' => $defaultDashboard],
+        );
+    }
+
+    private function defaultDashboardForRole(Role $role): ?Dashboard
+    {
+        $roleId = (int) $role->id;
+        if (! array_key_exists($roleId, $this->defaultDashboardCache)) {
+            $this->defaultDashboardCache[$roleId] = $role->dashboards()
+                ->wherePivot('is_default', true)
+                ->first()
+                ?? $role->dashboards()->orderBy('tb_dashboards.sort_order')->first();
+        }
+
+        return $this->defaultDashboardCache[$roleId];
     }
 }

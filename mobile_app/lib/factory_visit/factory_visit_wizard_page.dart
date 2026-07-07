@@ -246,27 +246,31 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                 onPressed: () => _runStep(_gross),
                 gradientColors: AppGradients.homeMenuHospital,
               ),
-            ] else if (_phase.needsUnload) ...[
-              Text(
-                'นำของลงถังที่โรงกำจัดก่อนชั่งรถเปล่า',
-                style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
-              ),
-              const SizedBox(height: 12),
-              TesGradientActionButton(
-                label: 'บันทึกลงถังแล้ว',
-                enabled: !_submitting,
-                onPressed: () => _runStep(_unload),
-                gradientColors: AppGradients.homeMenuFactory,
-              ),
-            ] else if (_phase.needsTare) ...[
-              _weightField(hint: 'น้ำหนักรถเปล่า (กก.)'),
-              const SizedBox(height: 12),
-              TesGradientActionButton(
-                label: 'บันทึกน้ำหนักรถเปล่า',
-                enabled: !_submitting,
-                onPressed: () => _runStep(_tare),
-                gradientColors: AppGradients.homeMenuFirstWeight,
-              ),
+            ] else if (_phase.needsUnload || _phase.needsTare) ...[
+              if (_phase.needsUnload) ...[
+                Text(
+                  'นำของลงถังที่โรงกำจัดก่อนชั่งรถเปล่า (หรือชั่งรถเปล่าได้เลยหากลงถังแล้ว)',
+                  style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+                ),
+                const SizedBox(height: 12),
+                TesGradientActionButton(
+                  label: 'บันทึกลงถังแล้ว',
+                  enabled: !_submitting,
+                  onPressed: () => _runStep(_unload),
+                  gradientColors: AppGradients.homeMenuFactory,
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (_phase.needsTare) ...[
+                _weightField(hint: 'น้ำหนักรถเปล่า (กก.)'),
+                const SizedBox(height: 12),
+                TesGradientActionButton(
+                  label: 'บันทึกน้ำหนักรถเปล่า',
+                  enabled: !_submitting,
+                  onPressed: () => _runStep(_tare),
+                  gradientColors: AppGradients.homeMenuFirstWeight,
+                ),
+              ],
             ],
           ],
         ),

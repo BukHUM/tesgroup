@@ -44,11 +44,23 @@ class FactoryWeighingService
         }
 
         if ($weightKg >= (float) $visit->gross_weight_kg) {
-            throw new \InvalidArgumentException('น้ำหนักรถเปล่าต้องน้อยกว่าน้ำหนักรถมีของ');
+            throw new \InvalidArgumentException(sprintf(
+                'น้ำหนักรถเปล่า (%.2f กก.) ต้องน้อยกว่าน้ำหนักรถมีของ (%.2f กก.)',
+                $weightKg,
+                (float) $visit->gross_weight_kg,
+            ));
         }
 
-        if (! in_array($visit->status, [FactoryVisitStatus::GROSS_WEIGHED, FactoryVisitStatus::UNLOADED, FactoryVisitStatus::TARE_WEIGHED], true)) {
-            throw new \InvalidArgumentException('ไม่สามารถบันทึกชั่งรถเปล่าในสถานะนี้');
+        if (! in_array($visit->status, [
+            FactoryVisitStatus::GROSS_WEIGHED,
+            FactoryVisitStatus::UNLOADED,
+            FactoryVisitStatus::TARE_WEIGHED,
+            FactoryVisitStatus::PENDING_APPROVAL,
+        ], true)) {
+            throw new \InvalidArgumentException(
+                'ไม่สามารถบันทึกชั่งรถเปล่าในสถานะ '.$visit->statusLabel()
+                .' — ชั่งรถมีของก่อน หรือรอบนี้ปิดชั่งแล้ว'
+            );
         }
 
         $now = now();

@@ -21,7 +21,7 @@ void main() {
       });
       expect(phase.activeStep, 2);
       expect(phase.needsUnload, isTrue);
-      expect(phase.needsTare, isFalse);
+      expect(phase.needsTare, isTrue);
     });
 
     test('gross recorded with arrived status still enables unload (web parity)', () {
@@ -33,7 +33,7 @@ void main() {
       expect(phase.activeStep, 2);
     });
 
-    test('unloaded enables tare step', () {
+    test('unloaded still enables tare step', () {
       final phase = FactoryVisitWizardPhase({
         'status': 'unloaded',
         'gross_weight_kg': 5200,

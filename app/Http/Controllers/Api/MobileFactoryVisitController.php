@@ -177,11 +177,18 @@ class MobileFactoryVisitController extends Controller
 
     public function weighTare(Request $request, int $id): JsonResponse
     {
-        $request->validate(['weight_kg' => 'required|numeric|min:0.01']);
+        $weightKg = $request->input('weight_kg');
+        if ($weightKg === null || $weightKg === '' || ! is_numeric($weightKg) || (float) $weightKg < 0.01) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => 'กรุณาระบุน้ำหนักรถเปล่า (กก.) มากกว่า 0',
+            ], 422);
+        }
 
         try {
             $visit = $this->visits->findVisitOrFail($id);
-            $visit = $this->weighing->recordTare($visit, (float) $request->weight_kg, (int) ($request->user()?->id ?? 0));
+            $visit = $this->weighing->recordTare($visit, (float) $weightKg, (int) ($request->user()?->id ?? 0));
         } catch (\InvalidArgumentException $e) {
             return $this->mobileJsonResponse([
                 'fnsuccess' => 'false',

@@ -41,8 +41,7 @@ class FactoryVisitWizardPhase {
   /// Matches web `factory-visits/show`: unload when gross is recorded.
   bool get needsUnload => !needsGross && !_pastUnload;
 
-  bool get needsTare =>
-      !needsGross && status == 'unloaded' && !weighingComplete;
+  bool get needsTare => !needsGross && !weighingComplete;
 
   bool get weighingComplete =>
       tareKg != null ||
