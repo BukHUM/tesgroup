@@ -200,4 +200,14 @@ return [
         'api/getdatetime',
     ],
 
+    /**
+     * Offline emergency cutover — legacy manual blob sync.
+     *
+     * @see docs/PLAN_OFFLINE_EMERGENCY_TRANSACTION.md §10
+     */
+    'offline_emergency' => [
+        // When false, POST api/localstorage/data/save rejects new writes.
+        'legacy_localstorage_save_enabled' => false,
+    ],
+
 ];

@@ -12,6 +12,7 @@ use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobileRemoteConfigService;
 use App\Services\Mobile\MobileCheckinCarGuard;
 use App\Services\Mobile\MobileCheckinEmployeeGuard;
+use App\Services\Mobile\MobileEquipmentScanGuard;
 use App\Services\Mobile\MobileEndDayCheckoutService;
 use App\Services\Mobile\MobileStartWorkFactoryService;
 use App\Services\Mobile\MobileTeamCheckoutService;
@@ -364,6 +365,29 @@ class UserController extends Controller
                     return response()->json([
                         'fnsuccess' => 'false',
                         'message' => $carBlock,
+                        'checkin' => [],
+                        'tankcar' => [],
+                        'appver' => $this->getAppVersion(),
+                    ], 200);
+                }
+            }
+
+            if ($shiftDirection === 'in' && $target['type'] === 'other' && $updateBy > 0) {
+                $guard = app(MobileEquipmentScanGuard::class);
+                $equipBlock = $guard->assertAvailableForCheckIn(
+                    (int) $target['user_id'],
+                    (string) ($target['label'] ?? ''),
+                    $updateBy,
+                );
+                if ($equipBlock !== null) {
+                    $holder = $guard->activeHolderForEquipment((int) $target['user_id']);
+
+                    return response()->json([
+                        'fnsuccess' => 'false',
+                        'message' => $equipBlock,
+                        'equipment_conflict' => [
+                            'holder_name' => (string) ($holder['driver_name'] ?? ''),
+                        ],
                         'checkin' => [],
                         'tankcar' => [],
                         'appver' => $this->getAppVersion(),

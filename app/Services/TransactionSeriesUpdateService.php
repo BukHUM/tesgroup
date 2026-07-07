@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Transaction;
+use App\Models\TransactionRecurrenceSeries;
 use App\Services\TransactionPersonnelService;
 use App\Support\AuditLogRecorder;
 use App\Support\TransactionEditEligibility;
@@ -129,9 +130,14 @@ class TransactionSeriesUpdateService
     {
         $deletedIds = [];
         $skipped = [];
+        $seriesIds = [];
 
-        DB::transaction(function () use ($targets, &$deletedIds, &$skipped) {
+        DB::transaction(function () use ($targets, &$deletedIds, &$skipped, &$seriesIds) {
             foreach ($targets as $transaction) {
+                if ($transaction->recurrence_series_id) {
+                    $seriesIds[$transaction->recurrence_series_id] = true;
+                }
+
                 if (TransactionEditEligibility::canDelete($transaction)) {
                     $transaction->delete();
                     $deletedIds[] = (int) $transaction->id;
@@ -141,6 +147,12 @@ class TransactionSeriesUpdateService
                         'recurrence_index' => (int) ($transaction->recurrence_index ?? 0),
                         'reason' => TransactionEditEligibility::lockReason($transaction) ?? 'ไม่สามารถลบได้',
                     ];
+                }
+            }
+
+            foreach (array_keys($seriesIds) as $seriesId) {
+                if (! Transaction::query()->where('recurrence_series_id', $seriesId)->exists()) {
+                    TransactionRecurrenceSeries::query()->where('id', $seriesId)->delete();
                 }
             }
         });

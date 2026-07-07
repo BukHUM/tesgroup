@@ -26,6 +26,23 @@
     </a>
 </div>
 
+@if(($awaitingCustomerConfirm ?? 0) > 0)
+<div class="tes-card tes-card-static portal-card portal-card--accent-amber mb-4">
+    <div class="flex items-start justify-between gap-3">
+        <div>
+            <h2 class="portal-card__title mb-1"><i class="fas fa-key"></i> รอยืนยันน้ำหนัก (PIN)</h2>
+            <p class="text-sm text-gray-700">
+                มี {{ number_format($awaitingCustomerConfirm) }} รายการที่ถ่ายรูปครบแล้ว — ลูกค้าสามารถตรวจสอบและยืนยันผ่านพอร์ทัลได้
+            </p>
+        </div>
+        <span class="text-2xl font-bold tabular-nums text-amber-700">{{ number_format($awaitingCustomerConfirm) }}</span>
+    </div>
+    <a href="{{ route('portal.transactions.index', ['tab' => 'in_progress']) }}" class="portal-btn portal-btn--primary mt-3 inline-flex">
+        ดูรายการที่กำลังดำเนินการ
+    </a>
+</div>
+@endif
+
 <div class="tes-card tes-card-static portal-card">
     <h2 class="portal-card__title"><i class="fas fa-file-contract"></i> สัญญา</h2>
     <dl class="grid grid-cols-2 gap-3 text-sm">

@@ -1,4 +1,7 @@
 @php
+    use App\Support\TransactionCollectionMode;
+
+    $isBagMode = TransactionCollectionMode::isBagOnly($transaction->tankcar);
     $activeDetails = $transaction->details
         ->where('inactive', 0)
         ->filter(fn ($d) => empty($d->delete_at))
@@ -7,37 +10,48 @@
     $sumTankWeight = round((float) $activeDetails->sum('tank_weight'), 2);
     $sumWasteWeight = round((float) $activeDetails->sum('waste_weight'), 2);
     $sumTotalWeight = round((float) $activeDetails->sum('tank_waste_weight'), 2);
-    $tankCount = $activeDetails->count();
+    $lineCount = $activeDetails->count();
+    $bagCount = $isBagMode && (int) $transaction->qty > 0
+        ? (int) $transaction->qty
+        : $lineCount;
+    $countLabel = $isBagMode ? 'ถุง' : 'ถัง';
 @endphp
 
 <x-transaction-show-section
     title="ข้อมูลขยะและปริมาณ"
     icon="fa-biohazard"
     tone="rose"
-    :badge="$tankCount > 0 ? $tankCount . ' ถัง' : null"
-    :no-padding="$tankCount > 0">
-    <div class="px-5 py-5 space-y-5 {{ $tankCount > 0 ? 'border-b border-gray-100' : '' }}">
+    :badge="$lineCount > 0 ? $bagCount . ' ' . $countLabel : null"
+    :no-padding="$lineCount > 0">
+    <div class="px-5 py-5 space-y-5 {{ $lineCount > 0 ? 'border-b border-gray-100' : '' }}">
+        @if($isBagMode)
+            <div class="rounded-lg border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-950">
+                <i class="fas fa-shopping-bag mr-1"></i>โหมดเก็บถุงติดเชื้อ — ชั่งน้ำหนักรวมครั้งเดียว (ไม่สแกน QR ถัง)
+            </div>
+        @endif
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <x-transaction-show-field label="ประเภทขยะ" icon="fa-trash-alt">
                 <p class="font-medium">{{ $transaction->wasteType->waste_name ?? 'ไม่ระบุ' }}</p>
             </x-transaction-show-field>
-            <x-transaction-show-field label="จำนวนถังที่ชั่ง" icon="fa-dumpster">
-                <p class="font-medium tabular-nums">{{ $tankCount }} ถัง</p>
+            <x-transaction-show-field :label="$isBagMode ? 'จำนวนถุง' : 'จำนวนถังที่ชั่ง'" icon="fa-dumpster">
+                <p class="font-medium tabular-nums">{{ $bagCount }} {{ $countLabel }}</p>
             </x-transaction-show-field>
-            <x-transaction-show-field label="รวมน้ำหนักถัง" icon="fa-weight">
-                <p class="font-medium tabular-nums">
-                    {{ $tankCount > 0 ? number_format($sumTankWeight, 2).' กก.' : '—' }}
-                </p>
-            </x-transaction-show-field>
-            <x-transaction-show-field label="รวมน้ำหนักขยะ" icon="fa-biohazard">
-                <p class="font-semibold tabular-nums text-rose-700">
-                    {{ $tankCount > 0 ? number_format($sumWasteWeight, 2).' กก.' : '—' }}
-                </p>
-            </x-transaction-show-field>
+            @unless($isBagMode)
+                <x-transaction-show-field label="รวมน้ำหนักถัง" icon="fa-weight">
+                    <p class="font-medium tabular-nums">
+                        {{ $lineCount > 0 ? number_format($sumTankWeight, 2).' กก.' : '—' }}
+                    </p>
+                </x-transaction-show-field>
+                <x-transaction-show-field label="รวมน้ำหนักขยะ" icon="fa-biohazard">
+                    <p class="font-semibold tabular-nums text-rose-700">
+                        {{ $lineCount > 0 ? number_format($sumWasteWeight, 2).' กก.' : '—' }}
+                    </p>
+                </x-transaction-show-field>
+            @endunless
         </div>
-        @if($tankCount > 0)
+        @if($lineCount > 0)
             <div class="rounded-lg border border-rose-100 bg-rose-50/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span class="text-gray-600">น้ำหนักรวมทั้งหมด (ถัง + ขยะ)</span>
+                <span class="text-gray-600">{{ $isBagMode ? 'น้ำหนักรวมถุงติดเชื้อ' : 'น้ำหนักรวมทั้งหมด (ถัง + ขยะ)' }}</span>
                 <span class="font-bold tabular-nums text-rose-800">{{ number_format($sumTotalWeight, 2) }} กก.</span>
             </div>
         @else
@@ -47,7 +61,26 @@
         @endif
     </div>
 
-    @if($tankCount > 0)
+    @if($lineCount > 0 && $isBagMode)
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-rose-50/80">
+                    <tr>
+                        <th class="px-4 py-2.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wide">รายการ</th>
+                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 uppercase tracking-wide">จำนวนถุง</th>
+                        <th class="px-4 py-2.5 text-right text-xs font-semibold text-gray-600 uppercase tracking-wide">น้ำหนักรวม (กก.)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <tr class="hover:bg-rose-50/40">
+                        <td class="px-4 py-3 font-medium text-gray-900">{{ \App\Support\TransactionCollectionMode::BAG_DISPLAY_LABEL }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums text-gray-900">{{ $bagCount }}</td>
+                        <td class="px-4 py-3 text-right tabular-nums font-bold text-rose-800">{{ number_format($sumTotalWeight, 2) }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    @elseif($lineCount > 0)
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="bg-rose-50/80">

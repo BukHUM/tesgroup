@@ -1,0 +1,123 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Models\Transaction;
+use App\Models\TransactionWorker;
+use App\Services\TransactionDailyPersonnelBlockService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+class TransactionDailyPersonnelBlockServiceTest extends TestCase
+{
+    private TransactionDailyPersonnelBlockService $service;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Schema::dropIfExists('tb_transaction_worker');
+        Schema::dropIfExists('tb_transaction');
+
+        Schema::create('tb_transaction', function (Blueprint $table) {
+            $table->id();
+            $table->string('ref_no')->nullable();
+            $table->date('doc_date');
+            $table->unsignedBigInteger('driver_id')->nullable();
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('tb_transaction_worker', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->unsignedBigInteger('user_id');
+            $table->string('role', 20);
+            $table->unsignedTinyInteger('seq')->default(1);
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        $this->service = app(TransactionDailyPersonnelBlockService::class);
+    }
+
+    #[Test]
+    public function blocks_driver_already_assigned_on_same_date(): void
+    {
+        Transaction::query()->create([
+            'ref_no' => 'TN-TEST-001',
+            'doc_date' => '2026-07-07',
+            'driver_id' => 100,
+            'inactive' => 0,
+        ]);
+
+        $this->assertSame([100], $this->service->blockedUserIdsOnDate('2026-07-07'));
+        $conflict = $this->service->findConflict(100, '2026-07-07');
+        $this->assertNotNull($conflict);
+        $this->assertSame('driver', $conflict['role']);
+        $this->assertSame('TN-TEST-001', $conflict['ref_display']);
+    }
+
+    #[Test]
+    public function blocks_worker_already_assigned_on_same_date(): void
+    {
+        $tx = Transaction::query()->create([
+            'ref_no' => 'TN-TEST-002',
+            'doc_date' => '2026-07-07',
+            'driver_id' => 200,
+            'inactive' => 0,
+        ]);
+
+        TransactionWorker::query()->create([
+            'transaction_id' => $tx->id,
+            'user_id' => 300,
+            'role' => TransactionWorker::ROLE_WORKER,
+            'seq' => 1,
+            'inactive' => 0,
+        ]);
+
+        $this->assertContains(300, $this->service->blockedUserIdsOnDate('2026-07-07'));
+        $conflict = $this->service->findConflict(300, '2026-07-07');
+        $this->assertNotNull($conflict);
+        $this->assertSame('worker', $conflict['role']);
+    }
+
+    #[Test]
+    public function excludes_current_transaction_when_editing(): void
+    {
+        $tx = Transaction::query()->create([
+            'ref_no' => 'TN-TEST-003',
+            'doc_date' => '2026-07-07',
+            'driver_id' => 400,
+            'inactive' => 0,
+        ]);
+
+        $this->assertSame([], $this->service->blockedUserIdsOnDate('2026-07-07', [(int) $tx->id]));
+        $this->assertNull($this->service->findConflict(400, '2026-07-07', [(int) $tx->id]));
+    }
+
+    #[Test]
+    public function worker_on_one_transaction_blocks_driver_on_another_same_day(): void
+    {
+        $tx = Transaction::query()->create([
+            'ref_no' => 'TN-TEST-004',
+            'doc_date' => '2026-07-07',
+            'driver_id' => 500,
+            'inactive' => 0,
+        ]);
+
+        TransactionWorker::query()->create([
+            'transaction_id' => $tx->id,
+            'user_id' => 600,
+            'role' => TransactionWorker::ROLE_WORKER,
+            'seq' => 2,
+            'inactive' => 0,
+        ]);
+
+        $conflict = $this->service->findConflict(600, '2026-07-07');
+        $this->assertNotNull($conflict);
+        $this->assertSame('worker', $conflict['role']);
+    }
+}

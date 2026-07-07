@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 
 enum HospitalWorkStep {
@@ -44,18 +45,22 @@ class HospitalWorkStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isBag = TransactionCollectionMode.isBagOnly(parameters.tankcar);
     final steps = <_StepUi>[
+      if (!isBag)
+        _StepUi(
+          label: 'นำถังลง',
+          icon: Icons.move_down_rounded,
+          done: unloadDone(parameters),
+          detail: hospitalTankCountLabel(parameters),
+        ),
       _StepUi(
-        label: 'นำถังลง',
-        icon: Icons.move_down_rounded,
-        done: unloadDone(parameters),
-        detail: hospitalTankCountLabel(parameters),
-      ),
-      _StepUi(
-        label: 'ชั่ง',
+        label: isBag ? 'ชั่งถุง' : 'ชั่ง',
         icon: Icons.scale_rounded,
         done: weighDone(emp, weighedTankCount),
-        detail: weighedTankCount > 0 ? '$weighedTankCount ถัง' : null,
+        detail: weighedTankCount > 0
+            ? '${isBag ? parameters.qty.isNotEmpty ? parameters.qty : weighedTankCount : weighedTankCount} ${isBag ? 'ถุง' : 'ถัง'}'
+            : null,
       ),
       _StepUi(
         label: 'รูป',

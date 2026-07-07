@@ -227,11 +227,13 @@ class MobileDeviceRegistrationRequestService
             $boundElsewhere = User::query()
                 ->where('mobile_device_id', $deviceId)
                 ->where('id', '!=', $user->id)
-                ->exists();
-            if ($boundElsewhere) {
+                ->first(['full_name', 'uname', 'user_code']);
+            if ($boundElsewhere !== null) {
+                $duplicate = MobileDeviceId::duplicateAssignmentMessage($deviceId, (int) $user->id);
+
                 return [
                     'fnsuccess' => false,
-                    'message' => 'รหัสเครื่องนี้ถูกผูกกับพนักงานคนอื่นแล้ว',
+                    'message' => $duplicate ?? 'รหัสเครื่องนี้ถูกผูกกับพนักงานคนอื่นแล้ว',
                 ];
             }
 

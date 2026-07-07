@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
+import 'package:flutterapp/collection/equipment_scan_alert.dart';
 import 'package:flutterapp/hospitals/hospitals.controller.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
-import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
 /// สแกน QR อุปกรณ์ขึ้นรถหลังลูกค้ายืนยัน PIN (ขั้น 7 ใน flow รพ.)
@@ -39,13 +39,7 @@ class _EquipmentOnTruckScanPageState extends State<EquipmentOnTruckScanPage> {
       );
       if (!mounted) return;
       if (!envelope.success) {
-        await Services().alertOK(
-          context,
-          'สแกนอุปกรณ์',
-          envelope.userMessage.isNotEmpty
-              ? envelope.userMessage
-              : 'บันทึกไม่สำเร็จ',
-        );
+        await EquipmentScanAlert.showFromApiBody(context, envelope.raw);
         return;
       }
       Navigator.of(context).pop(true);

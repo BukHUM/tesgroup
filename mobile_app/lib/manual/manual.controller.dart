@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
 import 'package:flutterapp/manual/manual.model.dart';
+import 'package:flutterapp/offline/offline_pending_notifier.dart';
+import 'package:flutterapp/offline/offline_sync_feedback.dart';
+import 'package:flutterapp/offline/offline_transaction_draft.dart';
+import 'package:flutterapp/offline/offline_transaction_draft_store.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -54,6 +58,28 @@ class ManualController {
   }
 
   Future<List<ManualDataModel>> getAddQrCodeLocalStorage() async{
+    if (dataType == 'hos') {
+      final hospitalId = int.tryParse(dataid) ?? 0;
+      if (hospitalId > 0) {
+        final draft =
+            await OfflineTransactionDraftStore.instance.findByHospitalId(
+          hospitalId,
+        );
+        if (draft != null) {
+          return draft.lines.asMap().entries.map((entry) {
+            final line = entry.value;
+            final d = ManualDataModel();
+            d.no = (entry.key + 1).toString();
+            d.tp = dataType;
+            d.id = dataid;
+            d.qid = line.qrId;
+            d.wg = line.weightKg;
+            return d;
+          }).toList();
+        }
+      }
+    }
+
     List<ManualDataModel> dt = <ManualDataModel>[];
     List<ManualDataModel> tmp = <ManualDataModel>[];
     String manualAddQRCODE = '';
@@ -204,7 +230,15 @@ class ManualController {
   setState(() {
       datas.add(d);
   });
-  // appDebugLog(datas.length);
+
+  if (dataType == 'hos') {
+    await _persistDraftLines();
+    OfflinePendingNotifier.instance.bump();
+    if (context.mounted) {
+      OfflineSyncFeedback.showDraftSaved(context);
+    }
+    return '';
+  }
 
   List<ManualDataModel> dt = <ManualDataModel>[];
   List<ManualDataModel> tmp = <ManualDataModel>[];
@@ -258,6 +292,11 @@ void removeQrCodeScanToLocalStorage(BuildContext context,setState,int index) asy
     }
   });
 
+  if (dataType == 'hos') {
+    await _persistDraftLines();
+    OfflinePendingNotifier.instance.bump();
+    return;
+  }
 
   List<ManualDataModel> dt = <ManualDataModel>[];
   tmp = <ManualDataModel>[];
@@ -283,6 +322,31 @@ void removeQrCodeScanToLocalStorage(BuildContext context,setState,int index) asy
   // appDebugLog(strQRCODE);
   Services().setGlobalVariable(Services().keyManualAddQRCODE, strQRCODE);
 }
+
+  Future<void> _persistDraftLines() async {
+    final hospitalId = int.tryParse(dataid) ?? 0;
+    if (hospitalId <= 0) return;
+
+    final draft = await OfflineTransactionDraftStore.instance.getOrCreateForHospital(
+      hospitalId: hospitalId,
+      hospitalName: dataName,
+    );
+
+    final lines = datas.map((row) {
+      final qrcode = getQrCodeInLocalStorage(row.qid);
+      return OfflineDraftLine(
+        qrcode: qrcode,
+        qrId: row.qid,
+        weightKg: row.wg,
+        isScan: qrcode == '01-0000000' ? 'N' : 'Y',
+      );
+    }).toList();
+
+    await OfflineTransactionDraftStore.instance.saveLines(
+      clientTxnId: draft.clientTxnId,
+      lines: lines,
+    );
+  }
 
 
 }

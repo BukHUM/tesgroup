@@ -6,10 +6,12 @@ use App\Models\Hospital;
 use App\Models\Transaction;
 use App\Models\WasteType;
 use App\Support\HospitalCollectionSchedule;
+use App\Support\OfflineTransactionSyncStatus;
 use App\Support\PortalListFilters;
 use App\Support\PortalTransactionTab;
 use App\Support\TransactionBacklogReason;
 use App\Support\TransactionListStatus;
+use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -362,9 +364,18 @@ class CustomerPortalQueryService
 
     protected function scopedQuery(int $hospitalId): Builder
     {
-        return Transaction::query()
+        $query = Transaction::query()
             ->where('hospital_id', $hospitalId)
             ->where('inactive', 0);
+
+        if (Schema::hasColumn('tb_transaction', 'sync_status')) {
+            $query->where(function (Builder $q) {
+                $q->whereNull('sync_status')
+                    ->orWhere('sync_status', '!=', OfflineTransactionSyncStatus::FAILED);
+            });
+        }
+
+        return $query;
     }
 
     protected function applyTabFilter(Builder $query, string $tab): void

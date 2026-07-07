@@ -66,7 +66,7 @@
                     <x-transaction-show-field label="การขนย้ายถังมูลฝอย" icon="fa-dumpster">
                         <p class="font-medium">
                             @if($transaction->tankcar == 'N')
-                                ห้ามขนย้ายถัง
+                                เก็บถุงติดเชื้อ (ไม่ลงถัง)
                             @elseif($transaction->tankcar == 'Y')
                                 ต้องนำถังขึ้นรถ
                             @elseif($transaction->tankcar == 'X')
@@ -77,8 +77,8 @@
                         </p>
                     </x-transaction-show-field>
                     @if($transaction->tankcar == 'N' && $transaction->qty > 0)
-                        <x-transaction-show-field label="จำนวนถัง ขึ้น-ลง" icon="fa-arrows-alt-v">
-                            <p class="font-medium">{{ $transaction->qty }} ถัง</p>
+                        <x-transaction-show-field label="จำนวนถุง" icon="fa-arrows-alt-v">
+                            <p class="font-medium">{{ $transaction->qty }} ถุง</p>
                         </x-transaction-show-field>
                     @endif
                 </div>

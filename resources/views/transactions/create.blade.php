@@ -52,7 +52,7 @@
                 </x-transaction-show-section>
 
                 <div id="qty-field-wrap" class="hidden">
-                    <x-transaction-show-section title="จำนวนถัง" icon="fa-dumpster" tone="orange">
+                    <x-transaction-show-section title="จำนวนถุง" icon="fa-dumpster" tone="orange">
                         @include('transactions.partials.create-section-qty', $formVars)
                     </x-transaction-show-section>
                 </div>

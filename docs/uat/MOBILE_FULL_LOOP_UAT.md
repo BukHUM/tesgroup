@@ -4,6 +4,7 @@
 
 **ข้อมูล user / QR / เลขที่รายการ:** [TEST_DATA.md](./TEST_DATA.md)  
 **รันแอปบน emulator:** [ANDROID_EMULATOR_RUN.md](../ANDROID_EMULATOR_RUN.md)  
+**ทดสอบออฟไลน์/ฉุกเฉิน:** [OFFLINE_EMERGENCY_UAT.md](./OFFLINE_EMERGENCY_UAT.md)  
 **ขั้นตอนธุรกิจอ้างอิง:** [ขั้นตอนการเก็บขน.md](../ขั้นตอนการเก็บขน.md)
 
 ---

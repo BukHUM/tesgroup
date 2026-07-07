@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/documents/imagesdoca5/imagesdoca5.page.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/hosptransection/bag_weigh_page.dart';
 import 'package:flutterapp/hosptransection/hosptransection.controller.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection_list_loader.dart';
@@ -18,6 +19,7 @@ import 'package:flutterapp/hosptransection/bluetooth_permission.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/hosptransection/weigh_flow_log.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
@@ -220,7 +222,11 @@ class HosptransectionActions {
     }
 
     try {
-      await _runWeighTankLoop();
+      if (TransactionCollectionMode.isBagOnly(parameters.tankcar)) {
+        await _openBagWeighFlow();
+      } else {
+        await _runWeighTankLoop();
+      }
     } catch (e, st) {
       weighFlowLog('openScanQr.error', e);
       appDebugLog('openScanQr failed: $e\n$st');
@@ -231,6 +237,37 @@ class HosptransectionActions {
         'ไม่สามารถเริ่มชั่งน้ำหนักได้ — ลองใหม่อีกครั้ง',
       );
     }
+  }
+
+  Future<void> _openBagWeighFlow() async {
+    weighFlowLog('openBagWeigh.start');
+    if (!isMounted() || !context.mounted) return;
+
+    final lines = await Navigator.of(context).push<List<HospTransectionModel>>(
+      MaterialPageRoute(
+        builder: (_) => BagWeighPage(
+          parameters: parameters,
+          btServices: scanQrBin.btSevices,
+        ),
+      ),
+    );
+    if (!isMounted()) return;
+    if (lines == null || lines.isEmpty) {
+      weighFlowLog('openBagWeigh.cancelled');
+      return;
+    }
+
+    session.applyList(lines);
+    onChanged();
+    weighFlowLog('openBagWeigh.saved', '${lines.length} lines');
+    if (!context.mounted) return;
+    Services().flushBarAlert(
+      context,
+      'บันทึกแล้ว',
+      'ถุงติดเชื้อ ${Services().fnnum(session.totalWasteWeight, 2)} กก.',
+      6,
+      false,
+    );
   }
 
   /// สแกน QR → ชั่ง → ยืนยัน → บันทึก (ทำซ้ำได้ถ้ามีถังถัดไป)

@@ -18,6 +18,7 @@ import 'package:flutterapp/hosptransection/hosptransection_summary_header.dart';
 import 'package:flutterapp/hosptransection/hosptransection_weight_table.dart';
 import 'package:flutterapp/hosptransection/hosptransection_work_bottom_state.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
+import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/hosptransection/weigh_flow_log.dart';
 import 'package:flutterapp/signature/signature.page.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
@@ -274,6 +275,7 @@ class _HospTransctionState extends State<HospTransction> {
         weighedTankCount: _session.datas.length,
         emp: _session.resultTransectionEMP,
         signCount: _session.sign,
+        isBagOnly: TransactionCollectionMode.isBagOnly(_parameters.tankcar),
       );
 
   Future<void> _showWorkflowBlocked(String hint) async {
@@ -296,8 +298,10 @@ class _HospTransctionState extends State<HospTransction> {
   @override
   Widget build(BuildContext context) {
     final bottom = _workBottomState;
-    final tankStats =
-        '${Services().fnnum(_session.datas.length, 0)} ถัง';
+    final isBag = TransactionCollectionMode.isBagOnly(_parameters.tankcar);
+    final countStats = isBag
+        ? '${Services().fnnum(_parameters.qty.isNotEmpty ? _parameters.qty : _session.datas.length, 0)} ถุง'
+        : '${Services().fnnum(_session.datas.length, 0)} ถัง';
     final weightStats =
         'นน. ${Services().fnnum(_session.totalWasteWeight, 2)} กก.';
 
@@ -409,7 +413,7 @@ class _HospTransctionState extends State<HospTransction> {
               TesGradientActionButton(
                 height: 52,
                 label: bottom.weighLabel,
-                subtitle: bottom.weighSubtitle(tankStats, weightStats),
+                subtitle: bottom.weighSubtitle(countStats, weightStats),
                 enabled: true,
                 gradientColors: bottom.canWeigh
                     ? AppGradients.hospital

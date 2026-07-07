@@ -66,7 +66,19 @@
 @else
     <ul class="portal-list">
         @foreach($transactions as $tx)
-            @php $badge = \App\Support\TransactionListStatus::resolve($tx); @endphp
+            @php
+                $badge = \App\Support\TransactionListStatus::resolve($tx);
+                $syncState = $portalSyncStates[$tx->id] ?? '';
+                $syncBadge = $syncState !== '' ? \App\Support\PortalSyncState::listBadge($syncState) : null;
+                if ($syncBadge !== null && in_array($syncState, [
+                    \App\Support\PortalSyncState::SYNCING,
+                    \App\Support\PortalSyncState::AWAITING_EVIDENCE,
+                    \App\Support\PortalSyncState::READY_TO_CONFIRM,
+                ], true)) {
+                    $badge = $syncBadge;
+                }
+                $needsPin = $syncState === \App\Support\PortalSyncState::READY_TO_CONFIRM;
+            @endphp
             <li class="portal-list__item">
                 <a href="{{ route('portal.transactions.show', $tx->id) }}" class="portal-list__link">
                     <div class="flex items-start justify-between gap-2">
@@ -78,6 +90,11 @@
                             </p>
                             @if($tx->wasteType)
                                 <p class="mt-1 text-xs text-gray-500">{{ $tx->wasteType->waste_name }}</p>
+                            @endif
+                            @if($needsPin)
+                                <p class="mt-1 text-xs font-medium text-indigo-800">
+                                    <i class="fas fa-key mr-0.5"></i> รอยืนยัน PIN
+                                </p>
                             @endif
                         </div>
                         <span class="{{ $badge['badge_class'] }} shrink-0 text-xs">{{ $badge['label'] }}</span>

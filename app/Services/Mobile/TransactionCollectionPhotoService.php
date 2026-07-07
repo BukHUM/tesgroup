@@ -43,6 +43,29 @@ class TransactionCollectionPhotoService
     }
 
     /**
+     * @return list<array{id: int, kind: string, url: string, taken_at: ?string}>
+     */
+    public function listWithPublicUrls(int $transactionId): array
+    {
+        return TransactionCollectionPhoto::query()
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->orderBy('id')
+            ->get()
+            ->map(function (TransactionCollectionPhoto $photo) {
+                $path = trim((string) $photo->storage_path);
+
+                return [
+                    'id' => (int) $photo->id,
+                    'kind' => (string) $photo->kind,
+                    'url' => $path !== '' ? Storage::disk('public')->url($path) : '',
+                    'taken_at' => $photo->taken_at?->toIso8601String(),
+                ];
+            })
+            ->all();
+    }
+
+    /**
      * @param  array<string, mixed>  $input
      * @return array{ok: bool, message: string, photo?: array<string, mixed>}
      */

@@ -24,6 +24,10 @@
                             <input type="radio" name="tx_delete_scope_choice" value="this_and_following" class="mt-1">
                             <span class="text-sm">ลบรายการนี้และที่เหลือ (ข้ามรายการที่ลบไม่ได้)</span>
                         </label>
+                        <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-red-200 bg-red-50/50 p-3">
+                            <input type="radio" name="tx_delete_scope_choice" value="entire_series" class="mt-1">
+                            <span class="text-sm">ลบทั้งชุดล่วงหน้า (ข้ามรายการที่ลบไม่ได้)</span>
+                        </label>
                     @elseif($hasSeries ?? false)
                         <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 p-3">
                             <input type="radio" name="tx_delete_scope_choice" value="single" class="mt-1" checked>
@@ -32,6 +36,10 @@
                         <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 p-3">
                             <input type="radio" name="tx_delete_scope_choice" value="this_and_following" class="mt-1">
                             <span class="text-sm">ลบรายการนี้และที่เหลือ (ข้ามรายการที่ลบไม่ได้)</span>
+                        </label>
+                        <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-red-200 bg-red-50/50 p-3">
+                            <input type="radio" name="tx_delete_scope_choice" value="entire_series" class="mt-1">
+                            <span class="text-sm">ลบทั้งชุดล่วงหน้า (ข้ามรายการที่ลบไม่ได้)</span>
                         </label>
                     @else
                         <p class="text-sm text-gray-700">รายการนี้จะถูกลบถาวร</p>
@@ -67,29 +75,51 @@
         document.body.classList.remove('overflow-hidden');
     }
 
-    function setScopeVisibility(hasSeries) {
+    function setScopeVisibility(hasSeries, defaultScope) {
         if (!seriesOptions || !singleMsg) return;
+        let scope = defaultScope || 'single';
         if (hasSeries) {
             seriesOptions.classList.remove('hidden');
             singleMsg.classList.add('hidden');
-            const singleRadio = seriesOptions.querySelector('input[value="single"]');
-            if (singleRadio) singleRadio.checked = true;
+            const radios = seriesOptions.querySelectorAll('input[name="tx_delete_scope_choice"]');
+            let matched = false;
+            radios.forEach(function (radio) {
+                if (radio.value === scope) {
+                    radio.checked = true;
+                    matched = true;
+                }
+            });
+            if (!matched) {
+                const singleRadio = seriesOptions.querySelector('input[value="single"]');
+                if (singleRadio) singleRadio.checked = true;
+            }
         } else {
             seriesOptions.classList.add('hidden');
             singleMsg.classList.remove('hidden');
+            scope = 'single';
         }
         if (scopeInput) {
-            scopeInput.value = 'single';
+            scopeInput.value = scope;
         }
     }
 
     window.openTxDeleteModal = function (options) {
         if (isDynamic && options && options.destroyUrl) {
             form.action = options.destroyUrl;
-            setScopeVisibility(!!options.hasSeries);
+            setScopeVisibility(!!options.hasSeries, options.defaultScope);
+        } else if (options && options.defaultScope) {
+            setScopeVisibility(true, options.defaultScope);
         }
         modal.classList.remove('hidden');
         document.body.classList.add('overflow-hidden');
+    };
+
+    window.openTxDeleteEntireSeries = function (destroyUrl) {
+        openTxDeleteModal({
+            destroyUrl: destroyUrl,
+            hasSeries: true,
+            defaultScope: 'entire_series',
+        });
     };
 
     modal.querySelectorAll('[data-tx-delete-dismiss]').forEach(function (el) {

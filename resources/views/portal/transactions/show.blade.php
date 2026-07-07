@@ -89,12 +89,143 @@
 
     @php
         $confirm = $confirmationStatus ?? [];
-        $canConfirm = empty($confirm['confirmed']) && !empty($confirm['photos_complete']);
+        $review = $confirmReview ?? [];
+        $portalSyncState = $review['portal_sync_state'] ?? '';
+        $portalSyncLabel = $review['portal_sync_label'] ?? '';
+        $weights = $review['weights'] ?? [];
+        $photos = $review['photos'] ?? [];
+        $totalKg = (float) ($review['total_kg'] ?? 0);
+        $isBagMode = !empty($review['is_bag_mode']);
+        $bagCount = (int) ($review['bag_count'] ?? 0);
+        $canConfirm = $portalSyncState === \App\Support\PortalSyncState::READY_TO_CONFIRM;
+        $isConfirmed = $portalSyncState === \App\Support\PortalSyncState::CONFIRMED;
+        $evidenceChecklist = $review['evidence_checklist'] ?? [];
+        $showWeightsTable = $totalKg > 0;
+        $showEvidenceSection = in_array($portalSyncState, [
+            \App\Support\PortalSyncState::SYNCING,
+            \App\Support\PortalSyncState::AWAITING_EVIDENCE,
+            \App\Support\PortalSyncState::READY_TO_CONFIRM,
+            \App\Support\PortalSyncState::CONFIRMED,
+        ], true);
     @endphp
+
+    @if($portalSyncLabel !== '')
+        <div class="mt-3 rounded-lg border px-3 py-2 text-sm
+            @if($canConfirm) border-indigo-200 bg-indigo-50 text-indigo-900
+            @elseif($isConfirmed) border-emerald-200 bg-emerald-50 text-emerald-900
+            @else border-amber-200 bg-amber-50 text-amber-900 @endif">
+            <i class="fas fa-info-circle mr-1"></i>{{ $portalSyncLabel }}
+            @if($canConfirm)
+                <span class="block mt-1 text-xs font-normal">กรอก PIN ด้านล่างเพื่อยืนยัน</span>
+            @endif
+        </div>
+    @endif
+
+    @if($showEvidenceSection)
+        <div class="mt-4 border-t border-gray-100 pt-4">
+            <h2 class="portal-label mb-2">สรุปน้ำหนักและหลักฐาน</h2>
+
+            @if(!$canConfirm && !$isConfirmed)
+                <ul class="mb-3 space-y-1 text-sm text-gray-700">
+                    <li>
+                        @if(!empty($evidenceChecklist['weights_complete']))
+                            <i class="fas fa-check-circle text-emerald-600 mr-1"></i>
+                        @else
+                            <i class="far fa-circle text-gray-400 mr-1"></i>
+                        @endif
+                        น้ำหนักบันทึกแล้ว
+                    </li>
+                    <li>
+                        @if(!empty($evidenceChecklist['photos_complete']))
+                            <i class="fas fa-check-circle text-emerald-600 mr-1"></i>
+                        @else
+                            <i class="far fa-circle text-gray-400 mr-1"></i>
+                        @endif
+                        รูปหลักฐานครบ
+                    </li>
+                    <li>
+                        @if(!empty($evidenceChecklist['pin_active']))
+                            <i class="fas fa-check-circle text-emerald-600 mr-1"></i>
+                        @else
+                            <i class="far fa-circle text-gray-400 mr-1"></i>
+                        @endif
+                        พร้อมยืนยัน PIN
+                    </li>
+                </ul>
+            @endif
+
+            @if($showWeightsTable && !empty($weights))
+                <div class="overflow-x-auto rounded-lg border border-gray-100">
+                    <table class="min-w-full text-sm">
+                        <thead class="bg-gray-50 text-left text-xs text-gray-600">
+                            <tr>
+                                @if($isBagMode)
+                                    <th class="px-3 py-2 font-medium">รายการ</th>
+                                    <th class="px-3 py-2 font-medium text-right">จำนวนถุง</th>
+                                    <th class="px-3 py-2 font-medium text-right">น้ำหนักรวม (กก.)</th>
+                                @else
+                                    <th class="px-3 py-2 font-medium">ถัง</th>
+                                    <th class="px-3 py-2 font-medium text-right">น้ำหนักรวม (กก.)</th>
+                                @endif
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            @foreach($weights as $line)
+                                <tr>
+                                    <td class="px-3 py-2 font-mono text-gray-900">{{ $line['tank_code'] }}</td>
+                                    @if($isBagMode)
+                                        <td class="px-3 py-2 text-right font-semibold tabular-nums">
+                                            {{ (int) ($line['bag_count'] ?? $bagCount) }}
+                                        </td>
+                                    @endif
+                                    <td class="px-3 py-2 text-right font-semibold tabular-nums">
+                                        {{ number_format((float) $line['tank_waste_weight'], 2) }}
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        @if($totalKg > 0)
+                            <tfoot class="bg-gray-50">
+                                <tr>
+                                    <td class="px-3 py-2 text-sm font-semibold text-gray-800" @if($isBagMode) colspan="2" @endif>
+                                        รวมทั้งหมด{{ $isBagMode && $bagCount > 0 ? ' ('.$bagCount.' ถุง)' : '' }}
+                                    </td>
+                                    <td class="px-3 py-2 text-right text-sm font-bold tabular-nums text-primary-700">
+                                        {{ number_format($totalKg, 2) }}
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        @endif
+                    </table>
+                </div>
+            @elseif(!$showWeightsTable)
+                <p class="text-sm text-gray-600">ข้อมูลน้ำหนักจะแสดงเมื่อทีมเก็บขนบันทึกเสร็จ</p>
+            @endif
+
+            @if(!empty($photos))
+                <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    @foreach($photos as $photo)
+                        @if(!empty($photo['url']))
+                            <a href="{{ $photo['url'] }}" target="_blank" rel="noopener" class="group block overflow-hidden rounded-lg border border-gray-100 bg-gray-50">
+                                <img src="{{ $photo['url'] }}" alt="รูปหลักฐาน" class="aspect-[4/3] w-full object-cover transition group-hover:opacity-90">
+                            </a>
+                        @endif
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    @endif
+
     @if($canConfirm)
         <div class="mt-4 border-t border-gray-100 pt-4">
             <h2 class="portal-label mb-2">ยืนยันน้ำหนัก (PIN)</h2>
-            <p class="mb-3 text-sm text-gray-600">กรอก PIN 6 หลักที่พนักงานแจ้งให้</p>
+            <div class="portal-alert portal-alert--warning mb-3 text-sm">
+                <i class="fas fa-info-circle shrink-0"></i>
+                <span>
+                    หากลูกค้าไม่อยู่หน้างาน สามารถตรวจสอบรูป/น้ำหนักด้านบนแล้วกรอก PIN 6 หลักที่โรงพยาบาลตั้งไว้ได้จากพอร์ทัลนี้
+                    (ทีมภาคสนามจะดำเนินการต่อหลังยืนยัน)
+                </span>
+            </div>
             <form method="post" action="{{ route('portal.transactions.confirm', $transaction->id) }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
                 @csrf
                 <div class="flex-1">
@@ -102,20 +233,27 @@
                     <input type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" name="pin" id="pin" required
                            class="portal-input w-full font-mono text-lg tracking-widest" placeholder="••••••" autocomplete="one-time-code">
                 </div>
-                <button type="submit" class="portal-btn portal-btn--primary">ยืนยัน</button>
+                <button type="submit" class="portal-btn portal-btn--primary">ยืนยันน้ำหนัก</button>
             </form>
         </div>
-    @elseif(!empty($confirm['confirmed']))
+    @elseif($isConfirmed)
         <div class="mt-4 border-t border-gray-100 pt-4">
             <p class="text-sm font-semibold text-emerald-700">
                 <i class="fas fa-check-circle mr-1"></i> ยืนยันน้ำหนักแล้ว
                 @if(!empty($confirm['confirmed_at']))
                     · {{ \Carbon\Carbon::parse($confirm['confirmed_at'])->format('d/m/Y H:i') }}
                 @endif
+                @if(($confirm['confirmed_via'] ?? '') === 'portal')
+                    <span class="font-normal text-gray-600">· ผ่านพอร์ทัลลูกค้า</span>
+                @endif
             </p>
             <a href="{{ route('portal.transactions.receipt', $transaction->id) }}" class="portal-btn portal-btn--secondary mt-3 inline-flex">
                 <i class="fas fa-receipt mr-1"></i> ดู/พิมพ์ใบเสร็จ
             </a>
+        </div>
+    @elseif(!$canConfirm && !$isConfirmed && empty($evidenceChecklist['pin_active']))
+        <div class="mt-4 border-t border-gray-100 pt-4">
+            <p class="text-sm text-amber-800">โรงพยาบาลยังไม่ได้ตั้ง PIN ลูกค้า — ติดต่อเจ้าหน้าที่โรงกำจัด</p>
         </div>
     @endif
 

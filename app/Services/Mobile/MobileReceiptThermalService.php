@@ -1,0 +1,263 @@
+<?php
+
+namespace App\Services\Mobile;
+
+use App\Models\Transaction;
+use App\Models\TransactionSign;
+use App\Models\User;
+use App\Services\TransactionPersonnelService;
+use App\Support\TransactionCollectionMode;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+
+/**
+ * Builds thermal receipt JSON for mobile ESC/POS printing (58mm).
+ * Field names match legacy eqmPDF DocA5 receipt payload.
+ */
+class MobileReceiptThermalService
+{
+    public function __construct(
+        private readonly MobileDocA5PngService $docA5,
+        private readonly TransactionPersonnelService $personnel,
+    ) {}
+
+    public function resolveTransaction(string $no): ?Transaction
+    {
+        $transaction = $this->docA5->resolveTransaction($no);
+        if ($transaction === null) {
+            return null;
+        }
+
+        $this->ensureRelations($transaction);
+
+        return $transaction;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function buildPayload(Transaction $transaction): array
+    {
+        $this->ensureRelations($transaction);
+
+        $driver = $this->personnel->resolveDriverUser($transaction);
+        $workers = $this->personnel->resolveWorkerUsers($transaction);
+
+        $workerFields = $this->workerNameFields($workers);
+        $tesSign = $this->signatureByType($transaction, 'tes');
+        $hosSign = $this->signatureByType($transaction, 'hos');
+
+        $details = $this->detailWeightRows($transaction);
+        $isBag = TransactionCollectionMode::isBagOnly($transaction->tankcar);
+
+        return array_merge([
+            'HOS_NAME' => $this->nz($transaction->hospital?->hospital_name),
+            'DOC_DATE' => $transaction->doc_date
+                ? Carbon::parse($transaction->doc_date)->format('d/m/Y')
+                : '',
+            'DOC_NO' => (string) $transaction->id,
+            'CAR_NO' => $this->nz($transaction->car?->car_no),
+            'DRIVER_NAME' => $this->userDisplayName($driver),
+            'IS_BAG_MODE' => $isBag ? 'Y' : 'N',
+            'BAG_COUNT' => $isBag ? (string) ((int) ($transaction->qty ?? 0)) : '',
+            'DETAIL_WEIGHT' => json_encode($details, JSON_UNESCAPED_UNICODE),
+            'BASE64TES' => $tesSign['base64'],
+            'BASE64HOS' => $hosSign['base64'],
+            'TES_EMP_NAME' => $tesSign['name'],
+            'HOS_EMP_NAME' => $hosSign['name'],
+            'FAC_NAME' => $this->nz(
+                $transaction->factory?->full_name ?? $transaction->factory?->shot_name
+            ),
+            'QR_LINK' => route('portal.transactions.receipt', (int) $transaction->id),
+        ], $workerFields);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function buildWithPreview(Transaction $transaction): array
+    {
+        $payload = $this->buildPayload($transaction);
+        $payload['preview_png_base64'] = $this->previewPngBase64($transaction);
+
+        return $payload;
+    }
+
+    private function previewPngBase64(Transaction $transaction): string
+    {
+        try {
+            $manifest = $this->docA5->renderManifest($transaction, 'receipt');
+
+            return (string) ($manifest[0]['URL'] ?? '');
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
+    private function ensureRelations(Transaction $transaction): void
+    {
+        $transaction->loadMissing([
+            'hospital',
+            'factory',
+            'car',
+            'driver',
+            'transactionWorkers' => static function ($q): void {
+                $q->where('inactive', 0)->orderBy('seq');
+            },
+            'transactionWorkers.user',
+            'details' => static function ($q): void {
+                $q->where('inactive', 0)->orderBy('seq')->orderBy('id');
+            },
+            'details.tank',
+            'signatures' => static function ($q): void {
+                $q->where('inactive', 0)->orderBy('seq');
+            },
+        ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function workerNameFields(Collection $workers): array
+    {
+        $fields = [];
+        foreach (range(2, 6) as $slot) {
+            $fields['WORKER'.$slot.'_NAME'] = '';
+        }
+
+        $index = 0;
+        foreach ($workers as $user) {
+            if (! $user instanceof User) {
+                continue;
+            }
+            $slot = 2 + $index;
+            if ($slot > 6) {
+                break;
+            }
+            $fields['WORKER'.$slot.'_NAME'] = $this->userDisplayName($user);
+            $index++;
+        }
+
+        return $fields;
+    }
+
+    /**
+     * @return list<array{SEQ: int, QRCODE: string, TANK_WEIGHT: string, WASTE_WEIGHT: string, TANK_WASTE_WEIGHT: string}>
+     */
+    private function detailWeightRows(Transaction $transaction): array
+    {
+        if (TransactionCollectionMode::isBagOnly($transaction->tankcar)) {
+            return $this->bagDetailWeightRows($transaction);
+        }
+
+        $rows = [];
+        foreach ($transaction->details as $detail) {
+            $seq = (int) ($detail->seq ?? 0);
+            if ($seq <= 0) {
+                $seq = count($rows) + 1;
+            }
+
+            $rows[] = [
+                'SEQ' => $seq,
+                'QRCODE' => $this->nz($detail->displayQrcode()),
+                'TANK_WEIGHT' => $this->formatWeight($detail->tank_weight),
+                'WASTE_WEIGHT' => $this->formatWeight($detail->waste_weight),
+                'TANK_WASTE_WEIGHT' => $this->formatWeight($detail->tank_waste_weight),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @return list<array{SEQ: int, QRCODE: string, BAG_COUNT: string, TANK_WEIGHT: string, WASTE_WEIGHT: string, TANK_WASTE_WEIGHT: string}>
+     */
+    private function bagDetailWeightRows(Transaction $transaction): array
+    {
+        $total = 0.0;
+        foreach ($transaction->details as $detail) {
+            $total += (float) ($detail->tank_waste_weight ?? 0);
+        }
+
+        $bagCount = (int) ($transaction->qty ?? 0);
+        if ($bagCount <= 0) {
+            $bagCount = $transaction->details->count();
+        }
+
+        return [[
+            'SEQ' => 1,
+            'QRCODE' => TransactionCollectionMode::BAG_DISPLAY_LABEL,
+            'BAG_COUNT' => (string) $bagCount,
+            'TANK_WEIGHT' => '0.00',
+            'WASTE_WEIGHT' => $this->formatWeight($total),
+            'TANK_WASTE_WEIGHT' => $this->formatWeight($total),
+        ]];
+    }
+
+    /**
+     * @return array{base64: string, name: string}
+     */
+    private function signatureByType(Transaction $transaction, string $type): array
+    {
+        $sign = $transaction->signatures
+            ->first(static fn (TransactionSign $s) => strtolower((string) ($s->sign_type ?? '')) === $type);
+
+        if ($sign === null) {
+            return ['base64' => '', 'name' => ''];
+        }
+
+        return [
+            'base64' => $this->rawSignatureBase64($sign->sign_image),
+            'name' => $this->nz($sign->sign_name),
+        ];
+    }
+
+    private function rawSignatureBase64(?string $raw): string
+    {
+        if ($raw === null || trim($raw) === '') {
+            return '';
+        }
+
+        $raw = trim($raw);
+        if (Str::startsWith($raw, 'data:')) {
+            if (preg_match('/^data:image\/\w+;base64,(.+)$/s', $raw, $matches)) {
+                return preg_replace('/\s+/', '', $matches[1]) ?? $matches[1];
+            }
+
+            return '';
+        }
+
+        return preg_replace('/\s+/', '', $raw) ?? $raw;
+    }
+
+    private function userDisplayName(?User $user): string
+    {
+        if ($user === null) {
+            return '';
+        }
+
+        $name = trim((string) ($user->full_name ?? ''));
+        if ($name !== '') {
+            return $name;
+        }
+
+        return trim((string) ($user->uname ?? ''));
+    }
+
+    private function formatWeight(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '0.00';
+        }
+
+        return number_format((float) $value, 2, '.', '');
+    }
+
+    private function nz(?string $value): string
+    {
+        $value = $value === null ? '' : trim($value);
+
+        return $value;
+    }
+}

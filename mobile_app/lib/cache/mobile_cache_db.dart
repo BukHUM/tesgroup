@@ -6,7 +6,7 @@ class MobileCacheDb {
   MobileCacheDb._();
   static final MobileCacheDb instance = MobileCacheDb._();
 
-  static const int _version = 2;
+  static const int _version = 3;
   Database? _db;
 
   Future<Database> get database async {
@@ -22,6 +22,7 @@ class MobileCacheDb {
       onCreate: (db, version) async {
         await _createV1(db);
         await _createV2Extras(db);
+        await _createV3OfflineDraft(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 1) {
@@ -29,6 +30,9 @@ class MobileCacheDb {
         }
         if (oldVersion < 2) {
           await _createV2Extras(db);
+        }
+        if (oldVersion < 3) {
+          await _createV3OfflineDraft(db);
         }
       },
     );
@@ -64,6 +68,31 @@ class MobileCacheDb {
         payload TEXT NOT NULL,
         updated_at_ms INTEGER NOT NULL
       )
+    ''');
+  }
+
+  static Future<void> _createV3OfflineDraft(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS offline_transaction_draft (
+        client_txn_id TEXT PRIMARY KEY,
+        hospital_id INTEGER NOT NULL,
+        hospital_name TEXT,
+        factory_id INTEGER,
+        car_id INTEGER,
+        driver_id INTEGER,
+        waste_type_id INTEGER NOT NULL DEFAULT 1,
+        tankcar TEXT NOT NULL DEFAULT 'Y',
+        doc_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'local_draft',
+        server_transaction_id INTEGER,
+        lines_json TEXT NOT NULL DEFAULT '[]',
+        created_at_ms INTEGER NOT NULL,
+        updated_at_ms INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_offline_draft_status
+      ON offline_transaction_draft(status, updated_at_ms)
     ''');
   }
 

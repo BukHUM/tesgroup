@@ -49,4 +49,16 @@ class CollectionFlowApi {
     _sv.apiUrl = _txnPath(transactionId, 'equipment-on-truck');
     return _sv.postEnvelope({'qrcode': qrcode}, null);
   }
+
+  Future<MobileApiEnvelope> bagWeigh(
+    int transactionId, {
+    required int bagCount,
+    required double totalWeightKg,
+  }) async {
+    _sv.apiUrl = _txnPath(transactionId, 'bag-weigh');
+    return _sv.postEnvelope({
+      'bag_count': bagCount,
+      'total_weight_kg': totalWeightKg,
+    }, null);
+  }
 }

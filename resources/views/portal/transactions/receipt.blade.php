@@ -13,7 +13,12 @@
 
 <div class="tes-card tes-card-static portal-card">
     <h1 class="text-lg font-bold text-gray-900">ใบเสร็จ {{ $transaction->display_ref_no }}</h1>
-    @if($previewB64 !== '')
+    @if(!empty($notReady))
+        <p class="mt-4 text-sm text-gray-700">ใบเสร็จจะพร้อมหลังยืนยันการเก็บขน</p>
+        <a href="{{ route('portal.transactions.show', $transaction->id) }}" class="portal-btn portal-btn--secondary mt-4 inline-flex">
+            <i class="fas fa-arrow-left mr-1"></i> กลับรายละเอียด
+        </a>
+    @elseif($previewB64 !== '')
         <div class="mt-4 overflow-auto rounded-lg border border-gray-200 bg-white p-2">
             <img src="data:image/png;base64,{{ $previewB64 }}" alt="ใบเสร็จ" class="mx-auto max-w-full">
         </div>

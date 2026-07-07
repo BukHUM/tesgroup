@@ -6,6 +6,7 @@ use App\Models\Hospital;
 use App\Models\HospitalLineRecipient;
 use App\Models\Transaction;
 use App\Support\GeoDistance;
+use App\Support\PortalUrl;
 use Illuminate\Support\Collection;
 
 class LineCollectionNotificationService
@@ -206,6 +207,54 @@ class LineCollectionNotificationService
     }
 
     /**
+     * แจ้งลูกค้าเมื่อถ่ายรูปครบแล้ว รอยืนยัน PIN ผ่านพอร์ทัล (ลูกค้าไม่อยู่หน้างาน)
+     *
+     * @return array{fnsuccess: string, message: string, line_sent: bool}
+     */
+    public function sendAwaitingCustomerConfirmation(Transaction $transaction): array
+    {
+        $transaction = $transaction->fresh(['hospital']);
+        if ($transaction->inactive || $transaction->line_customer_confirm_sent_at) {
+            return [
+                'fnsuccess' => 'true',
+                'message' => 'แจ้งรอยืนยัน PIN ไปแล้ว',
+                'line_sent' => false,
+            ];
+        }
+
+        if ($transaction->customer_confirmed_at !== null) {
+            return [
+                'fnsuccess' => 'true',
+                'message' => 'ลูกค้ายืนยันแล้ว',
+                'line_sent' => false,
+            ];
+        }
+
+        $hospital = $transaction->hospital;
+        if (! $hospital || ! $hospital->hasCustomerConfirmPin()) {
+            return $this->fail('โรงพยาบาลยังไม่ได้ตั้ง PIN ลูกค้า');
+        }
+
+        $result = $this->broadcastToHospital(
+            $hospital,
+            $transaction,
+            'customer_confirm',
+            $this->buildAwaitingCustomerConfirmMessage($transaction, $hospital),
+        );
+
+        if ($result['any_sent']) {
+            $transaction->line_customer_confirm_sent_at = now();
+            $transaction->save();
+        }
+
+        return [
+            'fnsuccess' => 'true',
+            'message' => $result['message'],
+            'line_sent' => $result['any_sent'],
+        ];
+    }
+
+    /**
      * @deprecated ขั้นที่ 4 (ศูนย์กำจัด) ไม่ส่ง LINE ลูกค้า — ใช้ sendAfterHospitalCheckOut แทน
      */
     public function sendCompletedAfterCheckOut(Transaction $transaction): array
@@ -358,6 +407,15 @@ class LineCollectionNotificationService
             : $this->collectionSurvey->surveyUrl($transaction);
 
         return "เก็บขนที่ {$hospital->hospital_name} เสร็จสิ้นแล้ว (ออกจากหน้างาน) รหัสงาน {$ref}\nกรุณาประเมินบริการ: {$surveyUrl}";
+    }
+
+    private function buildAwaitingCustomerConfirmMessage(Transaction $transaction, Hospital $hospital): string
+    {
+        $ref = $transaction->ref_no ?: '#'.$transaction->id;
+        $portalUrl = PortalUrl::transaction((int) $transaction->id);
+
+        return "ทีม TES ถ่ายรูปหลักฐานครบแล้ว รอลูกค้ายืนยันน้ำหนัก\n{$hospital->hospital_name} รหัสงาน {$ref}\n".
+            "หากไม่อยู่หน้างาน กรุณาเข้าพอร์ทัลลูกค้าเพื่อตรวจสอบรูป/น้ำหนักและกรอก PIN:\n{$portalUrl}";
     }
 
     /**

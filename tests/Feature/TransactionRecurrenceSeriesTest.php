@@ -158,6 +158,41 @@ class TransactionRecurrenceSeriesTest extends TestCase
         $this->assertNotNull(Transaction::find($rows[0]->id));
     }
 
+    public function test_delete_entire_series_scope_removes_all_editable_rows(): void
+    {
+        [$seriesId, $rows] = $this->seedWeeklySeries();
+        $rows[2]->update(['completed_at' => now()]);
+        $anchor = $rows[1]->fresh();
+
+        $result = app(TransactionSeriesUpdateService::class)->deleteTargets(
+            \App\Support\TransactionEditEligibility::seriesCandidates($anchor, 'entire_series')
+        );
+
+        $this->assertSame(2, $result['deleted_count']);
+        $this->assertSame(1, $result['skipped_count']);
+        $this->assertNull(Transaction::find($rows[0]->id));
+        $this->assertNull(Transaction::find($rows[1]->id));
+        $this->assertNotNull(Transaction::find($rows[2]->id));
+        $this->assertNotNull(TransactionRecurrenceSeries::find($seriesId));
+    }
+
+    public function test_destroy_endpoint_accepts_entire_series_scope(): void
+    {
+        [$seriesId, $rows] = $this->seedWeeklySeries();
+        $user = $this->createTestUser();
+
+        $response = $this->actingAs($user)
+            ->delete(route('transactions.destroy', $rows[0]), [
+                'delete_scope' => 'entire_series',
+            ]);
+
+        $response->assertRedirect();
+        $this->assertNull(Transaction::find($rows[0]->id));
+        $this->assertNull(Transaction::find($rows[1]->id));
+        $this->assertNull(Transaction::find($rows[2]->id));
+        $this->assertNull(TransactionRecurrenceSeries::find($seriesId));
+    }
+
     /**
      * @return array{0: string, 1: list<Transaction>}
      */

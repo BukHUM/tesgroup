@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Mobile\MobileDocA5PngService;
+use App\Services\Mobile\MobileReceiptThermalService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -68,6 +69,55 @@ class MobileDocumentController extends Controller
                 'data' => [],
                 'no' => $no,
                 'doc' => $doc,
+                'appver' => $this->mobileApiAppVersion(),
+            ], 200);
+        }
+
+        return response()->json([
+            'fnsuccess' => 'true',
+            'message' => '',
+            'data' => $data,
+            'appver' => $this->mobileApiAppVersion(),
+        ], 200);
+    }
+
+    /**
+     * Thermal receipt payload for mobile ESC/POS (58mm) — legacy field names.
+     *
+     * Query: no = tb_transaction.id (digits) or ref_no.
+     */
+    public function receipt(Request $request, MobileReceiptThermalService $thermal)
+    {
+        $no = trim((string) $request->query('no', ''));
+
+        if ($no === '') {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => 'ต้องระบุพารามิเตอร์ no',
+                'data' => null,
+                'appver' => $this->mobileApiAppVersion(),
+            ], 200);
+        }
+
+        $transaction = $thermal->resolveTransaction($no);
+        if ($transaction === null) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => 'ไม่พบธุรกรรมตามเลขที่ระบุ',
+                'data' => null,
+                'appver' => $this->mobileApiAppVersion(),
+            ], 200);
+        }
+
+        try {
+            $data = $thermal->buildWithPreview($transaction);
+        } catch (\Throwable $e) {
+            Log::error('Receipt thermal payload failed', ['no' => $no, 'error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
+
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => 'สร้างข้อมูลใบเสร็จไม่สำเร็จ: '.$e->getMessage(),
+                'data' => null,
                 'appver' => $this->mobileApiAppVersion(),
             ], 200);
         }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/login/auth_logout.dart';
+import 'package:flutterapp/offline/offline_pending_page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -223,6 +224,38 @@ Widget buildHomeEndDrawer({
                   onTap: () {
                     Navigator.of(context).pop();
                     showHomeProfileBottomSheet(context, userinfo);
+                  },
+                ),
+                const Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: AppTheme.gray200,
+                ),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 2,
+                  ),
+                  leading: const FaIcon(
+                    FontAwesomeIcons.cloudArrowUp,
+                    color: AppTheme.warningDark,
+                    size: 20,
+                  ),
+                  title: Text(
+                    'รายการรอส่ง',
+                    style: GoogleFonts.prompt(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.gray800,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const OfflinePendingPage(),
+                      ),
+                    );
                   },
                 ),
                 const Divider(

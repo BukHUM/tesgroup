@@ -6,11 +6,13 @@ class HosptransectionWorkBottomState {
     required this.weighedTankCount,
     required this.emp,
     required this.signCount,
+    this.isBagOnly = false,
   });
 
   final int weighedTankCount;
   final ResultTransectionEMP emp;
   final int signCount;
+  final bool isBagOnly;
 
   bool get hasWeighed => weighedTankCount > 0;
 
@@ -35,10 +37,13 @@ class HosptransectionWorkBottomState {
   bool get canTesSign =>
       hasWeighed && photosComplete && pinComplete && !tesSignComplete;
 
-  String get weighLabel => 'ชั่งน้ำหนัก';
+  String get weighLabel => isBagOnly ? 'ชั่งถุง' : 'ชั่งน้ำหนัก';
 
-  String weighSubtitle(String tankCountLabel, String weightLabel) {
-    return 'สแกน QR → ชั่ง → ยืนยัน · $tankCountLabel / $weightLabel';
+  String weighSubtitle(String countLabel, String weightLabel) {
+    if (isBagOnly) {
+      return 'จำนวนถุง + ชั่งรวม · $countLabel / $weightLabel';
+    }
+    return 'สแกน QR → ชั่ง → ยืนยัน · $countLabel / $weightLabel';
   }
 
   String get photosSubtitle {

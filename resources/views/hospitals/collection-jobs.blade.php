@@ -69,6 +69,7 @@
             'seriesContext' => $seriesContext,
             'seriesId' => $seriesId,
             'returnTo' => $returnTo,
+            'anchor' => $anchor,
         ])
     @endif
 

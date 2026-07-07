@@ -21,12 +21,12 @@
         <i class="fas fa-save mr-2"></i>{{ $submitLabel }}
     </button>
     @if($embed)
-        <button type="button" data-tes-embed-close
+        <button type="button" data-tes-embed-close data-tx-form-cancel
                 class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 {{ $btnBase }}">
             <i class="fas fa-times mr-2 text-gray-500"></i>{{ $cancelLabel }}
         </button>
     @else
-        <a href="{{ $cancelUrl }}"
+        <a href="{{ $cancelUrl }}" data-tx-form-cancel
            class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 {{ $btnBase }}">
             <i class="fas fa-times mr-2 text-gray-500"></i>{{ $cancelLabel }}
         </a>

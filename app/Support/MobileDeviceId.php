@@ -49,4 +49,41 @@ final class MobileDeviceId
 
         return substr($value, 0, 2).str_repeat('*', max(1, $len - 4)).substr($value, -2);
     }
+
+    /**
+     * ข้อความเมื่อ IMEI ถูกผูกกับผู้ใช้อื่นแล้ว — null ถ้าไม่ซ้ำ
+     */
+    public static function duplicateAssignmentMessage(?string $deviceId, ?int $ignoreUserId = null): ?string
+    {
+        $normalized = self::normalize($deviceId);
+        if ($normalized === null) {
+            return null;
+        }
+
+        $query = \App\Models\User::query()
+            ->where('mobile_device_id', $normalized)
+            ->where('inactive', 0);
+
+        if ($ignoreUserId !== null && $ignoreUserId > 0) {
+            $query->where('id', '!=', $ignoreUserId);
+        }
+
+        $existing = $query->first(['id', 'full_name', 'uname', 'user_code']);
+        if ($existing === null) {
+            return null;
+        }
+
+        $name = trim((string) ($existing->full_name ?? ''));
+        if ($name === '') {
+            $name = trim((string) ($existing->uname ?? ''));
+        }
+        $code = trim((string) ($existing->user_code ?? $existing->uname ?? ''));
+
+        $who = $name !== '' ? $name : 'ผู้ใช้อื่น';
+        if ($code !== '' && $code !== $name) {
+            $who .= " ({$code})";
+        }
+
+        return "IMEI / รหัสเครื่อง {$normalized} ถูกใช้โดย {$who} แล้ว";
+    }
 }

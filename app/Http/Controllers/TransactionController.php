@@ -26,6 +26,7 @@ use App\Services\TransactionSeriesUpdateService;
 use App\Services\HospitalFactoryMappingService;
 use App\Services\TransactionDailyCrewService;
 use App\Services\TransactionDailyHospitalBlockService;
+use App\Services\TransactionDailyPersonnelBlockService;
 use App\Services\TransactionPersonnelService;
 use App\Support\TransactionPersonnelPayload;
 use App\Models\TransactionWorker;
@@ -210,6 +211,33 @@ class TransactionController extends Controller
     }
 
     /**
+     * บุคลากรที่ถูกมอบหมายในรายการอื่นวันเดียวกันแล้ว (สำหรับฟอร์มเพิ่ม/แก้ไขรายการ)
+     */
+    public function dayPersonnelLookup(Request $request): JsonResponse
+    {
+        $request->validate([
+            'doc_date' => 'required|date',
+            'exclude_transaction_id' => 'nullable|integer|min:1',
+            'exclude_transaction_ids' => 'nullable|array',
+            'exclude_transaction_ids.*' => 'integer|min:1',
+        ]);
+
+        $docDate = $request->date('doc_date')->toDateString();
+        $excludeIds = array_map('intval', $request->input('exclude_transaction_ids', []));
+        if ($request->filled('exclude_transaction_id')) {
+            $excludeIds[] = (int) $request->exclude_transaction_id;
+        }
+        $excludeIds = array_values(array_unique(array_filter($excludeIds, fn (int $id) => $id > 0)));
+
+        $service = app(TransactionDailyPersonnelBlockService::class);
+
+        return response()->json([
+            'blocked_user_ids' => $service->blockedUserIdsOnDate($docDate, $excludeIds),
+            'assignments' => $service->assignmentMapOnDate($docDate, $excludeIds),
+        ]);
+    }
+
+    /**
      * Store a newly created resource in storage.
      */
     public function store(Request $request, TransactionRecurrenceService $recurrence, TransactionRecurrenceSeriesService $seriesService)
@@ -331,6 +359,8 @@ class TransactionController extends Controller
             (int) $request->hospital_id,
             array_column($occurrences, 'doc_date'),
         );
+        $this->assertUniquePersonnelPerDateInBatch($occurrences);
+        $this->assertPersonnelAvailableForDates($request, array_column($occurrences, 'doc_date'));
 
         $basePayload = $this->transactionPayloadFromRequest($request);
         $created = [];
@@ -745,6 +775,11 @@ class TransactionController extends Controller
         $this->assertPersonnelMatchesRoute((int) $request->route_parent_zone_id, (int) $request->driver_id, 'driver_id');
         $this->assertDistinctWorkerSlots($request);
         $this->assertDailyCrewConsistency($request, (int) $transaction->id);
+        $this->assertPersonnelAvailableForDates(
+            $request,
+            [$request->date('doc_date')->toDateString()],
+            $this->excludeTransactionIdsForPersonnelCheck($request, $transaction),
+        );
         foreach ([1, 2, 3, 4, 5] as $workerSlot) {
             $workerId = (int) $request->input('worker_id'.$workerSlot, 0);
             if ($workerId > 0) {
@@ -802,9 +837,9 @@ class TransactionController extends Controller
      */
     public function destroy(Request $request, Transaction $transaction, TransactionSeriesUpdateService $seriesUpdate): RedirectResponse|JsonResponse
     {
-        $scope = (string) $request->input('delete_scope', 'single');
+        $scope = $this->normalizeDeleteScope((string) $request->input('delete_scope', 'single'), $transaction);
 
-        if (! TransactionEditEligibility::canDelete($transaction)) {
+        if ($scope !== 'entire_series' && ! TransactionEditEligibility::canDelete($transaction)) {
             $message = TransactionEditEligibility::lockReason($transaction) ?? 'ไม่สามารถลบรายการนี้ได้';
 
             if ($request->expectsJson()) {
@@ -1490,13 +1525,24 @@ class TransactionController extends Controller
     {
         $factoryIdsByHospital = $this->factoryIdsLinkedToHospitals();
 
-        $hospitals = Hospital::active()
+        $hospitalRows = Hospital::active()
             ->select('id', 'hospital_name', 'hospital_code', 'time_in', 'time_out', 'collection_schedule', 'collection_schedule_note', 'collection_schedule_strict', 'parent_zone_id', 'hospital_type_id', 'contract_start_date', 'contract_end_date')
             ->with(['parentZone:id,parent_id,parent_zone_name,parent_zone_code,applies_all_regions', 'parentZone.parentZone:id,parent_zone_name'])
             ->orderBy('hospital_name', 'asc')
+            ->get();
+
+        $contractDefaults = HospitalContract::query()
+            ->where('inactive', 0)
+            ->whereIn('hospital_id', $hospitalRows->pluck('id'))
+            ->orderByDesc('id')
             ->get()
-            ->map(function (Hospital $hospital) use ($factoryIdsByHospital) {
+            ->unique('hospital_id')
+            ->keyBy('hospital_id');
+
+        $hospitals = $hospitalRows
+            ->map(function (Hospital $hospital) use ($factoryIdsByHospital, $contractDefaults) {
                 $schedule = is_array($hospital->collection_schedule) ? $hospital->collection_schedule : null;
+                $contract = $contractDefaults->get($hospital->id);
 
                 return [
                     'id' => $hospital->id,
@@ -1528,6 +1574,8 @@ class TransactionController extends Controller
                     'region_id' => $hospital->resolvedRegionId(),
                     'contract_start_date' => $hospital->contract_start_date?->format('Y-m-d'),
                     'contract_end_date' => $hospital->contract_end_date?->format('Y-m-d'),
+                    'contract_tankcar' => $contract?->tankcar,
+                    'contract_qty' => $contract?->qty !== null ? (int) $contract->qty : null,
                 ];
             });
 
@@ -1635,7 +1683,7 @@ class TransactionController extends Controller
             }
             if (isset($seen[$workerId])) {
                 throw ValidationException::withMessages([
-                    'worker_id'.$workerSlot => 'พนักงานเก็บขนแต่ละช่องต้องไม่ซ้ำกัน',
+                    'worker_id'.$workerSlot => 'พนักงานเก็บขนต่อช่องต้องไม่ซ้ำกัน',
                 ]);
             }
             $seen[$workerId] = $workerSlot;
@@ -1700,6 +1748,112 @@ class TransactionController extends Controller
                 ]);
             }
         }
+    }
+
+    /**
+     * @param  list<array{doc_date: string}>  $occurrences
+     */
+    private function assertUniquePersonnelPerDateInBatch(array $occurrences): void
+    {
+        $dates = array_column($occurrences, 'doc_date');
+        if (count($dates) !== count(array_unique($dates))) {
+            throw ValidationException::withMessages([
+                'doc_date' => 'ไม่สามารถสร้างหลายรายการในวันเดียวกันพร้อมกันได้ — แยกบันทึกทีละรายการ',
+            ]);
+        }
+    }
+
+    /**
+     * @param  list<string>  $docDates
+     * @param  list<int>  $excludeTransactionIds
+     */
+    private function assertPersonnelAvailableForDates(
+        Request $request,
+        array $docDates,
+        array $excludeTransactionIds = [],
+    ): void {
+        $driverId = (int) $request->input('driver_id', 0);
+        $workerIds = [];
+        foreach ([1, 2, 3, 4, 5] as $slot) {
+            $workerId = (int) $request->input('worker_id'.$slot, 0);
+            if ($workerId > 0) {
+                $workerIds[] = $workerId;
+            }
+        }
+
+        $userIds = array_values(array_unique(array_filter([$driverId, ...$workerIds], fn (int $id) => $id > 0)));
+        if ($userIds === []) {
+            return;
+        }
+
+        $names = User::query()
+            ->whereIn('id', $userIds)
+            ->get(['id', 'full_name', 'uname'])
+            ->keyBy('id');
+
+        $service = app(TransactionDailyPersonnelBlockService::class);
+        $uniqueDates = array_values(array_unique(array_filter(
+            $docDates,
+            fn ($d) => is_string($d) && trim($d) !== '',
+        )));
+
+        foreach ($uniqueDates as $docDate) {
+            foreach ($userIds as $userId) {
+                $conflict = $service->findConflict($userId, $docDate, $excludeTransactionIds);
+                if ($conflict === null) {
+                    continue;
+                }
+
+                // คนขับคนเดิมสามารถมีหลายรายการ (หลาย รพ.) ในวันเดียวกันได้
+                if ($userId === $driverId && $conflict['role'] === 'driver') {
+                    continue;
+                }
+
+                $user = $names->get($userId);
+                $displayName = trim((string) ($user?->full_name ?: $user?->uname ?: $userId));
+                $dateLabel = Carbon::parse($docDate)->format('d/m/Y');
+                $field = $userId === $driverId ? 'driver_id' : 'worker_id1';
+                foreach ([1, 2, 3, 4, 5] as $slot) {
+                    if ((int) $request->input('worker_id'.$slot, 0) === $userId) {
+                        $field = 'worker_id'.$slot;
+                        break;
+                    }
+                }
+
+                throw ValidationException::withMessages([
+                    $field => "{$displayName} ถูกมอบหมายแล้วในรายการ {$conflict['ref_display']} วันที่ {$dateLabel} ({$conflict['role_label']})",
+                ]);
+            }
+        }
+    }
+
+    private function normalizeDeleteScope(string $scope, Transaction $transaction): string
+    {
+        $validScopes = ['single', 'this_and_following', 'entire_series'];
+        if (! in_array($scope, $validScopes, true)) {
+            return 'single';
+        }
+
+        if (in_array($scope, ['this_and_following', 'entire_series'], true) && ! $transaction->recurrence_series_id) {
+            return 'single';
+        }
+
+        return $scope;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function excludeTransactionIdsForPersonnelCheck(Request $request, Transaction $transaction): array
+    {
+        $scope = (string) $request->input('edit_scope', 'single');
+        if ($scope === 'this_and_following') {
+            $partition = TransactionEditEligibility::partitionSeriesTargets($transaction, $scope);
+
+            return array_map(fn (Transaction $tx) => (int) $tx->id, $partition['will_update']);
+        }
+
+        return [(int) $transaction->id];
     }
 
     private function assertPersonnelMatchesRoute(int $routeParentZoneId, int $userId, string $field = 'driver_id'): void

@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
+use App\Services\LineCollectionNotificationService;
 use App\Services\Mobile\TransactionCollectionPhotoService;
 use App\Services\Mobile\TransactionCustomerConfirmationService;
+use App\Services\Mobile\MobileBagWeighService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,6 +19,8 @@ class MobileTransactionCollectionController extends Controller
     public function __construct(
         private readonly TransactionCollectionPhotoService $photos,
         private readonly TransactionCustomerConfirmationService $confirmation,
+        private readonly LineCollectionNotificationService $lineNotifications,
+        private readonly MobileBagWeighService $bagWeigh,
     ) {}
 
     public function photoList(Request $request, int $transactionId): JsonResponse
@@ -57,12 +61,17 @@ class MobileTransactionCollectionController extends Controller
             ]);
         }
 
+        $status = $this->confirmation->statusForTransaction($transactionId);
+        if (($status['awaiting_customer_confirm'] ?? false) === true) {
+            $this->lineNotifications->sendAwaitingCustomerConfirmation($transaction->fresh());
+        }
+
         return $this->mobileJsonResponse([
             'fnsuccess' => 'true',
             'message' => '',
             'data' => array_merge(
                 (array) ($result['photo'] ?? []),
-                ['status' => $this->confirmation->statusForTransaction($transactionId)],
+                ['status' => $status],
             ),
         ]);
     }
@@ -164,6 +173,44 @@ class MobileTransactionCollectionController extends Controller
         ]);
     }
 
+    public function bagWeigh(Request $request, int $transactionId): JsonResponse
+    {
+        $request->validate([
+            'bag_count' => 'required|integer|min:1|max:999',
+            'total_weight_kg' => 'required|numeric|min:0.01|max:99999',
+        ]);
+
+        $transaction = $this->findTransaction($transactionId);
+        if ($transaction === null) {
+            return $this->notFound();
+        }
+
+        $result = $this->bagWeigh->save(
+            $transaction,
+            (int) $request->input('bag_count'),
+            (float) $request->input('total_weight_kg'),
+            (int) ($request->user()?->id ?? 0),
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'message' => (string) ($result['message'] ?? 'บันทึกไม่สำเร็จ'),
+                'data' => [],
+            ]);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'message' => '',
+            'data' => [
+                'lines' => $result['data'] ?? [],
+                'bag_count' => $result['bag_count'] ?? null,
+                'total_weight_kg' => $result['total_weight_kg'] ?? null,
+            ],
+        ]);
+    }
+
     public function markEquipmentOnTruck(Request $request, int $transactionId): JsonResponse
     {
         $transaction = $this->findTransaction($transactionId);
@@ -174,12 +221,18 @@ class MobileTransactionCollectionController extends Controller
         $result = $this->confirmation->markEquipmentOnTruck(
             $transaction,
             $request->input('qrcode') ?? $request->input('qr'),
+            (int) ($request->user()?->id ?? 0),
         );
         if (! ($result['ok'] ?? false)) {
-            return $this->mobileJsonResponse([
+            $payload = [
                 'fnsuccess' => 'false',
                 'message' => (string) ($result['message'] ?? ''),
-            ]);
+            ];
+            if (! empty($result['equipment_conflict'])) {
+                $payload['equipment_conflict'] = $result['equipment_conflict'];
+            }
+
+            return $this->mobileJsonResponse($payload);
         }
 
         return $this->mobileJsonResponse([

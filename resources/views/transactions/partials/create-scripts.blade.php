@@ -11,6 +11,7 @@
 const TX_WORKER_SLOT_COUNT = {{ (int) config('transaction.worker_form_slots', 3) }};
 const TX_DAY_CREW_LOOKUP_URL = @json(route('transactions.day-crew'));
 const TX_DAY_HOSPITALS_LOOKUP_URL = @json(route('transactions.day-hospitals'));
+const TX_DAY_PERSONNEL_LOOKUP_URL = @json(route('transactions.day-personnel'));
 const TX_DAY_CREW_EXCLUDE_ID = @json($txDayCrewExcludeId);
 document.addEventListener('DOMContentLoaded', function() {
     // ตั้งค่า Flatpickr สำหรับ doc_date
@@ -46,6 +47,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     docDateHidden.dispatchEvent(new Event('change', { bubbles: true }));
                     if (typeof fetchDailyCrew === 'function') fetchDailyCrew();
                     if (typeof fetchDayHospitals === 'function') fetchDayHospitals();
+                    if (typeof fetchDayPersonnel === 'function') fetchDayPersonnel();
                     if (typeof countRecurrencePreview === 'function') countRecurrencePreview();
                     if (window.__lastPickedHospital) {
                         applyHospitalRoundTimes(window.__lastPickedHospital);
@@ -67,6 +69,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             if (typeof fetchDailyCrew === 'function') fetchDailyCrew();
             if (typeof fetchDayHospitals === 'function') fetchDayHospitals();
+            if (typeof fetchDayPersonnel === 'function') fetchDayPersonnel();
         });
     }
 
@@ -136,6 +139,27 @@ document.addEventListener('DOMContentLoaded', function() {
             qtyInput.required = false;
             qtyInput.value = 0;
         }
+        const qtyLabel = qtyFieldWrap ? qtyFieldWrap.querySelector('label') : null;
+        if (qtyLabel) {
+            qtyLabel.textContent = tankcarSelect.value === 'N'
+                ? 'จำนวนถุง (เมื่อเก็บถุงติดเชื้อ)'
+                : 'จำนวนถุง (เมื่อเก็บถุงติดเชื้อ)';
+        }
+    }
+
+    function applyHospitalCollectionDefaults(item) {
+        if (!item || !tankcarSelect) return;
+        const tc = String(item.contract_tankcar || '').trim().toUpperCase();
+        if (tc === 'N' || tc === 'Y' || tc === 'X') {
+            tankcarSelect.value = tc;
+            toggleQtyField();
+        }
+        if (tc === 'N' && qtyInput) {
+            const q = parseInt(String(item.contract_qty ?? ''), 10);
+            if (!Number.isNaN(q) && q > 0) {
+                qtyInput.value = String(q);
+            }
+        }
     }
     
     tankcarSelect.addEventListener('change', toggleQtyField);
@@ -194,12 +218,39 @@ document.addEventListener('DOMContentLoaded', function() {
     let dailyCrewFetchToken = 0;
     let blockedHospitalIds = [];
     let dayHospitalsFetchToken = 0;
+    let blockedPersonnelIds = [];
+    let personnelAssignments = {};
+    let dayPersonnelFetchToken = 0;
 
     function hospitalIsBlockedForDate(item) {
         if (!item || TX_HOSPITAL_LOCKED) {
             return false;
         }
         return blockedHospitalIds.includes(parseInt(item.id, 10));
+    }
+
+    function personnelAssignmentRole(userId) {
+        const key = String(userId);
+        return personnelAssignments[key] ? personnelAssignments[key].role : null;
+    }
+
+    function personnelIsBlockedForDriver(item, currentUserId) {
+        if (currentUserId && String(item.id) === String(currentUserId)) {
+            return false;
+        }
+        const role = personnelAssignmentRole(item.id);
+        if (role === 'driver') {
+            return false;
+        }
+        return role === 'worker' || blockedPersonnelIds.includes(parseInt(item.id, 10));
+    }
+
+    function personnelIsBlockedForWorker(item, currentUserId) {
+        if (currentUserId && String(item.id) === String(currentUserId)) {
+            return false;
+        }
+        return personnelAssignmentRole(item.id) !== null
+            || blockedPersonnelIds.includes(parseInt(item.id, 10));
     }
 
     function syncDailyCrewFieldLocks() {
@@ -825,6 +876,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         applyHospitalTimesFromRecord(item);
+        applyHospitalCollectionDefaults(item);
         countRecurrencePreview();
     }
 
@@ -1035,13 +1087,13 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         if (!tankcarSelect || !String(tankcarSelect.value || '').trim()) {
-            addIssue('สถานะการขนย้ายถัง', 'กรุณาเลือกสถานะการขนย้ายถัง (ห้ามขนย้าย / ต้องนำขึ้นรถ / บางถัง)', 'tankcar');
+            addIssue('สถานะการขนย้ายถัง', 'กรุณาเลือกสถานะการเก็บขน (เก็บถุง / ต้องนำขึ้นรถ / บางถัง)', 'tankcar');
         }
 
         if (tankcarSelect && tankcarSelect.value === 'N' && qtyInput) {
             const qtyVal = String(qtyInput.value ?? '').trim();
             if (qtyVal === '' || Number.isNaN(parseInt(qtyVal, 10)) || parseInt(qtyVal, 10) < 0) {
-                addIssue('จำนวนถัง', 'เลือกสถานะ «ห้ามขนย้ายถัง» — กรุณาระบุจำนวนถัง', 'qty');
+                addIssue('จำนวนถุง', 'เลือกสถานะ «เก็บถุงติดเชื้อ» — กรุณาระบุจำนวนถุง', 'qty');
             }
         }
 
@@ -1050,6 +1102,120 @@ document.addEventListener('DOMContentLoaded', function() {
             issues: issues,
             focusFieldId: focusFieldId,
         };
+    }
+
+    function getTxBatchCreateCount() {
+        if (!repeatEnabled || !repeatEnabled.checked || !repeatPreview) {
+            return 1;
+        }
+        const text = String(repeatPreview.textContent || '').trim();
+        const match = text.match(/จะสร้าง\s+(\d+)\s+รายการ/);
+        if (match) {
+            return Math.max(1, parseInt(match[1], 10) || 1);
+        }
+        return 1;
+    }
+
+    function getTxSubmitProgressMessage(form) {
+        const isEdit = form && form.id === 'tx-edit-form';
+        const batchCount = getTxBatchCreateCount();
+
+        if (!isEdit && repeatEnabled && repeatEnabled.checked && batchCount > 1) {
+            return {
+                title: 'กำลังสร้าง ' + batchCount + ' รายการ',
+                detail: 'ระบบกำลังบันทึกรายการเก็บขนตามช่วงวันที่ — อาจใช้เวลาสักครู่ กรุณาอย่าปิดหน้าจอหรือกดรีเฟรช',
+            };
+        }
+
+        if (isEdit && form.dataset.txSeriesConfirmed === '1') {
+            const scope = document.getElementById('edit_scope');
+            const previewBox = document.getElementById('tx-series-preview');
+            if (scope && scope.value === 'this_and_following' && previewBox) {
+                const previewText = String(previewBox.textContent || '').trim();
+                if (previewText !== '') {
+                    return {
+                        title: 'กำลังบันทึกการแก้ไข',
+                        detail: previewText + ' — กรุณารอสักครู่',
+                    };
+                }
+            }
+        }
+
+        return {
+            title: isEdit ? 'กำลังบันทึกการแก้ไข' : 'กำลังบันทึกรายการ',
+            detail: 'กรุณารอสักครู่ — อย่าปิดหน้าจอหรือกดรีเฟรช',
+        };
+    }
+
+    function showTxFormSubmittingOverlay(form) {
+        if (!form || form.dataset.txSubmitOverlayShown === '1') {
+            return;
+        }
+
+        const msg = getTxSubmitProgressMessage(form);
+        let overlay = document.getElementById('tx-form-submit-overlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'tx-form-submit-overlay';
+            overlay.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/45 px-4 backdrop-blur-[2px]';
+            overlay.setAttribute('role', 'alertdialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.setAttribute('aria-live', 'assertive');
+            overlay.innerHTML =
+                '<div class="w-full max-w-md rounded-2xl border border-white/20 bg-white p-6 text-center shadow-2xl">' +
+                    '<div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-primary-600" aria-hidden="true">' +
+                        '<i class="fas fa-spinner fa-spin text-xl"></i>' +
+                    '</div>' +
+                    '<p id="tx-form-submit-overlay-title" class="text-lg font-semibold text-gray-900"></p>' +
+                    '<p id="tx-form-submit-overlay-detail" class="mt-2 text-sm leading-relaxed text-gray-600"></p>' +
+                '</div>';
+            document.body.appendChild(overlay);
+        }
+
+        const titleEl = document.getElementById('tx-form-submit-overlay-title');
+        const detailEl = document.getElementById('tx-form-submit-overlay-detail');
+        if (titleEl) titleEl.textContent = msg.title;
+        if (detailEl) detailEl.textContent = msg.detail;
+
+        overlay.classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+        form.setAttribute('aria-busy', 'true');
+        form.dataset.txSubmitOverlayShown = '1';
+
+        const submitButtons = [];
+        form.querySelectorAll('button[type="submit"]').forEach(btn => submitButtons.push(btn));
+        if (form.id) {
+            document.querySelectorAll('button[type="submit"][form="' + form.id + '"]').forEach(btn => {
+                if (!submitButtons.includes(btn)) submitButtons.push(btn);
+            });
+        }
+
+        submitButtons.forEach(function (btn) {
+            if (!btn.dataset.txSubmitOriginalHtml) {
+                btn.dataset.txSubmitOriginalHtml = btn.innerHTML;
+            }
+            btn.disabled = true;
+            btn.setAttribute('aria-disabled', 'true');
+            btn.classList.add('opacity-70', 'cursor-not-allowed');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2" aria-hidden="true"></i>' + msg.title;
+        });
+
+        document.querySelectorAll('[data-tx-form-cancel]').forEach(function (el) {
+            el.setAttribute('aria-disabled', 'true');
+            el.classList.add('pointer-events-none', 'opacity-60');
+            if (el.tagName === 'BUTTON') {
+                el.disabled = true;
+            }
+        });
+
+        form.querySelectorAll('button, input, select, textarea').forEach(function (el) {
+            if (el.type === 'hidden') return;
+            if (el.closest('#tx-form-submit-overlay')) return;
+            if (!el.dataset.txSubmitWasDisabled) {
+                el.dataset.txSubmitWasDisabled = el.disabled ? '1' : '0';
+            }
+            el.disabled = true;
+        });
     }
 
     const txForm = document.querySelector('form[action*="transactions"]');
@@ -1082,6 +1248,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
 
             txForm.dataset.txSubmitting = '1';
+            showTxFormSubmittingOverlay(txForm);
             HTMLFormElement.prototype.submit.call(txForm);
         }, true);
     }
@@ -1397,6 +1564,74 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    function clearPersonnelIfBlockedForDate() {
+        if (driverHidden && driverHidden.value && personnelIsBlockedForDriver({ id: driverHidden.value }, null)) {
+            driverHidden.value = '';
+            if (driverSearch) driverSearch.value = '';
+            releaseDailyCrewUI();
+        }
+        for (let i = 1; i <= TX_WORKER_SLOT_COUNT; i++) {
+            const wh = document.getElementById('worker_id' + i);
+            const ws = document.getElementById('worker_search' + i);
+            if (!wh || !wh.value) continue;
+            if (personnelIsBlockedForWorker({ id: wh.value }, wh.value)) {
+                wh.value = '';
+                if (ws) ws.value = '';
+            }
+        }
+        refreshWorkerDropdowns();
+    }
+
+    async function fetchDayPersonnel() {
+        const docDate = docDateHidden && docDateHidden.value ? docDateHidden.value : '';
+        if (!docDate) {
+            blockedPersonnelIds = [];
+            return;
+        }
+
+        const token = ++dayPersonnelFetchToken;
+        const params = new URLSearchParams({ doc_date: docDate });
+        if (TX_DAY_CREW_EXCLUDE_ID) {
+            params.set('exclude_transaction_id', String(TX_DAY_CREW_EXCLUDE_ID));
+        }
+
+        try {
+            const response = await fetch(TX_DAY_PERSONNEL_LOOKUP_URL + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            if (!response.ok || token !== dayPersonnelFetchToken) {
+                return;
+            }
+            const data = await response.json();
+            if (token !== dayPersonnelFetchToken) {
+                return;
+            }
+
+            blockedPersonnelIds = Array.isArray(data.blocked_user_ids)
+                ? data.blocked_user_ids.map(id => parseInt(id, 10)).filter(id => id > 0)
+                : [];
+            personnelAssignments = (data.assignments && typeof data.assignments === 'object')
+                ? data.assignments
+                : {};
+
+            clearPersonnelIfBlockedForDate();
+
+            if (driverSearch) {
+                const driverDd = document.getElementById('driver_dropdown');
+                if (driverDd && !driverDd.classList.contains('hidden')) {
+                    driverSearch.dispatchEvent(new Event('input'));
+                }
+            }
+        } catch (err) {
+            console.warn('day-personnel lookup failed', err);
+        }
+    }
+
+    function getDriversForDropdown() {
+        const currentId = driverHidden ? driverHidden.value : '';
+        return allDrivers.filter(user => !personnelIsBlockedForDriver(user, currentId));
+    }
+
     function getWorkerPoolForSlot(slot) {
         const poolById = new Map();
         baseCollectionWorkers.forEach(user => poolById.set(user.id, user));
@@ -1419,6 +1654,8 @@ document.addEventListener('DOMContentLoaded', function() {
         if (dailyCrewState.locked && Object.keys(dailyCrewState.workers).length > 0) {
             const allowedIds = new Set(Object.values(dailyCrewState.workers).map(String));
             pool = pool.filter(user => allowedIds.has(String(user.id)));
+        } else {
+            pool = pool.filter(user => !personnelIsBlockedForWorker(user, null));
         }
 
         return pool;
@@ -1726,6 +1963,9 @@ document.addEventListener('DOMContentLoaded', function() {
                            item.id.toString().includes(searchTerm);
                 } else if (type === 'driver' || type === 'worker') {
                     if (!personnelMatchesRoute(item)) return false;
+                    const currentId = hiddenInput ? hiddenInput.value : '';
+                    if (type === 'driver' && personnelIsBlockedForDriver(item, currentId)) return false;
+                    if (type === 'worker' && personnelIsBlockedForWorker(item, currentId)) return false;
                     if (searchTerm.length === 0) return true;
                     return item.full_name.toLowerCase().includes(searchTerm) ||
                            item.id.toString().includes(searchTerm) ||
@@ -1930,9 +2170,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         ? 'ไม่พบโรงกำจัดที่ค้นหา — ลองค้นหาด้วยชื่อบางส่วน'
                         : 'ไม่มีโรงกำจัดที่ผูกกับโรงพยาบาลนี้ หรือลองค้นหาด้วยชื่อบางส่วน';
                 } else if (type === 'driver') {
-                    tipText = 'ไม่มีคนขับในสายนี้ หรือลองค้นหาด้วยชื่อ/รหัส';
+                    tipText = 'ไม่มีคนขับในสายนี้ หรือถูกมอบหมายในรายการอื่นวันนี้แล้ว — ลองค้นหาด้วยชื่อ/รหัส';
                 } else if (type === 'worker') {
-                    tipText = 'ไม่มีพนักงานเก็บขนในสายนี้ หรือลองค้นหาด้วยชื่อ/รหัส';
+                    tipText = 'ไม่มีพนักงานเก็บขนในสายนี้ หรือถูกมอบหมายในรายการอื่นวันนี้แล้ว — ลองค้นหาด้วยชื่อ/รหัส';
                 }
                 
                 noResultsDiv.innerHTML = `
@@ -1961,7 +2201,7 @@ document.addEventListener('DOMContentLoaded', function() {
         initSearchableDropdown('hospital_search', 'hospital_dropdown', 'hospital_id', 'hospital_suggestions', allHospitals, 'hospital');
     }
     initSearchableDropdown('factory_search', 'factory_dropdown', 'factory_id', 'factory_suggestions', allFactories, 'factory');
-    initSearchableDropdown('driver_search', 'driver_dropdown', 'driver_id', 'driver_suggestions', allDrivers, 'driver');
+    initSearchableDropdown('driver_search', 'driver_dropdown', 'driver_id', 'driver_suggestions', getDriversForDropdown, 'driver');
     initSearchableDropdown('car_search', 'car_dropdown', 'car_id', 'car_suggestions', allCars, 'car');
     
     // Initialize worker dropdowns (แต่ละช่องกรองคนที่ช่องอื่นเลือกแล้ว + รวมคนขับที่เลือก)
@@ -2134,6 +2374,7 @@ document.addEventListener('DOMContentLoaded', function() {
     setInitialValues();
     syncRouteUi();
     fetchDayHospitals();
+    fetchDayPersonnel();
     fetchDailyCrew();
 });
 </script>

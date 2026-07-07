@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\MobileFactoryVisitController;
 use App\Http\Controllers\Api\MobileFirstWeightController;
 use App\Http\Controllers\Api\MobileLineController;
 use App\Http\Controllers\Api\MobileMasterDataController;
+use App\Http\Controllers\Api\MobileOfflineTransactionController;
 use App\Http\Controllers\Api\MobileStartWorkController;
 use App\Http\Controllers\Api\MobileTransactionCollectionController;
 use App\Http\Controllers\Api\MobileTransactionDetailController;
@@ -202,6 +203,7 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
 
     // Mobile documents — DocA5 contract for Flutter; rendering on Laravel only (no eqmPDF), see docs/MOBILE_API_CONTRACT.md §3
     Route::get('/mobile/documents/a5', [MobileDocumentController::class, 'docA5']);
+    Route::get('/mobile/documents/receipt', [MobileDocumentController::class, 'receipt']);
 
     // Buy Item routes
     Route::get('/buyitems', [BuyItemController::class, 'index']);
@@ -244,7 +246,16 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     Route::get('/mobile/transaction/{transactionId}/customer-confirm/status', [MobileTransactionCollectionController::class, 'confirmationStatus'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/customer-confirm/generate-pin', [MobileTransactionCollectionController::class, 'generatePin'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/customer-confirm', [MobileTransactionCollectionController::class, 'confirmPin'])->whereNumber('transactionId');
+    Route::post('/mobile/transaction/{transactionId}/bag-weigh', [MobileTransactionCollectionController::class, 'bagWeigh'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/equipment-on-truck', [MobileTransactionCollectionController::class, 'markEquipmentOnTruck'])->whereNumber('transactionId');
+
+    Route::post('/mobile/offline-transactions', [MobileOfflineTransactionController::class, 'create']);
+    Route::post('/mobile/offline-transactions/{clientTxnId}/weights', [MobileOfflineTransactionController::class, 'weights'])
+        ->whereUuid('clientTxnId');
+    Route::post('/mobile/offline-transactions/{clientTxnId}/photos', [MobileOfflineTransactionController::class, 'photos'])
+        ->whereUuid('clientTxnId');
+    Route::post('/mobile/offline-transactions/{clientTxnId}/signatures', [MobileOfflineTransactionController::class, 'signatures'])
+        ->whereUuid('clientTxnId');
 });
 
 // Routes without authentication (for file uploads)

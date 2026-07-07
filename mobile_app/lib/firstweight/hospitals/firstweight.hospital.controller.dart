@@ -13,28 +13,36 @@ class FirstWeightHospitalController{
 
 
 
-  void filterSearchResults(context, setState, String query) {
-  List<FirstWeightHospitalModel> dummySearchList = <FirstWeightHospitalModel>[];
-  dummySearchList.addAll(duplicatehost);
-  if(query.isNotEmpty) {
-    List<FirstWeightHospitalModel> dummyListData = <FirstWeightHospitalModel>[];
-    for (var item in dummySearchList) {
-      if(item.hospitalname.toUpperCase().contains(query.toUpperCase())) {
-        dummyListData.add(item);
-      }
+  void filterSearchResults(
+    context,
+    setState,
+    String query, [
+    String dataType = 'hos',
+  ]) {
+    final dummySearchList = List<FirstWeightHospitalModel>.from(duplicatehost);
+    if (query.isNotEmpty) {
+      final upper = query.toUpperCase();
+      final dummyListData = dummySearchList.where((item) {
+        final hospital = item.hospitalname.toUpperCase();
+        final onsite = item.onsitename.toUpperCase();
+        if (dataType == 'onsite') {
+          return hospital.contains(upper) || onsite.contains(upper);
+        }
+        return hospital.contains(upper);
+      }).toList();
+      setState(() {
+        host
+          ..clear()
+          ..addAll(dummyListData);
+      });
+      return;
     }
     setState(() {
-      host.clear();
-      host.addAll(dummyListData);
-    });
-    return;
-  } else {
-    setState(() {
-      host.clear();
-      host.addAll(duplicatehost);
+      host
+        ..clear()
+        ..addAll(duplicatehost);
     });
   }
-}
 
 
 

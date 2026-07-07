@@ -7,7 +7,9 @@ use App\Models\Transaction;
 use App\Services\Mobile\MobileDocA5PngService;
 use App\Services\Mobile\TransactionCustomerConfirmationService;
 use App\Services\Portal\CustomerPortalQueryService;
+use App\Services\Portal\PortalCollectionConfirmPresenter;
 use App\Support\PortalSession;
+use App\Support\PortalSyncState;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,6 +20,7 @@ class PortalTransactionConfirmController extends Controller
         private readonly CustomerPortalQueryService $portalQuery,
         private readonly TransactionCustomerConfirmationService $confirmation,
         private readonly MobileDocA5PngService $docA5,
+        private readonly PortalCollectionConfirmPresenter $confirmPresenter,
     ) {}
 
     public function confirm(Request $request, int $transaction): RedirectResponse
@@ -34,6 +37,13 @@ class PortalTransactionConfirmController extends Controller
 
         $txn = Transaction::query()->where('id', $transaction)->where('inactive', 0)->first();
         abort_if(! $txn, 404);
+
+        $review = $this->confirmPresenter->forTransaction($txn);
+        if (($review['portal_sync_state'] ?? '') !== PortalSyncState::READY_TO_CONFIRM) {
+            return redirect()
+                ->route('portal.transactions.show', ['transaction' => $transaction])
+                ->with('portal_error', 'ยังไม่พร้อมยืนยัน — รอทีมเก็บขนบันทึกข้อมูลให้ครบก่อน');
+        }
 
         $lineUserId = session(PortalSession::KEY_LINE_USER_ID);
         $result = $this->confirmation->confirmWithPin(
@@ -64,9 +74,14 @@ class PortalTransactionConfirmController extends Controller
         abort_if(! $row, 404);
 
         if ($row->customer_confirmed_at === null) {
-            return redirect()
-                ->route('portal.transactions.show', ['transaction' => $transaction])
-                ->with('portal_error', 'ยังไม่ได้ยืนยันน้ำหนัก');
+            return view('portal.transactions.receipt', [
+                'hospital' => $this->portalQuery->hospital($hospitalId),
+                'transaction' => $row,
+                'previewB64' => '',
+                'notReady' => true,
+                'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
+                'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
+            ]);
         }
 
         $txn = $this->docA5->resolveTransaction((string) ($row->ref_no ?? $row->id));

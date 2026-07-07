@@ -117,13 +117,15 @@ final class TransactionEditEligibility
      */
     public static function seriesCandidates(Transaction $anchor, string $scope): array
     {
-        if ($scope === 'this_and_following' && $anchor->recurrence_series_id) {
-            return Transaction::query()
-                ->where('recurrence_series_id', $anchor->recurrence_series_id)
-                ->where('recurrence_index', '>=', (int) $anchor->recurrence_index)
-                ->orderBy('recurrence_index')
-                ->get()
-                ->all();
+        if ($anchor->recurrence_series_id && in_array($scope, ['this_and_following', 'entire_series'], true)) {
+            $query = Transaction::query()
+                ->where('recurrence_series_id', $anchor->recurrence_series_id);
+
+            if ($scope === 'this_and_following') {
+                $query->where('recurrence_index', '>=', (int) $anchor->recurrence_index);
+            }
+
+            return $query->orderBy('recurrence_index')->get()->all();
         }
 
         return [$anchor];

@@ -75,6 +75,15 @@ class MobileAuxiliaryDataController extends Controller
     public function saveDataLocalStorage(Request $request)
     {
         try {
+            if (! config('mobile.offline_emergency.legacy_localstorage_save_enabled', false)) {
+                return $this->mobileJsonResponse([
+                    'fnsuccess' => 'false',
+                    'data' => [],
+                    'message' => 'endpoint deprecated — ใช้ api/mobile/offline-transactions แทน',
+                    'deprecated' => true,
+                ]);
+            }
+
             $userId = (int) ($request->user()?->id ?? 0);
             if ($userId <= 0) {
                 return $this->mobileSimpleResult('false', [], 'ไม่พบผู้ใช้');

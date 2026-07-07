@@ -111,20 +111,25 @@
 
 ## 5. รายการตัดสินใจที่ต้องทำกับธุรกิจ / backend (checklist)
 
-- [ ] ฟีเจอร์ใดบ้างที่ **ห้าม** ออฟไลน์ (ต้องมีเน็ต)  
-- [ ] ฟีเจอร์ใดที่ **ต้อง** ออฟไลน์ได้ (ลำดับความสำคัญ)  
-- [ ] ระยะเวลาเก็บคิว outbox สูงสุด / จำนวน retry  
-- [ ] นโยบาย conflict เมื่อข้อมูลเปลี่ยนบน server ระหว่างออฟไลน์  
-- [ ] คำว่า “ฉุกเฉิน” ใน UI — เก็บเป็นชื่อธุรกรรม หรือรวมเป็น “บันทึกชั่วคราว”  
+**อัปเดต ก.ค. 2026** — ล็อกแล้วตาม [`PLAN_OFFLINE_EMERGENCY_TRANSACTION.md`](./PLAN_OFFLINE_EMERGENCY_TRANSACTION.md) (พร้อมเริ่ม implement เฟส 1)
+
+- [x] ฟีเจอร์ใดบ้างที่ **ห้าม** ออฟไลน์ (ต้องมีเน็ต) — login ครั้งแรก, สร้าง PIN, ลูกค้ายืนยัน portal, สลิปที่ต้องมี `transaction_id` จริง
+- [x] ฟีเจอร์ใดที่ **ต้อง** ออฟไลน์ได้ (ลำดับความสำคัญ) — เลือก รพ./รถ, สแกน/ชั่ง, ถุง, รูป, ลายเซ็น TES; ลำดับ sync ใน PLAN §6
+- [x] ระยะเวลาเก็บคิว outbox สูงสุด / จำนวน retry — 14 วัน / retry 5 ครั้ง (สอดคล้อง outbox ปัจจุบัน)
+- [x] นโยบาย conflict เมื่อข้อมูลเปลี่ยนบน server ระหว่างออฟไลน์ — server wins สำหรับ master; `client_txn_id` กันซ้ำ; 409 แจ้งพนักงาน
+- [x] คำว่า “ฉุกเฉิน” ใน UI — **เก็บเป็นชื่อธุรกรรม** (`is_emergency_origin`); technical mode เดียว (connectivity + outbox)  
 
 ---
 
 ## 6. เอกสารที่ควรอัปเดตตามความคืบหน้า
 
 - [`MOBILE_APP_API_MIGRATION_PLAN.md`](./MOBILE_APP_API_MIGRATION_PLAN.md) — ตาราง endpoint + contract idempotency  
-- (ถ้ามี) `MOBILE_API_CONTRACT.md` — เพิ่มส่วน sync / health / offline flags  
+- [`MOBILE_API_CONTRACT.md`](./MOBILE_API_CONTRACT.md) — §2.2 offline/emergency sync  
+- [`PLAN_OFFLINE_EMERGENCY_TRANSACTION.md`](./PLAN_OFFLINE_EMERGENCY_TRANSACTION.md) — แผนหลัก offline emergency  
+- [`PORTAL_OFFLINE_UX.md`](./PORTAL_OFFLINE_UX.md) — UX ลูกค้า portal  
+- [`uat/OFFLINE_EMERGENCY_UAT.md`](./uat/OFFLINE_EMERGENCY_UAT.md) — UAT และ Definition of Done  
 
-เมื่อล็อก checklist ข้อ 5 แล้ว แนะนำให้แตกงาน implement เป็น issue/PR ย่อยตามเฟสในตาราง §4
+เมื่อล็อก checklist ข้อ 5 แล้ว แนะนำให้แตกงาน implement เป็น issue/PR ย่อยตามเฟสในตาราง §4 และ [`PLAN_OFFLINE_EMERGENCY_TRANSACTION.md`](./PLAN_OFFLINE_EMERGENCY_TRANSACTION.md) §15
 
 ---
 

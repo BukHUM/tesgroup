@@ -7,9 +7,11 @@ import 'package:flutterapp/home/home_checkin_gate_banner.dart';
 import 'package:flutterapp/home/home_menu.dart';
 import 'package:flutterapp/home/home_server_clock.dart';
 import 'package:flutterapp/login/login_session.dart';
+import 'package:flutterapp/offline/offline_legacy_migration.dart';
+import 'package:flutterapp/offline/offline_sync_feedback.dart';
+import 'package:flutterapp/offline/offline_transaction_outbox_producer.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/services/mobile_master_sync_service.dart';
-import 'package:flutterapp/services/mobile_outbox_sync_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/login/maintenance_session_guard.dart';
@@ -19,6 +21,7 @@ import 'package:flutterapp/widgets/employee_profile_card.dart';
 import 'package:flutterapp/widgets/home_collection_stats_panel.dart';
 import 'package:flutterapp/widgets/home_executive_overview_panel.dart';
 import 'package:flutterapp/widgets/mobile_demo_banner.dart';
+import 'package:flutterapp/widgets/mobile_offline_status_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
 class MyHome extends StatefulWidget {
@@ -101,7 +104,18 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
     unawaited(
       MobileMasterSyncService.instance.syncFromServerIfStale(context),
     );
-    unawaited(MobileOutboxSyncService.instance.flushPending());
+    unawaited(_flushOfflineEmergencyDrafts());
+  }
+
+  Future<void> _flushOfflineEmergencyDrafts() async {
+    await OfflineLegacyMigration.migrateIfNeeded();
+    final userinfo = await loginLoadCachedUserinfo();
+    if (userinfo != null) {
+      await OfflineTransactionOutboxProducer.enqueueReadyDrafts(userinfo);
+    }
+    final result = await OfflineTransactionOutboxProducer.flushAll();
+    if (!mounted) return;
+    OfflineSyncFeedback.showSyncSuccessFromResult(context, result);
   }
 
   /// After fresh login the payload already has profile — defer API round-trip.
@@ -202,6 +216,7 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
               ),
             ),
             const MobileDemoBanner(),
+            const MobileOfflineStatusBanner(),
             Expanded(
               child: RefreshIndicator(
                 color: AppTheme.primary600,

@@ -1,0 +1,186 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\Portal\PortalCollectionConfirmPresenter;
+use App\Support\OfflineTransactionSyncStatus;
+use App\Support\PortalSyncState;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class PortalCollectionConfirmPresenterTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Schema::dropIfExists('tb_transaction_collection_photo');
+        Schema::dropIfExists('tb_transaction_customer_confirmation');
+        Schema::dropIfExists('tb_transaction_dtl');
+        Schema::dropIfExists('tb_transaction');
+        Schema::dropIfExists('tb_hospital');
+
+        Schema::create('tb_hospital', function (Blueprint $table) {
+            $table->id();
+            $table->integer('inactive')->default(0);
+            $table->string('hospital_name', 255)->nullable();
+            $table->string('customer_confirm_pin_hash', 255)->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('tb_transaction', function (Blueprint $table) {
+            $table->id();
+            $table->integer('inactive')->default(0);
+            $table->unsignedBigInteger('hospital_id')->nullable();
+            $table->char('tankcar', 1)->default('Y');
+            $table->unsignedInteger('qty')->default(0);
+            $table->string('sync_status', 20)->nullable();
+            $table->timestamp('checked_in_at')->nullable();
+            $table->timestamp('hospital_checked_out_at')->nullable();
+            $table->timestamp('customer_confirmed_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('tb_transaction_dtl', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->integer('inactive')->default(0);
+            $table->integer('seq')->default(0);
+            $table->decimal('tank_weight', 10, 2)->default(0);
+            $table->decimal('waste_weight', 10, 2)->default(0);
+            $table->decimal('tank_waste_weight', 10, 2)->default(0);
+        });
+
+        Schema::create('tb_transaction_customer_confirmation', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->timestamp('confirmed_at')->nullable();
+            $table->string('confirmed_via', 32)->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('tb_transaction_collection_photo', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->string('kind', 32)->default('evidence');
+            $table->string('storage_path', 255)->nullable();
+            $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+    }
+
+    public function test_batch_awaiting_customer_confirm_flags_ready_transactions(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Portal Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $readyId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'checked_in_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $confirmedId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'checked_in_at' => now(),
+            'customer_confirmed_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_collection_photo')->insert([
+            ['transaction_id' => $readyId, 'kind' => 'evidence', 'storage_path' => 'collection-photos/1/a.jpg', 'inactive' => 0, 'created_at' => now(), 'updated_at' => now()],
+            ['transaction_id' => $confirmedId, 'kind' => 'evidence', 'storage_path' => 'collection-photos/2/a.jpg', 'inactive' => 0, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $presenter = app(PortalCollectionConfirmPresenter::class);
+        $flags = $presenter->batchAwaitingCustomerConfirm([$readyId, $confirmedId]);
+
+        $this->assertTrue($flags[$readyId]);
+        $this->assertFalse($flags[$confirmedId]);
+        $this->assertSame(1, $presenter->countAwaitingForHospital($hospitalId));
+    }
+
+    public function test_for_transaction_includes_weights_and_awaiting_status(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Portal Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'checked_in_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_dtl')->insert([
+            'transaction_id' => $txnId,
+            'inactive' => 0,
+            'seq' => 1,
+            'tank_waste_weight' => 12.5,
+        ]);
+
+        DB::table('tb_transaction_collection_photo')->insert([
+            'transaction_id' => $txnId,
+            'kind' => 'evidence',
+            'storage_path' => 'collection-photos/'.$txnId.'/a.jpg',
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txn = \App\Models\Transaction::query()->find($txnId);
+        $presenter = app(PortalCollectionConfirmPresenter::class);
+        $review = $presenter->forTransaction($txn);
+
+        $this->assertTrue($review['status']['awaiting_customer_confirm']);
+        $this->assertCount(1, $review['weights']);
+        $this->assertSame(12.5, $review['total_kg']);
+        $this->assertCount(1, $review['photos']);
+        $this->assertStringContainsString('/storage/', $review['photos'][0]['url']);
+    }
+
+    public function test_for_transaction_includes_portal_sync_state_for_pending_offline(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Portal Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'sync_status' => OfflineTransactionSyncStatus::PENDING,
+            'checked_in_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txn = \App\Models\Transaction::query()->find($txnId);
+        $review = app(PortalCollectionConfirmPresenter::class)->forTransaction($txn);
+
+        $this->assertSame(PortalSyncState::SYNCING, $review['portal_sync_state']);
+        $this->assertSame('ทีมเก็บขนกำลังบันทึกข้อมูล', $review['portal_sync_label']);
+        $this->assertFalse($review['evidence_checklist']['weights_complete']);
+    }
+}

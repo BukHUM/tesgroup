@@ -101,6 +101,14 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
           if (_loading || _uploading)
             const LinearProgressIndicator(),
           Text('รูปที่อัปโหลด: $_photoCount', style: AppTheme.prompt(fontSize: 14)),
+          if (_photosComplete)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'ถ่ายรูปครบแล้ว — หากลูกค้าไม่อยู่หน้างาน ระบบจะแจ้ง LINE พร้อมลิงก์พอร์ทัลให้ลูกค้ายืนยัน PIN',
+                style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600, height: 1.4),
+              ),
+            ),
           const SizedBox(height: 24),
           TesGradientActionButton(
             label: 'ถ่ายรูป',
@@ -110,7 +118,7 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
           ),
           const SizedBox(height: 12),
           TesGradientActionButton(
-            label: 'ให้ลูกค้ายืนยัน PIN',
+            label: 'ยืนยันน้ำหนัก (PIN)',
             onPressed: _goConfirm,
             enabled: (_photosComplete || _photoCount > 0) && !_uploading,
             gradientColors: AppGradients.arrived,

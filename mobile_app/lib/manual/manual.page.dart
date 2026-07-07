@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/manual/manual_ui_search.dart';
 import 'package:flutterapp/manual/manual_ui_tanks.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/widgets/mobile_offline_status_banner.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -63,7 +64,12 @@ class _ManualPageState extends State<ManualPage> {
       child: TesScreenScaffold(
         title: 'ทำรายการฉุกเฉิน',
         actions: [detectBluetooth()],
-        body: searchData(),
+        body: Column(
+          children: [
+            const MobileOfflineStatusBanner(),
+            Expanded(child: searchData()),
+          ],
+        ),
         bottomNavigationBar: btnScanQrCode(),
       ),
     );

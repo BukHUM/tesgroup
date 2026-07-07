@@ -99,44 +99,30 @@ class _ImagesDocA5PageState extends State<ImagesDocA5Page> {
 
         final sv = Services();
         sv.apiUrl =
-            'api/mobile/documents/a5?no=${Uri.encodeQueryComponent(docno)}&doc=receipt';
-        final msg = await sv.getData(null, context, null);
-        final code = msg['statusCode'];
-        final okHttp = code == 200 || code.toString() == '200';
+            'api/mobile/documents/receipt?no=${Uri.encodeQueryComponent(docno)}';
+        final envelope = await sv.getEnvelope(null);
         if (!mounted) return;
-        if (!okHttp) {
-          await sv.alertOK(context, 'ใบเสร็จ', 'HTTP ${msg['statusCode']}');
-          return;
-        }
-        final body = json.decode(msg['body'].toString()) as Map<String, dynamic>;
-        final fn = body['fnsuccess']?.toString() ?? '';
-        final raw = body['data'];
-        if (fn != 'true' || raw is! List<dynamic> || raw.isEmpty) {
+        if (!envelope.success || envelope.data is! Map) {
           await sv.alertOK(
             context,
             'ใบเสร็จ',
-            body['message']?.toString() ?? 'ไม่สามารถสร้างใบเสร็จ',
+            envelope.userMessage.isNotEmpty
+                ? envelope.userMessage
+                : (envelope.message.isNotEmpty
+                    ? envelope.message
+                    : 'ไม่สามารถสร้างใบเสร็จ'),
           );
           return;
         }
-        final map = raw.first as Map<String, dynamic>;
-        final b64 = map['URL']?.toString() ?? '';
-        if (b64.isEmpty) {
-          await sv.alertOK(context, 'ใบเสร็จ', 'ไม่มีข้อมูลรูป');
-          return;
-        }
+        final thermal = Map<String, dynamic>.from(envelope.data as Map);
         if (!mounted) return;
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => PrintReceipt(<Map<String, dynamic>>[
+            builder: (_) => PrintReceipt([
               {
-                'title': 'ใบเสร็จ (Laravel)',
                 'docno': docno,
-                'preview_png_base64': b64,
-                'price': 0,
-                'qty': 0,
-                'total_price': 0,
+                ...thermal,
               },
             ]),
           ),

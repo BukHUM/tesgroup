@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
 use App\Services\Portal\CustomerPortalQueryService;
+use App\Services\Portal\PortalCollectionConfirmPresenter;
 use App\Support\PortalSession;
 use Illuminate\View\View;
 
@@ -11,6 +12,7 @@ class PortalDashboardController extends Controller
 {
     public function __construct(
         private readonly CustomerPortalQueryService $portalQuery,
+        private readonly PortalCollectionConfirmPresenter $confirmPresenter,
     ) {}
 
     public function index(): View
@@ -30,6 +32,7 @@ class PortalDashboardController extends Controller
             'upcoming' => $this->portalQuery->upcomingSummary($hospitalId),
             'tomorrow' => $this->portalQuery->tomorrowSummary($hospitalId),
             'counts' => $this->portalQuery->statusCounts($hospitalId),
+            'awaitingCustomerConfirm' => $this->confirmPresenter->countAwaitingForHospital($hospitalId),
             'contactRequestEnabled' => config('portal.features.contact_request', true),
             'vehicleTrackingEnabled' => config('portal.features.vehicle_tracking', true),
             'displayName' => session(PortalSession::KEY_DISPLAY_NAME),

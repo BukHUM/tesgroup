@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
-use App\Services\Mobile\TransactionCustomerConfirmationService;
 use App\Services\Portal\CustomerPortalQueryService;
+use App\Services\Portal\PortalCollectionConfirmPresenter;
 use App\Services\Portal\PortalPersonnelPresenter;
 use App\Services\Portal\PortalTransactionLinks;
 use App\Support\PortalListFilters;
@@ -20,6 +20,7 @@ class PortalTransactionController extends Controller
         private readonly CustomerPortalQueryService $portalQuery,
         private readonly PortalPersonnelPresenter $personnel,
         private readonly PortalTransactionLinks $links,
+        private readonly PortalCollectionConfirmPresenter $confirmPresenter,
     ) {}
 
     public function index(Request $request): View
@@ -33,6 +34,12 @@ class PortalTransactionController extends Controller
         abort_if(! $hospital, 404);
 
         $transactions = $this->portalQuery->paginatedForTab($hospitalId, $tab, $filters);
+        $awaitingConfirm = $this->confirmPresenter->batchAwaitingCustomerConfirm(
+            $transactions->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all(),
+        );
+        $portalSyncStates = $this->confirmPresenter->batchPortalSyncStates(
+            $transactions->getCollection()->pluck('id')->map(fn ($id) => (int) $id)->all(),
+        );
 
         return view('portal.transactions.index', [
             'hospital' => $hospital,
@@ -42,6 +49,8 @@ class PortalTransactionController extends Controller
             'tabs' => PortalTransactionTab::labels(),
             'tabCounts' => $this->portalQuery->tabCounts($hospitalId),
             'transactions' => $transactions,
+            'awaitingConfirm' => $awaitingConfirm,
+            'portalSyncStates' => $portalSyncStates,
             'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
             'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
         ]);
@@ -62,6 +71,8 @@ class PortalTransactionController extends Controller
             (int) ($row->recurrence_index ?? 0),
         );
 
+        $confirmReview = $this->confirmPresenter->forTransaction($row);
+
         return view('portal.transactions.show', [
             'hospital' => $hospital,
             'transaction' => $row,
@@ -76,8 +87,8 @@ class PortalTransactionController extends Controller
             'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
             'tab' => PortalTransactionTab::categoryForRow($row),
             'resolutionEvents' => $this->portalQuery->resolutionEventsForTransaction((int) $row->id),
-            'confirmationStatus' => app(TransactionCustomerConfirmationService::class)
-                ->statusForTransaction((int) $row->id),
+            'confirmReview' => $confirmReview,
+            'confirmationStatus' => $confirmReview['status'],
         ]);
     }
 }

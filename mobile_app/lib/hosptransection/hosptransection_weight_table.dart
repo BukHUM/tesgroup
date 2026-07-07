@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
+import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -25,6 +26,7 @@ class HosptransectionWeightTable extends StatelessWidget {
     if (datas.isEmpty) {
       return const SizedBox.shrink();
     }
+    final isBag = TransactionCollectionMode.isBagOnly(parameters.tankcar);
     const fontSize = 13.0;
     const fontSizeData = 11.0;
 
@@ -34,57 +36,68 @@ class HosptransectionWeightTable extends StatelessWidget {
       dataRowMaxHeight: 30,
       columnSpacing: 10,
       columns: [
+        if (!isBag)
+          DataColumn(
+            label: Text(
+              'ถังขึ้นรถ  #',
+              style: AppTheme.prompt(fontSize: fontSize, color: AppTheme.primary600),
+            ),
+          ),
         DataColumn(
           label: Text(
-            'ถังขึ้นรถ  #',
+            isBag ? 'รายการ' : 'คิวอาร์โค้ด',
             style: AppTheme.prompt(fontSize: fontSize, color: AppTheme.primary600),
           ),
         ),
+        if (!isBag)
+          DataColumn(
+            label: Text(
+              'นน.ถัง',
+              style: AppTheme.prompt(fontSize: fontSize, color: AppTheme.primary600),
+            ),
+          ),
         DataColumn(
           label: Text(
-            'คิวอาร์โค้ด',
+            isBag ? 'น้ำหนักรวม' : 'นน.ขยะ',
             style: AppTheme.prompt(fontSize: fontSize, color: AppTheme.primary600),
           ),
         ),
-        DataColumn(
-          label: Text(
-            'นน.ถัง',
-            style: AppTheme.prompt(fontSize: fontSize, color: AppTheme.primary600),
+        if (!isBag)
+          DataColumn(
+            label: Text(
+              'นน.ถัง+ขยะ',
+              style: AppTheme.prompt(fontSize: fontSize, color: AppTheme.primary600),
+            ),
           ),
-        ),
-        DataColumn(
-          label: Text(
-            'นน.ขยะ',
-            style: AppTheme.prompt(fontSize: fontSize, color: AppTheme.primary600),
+        if (isBag)
+          DataColumn(
+            label: Text(
+              '',
+              style: AppTheme.prompt(fontSize: fontSize, color: AppTheme.primary600),
+            ),
           ),
-        ),
-        DataColumn(
-          label: Text(
-            'นน.ถัง+ขยะ',
-            style: AppTheme.prompt(fontSize: fontSize, color: AppTheme.primary600),
-          ),
-        ),
       ],
       rows: datas
           .map(
             (data) => DataRow(
               cells: [
-                DataCell(
-                  Row(
-                    children: <Widget>[
-                      _tankToCarIcon(context, data),
-                      SizedBox(
-                        width: 14,
-                        child: Text(
-                          data.seq,
-                          style: AppTheme.prompt(fontSize: fontSizeData),
-                          textAlign: TextAlign.right,
+                if (!isBag)
+                  DataCell(
+                    Row(
+                      children: <Widget>[
+                        _tankToCarIcon(context, data),
+                        SizedBox(
+                          width: 14,
+                          child: Text(
+                            data.seq,
+                            style: AppTheme.prompt(fontSize: fontSizeData),
+                            textAlign: TextAlign.right,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    onTap: () => appDebugLog('Selected ${data.seq}'),
                   ),
-                  onTap: () => appDebugLog('Selected ${data.seq}'),
-                ),
                 DataCell(
                   Text(
                     data.qrcode,
@@ -93,54 +106,68 @@ class HosptransectionWeightTable extends StatelessWidget {
                   ),
                   onTap: () => appDebugLog('Selected ${data.qrcode}'),
                 ),
+                if (!isBag)
+                  DataCell(
+                    Text(
+                      data.tankweight,
+                      style: AppTheme.prompt(fontSize: fontSizeData),
+                      textAlign: TextAlign.center,
+                    ),
+                    onTap: () => appDebugLog('Selected ${data.tankweight}'),
+                  ),
                 DataCell(
                   Text(
-                    data.tankweight,
+                    isBag ? data.tankwasteweight : data.wasteweight,
                     style: AppTheme.prompt(fontSize: fontSizeData),
                     textAlign: TextAlign.center,
                   ),
-                  onTap: () => appDebugLog('Selected ${data.tankweight}'),
+                  onTap: () => appDebugLog('Selected weight'),
                 ),
-                DataCell(
-                  Text(
-                    data.wasteweight,
-                    style: AppTheme.prompt(fontSize: fontSizeData),
-                    textAlign: TextAlign.center,
-                  ),
-                  onTap: () => appDebugLog('Selected ${data.wasteweight}'),
-                ),
-                DataCell(
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: SizedBox(
-                          width: 40,
-                          child: Text(
-                            data.tankwasteweight,
-                            style: AppTheme.prompt(fontSize: fontSizeData),
-                            textAlign: TextAlign.left,
+                if (!isBag)
+                  DataCell(
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: SizedBox(
+                            width: 40,
+                            child: Text(
+                              data.tankwasteweight,
+                              style: AppTheme.prompt(fontSize: fontSizeData),
+                              textAlign: TextAlign.left,
+                            ),
                           ),
                         ),
-                      ),
-                      Align(
-                        alignment: Alignment.center,
-                        child: SizedBox(
-                        width: 42,
-                        child: IconButton(
-                          padding: EdgeInsets.zero,
-                          icon: const Icon(
-                            Icons.delete_forever,
-                            color: AppTheme.error,
-                            size: 25,
+                        Align(
+                          alignment: Alignment.center,
+                          child: SizedBox(
+                          width: 42,
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            icon: const Icon(
+                              Icons.delete_forever,
+                              color: AppTheme.error,
+                              size: 25,
+                            ),
+                            onPressed: () => onDelete(data),
                           ),
-                          onPressed: () => onDelete(data),
+                          ),
                         ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    onTap: () => appDebugLog('Selected ${data.tankwasteweight}'),
                   ),
-                  onTap: () => appDebugLog('Selected ${data.tankwasteweight}'),
-                ),
+                if (isBag)
+                  DataCell(
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(
+                        Icons.delete_forever,
+                        color: AppTheme.error,
+                        size: 25,
+                      ),
+                      onPressed: () => onDelete(data),
+                    ),
+                  ),
               ],
             ),
           )

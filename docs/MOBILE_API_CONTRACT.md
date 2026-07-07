@@ -23,7 +23,7 @@
 |--------|------------------------|
 | **Base** | `{API_BASE_URL}` ค่าเริ่มต้น `http://tesgroup.local/` + path เช่น `api/auth/login` → `http://tesgroup.local/api/auth/login` |
 | **Auth หลังล็อกอิน** | `Authorization: Bearer {plainSanctumToken}` — แอปเก็บ `original_token` จาก response login (ดู `Services.getToken()`) |
-| **Idempotency (mutation)** | Header `Idempotency-Key` สำหรับ `start-departure`, `check-in`, `check-out` — ซ้ำภายใน 24 ชม. คืน response เดิม |
+| **Idempotency (mutation)** | Header `Idempotency-Key` สำหรับ `start-departure`, `check-in`, `check-out` และ **offline emergency ingest** (§2.2) — ซ้ำภายใน 24 ชม. คืน response เดิม |
 | **Content-Type ขาเข้า (ปัจจุบันในแอป)** | `application/x-www-form-urlencoded` (body เป็น `Map` ใน `Services.postData`) — **แนะนำ** ย้ายเป็น `application/json` ในเฟส 1 เมื่อทีมล็อก |
 | **รูปแบบ success ทั่วไป** | `{ "fnsuccess": "true"|true, "data": ..., "message": "..." }` |
 | **`appver`** | มีใน response login และ `tokenAuthentication` จาก `AuthController::getAppVersion()` — นโยบายบังคับบน client ยังเปิดให้ตัดสินใจ |
@@ -58,6 +58,7 @@
 | `mobile/sync/*` | `MobileMasterDataController` |
 | `mobile/config*` | `MobileConfigController` |
 | `mobile/documents/a5` | `MobileDocumentController` |
+| `mobile/documents/receipt` | `MobileDocumentController` |
 | `mobile/logs` | `MobileAppLogController` |
 
 **หมายเหตุ `getdatetime`:** แอปใช้ `api/getdatetime` — Laravel ประกาศ `GET /getdatetime`
@@ -106,10 +107,144 @@ OpenAPI: [`openapi.yaml`](./openapi.yaml)
 | `mobile/transaction/{id}/customer-confirm/generate-pin` | POST | เดียวกัน | สร้าง PIN 6 หลัก (หมดอายุ 15 นาที) |
 | `mobile/transaction/{id}/customer-confirm` | POST | เดียวกัน | ยืนยันด้วย PIN (`pin`) |
 | `mobile/transaction/{id}/equipment-on-truck` | POST | เดียวกัน | บันทึกหลังยืนยัน — gate เช็คเอาท์ |
+| `mobile/transaction/{id}/bag-weigh` | POST | เดียวกัน | โหมด `tankcar=N` — บันทึก `bag_count` + `total_weight_kg` (แถวเดียว `01-0000000`) |
 | `checkin/checkout` | POST | `UserController::checkOutQrCode` | สแกนบัตรออกงาน (`shift_direction=out`) |
 | `mobile/factory-visit/*` | ต่างๆ | `MobileFactoryVisitController` | ชั่ง gross/tare ทั้งคัน (มีแล้ว) |
 | Portal `transactions/{id}/confirm` | POST | `PortalTransactionConfirmController` | ลูกค้ายืนยัน PIN |
 | Portal `transactions/{id}/receipt` | GET | เดียวกัน | ดู/พิมพ์ใบเสร็จหลังยืนยัน |
+
+### 2.2 Offline / Emergency Sync (ร่าง — implement ตาม [`PLAN_OFFLINE_EMERGENCY_TRANSACTION.md`](./PLAN_OFFLINE_EMERGENCY_TRANSACTION.md))
+
+แทนที่ legacy `POST api/localstorage/data/save` (blob → `tb_local_storage`) ด้วย ingest เป็น `tb_transaction` จริง
+
+**สถานะ:** เอกสารล็อกแล้ว — **ยังไม่ implement** ใน `routes/api.php`
+
+| Path | Method | Idempotent | Controller (เสนอ) | หมายเหตุ |
+|------|--------|------------|-------------------|----------|
+| `mobile/offline-transactions` | POST | ใช่ | `MobileOfflineTransactionController` | สร้างหัวรายการ |
+| `mobile/offline-transactions/{clientTxnId}/weights` | POST | ใช่ | เดียวกัน | dtl ถัง หรือ bag-weigh |
+| `mobile/offline-transactions/{clientTxnId}/photos` | POST | ใช่ | เดียวกัน | base64 ต่อรูป |
+| `mobile/offline-transactions/{clientTxnId}/signatures` | POST | ใช่ | เดียวกัน | tes/hos/fac |
+| `mobile/sync/pending-summary` | GET | — | `MobileOfflineTransactionController` | สรุปคิว (optional เฟส 2) |
+
+**`clientTxnId`:** UUID v4 จาก mobile — map ไป `tb_transaction.offline_client_id`
+
+**Header บังคับ (mutation):**
+
+```
+Idempotency-Key: offline-txn:{client_txn_id}:{step}
+```
+
+ตัวอย่าง step: `create`, `weights`, `photo:1`, `sign:tes`
+
+**รูปแบบ Idempotency (reuse [`HandlesMobileIdempotency`](../app/Http/Concerns/HandlesMobileIdempotency.php)):**
+
+- คีย์ซ้ำภายใน 24 ชม. → HTTP `200` + body เดิม (ไม่สร้างแถวใหม่)
+- คีย์ว่างหรือยาวเกิน 128 ตัวอักษร → ไม่ใช้ cache (ประมวลผลปกติ)
+
+#### `POST mobile/offline-transactions` (step: `create`)
+
+**Request (JSON แนะนำ):**
+
+```json
+{
+  "client_txn_id": "550e8400-e29b-41d4-a716-446655440000",
+  "hospital_id": 12,
+  "factory_id": 3,
+  "car_id": 5,
+  "driver_id": 10,
+  "doc_date": "2026-07-07",
+  "waste_type_id": 1,
+  "tankcar": "Y",
+  "qty": 0,
+  "is_emergency_origin": true,
+  "workers": { "1": 20, "2": 21 }
+}
+```
+
+**Response สำเร็จ:**
+
+```json
+{
+  "fnsuccess": "true",
+  "message": "",
+  "data": {
+    "client_txn_id": "550e8400-e29b-41d4-a716-446655440000",
+    "server_transaction_id": 123,
+    "sync_status": "pending"
+  }
+}
+```
+
+**Response ซ้ำ (Idempotency-Key เดิม):** body เดิมกับครั้งแรก
+
+#### `POST mobile/offline-transactions/{clientTxnId}/weights` (step: `weights`)
+
+**Request — ถังปกติ (array):**
+
+```json
+{
+  "lines": [
+    {
+      "qrcode": "01-0000123",
+      "tank_weight": "12.50",
+      "waste_weight": "88.00",
+      "tank_waste_weight": "100.50",
+      "is_scan": "Y"
+    }
+  ]
+}
+```
+
+**Request — ถุง (`tankcar=N`):**
+
+```json
+{
+  "bag_mode": true,
+  "bag_count": 3,
+  "total_weight_kg": 25.5
+}
+```
+
+**Response:**
+
+```json
+{
+  "fnsuccess": "true",
+  "data": {
+    "server_transaction_id": 123,
+    "sync_status": "pending",
+    "lines_count": 1
+  }
+}
+```
+
+#### `POST mobile/offline-transactions/{clientTxnId}/photos` (step: `photo:{seq}`)
+
+**Request:** เหมือน `mobile/transaction/{id}/photos` — `base64`, `kind`
+
+**Response:** `{ "fnsuccess": "true", "data": { "photo_id": 456 } }`
+
+#### `POST mobile/offline-transactions/{clientTxnId}/signatures` (step: `sign:{type}`)
+
+**Request:** เหมือน `transectiondtl/signature/save` — `sign_type`, `base64`, `sign_name`, GPS
+
+#### ความสัมพันธ์กับ endpoint ปัจจุบัน (หลัง sync ครบ)
+
+เมื่อได้ `server_transaction_id` แล้ว ใช้ flow ปกติ:
+
+| Endpoint ปัจจุบัน | เมื่อใช้ |
+|-------------------|----------|
+| `mobile/transaction/{id}/customer-confirm/*` | สร้าง/ยืนยัน PIN (ออนไลน์) |
+| `mobile/transaction/{id}/photos` | เพิ่มรูปออนไลน์ (ถ้าไม่ส่งผ่าน offline path) |
+| `mobile/transaction/{id}/bag-weigh` | ชั่งถุงออนไลน์ |
+| `mobile/documents/receipt` | สลิปหลังยืนยัน |
+
+#### Legacy (deprecated หลัง cutover)
+
+| Path | สถานะ |
+|------|--------|
+| `POST api/localstorage/data/save` | **Deprecated** — blob ไม่กลายเป็น transaction; ดู [`PLAN_OFFLINE_EMERGENCY_TRANSACTION.md`](./PLAN_OFFLINE_EMERGENCY_TRANSACTION.md) §10 |
 
 ---
 
@@ -117,13 +252,15 @@ OpenAPI: [`openapi.yaml`](./openapi.yaml)
 
 เดิม: GET `{hostA5}eqmPDF/DocA5/?no=...&doc=...` และ receipt แยก — **นโยบาย:** ไม่เชื่อมต่อหรือพร็อกซีไปยังระบบ `eqmPDF` เดิม รายงาน/เอกสารมือถือจะสร้างบน **Laravel ชุดใหม่** เท่านั้น
 
-ปัจจุบัน: **`GET /api/mobile/documents/a5` (Sanctum)** — `MobileDocumentController` + `MobileDocA5PngService` ตรวจ `no` / `doc` และโหลด `tb_transaction` (พร้อม hospital, factory, wasteType, car, driver, รายละเอียดถัง, ลายเซ็น) แล้วสร้าง **PNG A5 ข้อความสรุป + ลายเซ็นจาก `tb_transaction_sign` (สูงสุด 6 ช่อง)** ต่อรหัส `doc` รวม **`doc=receipt`** (รายการถังใน PNG มากกว่าโหมดเอกสารอื่น) (ฟอนต์ `resources/fonts/THSarabunNew.ttf`, ต้องมี **ext-gd**) คืน **`fnsuccess`**, **`message`**, **`data`**: `[ { "DOC", "URL" } ]` (`URL` = base64 PNG), **`appver`** (จาก `tb_appversion` เหมือน API มือถืออื่น) — รูปแบบฟอร์มกรมฯ ฉบับเต็มทำต่อได้ทีหลัง (Blade/PDF)
+ปัจจุบัน: **`GET /api/mobile/documents/a5` (Sanctum)** — `MobileDocumentController` + `MobileDocA5PngService` … (ดูด้านล่าง)
 
-| ลำดับ | ไฟล์ Flutter (อ้างอิง) | พฤติกรรมเดิม | Laravel route ที่เสนอ (ยังไม่บังคับ implement) | รูปแบบ | สถานะ |
-|--------|-------------------------|--------------|--------------------------------------------------|--------|--------|
+**ใบเสร็จ thermal (58mm):** **`GET /api/mobile/documents/receipt?no=`** — `MobileReceiptThermalService` คืน JSON ฟิลด์เดียวกับ eqmPDF receipt (`HOS_NAME`, `DETAIL_WEIGHT`, `BASE64TES`/`BASE64HOS`, `QR_LINK` → Portal receipt) + `preview_png_base64` สำหรับแชร์ PNG
+
+| ลำดับ | ไฟล์ Flutter (อ้างอิง) | พฤติกรรมเดิม | Laravel route | รูปแบบ | สถานะ |
+|--------|-------------------------|--------------|---------------|--------|--------|
 | 1 | `signature/signature.page.dart` | โหลด PDF หลังลายเซ็น (DocA5) | `GET /api/mobile/documents/a5` (query: `no`, `doc`) | JSON `{ fnsuccess, data[] }` — `data` รายการ `{ URL, DOC }` | **PNG สรุป + ลายเซ็นใน DB (GD) — ยังไม่ใช่แบบฟอร์มทางการเต็ม** |
 | 2 | `documents/imagesdoca5/imagesdoca5.controller.dart` | GET รูป/PDF ตาม doc | เดียวกับแถว 1 | เดียวกับแถว 1 | **เดียวกับแถว 1** |
-| 3 | `printpos/printreceipt.dart` | Receipt PDF | `GET /api/mobile/documents/a5?doc=receipt` (ร่วมกับ DocA5) | PNG base64 ใน `data[0].URL` หรือ `preview_png_base64` จาก `ImagesDocA5Page` — แสดงใน `PrintReceipt` + **แชร์ PNG** (`Share`) | **Bluetooth ESC/POS ยังปิด — PDF binary จาก Laravel ยังไม่ทำ** |
+| 3 | `printpos/printreceipt.dart` | Receipt thermal 58mm + Bluetooth | `GET /api/mobile/documents/receipt?no=` | JSON `{ fnsuccess, data: { thermal fields, preview_png_base64 } }` — `PrintReceipt` พิมพ์ ESC/POS ผ่าน `flutter_bluetooth_serial` + **แชร์ PNG** สำรอง | **เปิดแล้ว (UAT เครื่องพิมพ์จริงแนะนำ)** |
 
 อ้างอิงโครงสร้างรายงานใน repo: `ReportController`, `routes/web.php` (`/reports`) — ข้อมูลต้นทางควรสอดคล้องตารางธุรกรรมเดียวกัน
 
@@ -184,6 +321,8 @@ OpenAPI: [`openapi.yaml`](./openapi.yaml)
 | มิ.ย. 2026 | ทีม repo | §4.6 + แถว mapping `login-imei` — login ด้วย IMEI |
 | มิ.ย. 2026 | ทีม repo | `GET /api/mobile/config` → `home_layout` (widget + menus ต่อ role) · API enforce 403 ผ่าน `mobile.menu` middleware — ดู [`MOBILE_ROLE_DASHBOARD_PLAN.md`](./MOBILE_ROLE_DASHBOARD_PLAN.md) |
 | มิ.ย. 2026 | ทีม repo | M6: `GET /api/mobile/dashboard/executive` + widget `executive_overview` (กราฟ BI บน Home ผู้บริหาร) |
+| ก.ค. 2026 | ทีม repo | §2.2 Offline/Emergency Sync — ร่าง endpoint ingest + idempotency (ดู [`PLAN_OFFLINE_EMERGENCY_TRANSACTION.md`](./PLAN_OFFLINE_EMERGENCY_TRANSACTION.md)) |
+| ก.ค. 2026 | ทีม repo | `bag-weigh` โหมดถุง `tankcar=N` |
 
 ---
 
@@ -216,7 +355,7 @@ LINE ประเมินส่งเมื่อ **เช็คเอาท์
 ## 6. สิ่งที่ยังไม่ทำ (เฟส 1 ต่อจากนี้)
 
 - (ทำแล้วบางส่วน) **`signature/save` + `signature/get`** — รองรับชื่อฟิลด์ Flutter (`transection_id`, `base64`, `sign_type`) และรูปแบบ response `get` ตามแอป (ดู §4.4)
-- (ทำแล้วบางส่วน) **DocA5 / ใบเสร็จ / `appver`** — **`GET /api/mobile/documents/a5`** (รวม `doc=receipt`, `ext-gd`) + `PrintReceipt` + **แชร์ PNG**; **`AppApiClient`** แยก HTTP; ไม่มี Z.com / `getwwwAPI` / `host1` / `eqmPDF` ใน `lib/`; **`Services.getData`** ข้าม `isClientAppVersionOk` สำหรับ prefix `api/mobile/documents/`; **Bluetooth thermal** ยังปิด
+- (ทำแล้ว) **DocA5 / ใบเสร็จ thermal / `appver`** — **`GET /api/mobile/documents/a5`** + **`GET /api/mobile/documents/receipt`**; `PrintReceipt` พิมพ์ ESC/POS 58mm ผ่าน `flutter_bluetooth_serial` + แชร์ PNG; Bluetooth thermal เปิดแล้ว (UAT เครื่องจริงแนะนำ)
 - **ทางเลือก:** แก้ `apiUrl` ใน Flutter เป็นชื่อ canonical เพื่อลด alias ระยะยาว
 - **Refactor `Services` ต่อ** — retry/logging/JSON body เป็นขั้นต่อไป
 - **Implement** เอกสารที่เหลือใน §3 — PDF/แบบฟอร์มทางการเต็ม, หรือเปิด Bluetooth `printpos` เมื่อ dependency พร้อม

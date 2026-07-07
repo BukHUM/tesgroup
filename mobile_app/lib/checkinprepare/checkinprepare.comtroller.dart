@@ -7,6 +7,7 @@ import 'package:flutterapp/login/auth_logout.dart';
 import 'package:flutterapp/login/login_session.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_dialogs.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_apply_results.dart';
+import 'package:flutterapp/collection/equipment_scan_alert.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_tank_models.dart';
@@ -655,7 +656,14 @@ class CheckInPrepareController {
               fallback: 'เช็คอินไม่สำเร็จ',
             );
             await _scanLog('checkin rejected: $msg', level: 'W');
-            await _showMessage(ctx, 'สแกนไม่สำเร็จ', msg);
+            if (typeProcess == 'checkin_equip' && body is Map) {
+              await EquipmentScanAlert.showFromApiBody(
+                ctx,
+                Map<String, dynamic>.from(body),
+              );
+            } else {
+              await _showMessage(ctx, 'สแกนไม่สำเร็จ', msg);
+            }
             return;
           }
         } else {

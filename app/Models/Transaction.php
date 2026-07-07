@@ -46,6 +46,7 @@ class Transaction extends Model
         'line_departure_sent_at',
         'line_near_arrival_sent_at',
         'line_hospital_checkout_sent_at',
+        'line_customer_confirm_sent_at',
         'line_completed_sent_at',
         'driver_last_lat',
         'driver_last_lng',
@@ -61,6 +62,10 @@ class Transaction extends Model
         'contract_id',
         'tn_contract_id',
         'update_by',
+        'offline_client_id',
+        'offline_synced_at',
+        'sync_status',
+        'is_emergency_origin',
     ];
 
     protected $casts = [
@@ -91,6 +96,7 @@ class Transaction extends Model
         'line_departure_sent_at' => 'datetime',
         'line_near_arrival_sent_at' => 'datetime',
         'line_hospital_checkout_sent_at' => 'datetime',
+        'line_customer_confirm_sent_at' => 'datetime',
         'line_completed_sent_at' => 'datetime',
         'driver_last_lat' => 'float',
         'driver_last_lng' => 'float',
@@ -102,6 +108,8 @@ class Transaction extends Model
         'contract_id' => 'integer',
         'tn_contract_id' => 'integer',
         'update_by' => 'integer',
+        'offline_synced_at' => 'datetime',
+        'is_emergency_origin' => 'boolean',
     ];
 
     public function getDisplayRefNoAttribute(): string

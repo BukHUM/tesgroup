@@ -7,6 +7,9 @@ import 'package:flutterapp/cache/hospital_list_cache.dart';
 import 'package:flutterapp/cache/home_stats_cache.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/home/home1.dart';
+import 'package:flutterapp/offline/offline_legacy_migration.dart';
+import 'package:flutterapp/offline/offline_sync_feedback.dart';
+import 'package:flutterapp/offline/offline_transaction_outbox_producer.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/services/mobile_master_sync_service.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
@@ -170,28 +173,14 @@ Future<void> loginRefreshSessionInBackground([BuildContext? context]) async {
 }
 
 Future<bool> loginSendEnterDataManual(BuildContext context) async {
-  var succ = false;
-  final sv1 = Services();
-  sv1.showLoading = false;
-  final datas = await sv1.getGlobalVariable(sv1.keyManualAddQRCODE);
-  if (!context.mounted) return false;
-  if (datas == '') return true;
+  await OfflineLegacyMigration.migrateIfNeeded();
+  final userinfo = await loginLoadCachedUserinfo();
+  if (userinfo == null) return true;
 
-  final sv = Services();
-  sv.showLoading = false;
-  sv.apiUrl = 'api/localstorage/data/save';
-  try {
-    final res = await sv.postData({'data': datas}, context, null);
-    if (!context.mounted) return false;
-    succ = true;
-    if (res['statusCode'] == 200) {
-      final body = json.decode(res['body'].toString());
-      if (body['fnsuccess'] == 'true') {
-        await Services().setGlobalVariable(sv1.keyManualAddQRCODE, '');
-      }
-    }
-  } catch (_) {
-    succ = true;
+  await OfflineTransactionOutboxProducer.enqueueReadyDrafts(userinfo);
+  final result = await OfflineTransactionOutboxProducer.flushAll();
+  if (context.mounted) {
+    OfflineSyncFeedback.showSyncSuccessFromResult(context, result);
   }
-  return succ;
+  return true;
 }

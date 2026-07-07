@@ -2,26 +2,62 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
+import 'package:flutterapp/printpos/thermal_printer_service.dart';
+import 'package:flutterapp/printpos/thermal_receipt_ticket.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// Thermal Bluetooth ESC/POS is still not wired (dependency conflict history).
-/// When [data] includes `preview_png_base64` (from Laravel `GET .../documents/a5?doc=receipt`),
-/// this screen shows a scrollable PNG preview, **Share** to open another print app,
-/// and a notice about Bluetooth POS.
-class PrintReceipt extends StatelessWidget {
+/// Thermal Bluetooth ESC/POS (58mm) + PNG preview/share fallback.
+class PrintReceipt extends StatefulWidget {
   final List<Map<String, dynamic>> data;
+
   const PrintReceipt(this.data, {super.key});
 
+  @override
+  State<PrintReceipt> createState() => _PrintReceiptState();
+}
+
+class _PrintReceiptState extends State<PrintReceipt> {
+  final ThermalPrinterService _printerService = ThermalPrinterService();
+
+  List<BluetoothDevice> _devices = [];
+  String? _devicesMessage;
+  bool _loadingDevices = true;
+  bool _printing = false;
+  Map<String, dynamic>? _thermal;
+
+  @override
+  void initState() {
+    super.initState();
+    _thermal = _extractThermal(widget.data);
+    _loadDevices();
+  }
+
+  Map<String, dynamic>? _extractThermal(List<Map<String, dynamic>> rows) {
+    if (rows.isEmpty) return null;
+    final first = rows.first;
+    if (first.containsKey('HOS_NAME') || first.containsKey('DETAIL_WEIGHT')) {
+      return Map<String, dynamic>.from(first);
+    }
+    return null;
+  }
+
+  String get _docno {
+    if (widget.data.isEmpty) return '';
+    return widget.data.first['docno']?.toString() ?? '';
+  }
+
   Uint8List? _previewBytes() {
-    if (data.isEmpty) {
-      return null;
-    }
-    final b64 = data.first['preview_png_base64']?.toString();
-    if (b64 == null || b64.isEmpty) {
-      return null;
-    }
+    if (widget.data.isEmpty) return null;
+    final fromRow = widget.data.first['preview_png_base64']?.toString();
+    final fromThermal = _thermal?['preview_png_base64']?.toString();
+    final b64 = (fromThermal != null && fromThermal.isNotEmpty)
+        ? fromThermal
+        : fromRow;
+    if (b64 == null || b64.isEmpty) return null;
     try {
       return base64Decode(b64);
     } catch (_) {
@@ -29,75 +65,118 @@ class PrintReceipt extends StatelessWidget {
     }
   }
 
+  Future<void> _loadDevices() async {
+    setState(() {
+      _loadingDevices = true;
+      _devicesMessage = null;
+    });
+    final devices = await _printerService.listBondedDevices();
+    if (!mounted) return;
+    setState(() {
+      _devices = devices;
+      _loadingDevices = false;
+      if (devices.isEmpty) {
+        _devicesMessage =
+            'ไม่พบเครื่องพิมพ์ที่จับคู่แล้ว — จับคู่ Bluetooth ใน Settings ก่อน';
+      }
+    });
+  }
+
+  Future<void> _printTo(BluetoothDevice device) async {
+    final thermal = _thermal;
+    if (thermal == null) {
+      await Services().alertOK(
+        context,
+        'พิมพ์ใบเสร็จ',
+        'ไม่มีข้อมูลสลิป thermal จากเซิร์ฟเวอร์',
+      );
+      return;
+    }
+
+    setState(() => _printing = true);
+    final loading = Services().loadingService(context)..show();
+    try {
+      final bytes = await ThermalReceiptTicket.buildBytes(thermal);
+      final msg = await _printerService.printBytes(device.address, bytes);
+      if (!mounted) return;
+      await Services().alertOK(context, 'พิมพ์เอกสาร', msg);
+    } catch (error) {
+      if (!mounted) return;
+      await Services().alertOK(context, 'พิมพ์เอกสาร', 'พิมพ์ไม่สำเร็จ: $error');
+    } finally {
+      loading.hide();
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final preview = _previewBytes();
-    final docno = data.isNotEmpty
-        ? (data.first['docno']?.toString() ?? '')
-        : '';
+    final docno = _docno;
 
-    final notice = Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.print_disabled, size: 56, color: AppTheme.primary500),
-        const SizedBox(height: 16),
-        Text(
-          'พิมพ์ตรงไปยังเครื่อง POS ผ่าน Bluetooth (ESC/POS) ยังไม่เปิดใน build นี้',
-          textAlign: TextAlign.center,
-          style: AppTheme.prompt(fontSize: 14),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'ใช้ปุ่ม «แชร์รูปใบเสร็จ» ด้านล่างเพื่อส่งไฟล์ PNG ไปแอปพิมพ์หรือไดรเวอร์ของเครื่องพิมพ์',
-          textAlign: TextAlign.center,
-          style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'รายการข้อมูล: ${data.length} แถว',
-          style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
-        ),
-      ],
-    );
-
-    final Widget body;
-    if (preview != null) {
-      body = SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return TesScreenScaffold(
+      title: 'พิมพ์ใบเสร็จ',
+      body: RefreshIndicator(
+        onRefresh: _loadDevices,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
             if (docno.isNotEmpty)
               Text(
                 'ธุรกรรม: $docno',
                 style: AppTheme.prompt(fontWeight: FontWeight.w600),
               ),
-            const SizedBox(height: 8),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: AppTheme.gray200),
-                borderRadius: BorderRadius.circular(8),
+            if (preview != null) ...[
+              const SizedBox(height: 8),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: AppTheme.gray200),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Image.memory(preview, fit: BoxFit.contain),
               ),
-              child: Image.memory(preview, fit: BoxFit.contain),
+              const SizedBox(height: 16),
+            ],
+            Text(
+              'เครื่องพิมพ์ Bluetooth (58mm)',
+              style: AppTheme.prompt(fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 24),
-            notice,
+            const SizedBox(height: 8),
+            if (_loadingDevices)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: LinearProgressIndicator(),
+              )
+            else if (_devices.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  _devicesMessage ?? 'ไม่พบเครื่องพิมพ์',
+                  style: AppTheme.prompt(color: AppTheme.gray600),
+                ),
+              )
+            else
+              ..._devices.map(
+                (device) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: const Icon(Icons.print),
+                    title: Text(device.name ?? 'เครื่องพิมพ์'),
+                    subtitle: Text(device.address),
+                    enabled: !_printing,
+                    onTap: () => _printTo(device),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              'ดึงลงเพื่อรีเฟรชรายการเครื่องพิมพ์ที่จับคู่แล้ว',
+              style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+            ),
           ],
         ),
-      );
-    } else {
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: notice,
-        ),
-      );
-    }
-
-    return TesScreenScaffold(
-      title: 'พิมพ์ใบเสร็จ',
-      body: body,
+      ),
       bottomNavigationBar: preview != null && preview.isNotEmpty
           ? TesBottomBar(
               child: TesGradientActionButton(

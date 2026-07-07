@@ -13,6 +13,7 @@ class TransactionCustomerConfirmationService
 {
     public function __construct(
         private readonly TransactionCollectionPhotoService $photos,
+        private readonly MobileEquipmentScanGuard $equipmentGuard,
     ) {}
 
     public function statusForTransaction(int $transactionId): array
@@ -20,14 +21,20 @@ class TransactionCustomerConfirmationService
         $confirmation = $this->findOrCreate($transactionId);
         $photoCount = $this->photos->countActive($transactionId);
 
+        $photosComplete = $photoCount >= TransactionCollectionPhotoService::MIN_PHOTOS_REQUIRED;
+        $confirmed = $confirmation->isConfirmed();
+        $pinActive = $this->hospitalHasCustomerPin($transactionId);
+
         return [
             'photo_count' => $photoCount,
             'photos_required' => TransactionCollectionPhotoService::MIN_PHOTOS_REQUIRED,
-            'photos_complete' => $photoCount >= TransactionCollectionPhotoService::MIN_PHOTOS_REQUIRED,
-            'confirmed' => $confirmation->isConfirmed(),
+            'photos_complete' => $photosComplete,
+            'confirmed' => $confirmed,
             'confirmed_at' => $confirmation->confirmed_at?->toIso8601String(),
             'confirmed_via' => $confirmation->confirmed_via,
-            'pin_active' => $this->hospitalHasCustomerPin($transactionId),
+            'pin_active' => $pinActive,
+            'awaiting_customer_confirm' => $photosComplete && ! $confirmed && $pinActive,
+            'portal_confirm_ready' => $photosComplete && ! $confirmed && $pinActive,
             'equipment_on_truck' => $confirmation->equipment_on_truck_at !== null,
             'equipment_on_truck_at' => $confirmation->equipment_on_truck_at?->toIso8601String(),
         ];
@@ -103,8 +110,11 @@ class TransactionCustomerConfirmationService
     /**
      * @return array{ok: bool, message: string}
      */
-    public function markEquipmentOnTruck(Transaction $transaction, ?string $qrcode = null): array
-    {
+    public function markEquipmentOnTruck(
+        Transaction $transaction,
+        ?string $qrcode = null,
+        ?int $driverUserId = null,
+    ): array {
         $confirmation = $this->findOrCreate((int) $transaction->id);
         if (! $confirmation->isConfirmed()) {
             return ['ok' => false, 'message' => 'กรุณาให้ลูกค้ายืนยันก่อนสแกนอุปกรณ์ขึ้นรถ'];
@@ -118,6 +128,26 @@ class TransactionCustomerConfirmationService
         $equipment = app(MobileEquipmentQrResolver::class)->resolve($qrcode);
         if ($equipment === null) {
             return ['ok' => false, 'message' => 'ไม่พบอุปกรณ์ในระบบ — สแกน QR อุปกรณ์ที่ถูกต้อง'];
+        }
+
+        $driverUserId = (int) ($driverUserId ?? 0);
+        if ($driverUserId > 0) {
+            $blockMsg = $this->equipmentGuard->assertAvailableForUse(
+                (int) ($equipment['id'] ?? 0),
+                (string) ($equipment['label'] ?? ''),
+                $driverUserId,
+            );
+            if ($blockMsg !== null) {
+                $holder = $this->equipmentGuard->activeHolderForEquipment((int) ($equipment['id'] ?? 0));
+
+                return [
+                    'ok' => false,
+                    'message' => $blockMsg,
+                    'equipment_conflict' => [
+                        'holder_name' => (string) ($holder['driver_name'] ?? ''),
+                    ],
+                ];
+            }
         }
 
         $confirmation->equipment_on_truck_at = now();

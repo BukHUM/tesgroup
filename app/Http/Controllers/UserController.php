@@ -1588,10 +1588,7 @@ class UserController extends Controller
     /** @return array<string, mixed> */
     protected function mobileLoginFieldRules(?User $ignoreUser = null): array
     {
-        $uniqueDevice = Rule::unique('tb_user', 'mobile_device_id');
-        if ($ignoreUser !== null) {
-            $uniqueDevice = $uniqueDevice->ignore($ignoreUser->id);
-        }
+        $ignoreUserId = $ignoreUser?->id;
 
         return [
             'mobile_device_id' => [
@@ -1599,7 +1596,15 @@ class UserController extends Controller
                 'string',
                 'max:'.MobileDeviceId::MAX_LENGTH,
                 'regex:'.MobileDeviceId::VALIDATION_PATTERN,
-                $uniqueDevice,
+                function (string $attribute, mixed $value, \Closure $fail) use ($ignoreUserId): void {
+                    $duplicate = MobileDeviceId::duplicateAssignmentMessage(
+                        is_string($value) ? $value : null,
+                        $ignoreUserId !== null ? (int) $ignoreUserId : null,
+                    );
+                    if ($duplicate !== null) {
+                        $fail($duplicate);
+                    }
+                },
             ],
             'mobile_login_mode' => ['required', Rule::in(MobileLoginMode::all())],
             'mobile_device_note' => ['nullable', 'string', 'max:255'],
