@@ -31,7 +31,10 @@ class NotificationController extends Controller
         $retention = app(InAppNotificationRetentionService::class);
         $retentionDays = $retention->currentDays();
         $retentionCutoff = $retention->cutoffDate();
-        $totalCount = Notification::ownedByUser($user->id)->withinRetention()->count();
+        // Reuse paginator total when listing all — paginate() already ran the same count query.
+        $totalCount = $filter === 'unread'
+            ? Notification::ownedByUser($user->id)->withinRetention()->count()
+            : $notifications->total();
 
         return view('notifications.index', compact(
             'notifications',
