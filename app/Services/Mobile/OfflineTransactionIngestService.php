@@ -288,6 +288,26 @@ class OfflineTransactionIngestService
         if (! in_array($signType, $allowed, true)) {
             return $this->fail('sign_type ต้องเป็น tes, hos หรือ fac', 422);
         }
+
+        $signModes = app(MobileSignModeService::class);
+        $isAuto = ($input['auto_confirm'] ?? false) === true
+            || $signImage === MobileSignModeService::AUTO_SIGN_IMAGE_PLACEHOLDER;
+
+        if ($isAuto) {
+            if (! in_array($signType, ['tes', 'fac'], true)) {
+                return $this->fail('auto-confirm รองรับเฉพาะ tes หรือ fac', 422);
+            }
+            $expectedMode = $signType === 'fac' ? $signModes->facMode() : $signModes->tesMode();
+            if ($expectedMode !== MobileSignModeService::MODE_NONE) {
+                return $this->fail('ระบบไม่ได้ตั้งโหมดไม่ต้องลงชื่อสำหรับจุดนี้', 422);
+            }
+            if ($signName === '' && $actorId > 0) {
+                $user = User::query()->find($actorId);
+                $signName = trim((string) ($user?->full_name ?? $user?->uname ?? 'ผู้ใช้แอป'));
+            }
+            $signImage = MobileSignModeService::AUTO_SIGN_IMAGE_PLACEHOLDER;
+        }
+
         if ($signImage === '' || $signName === '') {
             return $this->fail('กรุณาระบุ base64 และ sign_name', 422);
         }
@@ -328,6 +348,16 @@ class OfflineTransactionIngestService
                 'created_at' => $now,
             ]));
         });
+
+        if ($signType === 'hos') {
+            app(TransactionCustomerConfirmationService::class)
+                ->markConfirmedFromSignature($transaction, $actorId);
+        }
+
+        if ($signType === 'fac') {
+            app(MobileTransactionSignatureService::class)
+                ->applyFacCompletion($transaction, $actorId);
+        }
 
         if ($actorId > 0) {
             $this->listCache->forgetForUser($actorId);

@@ -7,7 +7,7 @@ use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Models\Scale;
-use App\Services\ScaleQrCodeGenerator;
+use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\ScaleQrPdfExporter;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
@@ -249,7 +249,10 @@ class ScaleController extends Controller
     {
         $scale->load('hospital');
 
-        return view('scales.show', compact('scale'));
+        $operationalStatus = app(EquipmentOperationalStatusService::class)
+            ->forEquipmentTable('tb_scales', (int) $scale->id, $scale->qr_code);
+
+        return view('scales.show', compact('scale', 'operationalStatus'));
     }
 
     public function edit(Scale $scale)

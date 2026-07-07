@@ -149,6 +149,7 @@ class EmpSacnController {
     bool equipmentOnTruck = false;
     bool personnelReady = false;
     String personnelSource = '';
+    String customerSignMode = '';
 
     if (res['statusCode'].toString() == '200') {
       var body = json.decode(res['body']);
@@ -176,6 +177,7 @@ class EmpSacnController {
           customerConfirmed = cc['confirmed'] == true;
           photosComplete = cc['photos_complete'] == true;
           equipmentOnTruck = cc['equipment_on_truck'] == true;
+          customerSignMode = cc['customer_sign_mode']?.toString() ?? '';
         }
         personnelReady = body['personnel_ready'] == true;
         personnelSource = body['personnel_source']?.toString() ?? '';
@@ -219,6 +221,7 @@ class EmpSacnController {
     result.equipmentOnTruck = equipmentOnTruck;
     result.personnelReady = personnelReady;
     result.personnelSource = personnelSource;
+    result.customerSignMode = customerSignMode;
     
     return result;
   }

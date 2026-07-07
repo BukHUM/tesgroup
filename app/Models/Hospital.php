@@ -32,6 +32,7 @@ class Hospital extends Model
         'billing_note',
         'note',
         'customer_confirm_pin_hash',
+        'customer_sign_mode',
         'collection_schedule_note',
         'collection_schedule',
         'collection_schedule_strict',
@@ -127,6 +128,19 @@ class Hospital extends Model
     public function setCustomerConfirmPin(string $pin): void
     {
         $this->customer_confirm_pin_hash = \Illuminate\Support\Facades\Hash::make($pin);
+    }
+
+    public function usesInheritedCustomerSignMode(): bool
+    {
+        $raw = strtolower(trim((string) ($this->customer_sign_mode ?? '')));
+
+        return $raw === '' || $raw === 'inherit';
+    }
+
+    public function resolvedCustomerSignMode(): string
+    {
+        return app(\App\Services\Mobile\MobileSignModeService::class)
+            ->customerModeForHospital($this);
     }
 
     public function transactions()

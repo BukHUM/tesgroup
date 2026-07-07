@@ -46,6 +46,15 @@ class MobileTankNoScanService
             if ($hosMsg !== null) {
                 return ['ok' => false, 'msg' => $hosMsg];
             }
+
+            $carMsg = $this->downScanGuard->assertAvailableForCarLoad(
+                (int) $tank->id,
+                $qr,
+                $tnId,
+            );
+            if ($carMsg !== null) {
+                return ['ok' => false, 'msg' => $carMsg];
+            }
         }
         if ($dtGroup === 'hos') {
             $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
@@ -60,6 +69,12 @@ class MobileTankNoScanService
             $onTruckMsg = $this->assertTankOnTruckForHospitalDrop((int) $tank->id);
             if ($onTruckMsg !== null) {
                 return ['ok' => false, 'msg' => $onTruckMsg];
+            }
+        }
+        if ($dtGroup === 'fac') {
+            $factoryMsg = $this->downScanGuard->assertTankOnTruckForFactoryDrop((int) $tank->id, $qr);
+            if ($factoryMsg !== null) {
+                return ['ok' => false, 'msg' => $factoryMsg];
             }
         }
 
@@ -77,15 +92,19 @@ class MobileTankNoScanService
                 return ['ok' => false, 'msg' => $blockMsg];
             }
 
-            DB::table('tb_tank_no_scan')
-                ->where('inactive', 0)
-                ->where('dt_group', 'car')
-                ->where('qr_id', (int) $tank->id)
-                ->update(['inactive' => 1, 'updated_at' => $now]);
+            if ($dtGroup !== 'fac') {
+                DB::table('tb_tank_no_scan')
+                    ->where('inactive', 0)
+                    ->where('dt_group', 'car')
+                    ->where('qr_id', (int) $tank->id)
+                    ->update(['inactive' => 1, 'updated_at' => $now]);
+            }
         }
 
+        $insertInactive = $dtGroup === 'fac' ? 1 : $inactive;
+
         $payload = [
-            'inactive' => $inactive,
+            'inactive' => $insertInactive,
             'qr_id' => (int) $tank->id,
             'qr' => $qr,
             'tn_id' => $tnId,
@@ -107,6 +126,10 @@ class MobileTankNoScanService
         } else {
             $payload['created_at'] = $now;
             $id = (int) DB::table('tb_tank_no_scan')->insertGetId($payload);
+        }
+
+        if ($dtGroup === 'fac') {
+            $this->releaseTankAfterFactoryDrop((int) $tank->id, $now);
         }
 
         $facId = isset($input['fac_id']) ? (int) $input['fac_id'] : 0;
@@ -183,6 +206,13 @@ class MobileTankNoScanService
             }
         }
 
+        if ($dtGroup === 'fac') {
+            $factoryMsg = $this->downScanGuard->assertTankOnTruckForFactoryDrop((int) $tank->id, $qrcode);
+            if ($factoryMsg !== null) {
+                return ['ok' => false, 'msg' => $factoryMsg];
+            }
+        }
+
         $now = now();
         DB::table('tb_tank_no_scan')
             ->where('inactive', 0)
@@ -202,7 +232,7 @@ class MobileTankNoScanService
         }
 
         DB::table('tb_tank_no_scan')->insert([
-            'inactive' => 0,
+            'inactive' => $dtGroup === 'fac' ? 1 : 0,
             'qr_id' => (int) $tank->id,
             'qr' => $qrcode,
             'tn_id' => $tnId,
@@ -214,6 +244,10 @@ class MobileTankNoScanService
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        if ($dtGroup === 'fac') {
+            $this->releaseTankAfterFactoryDrop((int) $tank->id, $now);
+        }
 
         return [
             'ok' => true,
@@ -279,6 +313,15 @@ class MobileTankNoScanService
     private function isDownScanGroup(string $dtGroup): bool
     {
         return in_array($dtGroup, ['hos', 'fac'], true);
+    }
+
+    private function releaseTankAfterFactoryDrop(int $qrId, mixed $now): void
+    {
+        DB::table('tb_tank_no_scan')
+            ->where('inactive', 0)
+            ->where('qr_id', $qrId)
+            ->whereIn('dt_group', ['car', 'hos', 'fac'])
+            ->update(['inactive' => 1, 'updated_at' => $now]);
     }
 
     private function assertTankOnTruckForHospitalDrop(int $qrId): ?string

@@ -7,7 +7,7 @@ use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\Inverter;
 use App\Models\ParentZone;
-use App\Services\InverterQrCodeGenerator;
+use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\InverterQrPdfExporter;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
@@ -258,7 +258,10 @@ class InverterController extends Controller
             'hospital.parentZone.parentZone:id,parent_zone_name',
         ]);
 
-        return view('inverters.show', compact('inverter'));
+        $operationalStatus = app(EquipmentOperationalStatusService::class)
+            ->forEquipmentTable('tb_inverters', (int) $inverter->id, $inverter->qr_code);
+
+        return view('inverters.show', compact('inverter', 'operationalStatus'));
     }
 
     public function edit(Inverter $inverter)

@@ -120,6 +120,50 @@
         hint-in-details
         :checked="$checked('mobile_skip_hospital_tank_qr_check')"
     />
+
+    @php
+        $signModeLabels = (array) config('mobile.sign_mode_labels', []);
+        $signModeSections = [
+            'mobile_sign_mode_tes' => [
+                'label' => config('mobile.settings_labels.mobile_sign_mode_tes', 'พนักงานเก็บขน (TES)'),
+                'hint' => 'ขั้นตอนหลังลูกค้ายืนยัน — บันทึกพนักงานขับรถ/เก็บขน',
+                'options' => (array) config('mobile.sign_modes.tes', ['signature', 'none']),
+            ],
+            'mobile_sign_mode_customer' => [
+                'label' => config('mobile.settings_labels.mobile_sign_mode_customer', 'ลูกค้า/โรงพยาบาล'),
+                'hint' => 'หลังถ่ายรูปหลักฐาน — PIN ใช้รหัสที่ตั้งในโรงพยาบาล · ไม่ลงชื่อ = บันทึกผู้ใช้ที่ login',
+                'options' => (array) config('mobile.sign_modes.customer', ['signature', 'pin', 'none']),
+            ],
+            'mobile_sign_mode_fac' => [
+                'label' => config('mobile.settings_labels.mobile_sign_mode_fac', 'เจ้าหน้าที่โรงกำจัด'),
+                'hint' => 'ขั้นตอนส่งมอบที่โรงกำจัด',
+                'options' => (array) config('mobile.sign_modes.fac', ['signature', 'none']),
+            ],
+        ];
+    @endphp
+
+    <div class="mt-6 border-t border-gray-100 pt-5">
+        <h4 class="mb-1 text-sm font-semibold text-gray-900">วิธียืนยันตัวตนในแอปมือถือ</h4>
+        <p class="mb-4 text-xs text-gray-500">กำหนดว่าแต่ละจุดใช้ลายเซ็นหน้าจอ, PIN ลูกค้า หรือข้าม (บันทึกผู้ใช้ที่ login)</p>
+        <div class="space-y-4">
+            @foreach($signModeSections as $fieldName => $section)
+                @php
+                    $current = old($fieldName, $values[$fieldName] ?? config('mobile.defaults.'.$fieldName, 'signature'));
+                @endphp
+                <div>
+                    <label for="{{ $fieldName }}" class="{{ $fl }}">{{ $section['label'] }}</label>
+                    <select id="{{ $fieldName }}" name="{{ $fieldName }}" class="{{ $fc }}">
+                        @foreach($section['options'] as $option)
+                            <option value="{{ $option }}" @selected($current === $option)>
+                                {{ $signModeLabels[$option] ?? $option }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p class="{{ $fh }}">{{ $section['hint'] }}</p>
+                </div>
+            @endforeach
+        </div>
+    </div>
 </x-settings.field-subsection>
 
 <x-settings.field-subsection

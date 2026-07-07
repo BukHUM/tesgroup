@@ -6,9 +6,8 @@ use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
 use App\Services\Mobile\MobileAuthUserResolver;
-use App\Services\Mobile\MobileFactoryBuiltListCache;
-use App\Services\Mobile\MobileHomeCollectionStatsCache;
-use App\Services\Mobile\MobileHospitalBuiltListCache;
+use App\Services\Mobile\MobileTransactionSignatureService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -16,117 +15,104 @@ class MobileTransactionSignatureController extends Controller
 {
     use RespondsWithMobileJson;
 
+    public function __construct(
+        private readonly MobileTransactionSignatureService $signatures,
+    ) {}
+
     /**
      * Save signature (mobile Flutter: transection_id, base64, sign_type tes|hos|fac).
      */
-    public function saveSignature(Request $request)
+    public function saveSignature(Request $request): JsonResponse
     {
-        $data = [];
-        $msg = '';
-        $success = 'true';
-
         try {
-            $transactionId = $request->input('transaction_id') ?? $request->input('transection_id');
-            $signImage = $request->input('sign_image') ?? $request->input('base64');
-            $signName = $request->input('sign_name');
-            $latitude = $request->input('latitude');
-            $longitude = $request->input('longitude');
-            $chkAddress = $request->input('chk_address');
-            $signTypeRaw = $request->input('sign_type');
-            $signType = is_string($signTypeRaw) ? strtolower(trim($signTypeRaw)) : '';
-            $allowed = ['tes', 'hos', 'fac'];
-            if (! in_array($signType, $allowed, true)) {
-                $signType = null;
-            }
+            $transactionId = (int) ($request->input('transaction_id') ?? $request->input('transection_id') ?? 0);
+            $signImage = trim((string) ($request->input('sign_image') ?? $request->input('base64') ?? ''));
+            $signName = trim((string) $request->input('sign_name', ''));
+            $signType = strtolower(trim((string) $request->input('sign_type', '')));
 
-            if (! $transactionId || ! $signImage || ! $signName) {
-                throw new \Exception('Missing required fields: transaction_id (or transection_id), sign_image (or base64), sign_name');
-            }
-
-            $transactionCheck = DB::select('SELECT id FROM tb_transaction WHERE id = ? AND inactive = 0', [$transactionId]);
-            if (empty($transactionCheck)) {
+            $transaction = $this->findTransaction($transactionId);
+            if ($transaction === null) {
                 throw new \Exception('Transaction not found or inactive');
             }
 
-            DB::beginTransaction();
-
-            $now = now();
-            $payload = [
-                'sign_name' => $signName,
-                'sign_image' => $signImage,
-                'latitude' => $latitude,
-                'longitude' => $longitude,
-                'chk_address' => $chkAddress,
-                'inactive' => 0,
-                'update_by' => 1,
-                'updated_at' => $now,
-            ];
-            if ($signType !== null) {
-                $payload['sign_type'] = $signType;
-            }
-
-            $existing = null;
-            if ($signType !== null) {
-                $existing = DB::table('tb_transaction_sign')
-                    ->where('transaction_id', $transactionId)
-                    ->where('inactive', 0)
-                    ->where('sign_type', $signType)
-                    ->orderByDesc('id')
-                    ->first();
-            }
-
-            if ($existing) {
-                DB::table('tb_transaction_sign')->where('id', $existing->id)->update($payload);
-                $signatureId = $existing->id;
-            } else {
-                $nextSeq = (int) (DB::table('tb_transaction_sign')->where('transaction_id', $transactionId)->max('seq') ?? 0) + 1;
-                $signatureId = DB::table('tb_transaction_sign')->insertGetId(array_merge($payload, [
-                    'transaction_id' => $transactionId,
-                    'seq' => $nextSeq,
-                    'created_at' => $now,
-                ]));
-            }
-
-            DB::commit();
-
-            if ($signType === 'fac') {
-                $transaction = Transaction::find($transactionId);
-                if ($transaction) {
-                    $statusService = app(\App\Services\TransactionCollectionStatusService::class);
-                    $tx = $transaction->fresh();
-                    if ($tx->checked_in_at && ! $tx->hospital_checked_out_at && ! $tx->completed_at) {
-                        $statusService->checkOutHospital($tx, $request->user()?->id ?? 1);
-                        $tx = $tx->fresh();
-                    }
-                    $statusService->completeAtFactory($tx, $request->user()?->id ?? 1);
-                }
-            }
-
             $actorId = (int) ($request->user()?->id ?? 0);
-            if ($actorId > 0) {
-                app(MobileHospitalBuiltListCache::class)->forgetForUser($actorId);
-                app(MobileHomeCollectionStatsCache::class)->forgetForUser($actorId);
-                $gateUser = MobileAuthUserResolver::toUser($request->user());
-                app(MobileFactoryBuiltListCache::class)->forget($gateUser);
-                app(\App\Services\Mobile\MobileTransactionEmpEnvelopeCache::class)->forget((int) $transactionId);
+            $result = $this->signatures->saveFromRequest(
+                $transaction,
+                $signType,
+                $signName,
+                $signImage,
+                $actorId,
+                $request->input('latitude'),
+                $request->input('longitude'),
+                $request->input('chk_address'),
+            );
+
+            if (! ($result['ok'] ?? false)) {
+                throw new \Exception((string) ($result['message'] ?? 'บันทึกไม่สำเร็จ'));
             }
 
-            $data = [
-                'signature_id' => $signatureId,
-                'transaction_id' => $transactionId,
-                'status' => $signType === 'fac' ? 'completed' : 'signed',
-            ];
-            $msg = 'Signature saved successfully';
+            $this->signatures->forgetCaches($transactionId, $actorId, MobileAuthUserResolver::toUser($request->user()));
+
+            return response()->json([
+                'fnsuccess' => 'true',
+                'data' => $result['data'] ?? [],
+                'message' => (string) ($result['message'] ?? 'Signature saved successfully'),
+                'appver' => $this->mobileApiAppVersion(),
+            ], 200);
         } catch (\Throwable $e) {
-            DB::rollBack();
-            $msg = $e->getMessage();
-            $success = 'false';
+            return response()->json([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => $e->getMessage(),
+                'appver' => $this->mobileApiAppVersion(),
+            ], 200);
+        }
+    }
+
+    public function autoConfirmSignature(Request $request, int $transactionId): JsonResponse
+    {
+        $request->validate([
+            'sign_type' => 'required|string|in:tes,fac',
+        ]);
+
+        $transaction = $this->findTransaction($transactionId);
+        if ($transaction === null) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => 'ไม่พบรายการขนส่ง',
+                'data' => [],
+                'appver' => $this->mobileApiAppVersion(),
+            ], 200);
         }
 
+        $user = MobileAuthUserResolver::toUser($request->user());
+        if ($user === null) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => 'ไม่พบผู้ใช้',
+                'data' => [],
+                'appver' => $this->mobileApiAppVersion(),
+            ], 200);
+        }
+
+        $signType = strtolower(trim((string) $request->input('sign_type')));
+        $result = $this->signatures->autoConfirm($transaction, $signType, $user);
+
+        if (! ($result['ok'] ?? false)) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => (string) ($result['message'] ?? 'ยืนยันไม่สำเร็จ'),
+                'data' => [],
+                'appver' => $this->mobileApiAppVersion(),
+            ], 200);
+        }
+
+        $this->signatures->forgetCaches($transactionId, (int) $user->id, $user);
+
         return response()->json([
-            'fnsuccess' => $success,
-            'data' => $data,
-            'message' => $msg,
+            'fnsuccess' => 'true',
+            'message' => (string) ($result['message'] ?? 'ยืนยันสำเร็จ'),
+            'data' => $result['data'] ?? [],
             'appver' => $this->mobileApiAppVersion(),
         ], 200);
     }
@@ -134,7 +120,7 @@ class MobileTransactionSignatureController extends Controller
     /**
      * Load signature PNGs for preview (mobile Flutter: transection_id).
      */
-    public function getSignature(Request $request)
+    public function getSignature(Request $request): JsonResponse
     {
         $msg = '';
         $success = 'true';
@@ -164,13 +150,15 @@ class MobileTransactionSignatureController extends Controller
                 ->orderByDesc('id')
                 ->get(['sign_type', 'sign_name', 'sign_image', 'created_at']);
 
+            $signModes = app(\App\Services\Mobile\MobileSignModeService::class);
             $map = ['tes' => '', 'hos' => '', 'fac' => ''];
             foreach ($signs as $s) {
                 $type = strtolower((string) ($s->sign_type ?? ''));
                 if (! isset($map[$type]) || $map[$type] !== '') {
                     continue;
                 }
-                $map[$type] = (string) ($s->sign_image ?? '');
+                $image = (string) ($s->sign_image ?? '');
+                $map[$type] = $signModes->isAutoSignImage($image) ? 'Y' : $image;
             }
 
             $base64Tes = $map['tes'];
@@ -200,5 +188,17 @@ class MobileTransactionSignatureController extends Controller
             'data' => $rows,
             'appver' => $this->mobileApiAppVersion(),
         ], 200);
+    }
+
+    private function findTransaction(int $transactionId): ?Transaction
+    {
+        if ($transactionId < 1) {
+            return null;
+        }
+
+        return Transaction::query()
+            ->where('id', $transactionId)
+            ->where('inactive', 0)
+            ->first();
     }
 }

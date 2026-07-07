@@ -37,6 +37,7 @@ void main() {
         userOverrides: MobileRemoteConfigUserOverrides.defaults(),
         homeLayout: MobileHomeLayout.defaults(),
         departurePrerequisites: MobileDeparturePrerequisites.defaults(),
+        signModes: MobileSignModes.defaults(),
       ),
     );
   });
@@ -80,6 +81,7 @@ void main() {
         userOverrides: MobileRemoteConfigUserOverrides.defaults(),
         homeLayout: MobileHomeLayout.defaults(),
         departurePrerequisites: MobileDeparturePrerequisites.defaults(),
+        signModes: MobileSignModes.defaults(),
       ),
     );
     const user = {'mobile_super_user': 0};
@@ -108,6 +110,7 @@ void main() {
           },
         ),
         departurePrerequisites: MobileDeparturePrerequisites.defaults(),
+        signModes: MobileSignModes.defaults(),
       ),
     );
     expect(MobileAppPolicy.isMenuEnabled('factory'), isTrue);
@@ -132,6 +135,7 @@ void main() {
         ),
         homeLayout: MobileHomeLayout.defaults(),
         departurePrerequisites: MobileDeparturePrerequisites.defaults(),
+        signModes: MobileSignModes.defaults(),
       ),
     );
     expect(MobileAppPolicy.canResolveBacklog({}), isTrue);
@@ -155,6 +159,7 @@ void main() {
             ),
           ],
         ),
+        signModes: MobileSignModes.defaults(),
       ),
     );
     expect(MobileAppPolicy.canStartDeparture({}), isFalse);

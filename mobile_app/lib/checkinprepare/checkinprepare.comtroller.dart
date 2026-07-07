@@ -12,8 +12,10 @@ import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_tank_models.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/services/equipment_operational_status_api.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
+import 'package:flutterapp/widgets/equipment_operational_status_sheet.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -542,6 +544,20 @@ class CheckInPrepareController {
       if (checkInPrepareBinInCar(this, qrcode)) {
         await _showMessage(activeCtx, 'คิวอาร์โค้ด', 'ถังนี้อยู่ในรถแล้ว');
         return;
+      }
+    }
+
+    if (typeProcess == 'tanktocar' || typeProcess == 'checkin_equip') {
+      final status = await EquipmentOperationalStatusApi().fetch(activeCtx, qrcode);
+      if (status != null) {
+        final proceed = await showEquipmentOperationalStatusSheet(
+          activeCtx,
+          status,
+          title: typeProcess == 'tanktocar' ? 'สถานะถังขยะ' : 'สถานะอุปกรณ์',
+        );
+        if (!proceed) {
+          return;
+        }
       }
     }
 

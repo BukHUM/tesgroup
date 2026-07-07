@@ -184,6 +184,8 @@ class MobileRemoteConfigService
             'mobile_require_tank_on_truck_before_departure',
             $this->boolToStored($input['mobile_require_tank_on_truck_before_departure'] ?? false),
         );
+
+        app(MobileSignModeService::class)->saveFromInput($input);
     }
 
     /**
@@ -584,6 +586,7 @@ class MobileRemoteConfigService
                 'allow_outside_factory_checkin' => $this->triStateOverrideLabel($user->mobile_allow_outside_factory_checkin),
                 'show_all_start_work_factories' => $this->triStateOverrideLabel($user->mobile_show_all_start_work_factories),
             ],
+            'sign_modes' => app(MobileSignModeService::class)->toApiPayload(),
         ];
     }
 

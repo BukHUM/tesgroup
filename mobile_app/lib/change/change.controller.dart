@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.model.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_dialogs.dart';
+import 'package:flutterapp/services/equipment_operational_status_api.dart';
 import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/widgets/equipment_operational_status_sheet.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
@@ -229,6 +231,19 @@ class TankChangeService {
         return null;
       }
       await changeFlowLog('scanQr got qr=$qrcode');
+
+      final status = await EquipmentOperationalStatusApi().fetch(context, qrcode);
+      if (!context.mounted) return null;
+      if (status != null) {
+        final proceed = await showEquipmentOperationalStatusSheet(
+          context,
+          status,
+          title: 'สถานะถังขยะ',
+        );
+        if (!proceed) {
+          return null;
+        }
+      }
 
       final isHospitalDrop = transection.dtgroup == 'hos';
       if (!isHospitalDrop && !hasQrCode(qrcode, dataGroup12)) {

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
 import 'package:flutterapp/collection/equipment_scan_alert.dart';
+import 'package:flutterapp/services/equipment_operational_status_api.dart';
 import 'package:flutterapp/hospitals/hospitals.controller.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/widgets/equipment_operational_status_sheet.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
@@ -30,6 +32,17 @@ class _EquipmentOnTruckScanPageState extends State<EquipmentOnTruckScanPage> {
     if (_submitting) return;
     final qr = await HospitalService().scanQrCODE(context);
     if (!mounted || qr.trim().isEmpty) return;
+
+    final status = await EquipmentOperationalStatusApi().fetch(context, qr.trim());
+    if (!mounted) return;
+    if (status != null) {
+      final proceed = await showEquipmentOperationalStatusSheet(
+        context,
+        status,
+        title: 'สถานะอุปกรณ์',
+      );
+      if (!proceed || !mounted) return;
+    }
 
     setState(() => _submitting = true);
     try {

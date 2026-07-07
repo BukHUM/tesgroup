@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\MobileCollectionListController;
 use App\Http\Controllers\Api\MobileConfigController;
 use App\Http\Controllers\Api\MobileDamageController;
 use App\Http\Controllers\Api\MobileDocumentController;
+use App\Http\Controllers\Api\MobileEquipmentStatusController;
 use App\Http\Controllers\Api\MobileExecutiveDashboardController;
 use App\Http\Controllers\Api\MobileFactoryVisitController;
 use App\Http\Controllers\Api\MobileFirstWeightController;
@@ -168,6 +169,7 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     foreach (['/transactiondtl/signature/get', '/transectiondtl/signature/get'] as $mobileSignGetPath) {
         Route::post($mobileSignGetPath, [MobileTransactionSignatureController::class, 'getSignature']);
     }
+    Route::post('/mobile/transaction/{transactionId}/signatures/auto-confirm', [MobileTransactionSignatureController::class, 'autoConfirmSignature'])->whereNumber('transactionId');
     Route::post('/tanknoscan/changeto', [MobileTransactionDetailController::class, 'saveTanknoScanQrcodeTankChange']);
     foreach (['/transactionemp/get', '/transectionemp/get'] as $mobileEmpGetPath) {
         Route::post($mobileEmpGetPath, [MobileTransactionDetailController::class, 'getTransactionEMP']);
@@ -228,6 +230,7 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
 
     Route::get('/gethomecollectionstats', [MobileCollectionListController::class, 'getHomeCollectionStats']);
     Route::get('/mobile/dashboard/executive', [MobileExecutiveDashboardController::class, 'overview']);
+    Route::get('/mobile/equipment-status', [MobileEquipmentStatusController::class, 'show']);
     Route::get('/mobile/sync/master-data', [MobileMasterDataController::class, 'sync']);
     Route::post('/mobile/sync/qr', [MobileMasterDataController::class, 'syncQr']);
 
@@ -246,6 +249,7 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     Route::get('/mobile/transaction/{transactionId}/customer-confirm/status', [MobileTransactionCollectionController::class, 'confirmationStatus'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/customer-confirm/generate-pin', [MobileTransactionCollectionController::class, 'generatePin'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/customer-confirm', [MobileTransactionCollectionController::class, 'confirmPin'])->whereNumber('transactionId');
+    Route::post('/mobile/transaction/{transactionId}/customer-confirm/auto', [MobileTransactionCollectionController::class, 'confirmAuto'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/bag-weigh', [MobileTransactionCollectionController::class, 'bagWeigh'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/equipment-on-truck', [MobileTransactionCollectionController::class, 'markEquipmentOnTruck'])->whereNumber('transactionId');
 

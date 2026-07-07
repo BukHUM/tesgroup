@@ -39,6 +39,11 @@ return [
         'mobile_require_equipment_before_departure' => '0',
         'mobile_require_tank_on_truck_before_departure' => '0',
 
+        // Sign / confirm modes: signature | pin (customer only) | none
+        'mobile_sign_mode_tes' => 'signature',
+        'mobile_sign_mode_customer' => 'pin',
+        'mobile_sign_mode_fac' => 'signature',
+
         // Maintenance
         'mobile_maintenance_enabled' => '0',
         'mobile_maintenance_message' => 'ระบบปิดปรับปรุงชั่วคราว กรุณาลองใหม่ภายหลัง',
@@ -55,6 +60,13 @@ return [
         'mobile_menu_factory_visit_enabled' => '1',
         'mobile_menu_end_of_day_enabled' => '1',
         'mobile_home_employee_profile_enabled' => '1',
+    ],
+
+    'sign_modes' => [
+        'all' => ['signature', 'pin', 'none'],
+        'tes' => ['signature', 'none'],
+        'customer' => ['signature', 'pin', 'none'],
+        'fac' => ['signature', 'none'],
     ],
 
     'limits' => [
@@ -124,6 +136,15 @@ return [
         'mobile_client_logging_enabled' => 'ส่ง log แอปขึ้นเซิร์ฟเวอร์',
         'mobile_hospital_checkin_radius_km' => 'รัศมีเช็คอิน รพ.',
         'mobile_factory_checkin_radius_km' => 'รัศมีเช็คอินโรงกำจัด',
+        'mobile_sign_mode_tes' => 'วิธียืนยันพนักงานเก็บขน (TES)',
+        'mobile_sign_mode_customer' => 'วิธียืนยันลูกค้า/โรงพยาบาล',
+        'mobile_sign_mode_fac' => 'วิธียืนยันเจ้าหน้าที่โรงกำจัด',
+    ],
+
+    'sign_mode_labels' => [
+        'signature' => 'ลงลายเซ็นบนหน้าจอ',
+        'pin' => 'กรอก PIN ลูกค้า',
+        'none' => 'ไม่ต้องลงชื่อ (บันทึกผู้ใช้ที่ login)',
     ],
 
     'home_layout' => [

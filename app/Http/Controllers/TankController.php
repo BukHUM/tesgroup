@@ -8,6 +8,7 @@ use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Models\TankOption;
 use App\Models\TankQrcode;
+use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\TankCodeGenerator;
 use App\Services\TankOptionSyncService;
 use App\Services\TankQrPdfExporter;
@@ -417,7 +418,10 @@ class TankController extends Controller
             'updater:id,full_name,uname',
         ]);
 
-        return view('tanks.show', compact('tank'));
+        $operationalStatus = app(EquipmentOperationalStatusService::class)
+            ->forTank((int) $tank->id, $tank->qrcode, $tank);
+
+        return view('tanks.show', compact('tank', 'operationalStatus'));
     }
 
     public function edit(TankQrcode $tank)

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutterapp/collection/collection_photos_page.dart';
+import 'package:flutterapp/collection/sign_confirm_flow.dart';
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
-import 'package:flutterapp/signature/signature.page.dart';
+import 'package:flutterapp/utils/mobile_sign_mode_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
@@ -65,58 +65,63 @@ class HosptransectionSignButtons extends StatelessWidget {
   }
 
   Widget _btnTes(BuildContext context) {
+    final complete = MobileSignModePolicy.tesStepComplete(resultTransectionEMP);
+    final flow = SignConfirmFlow();
     return TesGradientActionButton(
-      label: 'ลายเซ็นต์',
+      label: MobileSignModePolicy.tesActionLabel(complete: complete),
       subtitle: 'พนักงาน TES.GROUP',
       height: 50,
+      enabled: !complete,
       gradientColors: const [Color(0xFF2962FF), Color(0xFF64B5F6)],
-      onPressed: () {
+      onPressed: () async {
         if (!_validateTankCarCount(context)) return;
-        Navigator.of(context)
-            .push(
-          MaterialPageRoute(
-            builder: (_) => SignaturePage(
-              parameters: parameters,
-              signatueType: 'tes',
-              resultTransectionEMP: resultTransectionEMP,
-            ),
-          ),
-        )
-            .then((value) {
-          if (value is! SignaturePage) return;
-          final emp = value.resultTransectionEMP;
-          var sign = 0;
-          if (emp.tessign != '-') sign++;
-          if (emp.hossign != '-') sign++;
-          onSignatureResult(emp, sign);
-        });
+        final ok = await flow.openTesConfirm(
+          context,
+          parameters: parameters,
+          emp: resultTransectionEMP,
+        );
+        if (!context.mounted || !ok) return;
+        var sign = 0;
+        if (resultTransectionEMP.tessign != '-') sign++;
+        if (resultTransectionEMP.hossign != '-') sign++;
+        onSignatureResult(resultTransectionEMP, sign);
       },
     );
   }
 
   Widget _btnHospital(BuildContext context) {
     final txnId = int.tryParse(parameters.id) ?? 0;
-    final confirmed = resultTransectionEMP.hossign == 'Y' ||
-        (resultTransectionEMP.customerConfirmed);
+    final confirmed = MobileSignModePolicy.customerStepComplete(resultTransectionEMP);
+    final flow = SignConfirmFlow();
     return TesGradientActionButton(
-      label: confirmed ? 'ยืนยันแล้ว' : 'รูป + PIN',
+      label: MobileSignModePolicy.customerActionLabel(
+        complete: confirmed,
+        emp: resultTransectionEMP,
+      ),
       subtitle: 'ลูกค้ายืนยัน',
       height: 50,
       enabled: !confirmed,
       gradientColors: const [Color(0xFFF57F17), Color(0xFFFDD835)],
-      onPressed: () {
+      onPressed: () async {
         if (!_validateTankCarCount(context)) return;
         if (txnId <= 0) return;
-        Navigator.of(context)
-            .push(
-          MaterialPageRoute(
-            builder: (_) => CollectionPhotosPage(
-              parameters: parameters,
-              transactionId: txnId,
+
+        if (MobileSignModePolicy.requiresPin(
+              SignSection.customer,
+              emp: resultTransectionEMP,
+            ) ||
+            MobileSignModePolicy.requiresSignaturePad(
+              SignSection.customer,
+              emp: resultTransectionEMP,
+            )) {
+          final value = await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => CollectionPhotosPage(
+                parameters: parameters,
+                transactionId: txnId,
+              ),
             ),
-          ),
-        )
-            .then((value) {
+          );
           if (value == true) {
             resultTransectionEMP.hossign = 'Y';
             resultTransectionEMP.customerConfirmed = true;
@@ -125,7 +130,22 @@ class HosptransectionSignButtons extends StatelessWidget {
             if (resultTransectionEMP.hossign != '-') sign++;
             onSignatureResult(resultTransectionEMP, sign);
           }
-        });
+          return;
+        }
+
+        final ok = await flow.openCustomerConfirm(
+          context,
+          parameters: parameters,
+          transactionId: txnId,
+          emp: resultTransectionEMP,
+        );
+        if (!context.mounted || !ok) return;
+        resultTransectionEMP.hossign = 'Y';
+        resultTransectionEMP.customerConfirmed = true;
+        var sign = 0;
+        if (resultTransectionEMP.tessign != '-') sign++;
+        if (resultTransectionEMP.hossign != '-') sign++;
+        onSignatureResult(resultTransectionEMP, sign);
       },
     );
   }

@@ -19,6 +19,7 @@ void main() {
         userOverrides: MobileRemoteConfigUserOverrides.defaults(),
         homeLayout: MobileHomeLayout.defaults(),
         departurePrerequisites: MobileDeparturePrerequisites.defaults(),
+        signModes: MobileSignModes.defaults(),
       ),
     );
 

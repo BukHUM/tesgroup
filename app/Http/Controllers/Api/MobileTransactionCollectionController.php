@@ -159,6 +159,32 @@ class MobileTransactionCollectionController extends Controller
         ]);
     }
 
+    public function confirmAuto(Request $request, int $transactionId): JsonResponse
+    {
+        $transaction = $this->findTransaction($transactionId);
+        if ($transaction === null) {
+            return $this->notFound();
+        }
+
+        $result = $this->confirmation->confirmAuto(
+            $transaction,
+            (int) ($request->user()?->id ?? 0),
+        );
+
+        if (! ($result['ok'] ?? false)) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'message' => (string) ($result['message'] ?? ''),
+            ]);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => 'true',
+            'message' => (string) ($result['message'] ?? 'ยืนยันสำเร็จ'),
+            'data' => ['status' => $this->confirmation->statusForTransaction($transactionId)],
+        ]);
+    }
+
     public function confirmationStatus(Request $request, int $transactionId): JsonResponse
     {
         $transaction = $this->findTransaction($transactionId);

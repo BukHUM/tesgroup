@@ -42,6 +42,20 @@ class CollectionFlowApi {
     return _sv.postEnvelope({'pin': pin}, null);
   }
 
+  Future<MobileApiEnvelope> confirmCustomerAuto(int transactionId) async {
+    _sv.apiUrl = _txnPath(transactionId, 'customer-confirm/auto');
+    return _sv.postEnvelope({}, null);
+  }
+
+  Future<MobileApiEnvelope> autoConfirmSignature(
+    int transactionId, {
+    required String signType,
+  }) async {
+    _sv.apiUrl =
+        'api/mobile/transaction/$transactionId/signatures/auto-confirm';
+    return _sv.postEnvelope({'sign_type': signType}, null);
+  }
+
   Future<MobileApiEnvelope> markEquipmentOnTruck(
     int transactionId, {
     required String qrcode,

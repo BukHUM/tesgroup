@@ -67,6 +67,9 @@
                         <div id="printerQrDisplay" class="flex items-center justify-center rounded-xl border border-gray-100 bg-slate-50/80 p-4"></div>
                         <p class="mt-3 w-full break-all text-center font-mono text-sm font-medium text-gray-900">{{ $printer->qr_code }}</p>
                         <p class="mt-1 text-xs text-gray-500">สแกนด้วยแอปมือถือเพื่อระบุปริ๊นเตอร์</p>
+                        <div class="mt-4 w-full">
+                            @include('partials.equipment-operational-status', ['operationalStatus' => $operationalStatus ?? []])
+                        </div>
                     @endcomponent
                     @endif
                 </div>

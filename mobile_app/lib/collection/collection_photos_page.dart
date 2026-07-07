@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
 import 'package:flutterapp/collection/collection_photo_capture.dart';
-import 'package:flutterapp/collection/customer_confirm_page.dart';
+import 'package:flutterapp/collection/sign_confirm_flow.dart';
+import 'package:flutterapp/utils/mobile_sign_mode_policy.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -23,10 +24,12 @@ class CollectionPhotosPage extends StatefulWidget {
 
 class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
   final CollectionFlowApi _api = CollectionFlowApi();
+  final SignConfirmFlow _signFlow = SignConfirmFlow();
   bool _loading = true;
   bool _uploading = false;
   int _photoCount = 0;
   bool _photosComplete = false;
+  String _customerSignMode = '';
 
   @override
   void initState() {
@@ -44,6 +47,7 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
         if (status is Map) {
           _photoCount = int.tryParse('${status['photo_count']}') ?? 0;
           _photosComplete = status['photos_complete'] == true;
+          _customerSignMode = status['customer_sign_mode']?.toString() ?? '';
         }
         final photos = data['photos'];
         if (photos is List) {
@@ -76,15 +80,13 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
       return;
     }
     if (!mounted) return;
-    final ok = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => CustomerConfirmPage(
-          parameters: widget.parameters,
-          transactionId: widget.transactionId,
-        ),
-      ),
+    final ok = await _signFlow.openCustomerConfirm(
+      context,
+      parameters: widget.parameters,
+      transactionId: widget.transactionId,
+      customerSignMode: _customerSignMode,
     );
-    if (mounted && ok == true) {
+    if (mounted && ok) {
       Navigator.of(context).pop(true);
     }
   }
@@ -118,7 +120,10 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
           ),
           const SizedBox(height: 12),
           TesGradientActionButton(
-            label: 'ยืนยันน้ำหนัก (PIN)',
+            label: MobileSignModePolicy.customerActionLabel(
+              complete: false,
+              customerSignMode: _customerSignMode,
+            ),
             onPressed: _goConfirm,
             enabled: (_photosComplete || _photoCount > 0) && !_uploading,
             gradientColors: AppGradients.arrived,

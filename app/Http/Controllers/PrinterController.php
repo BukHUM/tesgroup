@@ -7,7 +7,7 @@ use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\ParentZone;
 use App\Models\Printer;
-use App\Services\PrinterQrCodeGenerator;
+use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\PrinterQrPdfExporter;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
@@ -396,7 +396,10 @@ class PrinterController extends Controller
 
     public function show(Printer $printer)
     {
-        return view('printers.show', compact('printer'));
+        $operationalStatus = app(EquipmentOperationalStatusService::class)
+            ->forEquipmentTable('tb_printers', (int) $printer->id, $printer->qr_code);
+
+        return view('printers.show', compact('printer', 'operationalStatus'));
     }
 
     public function edit(Printer $printer)

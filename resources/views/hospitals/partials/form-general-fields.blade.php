@@ -3,6 +3,16 @@
     $fl = $fl ?? 'mb-2 block text-sm font-medium text-gray-700';
     $fe = $fe ?? 'mt-1.5 text-sm text-red-600';
     $fg = $fg ?? 'gap-5';
+    $globalCustomerSignMode = app(\App\Services\Mobile\MobileSignModeService::class)->customerMode();
+    $globalCustomerSignModeLabel = match ($globalCustomerSignMode) {
+        'signature' => 'ลายเซ็น',
+        'none' => 'ไม่ต้องลงชื่อ',
+        default => 'PIN ลูกค้า',
+    };
+    $currentCustomerSignMode = old('customer_sign_mode', $hospital?->customer_sign_mode ?? 'inherit');
+    if ($currentCustomerSignMode === null || $currentCustomerSignMode === '') {
+        $currentCustomerSignMode = 'inherit';
+    }
 @endphp
 
 <div class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2 lg:grid-cols-3">
@@ -58,6 +68,26 @@
             'fl' => $fl,
             'fe' => $fe,
         ])
+    </div>
+
+    <div>
+        <label for="customer_sign_mode" class="{{ $fl }}">วิธียืนยันลูกค้าในแอป</label>
+        <select id="customer_sign_mode"
+                name="customer_sign_mode"
+                class="{{ $fc }} @error('customer_sign_mode') border-red-500 @enderror">
+            <option value="inherit" @selected($currentCustomerSignMode === 'inherit')>
+                ใช้ค่าตั้งค่าระบบ ({{ $globalCustomerSignModeLabel }})
+            </option>
+            <option value="signature" @selected($currentCustomerSignMode === 'signature')>ลายเซ็น</option>
+            <option value="pin" @selected($currentCustomerSignMode === 'pin')>PIN ลูกค้า</option>
+            <option value="none" @selected($currentCustomerSignMode === 'none')>ไม่ต้องลงชื่อ (บันทึกผู้ใช้ที่ login)</option>
+        </select>
+        <p class="mt-1 text-xs text-gray-500">
+            กำหนดเฉพาะโรงพยาบาลนี้ — หลังถ่ายรูปหลักฐานบนแอปมือถือ
+        </p>
+        @error('customer_sign_mode')
+            <p class="{{ $fe }}">{{ $message }}</p>
+        @enderror
     </div>
 
     <div>

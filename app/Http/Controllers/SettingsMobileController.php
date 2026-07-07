@@ -107,6 +107,9 @@ class SettingsMobileController extends Controller
                 'mobile_maintenance_enabled' => ['nullable', 'boolean'],
                 'mobile_maintenance_message' => ['nullable', 'string', 'max:'.($limits['mobile_maintenance_message']['max'] ?? 500)],
                 'mobile_client_logging_enabled' => ['nullable', 'boolean'],
+                'mobile_sign_mode_tes' => ['nullable', 'string', Rule::in(config('mobile.sign_modes.tes', []))],
+                'mobile_sign_mode_customer' => ['nullable', 'string', Rule::in(config('mobile.sign_modes.customer', []))],
+                'mobile_sign_mode_fac' => ['nullable', 'string', Rule::in(config('mobile.sign_modes.fac', []))],
             ],
             default => ['_tab' => ['required', Rule::in($tabKeys)]],
         })->validate();

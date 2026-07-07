@@ -14,6 +14,7 @@ class TransactionCustomerConfirmationService
     public function __construct(
         private readonly TransactionCollectionPhotoService $photos,
         private readonly MobileEquipmentScanGuard $equipmentGuard,
+        private readonly MobileSignModeService $signModes,
     ) {}
 
     public function statusForTransaction(int $transactionId): array
@@ -23,7 +24,9 @@ class TransactionCustomerConfirmationService
 
         $photosComplete = $photoCount >= TransactionCollectionPhotoService::MIN_PHOTOS_REQUIRED;
         $confirmed = $confirmation->isConfirmed();
-        $pinActive = $this->hospitalHasCustomerPin($transactionId);
+        $customerMode = $this->signModes->customerModeForTransactionId($transactionId);
+        $pinActive = $customerMode === MobileSignModeService::MODE_PIN
+            && $this->hospitalHasCustomerPin($transactionId);
 
         return [
             'photo_count' => $photoCount,
@@ -32,12 +35,23 @@ class TransactionCustomerConfirmationService
             'confirmed' => $confirmed,
             'confirmed_at' => $confirmation->confirmed_at?->toIso8601String(),
             'confirmed_via' => $confirmation->confirmed_via,
+            'customer_sign_mode' => $customerMode,
+            'global_customer_sign_mode' => $this->signModes->customerMode(),
             'pin_active' => $pinActive,
-            'awaiting_customer_confirm' => $photosComplete && ! $confirmed && $pinActive,
-            'portal_confirm_ready' => $photosComplete && ! $confirmed && $pinActive,
+            'awaiting_customer_confirm' => $photosComplete && ! $confirmed && $this->awaitingCustomerAction($customerMode, $pinActive),
+            'portal_confirm_ready' => $photosComplete && ! $confirmed && $customerMode === MobileSignModeService::MODE_PIN && $pinActive,
             'equipment_on_truck' => $confirmation->equipment_on_truck_at !== null,
             'equipment_on_truck_at' => $confirmation->equipment_on_truck_at?->toIso8601String(),
         ];
+    }
+
+    private function awaitingCustomerAction(string $customerMode, bool $pinActive): bool
+    {
+        return match ($customerMode) {
+            MobileSignModeService::MODE_PIN => $pinActive,
+            MobileSignModeService::MODE_SIGNATURE, MobileSignModeService::MODE_NONE => true,
+            default => false,
+        };
     }
 
     /**
@@ -61,6 +75,10 @@ class TransactionCustomerConfirmationService
         ?string $lineUserId = null,
         ?int $userId = null,
     ): array {
+        if ($this->signModes->customerModeForHospital($this->hospitalForTransaction($transaction)) !== MobileSignModeService::MODE_PIN) {
+            return ['ok' => false, 'message' => 'โรงพยาบาลนี้ไม่ได้ตั้งให้ลูกค้ายืนยันด้วย PIN'];
+        }
+
         $rateKey = 'customer-pin:'.$transaction->id.':'.request()->ip();
         if (RateLimiter::tooManyAttempts($rateKey, 5)) {
             return ['ok' => false, 'message' => 'ลองผิดเกินจำนวนที่กำหนด กรุณารอสักครู่'];
@@ -103,6 +121,64 @@ class TransactionCustomerConfirmationService
         $transaction->save();
 
         RateLimiter::clear($rateKey);
+
+        return ['ok' => true, 'message' => 'ยืนยันน้ำหนักสำเร็จ'];
+    }
+
+    /**
+     * @return array{ok: bool, message: string}
+     */
+    public function confirmAuto(Transaction $transaction, int $userId): array
+    {
+        if ($this->signModes->customerModeForHospital($this->hospitalForTransaction($transaction)) !== MobileSignModeService::MODE_NONE) {
+            return ['ok' => false, 'message' => 'โรงพยาบาลนี้ไม่ได้ตั้งโหมดไม่ต้องลงชื่อสำหรับลูกค้า'];
+        }
+
+        if (! $this->photos->hasRequiredPhotos((int) $transaction->id)) {
+            return ['ok' => false, 'message' => 'ยังไม่มีรูปหลักฐานครบ'];
+        }
+
+        return $this->markConfirmed($transaction, 'app_user', null, $userId);
+    }
+
+    /**
+     * @return array{ok: bool, message: string}
+     */
+    public function markConfirmedFromSignature(Transaction $transaction, int $userId): array
+    {
+        if ($this->signModes->customerModeForHospital($this->hospitalForTransaction($transaction)) !== MobileSignModeService::MODE_SIGNATURE) {
+            return ['ok' => true, 'message' => ''];
+        }
+
+        return $this->markConfirmed($transaction, 'signature', null, $userId);
+    }
+
+    /**
+     * @return array{ok: bool, message: string}
+     */
+    private function markConfirmed(
+        Transaction $transaction,
+        string $via,
+        ?string $lineUserId,
+        ?int $userId,
+    ): array {
+        $confirmation = $this->findOrCreate((int) $transaction->id);
+        if ($confirmation->isConfirmed()) {
+            return ['ok' => true, 'message' => 'ยืนยันแล้วก่อนหน้า'];
+        }
+
+        $now = now();
+        $confirmation->confirmed_at = $now;
+        $confirmation->confirmed_via = $via;
+        $confirmation->confirmed_by_line_user_id = $lineUserId;
+        $confirmation->confirmed_by_user_id = $userId;
+        $confirmation->pin_hash = null;
+        $confirmation->pin_expires_at = null;
+        $confirmation->save();
+
+        $transaction->customer_confirmed_at = $now;
+        $transaction->customer_confirmed_via = $via;
+        $transaction->save();
 
         return ['ok' => true, 'message' => 'ยืนยันน้ำหนักสำเร็จ'];
     }
@@ -191,7 +267,11 @@ class TransactionCustomerConfirmationService
             ->first();
 
         if ($confirmation === null || ! $confirmation->isConfirmed()) {
-            return 'รอลูกค้ายืนยัน PIN';
+            return match ($this->signModes->customerModeForTransactionId($transactionId)) {
+                MobileSignModeService::MODE_SIGNATURE => 'รอลูกค้าลงลายเซ็น',
+                MobileSignModeService::MODE_NONE => 'รอยืนยันลูกค้า',
+                default => 'รอลูกค้ายืนยัน PIN',
+            };
         }
 
         return '';

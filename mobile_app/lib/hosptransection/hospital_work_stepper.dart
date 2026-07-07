@@ -4,6 +4,8 @@ import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/models/mobile_remote_config.dart';
+import 'package:flutterapp/utils/mobile_sign_mode_policy.dart';
 
 enum HospitalWorkStep {
   unloadTanks,
@@ -69,9 +71,9 @@ class HospitalWorkStepper extends StatelessWidget {
         detail: null,
       ),
       _StepUi(
-        label: 'PIN',
-        icon: Icons.pin_outlined,
-        done: emp.customerConfirmed || emp.hossign == 'Y',
+        label: _customerStepLabel(),
+        icon: _customerStepIcon(),
+        done: MobileSignModePolicy.customerStepComplete(emp),
         detail: null,
       ),
     ];
@@ -136,6 +138,22 @@ class HospitalWorkStepper extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String _customerStepLabel() {
+    return switch (MobileSignModePolicy.modeFor(SignSection.customer, emp: emp)) {
+      MobileSignModes.modeSignature => 'ลงชื่อ',
+      MobileSignModes.modeNone => 'ยืนยัน',
+      _ => 'PIN',
+    };
+  }
+
+  IconData _customerStepIcon() {
+    return switch (MobileSignModePolicy.modeFor(SignSection.customer, emp: emp)) {
+      MobileSignModes.modeSignature => Icons.draw_outlined,
+      MobileSignModes.modeNone => Icons.verified_user_outlined,
+      _ => Icons.pin_outlined,
+    };
   }
 
   Widget _stepLabels({

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
-import 'package:flutterapp/signature/signature.page.dart';
+import 'package:flutterapp/collection/sign_confirm_flow.dart';
+import 'package:flutterapp/utils/mobile_sign_mode_policy.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
@@ -205,6 +206,8 @@ class FactoryDtlSignBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final complete = MobileSignModePolicy.facStepComplete(resultTransectionEMP);
+    final flow = SignConfirmFlow();
     return TesBottomBar(
       child: Row(
         children: <Widget>[
@@ -212,13 +215,14 @@ class FactoryDtlSignBar extends StatelessWidget {
           Expanded(
             child: TesGradientActionButton(
               height: 52,
-              label: 'ลายเซ็นต์',
+              label: MobileSignModePolicy.facActionLabel(complete: complete),
               subtitle: 'จนท.โรงงานกำจัดมูลฝอย',
+              enabled: !complete,
               gradientColors: const [
                 Color(0xFFF59E0B),
                 Color(0xFFFBBF24),
               ],
-              onPressed: () {
+              onPressed: () async {
                 if (tankcarError > 0) {
                   Services().alertOK(
                     context,
@@ -227,21 +231,14 @@ class FactoryDtlSignBar extends StatelessWidget {
                   );
                   return;
                 }
-                Navigator.of(context)
-                    .push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => SignaturePage(
-                          parameters: parameters,
-                          signatueType: 'fac',
-                          resultTransectionEMP: resultTransectionEMP,
-                        ),
-                      ),
-                    )
-                    .then((Object? value) {
-                      if (value != 'OK') {
-                        onAfterSign();
-                      }
-                    });
+                final ok = await flow.openFacConfirm(
+                  context,
+                  parameters: parameters,
+                  emp: resultTransectionEMP,
+                );
+                if (ok) {
+                  onAfterSign();
+                }
               },
             ),
           ),

@@ -259,6 +259,10 @@ class MobileDocA5PngService
             return null;
         }
 
+        if (app(MobileSignModeService::class)->isAutoSignImage($raw)) {
+            return null;
+        }
+
         $raw = trim($raw);
         if (Str::startsWith($raw, 'data:')) {
             if (preg_match('/^data:image\/\w+;base64,(.+)$/s', $raw, $m)) {

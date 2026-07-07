@@ -5,7 +5,7 @@ import 'package:flutterapp/change/change.controller.dart';
 import 'package:flutterapp/change/change.model.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
 import 'package:flutterapp/collection/collection_photo_capture.dart';
-import 'package:flutterapp/collection/customer_confirm_page.dart';
+import 'package:flutterapp/collection/sign_confirm_flow.dart';
 import 'package:flutterapp/empscan/empscan.controller.dart';
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
@@ -20,8 +20,8 @@ import 'package:flutterapp/hosptransection/hosptransection_work_bottom_state.dar
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
 import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/hosptransection/weigh_flow_log.dart';
-import 'package:flutterapp/signature/signature.page.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/utils/mobile_sign_mode_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
@@ -45,6 +45,7 @@ class _HospTransctionState extends State<HospTransction> {
   final HosptransectionSession _session = HosptransectionSession();
   final ScanQrBin _scanQrBin = ScanQrBin();
   final CollectionFlowApi _flowApi = CollectionFlowApi();
+  final SignConfirmFlow _signFlow = SignConfirmFlow();
 
   late final HosptransectionActions _actions;
   late final HospitalsModel _parameters;
@@ -188,7 +189,7 @@ class _HospTransctionState extends State<HospTransction> {
     await _refreshConfirmationStatus();
   }
 
-  Future<void> _openPin() async {
+  Future<void> _openCustomerConfirm() async {
     if (!_workBottomState.canPin) {
       await _showWorkflowBlocked(_workBottomState.pinSubtitle);
       return;
@@ -200,25 +201,25 @@ class _HospTransctionState extends State<HospTransction> {
       await Services().alertOK(
         context,
         'ถ่ายรูปก่อน',
-        'ต้องถ่ายรูปหลักฐานก่อนให้ลูกค้ายืนยัน PIN',
+        'ต้องถ่ายรูปหลักฐานก่อนยืนยันลูกค้า',
       );
       return;
     }
-    final ok = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => CustomerConfirmPage(
-          parameters: widget.parameters,
-          transactionId: txnId,
-        ),
-      ),
+    final ok = await _signFlow.openCustomerConfirm(
+      context,
+      parameters: _parameters,
+      transactionId: txnId,
+      emp: _session.resultTransectionEMP,
     );
     if (!mounted) return;
-    if (ok == true) {
+    if (ok) {
       setState(() {
         _session.resultTransectionEMP.customerConfirmed = true;
+        _session.resultTransectionEMP.hossign = 'Y';
       });
     }
     await _refreshConfirmationStatus();
+    await _reloadEmpEnvelope();
   }
 
   Future<void> _openTesSign() async {
@@ -227,22 +228,16 @@ class _HospTransctionState extends State<HospTransction> {
       return;
     }
     if (!_validateTankCarForSign(context)) return;
-    final value = await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => SignaturePage(
-          parameters: widget.parameters,
-          signatueType: 'tes',
-          resultTransectionEMP: _session.resultTransectionEMP,
-        ),
-      ),
+    final ok = await _signFlow.openTesConfirm(
+      context,
+      parameters: _parameters,
+      emp: _session.resultTransectionEMP,
     );
-    if (!mounted || value is! SignaturePage) return;
-    final emp = value.resultTransectionEMP;
+    if (!mounted || !ok) return;
+    await _reloadEmpEnvelope();
+    final emp = _session.resultTransectionEMP;
     setState(() {
-      _session.resultTransectionEMP = emp;
-      _session.sign = emp.tessign.trim().isNotEmpty && emp.tessign.trim() != '-'
-          ? 2
-          : _session.sign;
+      _session.sign = MobileSignModePolicy.tesStepComplete(emp) ? 2 : _session.sign;
     });
     await _reloadList();
   }
@@ -390,21 +385,21 @@ class _HospTransctionState extends State<HospTransction> {
                       subtitle: bottom.pinSubtitle,
                       enabled: bottom.canPin,
                       gradientColors: AppGradients.arrived,
-                      onPressed: _openPin,
+                      onPressed: () => unawaited(_openCustomerConfirm()),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TesGradientActionButton(
                       height: 44,
-                      label: 'ลายเซ็นต์',
+                      label: bottom.tesLabel,
                       subtitle: bottom.tesSubtitle,
                       enabled: bottom.canTesSign,
                       gradientColors: const [
                         Color(0xFF2962FF),
                         Color(0xFF64B5F6),
                       ],
-                      onPressed: _openTesSign,
+                      onPressed: () => unawaited(_openTesSign()),
                     ),
                   ),
                 ],

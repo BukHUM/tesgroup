@@ -164,14 +164,11 @@
 
                     @component('partials.show-section', [
                         'id' => 'tank-show-history',
-                        'title' => 'ประวัติการใช้งาน',
+                        'title' => 'สถานะการใช้งาน',
                         'icon' => 'fas fa-history',
                         'accent' => 'violet',
                     ])
-                        <div class="rounded-lg border border-dashed border-gray-200 bg-slate-50/80 px-4 py-8 text-center">
-                            <i class="fas fa-inbox mb-2 text-2xl text-gray-300"></i>
-                            <p class="text-sm text-gray-500">ยังไม่มีข้อมูลการใช้งานถังนี้</p>
-                        </div>
+                        @include('partials.equipment-operational-status', ['operationalStatus' => $operationalStatus ?? []])
                     @endcomponent
                 </div>
             </div>

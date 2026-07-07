@@ -12,6 +12,7 @@ use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobileRemoteConfigService;
 use App\Services\Mobile\MobileCheckinCarGuard;
 use App\Services\Mobile\MobileCheckinEmployeeGuard;
+use App\Services\Mobile\MobileEquipmentQrResolver;
 use App\Services\Mobile\MobileEquipmentScanGuard;
 use App\Services\Mobile\MobileEndDayCheckoutService;
 use App\Services\Mobile\MobileStartWorkFactoryService;
@@ -276,9 +277,14 @@ class UserController extends Controller
 
             $target = $this->resolveQrCheckinTarget($qrcode);
             if ($target === null) {
+                $lookup = app(MobileEquipmentQrResolver::class)->lookup($qrcode);
+                $message = ($lookup['found'] ?? false) && filled($lookup['block_message'] ?? null)
+                    ? (string) $lookup['block_message']
+                    : 'ไม่พบรหัส QR ในระบบ';
+
                 return response()->json([
                     'fnsuccess' => 'false',
-                    'message' => 'ไม่พบรหัส QR ในระบบ',
+                    'message' => $message,
                     'checkin' => [],
                     'tankcar' => [],
                     'appver' => $this->getAppVersion(),
@@ -549,39 +555,20 @@ class UserController extends Controller
      */
     private function resolveEquipmentQrTarget(string $qrcode): ?array
     {
-        $tables = [
-            ['table' => 'tb_inverters', 'prefix' => 'UPS/อินเวอร์เตอร์'],
-            ['table' => 'tb_printers', 'prefix' => 'เครื่องพิมพ์'],
-            ['table' => 'tb_scales', 'prefix' => 'เครื่องชั่ง'],
-        ];
-
-        foreach ($tables as $cfg) {
-            if (! Schema::hasTable($cfg['table']) || ! Schema::hasColumn($cfg['table'], 'qr_code')) {
-                continue;
-            }
-
-            $row = DB::table($cfg['table'])
-                ->where('qr_code', $qrcode)
-                ->where('status', 'active')
-                ->first();
-
-            if ($row === null) {
-                continue;
-            }
-
-            $brand = trim((string) ($row->brand ?? ''));
-            $model = trim((string) ($row->model ?? ''));
-            $parts = array_filter([$cfg['prefix'], $brand, $model, $qrcode]);
-            $label = implode(' ', $parts);
-
-            return [
-                'type' => 'other',
-                'user_id' => (int) $row->id,
-                'label' => $label,
-            ];
+        $lookup = app(MobileEquipmentQrResolver::class)->lookup($qrcode);
+        if (! ($lookup['found'] ?? false)) {
+            return null;
         }
 
-        return null;
+        if (($lookup['block_message'] ?? null) !== null) {
+            return null;
+        }
+
+        return [
+            'type' => 'other',
+            'user_id' => (int) $lookup['id'],
+            'label' => (string) $lookup['label'],
+        ];
     }
 
     /**

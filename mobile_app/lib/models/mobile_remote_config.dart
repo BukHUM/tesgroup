@@ -8,6 +8,7 @@ class MobileRemoteConfig {
     required this.userOverrides,
     required this.homeLayout,
     required this.departurePrerequisites,
+    required this.signModes,
   });
 
   final int configVersion;
@@ -17,6 +18,7 @@ class MobileRemoteConfig {
   final MobileRemoteConfigUserOverrides userOverrides;
   final MobileHomeLayout homeLayout;
   final MobileDeparturePrerequisites departurePrerequisites;
+  final MobileSignModes signModes;
 
   factory MobileRemoteConfig.defaults() {
     return MobileRemoteConfig(
@@ -27,6 +29,7 @@ class MobileRemoteConfig {
       userOverrides: MobileRemoteConfigUserOverrides.defaults(),
       homeLayout: MobileHomeLayout.defaults(),
       departurePrerequisites: MobileDeparturePrerequisites.defaults(),
+      signModes: MobileSignModes.defaults(),
     );
   }
 
@@ -37,6 +40,7 @@ class MobileRemoteConfig {
     final overridesRaw = json['user_overrides'];
     final homeLayoutRaw = json['home_layout'];
     final departureRaw = json['departure_prerequisites'];
+    final signModesRaw = json['sign_modes'];
 
     return MobileRemoteConfig(
       configVersion: _parseInt(json['config_version'], 0),
@@ -70,6 +74,11 @@ class MobileRemoteConfig {
               Map<String, dynamic>.from(departureRaw),
             )
           : MobileDeparturePrerequisites.defaults(),
+      signModes: signModesRaw is Map
+          ? MobileSignModes.fromJson(
+              Map<String, dynamic>.from(signModesRaw),
+            )
+          : MobileSignModes.defaults(),
     );
   }
 
@@ -81,6 +90,7 @@ class MobileRemoteConfig {
         'user_overrides': userOverrides.toJson(),
         'home_layout': homeLayout.toJson(),
         'departure_prerequisites': departurePrerequisites.toJson(),
+        'sign_modes': signModes.toJson(),
       };
 
   /// Banner visibility follows backend `show_environment_banner` only.
@@ -537,6 +547,52 @@ class MobileRemoteConfigUserOverrides {
         'allow_outside_factory_checkin': allowOutsideFactoryCheckin,
         'show_all_start_work_factories': showAllStartWorkFactories,
       };
+}
+
+class MobileSignModes {
+  const MobileSignModes({
+    required this.tes,
+    required this.customer,
+    required this.fac,
+  });
+
+  static const modeSignature = 'signature';
+  static const modePin = 'pin';
+  static const modeNone = 'none';
+
+  final String tes;
+  final String customer;
+  final String fac;
+
+  factory MobileSignModes.defaults() => const MobileSignModes(
+        tes: modeSignature,
+        customer: modePin,
+        fac: modeSignature,
+      );
+
+  factory MobileSignModes.fromJson(Map<String, dynamic> json) {
+    return MobileSignModes(
+      tes: _parseSignMode(json['tes'], modeSignature),
+      customer: _parseSignMode(json['customer'], modePin),
+      fac: _parseSignMode(json['fac'], modeSignature),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'tes': tes,
+        'customer': customer,
+        'fac': fac,
+      };
+}
+
+String _parseSignMode(dynamic value, String fallback) {
+  final raw = value?.toString().trim().toLowerCase() ?? '';
+  if (raw == MobileSignModes.modeSignature ||
+      raw == MobileSignModes.modePin ||
+      raw == MobileSignModes.modeNone) {
+    return raw;
+  }
+  return fallback;
 }
 
 String _parseCheckinGateMode(dynamic value) {

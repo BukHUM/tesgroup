@@ -32,6 +32,7 @@ use App\Services\HospitalEmailSyncService;
 use App\Services\HospitalTypeSyncService;
 use App\Support\HospitalEmailPayload;
 use App\Services\LineCollectionNotificationService;
+use App\Services\Mobile\MobileSignModeService;
 use App\Services\LineMessagingService;
 use App\Services\HospitalCollectionStatsService;
 use App\Services\HospitalFactoryMappingImportService;
@@ -753,10 +754,12 @@ class HospitalController extends Controller
             'billing_monthly_cap_kg' => ['nullable', 'numeric', 'min:0'],
             'billing_note' => ['nullable', 'string', 'max:2000'],
             'customer_confirm_pin' => ['nullable', 'string', 'regex:/^\d{6}$/'],
+            'customer_sign_mode' => ['nullable', 'string', Rule::in(['inherit', 'signature', 'pin', 'none', ''])],
             'default_factory_id' => ['nullable', 'integer', Rule::exists('tb_factory', 'id')->where('inactive', 0)],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
             'customer_confirm_pin.regex' => 'PIN ลูกค้าต้องเป็นตัวเลข 6 หลัก',
+            'customer_sign_mode.in' => 'วิธียืนยันลูกค้าไม่ถูกต้อง',
         ]);
 
         try {
@@ -795,6 +798,7 @@ class HospitalController extends Controller
                 'line_near_distance_km' => $request->filled('line_near_distance_km')
                     ? $request->line_near_distance_km
                     : null,
+                'customer_sign_mode' => $this->resolveCustomerSignModeFromRequest($request),
                 'inactive' => 0,
                 'created_by' => auth()->id(),
                 'updated_by' => auth()->id(),
@@ -1068,10 +1072,12 @@ class HospitalController extends Controller
             'billing_monthly_cap_kg' => ['nullable', 'numeric', 'min:0'],
             'billing_note' => ['nullable', 'string', 'max:2000'],
             'customer_confirm_pin' => ['nullable', 'string', 'regex:/^\d{6}$/'],
+            'customer_sign_mode' => ['nullable', 'string', Rule::in(['inherit', 'signature', 'pin', 'none', ''])],
             'default_factory_id' => ['nullable', 'integer', Rule::exists('tb_factory', 'id')->where('inactive', 0)],
         ], [
             'map_coords.required' => 'กรุณาระบุพิกัดสถานที่ — กรอกละติจูด,ลองจิจูด หรือเลือกจากแผนที่',
             'customer_confirm_pin.regex' => 'PIN ลูกค้าต้องเป็นตัวเลข 6 หลัก',
+            'customer_sign_mode.in' => 'วิธียืนยันลูกค้าไม่ถูกต้อง',
         ]);
 
         try {
@@ -1110,6 +1116,7 @@ class HospitalController extends Controller
                 'line_near_distance_km' => $request->filled('line_near_distance_km')
                     ? $request->line_near_distance_km
                     : null,
+                'customer_sign_mode' => $this->resolveCustomerSignModeFromRequest($request),
                 'updated_by' => auth()->id(),
             ]);
 
@@ -1983,5 +1990,15 @@ class HospitalController extends Controller
 
         $hospital->setCustomerConfirmPin($pin);
         $hospital->save();
+    }
+
+    private function resolveCustomerSignModeFromRequest(Request $request): ?string
+    {
+        $raw = strtolower(trim((string) $request->input('customer_sign_mode', '')));
+        if ($raw === '' || $raw === MobileSignModeService::MODE_INHERIT) {
+            return null;
+        }
+
+        return app(MobileSignModeService::class)->normalizeMode($raw, 'customer');
     }
 }

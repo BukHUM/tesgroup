@@ -15,42 +15,108 @@ final class MobileEquipmentQrResolver
      */
     public function resolve(string $qrcode): ?array
     {
-        $qrcode = trim($qrcode);
-        if ($qrcode === '') {
+        $lookup = $this->lookup($qrcode);
+        if (! ($lookup['found'] ?? false) || ($lookup['status'] ?? '') !== 'active') {
             return null;
         }
 
-        $tables = [
-            ['table' => 'tb_inverters', 'prefix' => 'UPS/อินเวอร์เตอร์'],
-            ['table' => 'tb_printers', 'prefix' => 'เครื่องพิมพ์'],
-            ['table' => 'tb_scales', 'prefix' => 'เครื่องชั่ง'],
+        return [
+            'type' => 'equipment',
+            'id' => (int) $lookup['id'],
+            'label' => (string) $lookup['label'],
         ];
+    }
 
-        foreach ($tables as $cfg) {
+    /**
+     * @return array{
+     *     found: bool,
+     *     status: string|null,
+     *     table: string|null,
+     *     id: int|null,
+     *     label: string|null,
+     *     block_message: string|null
+     * }
+     */
+    public function lookup(string $qrcode): array
+    {
+        $qrcode = trim($qrcode);
+        if ($qrcode === '') {
+            return $this->notFound();
+        }
+
+        foreach ($this->equipmentTables() as $cfg) {
             if (! Schema::hasTable($cfg['table']) || ! Schema::hasColumn($cfg['table'], 'qr_code')) {
                 continue;
             }
 
             $row = DB::table($cfg['table'])
                 ->where('qr_code', $qrcode)
-                ->where('status', 'active')
                 ->first();
 
             if ($row === null) {
                 continue;
             }
 
-            $brand = trim((string) ($row->brand ?? ''));
-            $model = trim((string) ($row->model ?? ''));
-            $parts = array_filter([$cfg['prefix'], $brand, $model, $qrcode]);
+            $status = (string) ($row->status ?? 'active');
+            $label = $this->buildLabel($cfg['prefix'], $row, $qrcode);
 
             return [
-                'type' => 'equipment',
+                'found' => true,
+                'status' => $status,
+                'table' => $cfg['table'],
                 'id' => (int) $row->id,
-                'label' => implode(' ', $parts),
+                'label' => $label,
+                'block_message' => $this->blockMessageForStatus($status, $label),
             ];
         }
 
-        return null;
+        return $this->notFound();
+    }
+
+    /**
+     * @return list<array{table: string, prefix: string}>
+     */
+    private function equipmentTables(): array
+    {
+        return [
+            ['table' => 'tb_inverters', 'prefix' => 'UPS/อินเวอร์เตอร์'],
+            ['table' => 'tb_printers', 'prefix' => 'เครื่องพิมพ์'],
+            ['table' => 'tb_scales', 'prefix' => 'เครื่องชั่ง'],
+        ];
+    }
+
+    private function buildLabel(string $prefix, object $row, string $qrcode): string
+    {
+        $brand = trim((string) ($row->brand ?? ''));
+        $model = trim((string) ($row->model ?? ''));
+        $parts = array_filter([$prefix, $brand, $model, $qrcode]);
+
+        return implode(' ', $parts);
+    }
+
+    private function blockMessageForStatus(string $status, string $label): ?string
+    {
+        $equip = trim($label) !== '' ? trim($label) : 'อุปกรณ์นี้';
+
+        return match ($status) {
+            'maintenance' => "{$equip} อยู่ในสถานะซ่อมบำรุง — ไม่สามารถสแกนใช้งานได้",
+            'inactive' => "{$equip} หยุดใช้งานแล้ว — ไม่สามารถสแกนใช้งานได้",
+            default => null,
+        };
+    }
+
+    /**
+     * @return array{found: bool, status: null, table: null, id: null, label: null, block_message: string}
+     */
+    private function notFound(): array
+    {
+        return [
+            'found' => false,
+            'status' => null,
+            'table' => null,
+            'id' => null,
+            'label' => null,
+            'block_message' => 'ไม่พบรหัส QR ในระบบ',
+        ];
     }
 }

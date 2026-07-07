@@ -12,7 +12,51 @@ use Illuminate\Support\Facades\Schema;
 class MobileTankDownScanGuard
 {
     /** @var list<string> */
-    private const DOWN_GROUPS = ['hos', 'fac'];
+    private const DOWN_GROUPS = ['hos'];
+
+    /**
+     * Block loading tank onto truck when already in use elsewhere.
+     *
+     * @return string|null Error message in Thai when blocked; null when allowed.
+     */
+    public function assertAvailableForCarLoad(
+        int $qrId,
+        string $qr,
+        int $currentTnId = -1,
+    ): ?string {
+        if (! Schema::hasTable('tb_tank_no_scan')) {
+            return null;
+        }
+
+        $onTruck = $this->findActiveCarScan($qrId, $qr, $currentTnId);
+        if ($onTruck !== null) {
+            return $this->formatOnTruckMessage($onTruck);
+        }
+
+        $hosMsg = $this->blockingDownScanMessage($qrId, $qr, null);
+        if ($hosMsg !== null) {
+            return $hosMsg;
+        }
+
+        return $this->blockingWeighedElsewhereMessage($qrId, $qr, $currentTnId);
+    }
+
+    /**
+     * Require tank to be on truck before factory drop scan.
+     */
+    public function assertTankOnTruckForFactoryDrop(int $qrId, string $qr = ''): ?string
+    {
+        if (! Schema::hasTable('tb_tank_no_scan')) {
+            return 'ระบบถังยังไม่พร้อม';
+        }
+
+        $onTruck = $this->findActiveCarScan($qrId, $qr);
+        if ($onTruck === null) {
+            return 'ถังนี้ไม่อยู่ในรถ — สแกนถังขึ้นรถก่อนคืนโรงกำจัด';
+        }
+
+        return null;
+    }
 
     /**
      * @return string|null Error message in Thai when the QR is already in use; null when allowed.
@@ -171,6 +215,39 @@ class MobileTankDownScanGuard
         });
     }
 
+    private function findActiveCarScan(int $qrId, string $qr, ?int $excludeTnId = null): ?object
+    {
+        $q = DB::table('tb_tank_no_scan as s')
+            ->leftJoin('tb_car as c', 'c.id', '=', 's.group_id')
+            ->where('s.inactive', 0)
+            ->where('s.dt_group', 'car')
+            ->orderByDesc('s.id')
+            ->select([
+                's.id',
+                's.tn_id',
+                's.created_at',
+                'c.license_plate',
+            ]);
+
+        $this->applyTankIdentityFilter($q, 's', $qrId, $qr);
+
+        if ($excludeTnId !== null && $excludeTnId > 0) {
+            $q->where('s.tn_id', '!=', $excludeTnId);
+        }
+
+        return $q->first();
+    }
+
+    private function formatOnTruckMessage(object $row): string
+    {
+        $tnId = (int) ($row->tn_id ?? 0);
+        $when = $this->formatWhen($row->created_at ?? null);
+        $plate = trim((string) ($row->license_plate ?? ''));
+        $place = $plate !== '' ? "รถ {$plate}" : 'รถอื่น';
+
+        return "ถังนี้อยู่บน{$place}แล้ว (รายการ #{$tnId}{$when}) — ไม่สามารถสแกนขึ้นรถซ้ำได้";
+    }
+
     private function formatDownScanMessage(object $row): string
     {
         $tnId = (int) ($row->tn_id ?? 0);
@@ -180,7 +257,7 @@ class MobileTankDownScanGuard
             $factory = trim((string) ($row->factory_name ?? ''));
             $place = $factory !== '' ? "โรงกำจัด {$factory}" : 'โรงกำจัด';
 
-            return "ถังนี้สแกนลงแล้วที่{$place} (รายการ #{$tnId}{$when}) — ไม่สามารถสแกนซ้ำได้";
+            return "ถังนี้คืน{$place}แล้ว (รายการ #{$tnId}{$when})";
         }
 
         $hospital = trim((string) ($row->hospital_name ?? ''));
