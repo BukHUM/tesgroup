@@ -177,6 +177,7 @@ class TransactionCollectionStatusService
         Transaction $transaction,
         ?int $updateBy = null,
         ?array $detailRows = null,
+        bool $dispatchNotification = true,
     ): array {
         $transaction->loadMissing(['hospital', 'factory', 'driver', 'details']);
         if ($transaction->inactive) {
@@ -211,7 +212,9 @@ class TransactionCollectionStatusService
         }
         $transaction->save();
 
-        $this->notifyWebCompleted($transaction);
+        if ($dispatchNotification) {
+            $this->notifyWebCompleted($transaction);
+        }
 
         return [
             'fnsuccess' => 'true',
@@ -346,6 +349,33 @@ class TransactionCollectionStatusService
                 'factory_name' => $transaction->factory->full_name ?? '',
                 'completed_at' => $transaction->completed_at?->format('Y-m-d H:i:s'),
                 'completed_source' => 'factory_complete',
+            ],
+        );
+    }
+
+    public function notifyFactoryVisitBulkApproved(
+        \App\Models\FactoryVisit $visit,
+        int $approvedCount,
+    ): void {
+        if ($approvedCount < 1) {
+            return;
+        }
+
+        $visit->loadMissing(['factory', 'car']);
+
+        app(NotificationDispatcherService::class)->dispatch(
+            'transaction_completed',
+            'อนุมัติรายการเก็บขน',
+            'อนุมัติ '.$approvedCount.' รายการที่ '.($visit->factory?->full_name ?? 'ศูนย์กำจัด')
+                .' — รถ '.($visit->car?->car_no ?? '—'),
+            [
+                'factory_visit_id' => $visit->id,
+                'factory_id' => $visit->factory_id,
+                'factory_name' => $visit->factory?->full_name ?? '',
+                'car_id' => $visit->car_id,
+                'car_no' => $visit->car?->car_no ?? '',
+                'approved_count' => $approvedCount,
+                'completed_source' => 'factory_visit_bulk_approve',
             ],
         );
     }

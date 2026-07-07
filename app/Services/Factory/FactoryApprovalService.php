@@ -44,6 +44,12 @@ class FactoryApprovalService
         $pending = $visit->visitTransactions()
             ->where('approval_status', FactoryVisitStatus::APPROVAL_PENDING)
             ->when($transactionIds !== null, fn ($q) => $q->whereIn('transaction_id', array_map('intval', $transactionIds)))
+            ->with([
+                'transaction.hospital',
+                'transaction.factory',
+                'transaction.driver',
+                'transaction.details',
+            ])
             ->get();
 
         if ($pending->isEmpty()) {
@@ -57,12 +63,16 @@ class FactoryApprovalService
 
             foreach ($pending as $pivot) {
                 /** @var FactoryVisitTransaction $pivot */
-                $transaction = $pivot->transaction()->first();
-                if (! $transaction) {
+                $transaction = $pivot->transaction;
+                if ($transaction === null) {
                     continue;
                 }
 
-                $result = $this->collectionStatus->completeAtFactory($transaction, $userId);
+                $result = $this->collectionStatus->completeAtFactory(
+                    $transaction,
+                    $userId,
+                    dispatchNotification: false,
+                );
                 if (($result['fnsuccess'] ?? 'false') !== 'true') {
                     throw new \RuntimeException($result['message'] ?? 'อนุมัติรายการไม่สำเร็จ');
                 }
@@ -91,6 +101,10 @@ class FactoryApprovalService
 
             $this->weights->refreshVisitTotals($visit)->save();
         });
+
+        if ($approvedCount > 0) {
+            $this->collectionStatus->notifyFactoryVisitBulkApproved($visit, $approvedCount);
+        }
 
         AuditLogRecorder::recordWorkflow(
             'factory_visit_approve',

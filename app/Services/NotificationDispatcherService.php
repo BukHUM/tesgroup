@@ -89,17 +89,21 @@ class NotificationDispatcherService
         $userIds = $this->resolver->resolveUserIds($ruleKey, 'web', $context);
         $userIds = array_values(array_filter(
             $userIds,
-            fn (int $id) => ! in_array($id, $exclude, true)
-                && $this->userPreferences->allows($id, $eventKey, 'web')
+            fn (int $id) => ! in_array($id, $exclude, true),
         ));
+        $userIds = $this->userPreferences->filterAllowedUserIds($userIds, $eventKey, 'web');
 
         if ($userIds === []) {
             return;
         }
 
-        foreach ($userIds as $userId) {
-            NotificationController::createNotification($eventKey, $title, $message, $userId, $data);
-        }
+        NotificationController::createNotificationsForUsers(
+            $eventKey,
+            $title,
+            $message,
+            $userIds,
+            $data,
+        );
     }
 
     /**

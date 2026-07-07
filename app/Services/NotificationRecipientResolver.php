@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\DB;
 
 class NotificationRecipientResolver
 {
+    /** @var array<string, array<int, int>> */
+    private array $permissionUserCache = [];
+
     public function __construct(
         private readonly NotificationRuleService $rules,
         private readonly UserNotificationPreferenceService $userPreferences,
@@ -115,17 +118,24 @@ class NotificationRecipientResolver
      */
     private function usersByPermissions(array $permissions): array
     {
+        $permissions = array_values(array_filter($permissions, fn ($perm) => is_string($perm) && $perm !== ''));
         if ($permissions === []) {
             return [];
         }
 
-        return User::query()
+        sort($permissions);
+        $cacheKey = implode('|', $permissions);
+        if (array_key_exists($cacheKey, $this->permissionUserCache)) {
+            return $this->permissionUserCache[$cacheKey];
+        }
+
+        $userIds = User::query()
             ->where('inactive', 0)
-            ->with('roles')
+            ->with(['roles' => fn ($query) => $query->where('inactive', 0)])
             ->get()
             ->filter(function (User $user) use ($permissions) {
                 foreach ($permissions as $perm) {
-                    if (is_string($perm) && $perm !== '' && $user->hasWebPermission($perm)) {
+                    if ($user->hasWebPermission($perm)) {
                         return true;
                     }
                 }
@@ -137,6 +147,10 @@ class NotificationRecipientResolver
             ->unique()
             ->values()
             ->all();
+
+        $this->permissionUserCache[$cacheKey] = $userIds;
+
+        return $userIds;
     }
 
   /**

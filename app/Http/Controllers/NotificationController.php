@@ -199,6 +199,44 @@ class NotificationController extends Controller
     }
 
     /**
+     * @param  list<int>  $userIds
+     */
+    public static function createNotificationsForUsers(
+        string $type,
+        string $title,
+        string $message,
+        array $userIds,
+        ?array $data = null,
+    ): void {
+        $userIds = array_values(array_unique(array_filter(
+            array_map('intval', $userIds),
+            fn (int $id) => $id > 0,
+        )));
+
+        if ($userIds === []) {
+            return;
+        }
+
+        $now = now();
+        $encodedData = $data !== null ? json_encode($data, JSON_UNESCAPED_UNICODE) : null;
+        $rows = [];
+
+        foreach ($userIds as $userId) {
+            $rows[] = [
+                'type' => $type,
+                'title' => $title,
+                'message' => $message,
+                'user_id' => $userId,
+                'data' => $encodedData,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        Notification::query()->insert($rows);
+    }
+
+    /**
      * Create notification for all users.
      */
     public static function createGlobalNotification($type, $title, $message, $data = null)

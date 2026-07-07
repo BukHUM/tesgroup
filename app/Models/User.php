@@ -233,13 +233,26 @@ class User extends Authenticatable
      */
     protected function cachedActiveRoles(): Collection
     {
-        if (! array_key_exists('active_roles', $this->relations)) {
-            $roleTable = $this->roles()->getRelated()->getTable();
+        if (array_key_exists('active_roles', $this->relations)) {
+            return $this->getRelation('active_roles');
+        }
+
+        if ($this->relationLoaded('roles')) {
             $this->setRelation(
                 'active_roles',
-                $this->roles()->where($roleTable.'.inactive', 0)->get()
+                $this->roles
+                    ->filter(fn (Role $role) => (int) $role->inactive === 0)
+                    ->values()
             );
+
+            return $this->getRelation('active_roles');
         }
+
+        $roleTable = $this->roles()->getRelated()->getTable();
+        $this->setRelation(
+            'active_roles',
+            $this->roles()->where($roleTable.'.inactive', 0)->get()
+        );
 
         return $this->getRelation('active_roles');
     }
