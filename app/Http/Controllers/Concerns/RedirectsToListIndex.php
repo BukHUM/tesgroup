@@ -142,7 +142,12 @@ trait RedirectsToListIndex
         array $allowedQueryKeys
     ): string {
         $returnTo = $request->input('return_to');
-        if (is_string($returnTo) && $returnTo !== '' && $this->isSafeModuleReturnUrl($returnTo, $routeName)) {
+        if (
+            is_string($returnTo)
+            && $returnTo !== ''
+            && $this->isSafeModuleReturnUrl($returnTo, $routeName)
+            && ! $this->isModuleResourceShowPath($returnTo, $routeName)
+        ) {
             return $this->relativeApplicationUrl($returnTo);
         }
 
@@ -228,6 +233,27 @@ trait RedirectsToListIndex
         $query = isset($parsed['query']) && $parsed['query'] !== '' ? '?'.$parsed['query'] : '';
 
         return $this->ensureApplicationBasePath($path.$query);
+    }
+
+    /**
+     * @param  string|array<int, string>  $routeNames
+     */
+    protected function isModuleResourceShowPath(string $url, string|array $routeNames): bool
+    {
+        $parsed = parse_url($url);
+        if ($parsed === false) {
+            return false;
+        }
+
+        $path = $this->stripApplicationBasePath(rtrim($parsed['path'] ?? '', '/') ?: '/');
+
+        foreach ($this->modulePathPrefixesForRoutes($routeNames) as $prefix) {
+            if (preg_match('#^'.preg_quote($prefix, '#').'/\d+$#', $path) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

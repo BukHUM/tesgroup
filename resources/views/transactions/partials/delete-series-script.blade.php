@@ -11,7 +11,6 @@
                   class="px-5 py-4 space-y-3">
                 @csrf
                 @method('DELETE')
-                @include('partials.form-return-to')
                 <input type="hidden" name="delete_scope" id="tx_delete_scope" value="single">
 
                 <div id="tx-delete-series-options" class="space-y-3 {{ ($dynamic ?? false) ? 'hidden' : '' }}">
