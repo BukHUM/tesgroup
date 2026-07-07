@@ -63,6 +63,13 @@ class CustomerPortalStatsService
         return $monthEnd;
     }
 
+    public static function scheduledAheadUntil(Carbon $today, int $months): string
+    {
+        $months = max(1, min(24, $months));
+
+        return $today->copy()->startOfDay()->addMonths($months)->toDateString();
+    }
+
     /**
      * @return array{
      *   months: int,
@@ -102,7 +109,20 @@ class CustomerPortalStatsService
         $dueBase = (clone $base)->where('doc_date', '<=', $dueThrough);
 
         $totalJobs = (clone $dueBase)->count();
-        $scheduledAhead = (clone $base)->where('doc_date', '>', $today)->count();
+        $todayJobs = Transaction::query()
+            ->where('hospital_id', $hospitalId)
+            ->where('inactive', 0)
+            ->tap(fn ($q) => PortalCustomerCompletion::applyOpenScope($q))
+            ->whereDate('doc_date', $today)
+            ->count();
+        $aheadUntil = self::scheduledAheadUntil(now()->startOfDay(), $months);
+        $scheduledAhead = Transaction::query()
+            ->where('hospital_id', $hospitalId)
+            ->where('inactive', 0)
+            ->tap(fn ($q) => PortalCustomerCompletion::applyOpenScope($q))
+            ->where('doc_date', '>', $today)
+            ->where('doc_date', '<=', $aheadUntil)
+            ->count();
         $completed = (clone $dueBase)->tap(fn ($q) => PortalCustomerCompletion::applyCompletedScope($q))->count();
         $overdueOpen = Transaction::query()
             ->where('hospital_id', $hospitalId)
@@ -193,7 +213,9 @@ class CustomerPortalStatsService
             'range_end' => $endDate,
             'due_through' => $dueThrough,
             'total_jobs' => $totalJobs,
+            'today_jobs' => $todayJobs,
             'scheduled_ahead' => $scheduledAhead,
+            'scheduled_ahead_months' => $months,
             'completed' => $completed,
             'completion_rate' => $totalJobs > 0 ? round(($completed / $totalJobs) * 100, 1) : null,
             'overdue_open' => $overdueOpen,
@@ -204,10 +226,7 @@ class CustomerPortalStatsService
             'chart_total' => $chartTotal,
             'chart_scores' => $chartScores,
             'stat_links' => [
-                'total' => route('portal.transactions.index', array_merge(
-                    ['tab' => PortalTransactionTab::ALL],
-                    $rangeQuery,
-                )),
+                'today' => route('portal.transactions.index', ['tab' => PortalTransactionTab::PENDING]),
                 'completed' => route('portal.transactions.index', array_merge(
                     ['tab' => PortalTransactionTab::COMPLETED],
                     $rangeQuery,

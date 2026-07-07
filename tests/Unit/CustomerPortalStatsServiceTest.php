@@ -54,4 +54,20 @@ class CustomerPortalStatsServiceTest extends TestCase
         $this->assertTrue(PortalTransactionTab::isValid(PortalTransactionTab::ALL));
         $this->assertSame(PortalTransactionTab::ALL, PortalTransactionTab::normalize(PortalTransactionTab::ALL));
     }
+
+    public function test_scheduled_ahead_until_follows_stats_months(): void
+    {
+        Carbon::setTestNow('2026-07-07 12:00:00');
+
+        $this->assertSame(
+            '2026-10-07',
+            CustomerPortalStatsService::scheduledAheadUntil(Carbon::now(), 3),
+        );
+        $this->assertSame(
+            '2027-07-07',
+            CustomerPortalStatsService::scheduledAheadUntil(Carbon::now(), 12),
+        );
+
+        Carbon::setTestNow();
+    }
 }

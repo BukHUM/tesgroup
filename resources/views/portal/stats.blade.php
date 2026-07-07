@@ -14,32 +14,22 @@
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
     <p class="text-xs text-gray-500">{{ $r['range_label'] }}</p>
-    <div class="flex flex-wrap items-center gap-2">
-        @if($csvExportEnabled ?? false)
-            <a href="{{ route('portal.stats.export', ['months' => $months]) }}" class="portal-btn portal-btn--secondary !py-1.5 !px-2.5 text-xs">
-                <i class="fas fa-download"></i> CSV
+    <div class="portal-segment">
+        @foreach([3 => '3 เดือน', 6 => '6 เดือน', 12 => '12 เดือน'] as $m => $label)
+            <a href="{{ route('portal.stats', ['months' => $m]) }}"
+               class="portal-segment__item {{ $months === $m ? 'portal-segment__item--active' : '' }}">
+                {{ $label }}
             </a>
-        @endif
-        <div class="portal-segment">
-            @foreach([3 => '3 เดือน', 6 => '6 เดือน', 12 => '12 เดือน'] as $m => $label)
-                <a href="{{ route('portal.stats', ['months' => $m]) }}"
-                   class="portal-segment__item {{ $months === $m ? 'portal-segment__item--active' : '' }}">
-                    {{ $label }}
-                </a>
-            @endforeach
-        </div>
+        @endforeach
     </div>
 </div>
 
 <div class="portal-stat-grid portal-stat-grid--rich">
-    <a href="{{ $links['total'] ?? '#' }}" class="portal-stat-card hospital-stat-card hospital-stat-card--blue">
+    <a href="{{ $links['today'] ?? '#' }}" class="portal-stat-card hospital-stat-card hospital-stat-card--blue">
         <span class="hospital-stat-card__icon"><i class="fas fa-clipboard-list" aria-hidden="true"></i></span>
         <span class="portal-stat-card__body">
-            <span class="portal-stat-card__value">{{ number_format($r['total_jobs']) }}</span>
-            <span class="portal-stat-card__label">งานถึงกำหนด</span>
-            @if(($r['scheduled_ahead'] ?? 0) > 0)
-                <span class="portal-stat-card__hint">นัดล่วงหน้าอีก {{ number_format($r['scheduled_ahead']) }}</span>
-            @endif
+            <span class="portal-stat-card__value">{{ number_format($r['today_jobs'] ?? 0) }}</span>
+            <span class="portal-stat-card__label">งานวันนี้</span>
         </span>
     </a>
     <a href="{{ $links['completed'] ?? '#' }}" class="portal-stat-card hospital-stat-card hospital-stat-card--green">
@@ -47,7 +37,7 @@
         <span class="portal-stat-card__body">
             <span class="portal-stat-card__value text-green-600">{{ number_format($r['completed']) }}</span>
             <span class="portal-stat-card__label">
-                ยืนยันเสร็จแล้ว
+                เก็บขนเสร็จแล้ว
                 @if($r['completion_rate'] !== null)
                     <span class="portal-stat-card__sub">{{ $r['completion_rate'] }}%</span>
                 @endif
@@ -66,7 +56,7 @@
         <span class="hospital-stat-card__icon"><i class="fas fa-calendar-check" aria-hidden="true"></i></span>
         <span class="portal-stat-card__body">
             <span class="portal-stat-card__value text-violet-600">{{ number_format($r['scheduled_ahead']) }}</span>
-            <span class="portal-stat-card__label">นัดล่วงหน้า</span>
+            <span class="portal-stat-card__label">นัดล่วงหน้า <span class="portal-stat-card__sub">ภายใน {{ $r['scheduled_ahead_months'] ?? $months }} เดือน</span></span>
         </span>
     </a>
   @else
@@ -144,7 +134,7 @@
                 labels,
                 datasets: [
                     { label: 'ถึงกำหนด', data: total, backgroundColor: brandBlue },
-                    { label: 'ยืนยันแล้ว', data: completed, backgroundColor: brandGreen },
+                    { label: 'เก็บขนเสร็จแล้ว', data: completed, backgroundColor: brandGreen },
                 ],
             },
             options: {

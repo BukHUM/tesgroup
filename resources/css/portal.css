@@ -316,7 +316,7 @@ html.portal-is-navigating .portal-nav-progress {
 
 .portal-stat-grid .hospital-stat-card {
     padding: 1rem;
-    border-left-width: 3px;
+    border-left: none;
 }
 
 .portal-stat-grid .hospital-stat-card p:first-of-type {
