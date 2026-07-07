@@ -88,5 +88,19 @@ void main() {
     );
 
     expect(MobileAppPolicy.showLoginEmergencyManual(), isFalse);
+    expect(MobileAppPolicy.showOfflinePendingQueue(), isFalse);
+  });
+
+  test('showOfflinePendingQueue follows login emergency flag', () {
+    MobileConfigService.instance.replacePublicConfigForTesting(
+      const MobilePublicConfig(
+        maintenanceEnabled: false,
+        maintenanceMessage: '',
+        requireGps: true,
+        loginEmergencyEnabled: true,
+      ),
+    );
+
+    expect(MobileAppPolicy.showOfflinePendingQueue(), isTrue);
   });
 }

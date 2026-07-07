@@ -4,6 +4,7 @@ import 'package:flutterapp/offline/offline_pending_notifier.dart';
 import 'package:flutterapp/offline/offline_pending_page.dart';
 import 'package:flutterapp/offline/offline_transaction_draft_store.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// App-wide banner for offline drafts / outbox queue.
@@ -24,7 +25,9 @@ class _MobileOfflineStatusBannerState extends State<MobileOfflineStatusBanner> {
     super.initState();
     _notifierListener = () => _refresh();
     OfflinePendingNotifier.instance.revision.addListener(_notifierListener);
-    _refresh();
+    if (MobileAppPolicy.showOfflinePendingQueue()) {
+      _refresh();
+    }
   }
 
   @override
@@ -34,6 +37,11 @@ class _MobileOfflineStatusBannerState extends State<MobileOfflineStatusBanner> {
   }
 
   Future<void> _refresh() async {
+    if (!MobileAppPolicy.showOfflinePendingQueue()) {
+      if (!mounted) return;
+      setState(() => _pendingTotal = 0);
+      return;
+    }
     final draftCount = await OfflineTransactionDraftStore.instance.activeCount();
     final outboxCount = await MobileOutboxStore.instance.pendingCount();
     final total = draftCount + outboxCount;
@@ -43,6 +51,10 @@ class _MobileOfflineStatusBannerState extends State<MobileOfflineStatusBanner> {
 
   @override
   Widget build(BuildContext context) {
+    if (!MobileAppPolicy.showOfflinePendingQueue()) {
+      return const SizedBox.shrink();
+    }
+
     if (_pendingTotal <= 0) {
       return const SizedBox.shrink();
     }

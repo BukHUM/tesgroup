@@ -135,6 +135,9 @@ class MobileAppPolicy {
   static bool showLoginEmergencyManual() =>
       MobileConfigService.instance.publicConfig.loginEmergencyEnabled;
 
+  /// คิวรอส่งออฟไลน์ (แบนเนอร์ + เมนู drawer) — ผูกกับโหมดทำรายการฉุกเฉิน
+  static bool showOfflinePendingQueue() => showLoginEmergencyManual();
+
   static bool isMenuEnabled(String menuKey) {
     final features = MobileConfigService.instance.config.features;
     final layout = MobileConfigService.instance.config.homeLayout;

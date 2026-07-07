@@ -5,6 +5,7 @@ import 'package:flutterapp/offline/offline_transaction_draft_store.dart';
 import 'package:flutterapp/offline/offline_sync_feedback.dart';
 import 'package:flutterapp/offline/offline_transaction_outbox_producer.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -25,6 +26,12 @@ class _OfflinePendingPageState extends State<OfflinePendingPage> {
   @override
   void initState() {
     super.initState();
+    if (!MobileAppPolicy.showOfflinePendingQueue()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).maybePop();
+      });
+      return;
+    }
     _load();
   }
 

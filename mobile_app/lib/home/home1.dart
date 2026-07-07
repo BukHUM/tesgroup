@@ -108,6 +108,9 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
   }
 
   Future<void> _flushOfflineEmergencyDrafts() async {
+    if (!MobileAppPolicy.showOfflinePendingQueue()) {
+      return;
+    }
     await OfflineLegacyMigration.migrateIfNeeded();
     final userinfo = await loginLoadCachedUserinfo();
     if (userinfo != null) {
