@@ -23,7 +23,7 @@
             @include('tanks.partials.form-content', [
                 'tank' => null,
                 'hospitals' => $hospitals,
-                'parentZoneRoutes' => $parentZoneRoutes,
+                'routeZones' => $routeZones,
                 'tankMaterials' => $tankMaterials,
                 'tankColors' => $tankColors,
                 'cancelUrl' => route('tanks.index'),
@@ -36,7 +36,7 @@
 @endsection
 
 @push('scripts')
-@include('tanks.partials.form-placement-script')
+@include('tanks.partials.form-placement-script', ['hospitals' => $hospitals])
 @include('tanks.partials.form-qr-script')
 @include('tanks.partials.tank-option-script')
 @endpush

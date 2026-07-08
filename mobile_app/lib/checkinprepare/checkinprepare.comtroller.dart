@@ -584,15 +584,13 @@ class CheckInPrepareController {
 
     if (typeProcess == 'tanktocar' || typeProcess == 'checkin_equip') {
       final status = await EquipmentOperationalStatusApi().fetch(activeCtx, qrcode);
-      if (status != null) {
-        final proceed = await showEquipmentOperationalStatusSheet(
-          activeCtx,
-          status,
-          title: typeProcess == 'tanktocar' ? 'สถานะถังขยะ' : 'สถานะอุปกรณ์',
-        );
-        if (!proceed) {
-          return;
-        }
+      final proceed = await confirmEquipmentOperationalStatusIfNeeded(
+        activeCtx,
+        status,
+        title: typeProcess == 'tanktocar' ? 'สถานะถังขยะ' : 'สถานะอุปกรณ์',
+      );
+      if (!proceed) {
+        return;
       }
     }
 
@@ -720,7 +718,15 @@ class CheckInPrepareController {
               final title = body['already_checked_in'] == true
                   ? 'สแกนแล้ว'
                   : 'สแกนไม่สำเร็จ';
-              await _showMessage(ctx, title, msg);
+              if (typeProcess == 'checkin_equip') {
+                await showEquipmentScanProblemSheet(
+                  ctx,
+                  title: title,
+                  message: msg,
+                );
+              } else {
+                await _showMessage(ctx, title, msg);
+              }
               return;
             }
             if (typeProcess == 'checkin_equip' && body is Map) {

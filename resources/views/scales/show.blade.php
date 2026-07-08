@@ -140,6 +140,15 @@
                     @endcomponent
 
                     @component('partials.show-section', [
+                        'id' => 'scale-show-routes',
+                        'title' => 'สายงานที่รับผิดชอบ',
+                        'icon' => 'fas fa-route',
+                        'accent' => 'emerald',
+                    ])
+                        @include('partials.equipment-work-routes-show', ['parentZones' => $scale->parentZones])
+                    @endcomponent
+
+                    @component('partials.show-section', [
                         'id' => 'scale-show-location',
                         'title' => 'ข้อมูลตำแหน่งที่ตั้ง',
                         'icon' => 'fas fa-map-marker-alt',

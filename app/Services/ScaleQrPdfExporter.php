@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\ParentZone;
 use App\Models\Scale;
+use App\Services\EquipmentWorkRouteService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Output\QRGdImagePNG;
@@ -95,22 +95,7 @@ class ScaleQrPdfExporter
 
     private function applyRouteFilter(Builder $query, int $routeId): void
     {
-        $route = ParentZone::query()->active()->routes()->find($routeId);
-        if (! $route) {
-            $query->whereRaw('0 = 1');
-
-            return;
-        }
-
-        $regionId = (int) $route->parent_id;
-        $query->whereHas('hospital', function (Builder $hq) use ($routeId, $regionId) {
-            $hq->where(function (Builder $h) use ($routeId, $regionId) {
-                $h->where('parent_zone_id', $routeId);
-                if ($regionId > 0) {
-                    $h->orWhere('parent_zone_id', $regionId);
-                }
-            });
-        });
+        app(EquipmentWorkRouteService::class)->applyRouteFilter($query, $routeId);
     }
 
     private function companyLogoDataUri(): ?string

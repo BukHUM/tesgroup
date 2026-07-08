@@ -104,6 +104,17 @@ class HospitalsCollectionActions {
   }
 
   Future<void> checkIn(HospitalsModel d) async {
+    Services().loadingService(context).show();
+    try {
+      await _checkInCore(d);
+    } finally {
+      if (context.mounted) {
+        Services().loadingService(context).hide();
+      }
+    }
+  }
+
+  Future<void> _checkInCore(HospitalsModel d) async {
     final result = await CollectionStatusService.instance.checkInAtHospital(
       context: context,
       transactionId: d.id,

@@ -234,15 +234,13 @@ class TankChangeService {
 
       final status = await EquipmentOperationalStatusApi().fetch(context, qrcode);
       if (!context.mounted) return null;
-      if (status != null) {
-        final proceed = await showEquipmentOperationalStatusSheet(
-          context,
-          status,
-          title: 'สถานะถังขยะ',
-        );
-        if (!proceed) {
-          return null;
-        }
+      final proceed = await confirmEquipmentOperationalStatusIfNeeded(
+        context,
+        status,
+        title: 'สถานะถังขยะ',
+      );
+      if (!proceed) {
+        return null;
       }
 
       final isHospitalDrop = transection.dtgroup == 'hos';

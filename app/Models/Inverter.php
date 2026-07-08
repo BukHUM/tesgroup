@@ -47,6 +47,23 @@ class Inverter extends Model
         return $this->belongsTo(ParentZone::class, 'parent_zone_id');
     }
 
+    /** สายงานที่เครื่องแปลงไฟนี้รับผิดชอบ (เฉพาะระดับสาย) */
+    public function parentZones()
+    {
+        return $this->belongsToMany(ParentZone::class, 'tb_inverter_parent_zone', 'inverter_id', 'parent_zone_id')
+            ->withTimestamps();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function workRouteIds(): array
+    {
+        $this->loadMissing('parentZones');
+
+        return $this->parentZones->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
     public function hospital()
     {
         return $this->belongsTo(Hospital::class);

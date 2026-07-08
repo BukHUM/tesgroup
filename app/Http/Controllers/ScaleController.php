@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
+use App\Http\Controllers\Concerns\ManagesEquipmentWorkRoutes;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\ParentZone;
@@ -24,6 +25,7 @@ use Illuminate\Validation\ValidationException;
 class ScaleController extends Controller
 {
     use HandlesEquipmentPhoto;
+    use ManagesEquipmentWorkRoutes;
     use RedirectsToListIndex;
 
     public function __construct(
@@ -217,22 +219,19 @@ class ScaleController extends Controller
             'serial_number' => 'required|string|max:255|unique:tb_scales,serial_number',
             'scale_type' => 'required|string|max:255',
             'max_capacity' => 'required|numeric|min:0.1',
-            'route_parent_zone_id' => 'required|integer|exists:tb_parent_zone,id',
-            'hospital_id' => 'required|integer|exists:tb_hospital,id',
+            'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
             'status' => 'required|in:active,maintenance,inactive',
-        ] + $this->equipmentPhotoValidationRules());
+        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
 
-        $this->validateRouteAndHospital(
-            (int) $validated['route_parent_zone_id'],
-            (int) $validated['hospital_id']
-        );
+        $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id']);
+            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id', 'route_zone_ids']);
             $data['photo_path'] = $this->storeNewEquipmentPhoto($request, 'scale-photos');
             $data['qr_code'] = $this->scaleQrCodeGenerator->generateNext();
             $scale = Scale::create($data);
+            $scale->parentZones()->sync($routeZoneIds);
 
             DB::commit();
 
@@ -248,7 +247,7 @@ class ScaleController extends Controller
 
     public function show(Scale $scale)
     {
-        $scale->load('hospital');
+        $scale->load(['parentZones.parentZone', 'hospital']);
 
         $operationalStatus = app(EquipmentOperationalStatusService::class)
             ->forEquipmentTable('tb_scales', (int) $scale->id, $scale->qr_code);
@@ -258,14 +257,13 @@ class ScaleController extends Controller
 
     public function edit(Scale $scale)
     {
-        $scale->loadMissing('hospital.parentZone');
+        $scale->loadMissing(['hospital.parentZone', 'parentZones']);
         $lookups = $this->scaleFormLookups($scale);
-        $formRouteId = $this->resolveFormRouteId($scale);
         $suggestedQrCode = filled($scale->qr_code)
             ? null
             : $this->scaleQrCodeGenerator->generateNext();
 
-        return view('scales.edit', array_merge($lookups, compact('scale', 'formRouteId', 'suggestedQrCode')));
+        return view('scales.edit', array_merge($lookups, compact('scale', 'suggestedQrCode')));
     }
 
     public function update(Request $request, Scale $scale)
@@ -276,24 +274,21 @@ class ScaleController extends Controller
             'serial_number' => 'required|string|max:255|unique:tb_scales,serial_number,'.$scale->id,
             'scale_type' => 'required|string|max:255',
             'max_capacity' => 'required|numeric|min:0.1',
-            'route_parent_zone_id' => 'required|integer|exists:tb_parent_zone,id',
-            'hospital_id' => 'required|integer|exists:tb_hospital,id',
+            'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
             'status' => 'required|in:active,maintenance,inactive',
-        ] + $this->equipmentPhotoValidationRules());
+        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
 
-        $this->validateRouteAndHospital(
-            (int) $validated['route_parent_zone_id'],
-            (int) $validated['hospital_id']
-        );
+        $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id']);
+            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id', 'route_zone_ids']);
             $data['photo_path'] = $this->resolveEquipmentPhotoPath($request, $scale->photo_path, 'scale-photos');
             if (empty($scale->qr_code)) {
                 $data['qr_code'] = $this->scaleQrCodeGenerator->generateNext();
             }
             $scale->update($data);
+            $scale->parentZones()->sync($routeZoneIds);
 
             DB::commit();
 
@@ -351,6 +346,11 @@ class ScaleController extends Controller
     private function scaleListRelations(): array
     {
         return [
+            'parentZones' => function ($q) {
+                $q->select('tb_parent_zone.id', 'tb_parent_zone.parent_zone_name', 'tb_parent_zone.parent_zone_code', 'tb_parent_zone.parent_id')
+                    ->orderBy('tb_parent_zone.parent_zone_name');
+            },
+            'parentZones.parentZone:id,parent_zone_name',
             'hospital:id,hospital_name,parent_zone_id',
             'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
             'hospital.parentZone.parentZone:id,parent_zone_name',
@@ -359,22 +359,7 @@ class ScaleController extends Controller
 
     private function applyScaleRouteFilter(Builder $query, int $routeId): void
     {
-        $route = ParentZone::query()->active()->routes()->find($routeId);
-        if (! $route) {
-            $query->whereRaw('0 = 1');
-
-            return;
-        }
-
-        $regionId = (int) $route->parent_id;
-        $query->whereHas('hospital', function (Builder $hq) use ($routeId, $regionId) {
-            $hq->where(function (Builder $h) use ($routeId, $regionId) {
-                $h->where('parent_zone_id', $routeId);
-                if ($regionId > 0) {
-                    $h->orWhere('parent_zone_id', $regionId);
-                }
-            });
-        });
+        $this->applyEquipmentRouteFilter($query, $routeId);
     }
 
     private function applyScaleSearchFilter(Builder $query, string $search): void
@@ -444,23 +429,9 @@ class ScaleController extends Controller
             ]);
 
         $parentZoneRoutes = $this->parentZoneRoutesForSelect();
+        $routeZones = $this->assignableRouteZones();
 
-        return compact('parentZoneRoutes', 'hospitals');
-    }
-
-    private function resolveFormRouteId(Scale $scale): ?int
-    {
-        $fromOld = old('route_parent_zone_id');
-        if ($fromOld !== null && $fromOld !== '') {
-            return (int) $fromOld;
-        }
-
-        $hpz = $scale->hospital?->parentZone;
-        if (! $hpz) {
-            return null;
-        }
-
-        return $hpz->parent_id !== null ? (int) $hpz->id : null;
+        return compact('parentZoneRoutes', 'hospitals', 'routeZones');
     }
 
     /**

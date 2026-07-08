@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutterapp/utils/app_user_alert.dart';
+import 'package:flutterapp/widgets/equipment_operational_status_sheet.dart';
 
 /// แจ้งเตือนเมื่อสแกนอุปกรณ์ไม่ได้ (ทีมอื่นใช้อยู่ / สแกนซ้ำ)
 class EquipmentScanAlert {
@@ -10,15 +10,17 @@ class EquipmentScanAlert {
     String message, {
     String? holderName,
   }) async {
+    if (context is! BuildContext || !context.mounted) {
+      return;
+    }
+
     final body = _buildBody(message, holderName);
     final title = _titleForMessage(body);
 
-    await AppUserAlert.showAlert(
+    await showEquipmentScanProblemSheet(
       context,
-      title,
-      body,
-      isError: true,
-      showModal: false,
+      title: title,
+      message: body,
     );
   }
 

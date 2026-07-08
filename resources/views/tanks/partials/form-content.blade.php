@@ -1,8 +1,7 @@
 @php
     $tank = $tank ?? null;
     $hospitals = $hospitals ?? collect();
-    $parentZoneRoutes = $parentZoneRoutes ?? collect();
-    $formRouteId = $formRouteId ?? old('route_parent_zone_id');
+    $routeZones = $routeZones ?? collect();
     $tankMaterials = $tankMaterials ?? collect();
     $tankColors = $tankColors ?? collect();
 
@@ -37,6 +36,20 @@
             @endcomponent
 
             @component('partials.show-section', [
+                'id' => 'section-tank-routes',
+                'title' => 'สายงานที่รับผิดชอบ',
+                'icon' => 'fas fa-route',
+                'accent' => 'emerald',
+            ])
+                @include('partials.equipment-work-route-fields', [
+                    'routeZones' => $routeZones,
+                    'selectedRouteZoneIds' => $tank ? $tank->parentZones->pluck('id')->all() : [],
+                    'fl' => $fl,
+                    'fe' => $fe,
+                ])
+            @endcomponent
+
+            @component('partials.show-section', [
                 'id' => 'section-tank-placement',
                 'title' => 'สถานที่ตั้งและโรงพยาบาล',
                 'icon' => 'fas fa-map-marker-alt',
@@ -45,8 +58,6 @@
                 @include('tanks.partials.form-placement-fields', [
                     'tank' => $tank,
                     'hospitals' => $hospitals,
-                    'parentZoneRoutes' => $parentZoneRoutes,
-                    'formRouteId' => $formRouteId,
                     'fc' => $fc,
                     'fl' => $fl,
                     'fe' => $fe,

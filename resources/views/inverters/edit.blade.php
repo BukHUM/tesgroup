@@ -24,8 +24,7 @@
             @include('inverters.partials.form-content', [
                 'inverter' => $inverter,
                 'hospitals' => $hospitals,
-                'parentZoneRoutes' => $parentZoneRoutes,
-                'formRouteId' => $formRouteId,
+                'routeZones' => $routeZones,
                 'suggestedQrCode' => $suggestedQrCode ?? null,
                 'cancelUrl' => route('inverters.show', $inverter),
                 'submitLabel' => 'บันทึกการเปลี่ยนแปลง',
@@ -36,9 +35,6 @@
 @endsection
 
 @push('scripts')
-@include('inverters.partials.form-placement-script', [
-    'parentZoneRoutes' => $parentZoneRoutes,
-    'hospitals' => $hospitals,
-])
+@include('inverters.partials.form-placement-script', ['hospitals' => $hospitals])
 @include('inverters.partials.form-qr-script')
 @endpush

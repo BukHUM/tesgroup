@@ -23,6 +23,7 @@
 
             @include('printers.partials.form-content', [
                 'printer' => $printer,
+                'routeZones' => $routeZones,
                 'suggestedQrCode' => $suggestedQrCode ?? null,
                 'cancelUrl' => route('printers.show', $printer),
             ])

@@ -127,6 +127,15 @@
                         </dl>
                     @endcomponent
 
+                    @component('partials.show-section', [
+                        'id' => 'printer-show-routes',
+                        'title' => 'สายงานที่รับผิดชอบ',
+                        'icon' => 'fas fa-route',
+                        'accent' => 'emerald',
+                    ])
+                        @include('partials.equipment-work-routes-show', ['parentZones' => $printer->parentZones])
+                    @endcomponent
+
                     @if($printer->notes)
                     @component('partials.show-section', [
                         'id' => 'printer-show-note',

@@ -41,6 +41,23 @@ class Scale extends Model
         return $this->belongsTo(Hospital::class);
     }
 
+    /** สายงานที่เครื่องชั่งนี้รับผิดชอบ (เฉพาะระดับสาย) */
+    public function parentZones()
+    {
+        return $this->belongsToMany(ParentZone::class, 'tb_scale_parent_zone', 'scale_id', 'parent_zone_id')
+            ->withTimestamps();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function workRouteIds(): array
+    {
+        $this->loadMissing('parentZones');
+
+        return $this->parentZones->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
     // Scopes
     public function scopeActive($query)
     {

@@ -24,8 +24,7 @@
             @include('scales.partials.form-content', [
                 'scale' => $scale,
                 'hospitals' => $hospitals,
-                'parentZoneRoutes' => $parentZoneRoutes,
-                'formRouteId' => $formRouteId,
+                'routeZones' => $routeZones,
                 'suggestedQrCode' => $suggestedQrCode ?? null,
                 'cancelUrl' => route('scales.show', $scale),
                 'submitLabel' => 'บันทึกการเปลี่ยนแปลง',
@@ -36,9 +35,6 @@
 @endsection
 
 @push('scripts')
-@include('scales.partials.form-placement-script', [
-    'parentZoneRoutes' => $parentZoneRoutes,
-    'hospitals' => $hospitals,
-])
+@include('scales.partials.form-placement-script', ['hospitals' => $hospitals])
 @include('scales.partials.form-qr-script')
 @endpush

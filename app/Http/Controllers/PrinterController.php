@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
+use App\Http\Controllers\Concerns\ManagesEquipmentWorkRoutes;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\ParentZone;
@@ -23,6 +24,7 @@ use Illuminate\Validation\ValidationException;
 class PrinterController extends Controller
 {
     use HandlesEquipmentPhoto;
+    use ManagesEquipmentWorkRoutes;
     use RedirectsToListIndex;
 
     public function __construct(
@@ -217,6 +219,11 @@ class PrinterController extends Controller
     private function printerListRelations(): array
     {
         return [
+            'parentZones' => function ($q) {
+                $q->select('tb_parent_zone.id', 'tb_parent_zone.parent_zone_name', 'tb_parent_zone.parent_zone_code', 'tb_parent_zone.parent_id')
+                    ->orderBy('tb_parent_zone.parent_zone_name');
+            },
+            'parentZones.parentZone:id,parent_zone_name',
             'hospital:id,hospital_name,parent_zone_id',
             'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
             'hospital.parentZone.parentZone:id,parent_zone_name',
@@ -225,22 +232,7 @@ class PrinterController extends Controller
 
     private function applyPrinterRouteFilter(Builder $query, int $routeId): void
     {
-        $route = ParentZone::query()->active()->routes()->find($routeId);
-        if (! $route) {
-            $query->whereRaw('0 = 1');
-
-            return;
-        }
-
-        $regionId = (int) $route->parent_id;
-        $query->whereHas('hospital', function (Builder $hq) use ($routeId, $regionId) {
-            $hq->where(function (Builder $h) use ($routeId, $regionId) {
-                $h->where('parent_zone_id', $routeId);
-                if ($regionId > 0) {
-                    $h->orWhere('parent_zone_id', $regionId);
-                }
-            });
-        });
+        $this->applyEquipmentRouteFilter($query, $routeId);
     }
 
     private function applyPrinterSearchFilter(Builder $query, string $search): void
@@ -353,8 +345,9 @@ class PrinterController extends Controller
     public function create()
     {
         $suggestedQrCode = $this->printerQrCodeGenerator->generateNext();
+        $routeZones = $this->assignableRouteZones();
 
-        return view('printers.create', compact('suggestedQrCode'));
+        return view('printers.create', compact('suggestedQrCode', 'routeZones'));
     }
 
     public function generateQrCode(): JsonResponse
@@ -373,14 +366,17 @@ class PrinterController extends Controller
             'serial_number' => 'required|string|max:255|unique:tb_printers,serial_number',
             'printer_type' => 'required|string|max:255',
             'status' => 'required|in:active,maintenance,inactive',
-        ] + $this->equipmentPhotoValidationRules());
+        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
+
+        $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr']);
+            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_zone_ids']);
             $data['photo_path'] = $this->storeNewEquipmentPhoto($request, 'printer-photos');
             $data['qr_code'] = $this->printerQrCodeGenerator->generateNext();
             $printer = Printer::create($data);
+            $printer->parentZones()->sync($routeZoneIds);
 
             DB::commit();
 
@@ -397,6 +393,8 @@ class PrinterController extends Controller
 
     public function show(Printer $printer)
     {
+        $printer->load(['parentZones.parentZone']);
+
         $operationalStatus = app(EquipmentOperationalStatusService::class)
             ->forEquipmentTable('tb_printers', (int) $printer->id, $printer->qr_code);
 
@@ -405,11 +403,13 @@ class PrinterController extends Controller
 
     public function edit(Printer $printer)
     {
+        $printer->loadMissing('parentZones');
+        $routeZones = $this->assignableRouteZones();
         $suggestedQrCode = filled($printer->qr_code)
             ? null
             : $this->printerQrCodeGenerator->generateNext();
 
-        return view('printers.edit', compact('printer', 'suggestedQrCode'));
+        return view('printers.edit', compact('printer', 'suggestedQrCode', 'routeZones'));
     }
 
     public function update(Request $request, Printer $printer)
@@ -420,16 +420,19 @@ class PrinterController extends Controller
             'serial_number' => 'required|string|max:255|unique:tb_printers,serial_number,'.$printer->id,
             'printer_type' => 'required|string|max:255',
             'status' => 'required|in:active,maintenance,inactive',
-        ] + $this->equipmentPhotoValidationRules());
+        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
+
+        $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr']);
+            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_zone_ids']);
             $data['photo_path'] = $this->resolveEquipmentPhotoPath($request, $printer->photo_path, 'printer-photos');
             if (empty($printer->qr_code)) {
                 $data['qr_code'] = $this->printerQrCodeGenerator->generateNext();
             }
             $printer->update($data);
+            $printer->parentZones()->sync($routeZoneIds);
 
             DB::commit();
 

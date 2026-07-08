@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Support\SchemaCache;
 
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
+use App\Http\Controllers\Concerns\ManagesEquipmentWorkRoutes;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\ParentZone;
@@ -29,6 +30,7 @@ use Illuminate\Validation\ValidationException;
 class TankController extends Controller
 {
     use HandlesEquipmentPhoto;
+    use ManagesEquipmentWorkRoutes;
     use RedirectsToListIndex;
 
     public function __construct(
@@ -220,6 +222,11 @@ class TankController extends Controller
     private function tankListRelations(): array
     {
         return [
+            'parentZones' => function ($q) {
+                $q->select('tb_parent_zone.id', 'tb_parent_zone.parent_zone_name', 'tb_parent_zone.parent_zone_code', 'tb_parent_zone.parent_id')
+                    ->orderBy('tb_parent_zone.parent_zone_name');
+            },
+            'parentZones.parentZone:id,parent_zone_name',
             'hospital:id,hospital_name,parent_zone_id',
             'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
             'hospital.parentZone.parentZone:id,parent_zone_name',
@@ -230,22 +237,7 @@ class TankController extends Controller
 
     private function applyTankRouteFilter(Builder $query, int $routeId): void
     {
-        $route = ParentZone::query()->active()->routes()->find($routeId);
-        if (! $route) {
-            $query->whereRaw('0 = 1');
-
-            return;
-        }
-
-        $regionId = (int) $route->parent_id;
-        $query->whereHas('hospital', function (Builder $hq) use ($routeId, $regionId) {
-            $hq->where(function (Builder $h) use ($routeId, $regionId) {
-                $h->where('parent_zone_id', $routeId);
-                if ($regionId > 0) {
-                    $h->orWhere('parent_zone_id', $regionId);
-                }
-            });
-        });
+        $this->applyEquipmentRouteFilter($query, $routeId);
     }
 
     private function applyTankSearchFilter(Builder $query, string $search): void
@@ -372,16 +364,8 @@ class TankController extends Controller
             'color' => $this->colorValidationRules(),
             'note' => 'nullable|string|max:255',
             'location_note' => 'nullable|string|max:500',
-            'route_parent_zone_id' => 'nullable|integer|exists:tb_parent_zone,id',
             'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-        ], $this->equipmentPhotoValidationRules()), $this->tankFieldMessages());
-
-        $this->validateRouteAndHospital(
-            $validated['route_parent_zone_id'] ?? null,
-            $validated['hospital_id'] ?? null
-        );
-
-        $tankCode = trim($validated['tank_code']);
+        ], $this->routeZoneValidationRules(), $this->equipmentPhotoValidationRules()), $this->tankFieldMessages());
 
         $photoPath = $this->storeNewEquipmentPhoto($request, 'tank-photos');
 
@@ -389,6 +373,10 @@ class TankController extends Controller
             $validated['material'] ?? null,
             $validated['color'] ?? null,
         );
+
+        $routeZoneIds = $this->validatedRouteZoneIds($request);
+
+        $tankCode = trim($validated['tank_code']);
 
         $tank = TankQrcode::create(array_merge([
             'tank_code' => $tankCode,
@@ -406,6 +394,8 @@ class TankController extends Controller
             'update_by' => auth()->id() ?? 1,
         ], $optionIds));
 
+        $tank->parentZones()->sync($routeZoneIds);
+
         return redirect()
             ->to($this->relativeRoute('tanks.index'))
             ->with('success', 'เพิ่มถังขยะเรียบร้อยแล้ว (รหัส '.$tankCode.')');
@@ -414,6 +404,7 @@ class TankController extends Controller
     public function show(TankQrcode $tank)
     {
         $tank->load([
+            'parentZones.parentZone',
             'hospital:id,hospital_name,hospital_code,inactive,parent_zone_id',
             'hospital.parentZone.parentZone',
             'updater:id,full_name,uname',
@@ -427,11 +418,10 @@ class TankController extends Controller
 
     public function edit(TankQrcode $tank)
     {
-        $tank->loadMissing('hospital.parentZone');
+        $tank->loadMissing(['hospital.parentZone', 'parentZones']);
         $lookups = $this->tankFormLookups($tank);
-        $formRouteId = $this->resolveFormRouteId($tank);
 
-        return view('tanks.edit', array_merge($lookups, compact('tank', 'formRouteId')));
+        return view('tanks.edit', array_merge($lookups, compact('tank')));
     }
 
     public function update(Request $request, TankQrcode $tank)
@@ -444,14 +434,8 @@ class TankController extends Controller
             'color' => $this->colorValidationRules($tank->color),
             'note' => 'nullable|string|max:255',
             'location_note' => 'nullable|string|max:500',
-            'route_parent_zone_id' => 'nullable|integer|exists:tb_parent_zone,id',
             'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-        ], $this->equipmentPhotoValidationRules()), $this->tankFieldMessages());
-
-        $this->validateRouteAndHospital(
-            $validated['route_parent_zone_id'] ?? null,
-            $validated['hospital_id'] ?? null
-        );
+        ], $this->routeZoneValidationRules(), $this->equipmentPhotoValidationRules()), $this->tankFieldMessages());
 
         $photoPath = $this->resolveEquipmentPhotoPath($request, $tank->photo_path, 'tank-photos');
 
@@ -459,6 +443,8 @@ class TankController extends Controller
             $validated['material'] ?? null,
             $validated['color'] ?? null,
         );
+
+        $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         $tank->update(array_merge([
             'tank_name' => filled($validated['tank_name'] ?? null) ? $validated['tank_name'] : '',
@@ -472,6 +458,8 @@ class TankController extends Controller
             'inactive' => $request->input('inactive', 0),
             'update_by' => auth()->id() ?? 1,
         ], $optionIds));
+
+        $tank->parentZones()->sync($routeZoneIds);
 
         return redirect()
             ->to($this->relativeRoute('tanks.edit', $tank))
@@ -639,7 +627,9 @@ class TankController extends Controller
             old('color', $tank?->color)
         );
 
-        return compact('parentZoneRoutes', 'hospitals', 'tankMaterials', 'tankColors');
+        $routeZones = $this->assignableRouteZones();
+
+        return compact('parentZoneRoutes', 'hospitals', 'tankMaterials', 'tankColors', 'routeZones');
     }
 
     /**
@@ -648,21 +638,6 @@ class TankController extends Controller
     private function parentZoneRoutesForSelect(): Collection
     {
         return ParentZoneRouteLookup::routesForEquipmentIndexSelect();
-    }
-
-    private function resolveFormRouteId(TankQrcode $tank): ?int
-    {
-        $fromOld = old('route_parent_zone_id');
-        if ($fromOld !== null && $fromOld !== '') {
-            return (int) $fromOld;
-        }
-
-        $hpz = $tank->hospital?->parentZone;
-        if (! $hpz) {
-            return null;
-        }
-
-        return $hpz->parent_id !== null ? (int) $hpz->id : null;
     }
 
     private function validateRouteAndHospital(?int $routeId, ?int $hospitalId): void

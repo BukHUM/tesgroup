@@ -23,7 +23,7 @@
             @include('inverters.partials.form-content', [
                 'inverter' => null,
                 'hospitals' => $hospitals,
-                'parentZoneRoutes' => $parentZoneRoutes,
+                'routeZones' => $routeZones,
                 'suggestedQrCode' => $suggestedQrCode,
                 'cancelUrl' => route('inverters.index'),
             ])
@@ -33,9 +33,6 @@
 @endsection
 
 @push('scripts')
-@include('inverters.partials.form-placement-script', [
-    'parentZoneRoutes' => $parentZoneRoutes,
-    'hospitals' => $hospitals,
-])
+@include('inverters.partials.form-placement-script', ['hospitals' => $hospitals])
 @include('inverters.partials.form-qr-script')
 @endpush

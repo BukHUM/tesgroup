@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\HandlesEquipmentPhoto;
+use App\Http\Controllers\Concerns\ManagesEquipmentWorkRoutes;
 use App\Http\Controllers\Concerns\RedirectsToListIndex;
 use App\Models\Hospital;
 use App\Models\Inverter;
@@ -24,6 +25,7 @@ use Illuminate\Validation\ValidationException;
 class InverterController extends Controller
 {
     use HandlesEquipmentPhoto;
+    use ManagesEquipmentWorkRoutes;
     use RedirectsToListIndex;
 
     public function __construct(
@@ -221,23 +223,20 @@ class InverterController extends Controller
             'power_rating' => 'required|numeric|min:0.1',
             'input_voltage' => 'required|numeric|min:0',
             'output_voltage' => 'required|numeric|min:0',
-            'route_parent_zone_id' => 'required|integer|exists:tb_parent_zone,id',
-            'hospital_id' => 'required|integer|exists:tb_hospital,id',
+            'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
             'status' => 'required|in:active,maintenance,inactive',
-        ] + $this->equipmentPhotoValidationRules());
+        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
 
-        $this->validateRouteAndHospital(
-            (int) $validated['route_parent_zone_id'],
-            (int) $validated['hospital_id']
-        );
+        $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id', 'parent_zone_id']);
+            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id', 'parent_zone_id', 'route_zone_ids']);
             $data['parent_zone_id'] = null;
             $data['photo_path'] = $this->storeNewEquipmentPhoto($request, 'inverter-photos');
             $data['qr_code'] = $this->inverterQrCodeGenerator->generateNext();
             $inverter = Inverter::create($data);
+            $inverter->parentZones()->sync($routeZoneIds);
 
             DB::commit();
 
@@ -254,6 +253,7 @@ class InverterController extends Controller
     public function show(Inverter $inverter)
     {
         $inverter->load([
+            'parentZones.parentZone',
             'hospital:id,hospital_name,hospital_code,parent_zone_id',
             'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
             'hospital.parentZone.parentZone:id,parent_zone_name',
@@ -267,14 +267,13 @@ class InverterController extends Controller
 
     public function edit(Inverter $inverter)
     {
-        $inverter->loadMissing('hospital.parentZone');
+        $inverter->loadMissing(['hospital.parentZone', 'parentZones']);
         $lookups = $this->inverterFormLookups($inverter);
-        $formRouteId = $this->resolveFormRouteId($inverter);
         $suggestedQrCode = filled($inverter->qr_code)
             ? null
             : $this->inverterQrCodeGenerator->generateNext();
 
-        return view('inverters.edit', array_merge($lookups, compact('inverter', 'formRouteId', 'suggestedQrCode')));
+        return view('inverters.edit', array_merge($lookups, compact('inverter', 'suggestedQrCode')));
     }
 
     public function update(Request $request, Inverter $inverter)
@@ -287,25 +286,22 @@ class InverterController extends Controller
             'power_rating' => 'required|numeric|min:0.1',
             'input_voltage' => 'required|numeric|min:0',
             'output_voltage' => 'required|numeric|min:0',
-            'route_parent_zone_id' => 'required|integer|exists:tb_parent_zone,id',
-            'hospital_id' => 'required|integer|exists:tb_hospital,id',
+            'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
             'status' => 'required|in:active,maintenance,inactive',
-        ] + $this->equipmentPhotoValidationRules());
+        ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
 
-        $this->validateRouteAndHospital(
-            (int) $validated['route_parent_zone_id'],
-            (int) $validated['hospital_id']
-        );
+        $routeZoneIds = $this->validatedRouteZoneIds($request);
 
         DB::beginTransaction();
         try {
-            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id', 'parent_zone_id']);
+            $data = $request->except(['photo', 'remove_equipment_photo', 'qr_code', 'generate_qr', 'route_parent_zone_id', 'parent_zone_id', 'route_zone_ids']);
             $data['parent_zone_id'] = null;
             $data['photo_path'] = $this->resolveEquipmentPhotoPath($request, $inverter->photo_path, 'inverter-photos');
             if (empty($inverter->qr_code)) {
                 $data['qr_code'] = $this->inverterQrCodeGenerator->generateNext();
             }
             $inverter->update($data);
+            $inverter->parentZones()->sync($routeZoneIds);
 
             DB::commit();
 
@@ -395,6 +391,11 @@ class InverterController extends Controller
     private function inverterListRelations(bool $includeRouteRegion = false): array
     {
         $relations = [
+            'parentZones' => function ($q) {
+                $q->select('tb_parent_zone.id', 'tb_parent_zone.parent_zone_name', 'tb_parent_zone.parent_zone_code', 'tb_parent_zone.parent_id')
+                    ->orderBy('tb_parent_zone.parent_zone_name');
+            },
+            'parentZones.parentZone:id,parent_zone_name',
             'hospital:id,hospital_name,parent_zone_id',
             'hospital.parentZone:id,parent_id,parent_zone_name,parent_zone_code',
         ];
@@ -408,22 +409,7 @@ class InverterController extends Controller
 
     private function applyInverterRouteFilter(Builder $query, int $routeId): void
     {
-        $route = ParentZone::query()->active()->routes()->find($routeId);
-        if (! $route) {
-            $query->whereRaw('0 = 1');
-
-            return;
-        }
-
-        $regionId = (int) $route->parent_id;
-        $query->whereHas('hospital', function (Builder $hq) use ($routeId, $regionId) {
-            $hq->where(function (Builder $h) use ($routeId, $regionId) {
-                $h->where('parent_zone_id', $routeId);
-                if ($regionId > 0) {
-                    $h->orWhere('parent_zone_id', $regionId);
-                }
-            });
-        });
+        $this->applyEquipmentRouteFilter($query, $routeId);
     }
 
     private function applyInverterSearchFilter(Builder $query, string $search): void
@@ -493,30 +479,9 @@ class InverterController extends Controller
             ]);
 
         $parentZoneRoutes = ParentZoneRouteLookup::routesForEquipmentIndexSelect();
+        $routeZones = $this->assignableRouteZones();
 
-        return compact('parentZoneRoutes', 'hospitals');
-    }
-
-    private function resolveFormRouteId(Inverter $inverter): ?int
-    {
-        $fromOld = old('route_parent_zone_id');
-        if ($fromOld !== null && $fromOld !== '') {
-            return (int) $fromOld;
-        }
-
-        $hpz = $inverter->hospital?->parentZone;
-        if ($hpz) {
-            return $hpz->parent_id !== null ? (int) $hpz->id : null;
-        }
-
-        if ($inverter->parent_zone_id) {
-            $legacyRoute = ParentZone::query()->active()->find($inverter->parent_zone_id);
-            if ($legacyRoute && $legacyRoute->parent_id !== null) {
-                return (int) $legacyRoute->id;
-            }
-        }
-
-        return null;
+        return compact('parentZoneRoutes', 'hospitals', 'routeZones');
     }
 
     private function validateRouteAndHospital(?int $routeId, ?int $hospitalId): void

@@ -35,14 +35,12 @@ class _EquipmentOnTruckScanPageState extends State<EquipmentOnTruckScanPage> {
 
     final status = await EquipmentOperationalStatusApi().fetch(context, qr.trim());
     if (!mounted) return;
-    if (status != null) {
-      final proceed = await showEquipmentOperationalStatusSheet(
-        context,
-        status,
-        title: 'สถานะอุปกรณ์',
-      );
-      if (!proceed || !mounted) return;
-    }
+    final proceed = await confirmEquipmentOperationalStatusIfNeeded(
+      context,
+      status,
+      title: 'สถานะอุปกรณ์',
+    );
+    if (!proceed || !mounted) return;
 
     setState(() => _submitting = true);
     try {

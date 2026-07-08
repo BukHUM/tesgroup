@@ -40,6 +40,23 @@ class Printer extends Model
         return $this->belongsTo(Hospital::class);
     }
 
+    /** สายงานที่ปริ๊นเตอร์นี้รับผิดชอบ (เฉพาะระดับสาย) */
+    public function parentZones()
+    {
+        return $this->belongsToMany(ParentZone::class, 'tb_printer_parent_zone', 'printer_id', 'parent_zone_id')
+            ->withTimestamps();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function workRouteIds(): array
+    {
+        $this->loadMissing('parentZones');
+
+        return $this->parentZones->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
     // Scopes
     public function scopeActive($query)
     {

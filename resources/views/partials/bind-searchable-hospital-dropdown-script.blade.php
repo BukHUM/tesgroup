@@ -3,6 +3,7 @@
     $hiddenId = $hiddenId ?? 'hospital_id';
     $routeHiddenId = $routeHiddenId ?? 'route_parent_zone_id';
     $hintId = $hintId ?? null;
+    $standalone = $standalone ?? false;
     $hospitalsJson = json_encode($hospitals ?? []);
 @endphp
 @push('scripts')
@@ -13,6 +14,7 @@
         hiddenId: @json($hiddenId),
         routeHiddenId: @json($routeHiddenId),
         hintId: @json($hintId),
+        standalone: @json($standalone),
         hospitals: {!! $hospitalsJson !!},
     };
 
@@ -26,18 +28,23 @@
             const searchInput = document.getElementById(searchId);
             const dropdown = document.getElementById(dropdownId);
             const hiddenInput = document.getElementById(cfg.hiddenId);
-            const routeHidden = document.getElementById(cfg.routeHiddenId);
+            const routeHidden = cfg.standalone ? null : document.getElementById(cfg.routeHiddenId);
             const suggestions = document.getElementById(suggestionsId);
             const hintEl = cfg.hintId ? document.getElementById(cfg.hintId) : null;
-            if (!searchInput || !dropdown || !hiddenInput || !routeHidden || !suggestions) return;
+            if (!searchInput || !dropdown || !hiddenInput || !suggestions) return;
+            if (!cfg.standalone && !routeHidden) return;
 
             function getRouteContext() {
+                if (cfg.standalone) {
+                    return { routeId: 0, regionId: 0 };
+                }
                 const routeId = parseInt(routeHidden.value || '0', 10);
                 const regionId = parseInt(routeHidden.getAttribute('data-parent') || '0', 10);
                 return { routeId, regionId };
             }
 
             function hospitalMatchesRoute(hospital, routeId, regionId) {
+                if (cfg.standalone) return true;
                 const pz = hospital.parent_zone_id != null ? parseInt(hospital.parent_zone_id, 10) : NaN;
                 if (!routeId) return false;
                 if (pz === routeId) return true;
@@ -57,6 +64,16 @@
             }
 
             function syncRouteUi() {
+                if (cfg.standalone) {
+                    searchInput.disabled = false;
+                    searchInput.placeholder = 'พิมพ์ค้นหาหรือคลิกเลือกโรงพยาบาล...';
+                    if (hintEl) {
+                        hintEl.classList.remove('text-amber-700');
+                        hintEl.textContent = 'เลือกโรงพยาบาลที่ติดตั้งถังได้ (ไม่บังคับ)';
+                    }
+                    return;
+                }
+
                 const { routeId } = getRouteContext();
                 const hasRoute = routeId > 0;
 
@@ -258,8 +275,10 @@
                 syncRouteUi();
             }
 
-            routeHidden.addEventListener('tes-route-change', onRouteChange);
-            routeHidden.addEventListener('change', onRouteChange);
+            if (routeHidden) {
+                routeHidden.addEventListener('tes-route-change', onRouteChange);
+                routeHidden.addEventListener('change', onRouteChange);
+            }
 
             syncRouteUi();
         };

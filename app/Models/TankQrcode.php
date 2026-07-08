@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class TankQrcode extends Model
 {
@@ -62,6 +63,23 @@ class TankQrcode extends Model
     public function hospital(): BelongsTo
     {
         return $this->belongsTo(Hospital::class, 'hospital_id');
+    }
+
+    /** สายงานที่ถังนี้รับผิดชอบ (เฉพาะระดับสาย) */
+    public function parentZones(): BelongsToMany
+    {
+        return $this->belongsToMany(ParentZone::class, 'tb_tank_parent_zone', 'tank_id', 'parent_zone_id')
+            ->withTimestamps();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function workRouteIds(): array
+    {
+        $this->loadMissing('parentZones');
+
+        return $this->parentZones->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
     }
 
     public function updater(): BelongsTo

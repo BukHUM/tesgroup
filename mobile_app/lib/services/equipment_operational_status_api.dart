@@ -20,6 +20,18 @@ class EquipmentOperationalStatus {
 
   bool get isAvailable => status == 'available';
 
+  /// แสดง sheet เฉพาะเมื่อไม่ใช่สถานะปกติ (พร้อมใช้งาน)
+  bool get needsAttention => !isAvailable;
+
+  bool get isHardBlock =>
+      status == 'maintenance' || status == 'inactive';
+
+  bool get isWarning =>
+      status == 'held_by_team' ||
+      status == 'on_truck' ||
+      status == 'at_customer' ||
+      status == 'at_factory';
+
   factory EquipmentOperationalStatus.fromMap(Map<String, dynamic> map) {
     final location = map['last_scan_location'];
     final holder = map['holder'];

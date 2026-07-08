@@ -1,8 +1,7 @@
 @php
     $inverter = $inverter ?? null;
     $hospitals = $hospitals ?? collect();
-    $parentZoneRoutes = $parentZoneRoutes ?? collect();
-    $formRouteId = $formRouteId ?? old('route_parent_zone_id');
+    $routeZones = $routeZones ?? collect();
     $submitLabel = $submitLabel ?? 'บันทึก';
 
     $fc = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
@@ -65,6 +64,20 @@
             @endcomponent
 
             @component('partials.show-section', [
+                'id' => 'section-inverter-routes',
+                'title' => 'สายงานที่รับผิดชอบ',
+                'icon' => 'fas fa-route',
+                'accent' => 'emerald',
+            ])
+                @include('partials.equipment-work-route-fields', [
+                    'routeZones' => $routeZones,
+                    'selectedRouteZoneIds' => $inverter ? $inverter->parentZones->pluck('id')->all() : [],
+                    'fl' => $fl,
+                    'fe' => $fe,
+                ])
+            @endcomponent
+
+            @component('partials.show-section', [
                 'id' => 'section-inverter-location',
                 'title' => 'สถานที่ตั้งและโรงพยาบาล',
                 'icon' => 'fas fa-map-marker-alt',
@@ -73,8 +86,6 @@
                 @include('inverters.partials.form-location-fields', [
                     'inverter' => $inverter,
                     'hospitals' => $hospitals,
-                    'parentZoneRoutes' => $parentZoneRoutes,
-                    'formRouteId' => $formRouteId,
                     'fc' => $fc,
                     'fl' => $fl,
                     'fe' => $fe,

@@ -1,5 +1,6 @@
 @php
     $printer = $printer ?? null;
+    $routeZones = $routeZones ?? collect();
     $cancelUrl = $cancelUrl ?? route('printers.index');
 
     $fc = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500';
@@ -55,6 +56,20 @@
                     'fl' => $fl,
                     'fe' => $fe,
                     'fg' => $fg,
+                ])
+            @endcomponent
+
+            @component('partials.show-section', [
+                'id' => 'section-printer-routes',
+                'title' => 'สายงานที่รับผิดชอบ',
+                'icon' => 'fas fa-route',
+                'accent' => 'emerald',
+            ])
+                @include('partials.equipment-work-route-fields', [
+                    'routeZones' => $routeZones,
+                    'selectedRouteZoneIds' => $printer ? $printer->parentZones->pluck('id')->all() : [],
+                    'fl' => $fl,
+                    'fe' => $fe,
                 ])
             @endcomponent
         </div>

@@ -23,7 +23,7 @@
             @include('scales.partials.form-content', [
                 'scale' => null,
                 'hospitals' => $hospitals,
-                'parentZoneRoutes' => $parentZoneRoutes,
+                'routeZones' => $routeZones,
                 'suggestedQrCode' => $suggestedQrCode,
                 'cancelUrl' => route('scales.index'),
             ])
@@ -33,9 +33,6 @@
 @endsection
 
 @push('scripts')
-@include('scales.partials.form-placement-script', [
-    'parentZoneRoutes' => $parentZoneRoutes,
-    'hospitals' => $hospitals,
-])
+@include('scales.partials.form-placement-script', ['hospitals' => $hospitals])
 @include('scales.partials.form-qr-script')
 @endpush

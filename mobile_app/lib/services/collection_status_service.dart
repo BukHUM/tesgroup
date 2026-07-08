@@ -20,30 +20,37 @@ class CollectionStatusService {
     dynamic userinfo,
   }) async {
     if (MobileAppPolicy.shouldEnforceGps(userinfo)) {
-      final gpsOk = await GpsRequirement.ensureEnabled(context);
+      final gpsOk = await GpsRequirement.ensureEnabled(
+        context,
+        reuseRecentOk: true,
+      );
       if (!gpsOk) {
         return StatusActionResult.failed('ต้องเปิด GPS ก่อนเช็คอิน');
       }
     }
 
-    if (!MobileAppPolicy.bypassProximity(userinfo)) {
-      final proximity = await HospitalProximity.checkWithinKm(
-        hosLat: hospitalLat,
-        hosLng: hospitalLng,
-      );
-      if (!proximity.within) {
-        return StatusActionResult.failed(proximity.userMessage);
-      }
-    }
-
-    double? lat;
-    double? lng;
     final fallbackLat = double.tryParse(hospitalLat.trim());
     final fallbackLng = double.tryParse(hospitalLng.trim());
+    double? lat;
+    double? lng;
     try {
-      final pos = await GeoLocateServices().getUserLocation();
+      final pos = (await GeoLocateServices().getPositionForCheckIn()).position;
+      if (pos == null) {
+        throw StateError('no position');
+      }
       lat = pos.latitude;
       lng = pos.longitude;
+
+      if (!MobileAppPolicy.bypassProximity(userinfo)) {
+        final proximity = HospitalProximity.evaluateFromPosition(
+          position: pos,
+          hosLat: hospitalLat,
+          hosLng: hospitalLng,
+        );
+        if (!proximity.within) {
+          return StatusActionResult.failed(proximity.userMessage);
+        }
+      }
     } catch (_) {
       if (MobileAppPolicy.bypassGps(userinfo) &&
           fallbackLat != null &&

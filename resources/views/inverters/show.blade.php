@@ -130,17 +130,21 @@
                     @endcomponent
 
                     @component('partials.show-section', [
+                        'id' => 'inverter-show-routes',
+                        'title' => 'สายงานที่รับผิดชอบ',
+                        'icon' => 'fas fa-route',
+                        'accent' => 'emerald',
+                    ])
+                        @include('partials.equipment-work-routes-show', ['parentZones' => $inverter->parentZones])
+                    @endcomponent
+
+                    @component('partials.show-section', [
                         'id' => 'inverter-show-location',
                         'title' => 'สถานที่ตั้งและโรงพยาบาล',
                         'icon' => 'fas fa-map-marker-alt',
                         'accent' => 'emerald',
                     ])
                         <dl class="grid grid-cols-1 {{ $fg }} sm:grid-cols-2">
-                            @if($routeLabel)
-                            @component('partials.show-detail-field', ['label' => 'สายงาน', 'colSpan' => 'sm:col-span-2'])
-                                <span class="font-medium text-primary-700">{{ $routeLabel }}</span>
-                            @endcomponent
-                            @endif
                             @component('partials.show-detail-field', ['label' => 'โรงพยาบาล', 'colSpan' => 'sm:col-span-2'])
                                 @if($hospital)
                                     <a href="{{ route('hospitals.show', $hospital) }}" class="font-medium text-primary-600 hover:underline">

@@ -13,6 +13,7 @@ use App\Services\CarQrPdfExporter;
 use App\Services\CarWorkRouteTransferService;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\TransactionTables;
+use App\Support\VehicleMobileScanDisplay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -274,6 +275,8 @@ class CarController extends Controller
         }
 
         $parentZoneRoutes = $this->parentZoneRoutesForSelect();
+
+        VehicleMobileScanDisplay::warmFallbackCacheForCars($cars);
 
         return view('vehicles.index', compact('cars', 'stats', 'factories', 'parentZoneRoutes'));
     }

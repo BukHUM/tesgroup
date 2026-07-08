@@ -1,8 +1,6 @@
 @php
     $scale = $scale ?? null;
     $hospitals = $hospitals ?? collect();
-    $parentZoneRoutes = $parentZoneRoutes ?? collect();
-    $formRouteId = $formRouteId ?? old('route_parent_zone_id');
     $fl = $fl ?? 'mb-2 block text-sm font-medium text-gray-700';
     $fe = $fe ?? 'mt-1.5 text-sm text-red-600';
     $fh = $fh ?? 'mt-2 text-[11px] leading-relaxed text-gray-500';
@@ -11,19 +9,6 @@
 @endphp
 
 <div class="{{ $fStack }}">
-    @include('partials.searchable-route-dropdown', [
-        'prefix' => 'scale_route',
-        'hiddenName' => 'route_parent_zone_id',
-        'hiddenId' => 'route_parent_zone_id',
-        'routes' => $parentZoneRoutes,
-        'selectedId' => $formRouteId,
-        'showRegion' => true,
-        'required' => true,
-        'inputClass' => $fc,
-        'labelClass' => $fl,
-        'hint' => 'เลือกสายงานที่ติดตั้งเครื่องชั่ง — จากนั้นจึงเลือกโรงพยาบาลในสายงานได้',
-    ])
-
     @include('partials.searchable-hospital-dropdown', [
         'prefix' => 'scale_hospital',
         'hiddenName' => 'hospital_id',
@@ -33,13 +18,9 @@
         'inputClass' => $fc,
         'labelClass' => $fl,
         'hintId' => 'scale-hospital-hint',
-        'required' => true,
-        'label' => 'โรงพยาบาล',
+        'standalone' => true,
+        'label' => 'โรงพยาบาล (ไม่บังคับ)',
     ])
-
-    @error('route_parent_zone_id')
-        <p class="{{ $fe }}">{{ $message }}</p>
-    @enderror
 
     <div>
         <label for="department" class="{{ $fl }}">แผนก/หน่วยงาน</label>
