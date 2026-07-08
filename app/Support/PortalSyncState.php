@@ -217,15 +217,97 @@ final class PortalSyncState
 
     /**
      * @param  array<string, mixed>  $confirmationStatus
-     * @return array{weights_complete: bool, photos_complete: bool, pin_active: bool}
+     * @return array{weights_complete: bool, photos_complete: bool, pin_configured: bool, pin_ready: bool}
      */
     public static function evidenceChecklist(array $confirmationStatus, float $totalKg): array
     {
+        $weightsComplete = $totalKg > 0;
+        $photosComplete = ($confirmationStatus['photos_complete'] ?? false) === true;
+        $pinConfigured = ($confirmationStatus['pin_active'] ?? false) === true;
+
         return [
-            'weights_complete' => $totalKg > 0,
-            'photos_complete' => ($confirmationStatus['photos_complete'] ?? false) === true,
-            'pin_active' => ($confirmationStatus['pin_active'] ?? false) === true,
+            'weights_complete' => $weightsComplete,
+            'photos_complete' => $photosComplete,
+            'pin_configured' => $pinConfigured,
+            'pin_ready' => $weightsComplete && $photosComplete && $pinConfigured,
         ];
+    }
+
+    /**
+     * ขั้นตอน workflow น้ำหนัก/รูป/PIN สำหรับ stepper บนพอร์ทัล
+     *
+     * @param  array<string, mixed>  $confirmationStatus
+     * @param  array{weights_at?: ?string, photos_at?: ?string, pin_ready_at?: ?string, confirmed_at?: ?string}  $timestamps
+     * @return list<array{key: string, label: string, icon: string, tone: string, state: string, status_label: string, completed_at: ?string}>
+     */
+    public static function evidenceWorkflowSteps(array $confirmationStatus, float $totalKg, array $timestamps = []): array
+    {
+        $weightsComplete = $totalKg > 0;
+        $photosComplete = ($confirmationStatus['photos_complete'] ?? false) === true;
+        $pinConfigured = ($confirmationStatus['pin_active'] ?? false) === true;
+        $pinReady = $weightsComplete && $photosComplete && $pinConfigured;
+        $confirmed = ($confirmationStatus['confirmed'] ?? false) === true
+            || ! empty($timestamps['confirmed_at']);
+
+        $definitions = [
+            ['key' => 'weights', 'label' => 'บันทึกน้ำหนัก', 'icon' => 'fa-weight-scale', 'tone' => 'weight'],
+            ['key' => 'photos', 'label' => 'ถ่ายรูปหลักฐาน', 'icon' => 'fa-camera', 'tone' => 'photo'],
+            ['key' => 'pin_ready', 'label' => 'พร้อมยืนยัน PIN', 'icon' => 'fa-key', 'tone' => 'pin'],
+        ];
+
+        $completions = [
+            'weights' => $weightsComplete,
+            'photos' => $photosComplete,
+            'pin_ready' => $pinReady,
+        ];
+
+        $timestampKeys = [
+            'weights' => 'weights_at',
+            'photos' => 'photos_at',
+            'pin_ready' => 'pin_ready_at',
+        ];
+
+        $activeKey = null;
+        foreach (array_keys($completions) as $key) {
+            if (! $completions[$key]) {
+                $activeKey = $key;
+                break;
+            }
+        }
+
+        $steps = [];
+        foreach ($definitions as $definition) {
+            $key = $definition['key'];
+            $done = $completions[$key];
+            $state = $done ? 'done' : ($activeKey === $key ? 'active' : 'pending');
+
+            $statusLabel = match (true) {
+                $done => 'เสร็จแล้ว',
+                $key === 'pin_ready' && $weightsComplete && $photosComplete && ! $pinConfigured => 'รอตั้ง PIN ที่โรงกำจัด',
+                $state === 'active' => 'กำลังดำเนินการ',
+                default => 'รอดำเนินการ',
+            };
+
+            $steps[] = array_merge($definition, [
+                'state' => $state,
+                'status_label' => $statusLabel,
+                'completed_at' => $done ? ($timestamps[$timestampKeys[$key]] ?? null) : null,
+            ]);
+        }
+
+        if ($confirmed) {
+            $steps[] = [
+                'key' => 'confirmed',
+                'label' => 'ยืนยัน PIN แล้ว',
+                'icon' => 'fa-circle-check',
+                'tone' => 'confirmed',
+                'state' => 'done',
+                'status_label' => 'เสร็จแล้ว',
+                'completed_at' => $timestamps['confirmed_at'] ?? null,
+            ];
+        }
+
+        return $steps;
     }
 
     private static function syncStatus(Transaction $transaction): string

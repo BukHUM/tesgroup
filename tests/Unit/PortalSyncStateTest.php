@@ -102,6 +102,31 @@ class PortalSyncStateTest extends TestCase
         );
     }
 
+    public function test_evidence_checklist_pin_ready_requires_weights_and_photos(): void
+    {
+        $checklist = PortalSyncState::evidenceChecklist([
+            'photos_complete' => false,
+            'pin_active' => true,
+        ], 0);
+
+        $this->assertFalse($checklist['pin_ready']);
+        $this->assertTrue($checklist['pin_configured']);
+    }
+
+    public function test_evidence_workflow_steps_marks_pin_ready_only_when_prerequisites_met(): void
+    {
+        $steps = PortalSyncState::evidenceWorkflowSteps([
+            'photos_complete' => false,
+            'pin_active' => true,
+            'confirmed' => false,
+        ], 0);
+
+        $pinStep = collect($steps)->firstWhere('key', 'pin_ready');
+        $this->assertNotNull($pinStep);
+        $this->assertSame('pending', $pinStep['state']);
+        $this->assertNull($pinStep['completed_at']);
+    }
+
     public function test_evidence_workflow_hidden_before_collection_starts(): void
     {
         $transaction = (object) [

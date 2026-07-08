@@ -24,12 +24,13 @@
     $canConfirm = $portalSyncState === \App\Support\PortalSyncState::READY_TO_CONFIRM;
     $isConfirmed = $portalSyncState === \App\Support\PortalSyncState::CONFIRMED;
     $evidenceChecklist = $review['evidence_checklist'] ?? [];
+    $evidenceSteps = $review['evidence_steps'] ?? [];
     $showEvidenceWorkflow = !empty($review['show_evidence_workflow']);
     $showWeightsTable = $totalKg > 0;
     $pinNotSet = $showEvidenceWorkflow
         && ! $canConfirm
         && ! $isConfirmed
-        && empty($evidenceChecklist['pin_active'])
+        && empty($evidenceChecklist['pin_configured'])
         && \App\Support\TransactionListStatus::hasOperationalActivity($transaction);
 @endphp
 
@@ -53,21 +54,63 @@
             <div class="portal-detail-banner__icon" aria-hidden="true">
                 <i class="fas {{ $detailBanner['icon'] ?? 'fa-truck-clock' }}"></i>
             </div>
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1">
                 <p class="portal-detail-banner__title">{{ $detailBanner['label'] }}</p>
-                @if(!empty($detailBanner['hint']))
+                @if($isConfirmed)
+                    <p class="portal-detail-banner__hint mt-1">
+                        @if(!empty($confirm['confirmed_at']))
+                            ยืนยันเมื่อ {{ \Carbon\Carbon::parse($confirm['confirmed_at'])->format('d/m/Y H:i') }}
+                        @endif
+                        @if(($confirm['confirmed_via'] ?? '') === 'portal')
+                            <span>· ผ่านพอร์ทัลลูกค้า</span>
+                        @endif
+                    </p>
+                    @if(!empty($confirmationConfirmer['line_user_id']))
+                        <p class="portal-detail-banner__hint mt-1">
+                            <i class="fab fa-line" aria-hidden="true"></i>
+                            LINE ID ผู้ยืนยัน:
+                            <span class="font-mono">{{ $confirmationConfirmer['line_user_id'] }}</span>
+                            @if(!empty($confirmationConfirmer['display_name']))
+                                <span>· {{ $confirmationConfirmer['display_name'] }}</span>
+                            @endif
+                        </p>
+                    @endif
+                    <a href="{{ route('portal.transactions.receipt', $transaction->id) }}" class="portal-btn portal-btn--secondary mt-3 inline-flex">
+                        <i class="fas fa-receipt mr-1"></i> ดู/พิมพ์ใบเสร็จ
+                    </a>
+                @elseif(!empty($detailBanner['hint']))
                     <p class="portal-detail-banner__hint">{{ $detailBanner['hint'] }}</p>
                 @endif
-                @if($isConfirmed && !empty($confirmationConfirmer['line_user_id']))
+            </div>
+        </div>
+    @elseif($isConfirmed)
+        <div class="portal-detail-banner portal-detail-banner--confirmed mt-4">
+            <div class="portal-detail-banner__icon" aria-hidden="true">
+                <i class="fas fa-circle-check"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+                <p class="portal-detail-banner__title">ยืนยันการเก็บขนแล้ว</p>
+                @if(!empty($confirm['confirmed_at']))
                     <p class="portal-detail-banner__hint mt-1">
-                        <i class="fab fa-line" aria-hidden="true"></i>
-                        ยืนยันโดย LINE
-                        <span class="font-mono">{{ $confirmationConfirmer['line_user_id'] }}</span>
-                        @if(!empty($confirmationConfirmer['display_name']))
-                            <span>({{ $confirmationConfirmer['display_name'] }})</span>
+                        ยืนยันเมื่อ {{ \Carbon\Carbon::parse($confirm['confirmed_at'])->format('d/m/Y H:i') }}
+                        @if(($confirm['confirmed_via'] ?? '') === 'portal')
+                            <span>· ผ่านพอร์ทัลลูกค้า</span>
                         @endif
                     </p>
                 @endif
+                @if(!empty($confirmationConfirmer['line_user_id']))
+                    <p class="portal-detail-banner__hint mt-1">
+                        <i class="fab fa-line" aria-hidden="true"></i>
+                        LINE ID ผู้ยืนยัน:
+                        <span class="font-mono">{{ $confirmationConfirmer['line_user_id'] }}</span>
+                        @if(!empty($confirmationConfirmer['display_name']))
+                            <span>· {{ $confirmationConfirmer['display_name'] }}</span>
+                        @endif
+                    </p>
+                @endif
+                <a href="{{ route('portal.transactions.receipt', $transaction->id) }}" class="portal-btn portal-btn--secondary mt-3 inline-flex">
+                    <i class="fas fa-receipt mr-1"></i> ดู/พิมพ์ใบเสร็จ
+                </a>
             </div>
         </div>
     @endif
@@ -100,31 +143,6 @@
                 </div>
                 <button type="submit" class="portal-btn portal-btn--primary">ยืนยันน้ำหนัก</button>
             </form>
-        </div>
-    @elseif($isConfirmed)
-        <div class="portal-pin-panel portal-pin-panel--success mt-4">
-            <p class="text-sm font-semibold text-emerald-700">
-                <i class="fas fa-check-circle mr-1"></i> ยืนยันน้ำหนักแล้ว
-                @if(!empty($confirm['confirmed_at']))
-                    · {{ \Carbon\Carbon::parse($confirm['confirmed_at'])->format('d/m/Y H:i') }}
-                @endif
-                @if(($confirm['confirmed_via'] ?? '') === 'portal')
-                    <span class="font-normal text-gray-600">· ผ่านพอร์ทัลลูกค้า</span>
-                @endif
-            </p>
-            @if(!empty($confirmationConfirmer['line_user_id']))
-                <p class="mt-1 text-xs text-gray-600">
-                    <i class="fab fa-line mr-0.5" aria-hidden="true"></i>
-                    LINE ID ผู้ยืนยัน:
-                    <span class="font-mono text-gray-800">{{ $confirmationConfirmer['line_user_id'] }}</span>
-                    @if(!empty($confirmationConfirmer['display_name']))
-                        <span>· {{ $confirmationConfirmer['display_name'] }}</span>
-                    @endif
-                </p>
-            @endif
-            <a href="{{ route('portal.transactions.receipt', $transaction->id) }}" class="portal-btn portal-btn--secondary mt-3 inline-flex">
-                <i class="fas fa-receipt mr-1"></i> ดู/พิมพ์ใบเสร็จ
-            </a>
         </div>
     @endif
 
@@ -205,30 +223,7 @@
         <div class="mt-4 border-t border-gray-100 pt-4">
             <h2 class="portal-section-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i> สรุปน้ำหนักและหลักฐาน</h2>
 
-            @if(!$canConfirm && !$isConfirmed)
-                <div class="portal-evidence-grid mb-3">
-                    @php
-                        $checklistItems = [
-                            ['key' => 'weights_complete', 'label' => 'น้ำหนักบันทึกแล้ว', 'icon' => 'fa-weight-scale', 'tone' => 'weight'],
-                            ['key' => 'photos_complete', 'label' => 'รูปหลักฐานครบ', 'icon' => 'fa-camera', 'tone' => 'photo'],
-                            ['key' => 'pin_active', 'label' => 'พร้อมยืนยัน PIN', 'icon' => 'fa-key', 'tone' => 'pin'],
-                        ];
-                    @endphp
-                    @foreach($checklistItems as $item)
-                        @php $done = !empty($evidenceChecklist[$item['key']]); @endphp
-                        <div class="portal-evidence-card {{ $done ? 'portal-evidence-card--done' : '' }} portal-evidence-card--{{ $item['tone'] }}">
-                            <div class="portal-evidence-card__icon" aria-hidden="true">
-                                <i class="fas {{ $item['icon'] }}"></i>
-                            </div>
-                            <div class="min-w-0">
-                                <p class="portal-evidence-card__label">{{ $item['label'] }}</p>
-                                <p class="portal-evidence-card__status">{{ $done ? 'ครบแล้ว' : 'รอดำเนินการ' }}</p>
-                            </div>
-                            <i class="fas {{ $done ? 'fa-circle-check' : 'fa-circle' }} portal-evidence-card__mark" aria-hidden="true"></i>
-                        </div>
-                    @endforeach
-                </div>
-            @endif
+            @include('portal.partials.evidence-stepper', ['evidenceSteps' => $evidenceSteps])
 
             @if($showWeightsTable && !empty($weights))
                 <div class="overflow-x-auto rounded-lg border border-gray-100">

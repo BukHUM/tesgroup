@@ -67,6 +67,7 @@ class PortalCollectionConfirmPresenterTest extends TestCase
             $table->decimal('tank_weight', 10, 2)->default(0);
             $table->decimal('waste_weight', 10, 2)->default(0);
             $table->decimal('tank_waste_weight', 10, 2)->default(0);
+            $table->timestamps();
         });
 
         Schema::create('tb_transaction_customer_confirmation', function (Blueprint $table) {
@@ -83,6 +84,7 @@ class PortalCollectionConfirmPresenterTest extends TestCase
             $table->string('kind', 32)->default('evidence');
             $table->string('storage_path', 255)->nullable();
             $table->integer('inactive')->default(0);
+            $table->timestamp('taken_at')->nullable();
             $table->timestamps();
         });
     }
@@ -238,5 +240,87 @@ class PortalCollectionConfirmPresenterTest extends TestCase
         $this->assertSame(PortalSyncState::SYNCING, $review['portal_sync_state']);
         $this->assertSame('ทีมเก็บขนกำลังบันทึกข้อมูล', $review['portal_sync_label']);
         $this->assertFalse($review['evidence_checklist']['weights_complete']);
+    }
+
+    public function test_for_transaction_pin_ready_false_when_weights_missing(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Portal Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'checked_in_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txn = \App\Models\Transaction::query()->find($txnId);
+        $review = app(PortalCollectionConfirmPresenter::class)->forTransaction($txn);
+
+        $this->assertTrue($review['evidence_checklist']['pin_configured']);
+        $this->assertFalse($review['evidence_checklist']['pin_ready']);
+
+        $pinStep = collect($review['evidence_steps'])->firstWhere('key', 'pin_ready');
+        $this->assertNotNull($pinStep);
+        $this->assertSame('pending', $pinStep['state']);
+    }
+
+    public function test_for_transaction_evidence_steps_include_timestamps_when_complete(): void
+    {
+        $weightsAt = now()->subMinutes(20);
+        $photosAt = now()->subMinutes(10);
+
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Portal Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'checked_in_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_dtl')->insert([
+            'transaction_id' => $txnId,
+            'inactive' => 0,
+            'seq' => 1,
+            'tank_waste_weight' => 8.0,
+            'created_at' => $weightsAt,
+            'updated_at' => $weightsAt,
+        ]);
+
+        DB::table('tb_transaction_collection_photo')->insert([
+            'transaction_id' => $txnId,
+            'kind' => 'evidence',
+            'storage_path' => 'collection-photos/'.$txnId.'/a.jpg',
+            'inactive' => 0,
+            'taken_at' => $photosAt,
+            'created_at' => $photosAt,
+            'updated_at' => $photosAt,
+        ]);
+
+        $txn = \App\Models\Transaction::query()->find($txnId);
+        $review = app(PortalCollectionConfirmPresenter::class)->forTransaction($txn);
+
+        $weightsStep = collect($review['evidence_steps'])->firstWhere('key', 'weights');
+        $photosStep = collect($review['evidence_steps'])->firstWhere('key', 'photos');
+        $pinStep = collect($review['evidence_steps'])->firstWhere('key', 'pin_ready');
+
+        $this->assertNotNull($weightsStep['completed_at']);
+        $this->assertNotNull($photosStep['completed_at']);
+        $this->assertNotNull($pinStep['completed_at']);
+        $this->assertSame('done', $pinStep['state']);
     }
 }

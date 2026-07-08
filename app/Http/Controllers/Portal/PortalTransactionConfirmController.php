@@ -84,22 +84,32 @@ class PortalTransactionConfirmController extends Controller
 
         if ($row->customer_confirmed_at === null) {
             return view('portal.transactions.receipt', $shared + [
-                'previewB64' => '',
+                'imageUrl' => null,
+                'downloadUrl' => null,
                 'notReady' => true,
             ]);
         }
 
         $previewB64 = $this->receiptPreviewBase64($row);
+        $hasImage = $previewB64 !== '';
 
         return view('portal.transactions.receipt', $shared + [
-            'previewB64' => $previewB64,
-            'downloadUrl' => $previewB64 !== ''
-                ? route('portal.transactions.receipt.download', $transaction)
-                : null,
+            'imageUrl' => $hasImage ? route('portal.transactions.receipt.image', $transaction) : null,
+            'downloadUrl' => $hasImage ? route('portal.transactions.receipt.download', $transaction) : null,
         ]);
     }
 
+    public function receiptImage(int $transaction): Response
+    {
+        return $this->receiptPngResponse($transaction, inline: true);
+    }
+
     public function receiptDownload(int $transaction): Response
+    {
+        return $this->receiptPngResponse($transaction, inline: false);
+    }
+
+    private function receiptPngResponse(int $transaction, bool $inline): Response
     {
         $hospitalId = (int) PortalSession::hospitalId();
         PortalSession::assertHospitalAllowed($hospitalId);
@@ -107,19 +117,31 @@ class PortalTransactionConfirmController extends Controller
         $row = $this->portalQuery->findForPortal($hospitalId, $transaction);
         abort_if(! $row || $row->customer_confirmed_at === null, 404);
 
-        $previewB64 = $this->receiptPreviewBase64($row);
-        abort_if($previewB64 === '', 404);
-
-        $binary = base64_decode($previewB64, true);
-        abort_if($binary === false, 404);
+        $binary = $this->receiptPreviewBinary($row);
+        abort_if($binary === null, 404);
 
         $filename = 'receipt-'.preg_replace('/[^a-zA-Z0-9._-]+/', '-', $row->display_ref_no).'.png';
+        $disposition = $inline
+            ? 'inline; filename="'.$filename.'"'
+            : 'attachment; filename="'.$filename.'"';
 
         return response($binary, 200, [
             'Content-Type' => 'image/png',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
-            'Cache-Control' => 'private, no-store',
+            'Content-Disposition' => $disposition,
+            'Cache-Control' => 'private, max-age=60',
         ]);
+    }
+
+    private function receiptPreviewBinary(Transaction $row): ?string
+    {
+        $previewB64 = $this->receiptPreviewBase64($row);
+        if ($previewB64 === '') {
+            return null;
+        }
+
+        $binary = base64_decode($previewB64, true);
+
+        return $binary !== false ? $binary : null;
     }
 
     private function receiptPreviewBase64(Transaction $row): string

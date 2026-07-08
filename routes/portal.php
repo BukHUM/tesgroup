@@ -46,6 +46,9 @@ Route::prefix('portal')->name('portal.')->middleware(['web'])->group(function ()
                 Route::get('/transactions/{transaction}/receipt', [PortalTransactionConfirmController::class, 'receipt'])
                     ->whereNumber('transaction')
                     ->name('transactions.receipt');
+                Route::get('/transactions/{transaction}/receipt/image', [PortalTransactionConfirmController::class, 'receiptImage'])
+                    ->whereNumber('transaction')
+                    ->name('transactions.receipt.image');
                 Route::get('/transactions/{transaction}/receipt/download', [PortalTransactionConfirmController::class, 'receiptDownload'])
                     ->whereNumber('transaction')
                     ->name('transactions.receipt.download');

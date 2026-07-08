@@ -19,7 +19,7 @@
         <a href="{{ route('portal.transactions.show', $transaction->id) }}" class="portal-btn portal-btn--secondary mt-4 inline-flex">
             <i class="fas fa-arrow-left mr-1"></i> กลับรายละเอียด
         </a>
-    @elseif($previewB64 !== '')
+    @elseif(!empty($imageUrl))
         <div class="portal-receipt-actions mt-4 flex flex-wrap gap-2">
             @if(!empty($downloadUrl))
                 <a href="{{ $downloadUrl }}" class="portal-btn portal-btn--primary inline-flex" download>
@@ -29,15 +29,24 @@
             <button type="button" class="portal-btn portal-btn--secondary inline-flex" onclick="window.print()">
                 <i class="fas fa-print" aria-hidden="true"></i> พิมพ์
             </button>
-            <a href="data:image/png;base64,{{ $previewB64 }}" target="_blank" rel="noopener"
-               class="portal-btn portal-btn--secondary inline-flex">
-                <i class="fas fa-up-right-from-square" aria-hidden="true"></i> เปิดเต็มจอ
-            </a>
+            <button type="button"
+                    class="portal-btn portal-btn--secondary inline-flex portal-lightbox-trigger"
+                    data-lightbox-src="{{ $imageUrl }}"
+                    data-lightbox-title="ใบเสร็จ {{ $transaction->display_ref_no }}">
+                <i class="fas fa-expand" aria-hidden="true"></i> เปิดเต็มจอ
+            </button>
         </div>
         <div class="portal-receipt-preview mt-4 overflow-auto rounded-lg border border-gray-200 bg-white p-2">
-            <img src="data:image/png;base64,{{ $previewB64 }}" alt="ใบเสร็จ {{ $transaction->display_ref_no }}" class="portal-receipt-image mx-auto max-w-full">
+            <button type="button"
+                    class="portal-lightbox-trigger portal-receipt-image-trigger block w-full"
+                    data-lightbox-src="{{ $imageUrl }}"
+                    data-lightbox-title="ใบเสร็จ {{ $transaction->display_ref_no }}"
+                    aria-label="ขยายดูใบเสร็จ">
+                <img src="{{ $imageUrl }}" alt="ใบเสร็จ {{ $transaction->display_ref_no }}" class="portal-receipt-image mx-auto max-w-full">
+            </button>
         </div>
-        <p class="mt-3 text-sm text-gray-600">ซูมด้วยการขยายนิ้วบนรูป หรือกดดาวน์โหลดเพื่อบันทึกลงเครื่อง</p>
+        <p class="mt-3 text-sm text-gray-600">แตะที่รูปเพื่อขยาย หรือกดดาวน์โหลดเพื่อบันทึกลงเครื่อง</p>
+        @include('portal.partials.image-lightbox')
     @else
         <p class="mt-4 text-sm text-amber-700">ไม่พบข้อมูลใบเสร็จ — ติดต่อ TES Group</p>
     @endif
