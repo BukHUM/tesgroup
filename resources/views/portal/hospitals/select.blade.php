@@ -42,6 +42,23 @@
                             <p class="portal-hospital-card__meta">
                                 งานล่วงหน้าเหลือ <strong>{{ number_format($h['upcoming_count']) }}</strong> รายการ
                             </p>
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                @php
+                                    $contractBadge = match ($h['contract_status'] ?? '') {
+                                        'expired' => 'portal-contract-badge--expired',
+                                        'expiring' => 'portal-contract-badge--expiring',
+                                        'active' => 'portal-contract-badge--active',
+                                        default => 'portal-contract-badge--neutral',
+                                    };
+                                @endphp
+                                <span class="portal-hospital-card__badge {{ $contractBadge }}">{{ $h['contract_status_label'] ?? 'สัญญา' }}</span>
+                                @if(($h['awaiting_confirm'] ?? 0) > 0)
+                                    <span class="portal-hospital-card__badge portal-hospital-card__badge--pin">
+                                        <i class="fas fa-key text-[10px]" aria-hidden="true"></i>
+                                        รอยืนยัน {{ number_format($h['awaiting_confirm']) }}
+                                    </span>
+                                @endif
+                            </div>
                         </div>
                         <i class="fas fa-chevron-right shrink-0 text-gray-400 mt-1" aria-hidden="true"></i>
                     </div>

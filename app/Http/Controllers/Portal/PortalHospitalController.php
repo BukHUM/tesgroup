@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Hospital;
 use App\Services\Portal\CustomerPortalQueryService;
 use App\Services\Portal\PortalAuthService;
+use App\Services\Portal\PortalCollectionConfirmPresenter;
 use App\Services\Portal\PortalHospitalRememberService;
 use App\Support\PortalRedirects;
 use App\Support\PortalSession;
@@ -18,6 +19,7 @@ class PortalHospitalController extends Controller
         private readonly PortalAuthService $auth,
         private readonly CustomerPortalQueryService $portalQuery,
         private readonly PortalHospitalRememberService $remember,
+        private readonly PortalCollectionConfirmPresenter $confirmPresenter,
     ) {}
 
     public function select(): View|RedirectResponse
@@ -41,12 +43,16 @@ class PortalHospitalController extends Controller
 
         $cards = $hospitals->map(function (Hospital $h) {
             $upcoming = $this->portalQuery->upcomingSummary((int) $h->id);
+            $contract = $this->portalQuery->contractSummary($h);
 
             return [
                 'id' => $h->id,
                 'name' => $h->hospital_name,
                 'code' => $h->hospital_code,
                 'upcoming_count' => $upcoming['upcoming_count'],
+                'contract_status' => $contract['contract_status'],
+                'contract_status_label' => $contract['contract_status_label'],
+                'awaiting_confirm' => $this->confirmPresenter->countAwaitingForHospital((int) $h->id),
             ];
         });
 

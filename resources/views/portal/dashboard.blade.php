@@ -9,19 +9,19 @@
 @section('content')
 <div class="portal-stat-grid">
     <a href="{{ route('portal.transactions.index', ['tab' => 'pending']) }}" class="hospital-stat-card hospital-stat-card--amber">
-        <p class="text-amber-600">{{ $counts['pending_today'] }}</p>
+        <p class="portal-stat-card__value portal-stat-card__value--amber">{{ $counts['pending_today'] }}</p>
         <p>รอวันนี้</p>
     </a>
     <a href="{{ route('portal.transactions.index', ['tab' => 'in_progress']) }}" class="hospital-stat-card hospital-stat-card--blue">
-        <p class="text-blue-600">{{ $counts['in_progress'] }}</p>
+        <p class="portal-stat-card__value portal-stat-card__value--blue">{{ $counts['in_progress'] }}</p>
         <p>กำลังดำเนินการ</p>
     </a>
     <a href="{{ route('portal.transactions.index', ['tab' => 'completed']) }}" class="hospital-stat-card hospital-stat-card--green">
-        <p class="text-green-600">{{ $counts['completed_month'] }}</p>
+        <p class="portal-stat-card__value portal-stat-card__value--green">{{ $counts['completed_month'] }}</p>
         <p>ยืนยันเดือนนี้</p>
     </a>
     <a href="{{ route('portal.transactions.index', ['tab' => 'overdue']) }}" class="hospital-stat-card hospital-stat-card--red">
-        <p class="text-red-600">{{ $counts['overdue'] }}</p>
+        <p class="portal-stat-card__value portal-stat-card__value--red">{{ $counts['overdue'] }}</p>
         <p>ค้างเกินกำหนด</p>
     </a>
 </div>
@@ -44,42 +44,19 @@
 @endif
 
 <div class="tes-card tes-card-static portal-card">
-    <h2 class="portal-card__title"><i class="fas fa-file-contract"></i> สัญญา</h2>
-    <dl class="grid grid-cols-2 gap-3 text-sm">
-        <div>
-            <dt class="portal-label mb-0">เริ่มสัญญา</dt>
-            <dd class="font-semibold text-gray-900">{{ $contract['contract_start'] ?? '—' }}</dd>
-        </div>
-        <div>
-            <dt class="portal-label mb-0">สิ้นสุดสัญญา</dt>
-            <dd class="font-semibold text-gray-900">{{ $contract['contract_end'] ?? '—' }}</dd>
-        </div>
-    </dl>
-    @php
-        $badgeClass = match ($contract['contract_status']) {
-            'expired' => 'bg-red-100 text-red-800',
-            'expiring' => 'bg-amber-100 text-amber-900',
-            'active' => 'bg-green-100 text-green-800',
-            default => 'bg-gray-100 text-gray-700',
-        };
-    @endphp
-    <span class="mt-3 inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {{ $badgeClass }}">
-        {{ $contract['contract_status_label'] }}
-        @if($contract['days_remaining'] !== null && $contract['contract_status'] !== 'expired')
-            · เหลือ {{ $contract['days_remaining'] }} วัน
-        @endif
-    </span>
-    @if($hasContractDocument ?? false)
-        <a href="{{ route('portal.contract.download') }}" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:underline">
-            <i class="fas fa-file-pdf"></i> ดาวน์โหลดเอกสารสัญญา
+    <div class="flex items-start justify-between gap-2">
+        <h2 class="portal-card__title mb-0"><i class="fas fa-file-contract"></i> สัญญา</h2>
+        <a href="{{ route('portal.contract.show') }}" class="text-xs font-medium text-primary-600 hover:underline shrink-0">
+            ดูรายละเอียด
         </a>
-    @endif
-    @if(($contract['contract_status'] ?? '') === 'expiring')
-        <div class="portal-alert portal-alert--warning mt-3 mb-0 text-xs">
-            <i class="fas fa-triangle-exclamation shrink-0"></i>
-            <span>สัญญาใกล้หมดอายุ — กรุณาติดต่อ TES เพื่อต่อสัญญา</span>
-        </div>
-    @endif
+    </div>
+    <div class="mt-3">
+        @include('portal.partials.contract-summary', [
+            'contract' => $contract,
+            'hasContractDocument' => $hasContractDocument ?? false,
+            'compact' => true,
+        ])
+    </div>
 </div>
 
 @include('portal.partials.collection-schedule', compact('scheduleDisplay', 'scheduleStrict'))
@@ -161,7 +138,7 @@
 
 <div class="space-y-2">
     @if($vehicleTrackingEnabled ?? false)
-        <a href="{{ route('portal.tracking.index') }}" class="portal-btn portal-btn--primary portal-btn--block !bg-sky-600 hover:!bg-sky-700">
+        <a href="{{ route('portal.tracking.index') }}" class="portal-btn portal-btn--track portal-btn--block">
             <i class="fas fa-location-dot"></i> ตรวจสอบสถานะรถเก็บขน
         </a>
     @endif

@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use App\Services\DeployInfoService;
+use App\View\Composers\PortalHeaderComposer;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -101,6 +102,12 @@ class AppServiceProvider extends ServiceProvider
         $this->configurePortalRateLimiting();
         $this->configureMobileAppLogging();
         $this->shareDeployInfoWithLayouts();
+        $this->registerPortalViewComposers();
+    }
+
+    protected function registerPortalViewComposers(): void
+    {
+        View::composer('portal.partials.header', PortalHeaderComposer::class);
     }
 
     protected function shareDeployInfoWithLayouts(): void

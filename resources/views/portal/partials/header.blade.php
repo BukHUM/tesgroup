@@ -1,11 +1,15 @@
 @php
     $currentRoute = $currentRoute ?? '';
+    $vehicleTrackingEnabled = $vehicleTrackingEnabled ?? true;
     $nav = [
         'dashboard' => ['route' => 'portal.dashboard', 'label' => 'ภาพรวม', 'icon' => 'fa-chart-pie', 'match' => 'dashboard'],
         'tracking' => ['route' => 'portal.tracking.index', 'label' => 'ติดตามรถ', 'icon' => 'fa-location-dot', 'match' => 'tracking'],
         'transactions' => ['route' => 'portal.transactions.index', 'label' => 'รายการเก็บขน', 'icon' => 'fa-truck', 'match' => 'transactions'],
         'stats' => ['route' => 'portal.stats', 'label' => 'สถิติ', 'icon' => 'fa-chart-column', 'match' => 'stats'],
     ];
+    if (! $vehicleTrackingEnabled) {
+        unset($nav['tracking']);
+    }
 @endphp
 <header class="tes-portal-header">
     <div class="tes-portal-header__inner">

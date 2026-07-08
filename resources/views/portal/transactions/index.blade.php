@@ -7,7 +7,16 @@
 @endsection
 
 @section('content')
-@php $filterParams = $filters->queryParams(); @endphp
+@php
+    $filterParams = $filters->queryParams();
+    $today = now()->toDateString();
+    $datePresets = [
+        ['label' => 'วันนี้', 'from' => $today, 'to' => $today],
+        ['label' => '7 วัน', 'from' => now()->subDays(6)->toDateString(), 'to' => $today],
+        ['label' => '30 วัน', 'from' => now()->subDays(29)->toDateString(), 'to' => $today],
+        ['label' => 'เดือนนี้', 'from' => now()->startOfMonth()->toDateString(), 'to' => $today],
+    ];
+@endphp
 
 <details class="tes-card tes-card-static portal-card portal-filter mb-4" {{ $filters->hasAny() ? 'open' : '' }}>
     <summary class="text-sm font-medium text-gray-800 px-0 py-0">
@@ -18,6 +27,24 @@
     </summary>
     <form method="GET" action="{{ route('portal.transactions.index') }}" class="mt-3 space-y-3 border-t border-gray-100 pt-3">
         <input type="hidden" name="tab" value="{{ $tab }}">
+        <div>
+            <p class="portal-label mb-2">ช่วงวันที่ด่วน</p>
+            <div class="portal-date-chips">
+                @foreach($datePresets as $preset)
+                    @php
+                        $presetActive = $filters->dateFrom === $preset['from'] && $filters->dateTo === $preset['to'];
+                        $presetQuery = array_merge(['tab' => $tab], $filterParams, [
+                            'date_from' => $preset['from'],
+                            'date_to' => $preset['to'],
+                        ]);
+                    @endphp
+                    <a href="{{ route('portal.transactions.index', $presetQuery) }}"
+                       class="portal-date-chip {{ $presetActive ? 'portal-date-chip--active' : '' }}">
+                        {{ $preset['label'] }}
+                    </a>
+                @endforeach
+            </div>
+        </div>
         <div class="grid grid-cols-2 gap-2">
             <div>
                 <label for="date_from" class="portal-label">ตั้งแต่วันที่</label>
@@ -56,11 +83,20 @@
 @include('portal.partials.transaction-tabs', compact('tabs', 'tabCounts', 'tab', 'filterParams'))
 
 @if($transactions->isEmpty())
-    <div class="tes-card tes-card-static portal-empty">
+    <div class="tes-card tes-card-static portal-empty portal-empty--rich">
+        <div class="portal-empty__icon" aria-hidden="true"><i class="fas fa-inbox"></i></div>
         @if($filters->hasAny())
-            ไม่พบรายการตามเงื่อนไขที่เลือก
+            <p class="portal-empty__title">ไม่พบรายการตามเงื่อนไข</p>
+            <p class="portal-empty__hint">ลองปรับช่วงวันที่หรือล้างตัวกรอง</p>
+            <a href="{{ route('portal.transactions.index', ['tab' => $tab]) }}" class="portal-btn portal-btn--secondary mt-3 inline-flex">
+                ล้างตัวกรอง
+            </a>
         @else
-            ไม่มีรายการในหมวดนี้
+            <p class="portal-empty__title">ไม่มีรายการในหมวดนี้</p>
+            <p class="portal-empty__hint">ลองเลือกแท็บอื่นหรือดูภาพรวมบนแดชบอร์ด</p>
+            <a href="{{ route('portal.dashboard') }}" class="portal-btn portal-btn--secondary mt-3 inline-flex">
+                กลับภาพรวม
+            </a>
         @endif
     </div>
 @else

@@ -12,6 +12,7 @@ use App\Support\PortalSession;
 use App\Support\PortalSyncState;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class PortalTransactionConfirmController extends Controller
@@ -73,35 +74,68 @@ class PortalTransactionConfirmController extends Controller
         $row = $this->portalQuery->findForPortal($hospitalId, $transaction);
         abort_if(! $row, 404);
 
+        $hospital = $this->portalQuery->hospital($hospitalId);
+        $shared = [
+            'hospital' => $hospital,
+            'transaction' => $row,
+            'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
+            'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
+        ];
+
         if ($row->customer_confirmed_at === null) {
-            return view('portal.transactions.receipt', [
-                'hospital' => $this->portalQuery->hospital($hospitalId),
-                'transaction' => $row,
+            return view('portal.transactions.receipt', $shared + [
                 'previewB64' => '',
                 'notReady' => true,
-                'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
-                'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
             ]);
         }
 
+        $previewB64 = $this->receiptPreviewBase64($row);
+
+        return view('portal.transactions.receipt', $shared + [
+            'previewB64' => $previewB64,
+            'downloadUrl' => $previewB64 !== ''
+                ? route('portal.transactions.receipt.download', $transaction)
+                : null,
+        ]);
+    }
+
+    public function receiptDownload(int $transaction): Response
+    {
+        $hospitalId = (int) PortalSession::hospitalId();
+        PortalSession::assertHospitalAllowed($hospitalId);
+
+        $row = $this->portalQuery->findForPortal($hospitalId, $transaction);
+        abort_if(! $row || $row->customer_confirmed_at === null, 404);
+
+        $previewB64 = $this->receiptPreviewBase64($row);
+        abort_if($previewB64 === '', 404);
+
+        $binary = base64_decode($previewB64, true);
+        abort_if($binary === false, 404);
+
+        $filename = 'receipt-'.preg_replace('/[^a-zA-Z0-9._-]+/', '-', $row->display_ref_no).'.png';
+
+        return response($binary, 200, [
+            'Content-Type' => 'image/png',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    private function receiptPreviewBase64(Transaction $row): string
+    {
         $txn = $this->docA5->resolveTransaction((string) ($row->ref_no ?? $row->id));
-        abort_if($txn === null, 404);
+        if ($txn === null) {
+            return '';
+        }
 
         $manifest = $this->docA5->renderManifest($txn, 'receipt');
-        $previewB64 = '';
         foreach ($manifest as $item) {
             if (($item['DOC'] ?? '') === 'receipt' || isset($item['URL'])) {
-                $previewB64 = (string) ($item['URL'] ?? '');
-                break;
+                return (string) ($item['URL'] ?? '');
             }
         }
 
-        return view('portal.transactions.receipt', [
-            'hospital' => $this->portalQuery->hospital($hospitalId),
-            'transaction' => $row,
-            'previewB64' => $previewB64,
-            'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
-            'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
-        ]);
+        return '';
     }
 }

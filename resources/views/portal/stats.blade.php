@@ -14,13 +14,22 @@
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
     <p class="text-xs text-gray-500">{{ $r['range_label'] }}</p>
-    <div class="portal-segment">
-        @foreach([3 => '3 เดือน', 6 => '6 เดือน', 12 => '12 เดือน'] as $m => $label)
-            <a href="{{ route('portal.stats', ['months' => $m]) }}"
-               class="portal-segment__item {{ $months === $m ? 'portal-segment__item--active' : '' }}">
-                {{ $label }}
+    <div class="flex flex-wrap items-center gap-2">
+        <div class="portal-segment">
+            @foreach([3 => '3 เดือน', 6 => '6 เดือน', 12 => '12 เดือน'] as $m => $label)
+                <a href="{{ route('portal.stats', ['months' => $m]) }}"
+                   class="portal-segment__item {{ $months === $m ? 'portal-segment__item--active' : '' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
+        @if($csvExportEnabled ?? false)
+            <a href="{{ route('portal.stats.export', ['months' => $months]) }}"
+               class="portal-btn portal-btn--secondary portal-btn--compact text-xs">
+                <i class="fas fa-file-csv" aria-hidden="true"></i>
+                ดาวน์โหลด CSV
             </a>
-        @endforeach
+        @endif
     </div>
 </div>
 
@@ -35,7 +44,7 @@
     <a href="{{ $links['completed'] ?? '#' }}" class="portal-stat-card hospital-stat-card hospital-stat-card--green">
         <span class="hospital-stat-card__icon"><i class="fas fa-circle-check" aria-hidden="true"></i></span>
         <span class="portal-stat-card__body">
-            <span class="portal-stat-card__value text-green-600">{{ number_format($r['completed']) }}</span>
+            <span class="portal-stat-card__value portal-stat-card__value--green">{{ number_format($r['completed']) }}</span>
             <span class="portal-stat-card__label">
                 เก็บขนเสร็จแล้ว
                 @if($r['completion_rate'] !== null)
@@ -47,59 +56,34 @@
     <a href="{{ $links['overdue'] ?? '#' }}" class="portal-stat-card hospital-stat-card hospital-stat-card--red">
         <span class="hospital-stat-card__icon"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i></span>
         <span class="portal-stat-card__body">
-            <span class="portal-stat-card__value {{ $r['overdue_open'] > 0 ? 'text-red-600' : '' }}">{{ number_format($r['overdue_open']) }}</span>
+            <span class="portal-stat-card__value {{ $r['overdue_open'] > 0 ? 'portal-stat-card__value--red' : '' }}">{{ number_format($r['overdue_open']) }}</span>
             <span class="portal-stat-card__label">ค้างเกินกำหนด</span>
         </span>
     </a>
-  @if(($r['scheduled_ahead'] ?? 0) > 0)
-    <a href="{{ $links['upcoming'] ?? '#' }}" class="portal-stat-card hospital-stat-card hospital-stat-card--violet">
-        <span class="hospital-stat-card__icon"><i class="fas fa-calendar-check" aria-hidden="true"></i></span>
-        <span class="portal-stat-card__body">
-            <span class="portal-stat-card__value text-violet-600">{{ number_format($r['scheduled_ahead']) }}</span>
-            <span class="portal-stat-card__label">นัดล่วงหน้า <span class="portal-stat-card__sub">ภายใน {{ $r['scheduled_ahead_months'] ?? $months }} เดือน</span></span>
-        </span>
-    </a>
-  @else
-    <div class="portal-stat-card hospital-stat-card hospital-stat-card--amber portal-stat-card--static">
-        <span class="hospital-stat-card__icon"><i class="fas fa-star" aria-hidden="true"></i></span>
-        <span class="portal-stat-card__body">
-            @if($r['avg_score'] !== null)
-                <span class="portal-stat-card__value text-amber-600">
-                    {{ number_format($r['avg_score'], 1) }}<span class="text-sm font-normal text-gray-500">/5</span>
-                </span>
-                <span class="portal-stat-card__label">ความพึงพอใจ · {{ number_format($r['rated_count']) }} ครั้ง</span>
-            @else
-                <span class="portal-stat-card__value text-gray-400">—</span>
-                <span class="portal-stat-card__label">ความพึงพอใจ</span>
-            @endif
-        </span>
-    </div>
-  @endif
+    @if(($r['scheduled_ahead'] ?? 0) > 0)
+        <a href="{{ $links['upcoming'] ?? '#' }}" class="portal-stat-card hospital-stat-card hospital-stat-card--violet">
+            <span class="hospital-stat-card__icon"><i class="fas fa-calendar-check" aria-hidden="true"></i></span>
+            <span class="portal-stat-card__body">
+                <span class="portal-stat-card__value portal-stat-card__value--violet">{{ number_format($r['scheduled_ahead']) }}</span>
+                <span class="portal-stat-card__label">นัดล่วงหน้า <span class="portal-stat-card__sub">ภายใน {{ $r['scheduled_ahead_months'] ?? $months }} เดือน</span></span>
+            </span>
+        </a>
+    @else
+        @include('portal.partials.satisfaction-stat', ['report' => $r])
+    @endif
 </div>
 
 @if(($r['scheduled_ahead'] ?? 0) > 0)
 <div class="portal-stat-grid portal-stat-grid--rich portal-stat-grid--single mb-4">
-    <div class="portal-stat-card hospital-stat-card hospital-stat-card--amber portal-stat-card--static">
-        <span class="hospital-stat-card__icon"><i class="fas fa-star" aria-hidden="true"></i></span>
-        <span class="portal-stat-card__body">
-            @if($r['avg_score'] !== null)
-                <span class="portal-stat-card__value text-amber-600">
-                    {{ number_format($r['avg_score'], 1) }}<span class="text-sm font-normal text-gray-500">/5</span>
-                </span>
-                <span class="portal-stat-card__label">ความพึงพอใจ · {{ number_format($r['rated_count']) }} ครั้ง</span>
-            @else
-                <span class="portal-stat-card__value text-gray-400">—</span>
-                <span class="portal-stat-card__label">ความพึงพอใจ</span>
-            @endif
-        </span>
-    </div>
+    @include('portal.partials.satisfaction-stat', ['report' => $r])
 </div>
 @endif
 
 <div class="tes-card tes-card-static portal-card">
     <h2 class="portal-card__title"><i class="fas fa-chart-column"></i> จำนวนงานรายเดือน</h2>
     <p class="text-xs text-gray-500 mt-1">นับเฉพาะงานที่ถึงกำหนดแล้ว (ไม่รวมนัดล่วงหน้าในเดือนนั้น)</p>
-    <div class="h-48 mt-2">
+    <div class="portal-chart-wrap h-48 mt-2">
+        <div class="portal-chart-skeleton" aria-hidden="true"></div>
         <canvas id="portalJobsChart" aria-label="กราฟจำนวนงานรายเดือน"></canvas>
     </div>
 </div>
@@ -107,7 +91,8 @@
 @if(collect($r['chart_scores'])->filter()->isNotEmpty())
 <div class="tes-card tes-card-static portal-card mt-4">
     <h2 class="portal-card__title"><i class="fas fa-star"></i> ความพึงพอใจเฉลี่ยรายเดือน</h2>
-    <div class="h-40 mt-2">
+    <div class="portal-chart-wrap h-40 mt-2">
+        <div class="portal-chart-skeleton" aria-hidden="true"></div>
         <canvas id="portalScoreChart" aria-label="กราฟความพึงพอใจรายเดือน"></canvas>
     </div>
 </div>
@@ -118,6 +103,11 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 (function () {
+    function hideSkeleton(canvas) {
+        const wrap = canvas && canvas.closest('.portal-chart-wrap');
+        if (wrap) wrap.classList.add('portal-chart-wrap--ready');
+    }
+
     const brandBlue = 'rgba(30, 136, 229, 0.35)';
     const brandGreen = 'rgba(46, 125, 50, 0.8)';
     const brandOrange = 'rgb(234, 88, 12)';
@@ -147,6 +137,7 @@
                 },
             },
         });
+        hideSkeleton(jobsCtx);
     }
 
     const scoreCtx = document.getElementById('portalScoreChart');
@@ -174,6 +165,7 @@
                 },
             },
         });
+        hideSkeleton(scoreCtx);
     }
 })();
 </script>

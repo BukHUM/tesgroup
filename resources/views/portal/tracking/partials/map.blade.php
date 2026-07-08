@@ -1,4 +1,7 @@
-<div class="portal-track-map-wrap portal-track-map-wrap--page">
+<div class="portal-track-map-wrap portal-track-map-wrap--page" id="portal-track-map-wrap">
+    <button type="button" class="portal-track-map-expand" id="portal-track-map-expand" aria-label="ขยายแผนที่เต็มจอ">
+        <i class="fas fa-expand" aria-hidden="true"></i>
+    </button>
     <div id="portal-track-map" class="portal-track-map portal-track-map--page" role="application" aria-label="แผนที่ติดตามรถ"></div>
     <div class="portal-track-panel">
         <div id="portal-track-map-status" class="portal-track-status">กำลังโหลดแผนที่…</div>
@@ -16,6 +19,10 @@
     const tileUrl = @json($tileUrl);
     const tileAttribution = @json($tileAttribution ?? '');
     const truckIconUrl = @json(asset('delivery-truck_3774204.svg'));
+    const appDebug = @json((bool) config('app.debug'));
+
+    const mapWrap = document.getElementById('portal-track-map-wrap');
+    const expandBtn = document.getElementById('portal-track-map-expand');
 
     const statusEl = document.getElementById('portal-track-map-status');
     const etaEl = document.getElementById('portal-track-eta');
@@ -29,7 +36,7 @@
 
     const badgeClasses = ['portal-track-info--live','portal-track-info--queued','portal-track-info--pending','portal-track-info--arrived','portal-track-info--finished','portal-track-info--idle'];
 
-    const map = L.map('portal-track-map', { zoomControl: true }).setView([13.7563, 100.5018], 10);
+    const map = L.map('portal-track-map', { zoomControl: true, tap: false }).setView([13.7563, 100.5018], 10);
     L.tileLayer(tileUrl, { maxZoom: 19, attribution: tileAttribution }).addTo(map);
     setTimeout(function () { map.invalidateSize(); }, 150);
     window.addEventListener('resize', function () { map.invalidateSize(); });
@@ -156,8 +163,10 @@
             } else {
                 etaEl.style.display = 'none';
             }
-            if (data.position_is_test) {
+            if (data.position_is_test && appDebug) {
                 gpsEl.textContent = 'ตำแหน่งตัวอย่างจากการตั้งค่าทดสอบบนเว็บ (ไม่ใช่ GPS จริงจากมือถือ)';
+            } else if (data.position_is_test) {
+                gpsEl.textContent = '';
             } else {
                 gpsEl.textContent = 'อัปเดตตำแหน่งล่าสุด: ' + formatThaiTime(data.driver_updated_at);
             }
@@ -181,7 +190,24 @@
         statusEl.classList.add('portal-track-status--muted');
         statusEl.classList.remove('portal-track-status--error');
         etaEl.style.display = 'none';
-        gpsEl.textContent = '';
+        if (data.situation === 'queued') {
+            gpsEl.textContent = 'ระบบจะแสดงตำแหน่งเมื่อรถมุ่งหน้ามาที่โรงพยาบาลของท่าน';
+        } else if (!data.has_driver_position) {
+            gpsEl.textContent = 'ยังไม่มีพิกัดรถ — รอรถออกหรือเริ่มงานเก็บขน หากรอนานกรุณาติดต่อ TES';
+        } else {
+            gpsEl.textContent = '';
+        }
+    }
+
+    if (expandBtn && mapWrap) {
+        expandBtn.addEventListener('click', function () {
+            const expanded = mapWrap.classList.toggle('portal-track-map-wrap--fullscreen');
+            expandBtn.setAttribute('aria-label', expanded ? 'ย่อแผนที่' : 'ขยายแผนที่เต็มจอ');
+            expandBtn.innerHTML = expanded
+                ? '<i class="fas fa-compress" aria-hidden="true"></i>'
+                : '<i class="fas fa-expand" aria-hidden="true"></i>';
+            setTimeout(function () { map.invalidateSize(); }, 200);
+        });
     }
 
     async function poll() {
