@@ -287,13 +287,97 @@ flutter build apk --release --split-per-abi
 
 ถอนแอปเก่า → ติดตั้ง `app-arm64-v8a-release.apk` ใหม่
 
-## 12. คำสั่งเสริม
+## 12. Build อัปโหลด Google Play Store (AAB)
+
+Google Play ต้องอัป **`.aab`** ไม่ใช่ APK
+
+**อัปครั้งแรก / งงขั้นตอน Play Console:** อ่านคู่มือเต็ม → [GOOGLE_PLAY_FIRST_UPLOAD.md](./GOOGLE_PLAY_FIRST_UPLOAD.md)
+
+**Package name ต้องตรงกับที่สร้างใน Play Console:** `co.tonkla.teswtms` (ตั้งใน `android/app/build.gradle.kts` แล้ว)
+
+แอปมีค่า API เริ่มต้นใน `lib/config/api_config.dart` แล้ว (`https://staging.wtms.thaien.co.th/`) — **ไม่ต้องตั้ง env หรือรันสคริปต์** ถ้าใช้ staging ตามค่า default
+
+### คำสั่ง
+
+**ครั้งแรก (สร้าง keystore สำหรับ Play — ทำครั้งเดียว):**
+
+```powershell
+cd c:\xampp\htdocs\tesgroup\mobile_app
+powershell -ExecutionPolicy Bypass -File scripts\setup_android_release_signing.ps1
+```
+
+เก็บรหัสผ่านจาก `android/KEYSTORE_CREDENTIALS.backup.txt` ไว้ปลอดภัย (ไฟล์นี้ไม่ขึ้น git)
+
+**build อัป Play:**
+
+```powershell
+cd c:\xampp\htdocs\tesgroup\mobile_app
+flutter pub get
+flutter build appbundle --release
+```
+
+**ไฟล์อัป Play Console:**
+
+`build\app\outputs\bundle\release\app-release.aab`
+
+**ก่อนอัป release ใหม่:** เพิ่มเลขใน `pubspec.yaml` (เช่น `1.0.0+1` → `1.0.1+2`)
+
+### อัปที่ไหน
+
+Play Console → **Test and release** → (Internal testing หรือ Open testing) → Create new release → Upload `app-release.aab`  
+รายละเอียดทีละขั้น: [GOOGLE_PLAY_FIRST_UPLOAD.md](./GOOGLE_PLAY_FIRST_UPLOAD.md)
+
+### เปลี่ยน API (เช่น staging → production)
+
+แก้ `defaultStagingRoot` ใน `api_config.dart` แล้ว build ใหม่ — หรือครั้งเดียว:
+
+```powershell
+flutter build appbundle --release --dart-define=API_BASE_URL=https://wtms.thaien.co.th/
+```
+
+### หมายเหตุ
+
+- ติดตั้งมือถือตรง ๆ (ไม่ผ่าน Play): `flutter build apk --release` — ดู [§11](#11-ติดตั้ง-apk-บนมือถือจริง-ไม่ใช่-emulator)
+- Release signing: `android/key.properties` + `android/app/upload-keystore.jks` (gitignore แล้ว)
+- Package name สำหรับ Play: `co.tonkla.teswtms` (ต้องตรงกับแอปใน Console)
+
+### แก้ `:app:signReleaseBundle` / `NullPointerException`
+
+ข้อความนี้มักเกิดตอน **sign AAB ล้ม** แต่ Gradle ไม่บอกสาเหตุชัด (มักเป็น keystore / JDK / build ค้าง)
+
+1. ตรวจว่ามีไฟล์ครบ:
+   - `android/key.properties` (ดูจาก `key.properties.example`)
+   - `android/app/upload-keystore.jks`
+2. ตั้ง JDK ให้ Flutter ใช้ JBR ของ Android Studio (ห้ามใช้ Java 25 จาก PATH):
+   ```powershell
+   flutter config --jdk-dir="C:\Program Files\Android\Android Studio\jbr"
+   flutter doctor -v
+   ```
+3. ล้าง build แล้ว build ใหม่:
+   ```powershell
+   cd c:\xampp\htdocs\tesgroup\mobile_app
+   flutter clean
+   flutter pub get
+   flutter build appbundle --release
+   ```
+4. ถ้ายังล้ม — ดู error จริงจาก Gradle (ต้องใช้ JDK 21 จาก Android Studio):
+   ```powershell
+   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+   cd android
+   .\gradlew.bat :app:bundleRelease --stacktrace
+   ```
+
+ไฟล์สำเร็จ: `build\app\outputs\bundle\release\app-release.aab`
+
+## 13. คำสั่งเสริม
 
 | คำสั่ง | ใช้เมื่อ |
 |--------|----------|
 | `flutter doctor -v` | ตรวจ Android SDK, license, ปัญหา toolchain |
 | `flutter clean` แล้ว `flutter pub get` | build แปลก / error ซ้ำหลังแก้ native/plugin |
 | `flutter run --release` | ทดสอบโหมด release (ช้ากว่า debug) |
+| `flutter build appbundle --release` | build `.aab` อัป Google Play |
+| `flutter build apk --release` | build APK ติดตั้งมือถือตรง ๆ |
 | `adb reboot` / `adb emu kill` | emulator ค้าง / ไม่ตอบสนอง |
 
 ## อ้างอิง

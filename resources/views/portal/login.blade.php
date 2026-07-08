@@ -1,21 +1,38 @@
 @extends('layouts.portal')
 
 @section('title', 'เข้าสู่ระบบ')
+@section('body_class', 'tes-portal-login-page')
 
 @section('content')
-<div class="tes-portal-auth-card">
+<div class="tes-portal-auth-card tes-portal-auth-card--login">
     <div class="tes-portal-auth-card__head">
-        <img src="{{ asset('logo-removebg-preview.png') }}" alt="TES Group" width="88" height="36">
-        <h1 class="text-lg font-semibold">พอร์ทัลลูกค้า</h1>
-        <p class="mt-1 text-sm opacity-90">ดูสัญญาและรายการเก็บขนของโรงพยาบาล</p>
+        <img src="{{ asset('logo-removebg-preview.png') }}" alt="TES Group" width="112" height="46">
+        <p class="tes-portal-login-kicker">สำหรับโรงพยาบาลคู่สัญญา</p>
+        <h1 class="tes-portal-login-title">พอร์ทัลลูกค้า</h1>
+        <p class="tes-portal-login-subtitle">ดูสัญญาและรายการเก็บขนของโรงพยาบาล</p>
     </div>
     <div class="tes-portal-auth-card__body">
+        <ul class="tes-portal-login-features" aria-label="สิ่งที่ทำได้ในพอร์ทัล">
+            <li>
+                <span class="tes-portal-login-features__icon" aria-hidden="true"><i class="fas fa-file-contract"></i></span>
+                <span>ดูสัญญาและยอดค้างชำระ</span>
+            </li>
+            <li>
+                <span class="tes-portal-login-features__icon" aria-hidden="true"><i class="fas fa-truck-medical"></i></span>
+                <span>ติดตามงานเก็บขนและสถานะรถ</span>
+            </li>
+            <li>
+                <span class="tes-portal-login-features__icon" aria-hidden="true"><i class="fas fa-circle-check"></i></span>
+                <span>ยืนยันรายการและดูสถิติรายเดือน</span>
+            </li>
+        </ul>
+
         @if($lineConfigured)
-            <button type="button" id="portal-line-login-btn" class="portal-btn portal-btn--line portal-btn--block">
+            <button type="button" id="portal-line-login-btn" class="portal-btn portal-btn--line portal-btn--block tes-portal-login-btn">
                 <i class="fab fa-line text-xl"></i>
                 <span id="portal-line-login-label">เข้าสู่ระบบด้วย LINE</span>
             </button>
-            <p class="mt-3 text-center text-xs text-gray-500">กดปุ่มแล้วระบบจะเปิด LINE ให้ยืนยันตัวตน</p>
+            <p class="tes-portal-login-hint">กดปุ่มแล้วระบบจะเปิด LINE ให้ยืนยันตัวตน</p>
         @else
             <div class="portal-alert portal-alert--warning mb-0">
                 <i class="fas fa-triangle-exclamation shrink-0"></i>
