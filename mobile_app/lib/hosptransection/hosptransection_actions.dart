@@ -283,7 +283,11 @@ class HosptransectionActions {
 
       final qrError = _validateQrOnSite(qr);
       if (qrError != null) {
-        weighFlowLog('weigh_loop.qr_invalid', qrError);
+        weighFlowWarn(
+          'weigh_loop.qr_rejected',
+          qrError,
+          extra: _weighQrLogContext(qr: qr, reason: qrError),
+        );
         if (!context.mounted) return;
         Services().flushBarAlert(
           context,
@@ -293,6 +297,17 @@ class HosptransectionActions {
           true,
         );
         await Services().alertOK(context, 'คิวอาร์โค้ดผิดพลาด!!!', qrError);
+        if (!context.mounted) return;
+        final retry = await Services().showDialogConfirm(
+          context,
+          'สแกนใหม่หรือไม่?',
+          '$qrError\n\nกด「ตกลง」เพื่อสแกนใหม่ หรือ「ยกเลิก」เพื่อออกจากขั้นชั่งน้ำหนัก',
+        );
+        if (retry != true) {
+          weighFlowLog('weigh_loop.qr_rejected_exit', qr);
+          return;
+        }
+        weighFlowLog('weigh_loop.qr_retry', qr);
         continue;
       }
       weighFlowLog('weigh_loop.qr_ok', qr);
@@ -445,7 +460,12 @@ class HosptransectionActions {
   /// คืนข้อความ error ถ้า QR ไม่ผ่าน — null = ใช้ได้
   String? _validateQrOnSite(String qrCode) {
     if (MobileAppPolicy.skipHospitalTankQrCheck()) {
-      weighFlowLog('weigh_loop.qr_skip_check', qrCode);
+      weighFlowLog(
+        'weigh_loop.qr_skip_check',
+        qrCode,
+        'I',
+        _weighQrLogContext(qr: qrCode),
+      );
       return null;
     }
 
@@ -458,6 +478,34 @@ class HosptransectionActions {
       zoneid: parameters.zoneid,
       tankcar: parameters.tankcar,
     );
+  }
+
+  Map<String, dynamic> _weighQrLogContext({
+    required String qr,
+    String? reason,
+  }) {
+    final knownQr = <String>[];
+    for (final row in session.tankhos) {
+      if (row is! Map) continue;
+      final code = row['qr']?.toString() ?? '';
+      if (code.isNotEmpty) {
+        knownQr.add(code);
+      }
+    }
+
+    return {
+      'qr': qr,
+      if (reason != null && reason.isNotEmpty) 'reason': reason,
+      'transaction_id': parameters.id,
+      'hospital_id': parameters.hospitalid,
+      'hospital_name': parameters.hospitalname,
+      'tankcar': parameters.tankcar,
+      'zone_id': parameters.zoneid,
+      'skip_hospital_tank_qr_check':
+          MobileAppPolicy.skipHospitalTankQrCheck(),
+      'tank_hos_count': session.tankhos.length,
+      if (knownQr.isNotEmpty) 'tank_hos_qr_sample': knownQr.take(8).toList(),
+    };
   }
 
   Future<void> _runBusyOverlay({

@@ -6,6 +6,7 @@ use App\Support\SchemaCache;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class MobileTransactionDtlWriteService
 {
@@ -40,6 +41,8 @@ class MobileTransactionDtlWriteService
 
         $tank = $this->tanks->findActiveByQrcode($qrcode);
         if ($tank === null) {
+            $this->logWeighReject('tank_not_found', $transactionId, $qrcode, $updateBy);
+
             return ['ok' => false, 'msg' => 'ไม่พบถังในระบบ'];
         }
 
@@ -52,6 +55,12 @@ class MobileTransactionDtlWriteService
                 $txHospitalId,
             );
             if ($hosMsg !== null) {
+                $this->logWeighReject('hospital_mismatch', $transactionId, $qrcode, $updateBy, [
+                    'hospital_id' => $txHospitalId,
+                    'tank_hospital_id' => (int) ($tank->hospital_id ?? 0),
+                    'message' => $hosMsg,
+                ]);
+
                 return ['ok' => false, 'msg' => $hosMsg];
             }
         }
@@ -62,6 +71,10 @@ class MobileTransactionDtlWriteService
             $transactionId,
         );
         if ($blockMsg !== null) {
+            $this->logWeighReject('tank_unavailable', $transactionId, $qrcode, $updateBy, [
+                'message' => $blockMsg,
+            ]);
+
             return ['ok' => false, 'msg' => $blockMsg];
         }
 
@@ -222,5 +235,24 @@ class MobileTransactionDtlWriteService
         }
 
         return "COALESCE(t.qrcode, t.tank_code, '') AS qrcode";
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function logWeighReject(
+        string $code,
+        int $transactionId,
+        string $qrcode,
+        int $updateBy,
+        array $context = [],
+    ): void {
+        Log::channel('mobile_app')->warning('[WEIGH] save_rejected', array_merge([
+            'code' => $code,
+            'transaction_id' => $transactionId,
+            'qrcode' => $qrcode,
+            'user_id' => $updateBy,
+            'skip_hospital_tank_qr_check' => $this->remoteConfig->skipHospitalTankQrCheck(),
+        ], $context));
     }
 }

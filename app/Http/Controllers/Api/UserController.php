@@ -396,15 +396,16 @@ class UserController extends Controller
 
             if ($shiftDirection === 'in' && $target['type'] === 'other' && $updateBy > 0) {
                 $guard = app(MobileEquipmentScanGuard::class);
+                $equipmentId = (int) $target['user_id'];
                 $equipBlock = $guard->assertAvailableForCheckIn(
-                    (int) $target['user_id'],
+                    $equipmentId,
                     (string) ($target['label'] ?? ''),
                     $updateBy,
                 );
                 if ($equipBlock !== null) {
-                    $holder = $guard->activeHolderForEquipment((int) $target['user_id']);
+                    $holder = $guard->activeHolderForEquipment($equipmentId);
 
-                    return response()->json([
+                    $payload = [
                         'fnsuccess' => 'false',
                         'message' => $equipBlock,
                         'equipment_conflict' => [
@@ -413,7 +414,17 @@ class UserController extends Controller
                         'checkin' => [],
                         'tankcar' => [],
                         'appver' => $this->getAppVersion(),
-                    ], 200);
+                    ];
+
+                    if ($holder !== null && (int) ($holder['driver_id'] ?? 0) === $updateBy) {
+                        $existingRow = $this->findPendingEquipmentCheckinRow($updateBy, $equipmentId);
+                        if ($existingRow !== null) {
+                            $payload['checkin'] = [$existingRow];
+                            $payload['already_checked_in'] = true;
+                        }
+                    }
+
+                    return response()->json($payload, 200);
                 }
             }
 
@@ -766,6 +777,83 @@ class UserController extends Controller
         return [
             'car_id' => (int) ($pending['user_id'] ?? 0),
             'name' => trim((string) ($pending['name'] ?? '')),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function findPendingEquipmentCheckinRow(int $driverUserId, int $equipmentId): ?array
+    {
+        if ($driverUserId < 1 || $equipmentId < 1) {
+            return null;
+        }
+
+        try {
+            foreach ($this->pendingShiftCheckinRowsForDriver($driverUserId) as $row) {
+                if (($row['data_type'] ?? '') === 'other'
+                    && (int) ($row['user_id'] ?? 0) === $equipmentId) {
+                    return $row;
+                }
+            }
+        } catch (\Throwable) {
+            // Fall through to portable query builder lookup.
+        }
+
+        return $this->fallbackEquipmentCheckinRow($driverUserId, $equipmentId);
+    }
+
+    /**
+     * Portable fallback when legacy MySQL-specific pending list query is unavailable.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function fallbackEquipmentCheckinRow(int $driverUserId, int $equipmentId): ?array
+    {
+        $timeCol = CheckinTimeColumns::primary();
+        if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
+            return null;
+        }
+
+        $query = DB::table('tb_checkin')
+            ->where('inactive', 0)
+            ->where('checkin_type', 'other')
+            ->where('user_id', $equipmentId)
+            ->where('update_by', $driverUserId)
+            ->whereDate($timeCol, now()->toDateString());
+
+        if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
+            $query->where('shift_direction', 'in');
+        }
+
+        $raw = $query->orderByDesc('id')->first();
+        if ($raw === null) {
+            return null;
+        }
+
+        $timestamp = $raw->{$timeCol} ?? $raw->created_at ?? null;
+        $label = trim((string) ($raw->note ?? ''));
+        if ($label === '') {
+            $label = 'อุปกรณ์ #'.$equipmentId;
+        }
+
+        return [
+            'full_name' => $label,
+            'position' => '',
+            'checkin' => $timestamp !== null
+                ? \Illuminate\Support\Carbon::parse($timestamp)->format('Y-m-d H:i:s')
+                : '',
+            'data_type' => 'other',
+            'user_id' => (string) $equipmentId,
+            'latitude' => GeoDistance::parseCoordinate($raw->latitude ?? null) !== null
+                ? (string) GeoDistance::parseCoordinate($raw->latitude ?? null)
+                : '',
+            'longitude' => GeoDistance::parseCoordinate($raw->longitude ?? null) !== null
+                ? (string) GeoDistance::parseCoordinate($raw->longitude ?? null)
+                : '',
+            'distance_km_from_factory' => null,
+            'outside_factory' => false,
+            'maps_url' => '',
         ];
     }
 
