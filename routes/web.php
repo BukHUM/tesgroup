@@ -14,6 +14,7 @@ use App\Http\Controllers\InverterController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\MapTileController;
 use App\Http\Controllers\ParentZoneController;
+use App\Http\Controllers\MobilePrivacyController;
 use App\Http\Controllers\PublicSurveyController;
 use App\Http\Controllers\PublicTrackController;
 use App\Http\Controllers\LineMessageLogController;
@@ -52,6 +53,10 @@ Route::get('/survey/{token}', [PublicSurveyController::class, 'show'])
 Route::post('/survey/{token}', [PublicSurveyController::class, 'store'])
     ->where('token', '[A-Za-z0-9]+')
     ->name('survey.submit');
+
+// นโยบายความเป็นส่วนตัวแอปมือถือ — สาธารณะ (Google Play / ลิงก์ในแอป)
+Route::get('/mobile/privacy', [MobilePrivacyController::class, 'show'])
+    ->name('mobile.privacy');
 
 // รูปพนักงานสำหรับแอปมือถือ (signed URL — ไม่ใช้ Sanctum, ไม่ผ่าน api middleware)
 Route::get('/api/user-avatar/{user}', [ApiAuthController::class, 'signedUserAvatar'])

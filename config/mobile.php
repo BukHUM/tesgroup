@@ -236,4 +236,15 @@ return [
         'legacy_localstorage_save_enabled' => false,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Public privacy policy page (/mobile/privacy — Google Play / in-app link)
+    |--------------------------------------------------------------------------
+    */
+    'privacy' => [
+        'version' => env('MOBILE_PRIVACY_VERSION', '2026-07-01'),
+        'contact_email' => env('MOBILE_PRIVACY_CONTACT_EMAIL', ''),
+        'contact_phone' => env('MOBILE_PRIVACY_CONTACT_PHONE', ''),
+    ],
+
 ];

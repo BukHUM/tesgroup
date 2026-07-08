@@ -22,6 +22,7 @@ void main() {
 
     expect(find.text('WTMS'), findsOneWidget);
     expect(find.text('E-Manifest System'), findsOneWidget);
+    expect(find.text('นโยบายความเป็นส่วนตัว'), findsOneWidget);
     expect(
       find.textContaining('ด้วยเครื่องที่ลงทะเบียน'),
       findsOneWidget,

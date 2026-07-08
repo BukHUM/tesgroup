@@ -69,6 +69,9 @@ class ApiConfig {
     return r;
   }
 
+  /// Public privacy policy page on the same WTMS host (Google Play / in-app link).
+  static String privacyPolicyUrl() => '${normalizedRoot()}mobile/privacy';
+
   static void _enforceTransportSecurity(String root) {
     final uri = Uri.tryParse(root);
     if (uri == null || !uri.hasScheme) return;

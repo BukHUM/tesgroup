@@ -2,6 +2,7 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutterapp/config/api_config.dart';
 import 'package:flutterapp/login/login_device_status.dart';
 import 'package:flutterapp/login/login_screen_visuals.dart';
 import 'package:flutterapp/debug/debug_log_page.dart';
@@ -11,6 +12,7 @@ import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell_buttons.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 InputDecoration loginFieldDecoration({
   required String label,
@@ -235,6 +237,36 @@ class LoginScreenBody extends StatelessWidget {
     );
   }
 
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
+    final uri = Uri.parse(ApiConfig.privacyPolicyUrl());
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้',
+              style: GoogleFonts.prompt(fontWeight: FontWeight.w500),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้',
+              style: GoogleFonts.prompt(fontWeight: FontWeight.w500),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   Widget _copyrightFooter(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
@@ -253,6 +285,25 @@ class LoginScreenBody extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
+          TextButton(
+            onPressed: () => _openPrivacyPolicy(context),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: AppTheme.gray500,
+            ),
+            child: Text(
+              'นโยบายความเป็นส่วนตัว',
+              style: GoogleFonts.prompt(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                decoration: TextDecoration.underline,
+                decorationColor: AppTheme.gray400,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
           Tooltip(
             message: 'กดค้างเพื่อเปิดไฟล์ล็อก',
             child: GestureDetector(
