@@ -134,8 +134,10 @@
                 <i class="fas fa-info-circle shrink-0"></i>
                 <span>หากลูกค้าไม่อยู่หน้างาน สามารถยืนยันผ่านพอร์ทัลนี้ได้ — ทีมภาคสนามจะดำเนินการต่อหลังยืนยัน</span>
             </div>
-            <form method="post" action="{{ route('portal.transactions.confirm', $transaction->id) }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <form method="post" action="{{ route('portal.transactions.confirm', $transaction->id) }}" class="flex flex-col gap-3 sm:flex-row sm:items-end" id="portal-confirm-form">
                 @csrf
+                <input type="hidden" name="latitude" id="portal-confirm-latitude" value="">
+                <input type="hidden" name="longitude" id="portal-confirm-longitude" value="">
                 <div class="flex-1">
                     <label for="pin" class="sr-only">PIN</label>
                     <input type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" name="pin" id="pin" required
@@ -310,4 +312,21 @@
         </div>
     @endif
 </div>
+
+@push('scripts')
+<script>
+(function () {
+    var latInput = document.getElementById('portal-confirm-latitude');
+    var lngInput = document.getElementById('portal-confirm-longitude');
+    if (!latInput || !lngInput || !navigator.geolocation) {
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(function (position) {
+        latInput.value = position.coords.latitude;
+        lngInput.value = position.coords.longitude;
+    });
+})();
+</script>
+@endpush
 @endsection

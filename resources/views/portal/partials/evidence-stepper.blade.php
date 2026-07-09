@@ -27,10 +27,22 @@
                     </div>
                     <p class="portal-evidence-stepper__status">{{ $step['status_label'] ?? 'รอดำเนินการ' }}</p>
                     @if($completedAt)
-                        <p class="portal-evidence-stepper__time">
-                            <i class="fas fa-clock" aria-hidden="true"></i>
-                            {{ \Carbon\Carbon::parse($completedAt)->format('d/m/Y H:i') }}
-                        </p>
+                        <div class="portal-evidence-stepper__meta">
+                            <p class="portal-evidence-stepper__time">
+                                <i class="fas fa-clock" aria-hidden="true"></i>
+                                {{ \Carbon\Carbon::parse($completedAt)->format('d/m/Y H:i') }}
+                            </p>
+                            @if(!empty($step['location']['maps_url']))
+                                <a href="{{ $step['location']['maps_url'] }}"
+                                   class="portal-evidence-stepper__location"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   title="เปิดตำแหน่งบนแผนที่">
+                                    <i class="fas fa-location-dot" aria-hidden="true"></i>
+                                    <span>{{ $step['location']['label'] ?? 'ดูพิกัด' }}</span>
+                                </a>
+                            @endif
+                        </div>
                     @endif
                 </div>
             </li>

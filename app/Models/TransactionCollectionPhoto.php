@@ -15,6 +15,8 @@ class TransactionCollectionPhoto extends Model
         'storage_path',
         'taken_by',
         'taken_at',
+        'latitude',
+        'longitude',
         'inactive',
     ];
 

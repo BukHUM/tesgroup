@@ -9,6 +9,7 @@ use App\Services\LineCollectionNotificationService;
 use App\Services\Mobile\TransactionCollectionPhotoService;
 use App\Services\Mobile\TransactionCustomerConfirmationService;
 use App\Services\Mobile\MobileBagWeighService;
+use App\Support\GeoMaps;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -59,6 +60,15 @@ class MobileTransactionCollectionController extends Controller
                 'message' => (string) ($result['message'] ?? 'บันทึกไม่สำเร็จ'),
                 'data' => [],
             ]);
+        }
+
+        $coords = GeoMaps::fromInput($request->all());
+        if ($coords !== null) {
+            $this->confirmation->recordPinReadyLocation(
+                $transaction,
+                $coords['lat'],
+                $coords['lng'],
+            );
         }
 
         $status = $this->confirmation->statusForTransaction($transactionId);
@@ -137,12 +147,15 @@ class MobileTransactionCollectionController extends Controller
             return $this->notFound();
         }
 
+        $coords = GeoMaps::fromInput($request->all());
         $result = $this->confirmation->confirmWithPin(
             $transaction,
             (string) $request->input('pin'),
             'mobile',
             null,
             $request->user()?->id,
+            $coords !== null ? $coords['lat'] : null,
+            $coords !== null ? $coords['lng'] : null,
         );
 
         if (! ($result['ok'] ?? false)) {
@@ -166,9 +179,12 @@ class MobileTransactionCollectionController extends Controller
             return $this->notFound();
         }
 
+        $coords = GeoMaps::fromInput($request->all());
         $result = $this->confirmation->confirmAuto(
             $transaction,
             (int) ($request->user()?->id ?? 0),
+            $coords !== null ? $coords['lat'] : null,
+            $coords !== null ? $coords['lng'] : null,
         );
 
         if (! ($result['ok'] ?? false)) {
@@ -216,6 +232,7 @@ class MobileTransactionCollectionController extends Controller
             (int) $request->input('bag_count'),
             (float) $request->input('total_weight_kg'),
             (int) ($request->user()?->id ?? 0),
+            $request->all(),
         );
 
         if (! ($result['ok'] ?? false)) {

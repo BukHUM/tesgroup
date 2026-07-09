@@ -9,6 +9,7 @@ import 'package:flutterapp/hosptransection/bluetooth_services.dart';
 import 'package:flutterapp/hosptransection/bluetooth_permission.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
@@ -112,10 +113,21 @@ class _BagWeighPageState extends State<BagWeighPage> {
 
     setState(() => _saving = true);
     try {
+      double? lat;
+      double? lng;
+      try {
+        final gps = await GeoLocateServices().getUserLocation();
+        lat = gps.latitude;
+        lng = gps.longitude;
+      } catch (_) {
+        // บันทึกได้แม้ไม่มี GPS
+      }
       final envelope = await _flowApi.bagWeigh(
         txnId,
         bagCount: bagCount,
         totalWeightKg: weight,
+        latitude: lat,
+        longitude: lng,
       );
       if (!mounted) return;
       if (!envelope.success) {

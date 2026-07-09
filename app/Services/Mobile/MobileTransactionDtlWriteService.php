@@ -2,9 +2,9 @@
 
 namespace App\Services\Mobile;
 
-use App\Support\SchemaCache;
-
 use App\Models\User;
+use App\Support\GeoMaps;
+use App\Support\SchemaCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -88,6 +88,17 @@ class MobileTransactionDtlWriteService
             ->where('inactive', 0)
             ->max('seq') + 1;
 
+        $coords = GeoMaps::fromInput($input);
+        $geoColumns = [];
+        if ($coords !== null) {
+            if (SchemaCache::hasColumn('tb_transaction_dtl', 'latitude')) {
+                $geoColumns['latitude'] = (string) $coords['lat'];
+            }
+            if (SchemaCache::hasColumn('tb_transaction_dtl', 'longitude')) {
+                $geoColumns['longitude'] = (string) $coords['lng'];
+            }
+        }
+
         $id = DB::table('tb_transaction_dtl')->insertGetId(array_merge([
             'transaction_id' => $transactionId,
             'inactive' => 0,
@@ -101,7 +112,7 @@ class MobileTransactionDtlWriteService
             'update_by' => $updateBy,
             'created_at' => $now,
             'updated_at' => $now,
-        ], $this->dtlHasQrcodeColumn() ? ['qrcode' => $qrcode] : []));
+        ], $this->dtlHasQrcodeColumn() ? ['qrcode' => $qrcode] : [], $geoColumns));
 
         $this->listCache->forgetForUser($updateBy);
         $gateUser = User::query()->find($updateBy);

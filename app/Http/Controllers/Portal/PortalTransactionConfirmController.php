@@ -8,6 +8,7 @@ use App\Services\Mobile\MobileDocA5PngService;
 use App\Services\Mobile\TransactionCustomerConfirmationService;
 use App\Services\Portal\CustomerPortalQueryService;
 use App\Services\Portal\PortalCollectionConfirmPresenter;
+use App\Support\GeoMaps;
 use App\Support\PortalSession;
 use App\Support\PortalSyncState;
 use Illuminate\Http\RedirectResponse;
@@ -47,12 +48,15 @@ class PortalTransactionConfirmController extends Controller
         }
 
         $lineUserId = session(PortalSession::KEY_LINE_USER_ID);
+        $coords = GeoMaps::fromInput($request->all());
         $result = $this->confirmation->confirmWithPin(
             $txn,
             (string) $request->input('pin'),
             'portal',
             is_string($lineUserId) ? $lineUserId : null,
             null,
+            $coords !== null ? $coords['lat'] : null,
+            $coords !== null ? $coords['lng'] : null,
         );
 
         if (! ($result['ok'] ?? false)) {

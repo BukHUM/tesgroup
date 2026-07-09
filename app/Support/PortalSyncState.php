@@ -237,8 +237,8 @@ final class PortalSyncState
      * ขั้นตอน workflow น้ำหนัก/รูป/PIN สำหรับ stepper บนพอร์ทัล
      *
      * @param  array<string, mixed>  $confirmationStatus
-     * @param  array{weights_at?: ?string, photos_at?: ?string, pin_ready_at?: ?string, confirmed_at?: ?string}  $timestamps
-     * @return list<array{key: string, label: string, icon: string, tone: string, state: string, status_label: string, completed_at: ?string}>
+     * @param  array{weights_at?: ?string, photos_at?: ?string, pin_ready_at?: ?string, confirmed_at?: ?string, weights_location?: ?array, photos_location?: ?array, pin_ready_location?: ?array, confirmed_location?: ?array}  $timestamps
+     * @return list<array{key: string, label: string, icon: string, tone: string, state: string, status_label: string, completed_at: ?string, location: ?array{lat: float, lng: float, label: string, maps_url: string}}>
      */
     public static function evidenceWorkflowSteps(array $confirmationStatus, float $totalKg, array $timestamps = []): array
     {
@@ -267,6 +267,13 @@ final class PortalSyncState
             'pin_ready' => 'pin_ready_at',
         ];
 
+        $locationKeys = [
+            'weights' => 'weights_location',
+            'photos' => 'photos_location',
+            'pin_ready' => 'pin_ready_location',
+            'confirmed' => 'confirmed_location',
+        ];
+
         $activeKey = null;
         foreach (array_keys($completions) as $key) {
             if (! $completions[$key]) {
@@ -292,6 +299,7 @@ final class PortalSyncState
                 'state' => $state,
                 'status_label' => $statusLabel,
                 'completed_at' => $done ? ($timestamps[$timestampKeys[$key]] ?? null) : null,
+                'location' => $done ? ($timestamps[$locationKeys[$key]] ?? null) : null,
             ]);
         }
 
@@ -304,6 +312,7 @@ final class PortalSyncState
                 'state' => 'done',
                 'status_label' => 'เสร็จแล้ว',
                 'completed_at' => $timestamps['confirmed_at'] ?? null,
+                'location' => $timestamps['confirmed_location'] ?? null,
             ];
         }
 

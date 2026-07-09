@@ -5,6 +5,8 @@ namespace App\Services\Mobile;
 use App\Models\Hospital;
 use App\Models\Transaction;
 use App\Models\TransactionCustomerConfirmation;
+use App\Support\GeoMaps;
+use App\Support\SchemaCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -154,6 +156,8 @@ class TransactionCustomerConfirmationService
         string $via,
         ?string $lineUserId = null,
         ?int $userId = null,
+        ?float $latitude = null,
+        ?float $longitude = null,
     ): array {
         if ($this->signModes->customerModeForHospital($this->hospitalForTransaction($transaction)) !== MobileSignModeService::MODE_PIN) {
             return ['ok' => false, 'message' => 'โรงพยาบาลนี้ไม่ได้ตั้งให้ลูกค้ายืนยันด้วย PIN'];
@@ -192,6 +196,7 @@ class TransactionCustomerConfirmationService
         $confirmation->confirmed_via = $via;
         $confirmation->confirmed_by_line_user_id = $lineUserId;
         $confirmation->confirmed_by_user_id = $userId;
+        $this->applyConfirmedCoordinates($confirmation, $latitude, $longitude);
         $confirmation->pin_hash = null;
         $confirmation->pin_expires_at = null;
         $confirmation->save();
@@ -208,7 +213,7 @@ class TransactionCustomerConfirmationService
     /**
      * @return array{ok: bool, message: string}
      */
-    public function confirmAuto(Transaction $transaction, int $userId): array
+    public function confirmAuto(Transaction $transaction, int $userId, ?float $latitude = null, ?float $longitude = null): array
     {
         if ($this->signModes->customerModeForHospital($this->hospitalForTransaction($transaction)) !== MobileSignModeService::MODE_NONE) {
             return ['ok' => false, 'message' => 'โรงพยาบาลนี้ไม่ได้ตั้งโหมดไม่ต้องลงชื่อสำหรับลูกค้า'];
@@ -218,7 +223,7 @@ class TransactionCustomerConfirmationService
             return ['ok' => false, 'message' => 'ยังไม่มีรูปหลักฐานครบ'];
         }
 
-        return $this->markConfirmed($transaction, 'app_user', null, $userId);
+        return $this->markConfirmed($transaction, 'app_user', null, $userId, $latitude, $longitude);
     }
 
     /**
@@ -241,6 +246,8 @@ class TransactionCustomerConfirmationService
         string $via,
         ?string $lineUserId,
         ?int $userId,
+        ?float $latitude = null,
+        ?float $longitude = null,
     ): array {
         $confirmation = $this->findOrCreate((int) $transaction->id);
         if ($confirmation->isConfirmed()) {
@@ -252,6 +259,7 @@ class TransactionCustomerConfirmationService
         $confirmation->confirmed_via = $via;
         $confirmation->confirmed_by_line_user_id = $lineUserId;
         $confirmation->confirmed_by_user_id = $userId;
+        $this->applyConfirmedCoordinates($confirmation, $latitude, $longitude);
         $confirmation->pin_hash = null;
         $confirmation->pin_expires_at = null;
         $confirmation->save();
@@ -261,6 +269,66 @@ class TransactionCustomerConfirmationService
         $transaction->save();
 
         return ['ok' => true, 'message' => 'ยืนยันน้ำหนักสำเร็จ'];
+    }
+
+    public function recordPinReadyLocation(Transaction $transaction, ?float $latitude, ?float $longitude): void
+    {
+        if ($latitude === null || $longitude === null) {
+            return;
+        }
+
+        if (! SchemaCache::hasColumn('tb_transaction_customer_confirmation', 'pin_ready_latitude')) {
+            return;
+        }
+
+        $transactionId = (int) $transaction->id;
+        if ($transactionId <= 0) {
+            return;
+        }
+
+        if (! $this->photos->hasRequiredPhotos($transactionId)) {
+            return;
+        }
+
+        $totalKg = (float) (DB::table('tb_transaction_dtl')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->sum('tank_waste_weight') ?? 0);
+        if ($totalKg <= 0) {
+            return;
+        }
+
+        if ($this->signModes->customerModeForTransactionId($transactionId) !== MobileSignModeService::MODE_PIN
+            || ! $this->hospitalHasCustomerPin($transactionId)) {
+            return;
+        }
+
+        $confirmation = $this->findOrCreate($transactionId);
+        if (trim((string) ($confirmation->pin_ready_latitude ?? '')) !== ''
+            && trim((string) ($confirmation->pin_ready_longitude ?? '')) !== '') {
+            return;
+        }
+
+        $confirmation->pin_ready_latitude = (string) $latitude;
+        $confirmation->pin_ready_longitude = (string) $longitude;
+        $confirmation->save();
+    }
+
+    private function applyConfirmedCoordinates(
+        TransactionCustomerConfirmation $confirmation,
+        ?float $latitude,
+        ?float $longitude,
+    ): void {
+        if ($latitude === null || $longitude === null) {
+            return;
+        }
+
+        if (! SchemaCache::hasColumn('tb_transaction_customer_confirmation', 'confirmed_latitude')) {
+            return;
+        }
+
+        $confirmation->confirmed_latitude = (string) $latitude;
+        $confirmation->confirmed_longitude = (string) $longitude;
     }
 
     /**

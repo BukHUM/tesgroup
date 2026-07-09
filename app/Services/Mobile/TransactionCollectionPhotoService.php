@@ -4,6 +4,7 @@ namespace App\Services\Mobile;
 
 use App\Models\Transaction;
 use App\Models\TransactionCollectionPhoto;
+use App\Support\GeoMaps;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -99,14 +100,21 @@ class TransactionCollectionPhotoService
 
         Storage::disk('public')->put($path, $binary);
 
-        $photo = TransactionCollectionPhoto::query()->create([
+        $coords = GeoMaps::fromInput($input);
+        $photoData = [
             'transaction_id' => (int) $transaction->id,
             'kind' => $kind,
             'storage_path' => $path,
             'taken_by' => $userId,
             'taken_at' => now(),
             'inactive' => 0,
-        ]);
+        ];
+        if ($coords !== null) {
+            $photoData['latitude'] = (string) $coords['lat'];
+            $photoData['longitude'] = (string) $coords['lng'];
+        }
+
+        $photo = TransactionCollectionPhoto::query()->create($photoData);
 
         return [
             'ok' => true,

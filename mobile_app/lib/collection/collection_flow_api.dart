@@ -24,22 +24,34 @@ class CollectionFlowApi {
     int transactionId, {
     required String base64,
     String kind = 'evidence',
+    double? latitude,
+    double? longitude,
   }) async {
     _sv.apiUrl = _txnPath(transactionId, 'photos');
-    return _sv.postEnvelope({
+    final payload = <String, dynamic>{
       'base64': base64,
       'kind': kind,
-    }, null);
+    };
+    if (latitude != null && longitude != null) {
+      payload['lat'] = latitude.toString();
+      payload['lng'] = longitude.toString();
+    }
+    return _sv.postEnvelope(payload, null);
   }
 
-  Future<MobileApiEnvelope> generatePin(int transactionId) async {
-    _sv.apiUrl = _txnPath(transactionId, 'customer-confirm/generate-pin');
-    return _sv.postEnvelope({}, null);
-  }
-
-  Future<MobileApiEnvelope> confirmPin(int transactionId, String pin) async {
+  Future<MobileApiEnvelope> confirmPin(
+    int transactionId,
+    String pin, {
+    double? latitude,
+    double? longitude,
+  }) async {
     _sv.apiUrl = _txnPath(transactionId, 'customer-confirm');
-    return _sv.postEnvelope({'pin': pin}, null);
+    final payload = <String, dynamic>{'pin': pin};
+    if (latitude != null && longitude != null) {
+      payload['lat'] = latitude.toString();
+      payload['lng'] = longitude.toString();
+    }
+    return _sv.postEnvelope(payload, null);
   }
 
   Future<MobileApiEnvelope> confirmCustomerAuto(int transactionId) async {
@@ -68,11 +80,18 @@ class CollectionFlowApi {
     int transactionId, {
     required int bagCount,
     required double totalWeightKg,
+    double? latitude,
+    double? longitude,
   }) async {
     _sv.apiUrl = _txnPath(transactionId, 'bag-weigh');
-    return _sv.postEnvelope({
+    final payload = <String, dynamic>{
       'bag_count': bagCount,
       'total_weight_kg': totalWeightKg,
-    }, null);
+    };
+    if (latitude != null && longitude != null) {
+      payload['lat'] = latitude.toString();
+      payload['lng'] = longitude.toString();
+    }
+    return _sv.postEnvelope(payload, null);
   }
 }

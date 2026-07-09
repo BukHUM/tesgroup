@@ -6,6 +6,7 @@ use App\Support\SchemaCache;
 
 use App\Models\Transaction;
 use App\Models\User;
+use App\Support\GeoMaps;
 use App\Support\TransactionCollectionMode;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +22,7 @@ class MobileBagWeighService
     /**
      * @return array{ok: bool, message?: string, data?: list<array<string, mixed>>}
      */
-    public function save(Transaction $transaction, int $bagCount, float $totalWeightKg, int $updateBy): array
+    public function save(Transaction $transaction, int $bagCount, float $totalWeightKg, int $updateBy, array $input = []): array
     {
         if (! TransactionCollectionMode::isBagOnly($transaction->tankcar)) {
             return ['ok' => false, 'message' => 'รายการนี้ไม่ใช่โหมดเก็บถุงติดเชื้อ (tankcar=N)'];
@@ -53,6 +54,17 @@ class MobileBagWeighService
         $totalWeightKg = round($totalWeightKg, 2);
         $displayQrcode = TransactionCollectionMode::BAG_DISPLAY_LABEL.' x'.$bagCount;
 
+        $coords = GeoMaps::fromInput($input);
+        $geoColumns = [];
+        if ($coords !== null) {
+            if (SchemaCache::hasColumn('tb_transaction_dtl', 'latitude')) {
+                $geoColumns['latitude'] = (string) $coords['lat'];
+            }
+            if (SchemaCache::hasColumn('tb_transaction_dtl', 'longitude')) {
+                $geoColumns['longitude'] = (string) $coords['lng'];
+            }
+        }
+
         DB::transaction(function () use (
             $transactionId,
             $bagCount,
@@ -62,6 +74,7 @@ class MobileBagWeighService
             $displayQrcode,
             $updateBy,
             $now,
+            $geoColumns,
         ): void {
             $txUpdate = [
                 'qty' => $bagCount,
@@ -103,7 +116,7 @@ class MobileBagWeighService
                 $row['qrcode'] = $displayQrcode;
             }
 
-            DB::table('tb_transaction_dtl')->insert($row);
+            DB::table('tb_transaction_dtl')->insert(array_merge($row, $geoColumns));
         });
 
         $this->listCache->forgetForUser($updateBy);

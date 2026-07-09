@@ -67,14 +67,20 @@ class PortalCollectionConfirmPresenterTest extends TestCase
             $table->decimal('tank_weight', 10, 2)->default(0);
             $table->decimal('waste_weight', 10, 2)->default(0);
             $table->decimal('tank_waste_weight', 10, 2)->default(0);
+            $table->string('latitude', 25)->nullable();
+            $table->string('longitude', 25)->nullable();
             $table->timestamps();
         });
 
         Schema::create('tb_transaction_customer_confirmation', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('transaction_id');
+            $table->string('pin_ready_latitude', 25)->nullable();
+            $table->string('pin_ready_longitude', 25)->nullable();
             $table->timestamp('confirmed_at')->nullable();
             $table->string('confirmed_via', 32)->nullable();
+            $table->string('confirmed_latitude', 25)->nullable();
+            $table->string('confirmed_longitude', 25)->nullable();
             $table->timestamps();
         });
 
@@ -85,6 +91,8 @@ class PortalCollectionConfirmPresenterTest extends TestCase
             $table->string('storage_path', 255)->nullable();
             $table->integer('inactive')->default(0);
             $table->timestamp('taken_at')->nullable();
+            $table->string('latitude', 25)->nullable();
+            $table->string('longitude', 25)->nullable();
             $table->timestamps();
         });
     }
@@ -322,5 +330,74 @@ class PortalCollectionConfirmPresenterTest extends TestCase
         $this->assertNotNull($photosStep['completed_at']);
         $this->assertNotNull($pinStep['completed_at']);
         $this->assertSame('done', $pinStep['state']);
+    }
+
+    public function test_for_transaction_evidence_steps_include_clickable_locations(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Portal Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'checked_in_at' => now(),
+            'customer_confirmed_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_dtl')->insert([
+            'transaction_id' => $txnId,
+            'inactive' => 0,
+            'seq' => 1,
+            'tank_waste_weight' => 10.0,
+            'latitude' => '13.75630',
+            'longitude' => '100.50180',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_collection_photo')->insert([
+            'transaction_id' => $txnId,
+            'kind' => 'evidence',
+            'storage_path' => 'collection-photos/'.$txnId.'/a.jpg',
+            'inactive' => 0,
+            'taken_at' => now(),
+            'latitude' => '13.75640',
+            'longitude' => '100.50190',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_customer_confirmation')->insert([
+            'transaction_id' => $txnId,
+            'pin_ready_latitude' => '13.75650',
+            'pin_ready_longitude' => '100.50200',
+            'confirmed_at' => now(),
+            'confirmed_via' => 'mobile',
+            'confirmed_latitude' => '13.75660',
+            'confirmed_longitude' => '100.50210',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txn = \App\Models\Transaction::query()->find($txnId);
+        $review = app(PortalCollectionConfirmPresenter::class)->forTransaction($txn);
+
+        $weightsStep = collect($review['evidence_steps'])->firstWhere('key', 'weights');
+        $photosStep = collect($review['evidence_steps'])->firstWhere('key', 'photos');
+        $pinStep = collect($review['evidence_steps'])->firstWhere('key', 'pin_ready');
+        $confirmedStep = collect($review['evidence_steps'])->firstWhere('key', 'confirmed');
+
+        $this->assertStringContainsString('google.com/maps', $weightsStep['location']['maps_url']);
+        $this->assertSame('13.75630, 100.50180', $weightsStep['location']['label']);
+        $this->assertStringContainsString('google.com/maps', $photosStep['location']['maps_url']);
+        $this->assertStringContainsString('google.com/maps', $pinStep['location']['maps_url']);
+        $this->assertStringContainsString('google.com/maps', $confirmedStep['location']['maps_url']);
     }
 }

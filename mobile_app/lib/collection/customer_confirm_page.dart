@@ -6,6 +6,7 @@ import 'package:flutterapp/collection/collection_flow_api.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/printpos/printreceipt.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
@@ -46,7 +47,21 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
     }
     setState(() => _loading = true);
     try {
-      final envelope = await _api.confirmPin(widget.transactionId, pin);
+      double? lat;
+      double? lng;
+      try {
+        final gps = await GeoLocateServices().getUserLocation();
+        lat = gps.latitude;
+        lng = gps.longitude;
+      } catch (_) {
+        // ยืนยันได้แม้ไม่มี GPS
+      }
+      final envelope = await _api.confirmPin(
+        widget.transactionId,
+        pin,
+        latitude: lat,
+        longitude: lng,
+      );
       if (!mounted) return;
       if (!envelope.success) {
         await Services().alertOK(context, 'ยืนยันไม่สำเร็จ', envelope.userMessage);

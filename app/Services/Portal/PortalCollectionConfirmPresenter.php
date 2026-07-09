@@ -7,7 +7,9 @@ use App\Models\TransactionCollectionPhoto;
 use App\Models\TransactionDtl;
 use App\Services\Mobile\TransactionCollectionPhotoService;
 use App\Services\Mobile\TransactionCustomerConfirmationService;
+use App\Support\GeoMaps;
 use App\Support\PortalSyncState;
+use App\Support\SchemaCache;
 use App\Support\TransactionCollectionMode;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +43,7 @@ class PortalCollectionConfirmPresenter
         $totalKg = $this->totalKg($transactionId);
         $portalSyncState = PortalSyncState::resolve($transaction, $status, $totalKg);
         $evidenceTimestamps = $this->evidenceTimestamps($transactionId, $status, $totalKg);
+        $evidenceLocations = $this->evidenceLocations($transactionId, $status, $totalKg);
 
         return [
             'status' => $status,
@@ -49,7 +52,7 @@ class PortalCollectionConfirmPresenter
             'show_evidence_workflow' => PortalSyncState::shouldShowEvidenceWorkflow($transaction, $portalSyncState),
             'detail_banner' => PortalSyncState::detailBannerForTransaction($transaction, $portalSyncState),
             'evidence_checklist' => PortalSyncState::evidenceChecklist($status, $totalKg),
-            'evidence_steps' => PortalSyncState::evidenceWorkflowSteps($status, $totalKg, $evidenceTimestamps),
+            'evidence_steps' => PortalSyncState::evidenceWorkflowSteps($status, $totalKg, array_merge($evidenceTimestamps, $evidenceLocations)),
             'is_bag_mode' => $isBag,
             'bag_count' => $isBag ? (int) ($transaction->qty ?? 0) : 0,
             'weights' => $this->weightLines($transaction),
@@ -294,6 +297,118 @@ class PortalCollectionConfirmPresenter
         $at = $lastPhoto->taken_at ?? $lastPhoto->created_at;
 
         return $at?->toIso8601String();
+    }
+
+    /**
+     * @param  array<string, mixed>  $status
+     * @return array{
+     *     weights_location?: ?array{lat: float, lng: float, label: string, maps_url: string},
+     *     photos_location?: ?array{lat: float, lng: float, label: string, maps_url: string},
+     *     pin_ready_location?: ?array{lat: float, lng: float, label: string, maps_url: string},
+     *     confirmed_location?: ?array{lat: float, lng: float, label: string, maps_url: string}
+     * }
+     */
+    private function evidenceLocations(int $transactionId, array $status, float $totalKg): array
+    {
+        $weightsLocation = $this->weightsLocation($transactionId);
+        $photosLocation = $this->photosLocation($transactionId);
+        $confirmation = DB::table('tb_transaction_customer_confirmation')
+            ->where('transaction_id', $transactionId)
+            ->first();
+
+        $pinReadyLocation = null;
+        $weightsComplete = $totalKg > 0;
+        $photosComplete = ($status['photos_complete'] ?? false) === true;
+        $pinConfigured = ($status['pin_active'] ?? false) === true;
+        if ($weightsComplete && $photosComplete && $pinConfigured && $confirmation !== null) {
+            $pinReadyLocation = GeoMaps::locationPayload(
+                $confirmation->pin_ready_latitude ?? null,
+                $confirmation->pin_ready_longitude ?? null,
+            );
+            if ($pinReadyLocation === null) {
+                $pinReadyLocation = $photosLocation;
+            }
+        }
+
+        $confirmedLocation = null;
+        if (($status['confirmed'] ?? false) === true && $confirmation !== null) {
+            $confirmedLocation = GeoMaps::locationPayload(
+                $confirmation->confirmed_latitude ?? null,
+                $confirmation->confirmed_longitude ?? null,
+            );
+        }
+
+        return array_filter([
+            'weights_location' => $weightsLocation,
+            'photos_location' => $photosLocation,
+            'pin_ready_location' => $pinReadyLocation,
+            'confirmed_location' => $confirmedLocation,
+        ], fn ($value) => $value !== null);
+    }
+
+    private function weightsLocation(int $transactionId): ?array
+    {
+        if (SchemaCache::hasColumn('tb_transaction_dtl', 'latitude')) {
+            $row = DB::table('tb_transaction_dtl')
+                ->where('transaction_id', $transactionId)
+                ->where('inactive', 0)
+                ->where('tank_waste_weight', '>', 0)
+                ->whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->where('latitude', '!=', '')
+                ->where('longitude', '!=', '')
+                ->orderByDesc('updated_at')
+                ->orderByDesc('id')
+                ->first(['latitude', 'longitude']);
+
+            $location = $row !== null
+                ? GeoMaps::locationPayload($row->latitude ?? null, $row->longitude ?? null)
+                : null;
+            if ($location !== null) {
+                return $location;
+            }
+        }
+
+        if (! SchemaCache::hasTable('tb_tank_no_scan')) {
+            return null;
+        }
+
+        $scan = DB::table('tb_tank_no_scan')
+            ->where('tn_id', $transactionId)
+            ->where('inactive', 0)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->where('latitude', '!=', '')
+            ->where('longitude', '!=', '')
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->first(['latitude', 'longitude']);
+
+        return $scan !== null
+            ? GeoMaps::locationPayload($scan->latitude ?? null, $scan->longitude ?? null)
+            : null;
+    }
+
+    private function photosLocation(int $transactionId): ?array
+    {
+        $required = TransactionCollectionPhotoService::MIN_PHOTOS_REQUIRED;
+        $photos = TransactionCollectionPhoto::query()
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->orderBy('id')
+            ->limit($required)
+            ->get(['latitude', 'longitude', 'taken_at', 'created_at']);
+
+        if ($photos->count() < $required) {
+            return null;
+        }
+
+        $lastPhoto = $photos->last();
+        if (! $lastPhoto instanceof TransactionCollectionPhoto) {
+            return null;
+        }
+
+        return GeoMaps::locationPayload($lastPhoto->latitude, $lastPhoto->longitude);
     }
 
     /**
