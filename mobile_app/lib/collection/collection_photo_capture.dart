@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
 /// เปิดกล้องและอัปโหลดรูปหลักฐานเก็บขน (ไม่ผ่านหน้าเลือก)
@@ -17,7 +19,10 @@ class CollectionPhotoCapture {
     BuildContext context, {
     required int transactionId,
     CollectionFlowApi? api,
+    Position? cachedGps,
   }) async {
+    final gpsBeforeCamera = await _resolveGps(cachedGps);
+
     final file = await _picker.pickImage(
       source: ImageSource.camera,
       imageQuality: 75,
@@ -27,20 +32,12 @@ class CollectionPhotoCapture {
     final flowApi = api ?? CollectionFlowApi();
     try {
       final bytes = await file.readAsBytes();
-      double? lat;
-      double? lng;
-      try {
-        final gps = await GeoLocateServices().getUserLocation();
-        lat = gps.latitude;
-        lng = gps.longitude;
-      } catch (_) {
-        // อัปโหลดรูปได้แม้ไม่มี GPS
-      }
+      final gps = await _resolveGps(gpsBeforeCamera);
       final envelope = await flowApi.savePhoto(
         transactionId,
         base64: base64Encode(bytes),
-        latitude: lat,
-        longitude: lng,
+        latitude: gps?.latitude,
+        longitude: gps?.longitude,
       );
       if (!context.mounted) return false;
       if (!envelope.success) {
@@ -54,5 +51,19 @@ class CollectionPhotoCapture {
       }
       return false;
     }
+  }
+
+  /// ดึงพิกัดก่อนเปิดกล้อง — ตอนอยู่ใน camera intent แอปถูก pause ทำให้ getCurrentPosition หลังถ่ายมักล้ม
+  static Future<Position?> _resolveGps(Position? cached) async {
+    if (cached != null) return cached;
+
+    try {
+      final quick = await GeoLocateServices().getPositionForCheckIn();
+      if (quick.position != null) return quick.position;
+    } catch (_) {
+      // ลองวิธีถัดไป
+    }
+
+    return GpsRequirement.bestEffortPosition();
   }
 }

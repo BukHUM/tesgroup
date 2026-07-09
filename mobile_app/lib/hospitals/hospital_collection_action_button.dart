@@ -13,6 +13,7 @@ class HospitalCollectionActionButton extends StatelessWidget {
     required this.onPressed,
     this.enabled = true,
     this.dense = false,
+    this.onDisabledTap,
   });
 
   final String label;
@@ -23,6 +24,7 @@ class HospitalCollectionActionButton extends StatelessWidget {
   final bool enabled;
   /// ปุ่มเต็มแถว (เช็คเอาท์) — สูงกว่าเล็กน้อย
   final bool dense;
+  final VoidCallback? onDisabledTap;
 
   static const double _iconSize = 18;
   static const double _heightSingle = 38;
@@ -46,7 +48,13 @@ class HospitalCollectionActionButton extends StatelessWidget {
       shadowColor: Colors.black26,
       borderRadius: BorderRadius.circular(AppTheme.radiusSm),
       child: InkWell(
-        onTap: enabled ? onPressed : null,
+        onTap: () {
+          if (enabled) {
+            onPressed();
+          } else {
+            onDisabledTap?.call();
+          }
+        },
         borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: Ink(
           height: height,

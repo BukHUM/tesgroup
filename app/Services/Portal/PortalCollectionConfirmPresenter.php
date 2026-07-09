@@ -399,23 +399,40 @@ class PortalCollectionConfirmPresenter
     private function photosLocation(int $transactionId): ?array
     {
         $required = TransactionCollectionPhotoService::MIN_PHOTOS_REQUIRED;
-        $photos = TransactionCollectionPhoto::query()
+        $activeCount = TransactionCollectionPhoto::query()
             ->where('transaction_id', $transactionId)
             ->where('inactive', 0)
-            ->orderBy('id')
-            ->limit($required)
-            ->get(['latitude', 'longitude', 'taken_at', 'created_at']);
+            ->count();
 
-        if ($photos->count() < $required) {
+        if ($activeCount < $required) {
             return null;
         }
 
-        $lastPhoto = $photos->last();
-        if (! $lastPhoto instanceof TransactionCollectionPhoto) {
+        $photoWithCoords = TransactionCollectionPhoto::query()
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->whereNotNull('latitude')
+            ->whereNotNull('longitude')
+            ->where('latitude', '!=', '')
+            ->where('longitude', '!=', '')
+            ->orderByDesc('id')
+            ->first(['latitude', 'longitude']);
+
+        if ($photoWithCoords instanceof TransactionCollectionPhoto) {
+            return GeoMaps::locationPayload($photoWithCoords->latitude, $photoWithCoords->longitude);
+        }
+
+        $latestPhoto = TransactionCollectionPhoto::query()
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->orderByDesc('id')
+            ->first(['latitude', 'longitude']);
+
+        if (! $latestPhoto instanceof TransactionCollectionPhoto) {
             return null;
         }
 
-        return GeoMaps::locationPayload($lastPhoto->latitude, $lastPhoto->longitude);
+        return GeoMaps::locationPayload($latestPhoto->latitude, $latestPhoto->longitude);
     }
 
     /**

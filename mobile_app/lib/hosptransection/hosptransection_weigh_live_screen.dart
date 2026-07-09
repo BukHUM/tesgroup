@@ -6,6 +6,18 @@ import 'package:flutterapp/hosptransection/scan_qr_bin_bluetooth.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 
+/// น้ำหนักนิ่งเมื่ออ่านค่าเดิมซ้ำต่อเนื่องครบ [minMatchingSamples] ครั้ง
+bool scaleWeightReadingIsStable({
+  required List<String> samples,
+  required String displayWeight,
+  required int minMatchingSamples,
+  required double parsedWeightKg,
+}) {
+  return samples.length >= minMatchingSamples &&
+      samples.every((s) => s == displayWeight) &&
+      parsedWeightKg > 0;
+}
+
 /// ผลหลังปิดหน้าจอชั่ง — null = ยกเลิก
 typedef WeighLiveOutcome = String?;
 
@@ -104,12 +116,19 @@ class _HosptransectionWeighLiveScreenState
     while (_recentSamples.length > _stableSamples) {
       _recentSamples.removeAt(0);
     }
-    _isStable = _recentSamples.length >= _stableSamples &&
-        _recentSamples.every((s) => s == _displayWeight) &&
-        _parsedWeight > 0;
+    _isStable = scaleWeightReadingIsStable(
+      samples: _recentSamples,
+      displayWeight: _displayWeight,
+      minMatchingSamples: _stableSamples,
+      parsedWeightKg: _parsedWeight,
+    );
   }
 
-  bool get _canConfirm => _parsedWeight > 0;
+  bool get _canConfirm {
+    if (_parsedWeight <= 0) return false;
+    if (widget.useLiveBluetooth) return _isStable;
+    return true;
+  }
 
   void _confirm() {
     if (!_canConfirm) return;

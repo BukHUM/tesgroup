@@ -52,6 +52,23 @@ void main() {
       checkingProximity: false,
     );
     expect(ui.enableDepart, isFalse);
+    expect(ui.departLabel, 'รอรายการก่อนหน้า');
+    expect(ui.departSubtitle, contains('เช็คเอาท์'));
+  });
+
+  test('departure prerequisites show missing subtitle on depart button', () {
+    final ui = buildHospitalCollectionActionUi(
+      d: row(),
+      activeDepartureTransactionId: null,
+      withinCheckInRadius: false,
+      checkingProximity: false,
+      departureAllowed: false,
+      departureMissingSubtitle: 'สแกนรถ (หน้าเช็คอินเตรียมงาน)',
+    );
+    expect(ui.enableDepart, isFalse);
+    expect(ui.departLabel, 'สแกนไม่ครบ');
+    expect(ui.departSubtitle, contains('สแกนรถ'));
+    expect(ui.workBlockedHint, isNotNull);
   });
 
   test('enRoute shows map check-in disabled unload until check-in', () {

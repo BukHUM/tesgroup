@@ -111,6 +111,53 @@ class HospitalsHubListUi {
     return null;
   }
 
+  static Widget departurePrerequisitesBanner({
+    required List<String> missingLabels,
+  }) {
+    if (missingLabels.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final bulletLines = missingLabels.map((label) => '• $label').join('\n');
+
+    return Padding(
+      padding: hubHorizontalInset(bottom: blockGap),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppTheme.warningContainer,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          border: Border.all(color: AppTheme.warning.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.qr_code_scanner_rounded,
+              size: 20,
+              color: AppTheme.warningDark,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'ยังสแกนไม่ครบก่อนเริ่มเดินทาง — ทำให้ครบก่อนกด「กำลังเดินทาง」:\n'
+                '$bulletLines\n\n'
+                'ไปที่เมนู「สแกนเข้างาน / นำอุปกรณ์ขึ้นรถ」',
+                style: AppTheme.prompt(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.warningDark,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   static Widget collectionGateHintBanner({
     required bool scheduledDueBlocked,
     required bool backlogBlocked,

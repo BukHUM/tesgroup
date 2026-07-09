@@ -27,6 +27,8 @@ class HospitalCollectionActionUi {
     required this.enableCheckOut,
     this.checkOutSubtitle,
     this.departLabel,
+    this.departSubtitle,
+    this.workBlockedHint,
   });
 
   final HospitalCardActionPhase phase;
@@ -44,6 +46,9 @@ class HospitalCollectionActionUi {
   final bool enableCheckOut;
   final String? checkOutSubtitle;
   final String? departLabel;
+  final String? departSubtitle;
+  /// คำอธิบายเมื่อนำถังลง/เก็บขนยังกดไม่ได้
+  final String? workBlockedHint;
 
   bool get hasAnyAction =>
       showDepart ||
@@ -154,6 +159,7 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
   required bool checkingProximity,
   bool bypassProximity = false,
   bool departureAllowed = true,
+  String? departureMissingSubtitle,
 }) {
   final phase = phaseFor(d);
   final tracking =
@@ -212,15 +218,31 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableUnload: false,
         showCollect: true,
         enableCollect: false,
+        workBlockedHint: 'เช็คอินที่ รพ. ก่อนนำถังลงหรือเก็บขน',
         showCheckOut: false,
         enableCheckOut: false,
       );
     case HospitalCardActionPhase.notStarted:
+      final departBlockedByScan = !departureAllowed;
+      final departBlockedByOther = otherActive && !departDone;
+      String departLabel;
+      String? departSubtitle;
+      if (departBlockedByScan) {
+        departLabel = 'สแกนไม่ครบ';
+        departSubtitle = departureMissingSubtitle;
+      } else if (departBlockedByOther) {
+        departLabel = 'รอรายการก่อนหน้า';
+        departSubtitle = 'เช็คเอาท์ รพ. ที่กำลังทำอยู่ก่อน';
+      } else {
+        departLabel = 'กำลังเดินทาง';
+        departSubtitle = null;
+      }
       return HospitalCollectionActionUi(
         phase: phase,
         showDepart: true,
         enableDepart: departureAllowed && !otherActive && !departDone,
-        departLabel: departureAllowed ? 'กำลังเดินทาง' : 'สแกนไม่ครบ',
+        departLabel: departLabel,
+        departSubtitle: departSubtitle,
         showMap: false,
         enableMap: false,
         showCheckIn: false,
@@ -229,6 +251,7 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableUnload: false,
         showCollect: true,
         enableCollect: false,
+        workBlockedHint: 'กด「กำลังเดินทาง」และเช็คอินที่ รพ. ก่อน',
         showCheckOut: false,
         enableCheckOut: false,
       );

@@ -175,6 +175,7 @@ class _HospTransctionState extends State<HospTransction> {
       context,
       transactionId: txnId,
       api: _flowApi,
+      cachedGps: _session.posGPS,
     );
     if (!mounted) return;
     if (saved) {

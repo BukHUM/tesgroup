@@ -1,3 +1,4 @@
+import 'package:flutterapp/models/mobile_remote_config.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/utils/mobile_super_user.dart';
 
@@ -194,14 +195,37 @@ class MobileAppPolicy {
     if (canStartDeparture(userinfo)) {
       return null;
     }
-    final labels = MobileConfigService
+    final missing = departureMissingItems();
+    if (missing.isEmpty) {
+      return 'ยังสแกนไม่ครบก่อนเดินทาง — ไปที่หน้า「สแกนเข้างาน / นำอุปกรณ์ขึ้นรถ」';
+    }
+
+    final lines = missing.map((item) => '• ${item.label}').join('\n');
+
+    return 'ก่อนกด「กำลังเดินทาง」ต้องทำให้ครบ:\n\n'
+        '$lines\n\n'
+        'ไปที่เมนู「สแกนเข้างาน / นำอุปกรณ์ขึ้นรถ」';
+  }
+
+  static List<MobileDepartureMissingItem> departureMissingItems() {
+    return MobileConfigService
         .instance
         .config
         .departurePrerequisites
-        .missingLabels;
-    if (labels.isEmpty) {
-      return 'ยังสแกนไม่ครบก่อนเดินทาง — ไปที่หน้า「สแกนเข้างาน / นำอุปกรณ์ขึ้นรถ」';
+        .missing
+        .where((item) => item.label.trim().isNotEmpty)
+        .toList();
+  }
+
+  /// ข้อความสั้นบนปุ่ม — รายการแรกที่ยังขาด
+  static String? departureMissingButtonSubtitle() {
+    final missing = departureMissingItems();
+    if (missing.isEmpty) {
+      return 'ไปหน้าเช็คอินเตรียมงาน';
     }
-    return 'ยังสแกนไม่ครบก่อนเดินทาง — โปรด${labels.join(' · ')}';
+    if (missing.length == 1) {
+      return missing.first.label;
+    }
+    return 'ขาด ${missing.length} รายการ — แตะดู';
   }
 }

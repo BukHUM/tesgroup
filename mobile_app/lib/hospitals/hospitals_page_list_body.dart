@@ -4,6 +4,7 @@ import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hospitals/hospitals_hospital_card.dart';
 import 'package:flutterapp/hospitals/hospitals_hub_list_ui.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 
 /// Scrollable list body for [Hospitals] (stats panel + filtered rows).
 class HospitalsPageListBody extends StatelessWidget {
@@ -170,6 +171,19 @@ class HospitalsPageListBody extends StatelessWidget {
           scheduledCount: gateScheduledDueCount,
         ),
       );
+    }
+    if (!MobileAppPolicy.canStartDeparture(null)) {
+      final missing = MobileAppPolicy.departureMissingItems()
+          .map((item) => item.label)
+          .toList();
+      if (missing.isNotEmpty) {
+        _appendBlock(
+          children,
+          HospitalsHubListUi.departurePrerequisitesBanner(
+            missingLabels: missing,
+          ),
+        );
+      }
     }
     if (hubShowsBacklogReminder) {
       _appendBlock(

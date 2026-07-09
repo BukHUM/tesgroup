@@ -115,6 +115,7 @@ class _HospitalCollectionDetailActionsState
         checkingProximity: _checkingProximity,
         bypassProximity: widget.bypassProximity,
         departureAllowed: MobileAppPolicy.canStartDeparture(null),
+        departureMissingSubtitle: MobileAppPolicy.departureMissingButtonSubtitle(),
       );
 
   void _onDepartPressed() {
@@ -156,6 +157,30 @@ class _HospitalCollectionDetailActionsState
       return;
     }
     unawaited(widget.onStartDeparture());
+  }
+
+  void _onWorkBlocked(String title) {
+    final hint = _ui.workBlockedHint;
+    if (hint == null || hint.isEmpty) {
+      return;
+    }
+    unawaited(Services().alertOK(context, title, hint));
+  }
+
+  void _onUnloadPressed() {
+    if (!_ui.enableUnload) {
+      _onWorkBlocked('ยังนำถังลงไม่ได้');
+      return;
+    }
+    widget.onUnload();
+  }
+
+  void _onCollectPressed() {
+    if (!_ui.enableCollect) {
+      _onWorkBlocked('ยังเก็บขนไม่ได้');
+      return;
+    }
+    widget.onCollect();
   }
 
   void _onCheckInPressed() {
@@ -207,10 +232,12 @@ class _HospitalCollectionDetailActionsState
         Expanded(
           child: HospitalCollectionActionButton(
             label: ui.departLabel ?? 'กำลังเดินทาง',
+            subtitle: ui.departSubtitle,
             icon: HospitalCollectionActionIcons.depart,
             gradientColors: AppGradients.departure,
             enabled: ui.enableDepart,
             onPressed: _onDepartPressed,
+            onDisabledTap: _onDepartPressed,
           ),
         ),
       );
@@ -272,22 +299,28 @@ class _HospitalCollectionDetailActionsState
             Expanded(
               child: HospitalCollectionActionButton(
                 label: 'นำถังลง',
-                subtitle: '${hospitalTankCountLabel(d)} ถัง',
+                subtitle: ui.enableUnload
+                    ? '${hospitalTankCountLabel(d)} ถัง'
+                    : ui.workBlockedHint,
                 icon: HospitalCollectionActionIcons.unload,
                 gradientColors: AppGradients.unload,
                 enabled: ui.enableUnload,
-                onPressed: widget.onUnload,
+                onPressed: _onUnloadPressed,
+                onDisabledTap: _onUnloadPressed,
               ),
             ),
             const SizedBox(width: AppTheme.gapSm),
             Expanded(
               child: HospitalCollectionActionButton(
                 label: 'เก็บขน',
-                subtitle: '${Services().fnnum(d.sumwg, 2)} กก',
+                subtitle: ui.enableCollect
+                    ? '${Services().fnnum(d.sumwg, 2)} กก'
+                    : ui.workBlockedHint,
                 icon: HospitalCollectionActionIcons.collect,
                 gradientColors: AppGradients.factory,
                 enabled: ui.enableCollect,
-                onPressed: widget.onCollect,
+                onPressed: _onCollectPressed,
+                onDisabledTap: _onCollectPressed,
               ),
             ),
           ],

@@ -401,4 +401,60 @@ class PortalCollectionConfirmPresenterTest extends TestCase
         $this->assertStringContainsString('google.com/maps', $confirmedStep['location']['maps_url']);
         $this->assertSame('ยืนยันผ่านพอร์ทัลลูกค้า', $confirmedStep['confirmer_label']);
     }
+
+    public function test_photos_location_uses_newest_photo_with_coordinates(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Portal Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'checked_in_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_dtl')->insert([
+            'transaction_id' => $txnId,
+            'inactive' => 0,
+            'seq' => 1,
+            'tank_waste_weight' => 8.0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_collection_photo')->insert([
+            'transaction_id' => $txnId,
+            'kind' => 'evidence',
+            'storage_path' => 'collection-photos/'.$txnId.'/old.jpg',
+            'inactive' => 0,
+            'taken_at' => now()->subHour(),
+            'created_at' => now()->subHour(),
+            'updated_at' => now()->subHour(),
+        ]);
+
+        DB::table('tb_transaction_collection_photo')->insert([
+            'transaction_id' => $txnId,
+            'kind' => 'evidence',
+            'storage_path' => 'collection-photos/'.$txnId.'/new.jpg',
+            'inactive' => 0,
+            'latitude' => '13.61753',
+            'longitude' => '100.49315',
+            'taken_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txn = \App\Models\Transaction::query()->find($txnId);
+        $review = app(PortalCollectionConfirmPresenter::class)->forTransaction($txn);
+        $photosStep = collect($review['evidence_steps'])->firstWhere('key', 'photos');
+
+        $this->assertSame('13.61753, 100.49315', $photosStep['location']['label']);
+    }
 }

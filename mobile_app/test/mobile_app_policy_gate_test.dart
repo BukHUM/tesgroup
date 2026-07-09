@@ -165,6 +165,10 @@ void main() {
     expect(MobileAppPolicy.canStartDeparture({}), isFalse);
     expect(
       MobileAppPolicy.departureBlockMessage({}),
+      allOf(contains('สแกนรถ'), contains('•')),
+    );
+    expect(
+      MobileAppPolicy.departureMissingButtonSubtitle(),
       contains('สแกนรถ'),
     );
   });
