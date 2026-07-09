@@ -216,17 +216,32 @@ class TransactionUnifiedQueryService
     {
         $indexTable = $this->resolveIndexTable($request, $startDate, $endDate);
         $unifiedTable = TransactionTables::allTransactions();
-
-        $mk = function (bool $applyDateRange = true, bool $forceUnified = false) use ($request, $startDate, $endDate, $indexTable, $unifiedTable) {
-            $table = $forceUnified ? $unifiedTable : $indexTable;
-            $q = $this->tableAlias($table, 't');
-            $this->applyIndexFilters($q, $request, $startDate, $endDate, 't', $applyDateRange, true);
-
-            return $q;
-        };
-
-        $totalActive = $mk()->where('t.inactive', 0)->count();
         $today = now()->format('Y-m-d');
+
+        $countsQuery = $this->tableAlias($indexTable, 't');
+        $this->applyIndexFilters($countsQuery, $request, $startDate, $endDate, 't', true, true);
+
+        $counts = $countsQuery->selectRaw('
+            SUM(CASE WHEN t.inactive = 0 THEN 1 ELSE 0 END) as total_active,
+            SUM(CASE WHEN t.inactive = 0 AND t.doc_date > ? THEN 1 ELSE 0 END) as scheduled,
+            SUM(CASE WHEN t.inactive = 0 AND t.checked_in_at IS NULL AND t.departure_started_at IS NULL AND t.completed_at IS NULL AND t.doc_date = ? THEN 1 ELSE 0 END) as pending,
+            SUM(CASE WHEN t.inactive = 0 AND t.completed_at IS NULL AND t.doc_date >= ? AND (t.checked_in_at IS NOT NULL OR t.departure_started_at IS NOT NULL) THEN 1 ELSE 0 END) as in_progress,
+            SUM(CASE WHEN t.inactive = 0 AND t.completed_at IS NOT NULL THEN 1 ELSE 0 END) as completed
+        ', [$today, $today, $today])->first();
+
+        $overdueQuery = $this->tableAlias($unifiedTable, 't');
+        $this->applyIndexFilters($overdueQuery, $request, $startDate, $endDate, 't', false, true);
+        $overdue = (int) $overdueQuery
+            ->where('t.inactive', 0)
+            ->whereNull('t.completed_at')
+            ->whereNull('t.backlog_resolved_at')
+            ->where('t.doc_date', '<', $today)
+            ->count();
+
+        $totalActive = (int) ($counts->total_active ?? 0);
+        $subtitle = $startDate === $endDate
+            ? \Carbon\Carbon::parse($startDate)->format('d/m/Y')
+            : \Carbon\Carbon::parse($startDate)->format('d/m/Y').' - '.\Carbon\Carbon::parse($endDate)->format('d/m/Y');
 
         $cards = [
             [
@@ -234,15 +249,13 @@ class TransactionUnifiedQueryService
                 'value' => $totalActive,
                 'icon' => 'fas fa-clipboard-list',
                 'color' => 'primary',
-                'subtitle' => $startDate === $endDate ?
-                    \Carbon\Carbon::parse($startDate)->format('d/m/Y') :
-                    \Carbon\Carbon::parse($startDate)->format('d/m/Y').' - '.\Carbon\Carbon::parse($endDate)->format('d/m/Y'),
+                'subtitle' => $subtitle,
                 'description' => 'รายการขนส่งมูลฝอยทั้งหมดในระบบ',
                 'filter_value' => '',
             ],
             [
                 'title' => 'รอถึงวันเก็บขน',
-                'value' => $mk()->where('t.inactive', 0)->where('t.doc_date', '>', now()->format('Y-m-d'))->count(),
+                'value' => (int) ($counts->scheduled ?? 0),
                 'icon' => 'fas fa-calendar-plus',
                 'color' => 'purple',
                 'subtitle' => 'รายการ',
@@ -251,12 +264,7 @@ class TransactionUnifiedQueryService
             ],
             [
                 'title' => 'รอการดำเนินการ',
-                'value' => $mk()->where('t.inactive', 0)
-                    ->whereNull('t.checked_in_at')
-                    ->whereNull('t.departure_started_at')
-                    ->whereNull('t.completed_at')
-                    ->where('t.doc_date', '=', $today)
-                    ->count(),
+                'value' => (int) ($counts->pending ?? 0),
                 'icon' => 'fas fa-clock',
                 'color' => 'warning',
                 'subtitle' => 'รายการ',
@@ -265,7 +273,7 @@ class TransactionUnifiedQueryService
             ],
             [
                 'title' => 'เกินกำหนด',
-                'value' => $mk(applyDateRange: false, forceUnified: true)->where('t.inactive', 0)->whereNull('t.completed_at')->whereNull('t.backlog_resolved_at')->where('t.doc_date', '<', $today)->count(),
+                'value' => $overdue,
                 'icon' => 'fas fa-exclamation-triangle',
                 'color' => 'orange',
                 'subtitle' => 'รายการ',
@@ -274,9 +282,7 @@ class TransactionUnifiedQueryService
             ],
             [
                 'title' => 'กำลังดำเนินการ',
-                'value' => tap($mk()->where('t.inactive', 0)->whereNull('t.completed_at')->where('t.doc_date', '>=', $today), function ($q) {
-                    $this->whereHasOperationalActivity($q, 't');
-                })->count(),
+                'value' => (int) ($counts->in_progress ?? 0),
                 'icon' => 'fas fa-truck',
                 'color' => 'info',
                 'subtitle' => 'รายการ',
@@ -285,7 +291,7 @@ class TransactionUnifiedQueryService
             ],
             [
                 'title' => 'เสร็จสิ้น',
-                'value' => $mk()->where('t.inactive', 0)->whereNotNull('t.completed_at')->count(),
+                'value' => (int) ($counts->completed ?? 0),
                 'icon' => 'fas fa-check-circle',
                 'color' => 'success',
                 'subtitle' => 'รายการ',

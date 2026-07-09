@@ -14,7 +14,7 @@ use Illuminate\Support\Collection;
 
 class TransactionIndexRowHydrator
 {
-    public function hydrate(LengthAwarePaginator $transactions): void
+    public function hydrate(LengthAwarePaginator $transactions, bool $liveOnly = false): void
     {
         $items = collect($transactions->items());
         if ($items->isEmpty()) {
@@ -23,7 +23,9 @@ class TransactionIndexRowHydrator
 
         $wasteTypeIds = $items->pluck('waste_type_id')->unique()->filter()->values();
         $wasteTypesById = WasteType::whereIn('id', $wasteTypeIds)->get()->keyBy('id');
-        $liveIdSet = Transaction::whereIn('id', $items->pluck('id'))->pluck('id')->flip();
+        $liveIdSet = $liveOnly
+            ? null
+            : Transaction::whereIn('id', $items->pluck('id'))->pluck('id')->flip();
 
         $workersByTx = TransactionWorker::query()
             ->whereIn('transaction_id', $items->pluck('id'))
@@ -57,7 +59,7 @@ class TransactionIndexRowHydrator
                 ->map(fn (TransactionWorker $w) => $usersById[$w->user_id] ?? null)
                 ->filter()
                 ->values();
-            $row->is_archived = ! $liveIdSet->has($row->id);
+            $row->is_archived = $liveOnly ? false : ! $liveIdSet->has($row->id);
             $row->collectionSatisfaction = $satisfactionsByTx->get($row->id);
             $row->route_display_label = $this->resolveRouteDisplayLabel($row, $zonesById);
         }
@@ -81,7 +83,7 @@ class TransactionIndexRowHydrator
 
         return ParentZone::query()
             ->whereIn('id', $zoneIds)
-            ->with(['parentZone', 'thailandProvinces'])
+            ->with('parentZone')
             ->get()
             ->keyBy('id');
     }

@@ -83,6 +83,7 @@ class TransactionController extends Controller
 
         $indexStats = $unified->indexStats($request, $startDate, $endDate);
 
+        $indexTable = $unified->resolveIndexTable($request, $startDate, $endDate);
         $query = $unified->indexTableAlias($request, $startDate, $endDate, 't')
             ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
             ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
@@ -92,13 +93,12 @@ class TransactionController extends Controller
 
         $transactions = $query->orderBy('t.created_at', 'desc')->paginate(15)->withQueryString();
 
-        app(TransactionIndexRowHydrator::class)->hydrate($transactions);
+        $liveOnly = $indexTable === TransactionTables::liveTransactions();
+        app(TransactionIndexRowHydrator::class)->hydrate($transactions, $liveOnly);
 
-        $stats = $this->performanceService->getStats();
         $hospitals = $this->performanceService->getHospitals();
         $factories = $this->performanceService->getFactories();
         $wasteTypes = $this->performanceService->getWasteTypes();
-        $cars = $this->performanceService->getCars();
 
         $this->rememberListQuery($request, self::LIST_SESSION_KEY);
         if ($redirect = $this->redirectIfListPageEmpty($transactions, $request, 'transactions.index')) {
@@ -107,11 +107,9 @@ class TransactionController extends Controller
 
         return view('transactions.index', compact(
             'transactions',
-            'stats',
             'hospitals',
             'factories',
             'wasteTypes',
-            'cars',
             'startDate',
             'endDate',
             'request',
