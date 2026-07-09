@@ -5,18 +5,81 @@ namespace Tests\Unit;
 use App\Services\Mobile\MobileTankDownScanGuard;
 use App\Services\Mobile\MobileTankNoScanService;
 use App\Services\Mobile\MobileTankQrResolver;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class MobileTankDownScanGuardTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Schema::dropIfExists('tb_app_settings');
+        Schema::dropIfExists('tb_tank_no_scan');
+        Schema::dropIfExists('tb_tank_qrcde');
+        Schema::dropIfExists('tb_transaction_dtl');
+        Schema::dropIfExists('tb_hospital');
+        Schema::dropIfExists('tb_factory');
+        Schema::dropIfExists('tb_car');
+
+        Schema::create('tb_hospital', function (Blueprint $table) {
+            $table->id();
+            $table->string('hospital_name')->nullable();
+            $table->unsignedTinyInteger('inactive')->default(0);
+        });
+
+        Schema::create('tb_factory', function (Blueprint $table) {
+            $table->id();
+            $table->string('full_name')->nullable();
+            $table->unsignedTinyInteger('inactive')->default(0);
+        });
+
+        Schema::create('tb_car', function (Blueprint $table) {
+            $table->id();
+            $table->string('car_no')->nullable();
+            $table->unsignedTinyInteger('inactive')->default(0);
+        });
+
+        Schema::create('tb_tank_qrcde', function (Blueprint $table) {
+            $table->id();
+            $table->string('qrcode')->nullable();
+            $table->string('tank_code')->nullable();
+            $table->decimal('tank_weight', 10, 2)->default(0);
+            $table->unsignedBigInteger('hospital_id')->nullable();
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('tb_tank_no_scan', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('qr_id');
+            $table->string('qr');
+            $table->integer('tn_id')->default(-1);
+            $table->string('dt_group', 10);
+            $table->unsignedBigInteger('group_id')->nullable();
+            $table->decimal('tank_weight', 10, 2)->default(0);
+            $table->string('newscan', 5)->default('0');
+            $table->string('onsite')->nullable();
+            $table->unsignedBigInteger('fac_id')->nullable();
+            $table->string('latitude')->nullable();
+            $table->string('longitude')->nullable();
+            $table->unsignedBigInteger('update_by')->nullable();
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('tb_app_settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('key', 100)->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
+        });
+    }
+
     public function test_down_scan_guard_blocks_duplicate_hos_scan(): void
     {
-        if (! Schema::hasTable('tb_tank_no_scan') || ! Schema::hasTable('tb_tank_qrcde')) {
-            $this->markTestSkipped('tank scan tables not available in test database');
-        }
-
         $tankId = $this->seedTank('GUARD-TEST-001');
         $now = now();
 
@@ -46,12 +109,21 @@ class MobileTankDownScanGuardTest extends TestCase
 
     public function test_tank_no_scan_save_rejects_duplicate_down_scan(): void
     {
-        if (! Schema::hasTable('tb_tank_no_scan') || ! Schema::hasTable('tb_tank_qrcde')) {
-            $this->markTestSkipped('tank scan tables not available in test database');
-        }
-
         $tankId = $this->seedTank('GUARD-TEST-002');
         $now = now();
+
+        DB::table('tb_tank_no_scan')->insert([
+            'inactive' => 0,
+            'qr_id' => $tankId,
+            'qr' => 'GUARD-TEST-002',
+            'tn_id' => 3001,
+            'dt_group' => 'car',
+            'group_id' => 10,
+            'tank_weight' => 10,
+            'newscan' => '1',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
 
         DB::table('tb_tank_no_scan')->insert([
             'inactive' => 0,
@@ -77,12 +149,78 @@ class MobileTankDownScanGuardTest extends TestCase
         $this->assertStringContainsString('สแกนลงแล้ว', (string) ($result['msg'] ?? ''));
     }
 
+    public function test_car_load_allowed_when_skip_hospital_tank_qr_check_enabled(): void
+    {
+        DB::table('tb_app_settings')->insert([
+            'key' => 'mobile_skip_hospital_tank_qr_check',
+            'value' => '1',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $tankId = $this->seedTank('GUARD-TEST-SKIP-CAR');
+        $now = now();
+
+        DB::table('tb_tank_no_scan')->insert([
+            'inactive' => 0,
+            'qr_id' => $tankId,
+            'qr' => 'GUARD-TEST-SKIP-CAR',
+            'tn_id' => 4101,
+            'dt_group' => 'hos',
+            'group_id' => 1,
+            'tank_weight' => 10,
+            'newscan' => '1',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $result = app(MobileTankNoScanService::class)->save([
+            'qr' => 'GUARD-TEST-SKIP-CAR',
+            'tn_id' => 4102,
+            'dt_group' => 'car',
+            'group_id' => 99,
+        ], 1);
+
+        $this->assertTrue($result['ok'] ?? false, (string) ($result['msg'] ?? ''));
+    }
+
+    public function test_car_load_guard_skips_hos_placement_when_flag_set(): void
+    {
+        $tankId = $this->seedTank('GUARD-TEST-SKIP-FLAG');
+        $now = now();
+
+        DB::table('tb_tank_no_scan')->insert([
+            'inactive' => 0,
+            'qr_id' => $tankId,
+            'qr' => 'GUARD-TEST-SKIP-FLAG',
+            'tn_id' => 4201,
+            'dt_group' => 'hos',
+            'group_id' => 1,
+            'tank_weight' => 10,
+            'newscan' => '1',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $blocked = app(MobileTankDownScanGuard::class)->assertAvailableForCarLoad(
+            $tankId,
+            'GUARD-TEST-SKIP-FLAG',
+            4202,
+            false,
+        );
+        $this->assertNotNull($blocked);
+
+        $allowed = app(MobileTankDownScanGuard::class)->assertAvailableForCarLoad(
+            $tankId,
+            'GUARD-TEST-SKIP-FLAG',
+            4202,
+            true,
+        );
+        $this->assertNull($allowed);
+    }
+
     public function test_down_scan_guard_blocks_car_scan_when_at_customer(): void
     {
-        if (! Schema::hasTable('tb_tank_no_scan') || ! Schema::hasTable('tb_tank_qrcde')) {
-            $this->markTestSkipped('tank scan tables not available in test database');
-        }
-
         $tankId = $this->seedTank('GUARD-TEST-003');
         $now = now();
 
@@ -112,10 +250,6 @@ class MobileTankDownScanGuardTest extends TestCase
 
     public function test_fac_scan_releases_tank_for_same_day_car_load(): void
     {
-        if (! Schema::hasTable('tb_tank_no_scan') || ! Schema::hasTable('tb_tank_qrcde')) {
-            $this->markTestSkipped('tank scan tables not available in test database');
-        }
-
         $tankId = $this->seedTank('GUARD-TEST-FAC');
         $now = now();
 
@@ -153,10 +287,6 @@ class MobileTankDownScanGuardTest extends TestCase
 
     public function test_down_scan_guard_allows_fac_scan_when_fac_row_still_active(): void
     {
-        if (! Schema::hasTable('tb_tank_no_scan') || ! Schema::hasTable('tb_tank_qrcde')) {
-            $this->markTestSkipped('tank scan tables not available in test database');
-        }
-
         $tankId = $this->seedTank('GUARD-TEST-FAC2');
         $now = now();
 

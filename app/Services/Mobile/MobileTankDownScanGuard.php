@@ -24,6 +24,7 @@ class MobileTankDownScanGuard
         int $qrId,
         string $qr,
         int $currentTnId = -1,
+        bool $skipHospitalPlacementChecks = false,
     ): ?string {
         if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return null;
@@ -32,6 +33,10 @@ class MobileTankDownScanGuard
         $onTruck = $this->findActiveCarScan($qrId, $qr, $currentTnId);
         if ($onTruck !== null) {
             return $this->formatOnTruckMessage($onTruck);
+        }
+
+        if ($skipHospitalPlacementChecks) {
+            return null;
         }
 
         $hosMsg = $this->blockingDownScanMessage($qrId, $qr, null);

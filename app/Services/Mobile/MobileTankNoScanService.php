@@ -14,6 +14,7 @@ class MobileTankNoScanService
         private readonly MobileTankDownScanGuard $downScanGuard,
         private readonly MobileTankHospitalGuard $hospitalGuard,
         private readonly MobileHospitalBuiltListCache $listCache,
+        private readonly MobileRemoteConfigService $remoteConfig,
     ) {}
 
     /**
@@ -42,34 +43,40 @@ class MobileTankNoScanService
         }
 
         $gateUser = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+        $skipHospitalChecks = $this->remoteConfig->skipHospitalTankQrCheck();
         if ($dtGroup === 'car') {
-            $hosMsg = $this->hospitalGuard->assertCanLoadOntoTruck($gateUser, $updateBy, $tank);
-            if ($hosMsg !== null) {
-                return ['ok' => false, 'msg' => $hosMsg];
+            if (! $skipHospitalChecks) {
+                $hosMsg = $this->hospitalGuard->assertCanLoadOntoTruck($gateUser, $updateBy, $tank);
+                if ($hosMsg !== null) {
+                    return ['ok' => false, 'msg' => $hosMsg];
+                }
             }
 
             $carMsg = $this->downScanGuard->assertAvailableForCarLoad(
                 (int) $tank->id,
                 $qr,
                 $tnId,
+                $skipHospitalChecks,
             );
             if ($carMsg !== null) {
                 return ['ok' => false, 'msg' => $carMsg];
             }
         }
         if ($dtGroup === 'hos') {
-            $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
-                $gateUser,
-                $tank,
-                $groupId,
-            );
-            if ($hosMsg !== null) {
-                return ['ok' => false, 'msg' => $hosMsg];
-            }
+            if (! $skipHospitalChecks) {
+                $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
+                    $gateUser,
+                    $tank,
+                    $groupId,
+                );
+                if ($hosMsg !== null) {
+                    return ['ok' => false, 'msg' => $hosMsg];
+                }
 
-            $onTruckMsg = $this->assertTankOnTruckForHospitalDrop((int) $tank->id);
-            if ($onTruckMsg !== null) {
-                return ['ok' => false, 'msg' => $onTruckMsg];
+                $onTruckMsg = $this->assertTankOnTruckForHospitalDrop((int) $tank->id);
+                if ($onTruckMsg !== null) {
+                    return ['ok' => false, 'msg' => $onTruckMsg];
+                }
             }
         }
         if ($dtGroup === 'fac') {
@@ -83,14 +90,16 @@ class MobileTankNoScanService
         $rowId = (int) ($input['id'] ?? 0);
 
         if ($this->isDownScanGroup($dtGroup)) {
-            $blockMsg = $this->downScanGuard->assertQrAvailableForDownScan(
-                (int) $tank->id,
-                $qr,
-                $tnId,
-                $rowId > 0 ? $rowId : null,
-            );
-            if ($blockMsg !== null) {
-                return ['ok' => false, 'msg' => $blockMsg];
+            if (! ($skipHospitalChecks && $dtGroup === 'hos')) {
+                $blockMsg = $this->downScanGuard->assertQrAvailableForDownScan(
+                    (int) $tank->id,
+                    $qr,
+                    $tnId,
+                    $rowId > 0 ? $rowId : null,
+                );
+                if ($blockMsg !== null) {
+                    return ['ok' => false, 'msg' => $blockMsg];
+                }
             }
 
             if ($dtGroup !== 'fac') {
@@ -193,7 +202,8 @@ class MobileTankNoScanService
             return ['ok' => false, 'msg' => 'ไม่พบถัง'];
         }
 
-        if ($dtGroup === 'hos' && $groupId > 0) {
+        $skipHospitalChecks = $this->remoteConfig->skipHospitalTankQrCheck();
+        if ($dtGroup === 'hos' && $groupId > 0 && ! $skipHospitalChecks) {
             $gateUser = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
             $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
                 $gateUser,
@@ -220,13 +230,15 @@ class MobileTankNoScanService
             ->update(['inactive' => 1, 'updated_at' => $now]);
 
         if ($this->isDownScanGroup($dtGroup)) {
-            $blockMsg = $this->downScanGuard->assertQrAvailableForDownScan(
-                (int) $tank->id,
-                $qrcode,
-                $tnId,
-            );
-            if ($blockMsg !== null) {
-                return ['ok' => false, 'msg' => $blockMsg];
+            if (! ($skipHospitalChecks && $dtGroup === 'hos')) {
+                $blockMsg = $this->downScanGuard->assertQrAvailableForDownScan(
+                    (int) $tank->id,
+                    $qrcode,
+                    $tnId,
+                );
+                if ($blockMsg !== null) {
+                    return ['ok' => false, 'msg' => $blockMsg];
+                }
             }
         }
 
