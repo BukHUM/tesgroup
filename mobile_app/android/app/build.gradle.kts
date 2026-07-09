@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -87,4 +88,63 @@ android {
 
 flutter {
     source = "../.."
+}
+
+/**
+ * Flutter generates GeneratedPluginRegistrant with dev-only plugins (e.g. integration_test),
+ * but the release classpath excludes them — strip those blocks before release Java compile.
+ */
+fun readDevOnlyAndroidPluginNames(): Set<String> {
+    val depsFile = rootProject.file("../../.flutter-plugins-dependencies")
+    if (!depsFile.isFile) {
+        return emptySet()
+    }
+    @Suppress("UNCHECKED_CAST")
+    val root = JsonSlurper().parseText(depsFile.readText()) as Map<String, Any?>
+    val plugins = root["plugins"] as? Map<String, Any?> ?: return emptySet()
+    val android = plugins["android"] as? List<Map<String, Any?>> ?: return emptySet()
+    return android
+        .filter { it["dev_dependency"] == true }
+        .mapNotNull { it["name"] as? String }
+        .toSet()
+}
+
+fun stripDevOnlyPluginRegistrations(source: String, devPluginNames: Set<String>): String {
+    if (devPluginNames.isEmpty()) {
+        return source
+    }
+    var result = source
+    for (name in devPluginNames) {
+        val pattern = Regex(
+            """\s*try \{\s*flutterEngine\.getPlugins\(\)\.add\(new [^;]+?\);\s*\} catch \(Exception e\) \{\s*Log\.e\(TAG, "Error registering plugin $name, [^"]*", e\);\s*\}""",
+            RegexOption.DOT_MATCHES_ALL,
+        )
+        result = result.replace(pattern, "")
+    }
+    return result
+}
+
+val generatedPluginRegistrant =
+    file("src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java")
+
+tasks.matching { it.name == "compileReleaseJavaWithJavac" }.configureEach {
+    var originalContent: String? = null
+
+    doFirst {
+        if (!generatedPluginRegistrant.isFile) {
+            return@doFirst
+        }
+        val devPlugins = readDevOnlyAndroidPluginNames()
+        if (devPlugins.isEmpty()) {
+            return@doFirst
+        }
+        originalContent = generatedPluginRegistrant.readText()
+        generatedPluginRegistrant.writeText(
+            stripDevOnlyPluginRegistrations(originalContent!!, devPlugins),
+        )
+    }
+
+    doLast {
+        originalContent?.let { generatedPluginRegistrant.writeText(it) }
+    }
 }
