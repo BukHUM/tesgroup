@@ -379,7 +379,7 @@ class PortalCollectionConfirmPresenterTest extends TestCase
             'pin_ready_latitude' => '13.75650',
             'pin_ready_longitude' => '100.50200',
             'confirmed_at' => now(),
-            'confirmed_via' => 'mobile',
+            'confirmed_via' => 'portal',
             'confirmed_latitude' => '13.75660',
             'confirmed_longitude' => '100.50210',
             'created_at' => now(),
@@ -399,5 +399,6 @@ class PortalCollectionConfirmPresenterTest extends TestCase
         $this->assertStringContainsString('google.com/maps', $photosStep['location']['maps_url']);
         $this->assertStringContainsString('google.com/maps', $pinStep['location']['maps_url']);
         $this->assertStringContainsString('google.com/maps', $confirmedStep['location']['maps_url']);
+        $this->assertSame('ยืนยันผ่านพอร์ทัลลูกค้า', $confirmedStep['confirmer_label']);
     }
 }

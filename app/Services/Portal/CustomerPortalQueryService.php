@@ -3,11 +3,13 @@
 namespace App\Services\Portal;
 
 use App\Models\HospitalLineRecipient;
+use App\Models\HospitalPortalAccess;
 use App\Models\Hospital;
 use App\Models\Transaction;
 use App\Models\TransactionCustomerConfirmation;
 use App\Models\WasteType;
 use App\Support\HospitalCollectionSchedule;
+use App\Support\LineUserDisplay;
 use App\Support\OfflineTransactionSyncStatus;
 use App\Support\PortalCustomerCompletion;
 use App\Support\PortalListFilters;
@@ -394,7 +396,7 @@ class CustomerPortalQueryService
     }
 
     /**
-     * @return array{line_user_id: string, display_name: ?string}|null
+     * @return array{line_user_id: string, display_name: ?string, line_label: ?string}|null
      */
     public function confirmationConfirmer(Transaction $transaction): ?array
     {
@@ -416,9 +418,21 @@ class CustomerPortalQueryService
             ->where('line_user_id', $lineUserId)
             ->value('display_name');
 
+        if (! is_string($displayName) || $displayName === '') {
+            $displayName = HospitalPortalAccess::query()
+                ->active()
+                ->where('hospital_id', $transaction->hospital_id)
+                ->where('auth_type', HospitalPortalAccess::AUTH_LINE)
+                ->where('line_user_id', $lineUserId)
+                ->value('display_name');
+        }
+
+        $displayName = is_string($displayName) && $displayName !== '' ? $displayName : null;
+
         return [
             'line_user_id' => $lineUserId,
-            'display_name' => is_string($displayName) && $displayName !== '' ? $displayName : null,
+            'display_name' => $displayName,
+            'line_label' => LineUserDisplay::label($lineUserId, $displayName),
         ];
     }
 

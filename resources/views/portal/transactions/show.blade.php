@@ -65,14 +65,15 @@
                             <span>· ผ่านพอร์ทัลลูกค้า</span>
                         @endif
                     </p>
-                    @if(!empty($confirmationConfirmer['line_user_id']))
+                    @if(!empty($confirmationConfirmer['line_label']))
                         <p class="portal-detail-banner__hint mt-1">
                             <i class="fab fa-line" aria-hidden="true"></i>
-                            LINE ID ผู้ยืนยัน:
-                            <span class="font-mono">{{ $confirmationConfirmer['line_user_id'] }}</span>
-                            @if(!empty($confirmationConfirmer['display_name']))
-                                <span>· {{ $confirmationConfirmer['display_name'] }}</span>
-                            @endif
+                            ผู้ยืนยัน: {{ $confirmationConfirmer['line_label'] }}
+                        </p>
+                    @elseif(!empty($confirmationConfirmer['display_name']))
+                        <p class="portal-detail-banner__hint mt-1">
+                            <i class="fab fa-line" aria-hidden="true"></i>
+                            ผู้ยืนยัน: {{ $confirmationConfirmer['display_name'] }}
                         </p>
                     @endif
                     <a href="{{ route('portal.transactions.receipt', $transaction->id) }}" class="portal-btn portal-btn--secondary mt-3 inline-flex">
@@ -98,14 +99,15 @@
                         @endif
                     </p>
                 @endif
-                @if(!empty($confirmationConfirmer['line_user_id']))
+                @if(!empty($confirmationConfirmer['line_label']))
                     <p class="portal-detail-banner__hint mt-1">
                         <i class="fab fa-line" aria-hidden="true"></i>
-                        LINE ID ผู้ยืนยัน:
-                        <span class="font-mono">{{ $confirmationConfirmer['line_user_id'] }}</span>
-                        @if(!empty($confirmationConfirmer['display_name']))
-                            <span>· {{ $confirmationConfirmer['display_name'] }}</span>
-                        @endif
+                        ผู้ยืนยัน: {{ $confirmationConfirmer['line_label'] }}
+                    </p>
+                @elseif(!empty($confirmationConfirmer['display_name']))
+                    <p class="portal-detail-banner__hint mt-1">
+                        <i class="fab fa-line" aria-hidden="true"></i>
+                        ผู้ยืนยัน: {{ $confirmationConfirmer['display_name'] }}
                     </p>
                 @endif
                 <a href="{{ route('portal.transactions.receipt', $transaction->id) }}" class="portal-btn portal-btn--secondary mt-3 inline-flex">

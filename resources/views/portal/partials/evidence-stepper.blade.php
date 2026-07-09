@@ -42,6 +42,12 @@
                                     <span>{{ $step['location']['label'] ?? 'ดูพิกัด' }}</span>
                                 </a>
                             @endif
+                            @if(!empty($step['confirmer_label']))
+                                <p class="portal-evidence-stepper__confirmer">
+                                    <i class="fab fa-line" aria-hidden="true"></i>
+                                    <span>{{ $step['confirmer_label'] }}</span>
+                                </p>
+                            @endif
                         </div>
                     @endif
                 </div>

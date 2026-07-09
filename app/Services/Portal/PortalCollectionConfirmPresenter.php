@@ -19,6 +19,7 @@ class PortalCollectionConfirmPresenter
     public function __construct(
         private readonly TransactionCollectionPhotoService $photos,
         private readonly TransactionCustomerConfirmationService $confirmation,
+        private readonly CustomerPortalQueryService $portalQuery,
     ) {}
 
     /**
@@ -44,6 +45,12 @@ class PortalCollectionConfirmPresenter
         $portalSyncState = PortalSyncState::resolve($transaction, $status, $totalKg);
         $evidenceTimestamps = $this->evidenceTimestamps($transactionId, $status, $totalKg);
         $evidenceLocations = $this->evidenceLocations($transactionId, $status, $totalKg);
+        $evidenceSteps = PortalSyncState::evidenceWorkflowSteps(
+            $status,
+            $totalKg,
+            array_merge($evidenceTimestamps, $evidenceLocations),
+        );
+        $evidenceSteps = $this->enrichConfirmedStep($transaction, $evidenceSteps, $status);
 
         return [
             'status' => $status,
@@ -52,7 +59,7 @@ class PortalCollectionConfirmPresenter
             'show_evidence_workflow' => PortalSyncState::shouldShowEvidenceWorkflow($transaction, $portalSyncState),
             'detail_banner' => PortalSyncState::detailBannerForTransaction($transaction, $portalSyncState),
             'evidence_checklist' => PortalSyncState::evidenceChecklist($status, $totalKg),
-            'evidence_steps' => PortalSyncState::evidenceWorkflowSteps($status, $totalKg, array_merge($evidenceTimestamps, $evidenceLocations)),
+            'evidence_steps' => $evidenceSteps,
             'is_bag_mode' => $isBag,
             'bag_count' => $isBag ? (int) ($transaction->qty ?? 0) : 0,
             'weights' => $this->weightLines($transaction),
@@ -429,5 +436,34 @@ class PortalCollectionConfirmPresenter
         }
 
         return $latest?->toIso8601String();
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $steps
+     * @param  array<string, mixed>  $status
+     * @return list<array<string, mixed>>
+     */
+    private function enrichConfirmedStep(Transaction $transaction, array $steps, array $status): array
+    {
+        $via = trim((string) ($status['confirmed_via'] ?? ''));
+        $confirmer = $this->portalQuery->confirmationConfirmer($transaction);
+
+        foreach ($steps as $index => $step) {
+            if (($step['key'] ?? '') !== 'confirmed') {
+                continue;
+            }
+
+            if ($confirmer !== null && ! empty($confirmer['line_label'])) {
+                $steps[$index]['confirmer_label'] = (string) $confirmer['line_label'];
+            } elseif ($via === 'mobile') {
+                $steps[$index]['confirmer_label'] = 'ยืนยันผ่านแอป (ลูกค้าหน้างาน)';
+            } elseif ($via === 'portal') {
+                $steps[$index]['confirmer_label'] = 'ยืนยันผ่านพอร์ทัลลูกค้า';
+            }
+
+            break;
+        }
+
+        return $steps;
     }
 }
