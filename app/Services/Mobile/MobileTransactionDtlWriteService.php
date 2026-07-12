@@ -5,6 +5,7 @@ namespace App\Services\Mobile;
 use App\Models\User;
 use App\Support\GeoMaps;
 use App\Support\SchemaCache;
+use App\Support\TransactionCollectionMode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -40,6 +41,9 @@ class MobileTransactionDtlWriteService
         }
 
         $tank = $this->tanks->findActiveByQrcode($qrcode);
+        if ($tank === null && TransactionCollectionMode::isBagDetailQrcode($qrcode)) {
+            $tank = $this->tanks->ensureActiveVirtualBagTank();
+        }
         if ($tank === null) {
             $this->logWeighReject('tank_not_found', $transactionId, $qrcode, $updateBy);
 

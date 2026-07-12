@@ -471,6 +471,13 @@ class HosptransectionActions {
       capturedWeightKg: weightKg,
     );
     if (!isMounted()) return false;
+    if (!scanQrBin.lastSaveSucceeded) {
+      weighFlowWarn(
+        'weigh_loop.save_failed',
+        scanQrBin.lastSaveErrorMessage,
+      );
+      return false;
+    }
     session.applyList(res);
     onChanged();
     return true;

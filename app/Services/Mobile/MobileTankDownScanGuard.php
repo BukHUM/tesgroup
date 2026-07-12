@@ -3,6 +3,7 @@
 namespace App\Services\Mobile;
 
 use App\Support\SchemaCache;
+use App\Support\TransactionCollectionMode;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -90,6 +91,11 @@ class MobileTankDownScanGuard
      */
     public function assertQrAvailableForWeighing(int $qrId, string $qr, int $currentTnId): ?string
     {
+        // ถังเสมือน / Demo QR — อนุญาตชั่งหลายบรรทัดในรายการเดียวกัน
+        if (TransactionCollectionMode::isBagDetailQrcode($qr)) {
+            return null;
+        }
+
         if (! SchemaCache::hasTable('tb_transaction_dtl')) {
             return null;
         }

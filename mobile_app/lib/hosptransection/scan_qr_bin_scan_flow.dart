@@ -19,6 +19,11 @@ class ScanQrBinScanFlow {
 
   final HosptransectionDtlApi _api;
 
+  /// true เมื่อ save API สำเร็จและได้รายการกลับมา (หรือ append newData)
+  bool lastSaveSucceeded = false;
+
+  String get lastErrorMessage => _api.lastErrorMessage;
+
   Future<List<HospTransectionModel>> confirmAndSave({
     required BuildContext context,
     required String qrcode,
@@ -29,6 +34,7 @@ class ScanQrBinScanFlow {
     required BluetoothServices btServices,
     String? capturedWeightKg,
   }) async {
+    lastSaveSucceeded = false;
     if (qrcode.isEmpty) {
       return datas;
     }
@@ -81,12 +87,55 @@ class ScanQrBinScanFlow {
         parameters: parameters,
         gps: posGPS,
       );
-      appDebugLog(value);
-      if (value != null && value.jsonData != null) {
-        return HospTransectionModel().toMyLIST(value.jsonData, null);
+      appDebugLog(
+        'saveTransectionDTL: ok=${value != null} '
+        'dataLen=${value?.jsonData is List ? (value!.jsonData as List).length : -1} '
+        'err=${_api.lastErrorMessage}',
+      );
+      if (value == null) {
+        if (context.mounted) {
+          final msg = _api.lastErrorMessage.trim().isNotEmpty
+              ? _api.lastErrorMessage
+              : 'บันทึกน้ำหนักไม่สำเร็จ — ลองใหม่อีกครั้ง';
+          await Services().alertOK(context, 'บันทึกไม่สำเร็จ', msg);
+        }
+        return datas;
+      }
+
+      if (value.jsonData is List) {
+        final list = HospTransectionModel().toMyLIST(value.jsonData, null);
+        if (list.isNotEmpty) {
+          lastSaveSucceeded = true;
+          return list;
+        }
+      }
+
+      // Server คืน data ว่างแต่มีแถวใหม่ — ต่อท้าย list เดิม
+      final created = value.newData;
+      if (created != null &&
+          created.id.isNotEmpty &&
+          created.id != 'null' &&
+          created.id != '0') {
+        lastSaveSucceeded = true;
+        return [...datas, created];
+      }
+
+      if (context.mounted) {
+        await Services().alertOK(
+          context,
+          'บันทึกไม่สำเร็จ',
+          'เซิร์ฟเวอร์ตอบสำเร็จแต่ไม่พบรายการน้ำหนัก — ลองโหลดหน้าใหม่',
+        );
       }
     } catch (e) {
       appDebugLog('error!!! saveTransectionDTL(): $e');
+      if (context.mounted) {
+        await Services().alertOK(
+          context,
+          'บันทึกไม่สำเร็จ',
+          'เกิดข้อผิดพลาดขณะบันทึกน้ำหนัก',
+        );
+      }
     }
     return datas;
   }

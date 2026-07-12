@@ -38,6 +38,9 @@ class MobileBagWeighService
 
         $tank = $this->tanks->findActiveByQrcode(TransactionCollectionMode::BAG_VIRTUAL_QRCODE);
         if ($tank === null) {
+            $tank = $this->tanks->ensureActiveVirtualBagTank();
+        }
+        if ($tank === null) {
             return [
                 'ok' => false,
                 'message' => 'ไม่พบถังพิเศษ '.TransactionCollectionMode::BAG_VIRTUAL_QRCODE.' ในระบบ — ติดต่อผู้ดูแล',

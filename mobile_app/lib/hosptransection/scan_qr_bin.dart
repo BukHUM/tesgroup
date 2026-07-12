@@ -69,6 +69,10 @@ class ScanQrBin {
     );
   }
 
+  bool get lastSaveSucceeded => _scanFlow.lastSaveSucceeded;
+
+  String get lastSaveErrorMessage => _scanFlow.lastErrorMessage;
+
   void showDialogQrCodeError(dynamic context) {
     ScanQrBinDialogs.showDuplicateQr(context as BuildContext);
   }

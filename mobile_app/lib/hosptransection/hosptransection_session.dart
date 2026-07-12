@@ -20,8 +20,8 @@ class HosptransectionSession {
     totalTankWeight = 0;
     totalWasteWeight = 0;
     for (final item in datas) {
-      totalTankWeight += double.parse(item.tankweight);
-      totalWasteWeight += double.parse(item.wasteweight);
+      totalTankWeight += double.tryParse(item.tankweight) ?? 0;
+      totalWasteWeight += double.tryParse(item.wasteweight) ?? 0;
     }
   }
 

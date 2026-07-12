@@ -43,19 +43,20 @@ class HospTransectionModel {
   }
 
   factory HospTransectionModel.fromJsonToList(dynamic json) {
-    final tc = json['tankcar'] == null ? '0' : json['tankcar'].toString();
+    final map = json is Map ? Map<String, dynamic>.from(json) : <String, dynamic>{};
+    final tc = map['tankcar'] == null ? '0' : map['tankcar'].toString();
     return HospTransectionModel(
-      id: json['id'].toString(),
-      transectionid: json['transection_id'].toString(),
-      seq: json['seq'].toString(),
-      wastetypeid: json['waste_type_id'].toString(),
-      qrid: json['tank_id'].toString(),
-      tankweight: json['tank_weight'].toString(),
-      wasteweight: json['waste_weight'].toString(),
-      tankwasteweight: json['tank_waste_weight'].toString(),
-      qrcode: json['qrcode'].toString(),
-      idtanknoscan: json['id_tank_no_scan'].toString(),
-      moveto: json['moveto'].toString(),
+      id: map['id']?.toString() ?? '',
+      transectionid: (map['transection_id'] ?? map['transaction_id'])?.toString() ?? '',
+      seq: map['seq']?.toString() ?? '',
+      wastetypeid: map['waste_type_id']?.toString() ?? '',
+      qrid: (map['tank_id'] ?? map['qr_id'])?.toString() ?? '',
+      tankweight: map['tank_weight']?.toString() ?? '0',
+      wasteweight: map['waste_weight']?.toString() ?? '0',
+      tankwasteweight: map['tank_waste_weight']?.toString() ?? '0',
+      qrcode: map['qrcode']?.toString() ?? '',
+      idtanknoscan: map['id_tank_no_scan']?.toString() ?? '0',
+      moveto: map['moveto']?.toString() ?? '',
       tankcar: tc,
     );
   }
