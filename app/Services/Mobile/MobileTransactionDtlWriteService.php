@@ -237,6 +237,61 @@ class MobileTransactionDtlWriteService
         return array_map(fn ($r) => (array) $r, $rows);
     }
 
+    /**
+     * Legacy envelope fields for POST api/transectiondtl/get (แอปเทียบ tn_tankcar / tank_hos).
+     *
+     * @return array{
+     *   tn_tankcar: string,
+     *   sign: int,
+     *   tank_hos: list<array<string, mixed>>,
+     *   tank_car: list<array<string, mixed>>,
+     *   qrcode_can_over: mixed
+     * }
+     */
+    public function listMeta(int $transactionId, MobileTankNoScanService $tankNoScan): array
+    {
+        $tnTankcar = 'Y';
+        $hospitalId = 0;
+        $carId = 0;
+
+        if ($transactionId > 0 && SchemaCache::hasTable('tb_transaction')) {
+            $tx = DB::table('tb_transaction')
+                ->where('id', $transactionId)
+                ->where('inactive', 0)
+                ->first(['tankcar', 'hospital_id', 'car_id']);
+            if ($tx !== null) {
+                $raw = strtoupper(trim((string) ($tx->tankcar ?? 'Y')));
+                $tnTankcar = in_array($raw, ['Y', 'N', 'X'], true) ? $raw : 'Y';
+                $hospitalId = (int) ($tx->hospital_id ?? 0);
+                $carId = (int) ($tx->car_id ?? 0);
+            }
+        }
+
+        $sign = 0;
+        if ($transactionId > 0 && SchemaCache::hasTable('tb_transaction_sign')) {
+            $q = DB::table('tb_transaction_sign')->where('transaction_id', $transactionId);
+            if (SchemaCache::hasColumn('tb_transaction_sign', 'inactive')) {
+                $q->where('inactive', 0);
+            }
+            $sign = (int) $q->count();
+        }
+
+        $tankHos = [];
+        $tankCar = [];
+        if ($transactionId > 0 && SchemaCache::hasTable('tb_tank_no_scan')) {
+            $tankHos = $tankNoScan->binListForChange($transactionId, 'hos', $hospitalId);
+            $tankCar = $tankNoScan->binListForChange($transactionId, 'car', $carId);
+        }
+
+        return [
+            'tn_tankcar' => $tnTankcar,
+            'sign' => $sign,
+            'tank_hos' => $tankHos,
+            'tank_car' => $tankCar,
+            'qrcode_can_over' => null,
+        ];
+    }
+
     private function dtlHasQrcodeColumn(): bool
     {
         return SchemaCache::hasColumn('tb_transaction_dtl', 'qrcode');

@@ -4,6 +4,7 @@ import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection_tank_change_host.dart';
+import 'package:flutterapp/hosptransection/hosptransection_tankcar_sync.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 
@@ -134,17 +135,18 @@ class HospTransctionCtrl {
       if (res['statusCode'].toString() == '200') {
         final body = json.decode(res['body']);
         if (body['fnsuccess'].toString() == 'true') {
-          tankhos = body['tank_hos'];
-          tankcar = body['tank_car'];
+          tankhos = body['tank_hos'] is List ? body['tank_hos'] : <dynamic>[];
+          tankcar = body['tank_car'] is List ? body['tank_car'] : <dynamic>[];
           final jsn = json.decode(json.encode(body['data']));
           datas = HospTransectionModel().toMyLIST(jsn, null);
-          final tntankcar = body['tn_tankcar'].toString();
-          if (parameters.tankcar != tntankcar) {
-            Services().alertOK(
-                context, 'ผิดพลาด!!!', 'โปรดกลับไปเลือกโรงพยาบาลใหม่');
-            return;
+          final rawTnTankcar = body['tn_tankcar'];
+          // API เก่าส่ง tn_tankcar — ถ้าไม่มี (null) อย่าเทียบเป็นสตริง "null" แล้วเด้ง error
+          if (syncHospitalTankcarFromDtl(parameters, rawTnTankcar)) {
+            appDebugLog(
+              'getData: tankcar synced → ${parameters.tankcar}',
+            );
           }
-          sign = int.parse(body['sign'].toString());
+          sign = int.tryParse(body['sign']?.toString() ?? '') ?? 0;
           qrcodecanover = body['qrcode_can_over'];
         } else {
           appDebugLog('Error3!!! msg: ${body['fnsuccess']}');

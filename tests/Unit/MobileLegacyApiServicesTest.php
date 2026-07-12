@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Services\Mobile\MobileAuxiliaryWriteService;
 use App\Services\Mobile\MobileTankForChangeService;
+use App\Services\Mobile\MobileTankNoScanService;
 use App\Services\Mobile\MobileTankQrResolver;
 use App\Services\Mobile\MobileTransactionDtlWriteService;
 use App\Services\Mobile\MobileTransactionEmpEnvelopeCache;
@@ -31,6 +32,20 @@ class MobileLegacyApiServicesTest extends TestCase
 
         $this->assertIsArray($rows);
         $this->assertSame([], $rows);
+    }
+
+    public function test_dtl_list_meta_includes_legacy_envelope_keys(): void
+    {
+        $meta = app(MobileTransactionDtlWriteService::class)->listMeta(
+            999999999,
+            app(MobileTankNoScanService::class),
+        );
+
+        $this->assertSame('Y', $meta['tn_tankcar']);
+        $this->assertSame(0, $meta['sign']);
+        $this->assertIsArray($meta['tank_hos']);
+        $this->assertIsArray($meta['tank_car']);
+        $this->assertArrayHasKey('qrcode_can_over', $meta);
     }
 
     public function test_emp_save_requires_fields(): void

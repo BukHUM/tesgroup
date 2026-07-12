@@ -186,17 +186,28 @@ class MobileTransactionDetailController extends Controller
         $data = [];
         $msg = '';
         $success = 'true';
+        $extra = [
+            'tn_tankcar' => 'Y',
+            'sign' => 0,
+            'tank_hos' => [],
+            'tank_car' => [],
+            'qrcode_can_over' => null,
+        ];
 
         try {
             $transactionId = (int) ($request->input('transaction_id') ?? $request->input('transection_id') ?? 0);
             $data = $this->dtlWrite->listRows($transactionId);
+            $extra = array_merge($extra, $this->dtlWrite->listMeta(
+                $transactionId,
+                $this->tankNoScan,
+            ));
         } catch (\Throwable $e) {
             $msg = 'โหลดรายการไม่สำเร็จ';
             $success = 'false';
             report($e);
         }
 
-        return $this->mobileSimpleResult($success, $data, $msg);
+        return $this->mobileSimpleResult($success, $data, $msg, $extra);
     }
 
     public function delTransactionDtl(Request $request)
