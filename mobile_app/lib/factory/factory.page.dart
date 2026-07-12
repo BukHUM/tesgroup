@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.page.dart';
 import 'package:flutterapp/empscan/empscan.controller.dart';
 import 'package:flutterapp/factory/factory.controller.dart';
+import 'package:flutterapp/factory/factory_weigh_picker.dart';
+import 'package:flutterapp/factory/factory_weigh_scope.dart';
 import 'package:flutterapp/factory/factorydtl/factorydtl.page.dart';
 import 'package:flutterapp/factory_visit/factory_visit_api.dart';
 import 'package:flutterapp/factory_visit/factory_visit_wizard_page.dart';
@@ -9,6 +11,7 @@ import 'package:flutterapp/hospitals/hospitals_hub_list_ui.dart';
 import 'package:flutterapp/hospitals/hospital_collection_status_visual.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/thai_date_format.dart';
@@ -29,7 +32,9 @@ class _FactoryGroup {
 }
 
 class FactoryPage extends StatefulWidget {
-  const FactoryPage({super.key});
+  const FactoryPage({super.key, this.userinfo});
+
+  final dynamic userinfo;
 
   @override
   State<FactoryPage> createState() => _FactoryPageState();
@@ -38,6 +43,8 @@ class FactoryPage extends StatefulWidget {
 class _FactoryPageState extends State<FactoryPage> {
   List<HospitalsModel> data = <HospitalsModel>[];
   TruckLoadSummary _truckSummary = const TruckLoadSummary();
+  int? _selectedFactoryId;
+  int? _selectedCarId;
   bool _isRefreshing = true;
   bool _openingWeighWizard = false;
   DateTime? _listUpdatedAt;
@@ -47,6 +54,24 @@ class _FactoryPageState extends State<FactoryPage> {
   bool _isPreparingDtl = false;
   final ScrollController _scrollController = ScrollController();
   final FactoryServices _facServ = FactoryServices();
+
+  /// Mixed FAC lists (admin/demo) need explicit factory+truck pick.
+  /// Drivers usually have one car from API scope — chooser stays hidden.
+  bool get _showScopeChooser => factoryWeighNeedsScopeChooser(data);
+
+  List<HospitalsModel> get _displayData {
+    if (!_showScopeChooser) return data;
+    final factoryId = _selectedFactoryId ?? 0;
+    final carId = _selectedCarId ?? 0;
+    if (factoryId <= 0 && carId <= 0) return data;
+    return data.where((d) {
+      final f = int.tryParse(d.factoryid) ?? 0;
+      final c = int.tryParse(d.carid) ?? 0;
+      if (factoryId > 0 && f != factoryId) return false;
+      if (carId > 0 && c != carId) return false;
+      return true;
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -77,6 +102,7 @@ class _FactoryPageState extends State<FactoryPage> {
           _truckSummary = snap.truckLoadSummary;
           _hasMore = snap.hasMore;
           _loadingMore = snap.isLoadingMore;
+          _syncWeighSelection();
         });
       },
     );
@@ -153,7 +179,7 @@ class _FactoryPageState extends State<FactoryPage> {
   List<_FactoryGroup> get _factoryGroups {
     final map = <String, _FactoryGroup>{};
     final order = <String>[];
-    for (final d in data) {
+    for (final d in _displayData) {
       final key = d.factoryid.trim().isNotEmpty ? d.factoryid : d.factoryname;
       if (!map.containsKey(key)) {
         map[key] = _FactoryGroup(
@@ -327,6 +353,8 @@ class _FactoryPageState extends State<FactoryPage> {
 
   List<Widget> _headerWidgets() {
     final items = <Widget>[];
+    final chooser = _scopeChooserCard();
+    if (chooser != null) items.add(chooser);
     final summary = _truckSummaryCard();
     if (summary != null) items.add(summary);
     final weigh = _weighAllButton();
@@ -344,17 +372,205 @@ class _FactoryPageState extends State<FactoryPage> {
     return null;
   }
 
+  void _syncWeighSelection() {
+    if (!_showScopeChooser) {
+      _selectedFactoryId = null;
+      _selectedCarId = null;
+      return;
+    }
+
+    final factories = listFactoryWeighFactoryOptions(data);
+    if (factories.isEmpty) {
+      _selectedFactoryId = null;
+      _selectedCarId = null;
+      return;
+    }
+
+    if (_selectedFactoryId == null ||
+        !factories.any((f) => f.factoryId == _selectedFactoryId)) {
+      final preferred = _truckSummary.carId;
+      if (preferred > 0) {
+        final match = listFactoryWeighScopes(data)
+            .where((s) => s.carId == preferred)
+            .toList();
+        _selectedFactoryId =
+            match.isNotEmpty ? match.first.factoryId : factories.first.factoryId;
+      } else {
+        _selectedFactoryId = factories.first.factoryId;
+      }
+    }
+
+    final cars = listFactoryWeighCarOptions(
+      data,
+      factoryId: _selectedFactoryId!,
+    );
+    if (cars.isEmpty) {
+      _selectedCarId = null;
+      return;
+    }
+    if (_selectedCarId == null ||
+        !cars.any((c) => c.carId == _selectedCarId)) {
+      if (_truckSummary.carId > 0 &&
+          cars.any((c) => c.carId == _truckSummary.carId)) {
+        _selectedCarId = _truckSummary.carId;
+      } else {
+        _selectedCarId = cars.first.carId;
+      }
+    }
+  }
+
+  Widget? _scopeChooserCard() {
+    if (!_showScopeChooser) return null;
+
+    final factories = listFactoryWeighFactoryOptions(data);
+    final factoryId = _selectedFactoryId ?? 0;
+    final cars = factoryId > 0
+        ? listFactoryWeighCarOptions(data, factoryId: factoryId)
+        : const <FactoryWeighCarOption>[];
+
+    String factoryLabel = '';
+    for (final f in factories) {
+      if (f.factoryId == factoryId) {
+        factoryLabel = f.factoryName;
+        break;
+      }
+    }
+
+    String carLabel = '';
+    for (final c in cars) {
+      if (c.carId == _selectedCarId) {
+        carLabel = c.carNo;
+        break;
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppTheme.screenPaddingH,
+        0,
+        AppTheme.screenPaddingH,
+        AppTheme.gapSm,
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(AppTheme.gapMd),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          border: Border.all(color: AppTheme.primary200),
+          boxShadow: AppTheme.cardShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'เลือกก่อนชั่งทั้งคัน',
+              style: AppTheme.prompt(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.primary700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              MobileAppPolicy.effectiveDemo(widget.userinfo) ||
+                      MobileAppPolicy.isProfileSuper(widget.userinfo)
+                  ? 'โหมดผู้ดูแล/Demo — เลือกโรงกำจัดและรถที่จะชั่ง'
+                  : 'รายการมีหลายโรง/หลายคัน — เลือกโรงกำจัดและรถที่จะชั่ง',
+              style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+            ),
+            const SizedBox(height: 12),
+            FactoryWeighSelectionField(
+              step: 1,
+              label: 'โรงกำจัด',
+              value: factoryLabel,
+              placeholder: 'เลือกโรงกำจัด',
+              icon: FontAwesomeIcons.industry,
+              enabled: factories.length > 1,
+              onTap: () => _pickFactory(factories),
+            ),
+            const SizedBox(height: 10),
+            FactoryWeighSelectionField(
+              step: 2,
+              label: 'รถที่จะชั่ง',
+              value: carLabel,
+              placeholder: 'เลือกรถ',
+              icon: FontAwesomeIcons.truck,
+              enabled: cars.length > 1,
+              onTap: () => _pickCar(cars),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickFactory(List<FactoryWeighFactoryOption> factories) async {
+    final picked = await showFactoryWeighPickerSheet(
+      context: context,
+      title: 'เลือกโรงกำจัด',
+      selectedId: _selectedFactoryId,
+      items: [
+        for (final f in factories)
+          FactoryWeighPickerItem(
+            id: f.factoryId,
+            title: f.factoryName,
+            subtitle: '${f.itemCount} รายการ · ${f.carCount} คัน',
+          ),
+      ],
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      _selectedFactoryId = picked.id;
+      _selectedCarId = null;
+      _syncWeighSelection();
+    });
+  }
+
+  Future<void> _pickCar(List<FactoryWeighCarOption> cars) async {
+    final picked = await showFactoryWeighPickerSheet(
+      context: context,
+      title: 'เลือกรถที่จะชั่ง',
+      selectedId: _selectedCarId,
+      items: [
+        for (final c in cars)
+          FactoryWeighPickerItem(
+            id: c.carId,
+            title: c.carNo,
+            subtitle: '${c.itemCount} รายการ',
+          ),
+      ],
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      _selectedCarId = picked.id;
+    });
+  }
+
   Widget? _truckSummaryCard() {
     if (!_truckSummary.hasData && data.isEmpty) {
       return null;
     }
+    final scope = _weighScope();
     final sv = Services();
-    final carLabel = _truckSummary.carNo.isNotEmpty
-        ? _truckSummary.carNo
-        : (data.isNotEmpty ? data.first.carno : '');
-    final bins = _truckSummary.binCount;
-    final tankKg = sv.fnnum(_truckSummary.tankWeightKg, 1);
-    final wasteKg = sv.fnnum(_truckSummary.wasteWeightKg, 1);
+    final carLabel = scope?.carNo.isNotEmpty == true
+        ? scope!.carNo
+        : (_truckSummary.carNo.isNotEmpty
+            ? _truckSummary.carNo
+            : (data.isNotEmpty ? data.first.carno : ''));
+    final sameCarAsApi =
+        scope != null && scope.carId > 0 && scope.carId == _truckSummary.carId;
+    final bins = sameCarAsApi || !_showScopeChooser
+        ? '${_truckSummary.binCount}'
+        : '—';
+    final tankKg = sameCarAsApi || !_showScopeChooser
+        ? sv.fnnum(_truckSummary.tankWeightKg, 1)
+        : '—';
+    final wasteKg = sameCarAsApi || !_showScopeChooser
+        ? sv.fnnum(_truckSummary.wasteWeightKg, 1)
+        : '—';
+    final scopeHint = _showScopeChooser && scope != null
+        ? 'กำลังดู ${scope.items.length} รายการของรถและโรงที่เลือก'
+        : 'ถังนับจากรายการสแกนขึ้นรถ · น้ำหนักรวมจากรายการที่กำลังส่ง';
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppTheme.screenPaddingH,
@@ -429,7 +645,7 @@ class _FactoryPageState extends State<FactoryPage> {
                       iconColor: AppTheme.primary700,
                       iconBg: AppTheme.primary50,
                       label: 'ถังบนรถ',
-                      value: '$bins',
+                      value: bins,
                       unit: 'ถัง',
                     ),
                   ),
@@ -460,7 +676,7 @@ class _FactoryPageState extends State<FactoryPage> {
             ),
             const SizedBox(height: 10),
             Text(
-              'ถังนับจากรายการสแกนขึ้นรถ · น้ำหนักรวมจากรายการที่กำลังส่ง',
+              scopeHint,
               style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
             ),
           ],
@@ -516,25 +732,31 @@ class _FactoryPageState extends State<FactoryPage> {
     );
   }
 
-  bool _isWeighAllLocked() {
-    if (data.isEmpty) return false;
-    final carId = _truckSummary.carId > 0
-        ? _truckSummary.carId
-        : (int.tryParse(data.first.carid) ?? 0);
-    final factoryId = int.tryParse(data.first.factoryid) ?? 0;
-    if (carId <= 0 || factoryId <= 0) return false;
-
-    return data.any(
-      (d) =>
-          (int.tryParse(d.carid) ?? 0) == carId &&
-          (int.tryParse(d.factoryid) ?? 0) == factoryId &&
-          d.factoryWeighingComplete,
+  FactoryWeighScope? _weighScope() {
+    if (_showScopeChooser) {
+      return resolveFactoryWeighScope(
+        items: data,
+        preferredCarId: _selectedCarId ?? 0,
+        preferredFactoryId: _selectedFactoryId ?? 0,
+      );
+    }
+    return resolveFactoryWeighScope(
+      items: data,
+      preferredCarId: _truckSummary.carId,
     );
+  }
+
+  bool _isWeighAllLocked() {
+    final scope = _weighScope();
+    if (scope == null) return false;
+    return scope.items.any((d) => d.factoryWeighingComplete);
   }
 
   Widget? _weighAllButton() {
     if (data.isEmpty) return null;
     final locked = _isWeighAllLocked();
+    final missingChoice = _showScopeChooser &&
+        ((_selectedFactoryId ?? 0) <= 0 || (_selectedCarId ?? 0) <= 0);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppTheme.screenPaddingH,
@@ -545,9 +767,11 @@ class _FactoryPageState extends State<FactoryPage> {
       child: TesGradientActionButton(
         label: _openingWeighWizard
             ? 'กำลังเปิดชั่งทั้งคัน…'
-            : (locked ? 'ชั่งทั้งคันแล้ว' : 'ชั่งทั้งคัน'),
+            : (locked
+                ? 'ชั่งทั้งคันแล้ว'
+                : (missingChoice ? 'เลือกโรงและรถก่อน' : 'ชั่งทั้งคัน')),
         gradientColors: AppGradients.homeMenuFactory,
-        enabled: !_openingWeighWizard && !locked,
+        enabled: !_openingWeighWizard && !locked && !missingChoice,
         onPressed: () => _startWeighAll(),
       ),
     );
@@ -556,11 +780,8 @@ class _FactoryPageState extends State<FactoryPage> {
   Future<void> _startWeighAll() async {
     if (data.isEmpty || _openingWeighWizard) return;
 
-    final carId = _truckSummary.carId > 0
-        ? _truckSummary.carId
-        : (int.tryParse(data.first.carid) ?? 0);
-    final factoryId = int.tryParse(data.first.factoryid) ?? 0;
-    if (carId <= 0 || factoryId <= 0) {
+    final scope = _weighScope();
+    if (scope == null) {
       await Services().alertOK(
         context,
         'ชั่งทั้งคัน',
@@ -569,10 +790,7 @@ class _FactoryPageState extends State<FactoryPage> {
       return;
     }
 
-    final txnIds = data
-        .map((d) => int.tryParse(d.id) ?? 0)
-        .where((id) => id > 0)
-        .toList();
+    final txnIds = scope.transactionIds;
     if (txnIds.isEmpty) {
       await Services().alertOK(context, 'ชั่งทั้งคัน', 'ไม่มีรายการที่พร้อมชั่ง');
       return;
@@ -582,8 +800,8 @@ class _FactoryPageState extends State<FactoryPage> {
     try {
       final api = FactoryVisitApi();
       final openEnvelope = await api.openVisit(
-        carId: carId,
-        factoryId: factoryId,
+        carId: scope.carId,
+        factoryId: scope.factoryId,
         transactionIds: txnIds,
       );
       if (!mounted) return;
@@ -794,6 +1012,7 @@ class _FactoryPageState extends State<FactoryPage> {
           _networkFailed = snap.networkFailed;
           _hasMore = snap.hasMore;
           _loadingMore = snap.isLoadingMore;
+          _syncWeighSelection();
         });
       },
     );

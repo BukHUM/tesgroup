@@ -157,7 +157,9 @@ class HomeMainMenuColumn extends StatelessWidget {
       gradientColors: AppGradients.homeMenuFactory,
       onPressed: () {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => FactoryPage()),
+          MaterialPageRoute(
+            builder: (_) => FactoryPage(userinfo: userinfo),
+          ),
         );
       },
       label: 'รายการส่งมูลฝอยโรงงานเผา',

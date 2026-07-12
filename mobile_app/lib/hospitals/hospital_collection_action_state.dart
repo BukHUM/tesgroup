@@ -187,6 +187,7 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
       );
     case HospitalCardActionPhase.atHospital:
       final readyCheckout = isHospitalWorkReadyForCheckout(d);
+      // เก็บขนครบแล้ว — เหลือแค่เช็คเอาท์ ไม่โชว์นำถังลง/เก็บขนซ้ำ
       return HospitalCollectionActionUi(
         phase: phase,
         showDepart: false,
@@ -195,10 +196,10 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableMap: false,
         showCheckIn: false,
         enableCheckIn: false,
-        showUnload: true,
-        enableUnload: true,
-        showCollect: true,
-        enableCollect: true,
+        showUnload: !readyCheckout,
+        enableUnload: !readyCheckout,
+        showCollect: !readyCheckout,
+        enableCollect: !readyCheckout,
         showCheckOut: readyCheckout,
         enableCheckOut: readyCheckout,
         checkOutSubtitle: checkoutSubtitleFor(d),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutterapp/change/change.page.dart';
 import 'package:flutterapp/empscan/empscan.controller.dart';
@@ -180,16 +182,20 @@ class HospitalsCollectionActions {
       );
       return;
     }
-    await Services().alertOK(
-      context,
-      result.title ?? 'สำเร็จ',
-      result.message ?? '',
-    );
+    // อัปเดตการ์ดทันที — ไม่รอให้กด「ตกลง」ใน dialog / ไม่รอ list จาก cache เก่า
     if (DriverLocationTrackService.instance.isTrackingTransaction(d.id)) {
       DriverLocationTrackService.instance.stop();
     }
     onStatusChanged(d.id, 'en_route_factory');
-    await refreshList();
+    unawaited(refreshList(force: true));
+    if (!context.mounted) return;
+    Services().flushBarAlert(
+      context,
+      result.title ?? 'เช็คเอาท์แล้ว',
+      result.message ?? 'จบงานที่ ${d.hospitalname} แล้ว',
+      8,
+      false,
+    );
   }
 
   void openMaps(HospitalsModel d) {

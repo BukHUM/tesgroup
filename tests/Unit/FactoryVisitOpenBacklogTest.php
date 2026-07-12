@@ -126,6 +126,59 @@ class FactoryVisitOpenBacklogTest extends TestCase
         $this->assertSame($visitId, (int) ($second['visit']['id'] ?? 0));
     }
 
+    public function test_open_visit_ignores_transactions_from_other_cars(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-07-05 16:20:00'));
+
+        $matching = Transaction::create([
+            'inactive' => 0,
+            'doc_date' => '2026-07-04',
+            'ref_no' => 'TN-2607040013',
+            'hospital_id' => 1,
+            'route_parent_zone_id' => 1,
+            'factory_id' => 1,
+            'driver_id' => 1,
+            'car_id' => 1,
+            'waste_type_id' => 1,
+            'created_by' => 1,
+            'tankcar' => 'N',
+            'qty' => 0,
+            'time_in' => '080000',
+            'hospital_checked_out_at' => Carbon::parse('2026-07-04 18:00:00'),
+        ]);
+
+        $otherCar = Transaction::create([
+            'inactive' => 0,
+            'doc_date' => '2026-07-04',
+            'ref_no' => 'TN-2607040014',
+            'hospital_id' => 2,
+            'route_parent_zone_id' => 1,
+            'factory_id' => 1,
+            'driver_id' => 1,
+            'car_id' => 2,
+            'waste_type_id' => 1,
+            'created_by' => 1,
+            'tankcar' => 'N',
+            'qty' => 0,
+            'time_in' => '080000',
+            'hospital_checked_out_at' => Carbon::parse('2026-07-04 18:30:00'),
+        ]);
+
+        $result = app(FactoryVisitService::class)->openVisit(
+            1,
+            1,
+            [(int) $matching->id, (int) $otherCar->id],
+            99,
+            '2026-07-05',
+        );
+
+        $this->assertTrue($result['ok'], $result['message'] ?? 'open failed');
+        $visit = FactoryVisit::query()->find($result['visit']['id'] ?? 0);
+        $this->assertNotNull($visit);
+        $this->assertSame(1, $visit->visitTransactions()->count());
+        $this->assertSame((int) $matching->id, (int) $visit->visitTransactions()->first()->transaction_id);
+    }
+
     protected function tearDown(): void
     {
         Carbon::setTestNow();

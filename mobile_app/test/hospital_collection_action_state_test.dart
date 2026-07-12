@@ -101,10 +101,31 @@ void main() {
     expect(ui.phase, HospitalCardActionPhase.atHospital);
     expect(ui.showDepart, isFalse);
     expect(ui.showMap, isFalse);
-    expect(ui.enableUnload, isTrue);
-    expect(ui.enableCollect, isTrue);
+    // เก็บขนครบแล้ว — ซ่อนนำถังลง/เก็บขน เหลือเช็คเอาท์
+    expect(ui.showUnload, isFalse);
+    expect(ui.enableUnload, isFalse);
+    expect(ui.showCollect, isFalse);
+    expect(ui.enableCollect, isFalse);
     expect(ui.showCheckOut, isTrue);
     expect(ui.enableCheckOut, isTrue);
+  });
+
+  test('atHospital shows unload collect until checkout ready', () {
+    final ui = buildHospitalCollectionActionUi(
+      d: row(
+        status: 'in_progress',
+        checkedInAt: '2026-06-04 10:00',
+        checkoutHint: 'ยังไม่ชั่งน้ำหนัก',
+      ),
+      activeDepartureTransactionId: '1',
+      withinCheckInRadius: true,
+      checkingProximity: false,
+    );
+    expect(ui.showUnload, isTrue);
+    expect(ui.enableUnload, isTrue);
+    expect(ui.showCollect, isTrue);
+    expect(ui.enableCollect, isTrue);
+    expect(ui.showCheckOut, isFalse);
   });
 
   test('checkout disabled until work recorded', () {

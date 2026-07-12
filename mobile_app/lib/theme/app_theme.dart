@@ -254,8 +254,8 @@ class AppGradients {
     AppTheme.successLight,
   ];
   static const List<Color> checkout = [
-    Color(0xFF37474F),
-    AppTheme.gray600,
+    Color(0xFF0F766E), // teal-700 — CTA ชัด ไม่คล้ายปุ่ม disabled เทา
+    Color(0xFF14B8A6), // teal-500
   ];
   static const List<Color> unload = AppGradients.checkIn;
   static const List<Color> scanBin = [

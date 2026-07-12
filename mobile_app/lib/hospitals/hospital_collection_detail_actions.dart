@@ -292,39 +292,44 @@ class _HospitalCollectionDetailActionsState
             dense: true,
             onPressed: _onCheckOutPressed,
           ),
-          const SizedBox(height: AppTheme.gapSm),
+          if (ui.showUnload || ui.showCollect)
+            const SizedBox(height: AppTheme.gapSm),
         ],
-        Row(
-          children: [
-            Expanded(
-              child: HospitalCollectionActionButton(
-                label: 'นำถังลง',
-                subtitle: ui.enableUnload
-                    ? '${hospitalTankCountLabel(d)} ถัง'
-                    : ui.workBlockedHint,
-                icon: HospitalCollectionActionIcons.unload,
-                gradientColors: AppGradients.unload,
-                enabled: ui.enableUnload,
-                onPressed: _onUnloadPressed,
-                onDisabledTap: _onUnloadPressed,
-              ),
-            ),
-            const SizedBox(width: AppTheme.gapSm),
-            Expanded(
-              child: HospitalCollectionActionButton(
-                label: 'เก็บขน',
-                subtitle: ui.enableCollect
-                    ? '${Services().fnnum(d.sumwg, 2)} กก'
-                    : ui.workBlockedHint,
-                icon: HospitalCollectionActionIcons.collect,
-                gradientColors: AppGradients.factory,
-                enabled: ui.enableCollect,
-                onPressed: _onCollectPressed,
-                onDisabledTap: _onCollectPressed,
-              ),
-            ),
-          ],
-        ),
+        if (ui.showUnload || ui.showCollect)
+          Row(
+            children: [
+              if (ui.showUnload)
+                Expanded(
+                  child: HospitalCollectionActionButton(
+                    label: 'นำถังลง',
+                    subtitle: ui.enableUnload
+                        ? '${hospitalTankCountLabel(d)} ถัง'
+                        : ui.workBlockedHint,
+                    icon: HospitalCollectionActionIcons.unload,
+                    gradientColors: AppGradients.unload,
+                    enabled: ui.enableUnload,
+                    onPressed: _onUnloadPressed,
+                    onDisabledTap: _onUnloadPressed,
+                  ),
+                ),
+              if (ui.showUnload && ui.showCollect)
+                const SizedBox(width: AppTheme.gapSm),
+              if (ui.showCollect)
+                Expanded(
+                  child: HospitalCollectionActionButton(
+                    label: 'เก็บขน',
+                    subtitle: ui.enableCollect
+                        ? '${Services().fnnum(d.sumwg, 2)} กก'
+                        : ui.workBlockedHint,
+                    icon: HospitalCollectionActionIcons.collect,
+                    gradientColors: AppGradients.factory,
+                    enabled: ui.enableCollect,
+                    onPressed: _onCollectPressed,
+                    onDisabledTap: _onCollectPressed,
+                  ),
+                ),
+            ],
+          ),
       ],
     );
   }

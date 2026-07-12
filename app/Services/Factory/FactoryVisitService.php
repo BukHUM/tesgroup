@@ -388,15 +388,22 @@ class FactoryVisitService
             ->whereIn('id', $ids)
             ->get();
 
+        // Mobile FAC lists (esp. demo/admin) may mix cars/factories. Keep only
+        // the coherent subset for this visit instead of hard-failing the batch.
+        $transactions = $transactions
+            ->filter(static function (Transaction $transaction) use ($carId, $factoryId): bool {
+                return (int) $transaction->car_id === $carId
+                    && (int) $transaction->factory_id === $factoryId;
+            })
+            ->values();
+
+        if ($transactions->isEmpty()) {
+            throw new \InvalidArgumentException('รายการไม่ตรงกับรถที่เลือก');
+        }
+
         foreach ($transactions as $transaction) {
             if ((int) $transaction->inactive === 1) {
                 throw new \InvalidArgumentException('มีรายการที่ถูกยกเลิก');
-            }
-            if ((int) $transaction->car_id !== $carId) {
-                throw new \InvalidArgumentException('รายการไม่ตรงกับรถที่เลือก');
-            }
-            if ((int) $transaction->factory_id !== $factoryId) {
-                throw new \InvalidArgumentException('รายการไม่ตรงกับโรงกำจัด');
             }
             $docDate = Carbon::parse($transaction->doc_date)->format('Y-m-d');
             if ($docDate > $visitDate) {
@@ -413,8 +420,10 @@ class FactoryVisitService
             }
         }
 
+        $matchingIds = $transactions->pluck('id')->map(static fn ($id) => (int) $id)->all();
+
         $busy = FactoryVisitTransaction::query()
-            ->whereIn('transaction_id', $ids)
+            ->whereIn('transaction_id', $matchingIds)
             ->whereHas('visit', fn ($q) => $q->where('inactive', 0)->whereIn('status', FactoryVisitStatus::openStatuses()))
             ->exists();
 

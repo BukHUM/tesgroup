@@ -750,6 +750,12 @@ class _HospitalsState extends State<Hospitals> {
       for (var i = 0; i < data.length; i++) {
         if (data[i].id == id) {
           data[i].status = status;
+          if (status == 'en_route_factory' || status == 'completed') {
+            data[i].checkoutReady = false;
+          }
+          if (status == 'in_progress' && data[i].checkedInAt.trim().isEmpty) {
+            data[i].checkedInAt = DateTime.now().toIso8601String();
+          }
           break;
         }
       }
