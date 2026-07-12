@@ -278,11 +278,37 @@ class UserController extends Controller
             }
 
             $target = $this->resolveQrCheckinTarget($qrcode);
+            $expectedMode = trim((string) ($validated['checkin_mode'] ?? ''));
+
+            if ($target === null
+                && $expectedMode === 'equip'
+                && $gateUser !== null
+                && app(MobileRemoteConfigService::class)->effectiveDemoForUser($gateUser)
+            ) {
+                $demoEquip = app(MobileEquipmentQrResolver::class)
+                    ->pickActiveAvailableForDemo($updateBy);
+                if ($demoEquip !== null) {
+                    $target = [
+                        'type' => 'other',
+                        'user_id' => $demoEquip['id'],
+                        'label' => $demoEquip['label'].' (demo)',
+                        'demo_fallback' => true,
+                    ];
+                }
+            }
+
             if ($target === null) {
                 $lookup = app(MobileEquipmentQrResolver::class)->lookup($qrcode);
                 $message = ($lookup['found'] ?? false) && filled($lookup['block_message'] ?? null)
                     ? (string) $lookup['block_message']
                     : 'ไม่พบรหัส QR ในระบบ';
+
+                if ($expectedMode === 'equip'
+                    && $gateUser !== null
+                    && app(MobileRemoteConfigService::class)->effectiveDemoForUser($gateUser)
+                ) {
+                    $message = 'โหมด Demo: ไม่พบอุปกรณ์ในระบบให้จำลอง — เพิ่ม UPS / เครื่องพิมพ์ / เครื่องชั่งก่อน';
+                }
 
                 return response()->json([
                     'fnsuccess' => 'false',
@@ -293,7 +319,6 @@ class UserController extends Controller
                 ], 200);
             }
 
-            $expectedMode = trim((string) ($validated['checkin_mode'] ?? ''));
             if ($expectedMode !== '') {
                 $modeErrors = [
                     'emp' => [
@@ -310,7 +335,7 @@ class UserController extends Controller
                     ],
                 ];
                 $expectedType = $expectedMode === 'equip' ? 'other' : $expectedMode;
-                if ($target['type'] !== $expectedType) {
+                if ($target['type'] !== $expectedType && empty($target['demo_fallback'])) {
                     $msg = $modeErrors[$expectedMode][$target['type']]
                         ?? 'QR ไม่ตรงประเภทที่เลือก — ใช้ปุ่มสแกนที่ถูกต้อง';
 

@@ -29,6 +29,7 @@ class MobileHomeLayoutResolverTest extends TestCase
         $layout = $this->resolver->layoutFromDashboard($dashboard);
 
         $this->assertContains('menu_tiles', $layout['widgets']);
+        $this->assertContains('collection_stats', $layout['widgets']);
         $this->assertTrue($layout['menus']['collection']);
     }
 
@@ -80,7 +81,9 @@ class MobileHomeLayoutResolverTest extends TestCase
         $this->assertTrue($layout['menus']['collection']);
         $this->assertFalse($layout['menus']['factory']);
         $this->assertFalse($layout['menus']['first_weight']);
-        $this->assertNotContains('collection_stats', $layout['widgets']);
+        $this->assertNotContains('executive_overview', $layout['widgets']);
+        // Role pivot กำหนด widgets เอง (ไม่มี collection_stats) — ต้องเคารพ override
+        $this->assertSame(['server_clock', 'menu_tiles'], $layout['widgets']);
     }
 
     public function test_to_api_payload_applies_global_kill_switch(): void

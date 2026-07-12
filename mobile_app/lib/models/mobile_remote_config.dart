@@ -405,6 +405,7 @@ class MobileHomeLayout {
       widgets: const [
         'server_clock',
         'employee_profile',
+        'collection_stats',
         'menu_tiles',
       ],
       menus: const {

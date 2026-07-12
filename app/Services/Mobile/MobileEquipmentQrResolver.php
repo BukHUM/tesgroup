@@ -75,6 +75,71 @@ final class MobileEquipmentQrResolver
     }
 
     /**
+     * โหมด Demo/ฝึกอบรม — เลือกอุปกรณ์ที่ว่างแบบสุ่มเมื่อสแกน QR อะไรก็ได้
+     *
+     * @return array{id: int, label: string, table: string}|null
+     */
+    public function pickActiveAvailableForDemo(int $driverId = 0): ?array
+    {
+        $candidates = $this->listActiveEquipment();
+        if ($candidates === []) {
+            return null;
+        }
+
+        shuffle($candidates);
+
+        if ($driverId < 1) {
+            return $candidates[0];
+        }
+
+        $guard = app(MobileEquipmentScanGuard::class);
+        foreach ($candidates as $candidate) {
+            $block = $guard->assertAvailableForCheckIn(
+                $candidate['id'],
+                $candidate['label'],
+                $driverId,
+            );
+            if ($block === null) {
+                return $candidate;
+            }
+        }
+
+        // ว่างไม่มีแล้ว — คืนตัวแรกให้ flow already_checked_in / ข้อความเดิมทำงาน
+        return $candidates[0];
+    }
+
+    /**
+     * @return list<array{id: int, label: string, table: string}>
+     */
+    public function listActiveEquipment(): array
+    {
+        $out = [];
+        foreach ($this->equipmentTables() as $cfg) {
+            if (! SchemaCache::hasTable($cfg['table']) || ! SchemaCache::hasColumn($cfg['table'], 'qr_code')) {
+                continue;
+            }
+
+            $query = DB::table($cfg['table'])->orderBy('id');
+            if (SchemaCache::hasColumn($cfg['table'], 'status')) {
+                $query->where(function ($q) {
+                    $q->where('status', 'active')->orWhereNull('status')->orWhere('status', '');
+                });
+            }
+
+            foreach ($query->limit(100)->get() as $row) {
+                $qr = trim((string) ($row->qr_code ?? ''));
+                $out[] = [
+                    'id' => (int) $row->id,
+                    'label' => $this->buildLabel($cfg['prefix'], $row, $qr !== '' ? $qr : ('#'.$row->id)),
+                    'table' => $cfg['table'],
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * @return list<array{table: string, prefix: string}>
      */
     private function equipmentTables(): array

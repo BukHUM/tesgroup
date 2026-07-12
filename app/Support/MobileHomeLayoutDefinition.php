@@ -45,11 +45,11 @@ class MobileHomeLayoutDefinition
                 ],
             ],
             Dashboard::CODE_ADMIN => [
-                'widgets' => ['server_clock', 'employee_profile', 'menu_tiles'],
+                'widgets' => ['server_clock', 'employee_profile', 'collection_stats', 'menu_tiles'],
                 'menus' => self::allMenus(true),
             ],
             default => [
-                'widgets' => ['server_clock', 'employee_profile', 'menu_tiles'],
+                'widgets' => ['server_clock', 'employee_profile', 'collection_stats', 'menu_tiles'],
                 'menus' => [
                     'collection' => true,
                     'factory' => false,
