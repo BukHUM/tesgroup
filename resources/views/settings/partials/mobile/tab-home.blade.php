@@ -143,6 +143,9 @@
 
                 <div>
                     <p class="mb-3 text-xs font-medium uppercase tracking-wide text-gray-500">ปุ่มเมนูหลัก (ต่อบทบาท)</p>
+                    <p class="mb-3 text-xs text-gray-500">
+                        「รายการส่งโรงงานเผา」(<code class="font-mono">factory</code>) กับ「รับมอบทั้งคัน」(<code class="font-mono">factory_visit</code>) เป็นคนละปุ่ม — เปิดทั้งคู่ได้พร้อมกัน
+                    </p>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                         @foreach($mobileMenuKeys as $menuKey)
                             @php

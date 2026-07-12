@@ -51,8 +51,8 @@ class HomeMainMenuColumn extends StatelessWidget {
     if (MobileAppPolicy.isMenuEnabled('factory')) {
       items.add(_factoryTile(context));
     }
-    if (MobileAppPolicy.isMenuEnabled('factory_visit') &&
-        !MobileAppPolicy.isMenuEnabled('factory')) {
+    // แยกจาก factory — ตั้งค่า Home ต่อบทบาทเปิดได้ทีละปุ่ม (อย่าซ่อนเมื่อ factory เปิด)
+    if (MobileAppPolicy.isMenuEnabled('factory_visit')) {
       items.add(_factoryVisitTile(context));
     }
     if (MobileAppPolicy.isMenuEnabled('checkin_prepare')) {

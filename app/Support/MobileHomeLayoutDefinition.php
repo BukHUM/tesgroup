@@ -104,7 +104,7 @@ class MobileHomeLayoutDefinition
             }
         }
 
-        // เดิม factory_visit แสดงคู่กับ factory — คงพฤติกรรมถ้ายังไม่เคยบันทึกแยก
+        // ถ้า layout เก่าไม่มี key factory_visit แต่เปิด factory ไว้ — เปิด factory_visit ให้ด้วย (migrate)
         if (! array_key_exists('factory_visit', $rawMenus) && ($menus['factory'] ?? false)) {
             $menus['factory_visit'] = true;
         }
