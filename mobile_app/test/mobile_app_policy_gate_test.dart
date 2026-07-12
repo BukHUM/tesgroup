@@ -158,6 +158,7 @@ void main() {
               label: 'สแกนรถ (หน้าเช็คอินเตรียมงาน)',
             ),
           ],
+          requirements: MobileDepartureRequirements.defaults(),
         ),
         signModes: MobileSignModes.defaults(),
       ),

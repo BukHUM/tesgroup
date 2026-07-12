@@ -185,7 +185,7 @@ class AppMobileHttp {
             msg = {'statusCode': res.statusCode, 'body': res.body};
           } else {
             if (canShowDialog) {
-              pr?.hide();
+              await pr?.hideAsync();
             }
             if (_isMountedContext(context)) {
               await onAppVersionBlocked(
@@ -208,7 +208,7 @@ class AppMobileHttp {
       }
     } finally {
       if (canShowDialog) {
-        pr?.hide();
+        await pr?.hideAsync();
       }
     }
 

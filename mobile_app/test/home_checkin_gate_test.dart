@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_checklist_logic.dart';
 import 'package:flutterapp/home/home_checkin_gate.dart';
 import 'package:flutterapp/models/mobile_remote_config.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
@@ -94,6 +95,13 @@ void main() {
     test('bool result overrides', () {
       expect(resolveCheckInAfterPop(false, true), isFalse);
       expect(resolveCheckInAfterPop(true, false), isTrue);
+    });
+
+    test('go_collection clears gate', () {
+      expect(
+        resolveCheckInAfterPop(kCheckInPrepareGoCollection, true),
+        isFalse,
+      );
     });
   });
 

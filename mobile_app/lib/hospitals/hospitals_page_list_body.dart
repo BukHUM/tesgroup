@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutterapp/hospitals/hospital_list_order.dart';
 import 'package:flutterapp/hospitals/hospital_stats_filter.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hospitals/hospitals_hospital_card.dart';
 import 'package:flutterapp/hospitals/hospitals_hub_list_ui.dart';
+import 'package:flutterapp/hospitals/hospitals_location_header.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 
@@ -47,6 +49,12 @@ class HospitalsPageListBody extends StatelessWidget {
     this.backlogSelectionMode = false,
     this.selectedBacklogIds = const {},
     this.onBacklogSelectionChanged,
+    this.onSelectAllBacklog,
+    this.allBacklogSelected = false,
+    this.selectedBacklogCount = 0,
+    this.locationHeader,
+    this.userLat,
+    this.userLng,
   });
 
   final ScrollController scrollController;
@@ -86,9 +94,25 @@ class HospitalsPageListBody extends StatelessWidget {
   final bool backlogSelectionMode;
   final Set<String> selectedBacklogIds;
   final void Function(HospitalsModel item, bool selected)? onBacklogSelectionChanged;
+  final VoidCallback? onSelectAllBacklog;
+  final bool allBacklogSelected;
+  final int selectedBacklogCount;
+  final HospitalsLocationHeader? locationHeader;
+  final double? userLat;
+  final double? userLng;
+
+  double? _distanceFor(HospitalsModel d) {
+    final lat = userLat;
+    final lng = userLng;
+    if (lat == null || lng == null) {
+      return null;
+    }
+    return hospitalDistanceKm(lat, lng, d);
+  }
 
   Widget _card(HospitalsModel d) {
     return HospitalsHospitalCard(
+      key: ValueKey('hos-card-${d.id}-$backlogSelectionMode-${selectedBacklogIds.contains(d.id)}'),
       model: d,
       bypassProximity: bypassProximity,
       activeDepartureTransactionId: activeDepartureTransactionId,
@@ -103,6 +127,7 @@ class HospitalsPageListBody extends StatelessWidget {
       onOpenMap: onOpenMap,
       onUnload: onUnload,
       onCollect: onCollect,
+      distanceKm: _distanceFor(d),
     );
   }
 
@@ -112,35 +137,45 @@ class HospitalsPageListBody extends StatelessWidget {
   List<HospitalsModel> get _todayItems =>
       visibleData.where((d) => d.listGroup == 'today').toList();
 
-  List<Widget> _hubFilteredListChildren() {
-    return HospitalsHubListUi.hubFilteredListChildren(
-      filter: hubListFilter,
-      items: visibleData,
-      cardBuilder: _card,
-      statsExpectedCount: hubStatsExpectedCount > 0 ? hubStatsExpectedCount : null,
-      statsLoadedCount: hubStatsLoadedCount,
-    );
-  }
+  List<Widget> get _hubFilteredListChildren =>
+      HospitalsHubListUi.hubFilteredListChildren(
+        filter: hubListFilter,
+        items: visibleData,
+        cardBuilder: _card,
+        statsExpectedCount: hubStatsExpectedCount > 0 ? hubStatsExpectedCount : null,
+        statsLoadedCount: hubStatsLoadedCount,
+        selectionMode: backlogSelectionMode,
+        selectedCount: selectedBacklogCount,
+        allSelected: allBacklogSelected,
+        onSelectAll: onSelectAllBacklog,
+      );
 
-  List<Widget> _groupedListChildren() {
-    return HospitalsHubListUi.groupedListChildren(
-      scheduled: _scheduledItems,
-      today: _todayItems,
-      showTodaySection: !isPendingBacklogScreen && !isScheduledDueScreen,
-      cardBuilder: _card,
-    );
-  }
+  List<Widget> get _groupedListChildren =>
+      HospitalsHubListUi.groupedListChildren(
+        scheduled: _scheduledItems,
+        today: _todayItems,
+        showTodaySection: !isPendingBacklogScreen && !isScheduledDueScreen,
+        cardBuilder: _card,
+      );
 
-  void _appendBlock(List<Widget> list, Widget block) {
+  void _appendBlock(List<Widget> list, Widget block, {double? gapBefore}) {
     if (list.isNotEmpty) {
-      list.add(const SizedBox(height: HospitalsHubListUi.blockGap));
+      list.add(SizedBox(height: gapBefore ?? HospitalsHubListUi.blockGap));
     }
     list.add(block);
   }
 
-  void _appendBlocks(List<Widget> list, List<Widget> blocks) {
-    for (final block in blocks) {
-      _appendBlock(list, block);
+  void _appendBlocks(
+    List<Widget> list,
+    List<Widget> blocks, {
+    double? firstGap,
+  }) {
+    for (var i = 0; i < blocks.length; i++) {
+      _appendBlock(
+        list,
+        blocks[i],
+        gapBefore: i == 0 ? firstGap : null,
+      );
     }
   }
 
@@ -150,8 +185,12 @@ class HospitalsPageListBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final children = <Widget>[];
+    var hasUpdateBanner = false;
+    if (locationHeader != null) {
+      children.add(locationHeader!);
+    }
     if (statsPanel != null) {
-      children.add(statsPanel!);
+      _appendBlock(children, statsPanel!);
     }
     if (updateBanner != null) {
       if (statsPanel != null) {
@@ -162,6 +201,7 @@ class HospitalsPageListBody extends StatelessWidget {
       } else {
         _appendBlock(children, updateBanner!);
       }
+      hasUpdateBanner = true;
     }
 
     if (hubShowsScheduledReminder) {
@@ -171,6 +211,7 @@ class HospitalsPageListBody extends StatelessWidget {
           scheduledCount: gateScheduledDueCount,
         ),
       );
+      hasUpdateBanner = false;
     }
     if (!MobileAppPolicy.canStartDeparture(null)) {
       final missing = MobileAppPolicy.departureMissingItems()
@@ -183,6 +224,7 @@ class HospitalsPageListBody extends StatelessWidget {
             missingLabels: missing,
           ),
         );
+        hasUpdateBanner = false;
       }
     }
     if (hubShowsBacklogReminder) {
@@ -192,7 +234,12 @@ class HospitalsPageListBody extends StatelessWidget {
           pendingCount: gatePendingBacklogCount,
         ),
       );
+      hasUpdateBanner = false;
     }
+
+    final listFirstGap = hasUpdateBanner
+        ? HospitalsHubListUi.updatedToListGap
+        : HospitalsHubListUi.blockGap;
 
     if (hubShowListLoadingShell ||
         hubShowListLoadingWhileStatsReady ||
@@ -200,6 +247,7 @@ class HospitalsPageListBody extends StatelessWidget {
       _appendBlocks(
         children,
         HospitalsHubListUi.hubListLoadingShell(_listSectionFilter),
+        firstGap: listFirstGap,
       );
     } else if (!isCollectionHub &&
         (data.isEmpty && isRefreshing || hubPrefetchingFilteredList)) {
@@ -214,7 +262,11 @@ class HospitalsPageListBody extends StatelessWidget {
       ]);
     } else if (visibleData.isEmpty && !hubPrefetchingFilteredList) {
       if (isCollectionHub) {
-        _appendBlocks(children, _hubFilteredListChildren());
+        _appendBlocks(
+          children,
+          _hubFilteredListChildren,
+          firstGap: listFirstGap,
+        );
       } else {
         final filteredEmpty = data.isNotEmpty && statsFilter != null;
         children.addAll([
@@ -244,11 +296,23 @@ class HospitalsPageListBody extends StatelessWidget {
               scheduledDueBlocked: scheduledDueGateActive,
               backlogBlocked: false,
             ),
+            gapBefore: listFirstGap,
           );
+          hasUpdateBanner = false;
         }
-        _appendBlocks(children, _hubFilteredListChildren());
+        _appendBlocks(
+          children,
+          _hubFilteredListChildren,
+          firstGap: hasUpdateBanner
+              ? HospitalsHubListUi.updatedToListGap
+              : HospitalsHubListUi.blockGap,
+        );
       } else {
-        _appendBlocks(children, _groupedListChildren());
+        _appendBlocks(
+          children,
+          _groupedListChildren,
+          firstGap: listFirstGap,
+        );
       }
       if (loadingMore) {
         children.add(

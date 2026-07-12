@@ -9,47 +9,70 @@ mixin CheckInPrepareComponentTables {
     List<MapDataLocalCheckIN> datas,
     String dataType,
     String nameColumnLabel,
-    BuildContext context,
-  ) {
+    BuildContext context, {
+    CheckInPrepareController? contrl,
+    void Function(VoidCallback)? setState,
+  }) {
     final rows = datas.where((d) => d.dataType == dataType).toList();
     if (rows.isEmpty) {
       return _emptyTablePlaceholder();
     }
-    return _checkInDataTable(rows, nameColumnLabel, context);
+    return _checkInList(
+      rows: rows,
+      nameColumnLabel: nameColumnLabel,
+      context: context,
+      contrl: contrl,
+      setState: setState,
+    );
   }
 
   Widget dataTableCheckINEmployees(
     List<MapDataLocalCheckIN> datas,
-    BuildContext context,
-  ) {
+    BuildContext context, {
+    CheckInPrepareController? contrl,
+    void Function(VoidCallback)? setState,
+  }) {
     final rows = datas.where((d) => d.dataType == 'emp').toList();
     if (rows.isEmpty) {
       return _emptyTablePlaceholder();
     }
-    return _checkInEmployeeDataTable(rows, context);
+    return _employeeList(
+      rows: rows,
+      context: context,
+      contrl: contrl,
+      setState: setState,
+    );
   }
 
   Widget dataTableCheckINVehicle(
     List<MapDataLocalCheckIN> datas,
-    BuildContext context,
-  ) {
+    BuildContext context, {
+    CheckInPrepareController? contrl,
+    void Function(VoidCallback)? setState,
+  }) {
     return dataTableCheckINByType(
       datas,
       'car',
       'ทะเบียนรถ',
       context,
+      contrl: contrl,
+      setState: setState,
     );
   }
 
   Widget dataTableCheckINEquipment(
     List<MapDataLocalCheckIN> datas,
-    BuildContext context,
-  ) {
+    BuildContext context, {
+    CheckInPrepareController? contrl,
+    void Function(VoidCallback)? setState,
+  }) {
     return dataTableCheckINByType(
       datas,
       'other',
       'อุปกรณ์',
       context,
+      contrl: contrl,
+      setState: setState,
     );
   }
 
@@ -60,141 +83,216 @@ mixin CheckInPrepareComponentTables {
     );
   }
 
-  Widget _checkInEmployeeDataTable(
-    List<MapDataLocalCheckIN> datas,
-    BuildContext context,
-  ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: DataTable(
-                headingRowHeight: 28,
-                dataRowMinHeight: 26,
-                dataRowMaxHeight: 32,
-                columnSpacing: 10,
-                horizontalMargin: 8,
-                columns: [
-                  _tableHeader('ชื่อพนักงาน'),
-                  _tableHeader('ตำแหน่ง'),
-                  _tableHeader('วัน-เวลาที่สแกน'),
-                ],
-                rows: datas
-                    .map(
-                      (MapDataLocalCheckIN data) => DataRow(
-                        cells: [
-                          DataCell(
-                            Text(
-                              data.fullname,
-                              style: AppTheme.prompt(
-                                fontSize: 11,
-                                color: AppTheme.primary600,
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            Text(
-                              data.position.trim().isNotEmpty
-                                  ? data.position.trim()
-                                  : '—',
-                              style: AppTheme.prompt(
-                                fontSize: 11,
-                                color: AppTheme.gray700,
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            Text(
-                              ThaiDateFormat.formatScanDateTime(data.checkin),
-                              style: AppTheme.prompt(
-                                fontSize: 11,
-                                color: AppTheme.primary600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                    .toList(),
-              ),
+  bool _canDelete(CheckInPrepareController? contrl) =>
+      contrl != null && contrl.canRemovePrepareScans;
+
+  /// ปุ่มลบชิดขวา — ขนาดแตะพอดี ไม่ถูกคอลัมน์อื่นดันออกนอกจอ
+  Widget _deleteTrailingButton({
+    required VoidCallback? onPressed,
+  }) {
+    final enabled = onPressed != null;
+    return Tooltip(
+      message: enabled ? 'ลบรายการ' : 'เริ่มเก็บขนแล้ว — ลบไม่ได้',
+      child: Material(
+        color: enabled ? AppTheme.errorContainer : AppTheme.gray100,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: Icon(
+              Icons.remove_circle_outline_rounded,
+              size: 22,
+              color: enabled ? AppTheme.errorDark : AppTheme.gray400,
             ),
           ),
-        );
-      },
-    );
-  }
-
-  DataColumn _tableHeader(String label) {
-    return DataColumn(
-      label: Text(
-        label,
-        style: AppTheme.prompt(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: AppTheme.gray700,
         ),
       ),
     );
   }
 
-  Widget _checkInDataTable(
-    List<MapDataLocalCheckIN> datas,
-    String nameColumnLabel,
-    BuildContext context,
-  ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: DataTable(
-                headingRowHeight: 28,
-                dataRowMinHeight: 26,
-                dataRowMaxHeight: 26,
-                columnSpacing: 12,
-                horizontalMargin: 8,
-                columns: [
-                  _tableHeader(nameColumnLabel),
-                  _tableHeader('วัน-เวลาที่สแกน'),
-                ],
-                rows: datas
-                    .map(
-                      (MapDataLocalCheckIN data) => DataRow(
-                        cells: [
-                          DataCell(
-                            Text(
-                              data.fullname,
-                              style: AppTheme.prompt(
-                                fontSize: 11,
-                                color: AppTheme.primary600,
-                              ),
-                            ),
-                          ),
-                          DataCell(
-                            Text(
-                              ThaiDateFormat.formatScanDateTime(data.checkin),
-                              style: AppTheme.prompt(
-                                fontSize: 11,
-                                color: AppTheme.primary600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                    .toList(),
+  Widget _listHeader(String left, {String? middle}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4, right: 40),
+      child: Row(
+        children: [
+          Expanded(
+            flex: middle == null ? 2 : 3,
+            child: Text(
+              left,
+              style: AppTheme.prompt(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.gray600,
               ),
             ),
           ),
-        );
-      },
+          if (middle != null)
+            Expanded(
+              flex: 2,
+              child: Text(
+                middle,
+                style: AppTheme.prompt(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.gray600,
+                ),
+              ),
+            ),
+          Expanded(
+            flex: 2,
+            child: Text(
+              'วัน-เวลาที่สแกน',
+              style: AppTheme.prompt(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.gray600,
+              ),
+              textAlign: TextAlign.end,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _scanListRow({
+    required Widget body,
+    required Widget trailing,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(child: body),
+          const SizedBox(width: 8),
+          trailing,
+        ],
+      ),
+    );
+  }
+
+  Widget _divider() => const Divider(height: 1, color: AppTheme.gray200);
+
+  Widget _employeeList({
+    required List<MapDataLocalCheckIN> rows,
+    required BuildContext context,
+    CheckInPrepareController? contrl,
+    void Function(VoidCallback)? setState,
+  }) {
+    final allowDelete = _canDelete(contrl);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < rows.length; i++) ...[
+          if (i > 0) _divider(),
+          _scanListRow(
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  rows[i].fullname,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.prompt(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primary800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    if (rows[i].position.trim().isNotEmpty)
+                      rows[i].position.trim()
+                    else
+                      '—',
+                    ThaiDateFormat.formatScanDateTime(rows[i].checkin),
+                  ].join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.prompt(
+                    fontSize: 11,
+                    color: AppTheme.gray600,
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ),
+            trailing: _deleteTrailingButton(
+              onPressed: allowDelete && setState != null
+                  ? () => contrl!.removePrepareCheckin(
+                        context,
+                        setState,
+                        rows[i],
+                      )
+                  : null,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _checkInList({
+    required List<MapDataLocalCheckIN> rows,
+    required String nameColumnLabel,
+    required BuildContext context,
+    CheckInPrepareController? contrl,
+    void Function(VoidCallback)? setState,
+  }) {
+    final allowDelete = _canDelete(contrl);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _listHeader(nameColumnLabel),
+        for (var i = 0; i < rows.length; i++) ...[
+          if (i > 0) _divider(),
+          _scanListRow(
+            body: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    rows[i].fullname,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.prompt(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.primary800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    ThaiDateFormat.formatScanDateTime(rows[i].checkin),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: AppTheme.prompt(
+                      fontSize: 11,
+                      color: AppTheme.gray600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            trailing: _deleteTrailingButton(
+              onPressed: allowDelete && setState != null
+                  ? () => contrl!.removePrepareCheckin(
+                        context,
+                        setState,
+                        rows[i],
+                      )
+                  : null,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -203,11 +301,13 @@ mixin CheckInPrepareComponentTables {
     void Function(VoidCallback) setState,
     BuildContext context,
   ) {
-    return _tankDataTable(
+    return _tankList(
       context: context,
       rows: _numberedTankRows(contrl.tanksScannedOntoCarThisSession),
       accentColor: AppTheme.primary600,
       highlightNewScans: true,
+      contrl: contrl,
+      setState: setState,
     );
   }
 
@@ -228,113 +328,115 @@ mixin CheckInPrepareComponentTables {
     return out;
   }
 
-  Widget _tankDataTable({
+  Widget _tankList({
     required BuildContext context,
     required List<TankChangeServiceModel> rows,
     required Color accentColor,
     bool highlightNewScans = false,
+    CheckInPrepareController? contrl,
+    void Function(VoidCallback)? setState,
   }) {
     if (rows.isEmpty) {
       return _emptyTablePlaceholder();
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: DataTable(
-                headingRowHeight: 28,
-                dataRowMinHeight: 26,
-                dataRowMaxHeight: 26,
-                columnSpacing: 12,
-                horizontalMargin: 8,
-                columns: [
-                  DataColumn(
-                    label: Text(
-                      'ลำดับ',
-                      style: AppTheme.prompt(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.gray700,
-                      ),
-                    ),
+    final allowDelete = _canDelete(contrl);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4, right: 40),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 36,
+                child: Text(
+                  'ลำดับ',
+                  style: AppTheme.prompt(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.gray600,
                   ),
-                  DataColumn(
-                    label: Text(
-                      'รหัสถัง',
-                      style: AppTheme.prompt(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.gray700,
-                      ),
-                    ),
-                  ),
-                  DataColumn(
-                    label: Text(
-                      'น้ำหนัก (กก.)',
-                      style: AppTheme.prompt(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.gray700,
-                      ),
-                    ),
-                  ),
-                ],
-                rows: rows
-                    .map(
-                      (TankChangeServiceModel data) {
-                        final isNew =
-                            highlightNewScans && data.newscan != '0';
-                        final qrLabel =
-                            isNew ? '* ${data.qr}' : data.qr;
-                        return DataRow(
-                          cells: [
-                            DataCell(
-                              Text(
-                                data.no,
-                                style: AppTheme.prompt(
-                                  fontSize: 11,
-                                  color: accentColor,
-                                ),
-                              ),
-                            ),
-                            DataCell(
-                              Text(
-                                qrLabel,
-                                style: AppTheme.prompt(
-                                  fontSize: 11,
-                                  fontWeight: isNew
-                                      ? FontWeight.w700
-                                      : FontWeight.w400,
-                                  color: accentColor,
-                                ),
-                              ),
-                            ),
-                            DataCell(
-                              Text(
-                                data.tankweight.isNotEmpty
-                                    ? data.tankweight
-                                    : '—',
-                                style: AppTheme.prompt(
-                                  fontSize: 11,
-                                  color: AppTheme.gray600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    )
-                    .toList(),
+                ),
               ),
-            ),
+              Expanded(
+                child: Text(
+                  'รหัสถัง',
+                  style: AppTheme.prompt(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.gray600,
+                  ),
+                ),
+              ),
+              Text(
+                'น้ำหนัก (กก.)',
+                style: AppTheme.prompt(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.gray600,
+                ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+        for (var i = 0; i < rows.length; i++) ...[
+          if (i > 0) _divider(),
+          Builder(
+            builder: (context) {
+              final data = rows[i];
+              final isNew = highlightNewScans && data.newscan != '0';
+              final qrLabel = isNew ? '* ${data.qr}' : data.qr;
+              return _scanListRow(
+                body: Row(
+                  children: [
+                    SizedBox(
+                      width: 36,
+                      child: Text(
+                        data.no,
+                        style: AppTheme.prompt(
+                          fontSize: 12,
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        qrLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.prompt(
+                          fontSize: 12,
+                          fontWeight:
+                              isNew ? FontWeight.w700 : FontWeight.w500,
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      data.tankweight.isNotEmpty ? data.tankweight : '—',
+                      style: AppTheme.prompt(
+                        fontSize: 12,
+                        color: AppTheme.gray600,
+                      ),
+                    ),
+                  ],
+                ),
+                trailing: _deleteTrailingButton(
+                  onPressed: allowDelete && setState != null
+                      ? () => contrl!.removePrepareTank(
+                            context,
+                            setState,
+                            data,
+                          )
+                      : null,
+                ),
+              );
+            },
+          ),
+        ],
+      ],
     );
   }
 }

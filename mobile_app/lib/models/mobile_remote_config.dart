@@ -463,15 +463,18 @@ class MobileDeparturePrerequisites {
   const MobileDeparturePrerequisites({
     required this.canDepart,
     required this.missing,
+    required this.requirements,
   });
 
   final bool canDepart;
   final List<MobileDepartureMissingItem> missing;
+  final MobileDepartureRequirements requirements;
 
   factory MobileDeparturePrerequisites.defaults() {
     return const MobileDeparturePrerequisites(
       canDepart: true,
       missing: [],
+      requirements: MobileDepartureRequirements.defaults(),
     );
   }
 
@@ -488,9 +491,17 @@ class MobileDeparturePrerequisites {
       }
     }
 
+    final reqRaw = json['requirements'];
+    final requirements = reqRaw is Map
+        ? MobileDepartureRequirements.fromJson(
+            Map<String, dynamic>.from(reqRaw),
+          )
+        : MobileDepartureRequirements.defaults();
+
     return MobileDeparturePrerequisites(
       canDepart: _parseBool(json['can_depart'], defaultValue: true),
       missing: items,
+      requirements: requirements,
     );
   }
 
@@ -500,6 +511,45 @@ class MobileDeparturePrerequisites {
   Map<String, dynamic> toJson() => {
         'can_depart': canDepart,
         'missing': missing.map((e) => e.toJson()).toList(),
+        'requirements': requirements.toJson(),
+      };
+}
+
+/// Which prepare-scan kinds are required before departure (from remote config).
+class MobileDepartureRequirements {
+  const MobileDepartureRequirements({
+    required this.employee,
+    required this.car,
+    required this.equipment,
+    required this.tankOnTruck,
+  });
+
+  final bool employee;
+  final bool car;
+  final bool equipment;
+  final bool tankOnTruck;
+
+  /// Matches Laravel defaults: emp+car on, equipment+tank off.
+  const MobileDepartureRequirements.defaults()
+      : employee = true,
+        car = true,
+        equipment = false,
+        tankOnTruck = false;
+
+  factory MobileDepartureRequirements.fromJson(Map<String, dynamic> json) {
+    return MobileDepartureRequirements(
+      employee: _parseBool(json['employee'], defaultValue: true),
+      car: _parseBool(json['car'], defaultValue: true),
+      equipment: _parseBool(json['equipment']),
+      tankOnTruck: _parseBool(json['tank_on_truck']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'employee': employee,
+        'car': car,
+        'equipment': equipment,
+        'tank_on_truck': tankOnTruck,
       };
 }
 

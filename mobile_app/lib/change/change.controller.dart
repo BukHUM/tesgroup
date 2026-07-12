@@ -9,7 +9,9 @@ import 'package:flutterapp/services/equipment_operational_status_api.dart';
 import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/widgets/equipment_operational_status_sheet.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
+import 'package:flutterapp/utils/mobile_training_mocks.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:geolocator/geolocator.dart';
@@ -42,13 +44,13 @@ String changeScanFailTitle(String message) {
   return 'สแกนถังไม่สำเร็จ';
 }
 
-/// แจ้งเตือนหลังกล้อง/API — แถบด้านบนอย่างเดียว (ไม่เปิด dialog ซ้ำ)
+/// แจ้งเตือนหลังกล้อง/API — bottom sheet มาตรฐาน
 Future<void> showChangeScanAlert(
   dynamic context,
   String title,
   String content,
 ) async {
-  await AppUserAlert.showAlert(context, title, content, showModal: false);
+  await AppUserAlert.showAlert(context, title, content);
 }
 
 class TankChangeService {
@@ -221,25 +223,31 @@ class TankChangeService {
     await changeFlowLog('scanQr start dt=$dtGroup txn=${transection.id} truckList=${dataGroup12.length}');
     try {
       if (!context.mounted) return null;
-      final scanResult = await scanBarcodeOrQr(context);
+      final scanResult = await scanBarcodeOrQrPreferringMock(
+        context,
+        mockCode: MobileTrainingMocks.nextBinOntoCarQr(),
+        toastLabel: 'ถังขยะ',
+        fallbackWhenEmpty: '01-0000117',
+      );
       var qrcode = scanResult?.trim() ?? '';
-      if (!Services().runOnMobliePhone) {
-        qrcode = '01-0000117';
-      }
       if (qrcode.isEmpty) {
         await changeFlowLog('scanQr cancelled (empty)');
         return null;
       }
       await changeFlowLog('scanQr got qr=$qrcode');
 
-      final status = await EquipmentOperationalStatusApi().fetch(context, qrcode);
-      if (!context.mounted) return null;
-      final proceed = await confirmEquipmentOperationalStatusIfNeeded(
-        context,
-        status,
-        title: 'สถานะถังขยะ',
-      );
-      if (!proceed) {
+      if (!MobileAppPolicy.bypassHardwareScan()) {
+        final status = await EquipmentOperationalStatusApi().fetch(context, qrcode);
+        if (!context.mounted) return null;
+        final proceed = await confirmEquipmentOperationalStatusIfNeeded(
+          context,
+          status,
+          title: 'สถานะถังขยะ',
+        );
+        if (!proceed) {
+          return null;
+        }
+      } else if (!context.mounted) {
         return null;
       }
 

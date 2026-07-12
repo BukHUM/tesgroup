@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
+import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -72,8 +73,12 @@ class _DebugLogPageState extends State<DebugLogPage> {
               : () async {
                   await Clipboard.setData(ClipboardData(text: _text));
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('คัดลอกแล้ว')),
+                    AppUserAlert.toast(
+                      context,
+                      'คัดลอกแล้ว',
+                      title: 'คัดลอก',
+                      tone: AppUserAlertTone.success,
+                      durationSeconds: 2,
                     );
                   }
                 },

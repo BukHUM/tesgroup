@@ -112,6 +112,7 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     Route::post('/checkin/today-list', [UserController::class, 'listTodayCheckins']);
     Route::post('/checkin/pending-shift', [UserController::class, 'listPendingShiftCheckins']);
     Route::post('/checkin/checkout', [UserController::class, 'checkOutQrCode']);
+    Route::post('/checkin/remove-prepare-scan', [UserController::class, 'removePrepareScan']);
     Route::post('/checkin/end-day-status', [UserController::class, 'endDayStatus']);
     Route::post('/checkin/end-day', [UserController::class, 'endDayCheckout']);
     foreach (['/mobile/start-work/factory-options', '/mobiletransection/start-work/factory-options'] as $startWorkPath) {

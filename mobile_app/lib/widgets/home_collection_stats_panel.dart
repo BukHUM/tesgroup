@@ -11,7 +11,7 @@ import 'package:flutterapp/widgets/home_collection_stats_display.dart';
 import 'package:flutterapp/widgets/home_collection_stats_grid.dart';
 import 'package:flutterapp/widgets/home_collection_stats_loader.dart';
 
-/// การ์ดสถิติเก็บขน — แสดงบนหน้ารวมรายการเก็บขนมูลฝอย
+/// การ์ดสถิติเก็บขน — แสดงบนหน้ารายการเก็บขน
 class HomeCollectionStatsPanel extends StatefulWidget {
   const HomeCollectionStatsPanel({
     super.key,

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/widgets/mobile_demo_banner.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Scroll physics for pull-to-refresh on list and form screens.
@@ -63,50 +65,55 @@ class TesScreenScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final canPop = Navigator.of(context).canPop();
-    Widget bodyContent = body;
-    if (onRefresh != null) {
-      bodyContent = RefreshIndicator(
-        color: AppTheme.primary600,
-        onRefresh: onRefresh!,
-        child: bodyContent,
-      );
-    }
+    return ListenableBuilder(
+      listenable: MobileConfigService.instance,
+      builder: (context, _) {
+        final canPop = Navigator.of(context).canPop();
+        Widget bodyContent = body;
+        if (onRefresh != null) {
+          bodyContent = RefreshIndicator(
+            color: AppTheme.primary600,
+            onRefresh: onRefresh!,
+            child: bodyContent,
+          );
+        }
 
-    return Scaffold(
-      backgroundColor: AppTheme.gray50,
-      resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-      appBar: AppBar(
-        leading: leading ??
-            (canPop
-                ? IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  )
-                : null),
-        title: Text(
-          title,
-          style: GoogleFonts.prompt(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.gray800,
+        return Scaffold(
+          backgroundColor: AppTheme.gray50,
+          resizeToAvoidBottomInset: resizeToAvoidBottomInset,
+          appBar: AppBar(
+            leading: leading ??
+                (canPop
+                    ? IconButton(
+                        icon: const Icon(Icons.arrow_back_rounded),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      )
+                    : null),
+            title: Text(
+              title,
+              style: GoogleFonts.prompt(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.gray800,
+              ),
+            ),
+            actions: actions,
+            bottom: MobileDemoBannerAppBarBottom(extra: bottom),
           ),
-        ),
-        actions: actions,
-        bottom: bottom,
-      ),
-      // กันปุ่มนำทาง Android (3 ปุ่ม / gesture) ทับเนื้อหา — ลูกที่มี SafeArea ล่างเองไม่ซ้ำ (removeBottom)
-      body: SafeArea(
-        top: false,
-        minimum: EdgeInsets.zero,
-        child: MediaQuery.removePadding(
-          context: context,
-          removeBottom: true,
-          child: bodyContent,
-        ),
-      ),
-      floatingActionButton: floatingActionButton,
-      bottomNavigationBar: bottomNavigationBar,
+          // กันปุ่มนำทาง Android (3 ปุ่ม / gesture) ทับเนื้อหา — ลูกที่มี SafeArea ล่างเองไม่ซ้ำ (removeBottom)
+          body: SafeArea(
+            top: false,
+            minimum: EdgeInsets.zero,
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: bodyContent,
+            ),
+          ),
+          floatingActionButton: floatingActionButton,
+          bottomNavigationBar: bottomNavigationBar,
+        );
+      },
     );
   }
 }

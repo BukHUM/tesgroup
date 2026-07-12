@@ -180,6 +180,25 @@ class AppTheme {
           textStyle: GoogleFonts.prompt(fontWeight: FontWeight.w500),
         ),
       ),
+      // Safety net if any legacy SnackBar remains — match bottom floating banners.
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: primary700,
+        contentTextStyle: GoogleFonts.prompt(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: Colors.white,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+        ),
+        insetPadding: const EdgeInsets.fromLTRB(
+          screenPaddingH,
+          0,
+          screenPaddingH,
+          gapXl,
+        ),
+      ),
     );
   }
 }

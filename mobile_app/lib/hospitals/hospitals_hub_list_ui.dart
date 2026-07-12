@@ -5,7 +5,7 @@ import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/thai_date_format.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Widget ส่วน list / gate / banner ของหน้ารวมรายการเก็บขน (แยกจาก [Hospitals] page)
+/// Widget ส่วน list / gate / banner ของหน้ารายการเก็บขน (แยกจาก [Hospitals] page)
 class HospitalsHubListUi {
   HospitalsHubListUi._();
 
@@ -17,6 +17,9 @@ class HospitalsHubListUi {
 
   /// ระยะใต้การ์ดสถิติก่อนบรรทัดอัปเดตล่าสุด
   static const double statsToUpdatedGap = 4;
+
+  /// ระยะหลังบรรทัดอัปเดตล่าสุดถึงหัวข้อรายการ (ไม่ซ้อน padding)
+  static const double updatedToListGap = 8;
 
   static EdgeInsets hubHorizontalInset({
     double top = 0,
@@ -100,7 +103,7 @@ class HospitalsHubListUi {
     if (listUpdatedAt != null) {
       final t = ThaiDateFormat.formatLastUpdated(listUpdatedAt);
       return Padding(
-        padding: hubHorizontalInset(bottom: blockGap),
+        padding: hubHorizontalInset(),
         child: Text(
           'อัปเดตล่าสุด: $t',
           textAlign: TextAlign.center,
@@ -143,7 +146,7 @@ class HospitalsHubListUi {
               child: Text(
                 'ยังสแกนไม่ครบก่อนเริ่มเดินทาง — ทำให้ครบก่อนกด「กำลังเดินทาง」:\n'
                 '$bulletLines\n\n'
-                'ไปที่เมนู「สแกนเข้างาน / นำอุปกรณ์ขึ้นรถ」',
+                'ไปที่เมนู「เตรียมความพร้อมก่อนเดินทาง」',
                 style: AppTheme.prompt(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -343,6 +346,10 @@ class HospitalsHubListUi {
     required Widget Function(HospitalsModel item) cardBuilder,
     int? statsExpectedCount,
     int? statsLoadedCount,
+    bool selectionMode = false,
+    int selectedCount = 0,
+    bool allSelected = false,
+    VoidCallback? onSelectAll,
   }) {
     final partial = statsExpectedCount != null &&
         statsLoadedCount != null &&
@@ -353,6 +360,33 @@ class HospitalsHubListUi {
       sectionHeader(
         filter.listTitle,
         icon: filter.hubSectionIcon,
+        trailing: selectionMode && onSelectAll != null
+            ? TextButton(
+                onPressed: onSelectAll,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  allSelected
+                      ? 'ล้างการเลือก'
+                      : selectedCount > 0
+                          ? 'เลือกทั้งหมด ($selectedCount)'
+                          : 'เลือกทั้งหมด',
+                  style: AppTheme.prompt(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primary700,
+                  ),
+                ),
+              )
+            : null,
+        subtitle: selectionMode
+            ? (selectedCount > 0
+                ? 'เลือกแล้ว $selectedCount รายการ — แตะการ์ดเพื่อเลือก/ยกเลิก'
+                : 'แตะการ์ดเพื่อเลือกหลายรายการ หรือกดเลือกทั้งหมด')
+            : null,
       ),
       if (partial)
         Padding(
@@ -414,11 +448,12 @@ class HospitalsHubListUi {
     String title, {
     required IconData icon,
     String? subtitle,
+    Widget? trailing,
   }) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppTheme.screenPaddingH,
-        AppTheme.gapMd,
+        0,
         AppTheme.screenPaddingH,
         AppTheme.gapSm,
       ),
@@ -439,6 +474,7 @@ class HospitalsHubListUi {
                   ),
                 ),
               ),
+              if (trailing != null) trailing,
             ],
           ),
           if (subtitle != null && subtitle.isNotEmpty) ...[

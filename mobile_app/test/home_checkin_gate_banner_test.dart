@@ -34,6 +34,8 @@ void main() {
       find.textContaining('สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ'),
       findsWidgets,
     );
+    // When check-in gate locks the menu, the collection list entry is hidden.
     expect(find.textContaining('รวมรายการเก็บขนมูลฝอย'), findsNothing);
+    expect(find.text('รายการเก็บขน'), findsNothing);
   });
 }

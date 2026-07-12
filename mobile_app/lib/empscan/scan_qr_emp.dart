@@ -4,6 +4,8 @@ import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
+import 'package:flutterapp/utils/mobile_training_mocks.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -31,14 +33,33 @@ class _ScanQrEmpState extends State<ScanQrEmp> {
     super.initState();
   }
 
+  String _mockForDtGroup(String dtgroup) {
+    if (dtgroup == 'car_no') {
+      return MobileTrainingMocks.defaultCarQr;
+    }
+    if (dtgroup == 'driver' || dtgroup == 'worker') {
+      return MobileTrainingMocks.employeeQr(null);
+    }
+    return MobileTrainingMocks.weighBinQr;
+  }
+
   Future scanQr() async {
     try {
-      final result = await scanBarcodeOrQr(context);
+      final dtgroup = widget.parameters2['dt_group']?.toString() ?? '';
+      final mock = _mockForDtGroup(dtgroup);
+      final result = await scanBarcodeOrQrPreferringMock(
+        context,
+        mockCode: mock,
+        toastLabel: dtgroup == 'car_no' ? 'รถ' : 'บัตรพนักงาน',
+        fallbackWhenEmpty: mock,
+      );
       if (!mounted) return;
       var qrcode = result ?? '';
       appDebugLog(">>>>>>>>>>>>> scan: $qrcode");
-      if (qrcode=='' && Services().runOnMobliePhone==true){
-        Navigator.pop(context,null);
+      if (qrcode == '' &&
+          Services().runOnMobliePhone == true &&
+          !MobileAppPolicy.bypassHardwareScan()) {
+        Navigator.pop(context, null);
         return false;
       }
       setState(() => scanResult = 'กำลังตรวจสอบ: $qrcode');

@@ -8,6 +8,7 @@ import 'package:flutterapp/login/login_screen_visuals.dart';
 import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/manual/manual.page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell_buttons.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -225,15 +226,12 @@ class LoginScreenBody extends StatelessWidget {
     if (!context.mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'คัดลอกรหัสเครื่องแล้ว',
-          style: GoogleFonts.prompt(fontWeight: FontWeight.w500),
-        ),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
+    AppUserAlert.toast(
+      context,
+      'คัดลอกรหัสเครื่องแล้ว',
+      title: 'คัดลอก',
+      tone: AppUserAlertTone.success,
+      durationSeconds: 2,
     );
   }
 
@@ -242,26 +240,18 @@ class LoginScreenBody extends StatelessWidget {
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!ok && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้',
-              style: GoogleFonts.prompt(fontWeight: FontWeight.w500),
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
+        AppUserAlert.toast(
+          context,
+          'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้',
+          tone: AppUserAlertTone.error,
         );
       }
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้',
-              style: GoogleFonts.prompt(fontWeight: FontWeight.w500),
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
+        AppUserAlert.toast(
+          context,
+          'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้',
+          tone: AppUserAlertTone.error,
         );
       }
     }

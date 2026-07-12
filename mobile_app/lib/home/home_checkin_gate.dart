@@ -1,3 +1,4 @@
+import 'package:flutterapp/checkinprepare/checkinprepare_checklist_logic.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 
 /// Whether home should show check-in-only menu (from login profile + remote config).
@@ -57,6 +58,9 @@ bool _parseBoolish(dynamic value) {
 bool resolveCheckInAfterPop(Object? result, bool previousNeedCheckIn) {
   if (result == null) {
     return previousNeedCheckIn;
+  }
+  if (result == kCheckInPrepareGoCollection) {
+    return false;
   }
   if (result is bool) {
     return result;

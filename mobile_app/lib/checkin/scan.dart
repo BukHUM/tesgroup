@@ -53,7 +53,7 @@ class _ScanState extends State<Scan> {
   }
 
   void checkQrCode(String qrcode) async{
-    var flsh = Services().flushBarAlert(context, 'GPS', 'กำลังค้นหาพิกัด...', 60, true);
+    var flsh = Services().flushBarProgress(context, 'GPS', 'กำลังค้นหาพิกัด...', 60);
     PositionAndAddress pos = await GeoLocateServices().getPositionAndAddress();
     if (!mounted) {
       flsh?.dismiss(true);

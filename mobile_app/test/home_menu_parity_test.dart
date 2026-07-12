@@ -23,7 +23,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     // Primary actions (hub label updated from legacy "โรงพยาบาล" wording).
-    expect(find.textContaining('รวมรายการเก็บขนมูลฝอย'), findsWidgets);
+    expect(find.textContaining('รายการเก็บขน'), findsWidgets);
     expect(find.textContaining('รายการส่งมูลฝอย'), findsWidgets);
     expect(find.textContaining('โรงงานเผา'), findsWidgets);
     expect(

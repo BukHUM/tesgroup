@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/hosptransection/bluetooth.controller.dart';
 import 'package:flutterapp/hosptransection/hosptransection_weigh_live_screen.dart';
+import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
+import 'package:flutterapp/utils/mobile_training_mocks.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:flutterapp/theme/app_theme.dart';
 import 'firstweight.model.dart';
 import 'firstweight_setup_ui.dart';
 import 'firstweight_tank_lookup.dart';
@@ -71,13 +73,11 @@ class FirstWeightController {
     String message,
   ) async {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message, style: AppTheme.prompt(fontSize: 14)),
-        behavior: SnackBarBehavior.floating,
-      ),
+    await AppUserAlert.showAlert(
+      context,
+      title,
+      message,
     );
-    await Services().alertOK(context, title, message);
   }
 
   void setParamsDataType(String paramsdatatype, context, setState) {
@@ -302,11 +302,13 @@ class FirstWeightController {
     try {
       await _log('opening qr scanner');
       if (!context.mounted) return;
-      final scanResult = await scanBarcodeOrQr(context);
+      final scanResult = await scanBarcodeOrQrPreferringMock(
+        context,
+        mockCode: MobileTrainingMocks.weighBinQr,
+        toastLabel: 'ถังขยะ',
+        fallbackWhenEmpty: '01-0000003',
+      );
       qrcode = scanResult?.trim() ?? '';
-      if (Services().runOnMobliePhone == false && qrcode.isEmpty) {
-        qrcode = '01-0000003';
-      }
     } catch (e, st) {
       await _log('qr scanner error: $e\n$st', level: 'E');
       if (context.mounted) {
@@ -341,7 +343,8 @@ class FirstWeightController {
       return;
     }
 
-    if (Services().runOnMobliePhone) {
+    if (Services().runOnMobliePhone &&
+        !MobileAppPolicy.useManualWeightEntry()) {
       final connected = await btSevices.ensureConnected(context);
       if (!connected) {
         if (context.mounted) {
@@ -377,8 +380,12 @@ class FirstWeightController {
       context,
       qrCode: qrcode,
       btServices: btSevices,
-      useLiveBluetooth: Services().runOnMobliePhone,
-      mockWeightKg: Services().runOnMobliePhone ? null : '99.99',
+      useLiveBluetooth: Services().runOnMobliePhone &&
+          !MobileAppPolicy.useManualWeightEntry(),
+      mockWeightKg: MobileAppPolicy.useManualWeightEntry()
+          ? MobileTrainingMocks.defaultManualWeightKg
+          : (Services().runOnMobliePhone ? null : '99.99'),
+      manualEntry: MobileAppPolicy.useManualWeightEntry(),
       title: 'ชั่งน้ำหนักถังเปล่า',
     );
 

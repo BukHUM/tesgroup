@@ -8,6 +8,8 @@ import 'package:flutterapp/hosptransection/scan_qr_bin_dialogs.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin_duplicate.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
+import 'package:flutterapp/utils/mobile_training_mocks.dart';
 import 'package:geolocator/geolocator.dart';
 
 /// After QR scan: read scale, validate duplicate, save line.
@@ -34,7 +36,9 @@ class ScanQrBinScanFlow {
     var qtyWeight = capturedWeightKg?.trim() ?? '';
 
     if (qtyWeight.isEmpty) {
-      if (Services().runOnMobliePhone) {
+      if (MobileAppPolicy.useManualWeightEntry()) {
+        qtyWeight = MobileTrainingMocks.defaultManualWeightKg;
+      } else if (Services().runOnMobliePhone) {
         final connected = await btServices.ensureConnected(context);
         if (!connected) {
           if (context.mounted) {

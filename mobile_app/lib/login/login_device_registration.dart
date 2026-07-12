@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/login/login_imei.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -50,15 +51,12 @@ Future<bool> submitDeviceRegistrationRequest({
     throw Exception(message);
   }
 
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(
-        message,
-        style: GoogleFonts.prompt(fontWeight: FontWeight.w500),
-      ),
-      behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 4),
-    ),
+  AppUserAlert.toast(
+    context,
+    message,
+    title: 'ส่งคำขอแล้ว',
+    tone: AppUserAlertTone.success,
+    durationSeconds: 4,
   );
 
   return true;

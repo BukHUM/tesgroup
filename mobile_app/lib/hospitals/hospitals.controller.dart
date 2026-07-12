@@ -14,6 +14,7 @@ import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/hospitals/hospital_employee_list_filter.dart';
 import 'package:flutterapp/hospitals/hospital_list_filter.dart';
+import 'package:flutterapp/hospitals/hospital_list_order.dart';
 import 'package:flutterapp/hospitals/hospitals_list_snapshot.dart';
 import 'package:flutterapp/hospitals/hub_today_stats.dart';
 import 'package:flutterapp/services/mobile_qr_sync_service.dart';
@@ -246,39 +247,15 @@ class HospitalService {
               context: context,
             ),
           );
-          if (!loadMore) {
-            final bodyForSort = body;
-            final baseItems = listData;
-            unawaited(() async {
-              final pos = await locationFuture;
-              if (pos == null) return;
-              var sorted = HospitalListParser.parseAndOrder(
-                bodyForSort,
-                pos.latitude,
-                pos.longitude,
-              );
-              sorted = filterHospitalListForLoggedInUser(
-                sorted,
-                userinfo: userinfo,
-                apiEmployeeScoped: trustServerScope,
-              );
-              if (sorted.length == baseItems.length) {
-                onUpdate(
-                  HospitalListSnapshot(
-                    items: sorted,
-                    hosCode: hosCode is List
-                        ? List<dynamic>.from(hosCode as List)
-                        : [],
-                    updatedAt: DateTime.now(),
-                    fromCache: false,
-                    isRefreshing: false,
-                    hasMore: hasMore,
-                    serverToday: serverToday,
-                    todayStats: todayStats,
-                  ),
-                );
-              }
-            }());
+          // Sort with GPS before emitting — avoid race where unsorted
+          // networkOk snapshot overwrites a later sorted update.
+          final pos = await locationFuture;
+          if (pos != null) {
+            listData = orderHospitalCollectionList(
+              listData,
+              userLat: pos.latitude,
+              userLng: pos.longitude,
+            );
           }
         }
       } else if (status == 401) {

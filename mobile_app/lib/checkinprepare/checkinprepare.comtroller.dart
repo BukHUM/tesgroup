@@ -17,6 +17,9 @@ import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/widgets/equipment_operational_status_sheet.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
+import 'package:flutterapp/utils/mobile_training_mocks.dart';
+import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/services.dart';
 
@@ -38,8 +41,14 @@ class CheckInPrepareController {
   String? primaryFactoryId;
   /// Per-user cache scope — set from [userinfo] before restore/save.
   String sessionUserKey = '';
+  /// Logged-in user (for training-mode mock employee QR).
+  dynamic userinfo;
+  /// true เมื่อเริ่มเดินทาง/เช็คอินหน้างานแล้ว — ห้ามลบ/แก้ไขรายการสแกน
+  bool collectionLocked = false;
 
   CheckInPrepareApplyResults get _results => CheckInPrepareApplyResults(this);
+
+  bool get canRemovePrepareScans => !collectionLocked;
 
   Future<void> persistSession() => CheckInPrepareSessionCache.save(this);
 
@@ -186,7 +195,7 @@ class CheckInPrepareController {
     return carNo.trim();
   }
 
-  /// มีรถเช็คอินใน session นี้แล้ว (คนขับใช้รถได้ทีละคัน)
+  /// มีรถเช็คอินใน session นี้แล้ว
   bool get hasActiveCarInSession {
     syncCarNoFromDatas();
     if (carID.trim().isNotEmpty) {
@@ -215,7 +224,7 @@ class CheckInPrepareController {
     }
     final plate = activeCarPlateLabel();
     if (plate.isNotEmpty) {
-      return 'ทะเบียน $plate — ไม่สามารถสแกนรถคันที่สองได้ (คนขับใช้รถได้ทีละคัน)';
+      return 'ทะเบียน $plate — ไม่สามารถสแกนรถคันที่สองได้';
     }
     return 'มีรถในงานนี้แล้ว — ไม่สามารถสแกนรถคันที่สองได้';
   }
@@ -531,24 +540,18 @@ class CheckInPrepareController {
 
     var qrcode = '';
     try {
-      final scanResult = await scanBarcodeOrQr(ctx);
+      final mock = MobileTrainingMocks.forCheckinPrepareType(
+        typeProcess,
+        userinfo: userinfo,
+      );
+      final scanResult = await scanBarcodeOrQrPreferringMock(
+        ctx,
+        mockCode: mock,
+        toastLabel: MobileTrainingMocks.labelForCheckinPrepareType(typeProcess),
+        fallbackWhenEmpty: mock,
+        userinfo: userinfo,
+      );
       qrcode = scanResult?.trim() ?? '';
-      if (Services().runOnMobliePhone == false && qrcode.isEmpty) {
-        switch (typeProcess) {
-          case 'checkin_emp':
-            qrcode = 'TESM518';
-            break;
-          case 'checkin_car':
-            qrcode = '03-0000019';
-            break;
-          case 'checkin_equip':
-            qrcode = '04-0000001';
-            break;
-          case 'tanktocar':
-            qrcode = 'BIN-SEED0001';
-            break;
-        }
-      }
     } catch (e, st) {
       qrcode = '';
       await _scanLog('scanQr camera error: $e\n$st', level: 'E');
@@ -583,14 +586,16 @@ class CheckInPrepareController {
     }
 
     if (typeProcess == 'tanktocar' || typeProcess == 'checkin_equip') {
-      final status = await EquipmentOperationalStatusApi().fetch(activeCtx, qrcode);
-      final proceed = await confirmEquipmentOperationalStatusIfNeeded(
-        activeCtx,
-        status,
-        title: typeProcess == 'tanktocar' ? 'สถานะถังขยะ' : 'สถานะอุปกรณ์',
-      );
-      if (!proceed) {
-        return;
+      if (!MobileAppPolicy.bypassHardwareScan(userinfo)) {
+        final status = await EquipmentOperationalStatusApi().fetch(activeCtx, qrcode);
+        final proceed = await confirmEquipmentOperationalStatusIfNeeded(
+          activeCtx,
+          status,
+          title: typeProcess == 'tanktocar' ? 'สถานะถังขยะ' : 'สถานะอุปกรณ์',
+        );
+        if (!proceed) {
+          return;
+        }
       }
     }
 
@@ -610,30 +615,37 @@ class CheckInPrepareController {
       pos = await GeoLocateServices().getPositionForCheckIn();
     } catch (e, st) {
       await _scanLog('GPS error: $e\n$st', level: 'E');
-      final ctx = dialogCtx();
-      if (ctx != null) {
-        await _showMessage(
-          ctx,
-          'GPS',
-          'ไม่สามารถอ่านพิกัดได้ — เปิด GPS และอนุญาตตำแหน่งให้แอปแล้วลองใหม่\n($e)',
-        );
+      if (!MobileAppPolicy.bypassGps(userinfo)) {
+        final ctx = dialogCtx();
+        if (ctx != null) {
+          await _showMessage(
+            ctx,
+            'GPS',
+            'ไม่สามารถอ่านพิกัดได้ — เปิด GPS และอนุญาตตำแหน่งให้แอปแล้วลองใหม่\n($e)',
+          );
+        }
+        return;
       }
-      return;
+      pos = PositionAndAddress();
     }
     if (pos.position == null) {
-      final ctx = dialogCtx();
-      if (ctx != null) {
-        await _showMessage(
-          ctx,
-          'GPS',
-          'ไม่สามารถระบุพิกัดได้ — เปิด GPS แล้วลองใหม่',
-        );
+      if (!MobileAppPolicy.bypassGps(userinfo)) {
+        final ctx = dialogCtx();
+        if (ctx != null) {
+          await _showMessage(
+            ctx,
+            'GPS',
+            'ไม่สามารถระบุพิกัดได้ — เปิด GPS แล้วลองใหม่',
+          );
+        }
+        return;
       }
-      return;
     }
-    final latitude = pos.position!.latitude.toString();
-    final longitude = pos.position!.longitude.toString();
-    final chkaddress = pos.fullAddress;
+    final latitude = pos.position?.latitude.toString() ?? '13.7563';
+    final longitude = pos.position?.longitude.toString() ?? '100.5018';
+    final chkaddress = pos.fullAddress.isNotEmpty
+        ? pos.fullAddress
+        : 'โหมดฝึกอบรม';
 
     final sv = Services();
     sv.showLoading = false;
@@ -779,4 +791,195 @@ class CheckInPrepareController {
 
   Future<void> setResultSaveTodataBin(res, context, setState) async =>
       _results.applyTankSaveToBin(res, context, setState);
+
+  /// ลบพนักงาน/รถ/อุปกรณ์ ที่สแกนเข้างานแล้ว (ก่อนเริ่มเก็บขน)
+  Future<void> removePrepareCheckin(
+    dynamic context,
+    void Function(void Function()) setState,
+    MapDataLocalCheckIN row,
+  ) async {
+    if (!canRemovePrepareScans) {
+      await _showMessage(
+        context,
+        'ลบไม่ได้',
+        'เริ่มเก็บขนแล้ว — ไม่สามารถลบหรือแก้ไขรายการสแกนได้',
+      );
+      return;
+    }
+    final userId = int.tryParse(row.userId.trim()) ?? 0;
+    if (userId < 1 || row.dataType.trim().isEmpty) {
+      await _showMessage(context, 'ลบไม่ได้', 'ไม่พบรหัสรายการ');
+      return;
+    }
+
+    final confirmed = await Services().showDialogConfirm(
+      context,
+      'ลบรายการสแกน',
+      'ยืนยันลบ「${row.fullname}」ออกจากรายการสแกน?',
+    );
+    if (confirmed != true) {
+      return;
+    }
+
+    final sv = Services();
+    sv.apiUrl = 'api/checkin/remove-prepare-scan';
+    sv.showLoading = true;
+    try {
+      final res = await sv.postData(<String, dynamic>{
+        'kind': 'checkin',
+        'data_type': row.dataType,
+        'user_id': userId,
+      }, context, null);
+      await ProgressDialog.dismissAllAsync();
+      final body = _decodeBody(res);
+      if (body['collection_locked'] == true) {
+        setState(() => collectionLocked = true);
+      }
+      if (!_apiOk(res, body)) {
+        await _showMessage(
+          context,
+          'ลบไม่สำเร็จ',
+          _removeScanErrorMessage(res, body),
+        );
+        return;
+      }
+
+      setState(() {
+        datas.removeWhere(
+          (d) => d.dataType == row.dataType && d.userId == row.userId,
+        );
+        if (row.dataType == 'car') {
+          carID = '';
+          carNo = '';
+        }
+      });
+      syncCarNoFromDatas();
+      if (row.dataType == 'car' && sessionUserKey.trim().isNotEmpty) {
+        final svPrefs = Services();
+        await svPrefs.setGlobalVariable(
+          CheckInPrepareSessionCache.carIdStorageKey(sessionUserKey),
+          '',
+        );
+        await svPrefs.setGlobalVariable(
+          CheckInPrepareSessionCache.carNoStorageKey(sessionUserKey),
+          '',
+        );
+      }
+      await persistSession();
+      await _showMessage(
+        context,
+        'สำเร็จ',
+        body['message']?.toString() ?? 'ลบรายการแล้ว',
+      );
+    } catch (e) {
+      await ProgressDialog.dismissAllAsync();
+      await _showMessage(context, 'ผิดพลาด', e.toString());
+    }
+  }
+
+  /// ลบถังที่สแกนขึ้นรถแล้ว (ก่อนเริ่มเก็บขน)
+  Future<void> removePrepareTank(
+    dynamic context,
+    void Function(void Function()) setState,
+    TankChangeServiceModel tank,
+  ) async {
+    if (!canRemovePrepareScans) {
+      await _showMessage(
+        context,
+        'ลบไม่ได้',
+        'เริ่มเก็บขนแล้ว — ไม่สามารถลบหรือแก้ไขรายการสแกนได้',
+      );
+      return;
+    }
+
+    final confirmed = await Services().showDialogConfirm(
+      context,
+      'ลบถังขึ้นรถ',
+      'ยืนยันลบถัง「${tank.qr}」ออกจากรถ?',
+    );
+    if (confirmed != true) {
+      return;
+    }
+
+    final sv = Services();
+    sv.apiUrl = 'api/checkin/remove-prepare-scan';
+    sv.showLoading = true;
+    try {
+      final res = await sv.postData(<String, dynamic>{
+        'kind': 'tank',
+        'id': int.tryParse(tank.id) ?? 0,
+        'qr': tank.qr,
+        'car_id': int.tryParse(carID) ?? 0,
+      }, context, null);
+      await ProgressDialog.dismissAllAsync();
+      final body = _decodeBody(res);
+      if (body['collection_locked'] == true) {
+        setState(() => collectionLocked = true);
+      }
+      if (!_apiOk(res, body)) {
+        await _showMessage(
+          context,
+          'ลบไม่สำเร็จ',
+          _removeScanErrorMessage(res, body),
+        );
+        return;
+      }
+
+      setState(() {
+        dataBin.group2.removeWhere(
+          (t) =>
+              (tank.id.isNotEmpty && t.id == tank.id) ||
+              (tank.qr.isNotEmpty && t.qr == tank.qr),
+        );
+      });
+      syncNewscanCount();
+      await persistSession();
+      await _showMessage(
+        context,
+        'สำเร็จ',
+        body['message']?.toString() ?? 'ลบถังแล้ว',
+      );
+    } catch (e) {
+      await ProgressDialog.dismissAllAsync();
+      await _showMessage(context, 'ผิดพลาด', e.toString());
+    }
+  }
+
+  Map<String, dynamic> _decodeBody(dynamic res) {
+    try {
+      final raw = res['body'];
+      if (raw is Map) {
+        return Map<String, dynamic>.from(raw);
+      }
+      final decoded = json.decode(raw?.toString() ?? '{}');
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    } catch (_) {}
+    return <String, dynamic>{};
+  }
+
+  String _removeScanErrorMessage(dynamic res, Map<String, dynamic> body) {
+    final code = res['statusCode']?.toString() ?? '';
+    final serverMsg = body['message']?.toString().trim() ?? '';
+    if (code == '404' || code == '405') {
+      return 'เซิร์ฟเวอร์ยังไม่มี API ลบรายการสแกน '
+          '(ต้อง deploy เส้นทาง api/checkin/remove-prepare-scan)\n'
+          'ตอนนี้ลบผ่านแอปยังไม่ได้ — อัปเดตเซิร์ฟเวอร์แล้วลองใหม่';
+    }
+    if (serverMsg.isNotEmpty) {
+      return serverMsg;
+    }
+    if (code.isNotEmpty && code != '200') {
+      return 'ไม่สามารถลบได้ (HTTP $code)';
+    }
+    return 'ไม่สามารถลบได้';
+  }
+
+  bool _apiOk(dynamic res, Map<String, dynamic> body) {
+    if (res['statusCode']?.toString() != '200') {
+      return false;
+    }
+    return body['fnsuccess']?.toString() == 'true';
+  }
 }

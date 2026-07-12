@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.page.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_checklist_logic.dart';
 import 'package:flutterapp/home/home_checkin_gate.dart';
 import 'package:flutterapp/endofday/end_of_day_page.dart';
 import 'package:flutterapp/factory/factory.page.dart';
@@ -100,6 +101,17 @@ class HomeMainMenuColumn extends StatelessWidget {
             )
             .then((Object? res) {
           onCheckInResult(resolveCheckInAfterPop(res, needBeforeRoute));
+          if (!context.mounted) {
+            return;
+          }
+          if (res == kCheckInPrepareGoCollection &&
+              MobileAppPolicy.isMenuEnabled('collection')) {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => Hospitals(userinfo: userinfo),
+              ),
+            );
+          }
         });
       },
       label: 'สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ',
@@ -134,7 +146,7 @@ class HomeMainMenuColumn extends StatelessWidget {
           ),
         );
       },
-      label: 'รวมรายการเก็บขนมูลฝอย',
+      label: 'รายการเก็บขน',
       icon: FontAwesomeIcons.hospital,
     );
   }

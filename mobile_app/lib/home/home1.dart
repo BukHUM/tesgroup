@@ -240,8 +240,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                         listenable: MobileConfigService.instance,
                         builder: (context, _) {
                           final cfg = MobileConfigService.instance.config;
-                          if (cfg.shouldShowBanner &&
-                              cfg.bannerText.trim().isNotEmpty) {
+                          if (MobileDemoBanner.shouldShowForConfig(cfg) &&
+                              MobileDemoBanner.labelForConfig(cfg)
+                                  .trim()
+                                  .isNotEmpty) {
                             return const SizedBox.shrink();
                           }
                           return const SizedBox(

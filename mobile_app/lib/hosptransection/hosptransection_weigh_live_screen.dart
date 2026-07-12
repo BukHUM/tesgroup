@@ -28,6 +28,7 @@ Future<WeighLiveOutcome> showWeighLiveScreen(
   required BluetoothServices btServices,
   required bool useLiveBluetooth,
   String? mockWeightKg,
+  bool manualEntry = false,
   String title = 'ชั่งน้ำหนัก',
 }) {
   return Navigator.of(context).push<WeighLiveOutcome>(
@@ -38,6 +39,7 @@ Future<WeighLiveOutcome> showWeighLiveScreen(
         btServices: btServices,
         useLiveBluetooth: useLiveBluetooth,
         mockWeightKg: mockWeightKg,
+        manualEntry: manualEntry,
         title: title,
       ),
     ),
@@ -51,6 +53,7 @@ class HosptransectionWeighLiveScreen extends StatefulWidget {
     required this.btServices,
     required this.useLiveBluetooth,
     this.mockWeightKg,
+    this.manualEntry = false,
     this.title = 'ชั่งน้ำหนัก',
   });
 
@@ -58,6 +61,7 @@ class HosptransectionWeighLiveScreen extends StatefulWidget {
   final BluetoothServices btServices;
   final bool useLiveBluetooth;
   final String? mockWeightKg;
+  final bool manualEntry;
   final String title;
 
   @override
@@ -76,12 +80,17 @@ class _HosptransectionWeighLiveScreenState
   bool _isStable = false;
   bool _btConnected = false;
   final List<String> _recentSamples = [];
+  late final TextEditingController _manualCtrl;
 
   @override
   void initState() {
     super.initState();
     _btConnected = widget.btServices.isConnectedBluetooth;
-    if (widget.useLiveBluetooth) {
+    final initialManual = widget.mockWeightKg ?? '12.50';
+    _manualCtrl = TextEditingController(text: initialManual);
+    if (widget.manualEntry) {
+      _applyReading(initialManual);
+    } else if (widget.useLiveBluetooth) {
       _timer = Timer.periodic(_pollInterval, (_) => _pollScale());
       _pollScale();
     } else {
@@ -93,6 +102,7 @@ class _HosptransectionWeighLiveScreenState
   @override
   void dispose() {
     _timer?.cancel();
+    _manualCtrl.dispose();
     super.dispose();
   }
 
@@ -126,8 +136,13 @@ class _HosptransectionWeighLiveScreenState
 
   bool get _canConfirm {
     if (_parsedWeight <= 0) return false;
+    if (widget.manualEntry) return true;
     if (widget.useLiveBluetooth) return _isStable;
     return true;
+  }
+
+  void _onManualChanged(String raw) {
+    setState(() => _applyReading(raw.replaceAll(',', '').trim()));
   }
 
   void _confirm() {
@@ -138,12 +153,13 @@ class _HosptransectionWeighLiveScreenState
   @override
   Widget build(BuildContext context) {
     final live = widget.useLiveBluetooth;
+    final manual = widget.manualEntry;
 
     return Scaffold(
       backgroundColor: AppTheme.gray50,
       appBar: AppBar(
         title: Text(
-          widget.title,
+          manual ? 'กรอกน้ำหนัก' : widget.title,
           style: AppTheme.prompt(fontWeight: FontWeight.w700, color: Colors.white),
         ),
         backgroundColor: AppTheme.primary700,
@@ -164,29 +180,65 @@ class _HosptransectionWeighLiveScreenState
                   children: [
                     _QrChip(qrCode: widget.qrCode),
                     const SizedBox(height: 20),
-                    _WeightCard(
-                      displayWeight: _displayWeight,
-                      isStable: _isStable,
-                      isLive: live,
-                    ),
-                    const SizedBox(height: 16),
-                    _StatusRow(
-                      btConnected: _btConnected,
-                      isLive: live,
-                      isStable: _isStable,
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      live
-                          ? 'วางถังบนเครื่องชั่ง รอให้ตัวเลขนิ่งแล้วกด\n「ยืนยันน้ำหนัก」'
-                          : 'โหมดทดสอบ — ตรวจสอบค่าแล้วกดยืนยัน',
-                      style: AppTheme.prompt(
-                        fontSize: 13,
-                        color: AppTheme.gray600,
-                        height: 1.45,
+                    if (manual) ...[
+                      TextField(
+                        controller: _manualCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        autofocus: true,
+                        style: AppTheme.prompt(
+                          fontSize: 36,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        textAlign: TextAlign.center,
+                        decoration: InputDecoration(
+                          labelText: 'น้ำหนัก (กก.)',
+                          labelStyle: AppTheme.prompt(color: AppTheme.gray600),
+                          filled: true,
+                          fillColor: Colors.white,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                          ),
+                          suffixText: 'กก.',
+                        ),
+                        onChanged: _onManualChanged,
                       ),
-                      textAlign: TextAlign.center,
-                    ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'โหมดฝึกอบรม — กรอกน้ำหนักเองแทนเครื่องชั่ง Bluetooth',
+                        style: AppTheme.prompt(
+                          fontSize: 13,
+                          color: AppTheme.gray600,
+                          height: 1.45,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ] else ...[
+                      _WeightCard(
+                        displayWeight: _displayWeight,
+                        isStable: _isStable,
+                        isLive: live,
+                      ),
+                      const SizedBox(height: 16),
+                      _StatusRow(
+                        btConnected: _btConnected,
+                        isLive: live,
+                        isStable: _isStable,
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        live
+                            ? 'วางถังบนเครื่องชั่ง รอให้ตัวเลขนิ่งแล้วกด\n「ยืนยันน้ำหนัก」'
+                            : 'โหมดทดสอบ — ตรวจสอบค่าแล้วกดยืนยัน',
+                        style: AppTheme.prompt(
+                          fontSize: 13,
+                          color: AppTheme.gray600,
+                          height: 1.45,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ],
                 ),
               ),

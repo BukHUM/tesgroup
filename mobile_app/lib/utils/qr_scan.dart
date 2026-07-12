@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
+import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -12,6 +14,41 @@ Future<String?> scanBarcodeOrQr(BuildContext context) {
   return Navigator.of(context).push<String>(
     MaterialPageRoute(builder: (context) => const _BarcodeScanPage()),
   );
+}
+
+/// Training mode: return [mockCode] without opening the camera.
+/// Otherwise opens the scanner. When cancelled/empty and [fallbackWhenEmpty]
+/// is set (emulator mock path), returns that fallback.
+Future<String?> scanBarcodeOrQrPreferringMock(
+  BuildContext context, {
+  required String mockCode,
+  String toastLabel = 'QR จำลอง',
+  String? fallbackWhenEmpty,
+  dynamic userinfo,
+}) async {
+  if (MobileAppPolicy.bypassHardwareScan(userinfo)) {
+    // Mode shown via persistent [MobileDemoBanner] — no scan-time toast.
+    unawaited(
+      AppFileLogger.instance.log(
+        'qr-scan: training mock=$toastLabel code=$mockCode',
+        level: 'I',
+        enqueueRemote: false,
+      ),
+    );
+    return mockCode;
+  }
+
+  final scanned = await scanBarcodeOrQr(context);
+  final code = scanned?.trim() ?? '';
+  if (code.isNotEmpty) {
+    return code;
+  }
+  if (fallbackWhenEmpty != null &&
+      fallbackWhenEmpty.isNotEmpty &&
+      !Services().runOnMobliePhone) {
+    return fallbackWhenEmpty;
+  }
+  return code.isEmpty ? null : code;
 }
 
 class _BarcodeScanPage extends StatefulWidget {

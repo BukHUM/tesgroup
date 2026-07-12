@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/services/equipment_operational_status_api.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/thai_date_format.dart';
+import 'package:flutterapp/widgets/app_alert_sheet.dart';
 
 /// ถามยืนยันก่อนสแกนต่อ — ข้ามเมื่ออุปกรณ์พร้อมใช้งานปกติ
 Future<bool> confirmEquipmentOperationalStatusIfNeeded(
@@ -107,82 +108,18 @@ Future<bool> showEquipmentOperationalStatusSheet(
   return result ?? false;
 }
 
-/// แจ้งปัญหาจาก API หลังสแกน — ใช้ bottom sheet แทนแถบแดงด้านบน
+/// แจ้งปัญหาจาก API หลังสแกน — ใช้ bottom sheet มาตรฐานเดียวกับทั้งแอป
 Future<void> showEquipmentScanProblemSheet(
   BuildContext context, {
   required String title,
   required String message,
 }) async {
-  if (!context.mounted) {
-    return;
-  }
-
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (ctx) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          16,
-          20,
-          16 + MediaQuery.paddingOf(ctx).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: AppTheme.prompt(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.gray900,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppTheme.errorContainer,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                'ไม่สามารถสแกนได้',
-                textAlign: TextAlign.center,
-                style: AppTheme.prompt(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.errorDark,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: AppTheme.prompt(
-                fontSize: 14,
-                color: AppTheme.gray800,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppTheme.errorDark,
-              ),
-              child: const Text('ตกลง'),
-            ),
-          ],
-        ),
-      );
-    },
+  await showAppAlertSheet(
+    context,
+    title: title,
+    message: message,
+    statusLabel: 'ไม่สามารถสแกนได้',
+    tone: AppAlertSheetTone.error,
   );
 }
 

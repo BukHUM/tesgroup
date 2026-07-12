@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/hospitals/hospital_collection_detail_actions.dart';
 import 'package:flutterapp/hospitals/hospital_collection_status_visual.dart';
+import 'package:flutterapp/hospitals/hospital_list_order.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hospitals/hospitals_hub_list_ui.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -19,11 +20,12 @@ class HospitalsHospitalCard extends StatelessWidget {
     required this.onCheckOut,
     required this.onOpenMap,
     required this.onUnload,
-    required     this.onCollect,
+    required this.onCollect,
     this.activeDepartureTransactionId,
     this.selectionMode = false,
     this.selected = false,
     this.onSelectionChanged,
+    this.distanceKm,
   });
 
   final HospitalsModel model;
@@ -38,31 +40,58 @@ class HospitalsHospitalCard extends StatelessWidget {
   final HospitalCardAction onOpenMap;
   final HospitalCardAction onUnload;
   final HospitalCardAction onCollect;
+  final double? distanceKm;
+
+  Widget _distanceBadge() {
+    if (distanceKm == null) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(left: 8, top: 2),
+      child: Text(
+        formatHospitalDistanceKm(distanceKm!),
+        style: GoogleFonts.prompt(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: AppTheme.success,
+          height: 1.1,
+        ),
+      ),
+    );
+  }
 
   Widget _titleColumn(HospitalsModel d, HospitalCollectionStatusVisual visual) {
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          d.hospitalname,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.prompt(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.gray800,
-            height: 1.2,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                d.hospitalname,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.prompt(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.gray800,
+                  height: 1.2,
+                ),
+              ),
+              if (visual.showStatusChip) ...[
+                const SizedBox(height: 2),
+                HospitalCollectionStatusChip(visual: visual),
+              ],
+              const SizedBox(height: 2),
+              HospitalsHubListUi.transactionMeta(d),
+              if (visual.showStepRow)
+                HospitalCollectionStatusStepRow(steps: visual.steps),
+            ],
           ),
         ),
-        if (visual.showStatusChip) ...[
-          const SizedBox(height: 2),
-          HospitalCollectionStatusChip(visual: visual),
-        ],
-        const SizedBox(height: 2),
-        HospitalsHubListUi.transactionMeta(d),
-        if (visual.showStepRow)
-          HospitalCollectionStatusStepRow(steps: visual.steps),
+        _distanceBadge(),
       ],
     );
   }
@@ -104,8 +133,12 @@ class HospitalsHospitalCard extends StatelessWidget {
                   children: [
                     Checkbox(
                       value: selected,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
                       activeColor: AppTheme.primary600,
-                      onChanged: (v) => onSelectionChanged?.call(v ?? false),
+                      onChanged: onSelectionChanged == null
+                          ? null
+                          : (v) => onSelectionChanged!(v ?? false),
                     ),
                     Expanded(child: _titleColumn(d, visual)),
                   ],

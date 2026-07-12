@@ -7,6 +7,7 @@ import 'package:flutterapp/hosptransection/hosptransection_save_result.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin_bluetooth.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin_dialogs.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin_scan_flow.dart';
+import 'package:flutterapp/utils/mobile_training_mocks.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:geolocator/geolocator.dart';
@@ -30,7 +31,13 @@ class ScanQrBin {
     HospitalsModel widgetParameter,
   ) async {
     try {
-      return (await scanBarcodeOrQr(context)) ?? '';
+      final result = await scanBarcodeOrQrPreferringMock(
+        context,
+        mockCode: MobileTrainingMocks.weighBinQr,
+        toastLabel: 'ถังขยะ',
+        fallbackWhenEmpty: MobileTrainingMocks.weighBinQr,
+      );
+      return result?.trim() ?? '';
     } catch (e) {
       appDebugLog('Error scan: $e');
       return '';

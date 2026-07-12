@@ -1,18 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutterapp/hospitals/backlog_selection_helper.dart';
+import 'package:flutterapp/hospitals/hospital_list_order.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hospitals/hospitals_collection_actions.dart';
 import 'package:flutterapp/hospitals/hospitals_list_loader.dart';
+import 'package:flutterapp/hospitals/hospitals_location_header.dart';
 import 'package:flutterapp/hospitals/hospitals_qr_scan.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/widgets/home_collection_stats_panel.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
+import 'package:geocoding/geocoding.dart';
 import 'hospitals_page_list_body.dart';
 import 'hospitals_hub_list_ui.dart';
 import 'hub_today_stats.dart';
@@ -57,6 +62,13 @@ class _HospitalsState extends State<Hospitals> {
       GlobalKey<HomeCollectionStatsPanelState>();
   final HospitalService _hosServ = HospitalService();
   final Set<String> _selectedBacklogIds = <String>{};
+  double? _userLat;
+  double? _userLng;
+  String _locationLabel = 'กำลังระบุตำแหน่ง…';
+  bool _locationLoading = false;
+  bool _locationReady = false;
+  /// ค่าเริ่มต้น = แสดงทุกรายการ (ใกล้สุดขึ้นก่อนเมื่อมี GPS)
+  double? _searchRadiusKm;
 
   bool get _isCollectionHub => widget.statsFilter == null;
 
@@ -105,7 +117,11 @@ class _HospitalsState extends State<Hospitals> {
   void _onListSnapshot(HospitalListSnapshot snap) {
     if (!mounted) return;
     setState(() {
-      data = snap.items;
+      data = orderHospitalCollectionList(
+        snap.items,
+        userLat: _userLat,
+        userLng: _userLng,
+      );
       hosCode = snap.hosCode;
       if (snap.serverToday.isNotEmpty) {
         _serverToday = snap.serverToday;
@@ -177,6 +193,14 @@ class _HospitalsState extends State<Hospitals> {
 
   int get _selectedBacklogCount => _selectedBacklogIds.length;
 
+  List<String> get _visibleBacklogIds =>
+      BacklogSelectionHelper.selectableIds(_visibleData.map((e) => e.id));
+
+  bool get _allVisibleBacklogSelected => BacklogSelectionHelper.isAllSelected(
+        selected: _selectedBacklogIds,
+        visibleIds: _visibleBacklogIds,
+      );
+
   void _clearBacklogSelection() {
     if (_selectedBacklogIds.isEmpty) return;
     setState(_selectedBacklogIds.clear);
@@ -184,24 +208,26 @@ class _HospitalsState extends State<Hospitals> {
 
   void _toggleBacklogSelection(HospitalsModel item, bool selected) {
     setState(() {
-      if (selected) {
-        _selectedBacklogIds.add(item.id);
-      } else {
-        _selectedBacklogIds.remove(item.id);
-      }
+      final next = BacklogSelectionHelper.applyToggle(
+        selected: _selectedBacklogIds,
+        id: item.id,
+        select: selected,
+      );
+      _selectedBacklogIds
+        ..clear()
+        ..addAll(next);
     });
   }
 
   void _toggleSelectAllBacklog() {
-    final ids = _visibleData.map((e) => e.id).where((id) => id.isNotEmpty);
     setState(() {
-      if (_selectedBacklogIds.length >= _visibleData.length) {
-        _selectedBacklogIds.clear();
-      } else {
-        _selectedBacklogIds
-          ..clear()
-          ..addAll(ids);
-      }
+      final next = BacklogSelectionHelper.toggleSelectAll(
+        selected: _selectedBacklogIds,
+        visibleIds: _visibleBacklogIds,
+      );
+      _selectedBacklogIds
+        ..clear()
+        ..addAll(next);
     });
   }
 
@@ -362,15 +388,31 @@ class _HospitalsState extends State<Hospitals> {
     if (_todayListBlocked) {
       return [];
     }
-    return applyHospitalStatsFilter(
+    var list = applyHospitalStatsFilter(
       data,
       _serverToday,
       _activeStatsFilter,
     );
+    if (_userLat != null &&
+        _userLng != null &&
+        _searchRadiusKm != null) {
+      list = filterHospitalsByRadiusKm(
+        list,
+        userLat: _userLat!,
+        userLng: _userLng!,
+        radiusKm: _searchRadiusKm!,
+      );
+    }
+    // เรียงใกล้สุดทุกครั้งที่แสดง — ไม่พึ่งลำดับจาก API/cache ที่อาจถูกเขียนทับ
+    return orderHospitalCollectionList(
+      list,
+      userLat: _userLat,
+      userLng: _userLng,
+    );
   }
 
   String get _screenTitle =>
-      widget.statsFilter?.listTitle ?? 'รวมรายการเก็บขนมูลฝอย';
+      widget.statsFilter?.listTitle ?? 'รายการเก็บขน';
 
   @override
   void initState() {
@@ -380,7 +422,89 @@ class _HospitalsState extends State<Hospitals> {
     }
     _scrollController.addListener(_onScroll);
     unawaited(_bootstrap());
+    unawaited(_refreshUserLocation());
     DriverLocationTrackService.instance.resumeIfStored();
+  }
+
+  String _shortPlaceLabel(Placemark place) {
+    final district = (place.subLocality?.trim().isNotEmpty ?? false)
+        ? place.subLocality!.trim()
+        : (place.locality?.trim().isNotEmpty ?? false)
+            ? place.locality!.trim()
+            : (place.subAdministrativeArea?.trim() ?? '');
+    final province = place.administrativeArea?.trim() ?? '';
+    if (district.isEmpty && province.isEmpty) {
+      return 'พิกัดพร้อมใช้งาน';
+    }
+    if (district.isEmpty) {
+      return province;
+    }
+    if (province.isEmpty) {
+      return district;
+    }
+    // รูปแบบไทย เช่น เขตทุ่งครุ กรุงเทพมหานคร
+    return '$district $province';
+  }
+
+  Future<void> _refreshUserLocation() async {
+    if (!mounted) return;
+    setState(() {
+      _locationLoading = true;
+      if (!_locationReady) {
+        _locationLabel = 'กำลังระบุตำแหน่ง…';
+      }
+    });
+    try {
+      final quick = await GeoLocateServices().getPositionForCheckIn();
+      final pos = quick.position;
+      if (pos == null) {
+        if (!mounted) return;
+        setState(() {
+          _locationLoading = false;
+          _locationReady = false;
+          _locationLabel = 'ไม่พบตำแหน่ง — แตะเพื่อลองใหม่';
+        });
+        return;
+      }
+
+      var label = '${pos.latitude.toStringAsFixed(4)}, '
+          '${pos.longitude.toStringAsFixed(4)}';
+      try {
+        final place = await GeoLocateServices().getUserLocationName(
+          pos.latitude,
+          pos.longitude,
+        );
+        final short = _shortPlaceLabel(place);
+        if (short.isNotEmpty) {
+          label = short;
+        }
+      } catch (_) {
+        // Keep coordinate fallback.
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _userLat = pos.latitude;
+        _userLng = pos.longitude;
+        _locationLabel = label;
+        _locationReady = true;
+        _locationLoading = false;
+        if (data.isNotEmpty) {
+          data = orderHospitalCollectionList(
+            data,
+            userLat: _userLat,
+            userLng: _userLng,
+          );
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _locationLoading = false;
+        _locationReady = false;
+        _locationLabel = 'ไม่พบตำแหน่ง — แตะเพื่อลองใหม่';
+      });
+    }
   }
 
   /// โหลด remote config ก่อน — gate งานค้าง/ตามกำหนดอ่านจาก flags หลัง refresh
@@ -504,10 +628,7 @@ class _HospitalsState extends State<Hospitals> {
           TextButton(
             onPressed: _toggleSelectAllBacklog,
             child: Text(
-              _selectedBacklogCount >= _visibleData.length &&
-                      _visibleData.isNotEmpty
-                  ? 'ล้าง'
-                  : 'เลือกทั้งหมด',
+              _allVisibleBacklogSelected ? 'ล้างการเลือก' : 'เลือกทั้งหมด',
               style: AppTheme.prompt(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -518,7 +639,10 @@ class _HospitalsState extends State<Hospitals> {
       ],
       bottomNavigationBar: _backlogResolveBottomBar(),
       onRefresh: () async {
-        await _reloadConfigAndList();
+        await Future.wait([
+          _reloadConfigAndList(),
+          _refreshUserLocation(),
+        ]);
         await _statsPanelKey.currentState?.refreshStats();
       },
       body: ListenableBuilder(
@@ -531,6 +655,19 @@ class _HospitalsState extends State<Hospitals> {
   Widget _buildBody() {
     return HospitalsPageListBody(
       scrollController: _scrollController,
+      locationHeader: HospitalsLocationHeader(
+        locationLabel: _locationLabel,
+        locationReady: _locationReady,
+        loadingLocation: _locationLoading,
+        searchRadiusKm: _searchRadiusKm,
+        onRadiusChanged: (km) => setState(() {
+          _searchRadiusKm = km;
+          _selectedBacklogIds.clear();
+        }),
+        onRefreshLocation: () => unawaited(_refreshUserLocation()),
+      ),
+      userLat: _userLat,
+      userLng: _userLng,
       statsPanel: _isCollectionHub ? _hubStatsPanel() : null,
       updateBanner: _updateBanner(),
       isCollectionHub: _isCollectionHub,
@@ -571,6 +708,9 @@ class _HospitalsState extends State<Hospitals> {
       backlogSelectionMode: _backlogResolveMode,
       selectedBacklogIds: _selectedBacklogIds,
       onBacklogSelectionChanged: _toggleBacklogSelection,
+      onSelectAllBacklog: _backlogResolveMode ? _toggleSelectAllBacklog : null,
+      allBacklogSelected: _allVisibleBacklogSelected,
+      selectedBacklogCount: _selectedBacklogCount,
     );
   }
 
@@ -578,14 +718,17 @@ class _HospitalsState extends State<Hospitals> {
     if (!_backlogResolveMode) {
       return null;
     }
-    final enabled = _selectedBacklogCount > 0;
+    final count = _selectedBacklogCount;
     return TesBottomBar(
       child: TesGradientActionButton(
-        label: enabled
-            ? 'จัดการงานค้าง ($_selectedBacklogCount)'
+        label: count > 0
+            ? 'จัดการงานค้างที่เลือก ($count)'
             : 'เลือกรายการงานค้าง',
+        subtitle: count > 0
+            ? null
+            : 'แตะการ์ดหรือกด「เลือกทั้งหมด」ด้านบน',
         gradientColors: const [AppTheme.primary600, AppTheme.primary700],
-        enabled: enabled,
+        enabled: true,
         onPressed: _openBacklogResolutionWizard,
       ),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:map_launcher/map_launcher.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -16,8 +17,10 @@ Future<void> tesOpenMapsPickerOrWeb(
   final lng = double.tryParse(longitude.trim());
   if (lat == null || lng == null) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('พิกัดแผนที่ไม่ถูกต้อง')),
+      AppUserAlert.toast(
+        context,
+        'พิกัดแผนที่ไม่ถูกต้อง',
+        tone: AppUserAlertTone.error,
       );
     }
     return;
@@ -30,15 +33,19 @@ Future<void> tesOpenMapsPickerOrWeb(
     try {
       final ok = await launchUrl(uri, webOnlyWindowName: '_blank');
       if (!ok && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ไม่สามารถเปิด Google Maps ได้')),
+        AppUserAlert.toast(
+          context,
+          'ไม่สามารถเปิด Google Maps ได้',
+          tone: AppUserAlertTone.error,
         );
       }
     } catch (e) {
       debugPrint('tesOpenMapsPickerOrWeb: $e');
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('เปิดแผนที่ไม่ได้: $e')),
+        AppUserAlert.toast(
+          context,
+          'เปิดแผนที่ไม่ได้: $e',
+          tone: AppUserAlertTone.error,
         );
       }
     }
@@ -52,8 +59,10 @@ Future<void> tesOpenMapsPickerOrWeb(
     final availableMaps = await MapLauncher.installedMaps;
     if (availableMaps.isEmpty) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ไม่พบแอปแผนที่บนเครื่อง')),
+        AppUserAlert.toast(
+          context,
+          'ไม่พบแอปแผนที่บนเครื่อง',
+          tone: AppUserAlertTone.warning,
         );
       }
       return;
@@ -94,8 +103,10 @@ Future<void> tesOpenMapsPickerOrWeb(
   } catch (e, st) {
     debugPrint('tesOpenMapsPickerOrWeb: $e\n$st');
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('เปิดแผนที่ไม่ได้: $e')),
+      AppUserAlert.toast(
+        context,
+        'เปิดแผนที่ไม่ได้: $e',
+        tone: AppUserAlertTone.error,
       );
     }
   }

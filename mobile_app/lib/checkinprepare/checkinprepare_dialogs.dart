@@ -5,14 +5,14 @@ import 'package:flutterapp/utils/app_user_alert.dart';
 BuildContext? resolveCheckInPrepareDialogContext(dynamic context) =>
     AppUserAlert.resolveDialogContext(context);
 
-/// แจ้งเตือนมาตรฐาน — ค่าเริ่มต้นแถบด้านบนอย่างเดียว (ไม่เปิด dialog ซ้ำหลังสแกน)
+/// แจ้งเตือนมาตรฐาน — bottom sheet (ชื่อ → แถบสถานะ → ข้อความ → ตกลง)
 Future<void> showCheckInPrepareAlert(
   dynamic context,
   String title,
   String content, {
   bool isError = true,
   int flushDurationSeconds = AppUserAlert.errorBannerSeconds,
-  bool showModal = false,
+  bool showModal = true,
 }) =>
     AppUserAlert.showAlert(
       context,

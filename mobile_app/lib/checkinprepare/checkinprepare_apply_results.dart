@@ -88,6 +88,9 @@ class CheckInPrepareApplyResults {
     }
 
     setState(() {
+      if (dataChkin['collection_locked'] == true) {
+        controller.collectionLocked = true;
+      }
       controller.datas = replaceAll
           ? rowsToApply
           : _mergeCheckinRows(

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:another_flushbar/flushbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
+import 'package:flutterapp/widgets/app_alert_sheet.dart';
 
 /// Alerts, confirms, and flush bars (extracted from [Services]).
 class ServicesDialogs {
@@ -11,65 +14,27 @@ class ServicesDialogs {
     String title,
     String content,
   ) async {
-    return (await showDialog<bool>(
-          barrierDismissible: false,
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: Text(title),
-            content: Text(
-              content,
-              style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: Text('No', style: AppTheme.prompt(color: AppTheme.error)),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Yes'),
-              ),
-            ],
-          ),
-        )) ??
-        false;
+    return showAppConfirmSheet(
+      context,
+      title: title,
+      message: content,
+      tone: AppAlertSheetTone.warning,
+      cancelLabel: 'No',
+      confirmLabel: 'Yes',
+    );
   }
 
   static Future<bool> showDialogConfirm(
     BuildContext context,
     String title,
     String content,
-  ) async {
-    var result = false;
-    await showDialog<void>(
-      barrierDismissible: false,
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(
-          content,
-          textAlign: TextAlign.center,
-          style: AppTheme.prompt(color: AppTheme.gray600),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () {
-              result = false;
-              Navigator.of(dialogContext).pop();
-            },
-            child: Text('ยกเลิก', style: AppTheme.prompt(color: AppTheme.error)),
-          ),
-          TextButton(
-            onPressed: () {
-              result = true;
-              Navigator.of(dialogContext).pop();
-            },
-            child: const Text('ยืนยัน'),
-          ),
-        ],
-      ),
+  ) {
+    return showAppConfirmSheet(
+      context,
+      title: title,
+      message: content,
+      tone: AppAlertSheetTone.warning,
     );
-    return result;
   }
 
   static Future<String> showDialogEnterData(
@@ -122,39 +87,47 @@ class ServicesDialogs {
     String content,
   ) async {
     ProgressDialog.dismissAll();
-    return (await showDialog<bool>(
-          barrierDismissible: false,
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: Text(title),
-            content: Text(
-              content,
-              style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
-              textAlign: TextAlign.center,
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        )) ??
-        false;
+    return showAppAlertSheet(
+      context,
+      title: title,
+      message: content,
+      tone: appAlertToneFromText(title, content),
+    );
   }
 
+  /// ผลลัพธ์ผู้ใช้ → sheet มาตรฐาน (เดิมเป็น Flushbar)
+  /// คืน null เสมอเพื่อให้ caller เดิมที่เก็บ return แล้วยัง compile ได้
   static Flushbar? flushBarAlert(
     BuildContext context,
     String title,
     String message,
     int duration,
     bool colorRED,
-  ) =>
-      AppUserAlert.showBanner(
+  ) {
+    // Fire-and-forget sheet; duration unused (sheet waits for ตกลง).
+    unawaited(
+      AppUserAlert.showAlert(
         context,
         title,
         message,
         isError: colorRED,
+        bannerSeconds: duration,
+      ),
+    );
+    return null;
+  }
+
+  /// สถานะกำลังทำงาน (เช่น GPS) — Flushbar ที่ dismiss ได้
+  static Flushbar? flushBarProgress(
+    BuildContext context,
+    String title,
+    String message,
+    int duration,
+  ) =>
+      AppUserAlert.showProgressBanner(
+        context,
+        title,
+        message,
         durationSeconds: duration,
       );
 }

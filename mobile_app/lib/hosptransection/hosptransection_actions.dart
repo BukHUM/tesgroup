@@ -23,16 +23,20 @@ import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/hosptransection/weigh_flow_log.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
+import 'package:flutterapp/utils/mobile_training_mocks.dart';
 
 /// โหมดอ่านน้ำหนักก่อนเปิดหน้าจอชั่ง real-time
 class ScaleWeighSession {
   const ScaleWeighSession({
     required this.useLiveBluetooth,
     this.mockWeightKg,
+    this.manualEntry = false,
   });
 
   final bool useLiveBluetooth;
   final String? mockWeightKg;
+  /// Training mode — user types kg instead of Bluetooth scale.
+  final bool manualEntry;
 }
 
 /// Scan, save, delete, and navigation for the weight entry screen.
@@ -337,6 +341,7 @@ class HosptransectionActions {
         btServices: scanQrBin.btSevices,
         useLiveBluetooth: scaleSession.useLiveBluetooth,
         mockWeightKg: scaleSession.mockWeightKg,
+        manualEntry: scaleSession.manualEntry,
       );
       if (!isMounted()) return;
       if (weight == null || weight.isEmpty) {
@@ -375,6 +380,15 @@ class HosptransectionActions {
 
   /// เตรียมเชื่อมต่อเครื่องชั่งก่อนเปิดหน้าจอ real-time
   Future<ScaleWeighSession?> _prepareScaleSession() async {
+    if (MobileAppPolicy.useManualWeightEntry()) {
+      weighFlowLog('weigh_loop.manual_entry_training');
+      return const ScaleWeighSession(
+        useLiveBluetooth: false,
+        manualEntry: true,
+        mockWeightKg: MobileTrainingMocks.defaultManualWeightKg,
+      );
+    }
+
     if (!Services().runOnMobliePhone) {
       weighFlowLog('weigh_loop.mock_weight', '111.11');
       return const ScaleWeighSession(
@@ -459,7 +473,8 @@ class HosptransectionActions {
 
   /// คืนข้อความ error ถ้า QR ไม่ผ่าน — null = ใช้ได้
   String? _validateQrOnSite(String qrCode) {
-    if (MobileAppPolicy.skipHospitalTankQrCheck()) {
+    if (MobileAppPolicy.bypassHardwareScan() ||
+        MobileAppPolicy.skipHospitalTankQrCheck()) {
       weighFlowLog(
         'weigh_loop.qr_skip_check',
         qrCode,

@@ -10,6 +10,7 @@ import 'package:flutterapp/hosptransection/bluetooth_permission.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
@@ -51,7 +52,8 @@ class _BagWeighPageState extends State<BagWeighPage> {
   }
 
   Future<void> _bootstrapBluetooth() async {
-    if (!Services().runOnMobliePhone) {
+    if (MobileAppPolicy.useManualWeightEntry() ||
+        !Services().runOnMobliePhone) {
       setState(() => _useLiveBt = false);
       return;
     }

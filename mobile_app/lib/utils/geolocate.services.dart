@@ -14,6 +14,8 @@ class GeoLocateServices {
 
   Future<Placemark> getUserLocationName(double latitude, double longitude) async {
     try {
+      // Reverse geocode ในภาษาไทย (ไม่ใช้ชื่ออังกฤษ เช่น Khet / Krung Thep)
+      await setLocaleIdentifier('th_TH');
       final addresses = await placemarkFromCoordinates(latitude, longitude);
       if (addresses.isEmpty) {
         return Placemark();

@@ -6,6 +6,7 @@ import 'firstweight_qr_table.dart';
 import 'firstweight_setup_ui.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
+import 'package:flutterapp/utils/app_user_alert.dart';
 
 class FirstWeightComponent {
   static const List<Color> _gradScan = AppGradients.firstWeight;
@@ -41,8 +42,10 @@ class FirstWeightComponent {
             level: 'E',
           );
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('สแกนไม่สำเร็จ: $e')),
+            AppUserAlert.toast(
+              context,
+              'สแกนไม่สำเร็จ: $e',
+              tone: AppUserAlertTone.error,
             );
           }
         }

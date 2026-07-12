@@ -202,6 +202,20 @@ class Services {
         colorRED,
       );
 
+  /// สถานะกำลังทำงาน (เช่น GPS) — dismiss ได้
+  Flushbar? flushBarProgress(
+    dynamic context,
+    String title,
+    String message,
+    int duration,
+  ) =>
+      ServicesDialogs.flushBarProgress(
+        context as BuildContext,
+        title,
+        message,
+        duration,
+      );
+
   ProgressDialog loadingService(context) {
     return ProgressDialog(
       context as BuildContext,

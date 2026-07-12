@@ -31,7 +31,7 @@ extension HospitalStatsFilterLabels on HospitalStatsFilter {
   IconData get hubSectionIcon {
     switch (this) {
       case HospitalStatsFilter.allToday:
-        return Icons.today_outlined;
+        return Icons.near_me_outlined;
       case HospitalStatsFilter.completed:
         return Icons.check_circle_outline;
       case HospitalStatsFilter.inProgress:
@@ -50,7 +50,7 @@ extension HospitalStatsFilterLabels on HospitalStatsFilter {
   String get listTitle {
     switch (this) {
       case HospitalStatsFilter.allToday:
-        return 'รายการวันนี้ — ทั้งหมด';
+        return 'สถานที่เก็บขน';
       case HospitalStatsFilter.completed:
         return 'รายการวันนี้ — เสร็จสิ้น';
       case HospitalStatsFilter.inProgress:

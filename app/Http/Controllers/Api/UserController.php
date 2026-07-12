@@ -17,6 +17,7 @@ use App\Services\Mobile\MobileCheckinEmployeeGuard;
 use App\Services\Mobile\MobileEquipmentQrResolver;
 use App\Services\Mobile\MobileEquipmentScanGuard;
 use App\Services\Mobile\MobileEndDayCheckoutService;
+use App\Services\Mobile\MobilePrepareScanRemoveService;
 use App\Services\Mobile\MobileStartWorkFactoryService;
 use App\Services\Mobile\MobileTeamCheckoutService;
 use App\Support\CheckinTimeColumns;
@@ -537,6 +538,8 @@ class UserController extends Controller
                 'fnsuccess' => 'true',
                 'checkin' => $checkin,
                 'tankcar' => [],
+                'collection_locked' => app(MobilePrepareScanRemoveService::class)
+                    ->driverHasStartedCollection($updateBy),
                 'message' => '',
                 'appver' => $this->getAppVersion(),
             ], 200);
@@ -643,6 +646,44 @@ class UserController extends Controller
             'user_id' => (int) $lookup['id'],
             'label' => (string) $lookup['label'],
         ];
+    }
+
+    /**
+     * Mobile: ลบรายการสแกนหน้าเช็คอินเตรียมงาน (ได้ก่อนเริ่มเก็บขนเท่านั้น)
+     */
+    public function removePrepareScan(Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'kind' => 'required|in:checkin,tank',
+                'data_type' => 'nullable|in:emp,car,other',
+                'user_id' => 'nullable|integer|min:1',
+                'id' => 'nullable|integer|min:1',
+                'qr' => 'nullable|string|max:100',
+                'car_id' => 'nullable|integer|min:1',
+            ]);
+
+            $driverId = (int) ($request->user()?->id ?? 0);
+            $result = app(MobilePrepareScanRemoveService::class)->remove(
+                $driverId,
+                (string) $validated['kind'],
+                $validated,
+            );
+
+            return response()->json([
+                'fnsuccess' => $result['ok'] ? 'true' : 'false',
+                'message' => $result['message'],
+                'collection_locked' => (bool) ($result['collection_locked'] ?? false),
+                'appver' => $this->getAppVersion(),
+            ], 200);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'fnsuccess' => 'false',
+                'message' => $e->getMessage(),
+                'collection_locked' => false,
+                'appver' => $this->getAppVersion(),
+            ], 200);
+        }
     }
 
     /**
@@ -753,8 +794,8 @@ class UserController extends Controller
         }
 
         return $plate !== ''
-            ? "มีรถทะเบียน {$plate} ในงานแล้ว — ไม่สามารถสแกนรถคันที่สองได้ (คนขับใช้รถได้ทีละคัน)"
-            : 'มีรถในงานแล้ว — ไม่สามารถสแกนรถคันที่สองได้ (คนขับใช้รถได้ทีละคัน)';
+            ? "มีรถทะเบียน {$plate} ในงานแล้ว — ไม่สามารถสแกนรถคันที่สองได้"
+            : 'มีรถในงานแล้ว — ไม่สามารถสแกนรถคันที่สองได้';
     }
 
     /**
