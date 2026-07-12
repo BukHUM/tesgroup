@@ -115,7 +115,7 @@
             @endif
             <span>
                 <span class="font-medium text-gray-900">โหมดฝึกอบรม (มือถือ)</span>
-                <span class="mt-0.5 block text-xs text-gray-600">ข้าม GPS / ระยะห่าง / ล็อกเช็คอิน — ใช้สำหรับฝึกอบรมพนักงานใหม่</span>
+                <span class="mt-0.5 block text-xs text-gray-600">ข้าม GPS / ระยะห่าง / ล็อกเช็คอิน / สแกน QR (ใช้ข้อมูลจำลอง) / กรอกน้ำหนักแทนเครื่องชั่ง — ใช้สำหรับฝึกอบรมพนักงานใหม่</span>
             </span>
         </label>
     </div>

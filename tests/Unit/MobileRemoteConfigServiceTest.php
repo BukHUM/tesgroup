@@ -17,6 +17,8 @@ class MobileRemoteConfigServiceTest extends TestCase
 
         Schema::dropIfExists('tb_user_roles');
         Schema::dropIfExists('tb_roles');
+        Schema::dropIfExists('tb_role_dashboard');
+        Schema::dropIfExists('tb_dashboards');
         Schema::dropIfExists('tb_app_settings');
         Schema::dropIfExists('tb_appversion');
 
@@ -29,6 +31,26 @@ class MobileRemoteConfigServiceTest extends TestCase
         Schema::create('tb_user_roles', function (Blueprint $table) {
             $table->unsignedBigInteger('user_id');
             $table->unsignedBigInteger('role_id');
+        });
+
+        Schema::create('tb_dashboards', function (Blueprint $table) {
+            $table->id();
+            $table->string('code', 50)->unique();
+            $table->string('name', 100);
+            $table->string('description')->nullable();
+            $table->json('mobile_layout_json')->nullable();
+            $table->unsignedSmallInteger('sort_order')->default(0);
+            $table->smallInteger('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('tb_role_dashboard', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('role_id');
+            $table->unsignedBigInteger('dashboard_id');
+            $table->boolean('is_default')->default(false);
+            $table->json('mobile_layout_json')->nullable();
+            $table->timestamps();
         });
 
         Schema::create('tb_app_settings', function (Blueprint $table) {
@@ -161,6 +183,59 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertTrue($payload['flags']['bypass_backlog_gate']);
         $this->assertTrue($payload['flags']['bypass_scheduled_due_gate']);
         $this->assertTrue($payload['flags']['block_today_when_backlog_pending']);
+    }
+
+    public function test_advanced_demo_bypass_flags_in_api_payload(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_demo_bypass_hardware_scan', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_demo_bypass_manual_weight', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_demo_bypass_departure_prereqs', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_demo_bypass_tank_qr', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_demo_force_sign_modes_none', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_demo_bypass_end_day_equipment', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_skip_hospital_tank_qr_check', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_require_equipment_return_before_end_day', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_sign_mode_tes', 'value' => 'signature', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_config_version', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 161;
+
+        $payload = $service->apiPayload($user, false);
+
+        $this->assertTrue($payload['flags']['bypass_hardware_scan']);
+        $this->assertTrue($payload['flags']['bypass_manual_weight']);
+        $this->assertTrue($payload['flags']['bypass_departure_prereqs']);
+        $this->assertTrue($payload['flags']['bypass_tank_qr']);
+        $this->assertTrue($payload['flags']['force_sign_modes_none']);
+        $this->assertTrue($payload['flags']['bypass_end_day_equipment']);
+        $this->assertTrue($payload['flags']['skip_hospital_tank_qr_check']);
+        $this->assertFalse($payload['flags']['require_equipment_return_before_end_day']);
+        $this->assertTrue($payload['departure_prerequisites']['can_depart']);
+        $this->assertSame('none', $payload['sign_modes']['tes']);
+        $this->assertSame('none', $payload['sign_modes']['customer']);
+        $this->assertSame('none', $payload['sign_modes']['fac']);
+    }
+
+    public function test_save_demo_tab_persists_advanced_bypass_flags(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        $service->saveFromFormTab([
+            'mobile_demo_mode_enabled' => '1',
+            'mobile_demo_bypass_hardware_scan' => '1',
+            'mobile_demo_bypass_departure_prereqs' => '1',
+            'mobile_demo_bypass_end_day_equipment' => '1',
+        ], 'demo');
+
+        $this->assertSame('1', \DB::table('tb_app_settings')->where('key', 'mobile_demo_bypass_hardware_scan')->value('value'));
+        $this->assertSame('1', \DB::table('tb_app_settings')->where('key', 'mobile_demo_bypass_departure_prereqs')->value('value'));
+        $this->assertSame('1', \DB::table('tb_app_settings')->where('key', 'mobile_demo_bypass_end_day_equipment')->value('value'));
     }
 
     public function test_save_demo_tab_persists_backlog_bypass_flags(): void

@@ -43,7 +43,9 @@ class MobileTankNoScanService
         }
 
         $gateUser = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
-        $skipHospitalChecks = $this->remoteConfig->skipHospitalTankQrCheck();
+        $skipHospitalChecks = $gateUser instanceof User
+            ? $this->remoteConfig->skipHospitalTankQrCheckForUser($gateUser)
+            : $this->remoteConfig->skipHospitalTankQrCheck();
         if ($dtGroup === 'car') {
             if (! $skipHospitalChecks) {
                 $hosMsg = $this->hospitalGuard->assertCanLoadOntoTruck($gateUser, $updateBy, $tank);
@@ -202,9 +204,11 @@ class MobileTankNoScanService
             return ['ok' => false, 'msg' => 'ไม่พบถัง'];
         }
 
-        $skipHospitalChecks = $this->remoteConfig->skipHospitalTankQrCheck();
+        $gateUser = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+        $skipHospitalChecks = $gateUser instanceof User
+            ? $this->remoteConfig->skipHospitalTankQrCheckForUser($gateUser)
+            : $this->remoteConfig->skipHospitalTankQrCheck();
         if ($dtGroup === 'hos' && $groupId > 0 && ! $skipHospitalChecks) {
-            $gateUser = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
             $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
                 $gateUser,
                 $tank,

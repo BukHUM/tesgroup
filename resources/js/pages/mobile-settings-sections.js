@@ -158,25 +158,74 @@ function initCheckinGateHours() {
 
 function initDemoPanels() {
     const master = document.getElementById('mobile-demo-master-toggle');
-    const bypassPanel = document.getElementById('mobile-demo-bypass-panel');
-    const bannerPanel = document.getElementById('mobile-demo-banner-panel');
-
     if (!master) {
         return;
     }
 
+    const gatedPanels = () => document.querySelectorAll('[data-demo-gated]');
+    const bypassToggles = () => document.querySelectorAll('.demo-bypass-toggle input[type="checkbox"]');
+    const bannerPanel = document.getElementById('mobile-demo-banner-panel');
+    const presetButtons = () => document.querySelectorAll('.demo-preset-btn');
+
+    const setCheckbox = (name, on) => {
+        const input = document.querySelector(`.demo-bypass-toggle input[type="checkbox"][name="${name}"]`);
+        if (input && !input.disabled) {
+            input.checked = on;
+        }
+    };
+
+    const applyPreset = (preset) => {
+        if (!master.checked) {
+            return;
+        }
+
+        const allOff = [
+            'mobile_demo_bypass_gps',
+            'mobile_demo_bypass_proximity',
+            'mobile_demo_bypass_hardware_scan',
+            'mobile_demo_bypass_manual_weight',
+            'mobile_demo_bypass_checkin_gate',
+            'mobile_demo_bypass_backlog_gate',
+            'mobile_demo_bypass_scheduled_due_gate',
+            'mobile_demo_bypass_work_route_scope',
+            'mobile_demo_bypass_departure_prereqs',
+            'mobile_demo_bypass_tank_qr',
+            'mobile_demo_force_sign_modes_none',
+            'mobile_demo_bypass_end_day_equipment',
+        ];
+        allOff.forEach((name) => setCheckbox(name, false));
+
+        if (preset === 'emulator') {
+            [
+                'mobile_demo_bypass_gps',
+                'mobile_demo_bypass_proximity',
+                'mobile_demo_bypass_hardware_scan',
+                'mobile_demo_bypass_manual_weight',
+                'mobile_demo_bypass_checkin_gate',
+                'mobile_demo_bypass_departure_prereqs',
+                'mobile_demo_bypass_tank_qr',
+            ].forEach((name) => setCheckbox(name, true));
+        } else if (preset === 'field') {
+            ['mobile_demo_bypass_gps', 'mobile_demo_bypass_proximity'].forEach((name) => setCheckbox(name, true));
+        }
+    };
+
     const syncDemoPanel = () => {
         const on = master.checked;
 
-        if (bypassPanel) {
-            bypassPanel.classList.toggle('opacity-60', !on);
-            bypassPanel.querySelectorAll('.demo-bypass-toggle input[type="checkbox"]').forEach((el) => {
-                el.disabled = !on;
-            });
-        }
+        gatedPanels().forEach((panel) => {
+            panel.classList.toggle('opacity-60', !on);
+        });
+
+        bypassToggles().forEach((el) => {
+            el.disabled = !on;
+        });
+
+        presetButtons().forEach((btn) => {
+            btn.disabled = !on;
+        });
 
         if (bannerPanel) {
-            bannerPanel.classList.toggle('opacity-60', !on);
             bannerPanel.querySelectorAll('.demo-banner-toggle input[type="checkbox"]').forEach((el) => {
                 el.disabled = !on;
                 if (!on) {
@@ -190,6 +239,12 @@ function initDemoPanels() {
     };
 
     master.addEventListener('change', syncDemoPanel);
+    document.querySelectorAll('.demo-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            applyPreset(btn.dataset.preset || '');
+        });
+    });
     syncDemoPanel();
 }
 

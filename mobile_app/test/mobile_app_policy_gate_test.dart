@@ -172,4 +172,55 @@ void main() {
       contains('สแกนรถ'),
     );
   });
+
+  test('demo bypass hardware and weight without training mode', () {
+    MobileConfigService.instance.replaceConfigForTesting(
+      MobileRemoteConfig(
+        configVersion: 6,
+        flags: const MobileRemoteConfigFlags(
+          demoModeActive: true,
+          maintenanceEnabled: false,
+          requireGps: true,
+          hospitalCheckinRadiusKm: 1,
+          factoryCheckinRadiusKm: 1,
+          checkinStaleHours: 15,
+          checkinGateMode: 'last_active_hours',
+          showEnvironmentBanner: false,
+          bypassGps: false,
+          bypassProximity: false,
+          allowOutsideFactoryCheckin: false,
+          showAllStartWorkFactories: false,
+          bypassCheckinGate: false,
+          bypassBacklogGate: false,
+          bypassScheduledDueGate: false,
+          bypassWorkRouteScope: false,
+          requireEquipmentReturnBeforeEndDay: true,
+          blockTodayWhenBacklogPending: true,
+          blockTodayWhenScheduledDuePending: true,
+          skipHospitalTankQrCheck: false,
+          showCheckinPrepareFactorySelector: true,
+          clientLoggingEnabled: true,
+          bypassHardwareScan: true,
+          bypassManualWeight: true,
+          bypassDeparturePrereqs: true,
+          bypassTankQr: true,
+          forceSignModesNone: true,
+          bypassEndDayEquipment: true,
+        ),
+        features: MobileRemoteConfigFeatures.defaults(),
+        messages: MobileRemoteConfigMessages.defaults(),
+        userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+        homeLayout: MobileHomeLayout.defaults(),
+        departurePrerequisites: MobileDeparturePrerequisites.defaults(),
+        signModes: MobileSignModes.defaults(),
+      ),
+    );
+    const user = {'mobile_super_user': 0, 'mobile_training_mode': 0};
+    expect(MobileAppPolicy.bypassHardwareScan(user), isTrue);
+    expect(MobileAppPolicy.useManualWeightEntry(user), isTrue);
+    expect(MobileAppPolicy.bypassDeparturePrerequisites(user), isTrue);
+    expect(MobileAppPolicy.skipHospitalTankQrCheck(), isTrue);
+    expect(MobileAppPolicy.requireEquipmentReturnBeforeEndDay(), isFalse);
+    expect(MobileAppPolicy.forceSignModesNone(), isTrue);
+  });
 }

@@ -82,12 +82,30 @@ class MobileAppPolicy {
         .blockTodayWhenScheduledDuePending;
   }
 
-  /// ข้ามตรวจ QR ถังกับรายการโรงพยาบาล (ตั้งค่าหลังบ้าน → งานเก็บขน)
-  static bool skipHospitalTankQrCheck() =>
-      MobileConfigService.instance.config.flags.skipHospitalTankQrCheck;
+  /// ข้ามตรวจ QR ถังกับรายการโรงพยาบาล (กฎการใช้งาน หรือ demo override)
+  static bool skipHospitalTankQrCheck() {
+    final flags = MobileConfigService.instance.config.flags;
+    return flags.skipHospitalTankQrCheck || flags.bypassTankQr;
+  }
 
   static bool bypassWorkRouteScope(dynamic userinfo) =>
       _bypassFromConfig('work_route_scope', userinfo);
+
+  /// โหมดฝึกอบรมหรือ demo — ข้ามกล้องสแกน QR แล้วใช้รหัสจำลอง
+  static bool bypassHardwareScan([dynamic userinfo]) {
+    if (isTrainingMode(userinfo)) {
+      return true;
+    }
+    return MobileConfigService.instance.config.flags.bypassHardwareScan;
+  }
+
+  /// โหมดฝึกอบรมหรือ demo — กรอกน้ำหนักแทนเครื่องชั่ง Bluetooth
+  static bool useManualWeightEntry([dynamic userinfo]) {
+    if (isTrainingMode(userinfo)) {
+      return true;
+    }
+    return MobileConfigService.instance.config.flags.bypassManualWeight;
+  }
 
   /// Whether the app should block until GPS is enabled.
   static bool shouldEnforceGps(dynamic userinfo) {
@@ -171,7 +189,7 @@ class MobileAppPolicy {
 
   /// จัดการงานเก็บขนค้าง (ยกเลิก/รวมวัน) — จากสิทธิ์บทบาทหลังบ้าน
   static bool canResolveBacklog(dynamic userinfo) {
-    if (isProfileSuper(userinfo)) {
+    if (isProfileSuper(userinfo) || isTrainingMode(userinfo)) {
       return true;
     }
     return MobileConfigService.instance.config.userOverrides.canResolveBacklog;
@@ -181,8 +199,20 @@ class MobileAppPolicy {
     if (isProfileSuper(userinfo) || isTrainingMode(userinfo)) {
       return true;
     }
-    return bypassCheckinGate(userinfo);
+    return MobileConfigService.instance.config.flags.bypassDeparturePrereqs;
   }
+
+  /// Demo/training may force require_equipment_return off via remote config.
+  static bool requireEquipmentReturnBeforeEndDay() {
+    final flags = MobileConfigService.instance.config.flags;
+    if (flags.bypassEndDayEquipment) {
+      return false;
+    }
+    return flags.requireEquipmentReturnBeforeEndDay;
+  }
+
+  static bool forceSignModesNone() =>
+      MobileConfigService.instance.config.flags.forceSignModesNone;
 
   static bool canStartDeparture(dynamic userinfo) {
     if (bypassDeparturePrerequisites(userinfo)) {

@@ -90,12 +90,26 @@ class MobileRemoteConfigService
         $demoEnabled = filter_var($input['mobile_demo_mode_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         $this->settings->set('mobile_demo_mode_enabled', $this->boolToStored($demoEnabled));
-        $this->settings->set('mobile_demo_bypass_gps', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_gps'] ?? false, FILTER_VALIDATE_BOOLEAN)));
-        $this->settings->set('mobile_demo_bypass_proximity', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_proximity'] ?? false, FILTER_VALIDATE_BOOLEAN)));
-        $this->settings->set('mobile_demo_bypass_checkin_gate', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_checkin_gate'] ?? false, FILTER_VALIDATE_BOOLEAN)));
-        $this->settings->set('mobile_demo_bypass_backlog_gate', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_backlog_gate'] ?? false, FILTER_VALIDATE_BOOLEAN)));
-        $this->settings->set('mobile_demo_bypass_scheduled_due_gate', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_scheduled_due_gate'] ?? false, FILTER_VALIDATE_BOOLEAN)));
-        $this->settings->set('mobile_demo_bypass_work_route_scope', $this->boolToStored($demoEnabled && filter_var($input['mobile_demo_bypass_work_route_scope'] ?? false, FILTER_VALIDATE_BOOLEAN)));
+
+        foreach ([
+            'mobile_demo_bypass_gps',
+            'mobile_demo_bypass_proximity',
+            'mobile_demo_bypass_checkin_gate',
+            'mobile_demo_bypass_backlog_gate',
+            'mobile_demo_bypass_scheduled_due_gate',
+            'mobile_demo_bypass_work_route_scope',
+            'mobile_demo_bypass_hardware_scan',
+            'mobile_demo_bypass_manual_weight',
+            'mobile_demo_bypass_departure_prereqs',
+            'mobile_demo_bypass_tank_qr',
+            'mobile_demo_force_sign_modes_none',
+            'mobile_demo_bypass_end_day_equipment',
+        ] as $key) {
+            $this->settings->set(
+                $key,
+                $this->boolToStored($demoEnabled && filter_var($input[$key] ?? false, FILTER_VALIDATE_BOOLEAN)),
+            );
+        }
 
         $showBanner = $demoEnabled && filter_var($input['mobile_show_environment_banner'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $this->settings->set('mobile_show_environment_banner', $this->boolToStored($showBanner));
@@ -436,7 +450,88 @@ class MobileRemoteConfigService
             return true;
         }
 
-        return $this->shouldBypassCheckinGateForUser($user);
+        return $this->shouldBypassDeparturePrerequisites(
+            false,
+            $this->isDemoModeEnabled(),
+            false,
+        );
+    }
+
+    public function shouldBypassHardwareScanForUser(User $user): bool
+    {
+        return $this->shouldBypassHardwareScan(
+            false,
+            $this->isDemoModeEnabled(),
+            $this->userInTrainingMode($user),
+        );
+    }
+
+    public function shouldBypassManualWeightForUser(User $user): bool
+    {
+        return $this->shouldBypassManualWeight(
+            false,
+            $this->isDemoModeEnabled(),
+            $this->userInTrainingMode($user),
+        );
+    }
+
+    public function shouldBypassTankQrForUser(User $user): bool
+    {
+        if ($this->userInTrainingMode($user)) {
+            return true;
+        }
+
+        return $this->shouldBypassTankQr(
+            false,
+            $this->isDemoModeEnabled(),
+            false,
+        );
+    }
+
+    public function shouldForceSignModesNoneForUser(User $user): bool
+    {
+        if ($this->userInTrainingMode($user)) {
+            return false;
+        }
+
+        return $this->shouldForceSignModesNone(
+            false,
+            $this->isDemoModeEnabled(),
+            false,
+        );
+    }
+
+    public function shouldBypassEndDayEquipmentForUser(User $user): bool
+    {
+        if ($this->userInTrainingMode($user)) {
+            return true;
+        }
+
+        return $this->shouldBypassEndDayEquipment(
+            false,
+            $this->isDemoModeEnabled(),
+            false,
+        );
+    }
+
+    /**
+     * Effective skip-tank-QR: rules tab OR demo advanced override.
+     */
+    public function skipHospitalTankQrCheckForUser(User $user): bool
+    {
+        return $this->skipHospitalTankQrCheck() || $this->shouldBypassTankQrForUser($user);
+    }
+
+    /**
+     * Effective require-equipment-return: rules tab unless demo/training bypasses it.
+     */
+    public function requireEquipmentReturnBeforeEndDayForUser(User $user): bool
+    {
+        if ($this->shouldBypassEndDayEquipmentForUser($user)) {
+            return false;
+        }
+
+        return $this->requireEquipmentReturnBeforeEndDay();
     }
 
     public function blockTodayWhenBacklogPending(): bool
@@ -565,10 +660,16 @@ class MobileRemoteConfigService
                 'bypass_backlog_gate' => $this->shouldBypassBacklogGateForUser($user),
                 'bypass_scheduled_due_gate' => $this->shouldBypassScheduledDueGateForUser($user),
                 'bypass_work_route_scope' => $this->shouldBypassWorkRouteScopeForUser($user),
+                'bypass_hardware_scan' => $this->shouldBypassHardwareScanForUser($user),
+                'bypass_manual_weight' => $this->shouldBypassManualWeightForUser($user),
+                'bypass_departure_prereqs' => $this->shouldBypassDeparturePrerequisitesForUser($user),
+                'bypass_tank_qr' => $this->shouldBypassTankQrForUser($user),
+                'force_sign_modes_none' => $this->shouldForceSignModesNoneForUser($user),
+                'bypass_end_day_equipment' => $this->shouldBypassEndDayEquipmentForUser($user),
                 'block_today_when_backlog_pending' => $this->blockTodayWhenBacklogPending(),
                 'block_today_when_scheduled_due_pending' => $this->blockTodayWhenScheduledDuePending(),
-                'skip_hospital_tank_qr_check' => $this->skipHospitalTankQrCheck(),
-                'require_equipment_return_before_end_day' => $this->requireEquipmentReturnBeforeEndDay(),
+                'skip_hospital_tank_qr_check' => $this->skipHospitalTankQrCheckForUser($user),
+                'require_equipment_return_before_end_day' => $this->requireEquipmentReturnBeforeEndDayForUser($user),
                 'require_employee_before_departure' => $this->requireEmployeeBeforeDeparture(),
                 'require_car_before_departure' => $this->requireCarBeforeDeparture(),
                 'require_equipment_before_departure' => $this->requireEquipmentBeforeDeparture(),
@@ -599,7 +700,13 @@ class MobileRemoteConfigService
                 'allow_outside_factory_checkin' => $this->triStateOverrideLabel($user->mobile_allow_outside_factory_checkin),
                 'show_all_start_work_factories' => $this->triStateOverrideLabel($user->mobile_show_all_start_work_factories),
             ],
-            'sign_modes' => app(MobileSignModeService::class)->toApiPayload(),
+            'sign_modes' => $this->shouldForceSignModesNoneForUser($user)
+                ? [
+                    'tes' => MobileSignModeService::MODE_NONE,
+                    'customer' => MobileSignModeService::MODE_NONE,
+                    'fac' => MobileSignModeService::MODE_NONE,
+                ]
+                : app(MobileSignModeService::class)->toApiPayload(),
         ];
     }
 
@@ -679,6 +786,81 @@ class MobileRemoteConfigService
         }
 
         return $this->getBool('mobile_demo_bypass_work_route_scope', true);
+    }
+
+    public function shouldBypassHardwareScan(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        if ($trainingMode) {
+            return true;
+        }
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_bypass_hardware_scan', true);
+    }
+
+    public function shouldBypassManualWeight(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        if ($trainingMode) {
+            return true;
+        }
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_bypass_manual_weight', true);
+    }
+
+    public function shouldBypassDeparturePrerequisites(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        if ($profileSuperUser || $trainingMode) {
+            return true;
+        }
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_bypass_departure_prereqs', true);
+    }
+
+    public function shouldBypassTankQr(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        if ($trainingMode) {
+            return true;
+        }
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_bypass_tank_qr', true);
+    }
+
+    public function shouldForceSignModesNone(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_force_sign_modes_none', false);
+    }
+
+    public function shouldBypassEndDayEquipment(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
+    {
+        if ($trainingMode) {
+            return true;
+        }
+        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
+        if (! $demo) {
+            return false;
+        }
+
+        return $this->getBool('mobile_demo_bypass_end_day_equipment', false);
     }
 
     public function configVersion(): int

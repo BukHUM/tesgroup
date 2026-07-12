@@ -47,8 +47,11 @@ class MobileTransactionDtlWriteService
         }
 
         $txHospitalId = (int) ($tx->hospital_id ?? 0);
-        if ($txHospitalId > 0 && ! $this->remoteConfig->skipHospitalTankQrCheck()) {
-            $gateUser = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+        $gateUser = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+        $skipHospitalChecks = $gateUser instanceof User
+            ? $this->remoteConfig->skipHospitalTankQrCheckForUser($gateUser)
+            : $this->remoteConfig->skipHospitalTankQrCheck();
+        if ($txHospitalId > 0 && ! $skipHospitalChecks) {
             $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
                 $gateUser,
                 $tank,

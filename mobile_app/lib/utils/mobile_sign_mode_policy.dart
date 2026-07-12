@@ -1,6 +1,7 @@
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/models/mobile_remote_config.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 
 enum SignSection { tes, customer, fac }
 
@@ -11,6 +12,9 @@ class MobileSignModePolicy {
       MobileConfigService.instance.config.signModes;
 
   static String modeFor(SignSection section, {ResultTransectionEMP? emp}) {
+    if (MobileAppPolicy.forceSignModesNone()) {
+      return MobileSignModes.modeNone;
+    }
     if (section == SignSection.customer) {
       return customerModeFor(emp);
     }
@@ -23,6 +27,9 @@ class MobileSignModePolicy {
   }
 
   static String customerModeFor(ResultTransectionEMP? emp) {
+    if (MobileAppPolicy.forceSignModesNone()) {
+      return MobileSignModes.modeNone;
+    }
     final override = emp?.customerSignMode.trim() ?? '';
     if (override.isNotEmpty) {
       return override;

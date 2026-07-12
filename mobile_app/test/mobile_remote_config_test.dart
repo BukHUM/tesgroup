@@ -95,6 +95,8 @@ void main() {
       expect(MobileAppPolicy.shouldEnforceGps(user), isFalse);
       expect(MobileAppPolicy.bypassProximity(user), isTrue);
       expect(MobileAppPolicy.effectiveDemo(user), isTrue);
+      expect(MobileAppPolicy.bypassHardwareScan(user), isTrue);
+      expect(MobileAppPolicy.useManualWeightEntry(user), isTrue);
     });
 
     test('regular user requires gps by default', () {

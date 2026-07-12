@@ -7,6 +7,7 @@ import 'package:flutterapp/endofday/end_of_day_ui.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -44,8 +45,8 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
     await MobileConfigService.instance.loadCached();
     if (!mounted) return;
     setState(() {
-      _requireEquipmentReturn = MobileConfigService
-          .instance.config.flags.requireEquipmentReturnBeforeEndDay;
+      _requireEquipmentReturn =
+          MobileAppPolicy.requireEquipmentReturnBeforeEndDay();
     });
     await _refreshStatus();
   }

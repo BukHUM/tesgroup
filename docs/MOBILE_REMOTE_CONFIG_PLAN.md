@@ -103,10 +103,18 @@
 | Key (เสนอ) | ประเภท | คำอธิบาย | Default (เสนอ) |
 |------------|--------|----------|----------------|
 | `mobile_demo_mode_enabled` | bool (global) | เปิดโหมดทดสอบระบบ (staging) | `false` |
-| `mobile_demo_bypass_gps` | bool | ข้ามบังคับ GPS | `false` |
-| `mobile_demo_bypass_proximity` | bool | ข้ามระยะ รพ. | `false` |
-| `mobile_demo_bypass_checkin_gate` | bool | ข้ามล็อกเมนูเมื่อไม่เช็คอิน | `false` |
+| `mobile_demo_bypass_gps` | bool | ข้ามบังคับ GPS | `true` เมื่อเปิด demo |
+| `mobile_demo_bypass_proximity` | bool | ข้ามระยะ รพ. และโรงกำจัด | `true` เมื่อเปิด demo |
+| `mobile_demo_bypass_checkin_gate` | bool | ข้ามล็อกเมนูเมื่อไม่เช็คอิน | `true` เมื่อเปิด demo |
+| `mobile_demo_bypass_backlog_gate` | bool | ข้ามบังคับเคลียร์งานค้าง | `false` |
+| `mobile_demo_bypass_scheduled_due_gate` | bool | ข้ามบังคับเคลียร์ตามกำหนด | `false` |
 | `mobile_demo_bypass_work_route_scope` | bool | เห็น รพ. ทุกสาย | `false` |
+| `mobile_demo_bypass_hardware_scan` | bool | ข้ามกล้อง / mock QR | `true` เมื่อเปิด demo |
+| `mobile_demo_bypass_manual_weight` | bool | กรอกน้ำหนักมือ | `true` เมื่อเปิด demo |
+| `mobile_demo_bypass_departure_prereqs` | bool | ข้ามเงื่อนไขก่อนเดินทาง | `true` เมื่อเปิด demo |
+| `mobile_demo_bypass_tank_qr` | bool | ข้ามตรวจ QR ถังที่ รพ. (demo override) | `true` เมื่อเปิด demo |
+| `mobile_demo_force_sign_modes_none` | bool | บังคับ sign modes เป็น none | `false` |
+| `mobile_demo_bypass_end_day_equipment` | bool | ข้ามบังคับคืนอุปกรณ์ก่อนจบวัน | `false` |
 | `mobile_maintenance_enabled` | bool | ปิด login mobile + ข้อความ | `false` |
 | `mobile_maintenance_message` | string | ข้อความแจ้งปิดระบบ | — |
 | `mobile_min_app_version` | string | เวอร์ชันขั้นต่ำ (เสริม `appver`) | จาก `tb_appversion` |

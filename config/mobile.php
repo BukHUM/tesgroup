@@ -18,6 +18,12 @@ return [
         'mobile_demo_bypass_backlog_gate' => '0',
         'mobile_demo_bypass_scheduled_due_gate' => '0',
         'mobile_demo_bypass_work_route_scope' => '0',
+        'mobile_demo_bypass_hardware_scan' => '1',
+        'mobile_demo_bypass_manual_weight' => '1',
+        'mobile_demo_bypass_departure_prereqs' => '1',
+        'mobile_demo_bypass_tank_qr' => '1',
+        'mobile_demo_force_sign_modes_none' => '0',
+        'mobile_demo_bypass_end_day_equipment' => '0',
         'mobile_show_environment_banner' => '0',
         'mobile_environment_banner_text' => 'โหมดทดสอบ',
 
@@ -341,12 +347,29 @@ return [
                 'เปิดโหมดทดสอบ → ใช้ตัวเลือก bypass และ banner ด้านล่าง',
             ],
         ],
-        'demo-bypass' => [
+        'demo-bypass-device' => [
             'image' => 'images/mobile-settings/previews/demo-bypass.jpg',
-            'alt' => 'หน้าจอที่ข้าม gate ได้ในโหมดทดสอบ',
-            'caption' => 'ข้ามกฎ GPS / ระยะ / ล็อกเมนู / งานค้าง เมื่อโหมดทดสอบเปิด',
+            'alt' => 'ข้าม GPS / ระยะ / สแกนกล้อง / ชั่งมือ',
+            'caption' => 'Advanced — อุปกรณ์และตำแหน่ง (สำคัญบน emulator)',
             'impacts' => [
-                'bypass แต่ละตัว → ข้าม gate ที่เกี่ยวข้องบนแอปและ API',
+                'GPS / ระยะ → เช็คอินนอกสถานที่ได้',
+                'สแกนกล้อง / น้ำหนักมือ → ไม่ต้องมีกล้องและตาชั่ง',
+            ],
+        ],
+        'demo-bypass-workflow' => [
+            'image' => 'images/mobile-settings/previews/demo-bypass.jpg',
+            'alt' => 'ข้ามล็อกเมนูและลำดับงาน',
+            'caption' => 'Advanced — ลำดับงานและรายการเก็บขน',
+            'impacts' => [
+                'ล็อกเมนู / งานค้าง / ตามกำหนด / ทุกสายงาน',
+            ],
+        ],
+        'demo-bypass-ops' => [
+            'image' => 'images/mobile-settings/previews/demo-bypass.jpg',
+            'alt' => 'ข้ามเงื่อนไขก่อนเดินทาง ยืนยัน และจบวัน',
+            'caption' => 'Advanced — สแกนเตรียมงาน / ยืนยัน / จบวัน',
+            'impacts' => [
+                'ก่อนเดินทาง / QR ถัง / auto-sign / คืนอุปกรณ์ก่อนจบวัน',
             ],
         ],
         'demo-banner' => [

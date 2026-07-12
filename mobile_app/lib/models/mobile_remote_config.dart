@@ -138,6 +138,12 @@ class MobileRemoteConfigFlags {
     required this.requireEquipmentReturnBeforeEndDay,
     required this.showCheckinPrepareFactorySelector,
     required this.clientLoggingEnabled,
+    this.bypassHardwareScan = false,
+    this.bypassManualWeight = false,
+    this.bypassDeparturePrereqs = false,
+    this.bypassTankQr = false,
+    this.forceSignModesNone = false,
+    this.bypassEndDayEquipment = false,
   });
 
   final bool demoModeActive;
@@ -162,6 +168,12 @@ class MobileRemoteConfigFlags {
   final bool requireEquipmentReturnBeforeEndDay;
   final bool showCheckinPrepareFactorySelector;
   final bool clientLoggingEnabled;
+  final bool bypassHardwareScan;
+  final bool bypassManualWeight;
+  final bool bypassDeparturePrereqs;
+  final bool bypassTankQr;
+  final bool forceSignModesNone;
+  final bool bypassEndDayEquipment;
 
   factory MobileRemoteConfigFlags.defaults() {
     return const MobileRemoteConfigFlags(
@@ -237,6 +249,12 @@ class MobileRemoteConfigFlags {
         json['client_logging_enabled'],
         defaultValue: true,
       ),
+      bypassHardwareScan: _parseBool(json['bypass_hardware_scan']),
+      bypassManualWeight: _parseBool(json['bypass_manual_weight']),
+      bypassDeparturePrereqs: _parseBool(json['bypass_departure_prereqs']),
+      bypassTankQr: _parseBool(json['bypass_tank_qr']),
+      forceSignModesNone: _parseBool(json['force_sign_modes_none']),
+      bypassEndDayEquipment: _parseBool(json['bypass_end_day_equipment']),
     );
   }
 
@@ -258,11 +276,20 @@ class MobileRemoteConfigFlags {
         'bypass_scheduled_due_gate': bypassScheduledDueGate,
         'bypass_work_route_scope': bypassWorkRouteScope,
         'block_today_when_backlog_pending': blockTodayWhenBacklogPending,
-        'block_today_when_scheduled_due_pending': blockTodayWhenScheduledDuePending,
+        'block_today_when_scheduled_due_pending':
+            blockTodayWhenScheduledDuePending,
         'skip_hospital_tank_qr_check': skipHospitalTankQrCheck,
-        'require_equipment_return_before_end_day': requireEquipmentReturnBeforeEndDay,
-        'show_checkin_prepare_factory_selector': showCheckinPrepareFactorySelector,
+        'require_equipment_return_before_end_day':
+            requireEquipmentReturnBeforeEndDay,
+        'show_checkin_prepare_factory_selector':
+            showCheckinPrepareFactorySelector,
         'client_logging_enabled': clientLoggingEnabled,
+        'bypass_hardware_scan': bypassHardwareScan,
+        'bypass_manual_weight': bypassManualWeight,
+        'bypass_departure_prereqs': bypassDeparturePrereqs,
+        'bypass_tank_qr': bypassTankQr,
+        'force_sign_modes_none': forceSignModesNone,
+        'bypass_end_day_equipment': bypassEndDayEquipment,
       };
 }
 

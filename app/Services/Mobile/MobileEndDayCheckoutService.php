@@ -4,6 +4,7 @@ namespace App\Services\Mobile;
 
 use App\Support\SchemaCache;
 
+use App\Models\User;
 use App\Support\CheckinTimeColumns;
 use App\Support\GeoDistance;
 use Illuminate\Support\Collection;
@@ -30,7 +31,10 @@ class MobileEndDayCheckoutService
      */
     public function statusForDriver(int $driverUserId): array
     {
-        $requireEquipment = $this->mobileConfig->requireEquipmentReturnBeforeEndDay();
+        $user = User::query()->find($driverUserId);
+        $requireEquipment = $user instanceof User
+            ? $this->mobileConfig->requireEquipmentReturnBeforeEndDayForUser($user)
+            : $this->mobileConfig->requireEquipmentReturnBeforeEndDay();
         $pending = $this->pendingShiftEntities($driverUserId);
 
         $pendingEquipment = $pending->filter(
