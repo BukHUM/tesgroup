@@ -332,7 +332,10 @@ class MobileCollectionListController extends Controller
             }
 
             $menuGate = app(MobileMenuGate::class);
-            if (! $menuGate->allowsWidget($gateUser, 'collection_stats')) {
+            // อนุญาตถ้ามี widget สถิติ หรือมีเมนูรายการเก็บขน (หน้า hub ใช้ today_stats อยู่แล้ว)
+            $canViewStats = $menuGate->allowsWidget($gateUser, 'collection_stats')
+                || $menuGate->allows($gateUser, 'collection');
+            if (! $canViewStats) {
                 return $menuGate->denyWidgetResponse('collection_stats');
             }
 

@@ -72,13 +72,23 @@ class HomeCollectionStatsDisplay {
     required String serverToday,
     HubTodayStats? todayStats,
   }) {
+    final fromSnap = HubTodayStats(
+      total: snap.total,
+      completed: snap.completed,
+      inProgress: snap.inProgress,
+      remaining: snap.remaining,
+      scheduledDue: snap.scheduledDue,
+      pendingBacklog: snap.pendingBacklog,
+    );
     if (snap.completed > pinnedCompletedToday) {
       pinnedCompletedToday = snap.completed;
     }
+    // หน้า Home ไม่มี list / today_stats — ต้องใช้ snapshot จาก gethomecollectionstats
+    // หน้ารายการเก็บขนส่ง today_stats มาเอง จึงไม่พึ่ง snapshot
     applyFromListAndApi(
       listItems: listItems,
       serverToday: serverToday,
-      todayStats: todayStats,
+      todayStats: todayStats ?? fromSnap,
     );
   }
 }
