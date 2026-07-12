@@ -96,6 +96,7 @@ class ServicesDialogs {
   }
 
   /// ผลลัพธ์ผู้ใช้ → sheet มาตรฐาน (เดิมเป็น Flushbar)
+  /// ข้อความ「กำลัง…」ใช้ progress banner แทน — กันโชว์แดง「ไม่สำเร็จ」ผิด
   /// คืน null เสมอเพื่อให้ caller เดิมที่เก็บ return แล้วยัง compile ได้
   static Flushbar? flushBarAlert(
     BuildContext context,
@@ -104,6 +105,17 @@ class ServicesDialogs {
     int duration,
     bool colorRED,
   ) {
+    final blob = '$title $message';
+    final looksBusy = blob.contains('กำลัง') || blob.contains('…') || blob.contains('...');
+    if (looksBusy && !blob.contains('ไม่สำเร็จ') && !blob.contains('ผิดพลาด')) {
+      return AppUserAlert.showProgressBanner(
+        context,
+        title,
+        message,
+        durationSeconds: duration.clamp(1, 60),
+      );
+    }
+
     // Fire-and-forget sheet; duration unused (sheet waits for ตกลง).
     unawaited(
       AppUserAlert.showAlert(

@@ -205,11 +205,19 @@ class HosptransectionActions {
     }
 
     if (session.posGPS == null) {
-      weighFlowLog('openScanQr.gps_fetch');
-      await _runBusyOverlay(
-        message: 'กำลังหาตำแหน่ง GPS…',
-        task: refreshGps,
+      weighFlowLog(
+        'openScanQr.gps_fetch',
+        'sim=${MobileAppPolicy.useSimulatedGpsLocation()} '
+            'bypass=${MobileAppPolicy.bypassGps()}',
       );
+      if (MobileAppPolicy.useSimulatedGpsLocation()) {
+        session.posGPS = GeoLocateServices.demoBangkokPosition();
+      } else {
+        await _runBusyOverlay(
+          message: 'กำลังหาตำแหน่ง GPS…',
+          task: refreshGps,
+        );
+      }
     }
     if (!isMounted()) {
       weighFlowLog('openScanQr.abort', 'unmounted_after_gps');
@@ -366,14 +374,11 @@ class HosptransectionActions {
 
       weighFlowLog('weigh_loop.saved', qr);
       if (!context.mounted) return;
-      Services().flushBarAlert(
+      // ไม่ใช้ flushBarAlert — จะซ้อน sheet กับ dialog ด้านล่าง / เคยโชว์แดง「ไม่สำเร็จ」ผิด
+      final next = await showWeighNextTankDialog(
         context,
-        'บันทึกแล้ว',
-        'ถัง $qr น้ำหนัก $weightLabel กก.',
-        6,
-        false,
+        detailLine: 'ถัง $qr · $weightLabel กก.',
       );
-      final next = await showWeighNextTankDialog(context);
       if (!next || !isMounted()) return;
     }
   }
@@ -563,7 +568,9 @@ class HosptransectionActions {
     await Future<void>.delayed(Duration.zero);
 
     try {
-      await task();
+      await task().timeout(const Duration(seconds: 25));
+    } on TimeoutException {
+      weighFlowWarn('busy_overlay.timeout', message);
     } finally {
       if (isMounted() && context.mounted) {
         final nav = Navigator.of(context, rootNavigator: true);
@@ -637,8 +644,13 @@ class HosptransectionActions {
 
   Future<void> refreshGps() async {
     try {
-      session.posGPS = await GeoLocateServices().getUserLocation();
+      session.posGPS =
+          await GeoLocateServices().resolveUserLocation();
     } catch (_) {
+      if (MobileAppPolicy.useSimulatedGpsLocation()) {
+        session.posGPS = GeoLocateServices.demoBangkokPosition();
+        return;
+      }
       if (!isMounted()) return;
       Services().flushBarAlert(
         context,

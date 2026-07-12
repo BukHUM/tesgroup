@@ -1,8 +1,33 @@
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 
 class GeoLocateServices {
+  /// พิกัดจำลองกรุงเทพ — Demo / ฝึกอบรม / bypass GPS (emulator มักค้างหา GPS)
+  static Position demoBangkokPosition() {
+    return Position(
+      latitude: 13.7563,
+      longitude: 100.5018,
+      timestamp: DateTime.now(),
+      accuracy: 25,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+  }
+
+  /// คืนพิกัดจริง หรือพิกัดจำลองเมื่อ Demo / bypass GPS
+  Future<Position> resolveUserLocation({dynamic userinfo}) async {
+    if (MobileAppPolicy.useSimulatedGpsLocation(userinfo)) {
+      return demoBangkokPosition();
+    }
+    return getUserLocation();
+  }
+
   Future<Position> getUserLocation() async {
     return Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(
@@ -56,8 +81,13 @@ class GeoLocateServices {
   }
 
   /// เร็วกว่า getPositionAndAddress — ใช้ตอนเช็คอิน/สแกนถัง (ไม่รอ reverse geocode)
-  Future<PositionAndAddress> getPositionForCheckIn() async {
+  Future<PositionAndAddress> getPositionForCheckIn({dynamic userinfo}) async {
     final pos = PositionAndAddress();
+    if (MobileAppPolicy.useSimulatedGpsLocation(userinfo)) {
+      pos.position = GeoLocateServices.demoBangkokPosition();
+      pos.fullAddress = 'โหมด Demo / ฝึกอบรม';
+      return pos;
+    }
     Position? position = await Geolocator.getLastKnownPosition();
     position ??= await Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(

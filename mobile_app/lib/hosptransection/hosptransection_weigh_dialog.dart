@@ -37,7 +37,13 @@ Future<bool> showConfirmWeighDialog(
 }
 
 /// หลังบันทึกสำเร็จ — ชั่งถังถัดไปหรือจบ
-Future<bool> showWeighNextTankDialog(BuildContext context) async {
+Future<bool> showWeighNextTankDialog(
+  BuildContext context, {
+  String? detailLine,
+}) async {
+  final body = detailLine == null || detailLine.trim().isEmpty
+      ? 'บันทึกน้ำหนักถังเรียบร้อย\nชั่งถังถัดไปหรือไม่?'
+      : 'บันทึกน้ำหนักถังเรียบร้อย\n$detailLine\n\nชั่งถังถัดไปหรือไม่?';
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -46,7 +52,7 @@ Future<bool> showWeighNextTankDialog(BuildContext context) async {
         style: AppTheme.prompt(fontWeight: FontWeight.w700),
       ),
       content: Text(
-        'บันทึกน้ำหนักถังเรียบร้อย\nชั่งถังถัดไปหรือไม่?',
+        body,
         style: AppTheme.prompt(height: 1.4),
       ),
       actions: [

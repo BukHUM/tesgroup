@@ -48,18 +48,26 @@ class MobileAppPolicy {
     };
   }
 
-  static bool bypassGps(dynamic userinfo) => _bypassFromConfig('gps', userinfo);
+  static bool bypassGps([dynamic userinfo]) => _bypassFromConfig('gps', userinfo);
 
-  static bool bypassProximity(dynamic userinfo) =>
+  /// พิกัดจำลองตอนอ่าน GPS — bypass หรือโหมด Demo (กัน emulator ค้างหาตำแหน่ง)
+  static bool useSimulatedGpsLocation([dynamic userinfo]) {
+    if (bypassGps(userinfo)) {
+      return true;
+    }
+    return MobileConfigService.instance.config.flags.demoModeActive;
+  }
+
+  static bool bypassProximity([dynamic userinfo]) =>
       _bypassFromConfig('proximity', userinfo);
 
-  static bool bypassCheckinGate(dynamic userinfo) =>
+  static bool bypassCheckinGate([dynamic userinfo]) =>
       _bypassFromConfig('checkin_gate', userinfo);
 
-  static bool bypassBacklogGate(dynamic userinfo) =>
+  static bool bypassBacklogGate([dynamic userinfo]) =>
       _bypassFromConfig('backlog_gate', userinfo);
 
-  static bool bypassScheduledDueGate(dynamic userinfo) =>
+  static bool bypassScheduledDueGate([dynamic userinfo]) =>
       _bypassFromConfig('scheduled_due_gate', userinfo);
 
   /// บังคับเคลียร์งานเก็บขนค้างก่อนเห็นรายการวันนี้ (ตามตั้งค่าหลังบ้าน)
@@ -88,7 +96,7 @@ class MobileAppPolicy {
     return flags.skipHospitalTankQrCheck || flags.bypassTankQr;
   }
 
-  static bool bypassWorkRouteScope(dynamic userinfo) =>
+  static bool bypassWorkRouteScope([dynamic userinfo]) =>
       _bypassFromConfig('work_route_scope', userinfo);
 
   /// โหมดฝึกอบรมหรือ demo — ข้ามกล้องสแกน QR แล้วใช้รหัสจำลอง

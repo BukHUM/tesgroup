@@ -21,6 +21,7 @@ import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
 import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/hosptransection/weigh_flow_log.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/mobile_sign_mode_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/inline_loading_banner.dart';
@@ -63,18 +64,23 @@ class _HospTransctionState extends State<HospTransction> {
       onChanged: () => setState(() {}),
       isMounted: () => mounted,
     );
-    GeoLocateServices().getUserLocation().then((gps) {
-      _session.posGPS = gps;
-    }).catchError((_) {
-      if (!mounted) return;
-      Services().flushBarAlert(
-        context,
-        'GPS error!!!',
-        'ไม่สามารถค้นหาตำแหน่งของคุณได้!!!',
-        15,
-        true,
-      );
-    });
+    if (MobileAppPolicy.useSimulatedGpsLocation()) {
+      _session.posGPS = GeoLocateServices.demoBangkokPosition();
+    } else {
+      GeoLocateServices().resolveUserLocation().then((gps) {
+        if (!mounted) return;
+        _session.posGPS = gps;
+      }).catchError((_) {
+        if (!mounted) return;
+        Services().flushBarAlert(
+          context,
+          'GPS error!!!',
+          'ไม่สามารถค้นหาตำแหน่งของคุณได้!!!',
+          15,
+          true,
+        );
+      });
+    }
     Future.delayed(const Duration(milliseconds: 10), _bootstrap);
   }
 
@@ -255,14 +261,6 @@ class _HospTransctionState extends State<HospTransction> {
       return;
     }
 
-    if (!mounted) return;
-    Services().flushBarAlert(
-      context,
-      'ชั่งน้ำหนัก',
-      'กำลังเปิด…',
-      2,
-      true,
-    );
     await _actions.openScanQr();
   }
 

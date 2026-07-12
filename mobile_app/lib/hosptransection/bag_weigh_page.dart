@@ -118,7 +118,7 @@ class _BagWeighPageState extends State<BagWeighPage> {
       double? lat;
       double? lng;
       try {
-        final gps = await GeoLocateServices().getUserLocation();
+        final gps = await GeoLocateServices().resolveUserLocation();
         lat = gps.latitude;
         lng = gps.longitude;
       } catch (_) {
