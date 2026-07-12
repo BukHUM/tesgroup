@@ -134,4 +134,6 @@
         </div>
     @endif
 </div>
+
+@include('users.partials.image-lightbox-init')
 @endsection

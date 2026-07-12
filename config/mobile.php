@@ -247,4 +247,116 @@ return [
         'contact_phone' => env('MOBILE_PRIVACY_CONTACT_PHONE', ''),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Section previews on /settings/mobile (screenshot + caption per section)
+    | Images live under public/ — see docs/MOBILE_SETTINGS_PREVIEWS.md
+    |--------------------------------------------------------------------------
+    */
+    'settings_previews' => [
+        'rules-checkin-gate' => [
+            'image' => 'images/mobile-settings/previews/rules-checkin-gate.jpg',
+            'alt' => 'หน้า Home ถูกล็อก / สแกนบัตรเข้างาน',
+            'caption' => 'แสดงที่หน้า Home และหน้าสแกนบัตรเข้างาน',
+            'impacts' => [
+                'โหมดล็อกเมนู / ชั่วโมงค้าง → ล็อกเมนูเหลือแค่สแกนบัตร',
+                'รัศมี รพ. / โรงกำจัด → ข้อความระยะตอนเช็คอิน',
+            ],
+        ],
+        'rules-collection' => [
+            'image' => 'images/mobile-settings/previews/rules-collection.jpg',
+            'alt' => 'หน้ารายการเก็บขนมูลฝอย',
+            'caption' => 'แสดงที่เมนูรวมรายการเก็บขน และขั้นตอนยืนยันตัวตน',
+            'impacts' => [
+                'บังคับเคลียร์งานค้าง / ตามกำหนด → ซ่อนรายการวันนี้จนกว่าจะเคลียร์',
+                'ข้าม QR ถัง → ข้ามตรวจถังตอนชั่ง/ขึ้นรถ',
+                'วิธียืนยัน TES / ลูกค้า / โรงกำจัด → หน้าลายเซ็นหรือ PIN',
+            ],
+        ],
+        'rules-start-work' => [
+            'image' => 'images/mobile-settings/previews/rules-start-work.jpg',
+            'alt' => 'หน้ารายการโรงกำจัด / เช็คอินเริ่มงาน',
+            'caption' => 'แสดงที่เมนูโรงกำจัด และหน้าเช็คอินเริ่มงาน',
+            'impacts' => [
+                'บังคับ GPS → ขอเปิด GPS ก่อนเข้าเมนู',
+                'เช็คอินนอกพื้นที่ / แสดงโรงทั้งหมด → รายการและระยะเช็คอิน',
+                'กล่องเลือกโรงกำจัด → หน้าสแกนเข้างาน',
+            ],
+        ],
+        'rules-end-day' => [
+            'image' => 'images/mobile-settings/previews/rules-end-day.jpg',
+            'alt' => 'หน้าปิดงาน / คืนอุปกรณ์',
+            'caption' => 'แสดงที่เมนูปิดงาน / คืนอุปกรณ์',
+            'impacts' => [
+                'บังคับคืนอุปกรณ์ → ต้องสแกนคืนครบก่อนกดจบวัน',
+            ],
+        ],
+        'rules-departure' => [
+            'image' => 'images/mobile-settings/previews/rules-departure.jpg',
+            'alt' => 'เงื่อนไขก่อนกดเดินทาง',
+            'caption' => 'แสดงข้อความบล็อกก่อนกด「เดินทาง」ที่หน้าเช็คอินเตรียมงาน',
+            'impacts' => [
+                'บังคับสแกนพนักงาน / รถ / อุปกรณ์ / ถัง → เงื่อนไขก่อนเดินทาง',
+            ],
+        ],
+        'rules-logging' => [
+            'image' => 'images/mobile-settings/previews/rules-logging.jpg',
+            'alt' => 'หน้า Debug log ในแอป',
+            'caption' => 'Log ส่งขึ้นเซิร์ฟเวอร์เบื้องหลัง — ดูไฟล์ในแอปได้จากหน้า Debug log',
+            'impacts' => [
+                'ส่ง log ขึ้นเซิร์ฟเวอร์ → POST api/mobile/logs (ไม่มี UI หลักบน Home)',
+            ],
+        ],
+        'rules-maintenance' => [
+            'image' => 'images/mobile-settings/previews/rules-maintenance.jpg',
+            'alt' => 'ข้อความปิดปรับปรุงบนหน้า login',
+            'caption' => 'แสดงบนหน้า login และบังคับออกจากระบบเมื่อเปิดโหมด',
+            'impacts' => [
+                'ปิดปรับปรุง + ข้อความ → บล็อก login / บังคับ logout',
+                'เมนูทำรายการฉุกเฉิน → ปุ่มบนหน้า login',
+            ],
+        ],
+        'home-global-menus' => [
+            'image' => 'images/mobile-settings/previews/home-global-menus.jpg',
+            'alt' => 'หน้า Home พร้อมปุ่มเมนูทั้งหมด',
+            'caption' => 'แสดง/ซ่อนปุ่มเมนูบนหน้าแรกของแอป',
+            'impacts' => [
+                'เมนู master แต่ละปุ่ม → เปิด/ปิดไทล์บน Home ทั้งองค์กร',
+                'รายละเอียดพนักงาน → การ์ดโปรไฟล์บน Home',
+            ],
+        ],
+        'home-by-role' => [
+            'image' => 'images/mobile-settings/previews/home-by-role.jpg',
+            'alt' => 'หน้า Home ตามบทบาทพร้อม widget',
+            'caption' => 'แสดง widget และเมนูตามบทบาทบนหน้าแรก',
+            'impacts' => [
+                'Widget / เมนูต่อบทบาท → แผงและปุ่มบน Home ของบทบาทนั้น',
+            ],
+        ],
+        'demo-mode' => [
+            'image' => 'images/mobile-settings/previews/demo-mode.jpg',
+            'alt' => 'แอปในโหมดทดสอบ',
+            'caption' => 'โหมดทดสอบทั้งระบบ — เปิดใช้ bypass และ banner',
+            'impacts' => [
+                'เปิดโหมดทดสอบ → ใช้ตัวเลือก bypass และ banner ด้านล่าง',
+            ],
+        ],
+        'demo-bypass' => [
+            'image' => 'images/mobile-settings/previews/demo-bypass.jpg',
+            'alt' => 'หน้าจอที่ข้าม gate ได้ในโหมดทดสอบ',
+            'caption' => 'ข้ามกฎ GPS / ระยะ / ล็อกเมนู / งานค้าง เมื่อโหมดทดสอบเปิด',
+            'impacts' => [
+                'bypass แต่ละตัว → ข้าม gate ที่เกี่ยวข้องบนแอปและ API',
+            ],
+        ],
+        'demo-banner' => [
+            'image' => 'images/mobile-settings/previews/demo-banner.jpg',
+            'alt' => 'Banner โหมดทดสอบบนแอป',
+            'caption' => 'แถบข้อความเตือนด้านบนของแอปเมื่อโหมดทดสอบเปิด',
+            'impacts' => [
+                'แสดง banner + ข้อความ → แถบบนหน้าจอแอป',
+            ],
+        ],
+    ],
+
 ];
