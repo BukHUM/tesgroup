@@ -37,13 +37,15 @@ HospitalListDerivedStats deriveHospitalCollectionStats(
     final doc = normalizeDocYmd(e.docdate);
     if (doc == today) {
       todayAllCount++;
-      if (e.isCompleted) {
+      if (e.isDriverStatsCompleted) {
         completed++;
       }
       if (e.isOperationallyInProgress) {
         inProgress++;
       }
-      if (isOpenCollectionJob(e) && !e.hasDeparted) {
+      if (isOpenCollectionJob(e) &&
+          !e.hasDeparted &&
+          !e.isDriverStatsCompleted) {
         remaining++;
       }
     }

@@ -20,6 +20,7 @@ import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/widgets/employee_profile_card.dart';
 import 'package:flutterapp/widgets/home_collection_stats_panel.dart';
 import 'package:flutterapp/widgets/home_executive_overview_panel.dart';
+import 'package:flutterapp/widgets/home_factory_ops_stats_panel.dart';
 import 'package:flutterapp/widgets/mobile_demo_banner.dart';
 import 'package:flutterapp/widgets/mobile_offline_status_banner.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
@@ -273,6 +274,20 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                           child: Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: HomeCollectionStatsPanel(userinfo: _userinfo),
+                          ),
+                        );
+                      },
+                    ),
+                    ListenableBuilder(
+                      listenable: MobileConfigService.instance,
+                      builder: (context, _) {
+                        if (!MobileAppPolicy.showHomeWidget('factory_ops_stats')) {
+                          return const SliverToBoxAdapter(child: SizedBox.shrink());
+                        }
+                        return SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: HomeFactoryOpsStatsPanel(userinfo: _userinfo),
                           ),
                         );
                       },

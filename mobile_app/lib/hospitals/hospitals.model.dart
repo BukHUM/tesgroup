@@ -176,8 +176,12 @@ class HospitalsModel {
       status == 'en_route_factory';
   bool get isCompleted => status == 'completed';
 
-  /// กำลังดำเนินการ — ตั้งแต่กดออกเดินทางจนถึงก่อนศูนย์กำจัดเสร็จ
-  bool get isOperationallyInProgress => !isCompleted && hasDeparted;
+  /// เสร็จฝั่งคนขับ — รวมชั่งทั้งคันแล้ว (รออนุมัติโรง)
+  bool get isDriverStatsCompleted => isCompleted || factoryWeighingComplete;
+
+  /// กำลังดำเนินการ — ตั้งแต่กดออกเดินทางจนถึงก่อนชั่งทั้งคัน/เสร็จสิ้น
+  bool get isOperationallyInProgress =>
+      !isDriverStatsCompleted && hasDeparted;
     Map<String, dynamic> toJson() {
     final Map<String, dynamic> data = <String, dynamic>{};
       data['id']=id;

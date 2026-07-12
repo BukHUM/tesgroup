@@ -22,6 +22,7 @@ class MobileHomeLayoutDefinition
         'server_clock',
         'employee_profile',
         'collection_stats',
+        'factory_ops_stats',
         'executive_overview',
         'menu_tiles',
     ];
@@ -33,7 +34,7 @@ class MobileHomeLayoutDefinition
     {
         return match ($code) {
             Dashboard::CODE_EXECUTIVE => [
-                'widgets' => ['server_clock', 'executive_overview', 'menu_tiles'],
+                'widgets' => ['server_clock', 'executive_overview', 'factory_ops_stats', 'menu_tiles'],
                 'menus' => [
                     'collection' => true,
                     'factory' => true,
@@ -45,7 +46,13 @@ class MobileHomeLayoutDefinition
                 ],
             ],
             Dashboard::CODE_ADMIN => [
-                'widgets' => ['server_clock', 'employee_profile', 'collection_stats', 'menu_tiles'],
+                'widgets' => [
+                    'server_clock',
+                    'employee_profile',
+                    'collection_stats',
+                    'factory_ops_stats',
+                    'menu_tiles',
+                ],
                 'menus' => self::allMenus(true),
             ],
             default => [

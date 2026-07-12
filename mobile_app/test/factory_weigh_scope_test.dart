@@ -139,4 +139,26 @@ void main() {
     expect(cars.length, 2);
     expect(cars.map((c) => c.carNo).toList(), ['1ฒร 1343', 'กข 999']);
   });
+
+  test('isFactoryItemActionsLocked locks whole car+factory group', () {
+    final items = [
+      _item(id: '1', carId: '10', factoryId: '2')
+        ..factoryWeighingComplete = true,
+      _item(id: '2', carId: '10', factoryId: '2'),
+      _item(id: '3', carId: '11', factoryId: '2'),
+    ];
+
+    expect(
+      isFactoryItemActionsLocked(item: items[0], allItems: items),
+      isTrue,
+    );
+    expect(
+      isFactoryItemActionsLocked(item: items[1], allItems: items),
+      isTrue,
+    );
+    expect(
+      isFactoryItemActionsLocked(item: items[2], allItems: items),
+      isFalse,
+    );
+  });
 }

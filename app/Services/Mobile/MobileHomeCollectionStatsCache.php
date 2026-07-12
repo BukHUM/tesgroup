@@ -16,7 +16,7 @@ final class MobileHomeCollectionStatsCache
      */
     public function statsForUser(int $userId): array
     {
-        $key = 'mobile_home_stats:v1:'.$userId.':'.now()->format('Y-m-d');
+        $key = 'mobile_home_stats:v2:'.$userId.':'.now()->format('Y-m-d');
 
         return Cache::remember($key, self::TTL_SECONDS, function () use ($userId): array {
             return app(MobileHomeCollectionStatsService::class)->statsForUser($userId);
@@ -25,6 +25,8 @@ final class MobileHomeCollectionStatsCache
 
     public function forgetForUser(int $userId): void
     {
+        Cache::forget('mobile_home_stats:v2:'.$userId.':'.now()->format('Y-m-d'));
+        // Legacy key from before driver-weigh-complete semantics
         Cache::forget('mobile_home_stats:v1:'.$userId.':'.now()->format('Y-m-d'));
     }
 }

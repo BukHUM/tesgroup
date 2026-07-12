@@ -56,10 +56,26 @@ class MobileHomeCollectionStatsServiceTest extends TestCase
 
     public function test_employee_scope_zero_user_yields_empty_result(): void
     {
-        /** @var Builder $query */
+        /** @var \Illuminate\Database\Query\Builder $query */
         $query = DB::table('tb_transaction');
         MobileEmployeeTransactionScope::constrain($query, 0);
 
         $this->assertStringContainsString('0 = 1', $query->toSql());
+    }
+
+    public function test_driver_weigh_complete_sql_mentions_factory_visit_when_tables_exist(): void
+    {
+        $sql = app(\App\Services\Mobile\MobileHomeCollectionStatsService::class)
+            ->driverWeighCompleteSql('tb_transaction');
+
+        if (
+            \App\Support\SchemaCache::hasTable('tb_factory_visit')
+            && \App\Support\SchemaCache::hasTable('tb_factory_visit_transaction')
+        ) {
+            $this->assertStringContainsString('tb_factory_visit', $sql);
+            $this->assertStringContainsString('tare_weight_kg', $sql);
+        } else {
+            $this->assertSame('0', $sql);
+        }
     }
 }

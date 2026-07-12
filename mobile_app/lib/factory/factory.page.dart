@@ -926,40 +926,38 @@ class _FactoryPageState extends State<FactoryPage> {
   }
 
   Widget expandScanQrCode(HospitalsModel d) {
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: TesGradientActionButton(
-            label: 'แผนที่',
-            gradientColors: AppGradients.mapNav,
-            onPressed: () {
-              FactoryServices().openMapsSheet(
-                context,
-                d.hospitalname,
-                d.hospitalname,
-                d.hosptlat,
-                d.hostlong,
-              );
-            },
+    final locked = isFactoryItemActionsLocked(item: d, allItems: data);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (locked) ...[
+          Text(
+            'ชั่งทั้งคันแล้ว — ไม่ต้องทำทีละรายการ',
+            style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray500),
           ),
-        ),
-        const SizedBox(width: AppTheme.gapSm),
-        Expanded(
-          child: TesGradientActionButton(
-            label: 'นำถังลง',
-            gradientColors: AppGradients.unload,
-            enabled: !d.factoryWeighingComplete,
-            onPressed: () => gotoChangePage(d),
-          ),
-        ),
-        const SizedBox(width: AppTheme.gapSm),
-        Expanded(
-          child: TesGradientActionButton(
-            label: 'น้ำหนัก',
-            subtitle: '${Services().fnnum(d.sumwg, 2)} กก',
-            gradientColors: AppGradients.factory,
-            onPressed: () => gotoFacoryDTLPage(d),
-          ),
+          const SizedBox(height: AppTheme.gapSm),
+        ],
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: TesGradientActionButton(
+                label: 'นำถังลง',
+                gradientColors: AppGradients.unload,
+                enabled: !locked,
+                onPressed: () => gotoChangePage(d),
+              ),
+            ),
+            const SizedBox(width: AppTheme.gapSm),
+            Expanded(
+              child: TesGradientActionButton(
+                label: 'น้ำหนัก',
+                subtitle: '${Services().fnnum(d.sumwg, 2)} กก',
+                gradientColors: AppGradients.factory,
+                enabled: !locked,
+                onPressed: () => gotoFacoryDTLPage(d),
+              ),
+            ),
+          ],
         ),
       ],
     );

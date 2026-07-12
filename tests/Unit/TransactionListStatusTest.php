@@ -191,6 +191,21 @@ class TransactionListStatusTest extends TestCase
         $this->assertFalse(TransactionListStatus::isMobileStatsInProgress($row));
     }
 
+    public function test_mobile_stats_treats_driver_weigh_complete_as_completed(): void
+    {
+        $row = (object) [
+            'departure_started_at' => now()->subHours(2)->toDateTimeString(),
+            'checked_in_at' => now()->subHour()->toDateTimeString(),
+            'hospital_checked_out_at' => now()->subMinutes(30)->toDateTimeString(),
+            'completed_at' => null,
+            'factory_weighing_complete' => true,
+        ];
+
+        $this->assertTrue(TransactionListStatus::isMobileStatsCompleted($row));
+        $this->assertFalse(TransactionListStatus::isMobileStatsInProgress($row));
+        $this->assertFalse(TransactionListStatus::isMobileStatsRemaining($row));
+    }
+
     public function test_can_check_out_hospital_after_check_in(): void
     {
         $row = (object) [

@@ -9,6 +9,7 @@ use App\Services\Factory\FactoryVisitService;
 use App\Services\Factory\FactoryWeighingService;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileFactoryBuiltListCache;
+use App\Services\Mobile\MobileHomeCollectionStatsCache;
 use App\Services\Mobile\MobileMenuGate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -255,6 +256,7 @@ class MobileFactoryVisitController extends Controller
         $user = MobileAuthUserResolver::toUser($request->user());
         if ($user !== null) {
             app(MobileFactoryBuiltListCache::class)->forget($user);
+            app(MobileHomeCollectionStatsCache::class)->forgetForUser((int) $user->id);
         }
     }
 }

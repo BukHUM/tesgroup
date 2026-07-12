@@ -97,11 +97,16 @@ final class TransactionListStatus
     }
 
     /**
-     * สถิติแอปมือถือ — กำลังดำเนินการ (ตั้งแต่กดออกเดินทางจนถึงก่อนศูนย์กำจัดกดเสร็จ)
+     * สถิติแอปมือถือ — กำลังดำเนินการ (งานที่คนขับรถ/เก็บขนยังทำอยู่)
+     * ไม่รวมรายการที่ชั่งทั้งคันเสร็จแล้ว (รออนุมัติโรง) — นับเป็นเสร็จฝั่งคนขับ
      */
     public static function isMobileStatsInProgress(object $row): bool
     {
-        return ! self::hasCompleted($row) && self::hasOperationalActivity($row);
+        if (self::hasCompleted($row) || self::isDriverWeighComplete($row)) {
+            return false;
+        }
+
+        return self::hasOperationalActivity($row);
     }
 
     /**
@@ -109,15 +114,30 @@ final class TransactionListStatus
      */
     public static function isMobileStatsRemaining(object $row): bool
     {
-        return ! self::hasCompleted($row) && ! self::hasOperationalActivity($row);
+        if (self::hasCompleted($row) || self::isDriverWeighComplete($row)) {
+            return false;
+        }
+
+        return ! self::hasOperationalActivity($row);
     }
 
     /**
-     * สถิติแอปมือถือ — เสร็จสิ้น (ศูนย์กำจัดบันทึก completed_at)
+     * สถิติแอปมือถือ — เสร็จสิ้นฝั่งคนขับ (completed_at หรือชั่งทั้งคันแล้ว)
      */
     public static function isMobileStatsCompleted(object $row): bool
     {
-        return self::hasCompleted($row);
+        return self::hasCompleted($row) || self::isDriverWeighComplete($row);
+    }
+
+    /** ชั่งทั้งคันเสร็จแล้ว — จาก flag ที่ enrich ใน FAC list */
+    public static function isDriverWeighComplete(object $row): bool
+    {
+        $flag = $row->factory_weighing_complete ?? null;
+        if ($flag === true || $flag === 1 || $flag === '1' || $flag === 'true') {
+            return true;
+        }
+
+        return false;
     }
 
     public static function hasCheckedIn(object $row): bool

@@ -196,3 +196,23 @@ FactoryWeighScope? resolveFactoryWeighScope({
   }
   return best;
 }
+
+/// After full-truck weigh for this car+factory, per-row Map/Unload/Weight are locked.
+bool isFactoryItemActionsLocked({
+  required HospitalsModel item,
+  required List<HospitalsModel> allItems,
+}) {
+  if (item.factoryWeighingComplete) {
+    return true;
+  }
+  final carId = int.tryParse(item.carid) ?? 0;
+  final factoryId = int.tryParse(item.factoryid) ?? 0;
+  if (carId <= 0 || factoryId <= 0) {
+    return false;
+  }
+  return allItems.any((other) {
+    if (!other.factoryWeighingComplete) return false;
+    return (int.tryParse(other.carid) ?? 0) == carId &&
+        (int.tryParse(other.factoryid) ?? 0) == factoryId;
+  });
+}

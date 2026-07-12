@@ -13,12 +13,14 @@ class MobileExecutiveOverviewLayoutTest extends TestCase
         $layout = MobileHomeLayoutDefinition::presetForCode(Dashboard::CODE_EXECUTIVE);
 
         $this->assertContains('executive_overview', $layout['widgets']);
+        $this->assertContains('factory_ops_stats', $layout['widgets']);
         $this->assertNotContains('collection_stats', $layout['widgets']);
     }
 
     public function test_executive_overview_is_valid_widget_key(): void
     {
         $this->assertContains('executive_overview', MobileHomeLayoutDefinition::WIDGET_KEYS);
+        $this->assertContains('factory_ops_stats', MobileHomeLayoutDefinition::WIDGET_KEYS);
     }
 
     public function test_default_dashboard_preset_includes_collection_stats(): void

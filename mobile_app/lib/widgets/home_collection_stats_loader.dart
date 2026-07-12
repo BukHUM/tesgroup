@@ -55,6 +55,15 @@ HomeCollectionStatsSnapshot homeCollectionStatsSnapshotFromApiRow(
     overdue: readHomeCollectionStatsInt(m, 'overdue') ?? 0,
     scheduledDue: readHomeCollectionStatsInt(m, 'scheduled_due') ?? 0,
     pendingBacklog: readHomeCollectionStatsInt(m, 'pending_backlog') ?? 0,
+    pendingFactoryApprovalVisits:
+        readHomeCollectionStatsInt(m, 'pending_factory_approval_visits') ?? 0,
+    pendingFactoryApprovalTransactions: readHomeCollectionStatsInt(
+          m,
+          'pending_factory_approval_transactions',
+        ) ??
+        0,
+    factoryApprovedVisitsToday:
+        readHomeCollectionStatsInt(m, 'factory_approved_visits_today') ?? 0,
     updatedAt: DateTime.now(),
   );
 }
