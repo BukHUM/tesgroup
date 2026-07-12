@@ -225,7 +225,8 @@ AppAlertSheetTone appAlertToneFromText(String title, String message) {
     return AppAlertSheetTone.error;
   }
   if (blob.contains('คำเตือน') ||
-      blob.contains('warning')) {
+      blob.contains('warning') ||
+      blob.contains('นอกพื้นที่')) {
     return AppAlertSheetTone.warning;
   }
   if (blob.contains('สำเร็จ') ||

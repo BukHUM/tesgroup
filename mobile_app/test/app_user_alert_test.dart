@@ -129,4 +129,39 @@ void main() {
 
     await tester.pump(const Duration(seconds: 3));
   });
+
+  testWidgets('success title shows สำเร็จ pill even when isError defaults true', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Builder(
+          builder: (context) {
+            return Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () {
+                    AppUserAlert.showAlert(
+                      context,
+                      'สำเร็จ',
+                      'ลบพนักงานออกจากรายการสแกนแล้ว',
+                    );
+                  },
+                  child: const Text('show'),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('show'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('สำเร็จ'), findsWidgets);
+    expect(find.text('ไม่สำเร็จ'), findsNothing);
+    expect(find.text('ลบพนักงานออกจากรายการสแกนแล้ว'), findsOneWidget);
+  });
 }

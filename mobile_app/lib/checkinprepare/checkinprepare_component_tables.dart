@@ -303,7 +303,7 @@ mixin CheckInPrepareComponentTables {
   ) {
     return _tankList(
       context: context,
-      rows: _numberedTankRows(contrl.tanksScannedOntoCarThisSession),
+      rows: _numberedTankRows(contrl.prepareTanksOnCar),
       accentColor: AppTheme.primary600,
       highlightNewScans: true,
       contrl: contrl,

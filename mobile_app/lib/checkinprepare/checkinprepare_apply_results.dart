@@ -5,8 +5,38 @@ import 'package:flutterapp/checkinprepare/checkinprepare_api_messages.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_dialogs.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_tank_models.dart';
+import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/utils/app_user_alert.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/utils/services_models.dart';
+
+/// Whether to show the post-check-in「นอกพื้นที่」notice.
+///
+/// Skipped in Demo/training / proximity-bypass — check-in already succeeded.
+bool shouldShowOutsideFactoryCheckinNotice({
+  required bool showOutsideFactoryAlert,
+  required bool outsideFactoryArea,
+  required dynamic userinfo,
+}) {
+  if (!showOutsideFactoryAlert || !outsideFactoryArea) {
+    return false;
+  }
+  if (MobileAppPolicy.bypassProximity(userinfo)) {
+    return false;
+  }
+  if (MobileAppPolicy.isTrainingMode(userinfo)) {
+    return false;
+  }
+  if (MobileAppPolicy.effectiveDemo(userinfo)) {
+    return false;
+  }
+  if (MobileConfigService.instance.config.flags.demoModeActive) {
+    return false;
+  }
+  return true;
+}
 
 /// API result handlers for [CheckInPrepareController].
 class CheckInPrepareApplyResults {
@@ -67,18 +97,33 @@ class CheckInPrepareApplyResults {
             ? incoming.any((row) => row.dataType == 'emp')
             : incoming.last.dataType == 'emp');
 
-    if (showOutsideFactoryAlert &&
-        scannedIsEmployee &&
-        fieldAlert is Map &&
-        fieldAlert['outside_factory_area'] == true) {
-      var msg = fieldAlert['message']?.toString() ??
-          'เช็คอินนอกพื้นที่โรงกำจัด — ระบบบันทึกแล้ว';
+    final outsideFactory = fieldAlert is Map &&
+        fieldAlert['outside_factory_area'] == true;
+    if (scannedIsEmployee &&
+        shouldShowOutsideFactoryCheckinNotice(
+          showOutsideFactoryAlert: showOutsideFactoryAlert,
+          outsideFactoryArea: outsideFactory,
+          userinfo: controller.userinfo,
+        )) {
+      var msg = fieldAlert['message']?.toString().trim() ?? '';
+      if (msg.isEmpty) {
+        msg = 'เช็คอินนอกพื้นที่โรงกำจัด — ระบบบันทึกแล้ว';
+      } else if (!msg.contains('บันทึก')) {
+        msg = '$msg\nระบบบันทึกการเช็คอินแล้ว';
+      }
       final coordRow = incoming.isNotEmpty ? incoming.last : null;
       if (coordRow != null && coordRow.hasCoordinates) {
         msg = '$msg\nพิกัด: ${coordRow.locationSummary}';
       }
+      // Warning — not failure (check-in already saved).
       unawaited(
-        showCheckInPrepareAlert(ctx ?? context, 'เช็คอินนอกพื้นที่', msg),
+        showCheckInPrepareAlert(
+          ctx ?? context,
+          'เช็คอินนอกพื้นที่',
+          msg,
+          isError: false,
+          tone: AppUserAlertTone.warning,
+        ),
       );
     }
 

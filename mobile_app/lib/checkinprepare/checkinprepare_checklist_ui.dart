@@ -3,7 +3,7 @@ import 'package:flutterapp/checkinprepare/checkinprepare_checklist_logic.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Checklist card + incomplete alert + collection CTA (prepare-before-departure).
+/// Checklist card + incomplete alert (CTA lives in [CheckInPrepareGoCollectionBar]).
 class CheckInPrepareChecklistPanel extends StatelessWidget {
   const CheckInPrepareChecklistPanel({
     super.key,
@@ -12,7 +12,6 @@ class CheckInPrepareChecklistPanel extends StatelessWidget {
     required this.onToggleExpand,
     required this.onRowPrimaryAction,
     required this.detailBuilder,
-    required this.onGoCollection,
   });
 
   final CheckInPrepareChecklistSnapshot snapshot;
@@ -20,7 +19,6 @@ class CheckInPrepareChecklistPanel extends StatelessWidget {
   final ValueChanged<CheckInPrepareChecklistKind> onToggleExpand;
   final ValueChanged<CheckInPrepareChecklistItem> onRowPrimaryAction;
   final Widget Function(CheckInPrepareChecklistKind kind) detailBuilder;
-  final VoidCallback? onGoCollection;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +26,8 @@ class CheckInPrepareChecklistPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'เตรียมความพร้อมก่อนเดินทาง',
+          'สแกนบัตรพนักงานและอุปกรณ์',
+          textAlign: TextAlign.center,
           style: GoogleFonts.prompt(
             fontSize: 20,
             fontWeight: FontWeight.w700,
@@ -38,6 +37,7 @@ class CheckInPrepareChecklistPanel extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           'กรุณาสแกนรายการด้านล่างให้ครบก่อนไปเก็บขน',
+          textAlign: TextAlign.center,
           style: GoogleFonts.prompt(
             fontSize: 13,
             fontWeight: FontWeight.w500,
@@ -75,53 +75,90 @@ class CheckInPrepareChecklistPanel extends StatelessWidget {
           const SizedBox(height: AppTheme.gapMd),
           _IncompleteAlert(titles: snapshot.missingTitles),
         ],
-        const SizedBox(height: AppTheme.gapLg),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            key: const Key('checkin_prepare_go_collection'),
-            onPressed: onGoCollection,
-            icon: Icon(
-              onGoCollection == null
-                  ? Icons.lock_outline_rounded
-                  : Icons.local_shipping_outlined,
-              size: 20,
-            ),
-            label: Text(
-              'ไปรายการเก็บขน',
-              style: GoogleFonts.prompt(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+      ],
+    );
+  }
+}
+
+/// Sticky bottom CTA — ชิดขอบล่างหน้าจอ
+class CheckInPrepareGoCollectionBar extends StatelessWidget {
+  const CheckInPrepareGoCollectionBar({
+    super.key,
+    required this.enabled,
+    required this.onPressed,
+  });
+
+  final bool enabled;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      elevation: 8,
+      shadowColor: Colors.black26,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.screenPaddingH,
+            AppTheme.gapMd,
+            AppTheme.screenPaddingH,
+            AppTheme.gapMd,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const Key('checkin_prepare_go_collection'),
+                  onPressed: enabled ? onPressed : null,
+                  icon: Icon(
+                    enabled
+                        ? Icons.local_shipping_outlined
+                        : Icons.lock_outline_rounded,
+                    size: 20,
+                  ),
+                  label: Text(
+                    'ไปรายการเก็บขน',
+                    style: GoogleFonts.prompt(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor:
+                        enabled ? AppTheme.primary700 : AppTheme.gray300,
+                    foregroundColor:
+                        enabled ? Colors.white : AppTheme.gray600,
+                    disabledBackgroundColor: AppTheme.gray300,
+                    disabledForegroundColor: AppTheme.gray600,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(AppTheme.radiusMd),
+                    ),
+                  ),
+                ),
               ),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: onGoCollection == null
-                  ? AppTheme.gray300
-                  : AppTheme.primary700,
-              foregroundColor:
-                  onGoCollection == null ? AppTheme.gray600 : Colors.white,
-              disabledBackgroundColor: AppTheme.gray300,
-              disabledForegroundColor: AppTheme.gray600,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              ),
-            ),
+              if (!enabled) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'เมื่อสแกนครบถ้วน ปุ่ม「ไปรายการเก็บขน」จะใช้งานได้',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.prompt(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.gray500,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
-        if (onGoCollection == null) ...[
-          const SizedBox(height: 8),
-          Text(
-            'เมื่อสแกนครบถ้วน ปุ่ม「ไปรายการเก็บขน」จะใช้งานได้',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.prompt(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: AppTheme.gray500,
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }

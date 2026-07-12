@@ -48,11 +48,22 @@ class AppUserAlert {
   static AppUserAlertTone _toneFromFlags({
     required bool isError,
     AppUserAlertTone? tone,
+    String title = '',
+    String message = '',
   }) {
     if (tone != null) {
       return tone;
     }
-    return isError ? AppUserAlertTone.error : AppUserAlertTone.info;
+    // Prefer wording (e.g. title「สำเร็จ」) over default isError:true —
+    // otherwise success flows show a red「ไม่สำเร็จ」pill.
+    final inferred = appAlertToneFromText(title, message);
+    return switch (inferred) {
+      AppAlertSheetTone.success => AppUserAlertTone.success,
+      AppAlertSheetTone.warning => AppUserAlertTone.warning,
+      AppAlertSheetTone.error => AppUserAlertTone.error,
+      AppAlertSheetTone.info =>
+        isError ? AppUserAlertTone.error : AppUserAlertTone.info,
+    };
   }
 
   static AppAlertSheetTone _toSheetTone(AppUserAlertTone tone) {
@@ -85,7 +96,12 @@ class AppUserAlert {
     // Kept for API compatibility with former Flushbar duration.
     int? durationSeconds,
   }) async {
-    final resolvedTone = _toneFromFlags(isError: isError, tone: tone);
+    final resolvedTone = _toneFromFlags(
+      isError: isError,
+      tone: tone,
+      title: title,
+      message: message,
+    );
     final displayTitle = title.trim().isEmpty ? 'แจ้งเตือน' : title.trim();
     final displayBody = message.trim().isEmpty ? displayTitle : message.trim();
     // Sheet waits for ตกลง; durationSeconds is unused (legacy Flushbar API).
@@ -141,7 +157,12 @@ class AppUserAlert {
   }) async {
     final displayTitle = title.trim().isEmpty ? 'แจ้งเตือน' : title.trim();
     final displayBody = content.trim().isEmpty ? displayTitle : content.trim();
-    final resolvedTone = _toneFromFlags(isError: isError, tone: tone);
+    final resolvedTone = _toneFromFlags(
+      isError: isError,
+      tone: tone,
+      title: displayTitle,
+      message: displayBody,
+    );
     // showModal / bannerSeconds kept for API compatibility; always use sheet.
     assert(bannerSeconds == null || bannerSeconds >= 0);
     assert(showModal || !showModal);

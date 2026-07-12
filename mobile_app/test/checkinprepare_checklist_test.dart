@@ -146,14 +146,17 @@ void main() {
               onToggleExpand: (_) {},
               onRowPrimaryAction: (_) {},
               detailBuilder: (_) => const SizedBox.shrink(),
-              onGoCollection: null,
             ),
+          ),
+          bottomNavigationBar: CheckInPrepareGoCollectionBar(
+            enabled: false,
+            onPressed: () {},
           ),
         ),
       ),
     );
 
-    expect(find.text('เตรียมความพร้อมก่อนเดินทาง'), findsOneWidget);
+    expect(find.text('สแกนบัตรพนักงานและอุปกรณ์'), findsOneWidget);
     expect(find.text('ยังสแกนไม่ครบ'), findsOneWidget);
     expect(find.text('• บัตรพนักงาน'), findsOneWidget);
     expect(
@@ -194,8 +197,11 @@ void main() {
               onToggleExpand: (_) {},
               onRowPrimaryAction: (_) {},
               detailBuilder: (_) => const SizedBox.shrink(),
-              onGoCollection: () => tapped = true,
             ),
+          ),
+          bottomNavigationBar: CheckInPrepareGoCollectionBar(
+            enabled: true,
+            onPressed: () => tapped = true,
           ),
         ),
       ),

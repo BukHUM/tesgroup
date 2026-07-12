@@ -89,7 +89,7 @@ class CheckInPrepareChecklistLogic {
     final equipment =
         contrl.datas.where((d) => d.dataType == 'other').toList(growable: false);
     final hasCar = contrl.hasActiveCarInSession;
-    final tanks = contrl.tanksScannedOntoCarThisSession;
+    final tanks = contrl.prepareTanksOnCar;
     final bypass = MobileAppPolicy.bypassDeparturePrerequisites(userinfo);
 
     final items = <CheckInPrepareChecklistItem>[

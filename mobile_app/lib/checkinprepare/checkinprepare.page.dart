@@ -71,6 +71,9 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
       }
       contrl.syncCarNoFromDatas();
       await contrl.syncFactorySelectionFromStorage();
+      if (contrl.carID.isNotEmpty && contrl.facID.isNotEmpty) {
+        await contrl.getDTchange(setState, context, contrl.facID);
+      }
       if (mounted) {
         setState(() {});
       }
@@ -201,6 +204,14 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
           scanEnabled:
               contrl.canRemovePrepareScans && contrl.carID.isNotEmpty,
           onScan: () => _scan(kind),
+          secondaryLabel: contrl.carID.isNotEmpty &&
+                  contrl.canRemovePrepareScans
+              ? 'ลบถังทั้งหมดบนรถ'
+              : null,
+          onSecondary: contrl.carID.isNotEmpty &&
+                  contrl.canRemovePrepareScans
+              ? () => contrl.clearAllPrepareTanks(context, setState)
+              : null,
         );
     }
   }
@@ -212,6 +223,8 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
     required Color scanColor,
     required bool scanEnabled,
     required VoidCallback onScan,
+    String? secondaryLabel,
+    VoidCallback? onSecondary,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -240,6 +253,32 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
             ),
           ),
         ),
+        if (secondaryLabel != null && onSecondary != null) ...[
+          const SizedBox(height: AppTheme.gapSm),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const Key('checkin_prepare_clear_all_tanks'),
+              onPressed: onSecondary,
+              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+              label: Text(
+                secondaryLabel,
+                style: AppTheme.prompt(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.error,
+                side: const BorderSide(color: AppTheme.error),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -260,7 +299,7 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
         Navigator.of(context).pop(_exitResultForParent());
       },
       child: TesScreenScaffold(
-        title: 'เตรียมความพร้อมก่อนเดินทาง',
+        title: 'สแกนบัตรพนักงานและอุปกรณ์',
         onRefresh: getData,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -272,7 +311,7 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
             AppTheme.screenPaddingH,
             AppTheme.gapLg,
             AppTheme.screenPaddingH,
-            AppTheme.gapXl,
+            AppTheme.gapLg,
           ),
           child: Align(
             alignment: Alignment.topCenter,
@@ -319,15 +358,16 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                     },
                     onRowPrimaryAction: _onRowPrimaryAction,
                     detailBuilder: _detailFor,
-                    onGoCollection: snapshot.readyForCollection
-                        ? () => Navigator.of(context)
-                            .pop(kCheckInPrepareGoCollection)
-                        : null,
                   ),
                 ],
               ),
             ),
           ),
+        ),
+        bottomNavigationBar: CheckInPrepareGoCollectionBar(
+          enabled: snapshot.readyForCollection,
+          onPressed: () =>
+              Navigator.of(context).pop(kCheckInPrepareGoCollection),
         ),
       ),
     );

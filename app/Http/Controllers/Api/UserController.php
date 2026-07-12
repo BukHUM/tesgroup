@@ -655,7 +655,7 @@ class UserController extends Controller
     {
         try {
             $validated = $request->validate([
-                'kind' => 'required|in:checkin,tank',
+                'kind' => 'required|in:checkin,tank,tank_clear',
                 'data_type' => 'nullable|in:emp,car,other',
                 'user_id' => 'nullable|integer|min:1',
                 'id' => 'nullable|integer|min:1',
@@ -674,6 +674,7 @@ class UserController extends Controller
                 'fnsuccess' => $result['ok'] ? 'true' : 'false',
                 'message' => $result['message'],
                 'collection_locked' => (bool) ($result['collection_locked'] ?? false),
+                'cleared_tanks' => (int) ($result['cleared_tanks'] ?? 0),
                 'appver' => $this->getAppVersion(),
             ], 200);
         } catch (\Throwable $e) {

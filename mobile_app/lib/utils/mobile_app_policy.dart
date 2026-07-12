@@ -227,14 +227,14 @@ class MobileAppPolicy {
     }
     final missing = departureMissingItems();
     if (missing.isEmpty) {
-      return 'ยังสแกนไม่ครบก่อนเดินทาง — ไปที่หน้า「เตรียมความพร้อมก่อนเดินทาง」';
+      return 'ยังสแกนไม่ครบก่อนเดินทาง — ไปที่หน้า「สแกนบัตรพนักงานและอุปกรณ์」';
     }
 
     final lines = missing.map((item) => '• ${item.label}').join('\n');
 
     return 'ก่อนกด「กำลังเดินทาง」ต้องทำให้ครบ:\n\n'
         '$lines\n\n'
-        'ไปที่เมนู「เตรียมความพร้อมก่อนเดินทาง」';
+        'ไปที่เมนู「สแกนบัตรพนักงานและอุปกรณ์」';
   }
 
   static List<MobileDepartureMissingItem> departureMissingItems() {

@@ -146,7 +146,7 @@ class HospitalsHubListUi {
               child: Text(
                 'ยังสแกนไม่ครบก่อนเริ่มเดินทาง — ทำให้ครบก่อนกด「กำลังเดินทาง」:\n'
                 '$bulletLines\n\n'
-                'ไปที่เมนู「เตรียมความพร้อมก่อนเดินทาง」',
+                'ไปที่เมนู「สแกนบัตรพนักงานและอุปกรณ์」',
                 style: AppTheme.prompt(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,

@@ -11,6 +11,7 @@ Future<void> showCheckInPrepareAlert(
   String title,
   String content, {
   bool isError = true,
+  AppUserAlertTone? tone,
   int flushDurationSeconds = AppUserAlert.errorBannerSeconds,
   bool showModal = true,
 }) =>
@@ -19,6 +20,7 @@ Future<void> showCheckInPrepareAlert(
       title,
       content,
       isError: isError,
+      tone: tone,
       bannerSeconds: flushDurationSeconds,
       showModal: showModal,
     );

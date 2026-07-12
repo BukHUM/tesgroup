@@ -236,6 +236,13 @@ class CheckInPrepareController {
         .toList();
   }
 
+  /// ถังขึ้นรถที่แสดง/ลบได้ (รวมที่โหลดจากเซิร์ฟเวอร์)
+  List<TankChangeServiceModel> get prepareTanksOnCar {
+    return dataBin.group2
+        .where((row) => row.id.trim().isNotEmpty && row.id != '0')
+        .toList();
+  }
+
   void syncNewscanCount() {
     newscan = tanksScannedOntoCarThisSession.length.toString();
   }
@@ -488,8 +495,25 @@ class CheckInPrepareController {
       }
       final data = body['data'];
       setState(() {
-        // โหลดเฉพาะถังในโรงกำจัด (group1) สำหรับตรวจสอบตอนสแกน — ไม่เติม group2 จากเซิร์ฟเวอร์
         dataBin.group1 = TankChangeServiceModel.toMyLIST(data['group1'], null);
+        // โหลดถังบนรถจากเซิร์ฟเวอร์ให้ลบได้ (รวมถังค้าง) — คง newscan ของแถวที่เพิ่งสแกนในเครื่อง
+        final localNewById = <String, String>{
+          for (final t in dataBin.group2)
+            if (t.id.trim().isNotEmpty &&
+                t.newscan != '0' &&
+                t.newscan.trim().isNotEmpty)
+              t.id: t.newscan,
+        };
+        final fromServer =
+            TankChangeServiceModel.toMyLIST(data['group2'], null);
+        for (final t in fromServer) {
+          final local = localNewById[t.id];
+          if (local != null) {
+            t.newscan = local;
+          }
+        }
+        dataBin.group2 = fromServer;
+        syncNewscanCount();
       });
     } catch (onError) {
       appDebugLog('err1->CheckInPrepareController.getDTchange():  $onError');
@@ -812,10 +836,15 @@ class CheckInPrepareController {
       return;
     }
 
+    final tankHint = row.dataType == 'car' && prepareTanksOnCar.isNotEmpty
+        ? '\n\nจะลบถังขึ้นรถ ${prepareTanksOnCar.length} ใบออกด้วย'
+        : (row.dataType == 'car'
+            ? '\n\nถ้ามีถังค้างบนรถ ระบบจะลบออกพร้อมกัน'
+            : '');
     final confirmed = await Services().showDialogConfirm(
       context,
       'ลบรายการสแกน',
-      'ยืนยันลบ「${row.fullname}」ออกจากรายการสแกน?',
+      'ยืนยันลบ「${row.fullname}」ออกจากรายการสแกน?$tankHint',
     );
     if (confirmed != true) {
       return;
@@ -851,6 +880,8 @@ class CheckInPrepareController {
         if (row.dataType == 'car') {
           carID = '';
           carNo = '';
+          dataBin.group2 = <TankChangeServiceModel>[];
+          syncNewscanCount();
         }
       });
       syncCarNoFromDatas();
@@ -933,6 +964,75 @@ class CheckInPrepareController {
         );
       });
       syncNewscanCount();
+      await persistSession();
+      await _showMessage(
+        context,
+        'สำเร็จ',
+        body['message']?.toString() ?? 'ลบถังแล้ว',
+      );
+    } catch (e) {
+      await ProgressDialog.dismissAllAsync();
+      await _showMessage(context, 'ผิดพลาด', e.toString());
+    }
+  }
+
+  /// ลบถังขึ้นรถทั้งหมดบนคันนี้ (รวมถังค้าง)
+  Future<void> clearAllPrepareTanks(
+    dynamic context,
+    void Function(void Function()) setState,
+  ) async {
+    if (!canRemovePrepareScans) {
+      await _showMessage(
+        context,
+        'ลบไม่ได้',
+        'เริ่มเก็บขนแล้ว — ไม่สามารถลบหรือแก้ไขรายการสแกนได้',
+      );
+      return;
+    }
+    final carId = int.tryParse(carID) ?? 0;
+    if (carId < 1) {
+      await _showMessage(context, 'ลบไม่ได้', 'ไม่พบรถในงาน');
+      return;
+    }
+
+    final count = prepareTanksOnCar.length;
+    final confirmed = await Services().showDialogConfirm(
+      context,
+      'ลบถังทั้งหมด',
+      count > 0
+          ? 'ยืนยันลบถังขึ้นรถทั้งหมด $count ใบออกจากรถ?'
+          : 'ยืนยันลบถังค้างบนรถทั้งหมด (ถ้ามี)?',
+    );
+    if (confirmed != true) {
+      return;
+    }
+
+    final sv = Services();
+    sv.apiUrl = 'api/checkin/remove-prepare-scan';
+    sv.showLoading = true;
+    try {
+      final res = await sv.postData(<String, dynamic>{
+        'kind': 'tank_clear',
+        'car_id': carId,
+      }, context, null);
+      await ProgressDialog.dismissAllAsync();
+      final body = _decodeBody(res);
+      if (body['collection_locked'] == true) {
+        setState(() => collectionLocked = true);
+      }
+      if (!_apiOk(res, body)) {
+        await _showMessage(
+          context,
+          'ลบไม่สำเร็จ',
+          _removeScanErrorMessage(res, body),
+        );
+        return;
+      }
+
+      setState(() {
+        dataBin.group2 = <TankChangeServiceModel>[];
+        syncNewscanCount();
+      });
       await persistSession();
       await _showMessage(
         context,

@@ -15,6 +15,9 @@ class MobilePrepareScanRemoveService
 
     public const KIND_TANK = 'tank';
 
+    /** ลบถังเตรียมงานบนรถทั้งหมด (tn_id=-1) */
+    public const KIND_TANK_CLEAR = 'tank_clear';
+
     /**
      * @return array{ok: bool, message: string, collection_locked?: bool}
      */
@@ -35,6 +38,7 @@ class MobilePrepareScanRemoveService
         return match ($kind) {
             self::KIND_CHECKIN => $this->removeCheckin($driverId, $payload),
             self::KIND_TANK => $this->removePrepareTank($driverId, $payload),
+            self::KIND_TANK_CLEAR => $this->clearPrepareTanksOnCarForDriver($driverId, $payload),
             default => ['ok' => false, 'message' => 'ชนิดรายการไม่ถูกต้อง'],
         };
     }
@@ -92,17 +96,6 @@ class MobilePrepareScanRemoveService
             return ['ok' => false, 'message' => 'ข้อมูลรายการไม่ครบ'];
         }
 
-        if ($dataType === 'car') {
-            $carId = $entityId;
-            $prepareTanks = $this->countPrepareTanksOnCar($carId);
-            if ($prepareTanks > 0) {
-                return [
-                    'ok' => false,
-                    'message' => "มีถังขึ้นรถแล้ว {$prepareTanks} ใบ — ลบถังออกก่อน แล้วค่อยลบรถ",
-                ];
-            }
-        }
-
         $timeCol = CheckinTimeColumns::primary();
         $query = DB::table('tb_checkin')
             ->where('inactive', 0)
@@ -123,6 +116,12 @@ class MobilePrepareScanRemoveService
             return ['ok' => false, 'message' => 'ไม่พบรายการสแกนที่ลบได้'];
         }
 
+        $clearedTanks = 0;
+        if ($dataType === 'car') {
+            // เคลียร์ถังเตรียมงานบนรถก่อนลบรถ — รวมถังค้างที่แอปไม่แสดง
+            $clearedTanks = $this->clearPrepareTanksOnCar($entityId);
+        }
+
         $now = now();
         DB::table('tb_checkin')
             ->whereIn('id', $ids)
@@ -137,7 +136,16 @@ class MobilePrepareScanRemoveService
             default => 'อุปกรณ์',
         };
 
-        return ['ok' => true, 'message' => "ลบ{$label}ออกจากรายการสแกนแล้ว"];
+        $message = "ลบ{$label}ออกจากรายการสแกนแล้ว";
+        if ($dataType === 'car' && $clearedTanks > 0) {
+            $message = "ลบรถและถังขึ้นรถ {$clearedTanks} ใบแล้ว";
+        }
+
+        return [
+            'ok' => true,
+            'message' => $message,
+            'cleared_tanks' => $clearedTanks,
+        ];
     }
 
     /**
@@ -190,7 +198,33 @@ class MobilePrepareScanRemoveService
         return ['ok' => true, 'message' => 'ลบถังออกจากรถแล้ว'];
     }
 
-    private function countPrepareTanksOnCar(int $carId): int
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{ok: bool, message: string, collection_locked?: bool, cleared_tanks?: int}
+     */
+    private function clearPrepareTanksOnCarForDriver(int $driverId, array $payload): array
+    {
+        $carId = (int) ($payload['car_id'] ?? $payload['user_id'] ?? 0);
+        if ($carId < 1) {
+            return ['ok' => false, 'message' => 'ไม่พบรหัสรถ'];
+        }
+
+        $cleared = $this->clearPrepareTanksOnCar($carId);
+        if ($cleared < 1) {
+            return ['ok' => true, 'message' => 'ไม่มีถังขึ้นรถที่ต้องลบ', 'cleared_tanks' => 0];
+        }
+
+        return [
+            'ok' => true,
+            'message' => "ลบถังขึ้นรถ {$cleared} ใบแล้ว",
+            'cleared_tanks' => $cleared,
+        ];
+    }
+
+    /**
+     * Soft-delete ถังเตรียมงานทั้งหมดบนรถ (tn_id=-1) — รวมถังค้างจากวันก่อน
+     */
+    private function clearPrepareTanksOnCar(int $carId): int
     {
         if ($carId < 1 || ! SchemaCache::hasTable('tb_tank_no_scan')) {
             return 0;
@@ -201,6 +235,9 @@ class MobilePrepareScanRemoveService
             ->where('dt_group', 'car')
             ->where('tn_id', -1)
             ->where('group_id', $carId)
-            ->count();
+            ->update([
+                'inactive' => 1,
+                'updated_at' => now(),
+            ]);
     }
 }
