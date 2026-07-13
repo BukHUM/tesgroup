@@ -20,6 +20,7 @@ class HospitalCustomerConfirmPinTest extends TestCase
 
         Schema::dropIfExists('tb_transaction_customer_confirmation');
         Schema::dropIfExists('tb_transaction_collection_photo');
+        Schema::dropIfExists('tb_transaction_sign');
         Schema::dropIfExists('tb_transaction_dtl');
         Schema::dropIfExists('tb_transaction');
         Schema::dropIfExists('tb_hospital');
@@ -75,6 +76,15 @@ class HospitalCustomerConfirmPinTest extends TestCase
             $table->string('confirmed_by_line_user_id', 64)->nullable();
             $table->unsignedBigInteger('confirmed_by_user_id')->nullable();
             $table->timestamp('equipment_on_truck_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('tb_transaction_sign', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->string('sign_type', 10)->nullable();
+            $table->string('sign_name')->nullable();
             $table->timestamps();
         });
     }
@@ -194,6 +204,15 @@ class HospitalCustomerConfirmPinTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        DB::table('tb_transaction_sign')->insert([
+            'transaction_id' => $txnId,
+            'inactive' => 0,
+            'sign_type' => 'tes',
+            'sign_name' => 'พนักงานทดสอบ',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $photos = Mockery::mock(TransactionCollectionPhotoService::class);
         $photos->shouldReceive('hasRequiredPhotos')->andReturn(true);
         $this->app->instance(TransactionCollectionPhotoService::class, $photos);
@@ -202,6 +221,49 @@ class HospitalCustomerConfirmPinTest extends TestCase
 
         $this->assertSame('', $service->checkoutHintForTransaction($txnId));
         $this->assertTrue($service->isReadyForHospitalCheckout(
+            (new \App\Models\Transaction)->forceFill(['id' => $txnId, 'inactive' => 0])
+        ));
+    }
+
+    public function test_checkout_blocked_until_tes_sign(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Test Hosp',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_dtl')->insert([
+            'transaction_id' => $txnId,
+            'inactive' => 0,
+            'tank_waste_weight' => 12.5,
+        ]);
+
+        DB::table('tb_transaction_customer_confirmation')->insert([
+            'transaction_id' => $txnId,
+            'confirmed_at' => now(),
+            'confirmed_via' => 'mobile',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $photos = Mockery::mock(TransactionCollectionPhotoService::class);
+        $photos->shouldReceive('hasRequiredPhotos')->andReturn(true);
+        $this->app->instance(TransactionCollectionPhotoService::class, $photos);
+
+        $service = app(TransactionCustomerConfirmationService::class);
+
+        $this->assertSame('รอพนักงานลงชื่อ TES', $service->checkoutHintForTransaction($txnId));
+        $this->assertFalse($service->isReadyForHospitalCheckout(
             (new \App\Models\Transaction)->forceFill(['id' => $txnId, 'inactive' => 0])
         ));
     }
@@ -228,6 +290,15 @@ class HospitalCustomerConfirmPinTest extends TestCase
             'transaction_id' => $txnId,
             'inactive' => 0,
             'tank_waste_weight' => 200,
+        ]);
+
+        DB::table('tb_transaction_sign')->insert([
+            'transaction_id' => $txnId,
+            'inactive' => 0,
+            'sign_type' => 'tes',
+            'sign_name' => 'พนักงานทดสอบ',
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
 
         $photos = Mockery::mock(TransactionCollectionPhotoService::class);

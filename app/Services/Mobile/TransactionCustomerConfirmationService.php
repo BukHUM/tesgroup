@@ -418,28 +418,48 @@ class TransactionCustomerConfirmationService
             return 'ยังไม่ถ่ายรูปครบ';
         }
 
-        // เก็บถุง (tankcar=N) — ไม่บังคับยืนยัน PIN/ลูกค้า; ชั่ง+รูปพอเช็คเอาท์ได้
         $tankcar = DB::table('tb_transaction')
             ->where('id', $transactionId)
             ->where('inactive', 0)
             ->value('tankcar');
-        if (TransactionCollectionMode::isBagOnly(is_string($tankcar) ? $tankcar : null)) {
-            return '';
+        $isBagOnly = TransactionCollectionMode::isBagOnly(is_string($tankcar) ? $tankcar : null);
+
+        // เก็บถุง (tankcar=N) — ไม่บังคับยืนยัน PIN/ลูกค้า
+        if (! $isBagOnly) {
+            $confirmation = TransactionCustomerConfirmation::query()
+                ->where('transaction_id', $transactionId)
+                ->first();
+
+            if ($confirmation === null || ! $confirmation->isConfirmed()) {
+                return match ($this->signModes->customerModeForTransactionId($transactionId)) {
+                    MobileSignModeService::MODE_SIGNATURE => 'รอลูกค้าลงลายเซ็น',
+                    MobileSignModeService::MODE_NONE => 'รอยืนยันลูกค้า',
+                    default => 'รอลูกค้ายืนยัน PIN',
+                };
+            }
         }
 
-        $confirmation = TransactionCustomerConfirmation::query()
-            ->where('transaction_id', $transactionId)
-            ->first();
-
-        if ($confirmation === null || ! $confirmation->isConfirmed()) {
-            return match ($this->signModes->customerModeForTransactionId($transactionId)) {
-                MobileSignModeService::MODE_SIGNATURE => 'รอลูกค้าลงลายเซ็น',
-                MobileSignModeService::MODE_NONE => 'รอยืนยันลูกค้า',
-                default => 'รอลูกค้ายืนยัน PIN',
+        if (! $this->hasTesSign($transactionId)) {
+            return match ($this->signModes->tesMode()) {
+                MobileSignModeService::MODE_NONE => 'รอยืนยัน TES',
+                default => 'รอพนักงานลงชื่อ TES',
             };
         }
 
         return '';
+    }
+
+    private function hasTesSign(int $transactionId): bool
+    {
+        if ($transactionId <= 0 || ! SchemaCache::hasTable('tb_transaction_sign')) {
+            return false;
+        }
+
+        return DB::table('tb_transaction_sign')
+            ->where('transaction_id', $transactionId)
+            ->where('sign_type', 'tes')
+            ->where('inactive', 0)
+            ->exists();
     }
 
     /**

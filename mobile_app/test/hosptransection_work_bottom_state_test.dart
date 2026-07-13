@@ -38,8 +38,23 @@ void main() {
     expect(state.canPin, isTrue);
     expect(state.pinSubtitle, 'ไม่บังคับ');
     expect(state.canTesSign, isTrue);
-    expect(state.readyForCheckout, isTrue);
+    expect(state.readyForCheckout, isFalse);
     expect(state.tesSubtitle, 'TES');
+  });
+
+  test('bag mode ready for checkout only after TES sign', () {
+    final emp = ResultTransectionEMP()
+      ..photosComplete = true
+      ..customerConfirmed = false
+      ..tessign = 'Y';
+    final state = HosptransectionWorkBottomState(
+      weighedTankCount: 2,
+      emp: emp,
+      signCount: 1,
+      isBagOnly: true,
+    );
+
+    expect(state.readyForCheckout, isTrue);
   });
 
   test('tank mode still requires customer PIN before TES', () {

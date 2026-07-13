@@ -42,11 +42,12 @@ class HosptransectionWorkBottomState {
       (!customerConfirmRequired || pinComplete) &&
       !tesSignComplete;
 
-  /// พร้อมเช็คเอาท์จากมุมมองหน้างาน (PIN บังคับเฉพาะโหมดถัง)
+  /// พร้อมเช็คเอาท์จากมุมมองหน้างาน (ต้องลงชื่อ TES ด้วย)
   bool get readyForCheckout =>
       hasWeighed &&
       photosComplete &&
-      (!customerConfirmRequired || pinComplete);
+      (!customerConfirmRequired || pinComplete) &&
+      tesSignComplete;
 
   String get weighLabel => isBagOnly ? 'ชั่งถุง' : 'ชั่งน้ำหนัก';
 
