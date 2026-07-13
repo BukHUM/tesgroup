@@ -619,7 +619,7 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
         ),
         const SizedBox(height: 12),
         TesGradientActionButton(
-          label: 'บันทึกลงถังแล้ว',
+          label: 'นำถังและถุงขยะลงจากรถ',
           enabled: !_submitting,
           onPressed: () => _runStep(_unload),
           gradientColors: AppGradients.homeMenuFactory,
