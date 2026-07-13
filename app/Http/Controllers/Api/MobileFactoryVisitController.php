@@ -109,10 +109,11 @@ class MobileFactoryVisitController extends Controller
     public function show(Request $request, int $id): JsonResponse
     {
         try {
-            $data = $this->visits->show($id);
             $gateUser = MobileAuthUserResolver::toUser($request->user());
-            if ($gateUser !== null && is_array($data)) {
-                $data['can_approve'] = $this->menuGate->allows($gateUser, 'factory_visit');
+            $canMenu = $gateUser !== null && $this->menuGate->allows($gateUser, 'factory_visit');
+            $data = $this->visits->show($id, $gateUser, $canMenu);
+            if (is_array($data)) {
+                $data['can_approve'] = $canMenu;
             }
         } catch (\InvalidArgumentException $e) {
             return $this->mobileJsonResponse([
@@ -243,11 +244,145 @@ class MobileFactoryVisitController extends Controller
         return $this->mobileJsonResponse([
             'fnsuccess' => $result['ok'] ? 'true' : 'false',
             'data' => $result['ok']
-                ? $this->visits->show($id)
+                ? $this->visits->show($id, $gateUser, true)
                 : [],
             'message' => $result['message'],
             'approved_count' => $result['approved_count'],
         ], $result['ok'] ? 200 : 422);
+    }
+
+    public function updateCargoWeights(Request $request, int $id, int $transaction): JsonResponse
+    {
+        $gateUser = MobileAuthUserResolver::toUser($request->user());
+        if ($gateUser === null || ! $this->menuGate->allows($gateUser, 'factory_visit')) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => 'ไม่มีสิทธิ์แก้ไขน้ำหนักบรรทุก',
+            ], 403);
+        }
+
+        $request->validate([
+            'details' => 'required|array|min:1',
+            'details.*.qrcode' => 'nullable|string|max:50',
+            'details.*.gross_weight' => 'required|numeric|min:0.01',
+        ]);
+
+        $detailRows = array_values(array_filter(
+            $request->input('details', []),
+            fn ($row) => is_array($row) && ($row['gross_weight'] ?? '') !== '',
+        ));
+
+        try {
+            $visit = $this->visits->findVisitOrFail($id);
+            $result = $this->visits->updatePendingCargoWeights(
+                $visit,
+                $transaction,
+                $detailRows,
+                (int) $gateUser->id,
+            );
+        } catch (\Throwable $e) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        if ($result['ok'] ?? false) {
+            $this->forgetFactoryListCache($request);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => ($result['ok'] ?? false) ? 'true' : 'false',
+            'data' => ($result['ok'] ?? false)
+                ? $this->visits->show($id, $gateUser, true)
+                : [],
+            'message' => $result['message'] ?? '',
+        ], ($result['ok'] ?? false) ? 200 : 422);
+    }
+
+    public function requestWeightEdit(Request $request, int $id, int $transaction): JsonResponse
+    {
+        $gateUser = MobileAuthUserResolver::toUser($request->user());
+        if ($gateUser === null || ! $this->menuGate->allows($gateUser, 'factory_visit')) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => 'ไม่มีสิทธิ์ขอแก้ไขน้ำหนัก',
+            ], 403);
+        }
+
+        $request->validate([
+            'reason' => 'required|string|max:500',
+        ]);
+
+        try {
+            $visit = $this->visits->findVisitOrFail($id);
+            $result = $this->visits->requestWeightEdit(
+                $visit,
+                $transaction,
+                (string) $request->input('reason'),
+                (int) $gateUser->id,
+            );
+        } catch (\Throwable $e) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => ($result['ok'] ?? false) ? 'true' : 'false',
+            'data' => ($result['ok'] ?? false)
+                ? $this->visits->show($id, $gateUser, true)
+                : [],
+            'message' => $result['message'] ?? '',
+        ], ($result['ok'] ?? false) ? 200 : 422);
+    }
+
+    public function reopen(Request $request, int $id, int $transaction): JsonResponse
+    {
+        $gateUser = MobileAuthUserResolver::toUser($request->user());
+        if ($gateUser === null || ! $this->menuGate->allows($gateUser, 'factory_visit')) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => 'ไม่มีสิทธิ์เปิดแก้ไขรายการ',
+            ], 403);
+        }
+
+        if (! $gateUser->isAdmin()) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => 'เฉพาะ Super Admin อนุมัติเปิดแก้ไขรายการที่รับมอบแล้วได้',
+            ], 403);
+        }
+
+        try {
+            $visit = $this->visits->findVisitOrFail($id);
+            $result = $this->approval->reopenForEdit($visit, $transaction, (int) $gateUser->id);
+        } catch (\Throwable $e) {
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'false',
+                'data' => [],
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
+        if ($result['ok'] ?? false) {
+            $this->forgetFactoryListCache($request);
+        }
+
+        return $this->mobileJsonResponse([
+            'fnsuccess' => ($result['ok'] ?? false) ? 'true' : 'false',
+            'data' => ($result['ok'] ?? false)
+                ? $this->visits->show($id, $gateUser, true)
+                : [],
+            'message' => $result['message'] ?? '',
+        ], ($result['ok'] ?? false) ? 200 : 422);
     }
 
     private function forgetFactoryListCache(Request $request): void

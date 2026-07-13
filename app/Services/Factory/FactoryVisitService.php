@@ -5,8 +5,11 @@ namespace App\Services\Factory;
 use App\Models\FactoryVisit;
 use App\Models\FactoryVisitTransaction;
 use App\Models\Transaction;
+use App\Models\User;
+use App\Support\AuditLogRecorder;
 use App\Support\FactoryVisitStatus;
 use App\Support\TransactionListStatus;
+use App\Services\TransactionCollectionStatusService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -88,8 +91,11 @@ class FactoryVisitService
     /**
      * @return array<string, mixed>
      */
-    public function show(int $visitId): array
-    {
+    public function show(
+        int $visitId,
+        ?User $viewer = null,
+        bool $canUseFactoryVisitMenu = false,
+    ): array {
         $visit = $this->findVisitOrFail($visitId);
         $visit->load([
             'factory:id,full_name,shot_name',
@@ -97,10 +103,136 @@ class FactoryVisitService
             'driver:id,full_name,uname',
             'routeParentZone:id,parent_id,applies_all_regions,parent_zone_name,parent_zone_code',
             'visitTransactions.transaction.hospital:id,hospital_name',
-            'visitTransactions.transaction.details',
+            'visitTransactions.transaction.details.tank:id,qrcode,tank_code',
         ]);
 
-        return $this->presenter->detail($visit);
+        return $this->presenter->detail($visit, $viewer, $canUseFactoryVisitMenu);
+    }
+
+    /**
+     * แก้ไขน้ำหนักบรรทุก (รวมถัง) ของรายการที่ยังรออนุมัติในรอบรับรถ
+     *
+     * @param  list<array{qrcode?: ?string, gross_weight: float|string}>  $detailRows
+     * @return array{ok: bool, message: string}
+     */
+    public function updatePendingCargoWeights(
+        FactoryVisit $visit,
+        int $transactionId,
+        array $detailRows,
+        int $userId,
+    ): array {
+        if ($visit->gross_weight_kg === null || $visit->tare_weight_kg === null) {
+            return ['ok' => false, 'message' => 'ยังไม่ได้บันทึกชั่งน้ำหนักรถ — แก้ไขน้ำหนักบรรทุกไม่ได้'];
+        }
+
+        /** @var FactoryVisitTransaction|null $pivot */
+        $pivot = $visit->visitTransactions()
+            ->where('transaction_id', $transactionId)
+            ->first();
+
+        if ($pivot === null) {
+            return ['ok' => false, 'message' => 'รายการนี้ไม่อยู่ในรอบรับรถ'];
+        }
+
+        if ($pivot->approval_status !== FactoryVisitStatus::APPROVAL_PENDING) {
+            return ['ok' => false, 'message' => 'แก้ไขน้ำหนักได้เฉพาะรายการที่รออนุมัติ — ถ้าอนุมัติแล้วต้องให้ Super Admin เปิดแก้ไขก่อน'];
+        }
+
+        $tx = $pivot->transaction()->with(['details'])->first();
+        if ($tx === null || (int) $tx->inactive === 1) {
+            return ['ok' => false, 'message' => 'ไม่พบรายการเก็บขน'];
+        }
+
+        $before = [
+            'sum_tank' => round((float) $tx->details->where('inactive', 0)->sum('tank_weight'), 2),
+            'sum_waste' => round((float) $tx->details->where('inactive', 0)->sum('waste_weight'), 2),
+            'sum_gross' => round((float) $tx->details->where('inactive', 0)->sum('tank_waste_weight'), 2),
+        ];
+
+        $result = app(TransactionCollectionStatusService::class)
+            ->updateFactoryCargoWeights($tx, $detailRows, $userId);
+
+        if (($result['fnsuccess'] ?? '') !== 'true') {
+            return ['ok' => false, 'message' => $result['message'] ?? 'บันทึกไม่สำเร็จ'];
+        }
+
+        $tx->refresh()->load('details');
+        $after = [
+            'sum_tank' => round((float) $tx->details->where('inactive', 0)->sum('tank_weight'), 2),
+            'sum_waste' => round((float) $tx->details->where('inactive', 0)->sum('waste_weight'), 2),
+            'sum_gross' => round((float) $tx->details->where('inactive', 0)->sum('tank_waste_weight'), 2),
+        ];
+
+        app(FactoryVisitWeightAggregator::class)
+            ->refreshVisitTotals($visit)
+            ->save();
+
+        AuditLogRecorder::recordWorkflow(
+            'factory_cargo_edit',
+            'mobile.factory-visit.cargo-weights',
+            $visit,
+            [
+                'transaction_id' => $transactionId,
+                'before' => $before,
+                'after' => $after,
+            ],
+        );
+
+        return ['ok' => true, 'message' => $result['message'] ?? 'บันทึกน้ำหนักบรรทุกแล้ว'];
+    }
+
+    /**
+     * เจ้าหน้าที่โรงขอ Super Admin เปิดแก้ไขรายการที่อนุมัติแล้ว
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function requestWeightEdit(
+        FactoryVisit $visit,
+        int $transactionId,
+        string $reason,
+        int $userId,
+    ): array {
+        /** @var FactoryVisitTransaction|null $pivot */
+        $pivot = $visit->visitTransactions()
+            ->where('transaction_id', $transactionId)
+            ->first();
+
+        if ($pivot === null) {
+            return ['ok' => false, 'message' => 'รายการนี้ไม่อยู่ในรอบรับรถ'];
+        }
+
+        if ($pivot->approval_status !== FactoryVisitStatus::APPROVAL_APPROVED) {
+            return ['ok' => false, 'message' => 'ขอแก้ไขได้เฉพาะรายการที่อนุมัติแล้ว'];
+        }
+
+        $tx = $pivot->transaction()->first();
+        if ($tx === null || (int) $tx->inactive === 1) {
+            return ['ok' => false, 'message' => 'ไม่พบรายการเก็บขน'];
+        }
+
+        if ((int) ($tx->request_edit_by ?? 0) > 0) {
+            return ['ok' => false, 'message' => 'มีคำขอแก้ไขรอ Super Admin อยู่แล้ว'];
+        }
+
+        $note = trim($reason);
+        $tx->request_edit_by = $userId;
+        $tx->update_by = $userId;
+        if ($note !== '') {
+            $tx->note = mb_substr('ขอแก้ไขน้ำหนัก: '.$note, 0, 255);
+        }
+        $tx->save();
+
+        AuditLogRecorder::recordWorkflow(
+            'factory_weight_edit_request',
+            'mobile.factory-visit.request-weight-edit',
+            $visit,
+            [
+                'transaction_id' => $transactionId,
+                'reason' => $note,
+            ],
+        );
+
+        return ['ok' => true, 'message' => 'ส่งคำขอแก้ไขน้ำหนักแล้ว — รอ Super Admin อนุมัติเปิดแก้ไข'];
     }
 
     /**

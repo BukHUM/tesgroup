@@ -3,6 +3,7 @@
 namespace App\Services\Factory;
 
 use App\Models\FactoryVisit;
+use App\Models\User;
 use App\Support\FactoryVisitStatus;
 use App\Support\TransactionRefNo;
 
@@ -50,9 +51,14 @@ class FactoryVisitPresenter
     /**
      * @return array<string, mixed>
      */
-    public function detail(FactoryVisit $visit): array
-    {
+    public function detail(
+        FactoryVisit $visit,
+        ?User $viewer = null,
+        bool $canUseFactoryVisitMenu = false,
+    ): array {
         $base = $this->listItem($visit);
+        $weighComplete = $visit->gross_weight_kg !== null && $visit->tare_weight_kg !== null;
+        $isAdmin = $viewer?->isAdmin() ?? false;
 
         $transactions = [];
         foreach ($visit->visitTransactions as $pivot) {
@@ -61,14 +67,41 @@ class FactoryVisitPresenter
                 continue;
             }
 
+            $approval = (string) $pivot->approval_status;
+            $isPending = $approval === FactoryVisitStatus::APPROVAL_PENDING;
+            $isApproved = $approval === FactoryVisitStatus::APPROVAL_APPROVED;
+            $requestEditBy = (int) ($tx->request_edit_by ?? 0);
+            $awaitingEditApproval = $isApproved && $requestEditBy > 0;
+
+            $details = $tx->details
+                ->where('inactive', 0)
+                ->sortBy('seq')
+                ->values()
+                ->map(function ($dtl) {
+                    return [
+                        'id' => (int) $dtl->id,
+                        'qrcode' => $dtl->displayQrcode() ?? '',
+                        'gross_weight' => round((float) ($dtl->tank_waste_weight ?? 0), 2),
+                        'tank_weight' => round((float) ($dtl->tank_weight ?? 0), 2),
+                        'waste_weight' => round((float) ($dtl->waste_weight ?? 0), 2),
+                    ];
+                })
+                ->all();
+
             $transactions[] = [
                 'transaction_id' => (int) $tx->id,
                 'ref_no' => TransactionRefNo::display($tx->ref_no, $tx->id),
                 'hospital_name' => $tx->hospital?->hospital_name ?? '',
-                'approval_status' => (string) $pivot->approval_status,
+                'approval_status' => $approval,
                 'approved_at' => $pivot->approved_at?->toIso8601String(),
                 'sum_tank_weight_kg' => round((float) $tx->details->where('inactive', 0)->sum('tank_weight'), 2),
                 'sum_waste_weight_kg' => round((float) $tx->details->where('inactive', 0)->sum('waste_weight'), 2),
+                'details' => $details,
+                'request_edit_by' => $requestEditBy > 0 ? $requestEditBy : null,
+                'awaiting_edit_approval' => $awaitingEditApproval,
+                'can_edit_cargo_weights' => $canUseFactoryVisitMenu && $weighComplete && $isPending,
+                'can_request_weight_edit' => $canUseFactoryVisitMenu && $weighComplete && $isApproved && ! $awaitingEditApproval,
+                'can_reopen_for_edit' => $canUseFactoryVisitMenu && $weighComplete && $isApproved && $isAdmin,
             ];
         }
 

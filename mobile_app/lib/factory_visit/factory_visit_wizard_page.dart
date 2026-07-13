@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/api/mobile_api_envelope.dart';
 import 'package:flutterapp/factory_visit/factory_visit_api.dart';
+import 'package:flutterapp/factory_visit/factory_visit_cargo_edit_sheet.dart';
 import 'package:flutterapp/factory_visit/factory_visit_wizard_phase.dart';
 import 'package:flutterapp/factory_visit/factory_visit_wizard_ui.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -155,12 +156,6 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     });
   }
 
-  void _applyVisitFromEnvelope(MobileApiEnvelope envelope) {
-    if (envelope.success && envelope.data is Map) {
-      _visit = Map<String, dynamic>.from(envelope.data as Map);
-    }
-  }
-
   Future<void> _gross() async {
     final w = double.tryParse(_weightCtrl.text.trim());
     if (w == null || w <= 0) {
@@ -243,6 +238,112 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
         'ชั่งรถเปล่าเรียบร้อย — รอโรงกำจัดอนุมัติรับมอบ',
       );
     }
+  }
+
+  void _applyVisitFromEnvelope(MobileApiEnvelope envelope) {
+    if (envelope.success && envelope.data is Map) {
+      _visit = Map<String, dynamic>.from(envelope.data as Map);
+      _syncApprovalSelection();
+    }
+  }
+
+  Future<void> _editCargoWeights(Map<String, dynamic> tx) async {
+    final txId = int.tryParse('${tx['transaction_id'] ?? 0}') ?? 0;
+    if (txId <= 0) return;
+    final details = await showFactoryVisitCargoEditSheet(
+      context: context,
+      transaction: tx,
+    );
+    if (details == null || !mounted) return;
+
+    final envelope = await _api.updateCargoWeights(
+      visitId: widget.visitId,
+      transactionId: txId,
+      details: details,
+    );
+    if (!mounted) return;
+    if (!envelope.success) {
+      await Services().alertOK(context, 'ผิดพลาด', envelope.userMessage);
+      return;
+    }
+    _applyVisitFromEnvelope(envelope);
+    setState(() {});
+    await Services().alertOK(context, 'สำเร็จ', 'บันทึกน้ำหนักแล้ว');
+  }
+
+  Future<void> _requestWeightEdit(Map<String, dynamic> tx) async {
+    final txId = int.tryParse('${tx['transaction_id'] ?? 0}') ?? 0;
+    if (txId <= 0) return;
+    final reason = await showFactoryVisitWeightEditReasonDialog(context);
+    if (reason == null || reason.isEmpty || !mounted) return;
+
+    final envelope = await _api.requestWeightEdit(
+      visitId: widget.visitId,
+      transactionId: txId,
+      reason: reason,
+    );
+    if (!mounted) return;
+    if (!envelope.success) {
+      await Services().alertOK(context, 'ผิดพลาด', envelope.userMessage);
+      return;
+    }
+    _applyVisitFromEnvelope(envelope);
+    setState(() {});
+    await Services().alertOK(
+      context,
+      'สำเร็จ',
+      envelope.userMessage.trim().isNotEmpty
+          ? envelope.userMessage
+          : 'ส่งคำขอแล้ว — รอ Super Admin',
+    );
+  }
+
+  Future<void> _reopenForEdit(Map<String, dynamic> tx) async {
+    final txId = int.tryParse('${tx['transaction_id'] ?? 0}') ?? 0;
+    if (txId <= 0) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          'อนุมัติเปิดแก้ไข',
+          style: AppTheme.prompt(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          'รายการจะกลับเป็นรออนุมัติ เพื่อแก้ไขน้ำหนักแล้วอนุมัติรับมอบใหม่',
+          style: AppTheme.prompt(fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('ยกเลิก'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('ยืนยัน'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    final envelope = await _api.reopenForEdit(
+      visitId: widget.visitId,
+      transactionId: txId,
+    );
+    if (!mounted) return;
+    if (!envelope.success) {
+      await Services().alertOK(context, 'ผิดพลาด', envelope.userMessage);
+      return;
+    }
+    _applyVisitFromEnvelope(envelope);
+    setState(() {});
+    await Services().alertOK(
+      context,
+      'สำเร็จ',
+      envelope.userMessage.trim().isNotEmpty
+          ? envelope.userMessage
+          : 'เปิดแก้ไขแล้ว',
+    );
   }
 
   Future<void> _approve({required bool selectedOnly}) async {
@@ -339,6 +440,15 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                     selectedIds: _selectedTxnIds,
                     onToggle: _toggleTxn,
                     onToggleAllPending: _toggleAllPending,
+                    onEditWeights: widget.driverMode
+                        ? null
+                        : (tx) => _runStep(() => _editCargoWeights(tx)),
+                    onRequestWeightEdit: widget.driverMode
+                        ? null
+                        : (tx) => _runStep(() => _requestWeightEdit(tx)),
+                    onReopenForEdit: widget.driverMode
+                        ? null
+                        : (tx) => _runStep(() => _reopenForEdit(tx)),
                   ),
                   if (_canApprove && _pendingCount > 0) ...[
                     const SizedBox(height: AppTheme.gapSm),

@@ -245,6 +245,12 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     Route::post('/mobile/factory-visit/{id}/mark-unloaded', [MobileFactoryVisitController::class, 'markUnloaded'])->whereNumber('id');
     Route::post('/mobile/factory-visit/{id}/weigh-tare', [MobileFactoryVisitController::class, 'weighTare'])->whereNumber('id');
     Route::post('/mobile/factory-visit/{id}/approve', [MobileFactoryVisitController::class, 'approve'])->whereNumber('id');
+    Route::post('/mobile/factory-visit/{id}/cargo-weights/{transaction}', [MobileFactoryVisitController::class, 'updateCargoWeights'])
+        ->whereNumber('id')->whereNumber('transaction');
+    Route::post('/mobile/factory-visit/{id}/request-weight-edit/{transaction}', [MobileFactoryVisitController::class, 'requestWeightEdit'])
+        ->whereNumber('id')->whereNumber('transaction');
+    Route::post('/mobile/factory-visit/{id}/reopen/{transaction}', [MobileFactoryVisitController::class, 'reopen'])
+        ->whereNumber('id')->whereNumber('transaction');
 
     Route::get('/mobile/transaction/{transactionId}/photos', [MobileTransactionCollectionController::class, 'photoList'])->whereNumber('transactionId');
     Route::post('/mobile/transaction/{transactionId}/photos', [MobileTransactionCollectionController::class, 'photoSave'])->whereNumber('transactionId');

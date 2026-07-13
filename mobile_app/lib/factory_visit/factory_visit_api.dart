@@ -86,6 +86,34 @@ class FactoryVisitApi {
     }, null);
   }
 
+  Future<MobileApiEnvelope> updateCargoWeights({
+    required int visitId,
+    required int transactionId,
+    required List<Map<String, dynamic>> details,
+  }) async {
+    _sv.apiUrl =
+        'api/mobile/factory-visit/$visitId/cargo-weights/$transactionId';
+    return _sv.postEnvelope({'details': details}, null);
+  }
+
+  Future<MobileApiEnvelope> requestWeightEdit({
+    required int visitId,
+    required int transactionId,
+    required String reason,
+  }) async {
+    _sv.apiUrl =
+        'api/mobile/factory-visit/$visitId/request-weight-edit/$transactionId';
+    return _sv.postEnvelope({'reason': reason}, null);
+  }
+
+  Future<MobileApiEnvelope> reopenForEdit({
+    required int visitId,
+    required int transactionId,
+  }) async {
+    _sv.apiUrl = 'api/mobile/factory-visit/$visitId/reopen/$transactionId';
+    return _sv.postEnvelope({}, null);
+  }
+
   List<Map<String, dynamic>> _listFrom(MobileApiEnvelope envelope) {
     final data = envelope.data;
     if (data is List) {

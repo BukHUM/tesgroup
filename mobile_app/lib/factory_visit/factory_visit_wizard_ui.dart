@@ -186,7 +186,7 @@ class FactoryVisitWeightMetricsCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _MetricTile(
-                  label: 'น้ำหนักทั้งหมด',
+                  label: 'น้ำหนักขยะ + น้ำหนักรถ',
                   value: factoryVisitFormatKg(phase.grossKg),
                   tone: AppTheme.primary700,
                   bg: AppTheme.primary50,
@@ -208,7 +208,7 @@ class FactoryVisitWeightMetricsCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _MetricTile(
-                  label: 'น้ำหนักขยะ (ชั่ง)',
+                  label: 'เฉพาะน้ำหนักขยะ',
                   value: factoryVisitFormatKg(phase.netKg),
                   tone: const Color(0xFFB45309),
                   bg: const Color(0xFFFFF8E1),
@@ -239,10 +239,16 @@ class FactoryVisitWeightMetricsCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _SmallStat(label: 'ขยะ', value: factoryVisitFormatKg(phase.sumWasteKg)),
+                child: _SmallStat(
+                  label: 'น้ำหนักขยะ + น้ำหนักถัง',
+                  value: factoryVisitFormatKg(phase.sumWasteKg),
+                ),
               ),
               Expanded(
-                child: _SmallStat(label: 'ถัง', value: factoryVisitFormatKg(phase.sumTankKg)),
+                child: _SmallStat(
+                  label: 'น้ำหนักถัง',
+                  value: factoryVisitFormatKg(phase.sumTankKg),
+                ),
               ),
               Expanded(
                 child: _SmallStat(
@@ -252,11 +258,6 @@ class FactoryVisitWeightMetricsCard extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'แสดงส่วนต่างเพื่อทราบ — ไม่บล็อกการอนุมัติ',
-            style: AppTheme.prompt(fontSize: 10, color: AppTheme.gray500),
           ),
         ],
       ),
@@ -292,6 +293,8 @@ class _MetricTile extends StatelessWidget {
         children: [
           Text(
             label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: AppTheme.prompt(fontSize: 10, color: AppTheme.gray600),
           ),
           const SizedBox(height: 4),
@@ -329,10 +332,17 @@ class _SmallStat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Text(label, style: AppTheme.prompt(fontSize: 10, color: AppTheme.gray500)),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTheme.prompt(fontSize: 10, color: AppTheme.gray500),
+        ),
         const SizedBox(height: 2),
         Text(
           value,
+          textAlign: TextAlign.center,
           style: AppTheme.prompt(
             fontSize: 12,
             fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
@@ -513,6 +523,9 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
     this.selectedIds = const <int>{},
     this.onToggle,
     this.onToggleAllPending,
+    this.onEditWeights,
+    this.onRequestWeightEdit,
+    this.onReopenForEdit,
   });
 
   final Map<String, dynamic> visit;
@@ -521,6 +534,9 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
   final Set<int> selectedIds;
   final ValueChanged<int>? onToggle;
   final VoidCallback? onToggleAllPending;
+  final ValueChanged<Map<String, dynamic>>? onEditWeights;
+  final ValueChanged<Map<String, dynamic>>? onRequestWeightEdit;
+  final ValueChanged<Map<String, dynamic>>? onReopenForEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -544,6 +560,12 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              Icon(
+                FontAwesomeIcons.hospitalUser,
+                size: 14,
+                color: AppTheme.primary700,
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   selectionEnabled ? 'เลือกรายการอนุมัติ' : 'รายการเก็บขน',
@@ -608,24 +630,42 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
     final waste = _num(tx['sum_waste_weight_kg']);
     final id = _txnId(tx);
     final selected = selectedIds.contains(id);
+    final name = '${tx['hospital_name'] ?? '—'}'.trim();
+    final refNo = '${tx['ref_no'] ?? ''}'.trim();
+    final canSelect = selectionEnabled && !approved && id > 0;
+    final canEdit = tx['can_edit_cargo_weights'] == true;
+    final canRequest = tx['can_request_weight_edit'] == true;
+    final canReopen = tx['can_reopen_for_edit'] == true;
+    final awaitingEdit = tx['awaiting_edit_approval'] == true;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: Colors.transparent,
+        color: selected && canSelect
+            ? AppTheme.primary50
+            : approved
+                ? const Color(0xFFF1F8F4)
+                : AppTheme.gray50,
+        borderRadius: BorderRadius.circular(12),
         child: InkWell(
-          onTap: selectionEnabled && !approved && id > 0
-              ? () => onToggle?.call(id)
-              : null,
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+          onTap: canSelect ? () => onToggle?.call(id) : null,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: selected && canSelect
+                    ? AppTheme.primary200
+                    : AppTheme.gray200,
+              ),
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (selectionEnabled) ...[
                   Padding(
-                    padding: const EdgeInsets.only(top: 2, right: 8),
+                    padding: const EdgeInsets.only(top: 8, right: 8),
                     child: Icon(
                       approved
                           ? Icons.check_circle
@@ -641,56 +681,147 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
                     ),
                   ),
                 ],
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: AppGradients.homeMenuHospital,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    FontAwesomeIcons.hospital,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${tx['hospital_name'] ?? '—'}',
+                        name.isEmpty ? '—' : name,
                         style: AppTheme.prompt(
                           fontSize: 13,
-                          color: AppTheme.gray800,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.gray900,
                         ),
                       ),
-                      Text(
-                        '${tx['ref_no'] ?? ''}',
-                        style: AppTheme.prompt(
-                          fontSize: 11,
-                          color: AppTheme.gray500,
+                      if (refNo.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              FontAwesomeIcons.hashtag,
+                              size: 10,
+                              color: AppTheme.gray500,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                refNo,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.prompt(
+                                  fontSize: 11,
+                                  color: AppTheme.gray500,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
+                      ],
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(
+                            FontAwesomeIcons.weightScale,
+                            size: 11,
+                            color: AppTheme.gray600,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            factoryVisitFormatKg(waste),
+                            style: AppTheme.prompt(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.gray700,
+                            ),
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          if (binsDropped)
+                            _txnStatusChip(
+                              icon: FontAwesomeIcons.boxOpen,
+                              label: 'ลงถังแล้ว',
+                              bg: const Color(0xFFE3F2FD),
+                              fg: AppTheme.primary800,
+                            ),
+                          _txnStatusChip(
+                            icon: approved
+                                ? FontAwesomeIcons.circleCheck
+                                : FontAwesomeIcons.clock,
+                            label: approved ? 'อนุมัติแล้ว' : 'รออนุมัติ',
+                            bg: approved
+                                ? const Color(0xFFE8F5E9)
+                                : const Color(0xFFFFF3E0),
+                            fg: approved
+                                ? AppTheme.successDark
+                                : AppTheme.warningDark,
+                          ),
+                          if (awaitingEdit)
+                            _txnStatusChip(
+                              icon: FontAwesomeIcons.userShield,
+                              label: 'รอ Super Admin',
+                              bg: const Color(0xFFF3E8FF),
+                              fg: const Color(0xFF6B21A8),
+                            ),
+                        ],
+                      ),
+                      if (canEdit || canRequest || canReopen) ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            alignment: WrapAlignment.end,
+                            children: [
+                              if (canEdit)
+                                _TxnActionChip(
+                                  icon: FontAwesomeIcons.penToSquare,
+                                  label: 'แก้ไข',
+                                  onPressed: () => onEditWeights?.call(tx),
+                                ),
+                              if (canRequest)
+                                _TxnActionChip(
+                                  icon: FontAwesomeIcons.paperPlane,
+                                  label: 'ขอแก้ไข',
+                                  onPressed: () =>
+                                      onRequestWeightEdit?.call(tx),
+                                ),
+                              if (canReopen)
+                                _TxnActionChip(
+                                  icon: FontAwesomeIcons.unlock,
+                                  label: 'อนุมัติเปิดแก้ไข',
+                                  emphasize: true,
+                                  onPressed: () => onReopenForEdit?.call(tx),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      factoryVisitFormatKg(waste),
-                      style: AppTheme.prompt(
-                        fontSize: 12,
-                        color: AppTheme.gray700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    if (binsDropped) ...[
-                      _txnStatusChip(
-                        label: 'ลงถังที่โรงกำจัดแล้ว',
-                        bg: const Color(0xFFE3F2FD),
-                        fg: AppTheme.primary800,
-                      ),
-                      const SizedBox(height: 2),
-                    ],
-                    _txnStatusChip(
-                      label: approved ? 'อนุมัติแล้ว' : 'รออนุมัติ',
-                      bg: approved
-                          ? const Color(0xFFE8F5E9)
-                          : const Color(0xFFFFF3E0),
-                      fg: approved
-                          ? AppTheme.successDark
-                          : AppTheme.warningDark,
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -704,20 +835,31 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
     required String label,
     required Color bg,
     required Color fg,
+    IconData? icon,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: fg.withValues(alpha: 0.2)),
       ),
-      child: Text(
-        label,
-        style: AppTheme.prompt(
-          fontSize: 9,
-          fontWeight: FontWeight.w600,
-          color: fg,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 9, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: AppTheme.prompt(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -725,6 +867,52 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
   double? _num(dynamic v) {
     if (v == null) return null;
     return double.tryParse('$v');
+  }
+}
+
+class _TxnActionChip extends StatelessWidget {
+  const _TxnActionChip({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.emphasize = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final bool emphasize;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = emphasize ? AppTheme.warningDark : AppTheme.primary700;
+    final bg = emphasize ? const Color(0xFFFFF3E0) : AppTheme.primary50;
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 11, color: fg),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: AppTheme.prompt(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -773,7 +961,7 @@ class FactoryVisitPendingBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'น้ำหนักขยะ (ชั่ง) $net',
+                  'เฉพาะน้ำหนักขยะ $net',
                   style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray700),
                 ),
               ],
