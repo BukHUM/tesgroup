@@ -28,6 +28,7 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
   bool _loading = true;
   bool _submitting = false;
   int? _selectedStep;
+  final Set<int> _selectedTxnIds = <int>{};
 
   FactoryVisitWizardPhase get _phase => FactoryVisitWizardPhase(_visit);
 
@@ -41,8 +42,25 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     return _visit['can_approve'] == true;
   }
 
+  bool get _opsApprovalView =>
+      _canApprove && _phase.weighingComplete && !widget.driverMode;
+
   int get _pendingCount =>
       int.tryParse('${_visit['transactions_pending'] ?? 0}') ?? 0;
+
+  List<int> get _pendingTxnIds {
+    final raw = _visit['transactions'];
+    if (raw is! List) return const <int>[];
+    return raw
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .where((tx) => '${tx['approval_status'] ?? ''}' != 'approved')
+        .map(
+          (tx) =>
+              int.tryParse('${tx['transaction_id'] ?? tx['id'] ?? 0}') ?? 0,
+        )
+        .where((id) => id > 0)
+        .toList();
+  }
 
   @override
   void dispose() {
@@ -66,10 +84,44 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
         if (step != null && !_phase.canGoToStep(step)) {
           _selectedStep = null;
         }
+        _syncApprovalSelection();
       }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  void _syncApprovalSelection() {
+    final pending = _pendingTxnIds.toSet();
+    _selectedTxnIds.removeWhere((id) => !pending.contains(id));
+    if (_canApprove && _selectedTxnIds.isEmpty && pending.isNotEmpty) {
+      _selectedTxnIds.addAll(pending);
+    }
+  }
+
+  void _toggleTxn(int id) {
+    setState(() {
+      if (_selectedTxnIds.contains(id)) {
+        _selectedTxnIds.remove(id);
+      } else {
+        _selectedTxnIds.add(id);
+      }
+    });
+  }
+
+  void _toggleAllPending() {
+    final pending = _pendingTxnIds;
+    setState(() {
+      final allSelected =
+          pending.isNotEmpty && pending.every(_selectedTxnIds.contains);
+      if (allSelected) {
+        _selectedTxnIds.clear();
+      } else {
+        _selectedTxnIds
+          ..clear()
+          ..addAll(pending);
+      }
+    });
   }
 
   Future<void> _runStep(Future<void> Function() action) async {
@@ -193,11 +245,34 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     }
   }
 
-  Future<void> _approve() async {
-    final envelope = await _api.approve(widget.visitId);
+  Future<void> _approve({required bool selectedOnly}) async {
+    final ids = selectedOnly ? _selectedTxnIds.toList() : null;
+    if (selectedOnly && (ids == null || ids.isEmpty)) {
+      await Services().alertOK(context, 'แจ้งเตือน', 'เลือกรายการที่ต้องการอนุมัติ');
+      return;
+    }
+    final envelope = await _api.approve(
+      widget.visitId,
+      transactionIds: ids,
+    );
     if (!mounted) return;
     if (!envelope.success) {
       await Services().alertOK(context, 'ผิดพลาด', envelope.userMessage);
+      return;
+    }
+    final remaining = envelope.data is Map
+        ? int.tryParse(
+              '${(envelope.data as Map)['transactions_pending'] ?? 0}',
+            ) ??
+            0
+        : 0;
+    if (remaining > 0) {
+      await Services().alertOK(
+        context,
+        'สำเร็จ',
+        'อนุมัติรายการที่เลือกแล้ว — เหลือรออนุมัติ $remaining รายการ',
+      );
+      await _load();
       return;
     }
     await Services().alertOK(context, 'สำเร็จ', 'อนุมัติรับมอบแล้ว');
@@ -206,8 +281,14 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
 
   @override
   Widget build(BuildContext context) {
+    final title = _opsApprovalView
+        ? 'อนุมัติรับมอบ'
+        : widget.driverMode
+            ? 'ชั่งทั้งคัน'
+            : (_phase.awaitingApproval ? 'อนุมัติรับมอบ' : 'ชั่งทั้งคัน');
+
     return TesScreenScaffold(
-      title: 'ชั่งทั้งคัน',
+      title: title,
       onRefresh: _load,
       body: _loading
           ? const TesScrollableForRefresh(
@@ -226,12 +307,14 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                   FactoryVisitHeaderCard(visit: _visit, phase: _phase),
                   const SizedBox(height: AppTheme.gapSm),
                   FactoryVisitWeightMetricsCard(phase: _phase),
-                  const SizedBox(height: AppTheme.gapSm),
-                  FactoryVisitStepIndicator(
-                    phase: _phase,
-                    selectedStep: _selectedStep,
-                    onStepTap: _phase.canNavigateSteps ? _goToStep : null,
-                  ),
+                  if (!_opsApprovalView) ...[
+                    const SizedBox(height: AppTheme.gapSm),
+                    FactoryVisitStepIndicator(
+                      phase: _phase,
+                      selectedStep: _selectedStep,
+                      onStepTap: _phase.canNavigateSteps ? _goToStep : null,
+                    ),
+                  ],
                   if (_phase.awaitingApproval) ...[
                     const SizedBox(height: AppTheme.gapSm),
                     Padding(
@@ -249,18 +332,46 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
                     _buildActionCard(),
                   ],
                   const SizedBox(height: AppTheme.gapSm),
-                  FactoryVisitTransactionsCard(visit: _visit, phase: _phase),
+                  FactoryVisitTransactionsCard(
+                    visit: _visit,
+                    phase: _phase,
+                    selectionEnabled: _opsApprovalView && _pendingCount > 0,
+                    selectedIds: _selectedTxnIds,
+                    onToggle: _toggleTxn,
+                    onToggleAllPending: _toggleAllPending,
+                  ),
                   if (_canApprove && _pendingCount > 0) ...[
                     const SizedBox(height: AppTheme.gapSm),
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppTheme.screenPaddingH,
                       ),
-                      child: TesGradientActionButton(
-                        label: 'อนุมัติรับมอบทั้งหมด',
-                        enabled: !_submitting,
-                        onPressed: () => _runStep(_approve),
-                        gradientColors: AppGradients.arrived,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TesGradientActionButton(
+                            label: _selectedTxnIds.length == _pendingCount
+                                ? 'อนุมัติรับมอบทั้งหมด'
+                                : 'อนุมัติที่เลือก (${_selectedTxnIds.length})',
+                            enabled:
+                                !_submitting && _selectedTxnIds.isNotEmpty,
+                            onPressed: () => _runStep(
+                              () => _approve(selectedOnly: true),
+                            ),
+                            gradientColors: AppGradients.arrived,
+                          ),
+                          if (_selectedTxnIds.length != _pendingCount) ...[
+                            const SizedBox(height: 8),
+                            OutlinedButton(
+                              onPressed: _submitting
+                                  ? null
+                                  : () => _runStep(
+                                        () => _approve(selectedOnly: false),
+                                      ),
+                              child: const Text('อนุมัติทั้งหมด'),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ],

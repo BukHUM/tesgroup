@@ -509,10 +509,18 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
     super.key,
     required this.visit,
     required this.phase,
+    this.selectionEnabled = false,
+    this.selectedIds = const <int>{},
+    this.onToggle,
+    this.onToggleAllPending,
   });
 
   final Map<String, dynamic> visit;
   final FactoryVisitWizardPhase phase;
+  final bool selectionEnabled;
+  final Set<int> selectedIds;
+  final ValueChanged<int>? onToggle;
+  final VoidCallback? onToggleAllPending;
 
   @override
   Widget build(BuildContext context) {
@@ -522,6 +530,13 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
         : <Map<String, dynamic>>[];
     final approved = int.tryParse('${visit['transactions_approved'] ?? 0}') ?? 0;
     final total = int.tryParse('${visit['transactions_total'] ?? txs.length}') ?? txs.length;
+    final pendingIds = txs
+        .where((tx) => '${tx['approval_status'] ?? ''}' != 'approved')
+        .map(_txnId)
+        .where((id) => id > 0)
+        .toList();
+    final allPendingSelected =
+        pendingIds.isNotEmpty && pendingIds.every(selectedIds.contains);
 
     return _WizardSectionCard(
       child: Column(
@@ -531,7 +546,7 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'รายการเก็บขน',
+                  selectionEnabled ? 'เลือกรายการอนุมัติ' : 'รายการเก็บขน',
                   style: AppTheme.prompt(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -540,11 +555,35 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
                 ),
               ),
               Text(
-                'อนุมัติ $approved/$total',
+                selectionEnabled
+                    ? 'เลือก ${selectedIds.length}/${pendingIds.length}'
+                    : 'อนุมัติ $approved/$total',
                 style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray600),
               ),
             ],
           ),
+          if (selectionEnabled && pendingIds.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onToggleAllPending,
+                icon: Icon(
+                  allPendingSelected
+                      ? Icons.check_box_outlined
+                      : Icons.check_box_outline_blank,
+                  size: 18,
+                ),
+                label: Text(
+                  allPendingSelected ? 'ยกเลิกเลือกทั้งหมด' : 'เลือกทั้งหมด',
+                ),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: AppTheme.primary700,
+                ),
+              ),
+            ),
+          ],
           if (txs.isEmpty) ...[
             const SizedBox(height: 12),
             Text(
@@ -560,55 +599,103 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
     );
   }
 
+  int _txnId(Map<String, dynamic> tx) =>
+      int.tryParse('${tx['transaction_id'] ?? tx['id'] ?? 0}') ?? 0;
+
   Widget _transactionRow(Map<String, dynamic> tx) {
     final approved = '${tx['approval_status'] ?? ''}' == 'approved';
     final binsDropped = phase.binsDroppedAtFactory;
     final waste = _num(tx['sum_waste_weight_kg']);
+    final id = _txnId(tx);
+    final selected = selectedIds.contains(id);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: selectionEnabled && !approved && id > 0
+              ? () => onToggle?.call(id)
+              : null,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${tx['hospital_name'] ?? '—'}',
-                  style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray800),
+                if (selectionEnabled) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, right: 8),
+                    child: Icon(
+                      approved
+                          ? Icons.check_circle
+                          : selected
+                              ? Icons.check_box
+                              : Icons.check_box_outline_blank,
+                      size: 22,
+                      color: approved
+                          ? AppTheme.successDark
+                          : selected
+                              ? AppTheme.primary700
+                              : AppTheme.gray400,
+                    ),
+                  ),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${tx['hospital_name'] ?? '—'}',
+                        style: AppTheme.prompt(
+                          fontSize: 13,
+                          color: AppTheme.gray800,
+                        ),
+                      ),
+                      Text(
+                        '${tx['ref_no'] ?? ''}',
+                        style: AppTheme.prompt(
+                          fontSize: 11,
+                          color: AppTheme.gray500,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                Text(
-                  '${tx['ref_no'] ?? ''}',
-                  style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray500),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      factoryVisitFormatKg(waste),
+                      style: AppTheme.prompt(
+                        fontSize: 12,
+                        color: AppTheme.gray700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    if (binsDropped) ...[
+                      _txnStatusChip(
+                        label: 'ลงถังที่โรงกำจัดแล้ว',
+                        bg: const Color(0xFFE3F2FD),
+                        fg: AppTheme.primary800,
+                      ),
+                      const SizedBox(height: 2),
+                    ],
+                    _txnStatusChip(
+                      label: approved ? 'อนุมัติแล้ว' : 'รออนุมัติ',
+                      bg: approved
+                          ? const Color(0xFFE8F5E9)
+                          : const Color(0xFFFFF3E0),
+                      fg: approved
+                          ? AppTheme.successDark
+                          : AppTheme.warningDark,
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                factoryVisitFormatKg(waste),
-                style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray700),
-              ),
-              const SizedBox(height: 4),
-              if (binsDropped) ...[
-                _txnStatusChip(
-                  label: 'ลงถังที่โรงกำจัดแล้ว',
-                  bg: const Color(0xFFE3F2FD),
-                  fg: AppTheme.primary800,
-                ),
-                const SizedBox(height: 2),
-              ],
-              _txnStatusChip(
-                label: approved ? 'อนุมัติแล้ว' : 'ยังไม่อนุมัติ',
-                bg: approved ? const Color(0xFFE8F5E9) : const Color(0xFFFFF3E0),
-                fg: approved ? AppTheme.successDark : AppTheme.warningDark,
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }

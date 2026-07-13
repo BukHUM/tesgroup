@@ -50,19 +50,26 @@ final class FactoryVisitStatus
     }
 
     /**
-     * รอบที่ยังต้องทำที่โรง (ชั่ง / รออนุมัติ) — ใช้โชว์ค้างข้ามวัน
+     * คิวเจ้าหน้าที่โรง — ชั่งทั้งคันครบแล้ว รออนุมัติ (ไม่รวมขั้นคนขับ: รับรถเข้า/ชั่งระหว่างทาง)
+     *
+     * @return list<string>
+     */
+    public static function opsApprovalQueueStatuses(): array
+    {
+        return [
+            self::TARE_WEIGHED,
+            self::PENDING_APPROVAL,
+        ];
+    }
+
+    /**
+     * @deprecated use opsApprovalQueueStatuses()
      *
      * @return list<string>
      */
     public static function actionableStatuses(): array
     {
-        return [
-            self::ARRIVED,
-            self::GROSS_WEIGHED,
-            self::UNLOADED,
-            self::TARE_WEIGHED,
-            self::PENDING_APPROVAL,
-        ];
+        return self::opsApprovalQueueStatuses();
     }
 
     public static function label(string $status): string

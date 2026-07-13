@@ -20,7 +20,7 @@ class FactoryVisitService
     ) {}
 
     /**
-     * รายการรอบที่โรงกำจัด — วันนี้ทั้งหมด + ค้างวันก่อนที่ยังไม่ปิดรอบ/รออนุมัติ
+     * รายการรอบที่โรงกำจัด — คิวอนุมัติหลังชั่งทั้งคัน (วันนี้ + ค้างวันก่อน)
      *
      * @param  list<int>|null  $routeIds
      * @return list<array<string, mixed>>
@@ -76,15 +76,13 @@ class FactoryVisitService
      */
     public function constrainListToDateOrBacklog($query, string $date): void
     {
-        $actionable = FactoryVisitStatus::actionableStatuses();
+        $queueStatuses = FactoryVisitStatus::opsApprovalQueueStatuses();
 
-        $query->where(function ($q) use ($date, $actionable): void {
-            $q->whereDate('visit_date', $date)
-                ->orWhere(function ($backlog) use ($date, $actionable): void {
-                    $backlog->whereDate('visit_date', '<', $date)
-                        ->whereIn('status', $actionable);
-                });
-        });
+        $query->whereIn('status', $queueStatuses)
+            ->where(function ($q) use ($date): void {
+                $q->whereDate('visit_date', $date)
+                    ->orWhereDate('visit_date', '<', $date);
+            });
     }
 
     /**

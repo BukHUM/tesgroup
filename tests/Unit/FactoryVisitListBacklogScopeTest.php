@@ -10,30 +10,35 @@ use Tests\TestCase;
 
 class FactoryVisitListBacklogScopeTest extends TestCase
 {
-    public function test_actionable_statuses_exclude_approved_and_closed(): void
+    public function test_ops_approval_queue_excludes_driver_arrived_stages(): void
     {
-        $statuses = FactoryVisitStatus::actionableStatuses();
+        $statuses = FactoryVisitStatus::opsApprovalQueueStatuses();
 
-        $this->assertContains(FactoryVisitStatus::PENDING_APPROVAL, $statuses);
-        $this->assertContains(FactoryVisitStatus::TARE_WEIGHED, $statuses);
-        $this->assertContains(FactoryVisitStatus::ARRIVED, $statuses);
+        $this->assertSame(
+            [
+                FactoryVisitStatus::TARE_WEIGHED,
+                FactoryVisitStatus::PENDING_APPROVAL,
+            ],
+            $statuses,
+        );
+        $this->assertNotContains(FactoryVisitStatus::ARRIVED, $statuses);
+        $this->assertNotContains(FactoryVisitStatus::GROSS_WEIGHED, $statuses);
+        $this->assertNotContains(FactoryVisitStatus::UNLOADED, $statuses);
         $this->assertNotContains(FactoryVisitStatus::APPROVED, $statuses);
         $this->assertNotContains(FactoryVisitStatus::CLOSED, $statuses);
     }
 
-    public function test_constrain_list_includes_today_or_older_actionable(): void
+    public function test_constrain_list_is_ops_queue_through_today(): void
     {
         /** @var Builder $query */
         $query = DB::table('tb_factory_visit')->where('inactive', 0);
         app(FactoryVisitService::class)->constrainListToDateOrBacklog($query, '2026-07-13');
 
-        $sql = $query->toSql();
         $bindings = $query->getBindings();
 
-        $this->assertStringContainsString('visit_date', $sql);
         $this->assertContains('2026-07-13', $bindings);
         $this->assertContains(FactoryVisitStatus::PENDING_APPROVAL, $bindings);
         $this->assertContains(FactoryVisitStatus::TARE_WEIGHED, $bindings);
-        $this->assertContains(FactoryVisitStatus::ARRIVED, $bindings);
+        $this->assertNotContains(FactoryVisitStatus::ARRIVED, $bindings);
     }
 }

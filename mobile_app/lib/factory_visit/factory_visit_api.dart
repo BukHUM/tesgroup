@@ -76,9 +76,14 @@ class FactoryVisitApi {
     return _sv.postEnvelope({'weight_kg': weightKg}, null);
   }
 
-  Future<MobileApiEnvelope> approve(int visitId) async {
+  Future<MobileApiEnvelope> approve(
+    int visitId, {
+    List<int>? transactionIds,
+  }) async {
     _sv.apiUrl = 'api/mobile/factory-visit/$visitId/approve';
-    return _sv.postEnvelope({}, null);
+    return _sv.postEnvelope({
+      if (transactionIds != null) 'transaction_ids': transactionIds,
+    }, null);
   }
 
   List<Map<String, dynamic>> _listFrom(MobileApiEnvelope envelope) {
