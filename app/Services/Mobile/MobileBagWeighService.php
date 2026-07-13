@@ -6,6 +6,7 @@ use App\Support\SchemaCache;
 
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\TransactionEditHistoryService;
 use App\Support\GeoMaps;
 use App\Support\TransactionCollectionMode;
 use Illuminate\Support\Facades\DB;
@@ -56,6 +57,14 @@ class MobileBagWeighService
         $now = now();
         $totalWeightKg = round($totalWeightKg, 2);
         $displayQrcode = TransactionCollectionMode::BAG_DISPLAY_LABEL.' x'.$bagCount;
+
+        $history = app(TransactionEditHistoryService::class);
+        $beforeRows = DB::table('tb_transaction_dtl')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->get();
+        $before = $history->sumDetailWeightsFromRows($beforeRows);
+        $hadExistingWeights = ($before['sum_gross'] ?? 0) > 0.001 || ($before['sum_waste'] ?? 0) > 0.001;
 
         $coords = GeoMaps::fromInput($input);
         $geoColumns = [];
@@ -121,6 +130,15 @@ class MobileBagWeighService
 
             DB::table('tb_transaction_dtl')->insert(array_merge($row, $geoColumns));
         });
+
+        if ($hadExistingWeights) {
+            $after = [
+                'sum_tank' => 0.0,
+                'sum_waste' => $totalWeightKg,
+                'sum_gross' => $totalWeightKg,
+            ];
+            $history->recordWeightEdit($transaction, $before, $after, $updateBy);
+        }
 
         $this->listCache->forgetForUser($updateBy);
         $gateUser = User::query()->find($updateBy);

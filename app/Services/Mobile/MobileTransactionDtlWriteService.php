@@ -3,6 +3,7 @@
 namespace App\Services\Mobile;
 
 use App\Models\User;
+use App\Services\TransactionEditHistoryService;
 use App\Support\GeoMaps;
 use App\Support\SchemaCache;
 use App\Support\TransactionCollectionMode;
@@ -154,6 +155,13 @@ class MobileTransactionDtlWriteService
             return ['ok' => false, 'msg' => 'ไม่พบรายการ'];
         }
 
+        $history = app(TransactionEditHistoryService::class);
+        $beforeRows = DB::table('tb_transaction_dtl')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->get();
+        $before = $history->sumDetailWeightsFromRows($beforeRows);
+
         $q = DB::table('tb_transaction_dtl')
             ->where('transaction_id', $transactionId)
             ->where('inactive', 0);
@@ -190,6 +198,18 @@ class MobileTransactionDtlWriteService
             'update_by' => $updateBy,
             'updated_at' => $now,
         ]);
+
+        $afterRows = DB::table('tb_transaction_dtl')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->get();
+        $after = $history->sumDetailWeightsFromRows($afterRows);
+        if (($before['sum_gross'] ?? 0) > 0.001 || ($before['sum_waste'] ?? 0) > 0.001) {
+            $tx = \App\Models\Transaction::query()->find($transactionId);
+            if ($tx !== null) {
+                $history->recordWeightEdit($tx, $before, $after, $updateBy);
+            }
+        }
 
         $this->listCache->forgetForUser($updateBy);
         $gateUser = User::query()->find($updateBy);

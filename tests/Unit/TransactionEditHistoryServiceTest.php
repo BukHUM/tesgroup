@@ -80,7 +80,11 @@ class TransactionEditHistoryServiceTest extends TestCase
         $const = $ref->getConstant('ACTION_LABELS');
 
         $this->assertArrayHasKey('factory_cargo_edit', $const);
+        $this->assertArrayHasKey('collection_weight_edit', $const);
         $this->assertArrayHasKey('factory_weight_edit_request', $const);
         $this->assertArrayHasKey('factory_visit_reopen_for_edit', $const);
+        $this->assertArrayHasKey('factory_visit_approve', $const);
+        $this->assertArrayHasKey('request_edit', $const);
+        $this->assertArrayHasKey('approve_edit', $const);
     }
 }

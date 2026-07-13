@@ -7,6 +7,7 @@ use App\Support\SchemaCache;
 use App\Models\Car;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\TransactionEditHistoryService;
 use App\Services\TransactionPersonnelService;
 use App\Support\OfflineTransactionSyncStatus;
 use Illuminate\Support\Facades\DB;
@@ -198,6 +199,14 @@ class OfflineTransactionIngestService
         $transactionId = (int) $transaction->id;
         $now = now();
 
+        $history = app(TransactionEditHistoryService::class);
+        $beforeRows = DB::table('tb_transaction_dtl')
+            ->where('transaction_id', $transactionId)
+            ->where('inactive', 0)
+            ->get();
+        $before = $history->sumDetailWeightsFromRows($beforeRows);
+        $hadExistingWeights = ($before['sum_gross'] ?? 0) > 0.001 || ($before['sum_waste'] ?? 0) > 0.001;
+
         DB::transaction(function () use ($transactionId, $prepared, $actorId, $now): void {
             DB::table('tb_transaction_dtl')
                 ->where('transaction_id', $transactionId)
@@ -230,6 +239,11 @@ class OfflineTransactionIngestService
                 DB::table('tb_transaction_dtl')->insert($row);
             }
         });
+
+        if ($hadExistingWeights) {
+            $after = $history->sumDetailWeightsFromRows($prepared);
+            $history->recordWeightEdit($transaction, $before, $after, $actorId);
+        }
 
         $this->listCache->forgetForUser($actorId);
         $gateUser = User::query()->find($actorId);

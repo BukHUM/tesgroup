@@ -7,7 +7,7 @@
         'create' => ['dot' => 'bg-emerald-500', 'badge' => 'bg-emerald-50 text-emerald-800 ring-emerald-200', 'icon' => 'fa-plus'],
         'request_edit', 'factory_weight_edit_request' => ['dot' => 'bg-amber-500', 'badge' => 'bg-amber-50 text-amber-800 ring-amber-200', 'icon' => 'fa-hand-paper'],
         'approve_edit', 'factory_visit_approve' => ['dot' => 'bg-sky-500', 'badge' => 'bg-sky-50 text-sky-800 ring-sky-200', 'icon' => 'fa-check'],
-        'factory_cargo_edit' => ['dot' => 'bg-orange-500', 'badge' => 'bg-orange-50 text-orange-900 ring-orange-200', 'icon' => 'fa-weight'],
+        'factory_cargo_edit', 'collection_weight_edit' => ['dot' => 'bg-orange-500', 'badge' => 'bg-orange-50 text-orange-900 ring-orange-200', 'icon' => 'fa-weight'],
         'factory_visit_reopen_for_edit' => ['dot' => 'bg-fuchsia-500', 'badge' => 'bg-fuchsia-50 text-fuchsia-900 ring-fuchsia-200', 'icon' => 'fa-unlock'],
         'backlog_resolve_cancel' => ['dot' => 'bg-rose-500', 'badge' => 'bg-rose-50 text-rose-800 ring-rose-200', 'icon' => 'fa-ban'],
         'backlog_resolve_merge' => ['dot' => 'bg-violet-500', 'badge' => 'bg-violet-50 text-violet-800 ring-violet-200', 'icon' => 'fa-layer-group'],

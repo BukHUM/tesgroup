@@ -142,7 +142,7 @@ class TransactionCollectionStatusService
         }
 
         if ($detailRows !== null && $detailRows !== []) {
-            $this->syncWebCollectionDetails($transaction, $detailRows, $updateBy);
+            $this->syncWebCollectionDetails($transaction, $detailRows, $updateBy, recordEditHistory: true);
         }
 
         $now = now();
@@ -208,7 +208,7 @@ class TransactionCollectionStatusService
         }
 
         if ($detailRows !== null && $detailRows !== []) {
-            $this->syncWebCollectionGrossDetails($transaction, $detailRows, $updateBy);
+            $this->syncWebCollectionGrossDetails($transaction, $detailRows, $updateBy, recordEditHistory: true);
         }
 
         $now = now();
@@ -258,7 +258,7 @@ class TransactionCollectionStatusService
             return $this->fail('กรุณาระบุน้ำหนักรวมถังอย่างน้อย 1 รายการ', lineSent: false);
         }
 
-        $this->syncWebCollectionGrossDetails($transaction, $detailRows, $updateBy);
+        $this->syncWebCollectionGrossDetails($transaction, $detailRows, $updateBy, recordEditHistory: false);
 
         if ($updateBy) {
             $transaction->update_by = $updateBy;
@@ -401,13 +401,21 @@ class TransactionCollectionStatusService
      *
      * @param  list<array{qrcode?: ?string, tank_weight: float|string, waste_weight: float|string}>  $rows
      */
-    private function syncWebCollectionDetails(Transaction $transaction, array $rows, ?int $updateBy): void
-    {
+    private function syncWebCollectionDetails(
+        Transaction $transaction,
+        array $rows,
+        ?int $updateBy,
+        bool $recordEditHistory = true,
+    ): void {
+        $history = app(TransactionEditHistoryService::class);
+        $before = $history->sumDetailWeights($transaction);
         $existing = $transaction->details()
             ->where('inactive', 0)
             ->whereNull('delete_at')
             ->orderBy('seq')
             ->get();
+        $hadExistingWeights = $existing->isNotEmpty()
+            && (($before['sum_gross'] ?? 0) > 0.001 || ($before['sum_waste'] ?? 0) > 0.001);
 
         foreach ($rows as $index => $row) {
             $tankWeight = round(max(0, (float) ($row['tank_weight'] ?? 0)), 2);
@@ -448,6 +456,17 @@ class TransactionCollectionStatusService
             $extra = $existing[$i];
             $extra->update(['inactive' => 1, 'update_by' => $updateBy]);
         }
+
+        if ($recordEditHistory && $hadExistingWeights && $updateBy) {
+            $transaction->unsetRelation('details');
+            $after = $history->sumDetailWeights($transaction->fresh() ?? $transaction);
+            $history->recordWeightEdit(
+                $transaction,
+                $before,
+                $after,
+                (int) $updateBy,
+            );
+        }
     }
 
     /**
@@ -455,13 +474,21 @@ class TransactionCollectionStatusService
      *
      * @param  list<array{qrcode?: ?string, gross_weight: float|string}>  $rows
      */
-    private function syncWebCollectionGrossDetails(Transaction $transaction, array $rows, ?int $updateBy): void
-    {
+    private function syncWebCollectionGrossDetails(
+        Transaction $transaction,
+        array $rows,
+        ?int $updateBy,
+        bool $recordEditHistory = true,
+    ): void {
+        $history = app(TransactionEditHistoryService::class);
+        $before = $history->sumDetailWeights($transaction);
         $existing = $transaction->details()
             ->where('inactive', 0)
             ->whereNull('delete_at')
             ->orderBy('seq')
             ->get();
+        $hadExistingWeights = $existing->isNotEmpty()
+            && (($before['sum_gross'] ?? 0) > 0.001 || ($before['sum_waste'] ?? 0) > 0.001);
 
         foreach ($rows as $index => $row) {
             $gross = round(max(0, (float) ($row['gross_weight'] ?? 0)), 2);
@@ -508,6 +535,17 @@ class TransactionCollectionStatusService
             /** @var TransactionDtl $extra */
             $extra = $existing[$i];
             $extra->update(['inactive' => 1, 'update_by' => $updateBy]);
+        }
+
+        if ($recordEditHistory && $hadExistingWeights && $updateBy) {
+            $transaction->unsetRelation('details');
+            $after = $history->sumDetailWeights($transaction->fresh() ?? $transaction);
+            $history->recordWeightEdit(
+                $transaction,
+                $before,
+                $after,
+                (int) $updateBy,
+            );
         }
     }
 }

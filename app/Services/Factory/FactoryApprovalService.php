@@ -57,8 +57,10 @@ class FactoryApprovalService
         }
 
         $approvedCount = 0;
+        /** @var list<\App\Models\Transaction> $approvedTransactions */
+        $approvedTransactions = [];
 
-        DB::transaction(function () use ($pending, $userId, $visit, &$approvedCount) {
+        DB::transaction(function () use ($pending, $userId, $visit, &$approvedCount, &$approvedTransactions) {
             $now = now();
 
             foreach ($pending as $pivot) {
@@ -82,6 +84,7 @@ class FactoryApprovalService
                 $pivot->approved_at = $now;
                 $pivot->save();
                 $approvedCount++;
+                $approvedTransactions[] = $transaction;
             }
 
             $visit->approved_by = $userId;
@@ -104,6 +107,15 @@ class FactoryApprovalService
 
         if ($approvedCount > 0) {
             $this->collectionStatus->notifyFactoryVisitBulkApproved($visit, $approvedCount);
+        }
+
+        $history = app(\App\Services\TransactionEditHistoryService::class);
+        foreach ($approvedTransactions as $approvedTx) {
+            $history->recordFactoryVisitApprove(
+                $approvedTx,
+                $userId,
+                (int) $visit->id,
+            );
         }
 
         AuditLogRecorder::recordWorkflow(

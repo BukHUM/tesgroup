@@ -1283,6 +1283,12 @@ class TransactionController extends Controller
             'note' => $request->reason,
         ]);
 
+        app(TransactionEditHistoryService::class)->recordRequestEdit(
+            $transaction,
+            (string) $request->reason,
+            (int) auth()->id(),
+        );
+
         return $this->redirectBackOrTo(
             $request,
             ['transactions.index', 'transactions.show', 'transactions.edit'],
@@ -1304,6 +1310,12 @@ class TransactionController extends Controller
             'approve_edit_by' => auth()->id(),
             'note' => $request->approve_note ?? $transaction->note,
         ]);
+
+        app(TransactionEditHistoryService::class)->recordApproveEdit(
+            $transaction,
+            (int) auth()->id(),
+            $request->approve_note,
+        );
 
         return $this->redirectBackOrTo(
             $request,
@@ -1386,6 +1398,9 @@ class TransactionController extends Controller
             'waste_weight' => 'required|numeric|min:0',
         ]);
 
+        $history = app(TransactionEditHistoryService::class);
+        $before = $history->sumDetailWeights($transaction);
+
         $detail = TransactionDtl::create([
             'transaction_id' => $transaction->id,
             'seq' => $transaction->details()->count() + 1,
@@ -1397,6 +1412,15 @@ class TransactionController extends Controller
             'is_scan' => 'N',
             'update_by' => auth()->id(),
         ]);
+
+        $transaction->unsetRelation('details');
+        $after = $history->sumDetailWeights($transaction->fresh() ?? $transaction);
+        $history->recordWeightEdit(
+            $transaction,
+            $before,
+            $after,
+            (int) auth()->id(),
+        );
 
         return response()->json([
             'success' => true,
@@ -1418,6 +1442,12 @@ class TransactionController extends Controller
             'is_scan' => 'nullable|in:Y,N',
         ]);
 
+        $history = app(TransactionEditHistoryService::class);
+        $before = $history->sumDetailWeights($transaction);
+        $oldWaste = round((float) $detail->waste_weight, 2);
+        $oldTank = round((float) $detail->tank_weight, 2);
+        $oldGross = round((float) $detail->tank_waste_weight, 2);
+
         $detail->update([
             'waste_type_id' => $request->waste_type_id,
             'qr_id' => $request->qr_id,
@@ -1427,6 +1457,45 @@ class TransactionController extends Controller
             'is_scan' => $request->is_scan ?? 'N',
             'update_by' => auth()->id(),
         ]);
+
+        $transaction->unsetRelation('details');
+        $after = $history->sumDetailWeights($transaction->fresh() ?? $transaction);
+        $newWaste = round((float) $request->waste_weight, 2);
+        $newTank = round((float) $request->tank_weight, 2);
+        $newGross = round($newTank + $newWaste, 2);
+        $extra = [];
+        if (abs($oldWaste - $newWaste) >= 0.001) {
+            $extra[] = [
+                'field' => 'detail_waste_'.$detail->id,
+                'label' => 'น้ำหนักขยะ (รายการย่อย #'.($detail->seq ?? $detail->id).')',
+                'from' => number_format($oldWaste, 2, '.', '').' กก.',
+                'to' => number_format($newWaste, 2, '.', '').' กก.',
+            ];
+        }
+        if (abs($oldTank - $newTank) >= 0.001) {
+            $extra[] = [
+                'field' => 'detail_tank_'.$detail->id,
+                'label' => 'น้ำหนักถัง (รายการย่อย #'.($detail->seq ?? $detail->id).')',
+                'from' => number_format($oldTank, 2, '.', '').' กก.',
+                'to' => number_format($newTank, 2, '.', '').' กก.',
+            ];
+        }
+        if ($extra === [] && abs($oldGross - $newGross) >= 0.001) {
+            $extra[] = [
+                'field' => 'detail_gross_'.$detail->id,
+                'label' => 'น้ำหนักรวม (รายการย่อย #'.($detail->seq ?? $detail->id).')',
+                'from' => number_format($oldGross, 2, '.', '').' กก.',
+                'to' => number_format($newGross, 2, '.', '').' กก.',
+            ];
+        }
+
+        $history->recordWeightEdit(
+            $transaction,
+            $before,
+            $after,
+            (int) auth()->id(),
+            extraChanges: $extra,
+        );
 
         return response()->json([
             'success' => true,
@@ -1440,7 +1509,25 @@ class TransactionController extends Controller
      */
     public function deleteDetail(Transaction $transaction, TransactionDtl $detail)
     {
+        $history = app(TransactionEditHistoryService::class);
+        $before = $history->sumDetailWeights($transaction);
+
         $detail->update(['delete_at' => now()]);
+
+        $transaction->unsetRelation('details');
+        $after = $history->sumDetailWeights($transaction->fresh() ?? $transaction);
+        $history->recordWeightEdit(
+            $transaction,
+            $before,
+            $after,
+            (int) auth()->id(),
+            extraChanges: [[
+                'field' => 'detail_delete_'.$detail->id,
+                'label' => 'ลบรายละเอียด #'.($detail->seq ?? $detail->id),
+                'from' => number_format((float) $detail->waste_weight, 2, '.', '').' กก.',
+                'to' => '—',
+            ]],
+        );
 
         return response()->json([
             'success' => true,
