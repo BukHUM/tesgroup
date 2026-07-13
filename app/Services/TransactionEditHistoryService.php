@@ -131,7 +131,7 @@ class TransactionEditHistoryService
     }
 
     /**
-     * บันทึกการแก้้ำหนักบรรทุกที่โรงกำจัด — ผูกกับรายการ Transaction เพื่อแสดงในประวัติหลังบ้าน
+     * บันทึกการแก้ไขน้ำหนักบรรทุกที่โรงกำจัด — ผูกกับรายการ Transaction เพื่อแสดงในประวัติหลังบ้าน
      *
      * @param  array{sum_tank: float, sum_waste: float, sum_gross: float}  $before
      * @param  array{sum_tank: float, sum_waste: float, sum_gross: float}  $after
@@ -286,6 +286,8 @@ class TransactionEditHistoryService
             return [];
         }
 
+        /** @var \Illuminate\Support\Collection<int, AuditLog> $logs */
+
         $editorIds = $logs->pluck('user_id')
             ->filter()
             ->map(fn ($id) => (int) $id)
@@ -300,6 +302,9 @@ class TransactionEditHistoryService
 
         $events = [];
         foreach ($logs as $log) {
+            if (! $log instanceof AuditLog) {
+                continue;
+            }
             $event = $this->formatLog($log, $userNames, $valueResolver);
             if ($event !== null) {
                 $events[] = $event;
