@@ -2,6 +2,7 @@ import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/utils/mobile_sign_mode_policy.dart';
 
 /// สถานะปุ่มล่างหน้างานชั่ง — เปิดตามลำดับ ชั่ง → รูป → ยืนยันลูกค้า → ยืนยัน TES
+/// โหมดเก็บถุง (tankcar=N): ยืนยันลูกค้า/PIN ไม่บังคับ — TES กดได้หลังถ่ายรูปครบ
 class HosptransectionWorkBottomState {
   const HosptransectionWorkBottomState({
     required this.weighedTankCount,
@@ -21,6 +22,9 @@ class HosptransectionWorkBottomState {
 
   bool get pinComplete => MobileSignModePolicy.customerStepComplete(emp);
 
+  /// เก็บถุง — ไม่บังคับยืนยันลูกค้าก่อนเช็คเอาท์/TES
+  bool get customerConfirmRequired => !isBagOnly;
+
   bool get tesSignComplete => MobileSignModePolicy.tesStepComplete(emp);
 
   bool get workflowLocked => tesSignComplete;
@@ -33,7 +37,16 @@ class HosptransectionWorkBottomState {
       hasWeighed && photosComplete && !pinComplete && !workflowLocked;
 
   bool get canTesSign =>
-      hasWeighed && photosComplete && pinComplete && !tesSignComplete;
+      hasWeighed &&
+      photosComplete &&
+      (!customerConfirmRequired || pinComplete) &&
+      !tesSignComplete;
+
+  /// พร้อมเช็คเอาท์จากมุมมองหน้างาน (PIN บังคับเฉพาะโหมดถัง)
+  bool get readyForCheckout =>
+      hasWeighed &&
+      photosComplete &&
+      (!customerConfirmRequired || pinComplete);
 
   String get weighLabel => isBagOnly ? 'ชั่งถุง' : 'ชั่งน้ำหนัก';
 
@@ -57,6 +70,7 @@ class HosptransectionWorkBottomState {
     if (!hasWeighed) return 'ชั่งก่อน';
     if (!photosComplete) return 'ถ่ายรูปก่อน';
     if (pinComplete) return 'ลูกค้ายืนยัน';
+    if (isBagOnly) return 'ไม่บังคับ';
     return 'ถัดไป';
   }
 
@@ -66,7 +80,7 @@ class HosptransectionWorkBottomState {
   String get tesSubtitle {
     if (!hasWeighed) return 'ชั่งก่อน';
     if (!photosComplete) return 'ถ่ายรูปก่อน';
-    if (!pinComplete) return 'ลูกค้าก่อน';
+    if (customerConfirmRequired && !pinComplete) return 'ลูกค้าก่อน';
     return 'TES';
   }
 }

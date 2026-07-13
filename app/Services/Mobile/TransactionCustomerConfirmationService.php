@@ -8,6 +8,7 @@ use App\Models\TransactionCustomerConfirmation;
 use App\Services\LineCollectionNotificationService;
 use App\Support\GeoMaps;
 use App\Support\SchemaCache;
+use App\Support\TransactionCollectionMode;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -415,6 +416,15 @@ class TransactionCustomerConfirmationService
 
         if (! $this->photos->hasRequiredPhotos($transactionId)) {
             return 'ยังไม่ถ่ายรูปครบ';
+        }
+
+        // เก็บถุง (tankcar=N) — ไม่บังคับยืนยัน PIN/ลูกค้า; ชั่ง+รูปพอเช็คเอาท์ได้
+        $tankcar = DB::table('tb_transaction')
+            ->where('id', $transactionId)
+            ->where('inactive', 0)
+            ->value('tankcar');
+        if (TransactionCollectionMode::isBagOnly(is_string($tankcar) ? $tankcar : null)) {
+            return '';
         }
 
         $confirmation = TransactionCustomerConfirmation::query()

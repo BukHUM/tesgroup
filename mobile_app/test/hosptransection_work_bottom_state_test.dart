@@ -21,4 +21,42 @@ void main() {
       isNot(contains('สแกน QR')),
     );
   });
+
+  test('bag mode allows TES without customer PIN after photos', () {
+    final emp = ResultTransectionEMP()
+      ..photosComplete = true
+      ..customerConfirmed = false
+      ..tessign = '-';
+    final state = HosptransectionWorkBottomState(
+      weighedTankCount: 2,
+      emp: emp,
+      signCount: 0,
+      isBagOnly: true,
+    );
+
+    expect(state.customerConfirmRequired, isFalse);
+    expect(state.canPin, isTrue);
+    expect(state.pinSubtitle, 'ไม่บังคับ');
+    expect(state.canTesSign, isTrue);
+    expect(state.readyForCheckout, isTrue);
+    expect(state.tesSubtitle, 'TES');
+  });
+
+  test('tank mode still requires customer PIN before TES', () {
+    final emp = ResultTransectionEMP()
+      ..photosComplete = true
+      ..customerConfirmed = false
+      ..tessign = '-';
+    final state = HosptransectionWorkBottomState(
+      weighedTankCount: 2,
+      emp: emp,
+      signCount: 0,
+      isBagOnly: false,
+    );
+
+    expect(state.customerConfirmRequired, isTrue);
+    expect(state.canTesSign, isFalse);
+    expect(state.readyForCheckout, isFalse);
+    expect(state.tesSubtitle, 'ลูกค้าก่อน');
+  });
 }

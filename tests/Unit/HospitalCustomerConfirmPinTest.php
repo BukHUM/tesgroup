@@ -51,6 +51,7 @@ class HospitalCustomerConfirmPinTest extends TestCase
             $table->id();
             $table->integer('inactive')->default(0);
             $table->unsignedBigInteger('hospital_id')->nullable();
+            $table->string('tankcar', 1)->nullable();
             $table->timestamp('customer_confirmed_at')->nullable();
             $table->string('customer_confirmed_via', 32)->nullable();
             $table->timestamp('line_customer_confirmed_sent_at')->nullable();
@@ -202,6 +203,42 @@ class HospitalCustomerConfirmPinTest extends TestCase
         $this->assertSame('', $service->checkoutHintForTransaction($txnId));
         $this->assertTrue($service->isReadyForHospitalCheckout(
             (new \App\Models\Transaction)->forceFill(['id' => $txnId, 'inactive' => 0])
+        ));
+    }
+
+    public function test_bag_only_checkout_ready_without_customer_pin(): void
+    {
+        $hospitalId = DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Clinic Bag',
+            'inactive' => 0,
+            'customer_confirm_pin_hash' => Hash::make('123456'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $txnId = DB::table('tb_transaction')->insertGetId([
+            'hospital_id' => $hospitalId,
+            'inactive' => 0,
+            'tankcar' => 'N',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tb_transaction_dtl')->insert([
+            'transaction_id' => $txnId,
+            'inactive' => 0,
+            'tank_waste_weight' => 200,
+        ]);
+
+        $photos = Mockery::mock(TransactionCollectionPhotoService::class);
+        $photos->shouldReceive('hasRequiredPhotos')->andReturn(true);
+        $this->app->instance(TransactionCollectionPhotoService::class, $photos);
+
+        $service = app(TransactionCustomerConfirmationService::class);
+
+        $this->assertSame('', $service->checkoutHintForTransaction($txnId));
+        $this->assertTrue($service->isReadyForHospitalCheckout(
+            (new \App\Models\Transaction)->forceFill(['id' => $txnId, 'inactive' => 0, 'tankcar' => 'N'])
         ));
     }
 }

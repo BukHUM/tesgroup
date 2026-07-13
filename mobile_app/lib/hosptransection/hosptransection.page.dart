@@ -281,8 +281,7 @@ class _HospTransctionState extends State<HospTransction> {
     for (final row in _session.datas) {
       sumWg += double.tryParse(row.wasteweight) ?? 0;
     }
-    final ready =
-        bottom.hasWeighed && bottom.photosComplete && bottom.pinComplete;
+    final ready = bottom.readyForCheckout;
     return HospitalCollectPageResult(
       rows: List<HospTransectionModel>.from(_session.datas),
       checkoutReady: ready,
