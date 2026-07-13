@@ -20,6 +20,8 @@ class FactoryVisitService
     ) {}
 
     /**
+     * รายการรอบที่โรงกำจัด — วันนี้ทั้งหมด + ค้างวันก่อนที่ยังไม่ปิดรอบ/รออนุมัติ
+     *
      * @param  list<int>|null  $routeIds
      * @return list<array<string, mixed>>
      */
@@ -27,18 +29,62 @@ class FactoryVisitService
     {
         $query = FactoryVisit::query()
             ->with(['factory:id,full_name,shot_name', 'car:id,car_no', 'driver:id,full_name,uname', 'routeParentZone:id,parent_zone_name,parent_zone_code'])
-            ->where('inactive', 0)
-            ->whereDate('visit_date', $date)
-            ->orderByDesc('arrived_at')
-            ->orderByDesc('id');
+            ->where('inactive', 0);
+
+        $this->constrainListToDateOrBacklog($query, $date);
 
         if ($routeIds !== null && $routeIds !== []) {
             $query->whereIn('route_parent_zone_id', $routeIds);
         }
 
-        return $query->get()
-            ->map(fn (FactoryVisit $visit) => $this->presenter->listItem($visit))
+        $visits = $query
+            ->orderByDesc('arrived_at')
+            ->orderByDesc('id')
+            ->get();
+
+        // วันนี้ขึ้นก่อน แล้วตามด้วยค้างเก่าสุดก่อน
+        $sorted = $visits->sort(function (FactoryVisit $a, FactoryVisit $b) use ($date): int {
+            $aDate = $a->visit_date?->format('Y-m-d') ?? '';
+            $bDate = $b->visit_date?->format('Y-m-d') ?? '';
+            $aToday = $aDate === $date ? 0 : 1;
+            $bToday = $bDate === $date ? 0 : 1;
+            if ($aToday !== $bToday) {
+                return $aToday <=> $bToday;
+            }
+            if ($aToday === 1 && $aDate !== $bDate) {
+                return $aDate <=> $bDate;
+            }
+            $aArrived = $a->arrived_at?->timestamp ?? 0;
+            $bArrived = $b->arrived_at?->timestamp ?? 0;
+
+            return $bArrived <=> $aArrived;
+        })->values();
+
+        return $sorted
+            ->map(function (FactoryVisit $visit) use ($date) {
+                $item = $this->presenter->listItem($visit);
+                $visitDate = (string) ($item['visit_date'] ?? '');
+                $item['is_backlog'] = $visitDate !== '' && $visitDate < $date;
+
+                return $item;
+            })
             ->all();
+    }
+
+    /**
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\FactoryVisit>|\Illuminate\Database\Query\Builder  $query
+     */
+    public function constrainListToDateOrBacklog($query, string $date): void
+    {
+        $actionable = FactoryVisitStatus::actionableStatuses();
+
+        $query->where(function ($q) use ($date, $actionable): void {
+            $q->whereDate('visit_date', $date)
+                ->orWhere(function ($backlog) use ($date, $actionable): void {
+                    $backlog->whereDate('visit_date', '<', $date)
+                        ->whereIn('status', $actionable);
+                });
+        });
     }
 
     /**

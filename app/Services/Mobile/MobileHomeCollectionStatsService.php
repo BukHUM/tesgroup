@@ -197,7 +197,7 @@ class MobileHomeCollectionStatsService
 
         $visitsQ = DB::table('tb_factory_visit')
             ->where('inactive', 0)
-            ->whereDate('visit_date', $today)
+            ->whereDate('visit_date', '<=', $today)
             ->whereIn('status', $pendingStatuses);
         $this->applyFactoryVisitScope($visitsQ, $user, $scope);
         $visits = (int) $visitsQ->count();
@@ -205,7 +205,7 @@ class MobileHomeCollectionStatsService
         $txQ = DB::table('tb_factory_visit_transaction as fvt')
             ->join('tb_factory_visit as fv', 'fv.id', '=', 'fvt.factory_visit_id')
             ->where('fv.inactive', 0)
-            ->whereDate('fv.visit_date', $today)
+            ->whereDate('fv.visit_date', '<=', $today)
             ->whereIn('fv.status', $pendingStatuses)
             ->where('fvt.approval_status', FactoryVisitStatus::APPROVAL_PENDING);
         $this->applyFactoryVisitScope($txQ, $user, $scope, 'fv');

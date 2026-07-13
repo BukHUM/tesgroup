@@ -49,6 +49,22 @@ final class FactoryVisitStatus
         ];
     }
 
+    /**
+     * รอบที่ยังต้องทำที่โรง (ชั่ง / รออนุมัติ) — ใช้โชว์ค้างข้ามวัน
+     *
+     * @return list<string>
+     */
+    public static function actionableStatuses(): array
+    {
+        return [
+            self::ARRIVED,
+            self::GROSS_WEIGHED,
+            self::UNLOADED,
+            self::TARE_WEIGHED,
+            self::PENDING_APPROVAL,
+        ];
+    }
+
     public static function label(string $status): string
     {
         return self::LABELS[$status] ?? $status;
