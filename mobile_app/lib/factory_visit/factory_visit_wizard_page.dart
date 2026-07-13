@@ -242,7 +242,12 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
 
   void _applyVisitFromEnvelope(MobileApiEnvelope envelope) {
     if (envelope.success && envelope.data is Map) {
-      _visit = Map<String, dynamic>.from(envelope.data as Map);
+      final next = Map<String, dynamic>.from(envelope.data as Map);
+      // Mutation endpoints may omit can_approve — keep prior ops permission.
+      if (!next.containsKey('can_approve') && _visit.containsKey('can_approve')) {
+        next['can_approve'] = _visit['can_approve'];
+      }
+      _visit = next;
       _syncApprovalSelection();
     }
   }
@@ -268,6 +273,8 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     }
     _applyVisitFromEnvelope(envelope);
     setState(() {});
+    await _load();
+    if (!mounted) return;
     await Services().alertOK(context, 'สำเร็จ', 'บันทึกน้ำหนักแล้ว');
   }
 
@@ -289,6 +296,8 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     }
     _applyVisitFromEnvelope(envelope);
     setState(() {});
+    await _load();
+    if (!mounted) return;
     await Services().alertOK(
       context,
       'สำเร็จ',
@@ -337,6 +346,8 @@ class _FactoryVisitWizardPageState extends State<FactoryVisitWizardPage> {
     }
     _applyVisitFromEnvelope(envelope);
     setState(() {});
+    await _load();
+    if (!mounted) return;
     await Services().alertOK(
       context,
       'สำเร็จ',

@@ -758,6 +758,7 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
                       Wrap(
                         spacing: 6,
                         runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           if (binsDropped)
                             _txnStatusChip(
@@ -785,41 +786,27 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
                               bg: const Color(0xFFF3E8FF),
                               fg: const Color(0xFF6B21A8),
                             ),
+                          if (canEdit)
+                            _TxnActionChip(
+                              icon: FontAwesomeIcons.penToSquare,
+                              label: 'แก้ไข',
+                              onPressed: () => onEditWeights?.call(tx),
+                            ),
+                          if (canRequest)
+                            _TxnActionChip(
+                              icon: FontAwesomeIcons.paperPlane,
+                              label: 'ขอแก้ไข',
+                              onPressed: () => onRequestWeightEdit?.call(tx),
+                            ),
+                          if (canReopen)
+                            _TxnActionChip(
+                              icon: FontAwesomeIcons.unlock,
+                              label: 'อนุมัติเปิดแก้ไข',
+                              emphasize: true,
+                              onPressed: () => onReopenForEdit?.call(tx),
+                            ),
                         ],
                       ),
-                      if (canEdit || canRequest || canReopen) ...[
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            alignment: WrapAlignment.end,
-                            children: [
-                              if (canEdit)
-                                _TxnActionChip(
-                                  icon: FontAwesomeIcons.penToSquare,
-                                  label: 'แก้ไข',
-                                  onPressed: () => onEditWeights?.call(tx),
-                                ),
-                              if (canRequest)
-                                _TxnActionChip(
-                                  icon: FontAwesomeIcons.paperPlane,
-                                  label: 'ขอแก้ไข',
-                                  onPressed: () =>
-                                      onRequestWeightEdit?.call(tx),
-                                ),
-                              if (canReopen)
-                                _TxnActionChip(
-                                  icon: FontAwesomeIcons.unlock,
-                                  label: 'อนุมัติเปิดแก้ไข',
-                                  emphasize: true,
-                                  onPressed: () => onReopenForEdit?.call(tx),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),

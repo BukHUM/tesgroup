@@ -111,10 +111,7 @@ class MobileFactoryVisitController extends Controller
         try {
             $gateUser = MobileAuthUserResolver::toUser($request->user());
             $canMenu = $gateUser !== null && $this->menuGate->allows($gateUser, 'factory_visit');
-            $data = $this->visits->show($id, $gateUser, $canMenu);
-            if (is_array($data)) {
-                $data['can_approve'] = $canMenu;
-            }
+            $data = $this->detailPayload($id, $gateUser, $canMenu);
         } catch (\InvalidArgumentException $e) {
             return $this->mobileJsonResponse([
                 'fnsuccess' => 'false',
@@ -244,7 +241,7 @@ class MobileFactoryVisitController extends Controller
         return $this->mobileJsonResponse([
             'fnsuccess' => $result['ok'] ? 'true' : 'false',
             'data' => $result['ok']
-                ? $this->visits->show($id, $gateUser, true)
+                ? $this->detailPayload($id, $gateUser, true)
                 : [],
             'message' => $result['message'],
             'approved_count' => $result['approved_count'],
@@ -296,7 +293,7 @@ class MobileFactoryVisitController extends Controller
         return $this->mobileJsonResponse([
             'fnsuccess' => ($result['ok'] ?? false) ? 'true' : 'false',
             'data' => ($result['ok'] ?? false)
-                ? $this->visits->show($id, $gateUser, true)
+                ? $this->detailPayload($id, $gateUser, true)
                 : [],
             'message' => $result['message'] ?? '',
         ], ($result['ok'] ?? false) ? 200 : 422);
@@ -336,7 +333,7 @@ class MobileFactoryVisitController extends Controller
         return $this->mobileJsonResponse([
             'fnsuccess' => ($result['ok'] ?? false) ? 'true' : 'false',
             'data' => ($result['ok'] ?? false)
-                ? $this->visits->show($id, $gateUser, true)
+                ? $this->detailPayload($id, $gateUser, true)
                 : [],
             'message' => $result['message'] ?? '',
         ], ($result['ok'] ?? false) ? 200 : 422);
@@ -379,10 +376,21 @@ class MobileFactoryVisitController extends Controller
         return $this->mobileJsonResponse([
             'fnsuccess' => ($result['ok'] ?? false) ? 'true' : 'false',
             'data' => ($result['ok'] ?? false)
-                ? $this->visits->show($id, $gateUser, true)
+                ? $this->detailPayload($id, $gateUser, true)
                 : [],
             'message' => $result['message'] ?? '',
         ], ($result['ok'] ?? false) ? 200 : 422);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function detailPayload(int $visitId, ?\App\Models\User $viewer, bool $canUseFactoryVisitMenu): array
+    {
+        $data = $this->visits->show($visitId, $viewer, $canUseFactoryVisitMenu);
+        $data['can_approve'] = $canUseFactoryVisitMenu;
+
+        return $data;
     }
 
     private function forgetFactoryListCache(Request $request): void

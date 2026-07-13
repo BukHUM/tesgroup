@@ -39,16 +39,13 @@ class _CargoEditSheetState extends State<_CargoEditSheet> {
         : <Map<String, dynamic>>[];
     if (details.isEmpty) {
       _rows = [
-        _RowEditors(
-          qrcode: TextEditingController(),
-          gross: TextEditingController(),
-        ),
+        _RowEditors(qrcode: '', gross: TextEditingController()),
       ];
     } else {
       _rows = details
           .map(
             (d) => _RowEditors(
-              qrcode: TextEditingController(text: '${d['qrcode'] ?? ''}'),
+              qrcode: '${d['qrcode'] ?? ''}'.trim(),
               gross: TextEditingController(
                 text: _numText(d['gross_weight']),
               ),
@@ -67,30 +64,9 @@ class _CargoEditSheetState extends State<_CargoEditSheet> {
   @override
   void dispose() {
     for (final r in _rows) {
-      r.qrcode.dispose();
       r.gross.dispose();
     }
     super.dispose();
-  }
-
-  void _addRow() {
-    setState(() {
-      _rows.add(
-        _RowEditors(
-          qrcode: TextEditingController(),
-          gross: TextEditingController(),
-        ),
-      );
-    });
-  }
-
-  void _removeRow(int index) {
-    if (_rows.length <= 1) return;
-    setState(() {
-      final removed = _rows.removeAt(index);
-      removed.qrcode.dispose();
-      removed.gross.dispose();
-    });
   }
 
   void _submit() {
@@ -109,7 +85,7 @@ class _CargoEditSheetState extends State<_CargoEditSheet> {
         return;
       }
       details.add({
-        'qrcode': r.qrcode.text.trim(),
+        'qrcode': r.qrcode,
         'gross_weight': gross,
       });
     }
@@ -186,33 +162,49 @@ class _CargoEditSheetState extends State<_CargoEditSheet> {
                     border: Border.all(color: AppTheme.gray200),
                   ),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Text(
-                            'ถัง ${i + 1}',
-                            style: AppTheme.prompt(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.gray700,
-                            ),
-                          ),
-                          const Spacer(),
-                          if (_rows.length > 1)
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _removeRow(i),
-                              icon: const Icon(Icons.close, size: 18),
-                              color: AppTheme.error,
-                            ),
-                        ],
+                      Text(
+                        'ถัง ${i + 1}',
+                        style: AppTheme.prompt(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.gray700,
+                        ),
                       ),
-                      TextField(
-                        controller: _rows[i].qrcode,
-                        decoration: const InputDecoration(
-                          labelText: 'รหัสถัง / QR (ถ้ามี)',
-                          border: OutlineInputBorder(),
-                          isDense: true,
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.gray100,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppTheme.gray200),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'รหัสถัง / QR',
+                              style: AppTheme.prompt(
+                                fontSize: 11,
+                                color: AppTheme.gray500,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _rows[i].qrcode.isEmpty
+                                  ? '—'
+                                  : _rows[i].qrcode,
+                              style: AppTheme.prompt(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.gray800,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -232,14 +224,6 @@ class _CargoEditSheetState extends State<_CargoEditSheet> {
                   ),
                 ),
               ],
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: _addRow,
-                  icon: const Icon(Icons.add_circle_outline, size: 18),
-                  label: const Text('เพิ่มถัง'),
-                ),
-              ),
               const SizedBox(height: 8),
               FilledButton(
                 onPressed: _submit,
@@ -267,7 +251,7 @@ class _CargoEditSheetState extends State<_CargoEditSheet> {
 class _RowEditors {
   _RowEditors({required this.qrcode, required this.gross});
 
-  final TextEditingController qrcode;
+  final String qrcode;
   final TextEditingController gross;
 }
 
