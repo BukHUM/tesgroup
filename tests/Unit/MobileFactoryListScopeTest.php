@@ -303,6 +303,88 @@ class MobileFactoryListScopeTest extends TestCase
         $this->assertSame(200.0, $summary['waste_weight_kg']);
     }
 
+    public function test_build_truck_load_summary_counts_weight_only_row_as_bag(): void
+    {
+        $today = now()->toDateString();
+        $now = now();
+
+        DB::table('tb_user')->insert([
+            'id' => 163,
+            'email' => 'weight@test.local',
+            'password' => 'x',
+            'uname' => 'weight163',
+            'full_name' => 'Weight Driver',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_hospital')->insert([
+            'id' => 13,
+            'hospital_name' => 'คลินิกมณเฑียร',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_factory')->insert([
+            'id' => 6,
+            'shot_name' => 'บางปู',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_car')->insert([
+            'id' => 5893,
+            'car_no' => '84-5893',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $txId = (int) DB::table('tb_transaction')->insertGetId([
+            'inactive' => 0,
+            'doc_date' => $today,
+            'driver_id' => 163,
+            'hospital_id' => 13,
+            'factory_id' => 6,
+            'car_id' => 5893,
+            'tankcar' => 'Y',
+            'qty' => 0,
+            'hospital_checked_out_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_transaction_dtl')->insert([
+            'transaction_id' => $txId,
+            'tank_weight' => 0,
+            'waste_weight' => 480.0,
+            'tank_waste_weight' => 480.0,
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $user = User::query()->find(163);
+        $rows = [(object) [
+            'id' => $txId,
+            'car_id' => 5893,
+            'car_no' => '84-5893',
+            'tankcar' => 'Y',
+            'qty' => 0,
+            'sum_wg' => 480.0,
+            'status' => 'en_route_factory',
+        ]];
+
+        $summary = app(MobileOpenTransactionListQuery::class)->buildTruckLoadSummaryForUser($user, $rows);
+
+        $this->assertSame(0, $summary['bin_count']);
+        $this->assertSame(1, $summary['bag_count']);
+        $this->assertSame(480.0, $summary['waste_weight_kg']);
+    }
+
     public function test_build_truck_load_summary_ignores_other_cars_and_prefers_majority(): void
     {
         $today = now()->toDateString();

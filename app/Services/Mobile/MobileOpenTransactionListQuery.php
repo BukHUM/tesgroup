@@ -507,6 +507,7 @@ class MobileOpenTransactionListQuery
                 a.car_id,
                 e.car_no,
                 a.tankcar,
+                COALESCE(a.qty, 0) AS transaction_qty,
                 a.qty,
                 b.zone_id,
                 COALESCE(fac_drop.tank_fac_drop, 0) AS tankhos,
@@ -640,12 +641,21 @@ class MobileOpenTransactionListQuery
 
             $tankcar = is_string($row->tankcar ?? null) ? $row->tankcar : null;
             $plannedQty = (int) ($row->transaction_qty ?? 0);
+            if ($plannedQty <= 0) {
+                // FAC list historically exposed only a.qty
+                $plannedQty = (int) ($row->qty ?? 0);
+            }
             if (TransactionCollectionMode::isBagOnly($tankcar)) {
-                // ถุงใช้ qty ที่บันทึกบน transaction (จำนวนถุง) — ไม่ใช้ qty ที่ fallback เป็นถังบนรถ
-                $bags = $plannedQty > 0 ? $plannedQty : 0;
+                $bags = max(0, $plannedQty);
+                if ($bags <= 0 && (float) ($row->sum_wg ?? 0) > 0) {
+                    $bags = 1;
+                }
                 $bagCount += $bags;
             } elseif ($plannedQty > 0) {
                 $tankPlanned += $plannedQty;
+            } elseif ((float) ($row->sum_wg ?? 0) > 0) {
+                // มีน้ำหนักบนรถแต่ไม่มีจำนวนถัง/ถุง — นับเป็น 1 ชิ้นบรรทุกแบบถุง
+                $bagCount += 1;
             }
         }
 
@@ -767,6 +777,7 @@ class MobileOpenTransactionListQuery
                 a.car_id,
                 e.car_no,
                 a.tankcar,
+                COALESCE(a.qty, 0) AS transaction_qty,
                 a.qty,
                 b.zone_id,
                 COALESCE(fac_drop.tank_fac_drop, 0) AS tankhos,

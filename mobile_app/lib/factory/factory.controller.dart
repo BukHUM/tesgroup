@@ -74,16 +74,25 @@ int _positiveInt(String raw) {
   var bins = 0;
   var bags = 0;
   for (final d in items) {
+    final weight = double.tryParse(d.sumwg.trim()) ?? 0;
+    var n = _positiveInt(d.transactionQty);
+    if (n <= 0) n = _positiveInt(d.qty);
+
     if (TransactionCollectionMode.isBagOnly(d.tankcar)) {
-      var n = _positiveInt(d.transactionQty);
-      if (n <= 0) n = _positiveInt(d.qty);
       // มีน้ำหนักแล้วแต่ยังไม่บันทึกจำนวนถุง — นับอย่างน้อย 1 ให้สรุปไม่ว่าง
-      if (n <= 0 && (double.tryParse(d.sumwg.trim()) ?? 0) > 0) {
-        n = 1;
-      }
+      if (n <= 0 && weight > 0) n = 1;
       bags += n;
-    } else {
-      bins += _positiveInt(d.transactionQty);
+      continue;
+    }
+
+    if (n > 0) {
+      bins += n;
+      continue;
+    }
+
+    // มีน้ำหนักขยะแต่ไม่ระบุจำนวนถัง (คลินิก/คีย์น้ำหนักรวม) — นับเป็นถุง/ชิ้นบรรทุก
+    if (weight > 0) {
+      bags += 1;
     }
   }
   return (bins: bins, bags: bags);
@@ -108,11 +117,15 @@ TruckLoadSummary resolveDisplayTruckLoadSummary({
   final sameCar = scope.carId > 0 && scope.carId == api.carId;
 
   if (sameCar) {
+    final bags = scopedCargo.bags > 0 ? scopedCargo.bags : api.bagCount;
+    final bins = api.binCount > 0 ? api.binCount : scopedCargo.bins;
+    // กันเคส API ส่ง bin=0 ทั้งที่มีขยะบนรถจากรายการที่เลือก
+    final fixedBags = (bins + bags) == 0 && grossKg > 0 ? 1 : bags;
     return TruckLoadSummary(
       carId: scope.carId,
       carNo: scope.carNo.isNotEmpty ? scope.carNo : api.carNo,
-      binCount: api.binCount > 0 ? api.binCount : scopedCargo.bins,
-      bagCount: scopedCargo.bags > 0 ? scopedCargo.bags : api.bagCount,
+      binCount: bins,
+      bagCount: fixedBags,
       tankWeightKg: api.tankWeightKg,
       wasteWeightKg: api.wasteWeightKg > 0 ? api.wasteWeightKg : grossKg,
     );

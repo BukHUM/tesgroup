@@ -96,6 +96,43 @@ void main() {
       expect(display.wasteWeightKg, 200);
     });
 
+    test('resolveDisplayTruckLoadSummary counts weight-only tankcar as bag cargo', () {
+      // FAC list often has tankcar=Y/empty with sum_wg but qty=0 (clinic weigh)
+      const api = TruckLoadSummary(
+        carId: 84,
+        carNo: '84-5893',
+        binCount: 0,
+        bagCount: 0,
+      );
+      final scope = FactoryWeighScope(
+        carId: 84,
+        factoryId: 4,
+        items: [
+          HospitalsModel(
+            id: '1',
+            carid: '84',
+            factoryid: '4',
+            carno: '84-5893',
+            tankcar: 'Y',
+            sumwg: '480',
+            qty: '0',
+            transactionQty: '0',
+          ),
+        ],
+      );
+
+      final display = resolveDisplayTruckLoadSummary(
+        api: api,
+        scope: scope,
+        showScopeChooser: true,
+      );
+
+      expect(display.binCount, 0);
+      expect(display.bagCount, 1);
+      expect(display.cargoLabel, 'ถุงบนรถ');
+      expect(display.wasteWeightKg, 480);
+    });
+
     test('resolveDisplayTruckLoadSummary keeps API bins when same car', () {
       const api = TruckLoadSummary(
         carId: 84,
