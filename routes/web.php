@@ -27,6 +27,7 @@ use App\Http\Controllers\SettingsScriptController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SystemHealthController;
 use App\Http\Controllers\TankController;
+use App\Http\Controllers\TankChangeRequestController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\UserAvatarController;
 use App\Http\Controllers\UserController;
@@ -243,6 +244,9 @@ Route::middleware(['auth'])->group(function () {
         Route::resource('tanks', TankController::class);
         Route::post('/tanks/{tank}/generate-qr', [TankController::class, 'generateQR'])->name('tanks.generate-qr');
         Route::post('/tanks/{tank}/print-qr', [TankController::class, 'printQR'])->name('tanks.print-qr');
+        Route::get('/tank-change-requests', [TankChangeRequestController::class, 'index'])->name('tank-change-requests.index');
+        Route::post('/tank-change-requests/{tankChangeRequest}/approve', [TankChangeRequestController::class, 'approve'])->name('tank-change-requests.approve');
+        Route::post('/tank-change-requests/{tankChangeRequest}/reject', [TankChangeRequestController::class, 'reject'])->name('tank-change-requests.reject');
     });
 
     Route::middleware(['web.permission:printers'])->group(function () {

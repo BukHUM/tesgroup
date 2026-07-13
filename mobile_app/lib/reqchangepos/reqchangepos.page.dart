@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos.controller.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos_labels.dart';
+import 'package:flutterapp/reqchangepos/reqchangepos.model.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/inline_loading_banner.dart';
@@ -15,120 +16,102 @@ class ReqChangePosPage extends StatefulWidget {
 }
 
 class _ReqChangePosPageState extends State<ReqChangePosPage> {
-  ReqChangePosController contrl = ReqChangePosController();
-  bool _isLoading = true;
+  final ReqChangePosController contrl = ReqChangePosController();
+  bool _loadingHome = true;
+  bool _loadingDest = false;
 
   @override
   void initState() {
     super.initState();
-    contrl.dataid = '';
-    contrl.dataType = '';
-    contrl.dataName = '';
-    contrl.rowid = '';
-    contrl.inactive = '0';
-    Future.delayed(const Duration(milliseconds: 10), getDATA);
+    Future.microtask(_refreshHome);
+  }
+
+  @override
+  void dispose() {
+    contrl.editingController.dispose();
+    contrl.noteController.dispose();
+    contrl.manualQrController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshHome() async {
+    if (!mounted) return;
+    setState(() => _loadingHome = true);
+    try {
+      await contrl.loadMyRequests(context, setState);
+    } finally {
+      if (mounted) setState(() => _loadingHome = false);
+    }
+  }
+
+  Future<void> _startScan() async {
+    final qr = await contrl.scanQr(context);
+    if (!mounted || qr.isEmpty) return;
+    await contrl.lookupTank(context, setState, qr);
+  }
+
+  Future<void> _lookupManual() async {
+    await contrl.lookupTank(context, setState, contrl.manualQrController.text);
+  }
+
+  Future<void> _goDestination() async {
+    setState(() {
+      contrl.step = 'destination';
+      _loadingDest = true;
+    });
+    try {
+      if (contrl.allDestinations.isEmpty) {
+        await contrl.loadDestinations(context, setState);
+      } else {
+        contrl.filterDestinations(contrl.editingController.text, setState);
+      }
+    } finally {
+      if (mounted) setState(() => _loadingDest = false);
+    }
+  }
+
+  void _back() {
+    if (contrl.step == 'confirm') {
+      setState(() => contrl.step = 'destination');
+      return;
+    }
+    if (contrl.step == 'destination') {
+      setState(() => contrl.step = 'preview');
+      return;
+    }
+    if (contrl.step == 'preview') {
+      setState(() {
+        contrl.resetWizard();
+        contrl.step = 'home';
+      });
+      return;
+    }
+    Navigator.pop(context, null);
   }
 
   @override
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: 'ร้องขอเปลี่ยนข้อมูลถัง',
-      onRefresh: getDATA,
+      onRefresh: contrl.step == 'home' ? _refreshHome : null,
       leading: IconButton(
         icon: const Icon(Icons.arrow_back),
-        onPressed: () => Navigator.pop(context, null),
+        onPressed: _back,
       ),
-      body: searchData(),
-      floatingActionButton: _fab(),
-    );
-  }
-
-  Widget? _fab() {
-    if (contrl.dataid == '' || contrl.dataName == contrl.txtClickSelectData) {
-      return null;
-    }
-    return FloatingActionButton.extended(
-      onPressed: () {
-        contrl.scanQR(context, setState).then((qr) {
-          if (!mounted) return;
-          contrl.rowid = '';
-          contrl.inactive = '0';
-          if (qr != '') {
-            contrl.saveDATA(context, setState, qr);
-          }
-        });
+      body: switch (contrl.step) {
+        'preview' => _previewStep(),
+        'destination' => _destinationStep(),
+        'confirm' => _confirmStep(),
+        _ => _homeStep(),
       },
-      backgroundColor: AppTheme.primary600,
-      foregroundColor: Colors.white,
-      icon: const Icon(Icons.qr_code_scanner),
-      label: Text(
-        'สแกนคิวอาร์โค้ด',
-        style: GoogleFonts.prompt(fontWeight: FontWeight.w600),
-      ),
     );
   }
 
-  Widget searchData() {
-    if (contrl.dataid != '') {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Material(
-            color: AppTheme.primaryContainer,
-            child: InkWell(
-              onTap: () {
-                contrl.filterSearchResults(
-                  context,
-                  setState,
-                  contrl.editingController.text,
-                );
-                setState(() {
-                  contrl.dataid = '';
-                  contrl.dataType = '';
-                  contrl.dataName = '';
-                });
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.screenPaddingH,
-                  vertical: 14,
-                ),
-                child: Text(
-                  'ลงถังไว้ที่ : ${contrl.dataName}',
-                  style: GoogleFonts.prompt(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.primary700,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTheme.screenPaddingH,
-              AppTheme.gapLg,
-              AppTheme.screenPaddingH,
-              AppTheme.gapSm,
-            ),
-            child: Text(
-              'คิวอาร์โค้ดที่ต้องการเปลี่ยนข้อมูล (${contrl.reqData.length}ถัง)',
-              style: GoogleFonts.prompt(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: const Color(0xFFF59E0B),
-              ),
-            ),
-          ),
-          Expanded(child: listTank()),
-        ],
-      );
-    }
-
+  Widget _homeStep() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        if (_isLoading) const InlineLoadingBanner(message: 'กำลังโหลดรายการ…'),
+      children: [
+        if (_loadingHome) const InlineLoadingBanner(message: 'กำลังโหลดคำขอ…'),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppTheme.screenPaddingH,
@@ -136,188 +119,373 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
             AppTheme.screenPaddingH,
             AppTheme.gapSm,
           ),
-          child: TextField(
-            onChanged: (value) {
-              contrl.filterSearchResults(context, setState, value);
-            },
-            controller: contrl.editingController,
-            decoration: InputDecoration(
-              labelText: 'ค้นหา',
-              hintText: 'ค้นหา',
-              prefixIcon: const Icon(Icons.search),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'เจอถังที่ข้อมูลไม่ตรงหน้างาน? สแกนถังก่อน แล้วเลือกปลายทางที่ถูกต้อง',
+                style: GoogleFonts.prompt(fontSize: 13, color: AppTheme.gray600),
               ),
-            ),
+              const SizedBox(height: AppTheme.gapLg),
+              FilledButton.icon(
+                onPressed: _startScan,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.primary700,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                icon: const Icon(Icons.qr_code_scanner),
+                label: Text(
+                  'สแกนถังเพื่อร้องขอ',
+                  style: GoogleFonts.prompt(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(height: AppTheme.gapMd),
+              TextField(
+                controller: contrl.manualQrController,
+                decoration: InputDecoration(
+                  labelText: 'หรือพิมพ์คิวอาร์ / รหัสถัง',
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.search),
+                    onPressed: _lookupManual,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  ),
+                ),
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _lookupManual(),
+              ),
+              const SizedBox(height: AppTheme.gapXl),
+              Text(
+                'คำขอของฉัน',
+                style: GoogleFonts.prompt(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.gray800,
+                ),
+              ),
+            ],
           ),
         ),
         Expanded(
-          child: _isLoading && contrl.host.isEmpty
-              ? const SizedBox.shrink()
-              : contrl.host.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppTheme.screenPaddingH),
-                        child: Text(
-                          'ไม่พบรายการปลายทาง',
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.prompt(
-                            fontSize: 15,
-                            color: AppTheme.gray600,
-                          ),
-                        ),
-                      ),
-                    )
-                  : ListView.builder(
-            physics: tesRefreshScrollPhysics,
-            padding: const EdgeInsets.only(bottom: 88),
-            itemCount: contrl.host.length,
-            itemBuilder: (context, index) {
-              return TesListCard(
-                onTap: () {
-                  setState(() {
-                    contrl.dataid = contrl.host[index].id;
-                    contrl.dataType = contrl.host[index].type;
-                    contrl.dataName = contrl.host[index].name;
-                  });
-                },
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppTheme.gapMd,
-                ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
+          child: !_loadingHome && contrl.reqData.isEmpty
+              ? Center(
                   child: Text(
-                    dispName(index),
-                    style: GoogleFonts.prompt(
-                      fontSize: 15,
-                      color: AppTheme.gray800,
-                    ),
+                    'ยังไม่มีคำขอ',
+                    style: GoogleFonts.prompt(color: AppTheme.gray500),
+                  ),
+                )
+              : ListView.builder(
+                  physics: tesRefreshScrollPhysics,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTheme.screenPaddingH,
+                    0,
+                    AppTheme.screenPaddingH,
+                    88,
+                  ),
+                  itemCount: contrl.reqData.length,
+                  itemBuilder: (context, index) => _requestCard(contrl.reqData[index]),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _requestCard(ReqChangePosReqDataModel row) {
+    final tone = switch (row.status) {
+      'approved' => (AppTheme.successContainer, AppTheme.successDark),
+      'rejected' => (AppTheme.errorContainer, AppTheme.errorDark),
+      'cancelled' => (AppTheme.gray100, AppTheme.gray600),
+      _ => (AppTheme.warningContainer, AppTheme.warningDark),
+    };
+
+    return TesListCard(
+      margin: const EdgeInsets.only(bottom: AppTheme.gapMd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  row.qrcode,
+                  style: GoogleFonts.prompt(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
                   ),
                 ),
-              );
-            },
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: tone.$1,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  row.statusLabel,
+                  style: GoogleFonts.prompt(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: tone.$2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'ไปที่: ${row.dataname}',
+            style: GoogleFonts.prompt(fontSize: 13, color: AppTheme.gray700),
+          ),
+          if (row.createdAt.isNotEmpty)
+            Text(
+              row.createdAt,
+              style: GoogleFonts.prompt(fontSize: 11, color: AppTheme.gray500),
+            ),
+          if (row.rejectReason.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'เหตุผลปฏิเสธ: ${row.rejectReason}',
+                style: GoogleFonts.prompt(fontSize: 12, color: AppTheme.errorDark),
+              ),
+            ),
+          if (row.isPending)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () async {
+                  final ok = await Services().alertYesNo(
+                    context,
+                    'ยกเลิกคำขอ',
+                    'ยืนยันยกเลิกคำขอถัง #${row.qrcode}?',
+                  );
+                  if (ok == true && mounted) {
+                    await contrl.cancelRequest(context, setState, row);
+                  }
+                },
+                child: Text(
+                  'ยกเลิก',
+                  style: GoogleFonts.prompt(color: AppTheme.error, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _previewStep() {
+    final tank = contrl.tank!;
+    return ListView(
+      padding: const EdgeInsets.all(AppTheme.screenPaddingH),
+      children: [
+        Text(
+          'ข้อมูลถังปัจจุบัน',
+          style: GoogleFonts.prompt(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppTheme.gapLg),
+        TesListCard(
+          margin: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _infoRow('คิวอาร์', tank.qrcode),
+              _infoRow('รหัสถัง', tank.tankCode.isEmpty ? '—' : tank.tankCode),
+              _infoRow('ตำแหน่งปัจจุบัน', tank.currentLocationLabel),
+              if (tank.routes.isNotEmpty) _infoRow('สาย', tank.routes.join(', ')),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppTheme.gapXl),
+        FilledButton(
+          onPressed: _goDestination,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppTheme.primary700,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+          child: Text(
+            'เลือกปลายทางใหม่',
+            style: GoogleFonts.prompt(fontWeight: FontWeight.w600),
+          ),
+        ),
+        TextButton(
+          onPressed: _startScan,
+          child: Text('สแกนถังอื่น', style: GoogleFonts.prompt()),
+        ),
+      ],
+    );
+  }
+
+  Widget _destinationStep() {
+    const tabs = [
+      ('hos', 'รพ.'),
+      ('car', 'รถ'),
+      ('fac', 'ศูนย์'),
+      ('zon', 'สาย'),
+    ];
+
+    return Column(
+      children: [
+        if (_loadingDest) const InlineLoadingBanner(message: 'กำลังโหลดปลายทาง…'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.screenPaddingH,
+            AppTheme.gapLg,
+            AppTheme.screenPaddingH,
+            AppTheme.gapSm,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'ถัง ${contrl.tank?.qrcode ?? ''} ควรอยู่ที่ไหน?',
+                style: GoogleFonts.prompt(fontWeight: FontWeight.w600, fontSize: 15),
+              ),
+              const SizedBox(height: AppTheme.gapMd),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final tab in tabs)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(tab.$2, style: GoogleFonts.prompt(fontSize: 13)),
+                          selected: contrl.destTab == tab.$1,
+                          onSelected: (_) => contrl.setDestTab(tab.$1, setState),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppTheme.gapMd),
+              TextField(
+                controller: contrl.editingController,
+                onChanged: (v) => contrl.filterDestinations(v, setState),
+                decoration: InputDecoration(
+                  labelText: 'ค้นหา',
+                  prefixIcon: const Icon(Icons.search),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: contrl.filteredDestinations.isEmpty
+              ? Center(
+                  child: Text(
+                    'ไม่พบปลายทาง',
+                    style: GoogleFonts.prompt(color: AppTheme.gray500),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTheme.screenPaddingH,
+                    0,
+                    AppTheme.screenPaddingH,
+                    24,
+                  ),
+                  itemCount: contrl.filteredDestinations.length,
+                  itemBuilder: (context, index) {
+                    final item = contrl.filteredDestinations[index];
+                    return TesListCard(
+                      onTap: () => contrl.selectDestination(item, setState),
+                      margin: const EdgeInsets.only(bottom: AppTheme.gapMd),
+                      child: Text(
+                        reqChangePosDestinationLabel(item.type, item.name),
+                        style: GoogleFonts.prompt(fontSize: 15),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _confirmStep() {
+    final tank = contrl.tank!;
+    final destLabel = reqChangePosDestinationLabel(contrl.dataType, contrl.dataName);
+
+    return ListView(
+      padding: const EdgeInsets.all(AppTheme.screenPaddingH),
+      children: [
+        Text(
+          'ยืนยันคำขอ',
+          style: GoogleFonts.prompt(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppTheme.gapLg),
+        TesListCard(
+          margin: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _infoRow('ถัง', tank.qrcode),
+              _infoRow('จาก', tank.currentLocationLabel),
+              _infoRow('ไป', destLabel),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppTheme.gapLg),
+        TextField(
+          controller: contrl.noteController,
+          maxLines: 3,
+          maxLength: 500,
+          decoration: InputDecoration(
+            labelText: 'หมายเหตุ (ไม่บังคับ)',
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppTheme.gapXl),
+        FilledButton(
+          onPressed: () => contrl.submit(context, setState),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppTheme.primary700,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+          child: Text(
+            'ส่งคำขอ',
+            style: GoogleFonts.prompt(fontWeight: FontWeight.w600),
           ),
         ),
       ],
     );
   }
 
-  String dispName(int i) {
-    return reqChangePosDestinationLabel(
-      contrl.host[i].type,
-      contrl.host[i].name,
-    );
-  }
-
-  Widget listTank() {
-    return ListView.builder(
-      physics: tesRefreshScrollPhysics,
-      padding: const EdgeInsets.symmetric(horizontal: AppTheme.gapSm),
-      itemCount: contrl.reqData.length,
-      itemBuilder: (context, index) {
-        return Card(
-          margin: const EdgeInsets.symmetric(
-            vertical: 4,
-            horizontal: AppTheme.gapSm,
-          ),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            side: const BorderSide(color: AppTheme.gray200),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 22,
-                  child: Text(
-                    '${index + 1}.',
-                    style: GoogleFonts.prompt(fontSize: 11),
-                  ),
-                ),
-                SizedBox(
-                  width: 72,
-                  child: Text(
-                    contrl.reqData[index].qrcode,
-                    style: GoogleFonts.prompt(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    contrl.reqData[index].dataname,
-                    style: GoogleFonts.prompt(fontSize: 11),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppTheme.error,
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onPressed: () {
-                    if (contrl.dataName == '' ||
-                        contrl.dataName == contrl.txtClickSelectData) {
-                      Services().alertOK(
-                        context,
-                        'ลงถังไว้ที่',
-                        'โปรดกดเลือก ลงถังไว้ที่',
-                      );
-                      return;
-                    }
-                    final qr = contrl.reqData[index].qrcode;
-                    Services()
-                        .alertYesNo(
-                      context,
-                      'ลบรายการ!!!',
-                      'ยืนยันลบคิวอาร์ #$qr ลบหรือไม่!!!',
-                    )
-                        .then((value) {
-                      if (value != true) return;
-                      if (!context.mounted) return;
-                      contrl.rowid = contrl.reqData[index].id;
-                      contrl.dataid = contrl.reqData[index].dataid;
-                      contrl.dataType = contrl.reqData[index].datatype;
-                      contrl.inactive = '1';
-                      contrl.saveDATA(context, setState, qr);
-                    });
-                  },
-                  child: Text(
-                    'ลบ',
-                    style: GoogleFonts.prompt(
-                      fontSize: 11,
-                      color: AppTheme.error,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
+  Widget _infoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: GoogleFonts.prompt(fontSize: 13, color: AppTheme.gray500),
             ),
           ),
-        );
-      },
+          Expanded(
+            child: Text(
+              value,
+              style: GoogleFonts.prompt(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.gray800,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
-  }
-
-  Future<void> getDATA() async {
-    if (!mounted) return;
-    setState(() => _isLoading = true);
-    try {
-      await contrl.getDataByUser(context, setState);
-      if (!mounted) return;
-      contrl.host.clear();
-      contrl.duplicatehost.clear();
-      await contrl.getALLName(context, setState);
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
   }
 }

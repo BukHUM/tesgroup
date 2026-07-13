@@ -7,8 +7,8 @@ use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
 use App\Services\Mobile\MobileAuxiliaryWriteService;
 use App\Services\Mobile\MobileRequestChangeService;
+use App\Services\TankChangeRequestService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class MobileAuxiliaryDataController extends Controller
 {
@@ -18,6 +18,7 @@ class MobileAuxiliaryDataController extends Controller
     public function __construct(
         private readonly MobileAuxiliaryWriteService $writes,
         private readonly MobileRequestChangeService $requestChange,
+        private readonly TankChangeRequestService $tankChangeRequests,
     ) {}
 
     public function getRequestChangeAllName(Request $request)
@@ -35,15 +36,38 @@ class MobileAuxiliaryDataController extends Controller
         }
     }
 
+    public function lookupRequestChangeTank(Request $request)
+    {
+        try {
+            $qrcode = trim((string) ($request->input('qrcode') ?? $request->input('qr') ?? ''));
+            $user = $request->user();
+            $result = $this->tankChangeRequests->lookupTank(
+                $qrcode,
+                $user instanceof \App\Models\User ? $user : null,
+            );
+
+            if (! ($result['ok'] ?? false)) {
+                return $this->mobileSimpleResult('false', [], (string) ($result['msg'] ?? 'ไม่พบถัง'));
+            }
+
+            $row = $result['tank'];
+            if (! empty($result['demo_fallback'])) {
+                $row['demo_fallback'] = true;
+            }
+
+            return $this->mobileSimpleResult('true', [$row], '');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->mobileSimpleResult('false', [], 'ค้นหาถังไม่สำเร็จ');
+        }
+    }
+
     public function getDataRequestChangeByUser(Request $request)
     {
         try {
             $userId = (int) ($request->user_id ?? $request->user()?->id ?? 0);
-            $data = DB::select('
-                SELECT id, data_id, data_type, data_name, qrcode
-                FROM tb_request_change
-                WHERE user_id = ? AND inactive = 0
-            ', [$userId]);
+            $data = $this->tankChangeRequests->listForUser($userId, true);
 
             return $this->mobileSimpleResult('true', $data, '');
         } catch (\Throwable $e) {

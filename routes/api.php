@@ -200,6 +200,7 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
 
     // Request Change routes
     Route::post('/requestchange/allname/get', [MobileAuxiliaryDataController::class, 'getRequestChangeAllName']);
+    Route::post('/requestchange/tank/lookup', [MobileAuxiliaryDataController::class, 'lookupRequestChangeTank']);
     Route::post('/requestchange/data/get', [MobileAuxiliaryDataController::class, 'getDataRequestChangeByUser']);
     Route::post('/requestchange/data/save', [MobileAuxiliaryDataController::class, 'saveDataRequestChangeByUser']);
 

@@ -10,6 +10,9 @@ class MobileTrainingMocks {
   /// Special tank QR accepted by on-site validation without hospital tank list.
   static const String weighBinQr = '01-0000000';
 
+  /// Mock QR for "ร้องขอเปลี่ยนข้อมูลถัง" — server may map to a real active tank in demo.
+  static const String tankChangeQr = '01-0000003';
+
   static const List<String> equipmentQrCodes = [
     '04-0000001', // UPS / อุปกรณ์
     '04-0000002', // เครื่องชั่ง

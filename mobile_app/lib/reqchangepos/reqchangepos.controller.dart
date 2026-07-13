@@ -1,228 +1,323 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
-import 'package:flutterapp/utils/services.dart';
-import 'package:flutterapp/utils/qr_scan.dart';
-import 'reqchangepos.model.dart';
-import 'reqchangepos_labels.dart';
-import 'package:flutterapp/utils/app_debug_log.dart';
 
+import 'package:flutter/material.dart';
+import 'package:flutterapp/reqchangepos/reqchangepos.model.dart';
+import 'package:flutterapp/reqchangepos/reqchangepos_labels.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/utils/mobile_training_mocks.dart';
+import 'package:flutterapp/utils/qr_scan.dart';
+import 'package:flutterapp/utils/services.dart';
 
 class ReqChangePosController {
-  TextEditingController editingController = TextEditingController();
-  List<ReqChangePosAllNameModel> duplicatehost = <ReqChangePosAllNameModel>[];
-  List<ReqChangePosAllNameModel> host = <ReqChangePosAllNameModel>[];
+  final TextEditingController editingController = TextEditingController();
+  final TextEditingController noteController = TextEditingController();
+  final TextEditingController manualQrController = TextEditingController();
+
+  List<ReqChangePosAllNameModel> allDestinations = <ReqChangePosAllNameModel>[];
+  List<ReqChangePosAllNameModel> filteredDestinations = <ReqChangePosAllNameModel>[];
   List<ReqChangePosReqDataModel> reqData = <ReqChangePosReqDataModel>[];
+
+  /// home | preview | destination | confirm
+  String step = 'home';
+  String destTab = 'hos';
+
+  ReqChangePosTankModel? tank;
   String dataType = '';
-  String dataid = '';
+  String dataId = '';
   String dataName = '';
-  String rowid = '';
-  String inactive = '';
-  final txtClickSelectData = '(กดเลือกข้อมูลที่นี่)';
 
-
-
-void filterSearchResults(BuildContext context, setState, String query) {
-  List<ReqChangePosAllNameModel> dummySearchList = <ReqChangePosAllNameModel>[];
-  dummySearchList.addAll(duplicatehost);
-  if(query.isNotEmpty) {
-    List<ReqChangePosAllNameModel> dummyListData = <ReqChangePosAllNameModel>[];
-    for (var item in dummySearchList) {
-      if(item.name.toUpperCase().contains(query.toUpperCase())) {
-        dummyListData.add(item);
-      }
+  Future<void> loadMyRequests(BuildContext context, void Function(VoidCallback) setState) async {
+    reqData = <ReqChangePosReqDataModel>[];
+    final sv = Services()..showLoading = false;
+    sv.apiUrl = 'api/requestchange/data/get';
+    try {
+      final res = await sv.postData({'id': ''}, context, null);
+      if (res['statusCode'] != 200) return;
+      final body = json.decode(res['body']);
+      if (body['fnsuccess'] != 'true') return;
+      final parsed = ReqChangePosReqDataModel().toMyLIST(body['data'], null);
+      setState(() => reqData = parsed);
+    } catch (e) {
+      appDebugLog('loadMyRequests: $e');
     }
-    setState(() {
-      host.clear();
-      host.addAll(dummyListData);
-    });
-    return;
-  } else {
-    setState(() {
-      host.clear();
-      host.addAll(duplicatehost);
-    });
   }
-}
 
-Future<bool> getALLName(BuildContext context, setState) async {
-  bool succ = false;
-  final sv = Services();
-  sv.showLoading = false;
-  final params = {"name": editingController.text.trim()};
+  Future<bool> loadDestinations(BuildContext context, void Function(VoidCallback) setState) async {
+    final sv = Services()..showLoading = false;
     sv.apiUrl = 'api/requestchange/allname/get';
-    return await sv.postData(params,context,null).then((res) {
-      if (res['statusCode'] == 200) {
-        final body = json.decode(res['body']);
-        if (body['fnsuccess'] == 'true') {
-          final x = ReqChangePosAllNameModel();
-          List<ReqChangePosAllNameModel> dummyListData = <ReqChangePosAllNameModel>[];
-          dummyListData = x.toMyLIST(body['data'], null);
-          duplicatehost.addAll(dummyListData);
-          setState((){
-            host.addAll(dummyListData);
-          });
-          appDebugLog(host.length);
-          succ = true;
-        } else {
-          final message = body['message']?.toString() ?? 'โหลดรายการปลายทางไม่สำเร็จ';
-          appDebugLog('Error3!!! ${res['body']}');
-          if (context.mounted) {
-            Services().alertOK(context, 'โหลดไม่สำเร็จ', message);
-          }
-        }
-      } else {
-        appDebugLog('Error2!!! ${res['body']}');
+    try {
+      final res = await sv.postData({'name': ''}, context, null);
+      if (res['statusCode'] != 200) {
         if (context.mounted) {
           Services().alertOK(context, 'โหลดไม่สำเร็จ', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
         }
+        return false;
       }
-      return succ;
-    }).catchError((onError) {
-      appDebugLog('Error1!!! getTransection():  $onError');
-      if (context.mounted) {
-        Services().alertOK(context, 'โหลดไม่สำเร็จ', onError.toString());
-      }
-      return succ;
-    });
-}
-
-Future<bool>  getDataByUser(BuildContext context, setState) async {
-  bool succ = false;
-  reqData = <ReqChangePosReqDataModel>[];
-  final sv = Services();
-  sv.showLoading = false;
-  final params = {"id": ""};
-    sv.apiUrl = 'api/requestchange/data/get';
-    return await sv.postData(params,context,null).then((res) {
-      if (res['statusCode'] == 200) {
-        final body = json.decode(res['body']);
-        // appDebugLog(body);
-        if (body['fnsuccess'] == 'true') {
-          final x = ReqChangePosReqDataModel();
-          // setState((){
-            reqData = x.toMyLIST(body['data'], null);
-          // });
-          appDebugLog(reqData.length);
-          if(reqData.isNotEmpty){
-            dataid='-';
-            dataName=txtClickSelectData;
-          }
-          succ = true;
-        } else {
-          appDebugLog('Error3!!! ${res['body']}');
+      final body = json.decode(res['body']);
+      if (body['fnsuccess'] != 'true') {
+        if (context.mounted) {
+          Services().alertOK(
+            context,
+            'โหลดไม่สำเร็จ',
+            body['message']?.toString() ?? 'โหลดรายการปลายทางไม่สำเร็จ',
+          );
         }
-      } else {
-        appDebugLog('Error2!!! ${res['body']}');
+        return false;
       }
-      return succ;
-    }).catchError((onError) {
-      appDebugLog('Error1!!! getTransection():  $onError');
-      return succ;
-    });
-}
-
-Future<String> scanQR(BuildContext context,setState) async {
-    String qr = '';
-    try {
-      qr = (await scanBarcodeOrQr(context)) ?? '';
-      if(Services().runOnMobliePhone==false){
-        if (qr==''){
-          qr='01-0000003'; // ถัง
-        }
-      }
+      final list = ReqChangePosAllNameModel().toMyLIST(body['data'], null);
+      setState(() {
+        allDestinations = list;
+        _applyDestFilter();
+      });
+      return true;
     } catch (e) {
-      qr='';
+      appDebugLog('loadDestinations: $e');
       if (context.mounted) {
-        Services().alertOK(context, 'Unknown error', 'Unknown error: $e');
+        Services().alertOK(context, 'โหลดไม่สำเร็จ', e.toString());
       }
+      return false;
     }
-    return qr;
   }
 
-void saveDATA(BuildContext context, setState,String qr) async{
+  void setDestTab(String tab, void Function(VoidCallback) setState) {
+    setState(() {
+      destTab = tab;
+      editingController.clear();
+      _applyDestFilter();
+    });
+  }
 
-  appDebugLog('-----------------------------------------');
-  appDebugLog('dataid: $dataid  /  dataType: $dataType');
-  appDebugLog('-----------------------------------------');
+  void filterDestinations(String query, void Function(VoidCallback) setState) {
+    setState(_applyDestFilter);
+  }
 
-  if(dataType=='zon'){dataid=dataName;}
+  void _applyDestFilter() {
+    final q = editingController.text.trim().toUpperCase();
+    filteredDestinations = allDestinations.where((item) {
+      if (item.type != destTab) return false;
+      if (q.isEmpty) return true;
+      return item.name.toUpperCase().contains(q);
+    }).toList();
+  }
 
-  final displayName = reqChangePosSavedDestinationName(dataType, dataName);
- 
-  final sv = Services();
-  sv.showLoading = false;
-  final params = {
-    "id": rowid,
-    "data_id": dataid,
-    "data_type": dataType,
-    "data_name": displayName,
-    "qrcode": qr,
-    "inactive": inactive,
-  };
-  // appDebugLog(params);
-  sv.apiUrl = 'api/requestchange/data/save';
-  await sv.postData(params,context,null).then((res) {
-    if (!context.mounted) return;
-    if (res['statusCode'] == 200) {
-      final body = json.decode(res['body']);
-      appDebugLog(body);
-      if (body['fnsuccess'] == 'true') {
-        appDebugLog('id=${body['id']}');
-        String id = body['id'].toString();
-        appDebugLog('id1=$id');
-        if (id != '') {
-          ReqChangePosReqDataModel d = ReqChangePosReqDataModel();
-          if(inactive=='0'){
-            d.id = id;
-            d.datatype = dataType;
-            d.dataid = dataid;
-            d.dataname = displayName;
-            d.qrcode = qr;
-            setState(() {
-              reqData.add(d);
-            });
-          }else{
-            List<ReqChangePosReqDataModel> fetchData = <ReqChangePosReqDataModel>[];
-            for (var d in reqData) { 
-              if(d.id!=id){
-                fetchData.add(d);
-              }
-            }
-            reqData = <ReqChangePosReqDataModel>[];
-            setState((){
-              reqData.addAll(fetchData);
-            });            
-          }
-        }
-      } else {
-        appDebugLog('Error3!!! ${res['body']}');
-        Services().alertOK(context, "ผิดพลาด!!! #$qr", body['message'].toString());
+  Future<String> scanQr(BuildContext context) async {
+    try {
+      final scanResult = await scanBarcodeOrQrPreferringMock(
+        context,
+        mockCode: MobileTrainingMocks.tankChangeQr,
+        toastLabel: 'ถังขยะ',
+        fallbackWhenEmpty: MobileTrainingMocks.tankChangeQr,
+      );
+      return scanResult?.trim() ?? '';
+    } catch (e) {
+      if (context.mounted) {
+        Services().alertOK(context, 'สแกนไม่สำเร็จ', e.toString());
       }
-    } else {
-      appDebugLog('Error2!!! ${res['body']}');
+      return '';
     }
-    rowid='';
-    inactive='0';
-  }).catchError((onError) {
-    appDebugLog('Error1!!! saveDATA():  $onError');
-    rowid='';
-    inactive='0';
-  });    
-}  
+  }
 
+  Future<bool> lookupTank(
+    BuildContext context,
+    void Function(VoidCallback) setState,
+    String qrcode,
+  ) async {
+    final code = qrcode.trim();
+    if (code.isEmpty) {
+      if (context.mounted) {
+        Services().alertOK(context, 'ระบุถัง', 'กรุณาสแกนหรือพิมพ์คิวอาร์โค้ด');
+      }
+      return false;
+    }
 
+    final sv = Services()..showLoading = true;
+    sv.apiUrl = 'api/requestchange/tank/lookup';
+    try {
+      final res = await sv.postData({'qrcode': code}, context, null);
+      if (!context.mounted) return false;
+      if (res['statusCode'] != 200) {
+        Services().alertOK(context, 'ค้นหาไม่สำเร็จ', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
+        return false;
+      }
+      final body = json.decode(res['body']);
+      if (body['fnsuccess'] != 'true') {
+        Services().alertOK(
+          context,
+          'ไม่พบถัง',
+          body['message']?.toString() ?? 'ไม่พบถัง #$code',
+        );
+        return false;
+      }
+      final data = body['data'];
+      if (data is! List || data.isEmpty) {
+        Services().alertOK(context, 'ไม่พบถัง', 'ไม่พบถัง #$code');
+        return false;
+      }
+      final tankModel = ReqChangePosTankModel.fromJson(data.first);
+      setState(() {
+        tank = tankModel;
+        dataType = '';
+        dataId = '';
+        dataName = '';
+        noteController.clear();
+        step = 'preview';
+      });
+      return true;
+    } catch (e) {
+      appDebugLog('lookupTank: $e');
+      if (context.mounted) {
+        Services().alertOK(context, 'ค้นหาไม่สำเร็จ', e.toString());
+      }
+      return false;
+    }
+  }
 
+  Future<bool> submit(BuildContext context, void Function(VoidCallback) setState) async {
+    if (tank == null) {
+      Services().alertOK(context, 'ยังไม่พร้อม', 'ยังไม่ได้เลือกถัง');
+      return false;
+    }
+    if (dataId.isEmpty || dataType.isEmpty || dataName.isEmpty) {
+      Services().alertOK(context, 'ยังไม่พร้อม', 'โปรดเลือกปลายทาง');
+      return false;
+    }
 
+    var submitDataId = dataId;
+    if (dataType == 'zon') {
+      submitDataId = dataId;
+    }
 
+    final displayName = reqChangePosSavedDestinationName(dataType, dataName);
+    final sv = Services()..showLoading = true;
+    sv.apiUrl = 'api/requestchange/data/save';
+    final params = {
+      'id': '',
+      'data_id': submitDataId,
+      'data_type': dataType,
+      'data_name': displayName,
+      'qrcode': tank!.qrcode,
+      'note': noteController.text.trim(),
+      'inactive': '0',
+    };
 
+    try {
+      final res = await sv.postData(params, context, null);
+      if (!context.mounted) return false;
+      if (res['statusCode'] != 200) {
+        Services().alertOK(context, 'ส่งไม่สำเร็จ', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
+        return false;
+      }
+      final body = json.decode(res['body']);
+      if (body['fnsuccess'] != 'true') {
+        Services().alertOK(
+          context,
+          'ส่งไม่สำเร็จ',
+          body['message']?.toString() ?? 'บันทึกไม่สำเร็จ',
+        );
+        return false;
+      }
 
+      final id = body['id']?.toString() ?? '';
+      final row = ReqChangePosReqDataModel(
+        id: id,
+        datatype: dataType,
+        dataid: submitDataId,
+        dataname: displayName,
+        qrcode: tank!.qrcode,
+        status: 'pending',
+        statusLabel: 'รออนุมัติ',
+        note: noteController.text.trim(),
+      );
+      setState(() {
+        reqData.insert(0, row);
+        resetWizard();
+        step = 'home';
+      });
+      if (context.mounted) {
+        Services().alertOK(context, 'ส่งคำขอแล้ว', 'รอผู้ดูแลระบบอนุมัติ');
+      }
+      return true;
+    } catch (e) {
+      appDebugLog('submit: $e');
+      if (context.mounted) {
+        Services().alertOK(context, 'ส่งไม่สำเร็จ', e.toString());
+      }
+      return false;
+    }
+  }
 
+  Future<bool> cancelRequest(
+    BuildContext context,
+    void Function(VoidCallback) setState,
+    ReqChangePosReqDataModel row,
+  ) async {
+    final sv = Services()..showLoading = true;
+    sv.apiUrl = 'api/requestchange/data/save';
+    try {
+      final res = await sv.postData({
+        'id': row.id,
+        'data_id': row.dataid,
+        'data_type': row.datatype,
+        'data_name': row.dataname,
+        'qrcode': row.qrcode,
+        'inactive': '1',
+      }, context, null);
+      if (!context.mounted) return false;
+      if (res['statusCode'] != 200) {
+        Services().alertOK(context, 'ยกเลิกไม่สำเร็จ', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
+        return false;
+      }
+      final body = json.decode(res['body']);
+      if (body['fnsuccess'] != 'true') {
+        Services().alertOK(
+          context,
+          'ยกเลิกไม่สำเร็จ',
+          body['message']?.toString() ?? 'ยกเลิกไม่สำเร็จ',
+        );
+        return false;
+      }
+      setState(() {
+        final idx = reqData.indexWhere((e) => e.id == row.id);
+        if (idx >= 0) {
+          reqData[idx] = ReqChangePosReqDataModel(
+            id: row.id,
+            datatype: row.datatype,
+            dataid: row.dataid,
+            dataname: row.dataname,
+            qrcode: row.qrcode,
+            status: 'cancelled',
+            statusLabel: 'ยกเลิก',
+            note: row.note,
+            rejectReason: row.rejectReason,
+          );
+        }
+      });
+      return true;
+    } catch (e) {
+      if (context.mounted) {
+        Services().alertOK(context, 'ยกเลิกไม่สำเร็จ', e.toString());
+      }
+      return false;
+    }
+  }
 
+  void resetWizard() {
+    tank = null;
+    dataType = '';
+    dataId = '';
+    dataName = '';
+    destTab = 'hos';
+    noteController.clear();
+    manualQrController.clear();
+    editingController.clear();
+  }
 
-
-
-
-
-
+  void selectDestination(ReqChangePosAllNameModel item, void Function(VoidCallback) setState) {
+    setState(() {
+      dataType = item.type;
+      dataId = item.id;
+      dataName = item.name;
+      step = 'confirm';
+    });
+  }
 }
-

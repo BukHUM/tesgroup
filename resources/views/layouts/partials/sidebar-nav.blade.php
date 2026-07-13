@@ -9,7 +9,7 @@
         || request()->routeIs('parent-zones.provinces.*')
         || request()->routeIs('parent-zones.show')
         || request()->routeIs('parent-zones.edit');
-    $isQrSection = request()->routeIs('vehicles.*', 'tanks.*', 'printers.*', 'scales.*', 'inverters.*');
+    $isQrSection = request()->routeIs('vehicles.*', 'tanks.*', 'tank-change-requests.*', 'printers.*', 'scales.*', 'inverters.*');
     // ตั้งค่าระบบ = นโยบายและช่องทาง | เครื่องมือระบบ = ติดตาม บันทึก และดูแลรายวัน
     $isSettingsSection = request()->routeIs(
         'settings.notifications*',
@@ -282,6 +282,20 @@
                    data-tooltip="ข้อมูลถังขยะ">
                     <i class="fas fa-drum {{ request()->routeIs('tanks.*') ? '' : 'text-orange-500' }}"></i>
                     <span class="sidebar-text">ข้อมูลถังขยะ</span>
+                </a>
+                <a href="{{ route('tank-change-requests.index') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('tank-change-requests.*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="คำขอเปลี่ยนข้อมูลถัง">
+                    <i class="fas fa-pen-to-square {{ request()->routeIs('tank-change-requests.*') ? '' : 'text-teal-600' }}"></i>
+                    <span class="sidebar-text flex items-center gap-2">
+                        <span>คำขอเปลี่ยนถัง</span>
+                        @php $pendingTankChangeCount = app(\App\Services\TankChangeRequestService::class)->pendingCount(); @endphp
+                        @if($pendingTankChangeCount > 0)
+                            <span class="inline-flex min-w-[1.1rem] items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-4 text-white">
+                                {{ $pendingTankChangeCount }}
+                            </span>
+                        @endif
+                    </span>
                 </a>
                 @endif
                 @if($navUser->hasWebPermission('printers'))
