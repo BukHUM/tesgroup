@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Services\Mobile\MobileFactoryOpsUserPolicy;
 
 /**
  * สิทธิ์จัดการงานเก็บขนค้าง (ยกเลิก / รวมวัน) — แยกจากพนักงานภาคสนาม
@@ -15,6 +16,10 @@ final class BacklogResolutionPolicy
      */
     public static function canResolve(User $user): bool
     {
+        if (app(MobileFactoryOpsUserPolicy::class)->isFactoryOpsUser($user)) {
+            return true;
+        }
+
         if ($user->isAdmin()) {
             return true;
         }
@@ -36,7 +41,11 @@ final class BacklogResolutionPolicy
      */
     public static function canForceCancelInProgress(User $user): bool
     {
-        return $user->isAdmin();
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        return app(MobileFactoryOpsUserPolicy::class)->isFactoryOpsUser($user);
     }
 
     /**

@@ -312,6 +312,9 @@ class _HospitalsState extends State<Hospitals> {
       _gatePendingBacklogCount > 0;
 
   bool get _todayListBlocked {
+    if (MobileAppPolicy.isCollectionMonitorReadOnly(widget.userinfo)) {
+      return false;
+    }
     if (!isTodayStatsFilter(_activeStatsFilter)) {
       return false;
     }
@@ -324,7 +327,8 @@ class _HospitalsState extends State<Hospitals> {
   bool get _hubShowsBacklogGateHint =>
       _isCollectionHub &&
       _hubListFilter == HospitalStatsFilter.pendingBacklog &&
-      _scheduledDueGateActive;
+      _scheduledDueGateActive &&
+      !MobileAppPolicy.isCollectionMonitorReadOnly(widget.userinfo);
 
   bool get _hubOnTodayFilter =>
       _isCollectionHub && isTodayStatsFilter(_hubListFilter);
@@ -778,6 +782,9 @@ class _HospitalsState extends State<Hospitals> {
       onSelectAllBacklog: _backlogResolveMode ? _toggleSelectAllBacklog : null,
       allBacklogSelected: _allVisibleBacklogSelected,
       selectedBacklogCount: _selectedBacklogCount,
+      userinfo: widget.userinfo,
+      collectionReadOnlyMonitor:
+          MobileAppPolicy.isCollectionMonitorReadOnly(widget.userinfo),
     );
   }
 

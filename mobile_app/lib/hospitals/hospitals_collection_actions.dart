@@ -43,6 +43,14 @@ class HospitalsCollectionActions {
     List<HospitalsModel>? allItems,
     String? activeDepartureTransactionId,
   }) async {
+    if (MobileAppPolicy.isCollectionMonitorReadOnly(userinfo)) {
+      await Services().alertOK(
+        context,
+        'ไม่สามารถดำเนินการ',
+        'พนักงานโรงกำจัดดูความคืบหน้าสายงานได้อย่างเดียว — จัดการได้เฉพาะงานเก็บขนค้าง',
+      );
+      return;
+    }
     final active = activeDepartureTransactionId ??
         resolveActiveDepartureTransactionId(allItems ?? [d]);
     if (active != null && active != d.id) {
@@ -110,6 +118,14 @@ class HospitalsCollectionActions {
   }
 
   Future<void> checkIn(HospitalsModel d) async {
+    if (MobileAppPolicy.isCollectionMonitorReadOnly(userinfo)) {
+      await Services().alertOK(
+        context,
+        'ไม่สามารถดำเนินการ',
+        'พนักงานโรงกำจัดดูความคืบหน้าสายงานได้อย่างเดียว — จัดการได้เฉพาะงานเก็บขนค้าง',
+      );
+      return;
+    }
     Services().loadingService(context).show();
     try {
       await _checkInCore(d);

@@ -224,4 +224,15 @@ void main() {
     );
     expect(ui.hasAnyAction, isFalse);
   });
+
+  test('readOnlyMonitor hides all actions', () {
+    final ui = buildHospitalCollectionActionUi(
+      d: row(status: 'in_progress', checkedInAt: '2026-06-04 10:00'),
+      activeDepartureTransactionId: '1',
+      withinCheckInRadius: true,
+      checkingProximity: false,
+      readOnlyMonitor: true,
+    );
+    expect(ui.hasAnyAction, isFalse);
+  });
 }

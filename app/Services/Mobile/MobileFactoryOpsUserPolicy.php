@@ -40,6 +40,19 @@ class MobileFactoryOpsUserPolicy
     }
 
     /**
+     * หน้ารายการเก็บขน — ดูสถิติ/สถานะอย่างเดียว (ยกเว้นจัดการงานค้าง)
+     */
+    public function isCollectionMonitorReadOnly(User $user): bool
+    {
+        return $this->isFactoryOpsUser($user);
+    }
+
+    public function collectionFieldActionDeniedMessage(): string
+    {
+        return 'พนักงานโรงกำจัดดูความคืบหน้าสายงานได้อย่างเดียว — จัดการได้เฉพาะงานเก็บขนค้าง';
+    }
+
+    /**
      * @return list<string>
      */
     public function departmentIds(): array

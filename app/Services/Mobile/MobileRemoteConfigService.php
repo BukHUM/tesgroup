@@ -462,6 +462,10 @@ class MobileRemoteConfigService
             return true;
         }
 
+        if (app(MobileFactoryOpsUserPolicy::class)->isFactoryOpsUser($user)) {
+            return true;
+        }
+
         return $this->shouldBypassDeparturePrerequisites(
             false,
             $this->isDemoModeEnabled(),

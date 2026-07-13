@@ -160,7 +160,26 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
   bool bypassProximity = false,
   bool departureAllowed = true,
   String? departureMissingSubtitle,
+  bool readOnlyMonitor = false,
 }) {
+  if (readOnlyMonitor) {
+    return const HospitalCollectionActionUi(
+      phase: HospitalCardActionPhase.notStarted,
+      showDepart: false,
+      enableDepart: false,
+      showMap: false,
+      enableMap: false,
+      showCheckIn: false,
+      enableCheckIn: false,
+      showUnload: false,
+      enableUnload: false,
+      showCollect: false,
+      enableCollect: false,
+      showCheckOut: false,
+      enableCheckOut: false,
+    );
+  }
+
   final phase = phaseFor(d);
   final tracking =
       DriverLocationTrackService.instance.isTrackingTransaction(d.id);

@@ -150,6 +150,29 @@ class MobileFactoryOpsCheckinGateTest extends TestCase
         $this->assertFalse($payload['flags']['factory_ops_require_employee_checkin']);
     }
 
+    public function test_factory_ops_api_payload_bypasses_departure_and_can_resolve_backlog(): void
+    {
+        $user = $this->makeFactoryOpsUser();
+
+        $payload = app(MobileRemoteConfigService::class)->apiPayload($user, false);
+
+        $this->assertTrue($payload['flags']['bypass_departure_prereqs']);
+        $this->assertTrue($payload['departure_prerequisites']['can_depart']);
+        $this->assertSame([], $payload['departure_prerequisites']['missing']);
+        $this->assertTrue($payload['user_overrides']['can_resolve_backlog']);
+    }
+
+    public function test_factory_ops_collection_field_action_blocked_by_mutation_guard(): void
+    {
+        $user = $this->makeFactoryOpsUser();
+
+        $violation = app(\App\Services\Mobile\MobileMutationGuard::class)
+            ->validateCollectionFieldAction($user);
+
+        $this->assertNotNull($violation);
+        $this->assertSame('false', $violation['fnsuccess']);
+    }
+
     private function makeFactoryOpsUser(): User
     {
         DB::table('tb_department')->insert([

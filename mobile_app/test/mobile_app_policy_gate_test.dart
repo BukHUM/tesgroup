@@ -224,4 +224,60 @@ void main() {
     expect(MobileAppPolicy.requireEquipmentReturnBeforeEndDay(), isFalse);
     expect(MobileAppPolicy.forceSignModesNone(), isTrue);
   });
+
+  test('factory ops user bypasses departure and backlog resolve', () {
+    MobileConfigService.instance.replaceConfigForTesting(
+      MobileRemoteConfig(
+        configVersion: 7,
+        flags: const MobileRemoteConfigFlags(
+          demoModeActive: false,
+          maintenanceEnabled: false,
+          requireGps: true,
+          hospitalCheckinRadiusKm: 1,
+          factoryCheckinRadiusKm: 1,
+          checkinStaleHours: 15,
+          checkinGateMode: 'last_active_hours',
+          showEnvironmentBanner: false,
+          bypassGps: false,
+          bypassProximity: false,
+          allowOutsideFactoryCheckin: false,
+          showAllStartWorkFactories: false,
+          bypassCheckinGate: false,
+          bypassBacklogGate: false,
+          bypassScheduledDueGate: false,
+          bypassWorkRouteScope: false,
+          requireEquipmentReturnBeforeEndDay: true,
+          blockTodayWhenBacklogPending: true,
+          blockTodayWhenScheduledDuePending: true,
+          skipHospitalTankQrCheck: false,
+          showCheckinPrepareFactorySelector: true,
+          clientLoggingEnabled: true,
+          bypassDeparturePrereqs: false,
+        ),
+        features: MobileRemoteConfigFeatures.defaults(),
+        messages: MobileRemoteConfigMessages.defaults(),
+        userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+        homeLayout: MobileHomeLayout.defaults(),
+        departurePrerequisites: const MobileDeparturePrerequisites(
+          canDepart: false,
+          missing: [
+            MobileDepartureMissingItem(
+              code: 'employee',
+              label: 'สแกนบัตรพนักงาน',
+            ),
+          ],
+          requirements: MobileDepartureRequirements.defaults(),
+        ),
+        signModes: MobileSignModes.defaults(),
+      ),
+    );
+
+    const factoryOps = {'is_factory_ops_user': 1};
+    expect(MobileAppPolicy.isCollectionMonitorReadOnly(factoryOps), isTrue);
+    expect(MobileAppPolicy.bypassDeparturePrerequisites(factoryOps), isTrue);
+    expect(MobileAppPolicy.canStartDeparture(factoryOps), isTrue);
+    expect(MobileAppPolicy.departureBlockMessage(factoryOps), isNull);
+    expect(MobileAppPolicy.canResolveBacklog(factoryOps), isTrue);
+    expect(MobileAppPolicy.enforceBacklogGate(factoryOps), isTrue);
+  });
 }

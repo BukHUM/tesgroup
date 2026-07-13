@@ -66,11 +66,25 @@ class BacklogResolutionPolicyTest extends TestCase
     {
         $admin = $this->createMock(User::class);
         $admin->method('isAdmin')->willReturn(true);
+        $admin->method('departmentIds')->willReturn(['201']);
         $this->assertTrue(BacklogResolutionPolicy::canForceCancelInProgress($admin));
 
         $staff = $this->createMock(User::class);
         $staff->method('isAdmin')->willReturn(false);
+        $staff->method('departmentIds')->willReturn(['101']);
         $this->assertFalse(BacklogResolutionPolicy::canForceCancelInProgress($staff));
+    }
+
+    public function test_factory_ops_user_can_resolve_and_force_cancel_without_transactions_permission(): void
+    {
+        $user = $this->createMock(User::class);
+        $user->method('isAdmin')->willReturn(false);
+        $user->method('hasWebPermission')->willReturn(false);
+        $user->method('bypassesMobileEmployeeScope')->willReturn(false);
+        $user->method('departmentIds')->willReturn(['201']);
+
+        $this->assertTrue(BacklogResolutionPolicy::canResolve($user));
+        $this->assertTrue(BacklogResolutionPolicy::canForceCancelInProgress($user));
     }
 
     public function test_dual_role_field_and_factory_can_resolve_when_has_transactions(): void

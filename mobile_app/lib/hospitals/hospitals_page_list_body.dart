@@ -55,6 +55,8 @@ class HospitalsPageListBody extends StatelessWidget {
     this.locationHeader,
     this.userLat,
     this.userLng,
+    this.userinfo,
+    this.collectionReadOnlyMonitor = false,
   });
 
   final ScrollController scrollController;
@@ -100,6 +102,8 @@ class HospitalsPageListBody extends StatelessWidget {
   final HospitalsLocationHeader? locationHeader;
   final double? userLat;
   final double? userLng;
+  final dynamic userinfo;
+  final bool collectionReadOnlyMonitor;
 
   double? _distanceFor(HospitalsModel d) {
     final lat = userLat;
@@ -115,6 +119,7 @@ class HospitalsPageListBody extends StatelessWidget {
       key: ValueKey('hos-card-${d.id}-$backlogSelectionMode-${selectedBacklogIds.contains(d.id)}'),
       model: d,
       bypassProximity: bypassProximity,
+      readOnlyMonitor: collectionReadOnlyMonitor && !backlogSelectionMode,
       activeDepartureTransactionId: activeDepartureTransactionId,
       selectionMode: backlogSelectionMode,
       selected: selectedBacklogIds.contains(d.id),
@@ -217,7 +222,7 @@ class HospitalsPageListBody extends StatelessWidget {
       );
       hasUpdateBanner = false;
     }
-    if (!MobileAppPolicy.canStartDeparture(null)) {
+    if (!MobileAppPolicy.canStartDeparture(userinfo)) {
       final missing = MobileAppPolicy.departureMissingItems()
           .map((item) => item.label)
           .toList();

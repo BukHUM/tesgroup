@@ -15,7 +15,22 @@ class MobileMutationGuard
 {
     public function __construct(
         private readonly MobileRemoteConfigService $config,
+        private readonly MobileFactoryOpsUserPolicy $factoryOpsPolicy,
     ) {}
+
+    /**
+     * พนักงานโรงกำจัด — ห้ามกระทำขั้นตอนเก็บขนภาคสนาม (ยกเว้น API จัดการงานค้าง)
+     *
+     * @return array{fnsuccess: string, message: string}|null  null = OK
+     */
+    public function validateCollectionFieldAction(User $user): ?array
+    {
+        if ($this->factoryOpsPolicy->isCollectionMonitorReadOnly($user)) {
+            return $this->fail($this->factoryOpsPolicy->collectionFieldActionDeniedMessage());
+        }
+
+        return null;
+    }
 
     /**
      * @return array{fnsuccess: string, message: string}|null  null = OK

@@ -15,6 +15,7 @@ class HospitalsHospitalCard extends StatelessWidget {
     super.key,
     required this.model,
     required this.bypassProximity,
+    this.readOnlyMonitor = false,
     required this.onStartDeparture,
     required this.onCheckIn,
     required this.onCheckOut,
@@ -30,6 +31,7 @@ class HospitalsHospitalCard extends StatelessWidget {
 
   final HospitalsModel model;
   final bool bypassProximity;
+  final bool readOnlyMonitor;
   final String? activeDepartureTransactionId;
   final bool selectionMode;
   final bool selected;
@@ -176,6 +178,7 @@ class HospitalsHospitalCard extends StatelessWidget {
               visualDensity: VisualDensity.compact,
             ),
             child: ExpansionTile(
+              enabled: !readOnlyMonitor,
               tilePadding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
               childrenPadding: const EdgeInsets.fromLTRB(
                 AppTheme.gapSm,
@@ -188,10 +191,13 @@ class HospitalsHospitalCard extends StatelessWidget {
                 child: HospitalCollectionStatusLeading(visual: visual),
               ),
               title: _titleColumn(d, visual),
-              children: <Widget>[
+              children: readOnlyMonitor
+                  ? const <Widget>[]
+                  : <Widget>[
                 HospitalCollectionDetailActions(
                   d: d,
                   bypassProximity: bypassProximity,
+                  readOnlyMonitor: readOnlyMonitor,
                   activeDepartureTransactionId: activeDepartureTransactionId,
                   onStartDeparture: () => onStartDeparture(d),
                   onCheckIn: () => onCheckIn(d),

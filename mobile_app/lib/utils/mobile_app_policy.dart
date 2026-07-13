@@ -83,6 +83,13 @@ class MobileAppPolicy {
     return s == '1' || s == 'true' || s == 'yes';
   }
 
+  static bool isFactoryOpsUser(dynamic userinfo) =>
+      _parseBoolish(userinfo?['is_factory_ops_user']);
+
+  /// พนักงานโรงกำจัด — ดูรายการเก็บขนแบบ read-only (ยกเว้นแท็บงานค้าง)
+  static bool isCollectionMonitorReadOnly(dynamic userinfo) =>
+      isFactoryOpsUser(userinfo);
+
   static bool bypassBacklogGate([dynamic userinfo]) =>
       _bypassFromConfig('backlog_gate', userinfo);
 
@@ -219,11 +226,17 @@ class MobileAppPolicy {
     if (isProfileSuper(userinfo) || isTrainingMode(userinfo)) {
       return true;
     }
+    if (isFactoryOpsUser(userinfo)) {
+      return true;
+    }
     return MobileConfigService.instance.config.userOverrides.canResolveBacklog;
   }
 
   static bool bypassDeparturePrerequisites(dynamic userinfo) {
     if (isProfileSuper(userinfo) || isTrainingMode(userinfo)) {
+      return true;
+    }
+    if (isCollectionMonitorReadOnly(userinfo)) {
       return true;
     }
     return MobileConfigService.instance.config.flags.bypassDeparturePrereqs;

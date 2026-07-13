@@ -53,6 +53,12 @@ class MobileLineController extends Controller
         /** @var User|null $actor */
         $actor = $request->user();
         if ($actor instanceof User) {
+            $guard = app(MobileMutationGuard::class);
+            if ($violation = $guard->validateCollectionFieldAction($actor)) {
+                return response()->json(array_merge($violation, [
+                    'line_sent' => false,
+                ]), 200);
+            }
             $mobileConfig = app(MobileRemoteConfigService::class);
             if (! $mobileConfig->shouldBypassDeparturePrerequisitesForUser($actor)) {
                 $block = app(MobileDeparturePrerequisiteService::class)->blockMessageForDriver((int) $actor->id);
@@ -113,6 +119,16 @@ class MobileLineController extends Controller
             ], 200);
         }
 
+        $actor = $request->user();
+        if ($actor instanceof User) {
+            $guard = app(MobileMutationGuard::class);
+            if ($violation = $guard->validateCollectionFieldAction($actor)) {
+                return response()->json(array_merge($violation, [
+                    'line_sent' => false,
+                ]), 200);
+            }
+        }
+
         $result = $this->lineNotifications->reportLocation($transaction, $lat, $lng);
 
         return response()->json($result, 200);
@@ -148,6 +164,11 @@ class MobileLineController extends Controller
         $actor = $request->user();
         if ($actor instanceof User) {
             $guard = app(MobileMutationGuard::class);
+            if ($violation = $guard->validateCollectionFieldAction($actor)) {
+                return response()->json(array_merge($violation, [
+                    'appver' => $this->getAppVersion(),
+                ]), 200);
+            }
             if ($violation = $guard->validateHospitalCheckIn($actor, $transaction, $lat, $lng)) {
                 return response()->json(array_merge($violation, [
                     'appver' => $this->getAppVersion(),
@@ -199,6 +220,16 @@ class MobileLineController extends Controller
             return $this->transactionNotFound();
         }
 
+        $actor = $request->user();
+        if ($actor instanceof User) {
+            $guard = app(MobileMutationGuard::class);
+            if ($violation = $guard->validateCollectionFieldAction($actor)) {
+                return response()->json(array_merge($violation, [
+                    'appver' => $this->getAppVersion(),
+                ]), 200);
+            }
+        }
+
         $result = $this->collectionStatus->checkOutHospital(
             $transaction,
             $request->user()?->id,
@@ -225,6 +256,16 @@ class MobileLineController extends Controller
         $transaction = $this->findTransaction($request);
         if (! $transaction) {
             return $this->transactionNotFound();
+        }
+
+        $actor = $request->user();
+        if ($actor instanceof User) {
+            $guard = app(MobileMutationGuard::class);
+            if ($violation = $guard->validateCollectionFieldAction($actor)) {
+                return response()->json(array_merge($violation, [
+                    'appver' => $this->getAppVersion(),
+                ]), 200);
+            }
         }
 
         $result = $this->collectionStatus->completeAtFactory(
