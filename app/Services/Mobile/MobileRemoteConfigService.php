@@ -156,6 +156,10 @@ class MobileRemoteConfigService
         $this->settings->set('mobile_checkin_gate_mode', $gateMode);
         $this->settings->set('mobile_checkin_stale_hours', (string) $stale);
         $this->settings->set(
+            'mobile_factory_ops_require_employee_checkin',
+            $this->boolToStored($input['mobile_factory_ops_require_employee_checkin'] ?? false),
+        );
+        $this->settings->set(
             'mobile_block_today_when_backlog_pending',
             $this->boolToStored($input['mobile_block_today_when_backlog_pending'] ?? true),
         );
@@ -414,6 +418,10 @@ class MobileRemoteConfigService
 
     public function shouldBypassCheckinGateForUser(User $user): bool
     {
+        if (app(MobileFactoryOpsUserPolicy::class)->shouldExemptFromEmployeeCheckinGate($user)) {
+            return true;
+        }
+
         return $this->shouldBypassCheckinGate(
             $user->bypassesMobileEmployeeScope(),
             $this->isDemoModeEnabled(),
@@ -576,6 +584,11 @@ class MobileRemoteConfigService
         return $this->getBool('mobile_require_employee_before_departure', true);
     }
 
+    public function factoryOpsRequireEmployeeCheckin(): bool
+    {
+        return $this->getBool('mobile_factory_ops_require_employee_checkin', false);
+    }
+
     public function requireCarBeforeDeparture(): bool
     {
         return $this->getBool('mobile_require_car_before_departure', true);
@@ -667,6 +680,7 @@ class MobileRemoteConfigService
                 'factory_checkin_radius_km' => $this->factoryCheckinRadiusKm(),
                 'checkin_gate_mode' => app(MobileCheckinGateService::class)->mode(),
                 'checkin_stale_hours' => app(MobileCheckinGateService::class)->staleHours(),
+                'factory_ops_require_employee_checkin' => $this->factoryOpsRequireEmployeeCheckin(),
                 'show_environment_banner' => $this->isDemoModeEnabled()
                     && $this->getBool('mobile_show_environment_banner', false),
                 'bypass_gps' => $this->shouldBypassGpsForUser($user),

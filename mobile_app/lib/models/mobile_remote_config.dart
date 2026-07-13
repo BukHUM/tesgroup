@@ -144,6 +144,7 @@ class MobileRemoteConfigFlags {
     this.bypassTankQr = false,
     this.forceSignModesNone = false,
     this.bypassEndDayEquipment = false,
+    this.factoryOpsRequireEmployeeCheckin = false,
   });
 
   final bool demoModeActive;
@@ -174,6 +175,7 @@ class MobileRemoteConfigFlags {
   final bool bypassTankQr;
   final bool forceSignModesNone;
   final bool bypassEndDayEquipment;
+  final bool factoryOpsRequireEmployeeCheckin;
 
   factory MobileRemoteConfigFlags.defaults() {
     return const MobileRemoteConfigFlags(
@@ -213,6 +215,9 @@ class MobileRemoteConfigFlags {
           _parseDouble(json['factory_checkin_radius_km'], 1.0),
       checkinStaleHours: _parseInt(json['checkin_stale_hours'], 15),
       checkinGateMode: _parseCheckinGateMode(json['checkin_gate_mode']),
+      factoryOpsRequireEmployeeCheckin: _parseBool(
+        json['factory_ops_require_employee_checkin'],
+      ),
       showEnvironmentBanner: _parseBool(json['show_environment_banner']),
       bypassGps: _parseBool(json['bypass_gps']),
       bypassProximity: _parseBool(json['bypass_proximity']),
@@ -266,6 +271,8 @@ class MobileRemoteConfigFlags {
         'factory_checkin_radius_km': factoryCheckinRadiusKm,
         'checkin_stale_hours': checkinStaleHours,
         'checkin_gate_mode': checkinGateMode,
+        'factory_ops_require_employee_checkin':
+            factoryOpsRequireEmployeeCheckin,
         'show_environment_banner': showEnvironmentBanner,
         'bypass_gps': bypassGps,
         'bypass_proximity': bypassProximity,

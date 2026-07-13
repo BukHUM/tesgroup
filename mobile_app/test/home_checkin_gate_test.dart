@@ -23,6 +23,65 @@ void main() {
       );
     });
 
+    test('factory ops user skips gate when setting is off', () {
+      MobileConfigService.instance.replaceConfigForTesting(
+        MobileRemoteConfig(
+          configVersion: 1,
+          flags: const MobileRemoteConfigFlags(
+            demoModeActive: false,
+            maintenanceEnabled: false,
+            requireGps: true,
+            hospitalCheckinRadiusKm: 1,
+            factoryCheckinRadiusKm: 1,
+            checkinStaleHours: 15,
+            checkinGateMode: 'last_active_hours',
+            showEnvironmentBanner: false,
+            bypassGps: false,
+            bypassProximity: false,
+            allowOutsideFactoryCheckin: false,
+            showAllStartWorkFactories: false,
+            bypassCheckinGate: false,
+            bypassBacklogGate: false,
+            bypassScheduledDueGate: false,
+            bypassWorkRouteScope: false,
+            blockTodayWhenBacklogPending: true,
+            blockTodayWhenScheduledDuePending: true,
+            skipHospitalTankQrCheck: false,
+            requireEquipmentReturnBeforeEndDay: false,
+            showCheckinPrepareFactorySelector: true,
+            clientLoggingEnabled: true,
+          ),
+          features: MobileRemoteConfigFeatures.defaults(),
+          messages: MobileRemoteConfigMessages.defaults(),
+          userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+          homeLayout: MobileHomeLayout(
+            code: 'default',
+            name: 'test',
+            widgets: const ['menu_tiles'],
+            menus: const {
+              'collection': true,
+              'factory': false,
+              'factory_visit': true,
+              'checkin_prepare': false,
+              'tank_change': false,
+              'first_weight': false,
+              'end_of_day': false,
+            },
+          ),
+          departurePrerequisites: MobileDeparturePrerequisites.defaults(),
+          signModes: MobileSignModes.defaults(),
+        ),
+      );
+
+      expect(
+        homeNeedsCheckIn({
+          'is_factory_ops_user': 1,
+          'needs_checkin_gate': 1,
+        }),
+        isFalse,
+      );
+    });
+
     test('banner copy uses profile diff and stale hours', () {
       MobileConfigService.instance.replaceConfigForTesting(
         MobileRemoteConfig.defaults(),
@@ -51,6 +110,7 @@ void main() {
             factoryCheckinRadiusKm: 1,
             checkinStaleHours: 15,
             checkinGateMode: 'first_checkin_today',
+            factoryOpsRequireEmployeeCheckin: false,
             showEnvironmentBanner: false,
             bypassGps: false,
             bypassProximity: false,

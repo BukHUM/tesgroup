@@ -2,18 +2,18 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutterapp/config/api_config.dart';
 import 'package:flutterapp/login/login_device_status.dart';
 import 'package:flutterapp/login/login_screen_visuals.dart';
 import 'package:flutterapp/debug/debug_log_page.dart';
 import 'package:flutterapp/manual/manual.page.dart';
+import 'package:flutterapp/privacy/privacy_policy_page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_user_alert.dart';
+import 'package:flutterapp/utils/app_version_info.dart';
 import 'package:flutterapp/widgets/inline_loading_banner.dart';
 import 'package:flutterapp/widgets/tes_shell_buttons.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 InputDecoration loginFieldDecoration({
   required String label,
@@ -236,25 +236,7 @@ class LoginScreenBody extends StatelessWidget {
   }
 
   Future<void> _openPrivacyPolicy(BuildContext context) async {
-    final uri = Uri.parse(ApiConfig.privacyPolicyUrl());
-    try {
-      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok && context.mounted) {
-        AppUserAlert.toast(
-          context,
-          'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้',
-          tone: AppUserAlertTone.error,
-        );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        AppUserAlert.toast(
-          context,
-          'ไม่สามารถเปิดนโยบายความเป็นส่วนตัวได้',
-          tone: AppUserAlertTone.error,
-        );
-      }
-    }
+    showPrivacyPolicyPage(context);
   }
 
   Widget _copyrightFooter(BuildContext context) {
@@ -273,6 +255,25 @@ class LoginScreenBody extends StatelessWidget {
               color: AppTheme.gray500,
               height: 1.35,
             ),
+          ),
+          const SizedBox(height: 4),
+          FutureBuilder<AppVersionInfo>(
+            future: AppVersionInfo.load(),
+            builder: (context, snapshot) {
+              final label = snapshot.data?.displayLabel;
+              if (label == null || label.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return Text(
+                'เวอร์ชัน $label',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.prompt(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.gray400,
+                ),
+              );
+            },
           ),
           const SizedBox(height: 4),
           TextButton(

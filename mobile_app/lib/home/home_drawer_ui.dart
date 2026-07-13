@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/login/auth_logout.dart';
+import 'package:flutterapp/widgets/app_about_sheet.dart';
 import 'package:flutterapp/offline/offline_pending_page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
@@ -266,6 +267,29 @@ Widget buildHomeEndDrawer({
                   height: 1,
                   thickness: 1,
                   color: AppTheme.gray200,
+                ),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 2,
+                  ),
+                  leading: const FaIcon(
+                    FontAwesomeIcons.circleInfo,
+                    color: AppTheme.primary700,
+                    size: 20,
+                  ),
+                  title: Text(
+                    'เกี่ยวกับแอพ',
+                    style: GoogleFonts.prompt(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.gray800,
+                    ),
+                  ),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    showAppAboutBottomSheet(context);
+                  },
                 ),
                 ListTile(
                   contentPadding: const EdgeInsets.symmetric(

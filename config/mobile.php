@@ -33,6 +33,7 @@ return [
         'mobile_factory_checkin_radius_km' => '1.0',
         'mobile_checkin_gate_mode' => 'last_active_hours',
         'mobile_checkin_stale_hours' => '15',
+        'mobile_factory_ops_require_employee_checkin' => '0',
         'mobile_allow_outside_factory_checkin' => '0',
         'mobile_show_all_start_work_factories' => '0',
         'mobile_checkin_prepare_factory_selector_enabled' => '1',
@@ -78,6 +79,13 @@ return [
         'customer' => ['signature', 'pin', 'none'],
         'fac' => ['signature', 'none'],
     ],
+
+    /**
+     * รหัสแผนก (tb_department.dep_id) ที่ถือเป็นพนักงานฝ่ายปฏิบัติการโรงกำจัด
+     *
+     * @var list<string>
+     */
+    'factory_ops_department_ids' => ['201'],
 
     'limits' => [
         'mobile_hospital_checkin_radius_km' => ['min' => 0.1, 'max' => 50.0],
@@ -131,6 +139,7 @@ return [
         'mobile_require_gps' => 'บังคับเปิด GPS',
         'mobile_checkin_gate_mode' => 'โหมดล็อกเมนูหน้าแรก',
         'mobile_checkin_stale_hours' => 'ชั่วโมงล็อกเมนู (ตามการใช้งานล่าสุด)',
+        'mobile_factory_ops_require_employee_checkin' => 'ฝ่ายปฏิบัติการโรงกำจัด — บังคับสแกนบัตรพนักงาน',
         'mobile_block_today_when_backlog_pending' => 'เคลียร์งานค้างก่อนวันนี้',
         'mobile_block_today_when_scheduled_due_pending' => 'เคลียร์งานตามกำหนดก่อนอื่น',
         'mobile_skip_hospital_tank_qr_check' => 'ข้ามตรวจ QR ถังโรงพยาบาล (ทดสอบ)',

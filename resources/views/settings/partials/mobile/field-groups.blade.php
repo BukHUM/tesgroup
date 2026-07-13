@@ -61,6 +61,14 @@
         </div>
     </div>
 
+    <x-settings.toggle-row
+        name="mobile_factory_ops_require_employee_checkin"
+        label="ฝ่ายปฏิบัติการโรงกำจัด — บังคับสแกนบัตรพนักงาน"
+        hint="ปิด (ค่าเริ่มต้น) = แสดงปุ่มบน Dashboard ตามที่กำหนดโดยไม่ต้องสแกนบัตร · เปิด = ใช้กฎล็อกเมนูเดียวกับพนักงานภาคสนาม (แผนก EQM รหัส 201)"
+        hint-in-details
+        :checked="$checked('mobile_factory_ops_require_employee_checkin')"
+    />
+
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
             <label for="mobile_hospital_checkin_radius_km" class="{{ $fl }}">รัศมีเช็คอิน รพ. (กม.)</label>

@@ -111,6 +111,7 @@ class SettingsMobileController extends Controller
                     MobileCheckinGateService::MODE_LAST_ACTIVE_HOURS,
                 ])],
                 'mobile_checkin_stale_hours' => ['nullable', 'integer', 'min:'.($limits['mobile_checkin_stale_hours']['min'] ?? 1), 'max:'.($limits['mobile_checkin_stale_hours']['max'] ?? 168)],
+                'mobile_factory_ops_require_employee_checkin' => ['nullable', 'boolean'],
                 'mobile_maintenance_enabled' => ['nullable', 'boolean'],
                 'mobile_maintenance_message' => ['nullable', 'string', 'max:'.($limits['mobile_maintenance_message']['max'] ?? 500)],
                 'mobile_login_emergency_enabled' => ['nullable', 'boolean'],

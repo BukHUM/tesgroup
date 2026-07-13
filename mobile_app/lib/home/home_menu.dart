@@ -29,18 +29,7 @@ class HomeMainMenuColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isNeedCheckIN) {
-      if (!MobileAppPolicy.isMenuEnabled('checkin_prepare')) {
-        return const Center(
-          child: Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'กรุณาเช็คอินเข้างาน — เมนูนี้ถูกปิดโดยผู้ดูแลระบบ',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        );
-      }
+    if (isNeedCheckIN && MobileAppPolicy.isMenuEnabled('checkin_prepare')) {
       return _checkInTile(context);
     }
 

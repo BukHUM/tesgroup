@@ -7,6 +7,11 @@ bool homeNeedsCheckIn(dynamic userinfo) {
     return false;
   }
 
+  // เมนูสแกนบัตรถูกปิด — ไม่ล็อกหน้า Home (กันค้างเมื่อเป็นฝ่ายปฏิบัติการโรง)
+  if (!MobileAppPolicy.isMenuEnabled('checkin_prepare')) {
+    return false;
+  }
+
   final serverFlag = userinfo?['needs_checkin_gate'];
   if (serverFlag != null) {
     return _parseBoolish(serverFlag);

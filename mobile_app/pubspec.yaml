@@ -46,6 +46,7 @@ dependencies:
   cross_file: ^0.3.4+2
   fl_chart: ^0.70.2
   image: ^4.2.0
+  flutter_widget_from_html: ^0.17.2
 
 dependency_overrides:
   # Transitive `platform` 3.0.0 breaks on Dart 3 (removed `packageRoot`).

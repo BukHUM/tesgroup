@@ -62,7 +62,26 @@ class MobileAppPolicy {
       _bypassFromConfig('proximity', userinfo);
 
   static bool bypassCheckinGate([dynamic userinfo]) =>
-      _bypassFromConfig('checkin_gate', userinfo);
+      _bypassFromConfig('checkin_gate', userinfo) ||
+      _factoryOpsExemptFromCheckinGate(userinfo);
+
+  static bool factoryOpsRequireEmployeeCheckin() =>
+      MobileConfigService.instance.config.flags.factoryOpsRequireEmployeeCheckin;
+
+  static bool _factoryOpsExemptFromCheckinGate(dynamic userinfo) {
+    if (!_parseBoolish(userinfo?['is_factory_ops_user'])) {
+      return false;
+    }
+    return !factoryOpsRequireEmployeeCheckin();
+  }
+
+  static bool _parseBoolish(dynamic value) {
+    if (value is bool) {
+      return value;
+    }
+    final s = value?.toString().trim().toLowerCase() ?? '';
+    return s == '1' || s == 'true' || s == 'yes';
+  }
 
   static bool bypassBacklogGate([dynamic userinfo]) =>
       _bypassFromConfig('backlog_gate', userinfo);
