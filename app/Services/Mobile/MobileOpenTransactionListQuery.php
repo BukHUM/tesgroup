@@ -2,11 +2,11 @@
 
 namespace App\Services\Mobile;
 
-use App\Support\SchemaCache;
-
 use App\Models\User;
 use App\Support\FactoryVisitStatus;
+use App\Support\SchemaCache;
 use App\Support\TransactionBacklogScope;
+use App\Support\TransactionCollectionMode;
 use App\Support\TransactionTankSql;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -555,16 +555,45 @@ class MobileOpenTransactionListQuery
      * @param  array<int, object>  $rows
      * @return array<string, mixed>
      */
-    public function buildTruckLoadSummaryForUser(User $user, array $rows): array
+    public function buildTruckLoadSummaryForUser(User $user, array $rows, ?int $preferCarId = null): array
     {
         $carId = 0;
         $carNo = '';
-        foreach ($rows as $row) {
-            $cid = (int) ($row->car_id ?? 0);
-            if ($cid > 0) {
-                $carId = $cid;
+        $preferCarId = $preferCarId !== null && $preferCarId > 0 ? $preferCarId : null;
+
+        if ($preferCarId !== null) {
+            foreach ($rows as $row) {
+                if ((int) ($row->car_id ?? 0) !== $preferCarId) {
+                    continue;
+                }
+                $carId = $preferCarId;
                 $carNo = trim((string) ($row->car_no ?? ''));
                 break;
+            }
+            if ($carId <= 0) {
+                $carId = $preferCarId;
+                $carNo = trim((string) (DB::table('tb_car')->where('id', $carId)->value('car_no') ?? ''));
+            }
+        }
+
+        if ($carId <= 0) {
+            // Demo/admin lists mix cars — pick the car with the most open factory stops.
+            $counts = [];
+            $carNos = [];
+            foreach ($rows as $row) {
+                $cid = (int) ($row->car_id ?? 0);
+                if ($cid <= 0) {
+                    continue;
+                }
+                $counts[$cid] = ($counts[$cid] ?? 0) + 1;
+                if (! isset($carNos[$cid])) {
+                    $carNos[$cid] = trim((string) ($row->car_no ?? ''));
+                }
+            }
+            if ($counts !== []) {
+                arsort($counts);
+                $carId = (int) array_key_first($counts);
+                $carNo = $carNos[$carId] ?? '';
             }
         }
 
@@ -596,11 +625,33 @@ class MobileOpenTransactionListQuery
         }
 
         $txnIds = [];
+        $bagCount = 0;
+        $tankPlanned = 0;
         foreach ($rows as $row) {
             $id = (int) ($row->id ?? 0);
-            if ($id > 0) {
-                $txnIds[] = $id;
+            if ($id <= 0) {
+                continue;
             }
+            // รวมน้ำหนักเฉพาะรายการของรถคันเดียวกับสรุป (อย่ารวมข้ามคันในรายการ Demo/admin)
+            if ($carId > 0 && (int) ($row->car_id ?? 0) !== $carId) {
+                continue;
+            }
+            $txnIds[] = $id;
+
+            $tankcar = is_string($row->tankcar ?? null) ? $row->tankcar : null;
+            $plannedQty = (int) ($row->transaction_qty ?? 0);
+            if (TransactionCollectionMode::isBagOnly($tankcar)) {
+                // ถุงใช้ qty ที่บันทึกบน transaction (จำนวนถุง) — ไม่ใช้ qty ที่ fallback เป็นถังบนรถ
+                $bags = $plannedQty > 0 ? $plannedQty : 0;
+                $bagCount += $bags;
+            } elseif ($plannedQty > 0) {
+                $tankPlanned += $plannedQty;
+            }
+        }
+
+        // ไม่มีสแกนขึ้นรถ แต่มีเป้าถังในรายการ — ใช้นับชั่วคราวให้สรุปไม่ว่าง
+        if ($binCount <= 0 && $tankPlanned > 0) {
+            $binCount = $tankPlanned;
         }
 
         $wasteKg = 0.0;
@@ -619,6 +670,7 @@ class MobileOpenTransactionListQuery
             'car_id' => $carId,
             'car_no' => $carNo,
             'bin_count' => $binCount,
+            'bag_count' => $bagCount,
             'tank_weight_kg' => round($tankKg, 2),
             'waste_weight_kg' => round($wasteKg, 2),
         ];

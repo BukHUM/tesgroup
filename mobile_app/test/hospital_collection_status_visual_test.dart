@@ -50,6 +50,20 @@ void main() {
     expect(v.accentColor, HospitalCollectionStatColors.inProgressAccent);
   });
 
+  test('factory weighing complete shows driver completed status', () {
+    final d = HospitalsModel(
+      id: '1',
+      docdate: '2026-06-04',
+      status: 'en_route_factory',
+      checkedInAt: '2026-06-04 09:00:00',
+      factoryWeighingComplete: true,
+    );
+    final v = HospitalCollectionStatusVisual.forModel(d);
+    expect(v.phase, 'completed');
+    expect(v.label, 'เสร็จสิ้น (รออนุมัติ)');
+    expect(v.accentColor, HospitalCollectionStatColors.completedAccent);
+  });
+
   test('scheduled due pending uses red card style', () {
     final d = HospitalsModel(
       id: '1',

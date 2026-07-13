@@ -216,8 +216,204 @@ class MobileFactoryListScopeTest extends TestCase
         $this->assertSame(26, $summary['car_id']);
         $this->assertSame('กข-1234', $summary['car_no']);
         $this->assertSame(2, $summary['bin_count']);
+        $this->assertSame(0, $summary['bag_count']);
         $this->assertSame(20.5, $summary['tank_weight_kg']);
         $this->assertSame(50.0, $summary['waste_weight_kg']);
+    }
+
+    public function test_build_truck_load_summary_counts_bags_for_tankcar_n(): void
+    {
+        $today = now()->toDateString();
+        $now = now();
+
+        DB::table('tb_user')->insert([
+            'id' => 162,
+            'email' => 'bag@test.local',
+            'password' => 'x',
+            'uname' => 'bag162',
+            'full_name' => 'Bag Driver',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_hospital')->insert([
+            'id' => 12,
+            'hospital_name' => 'คลินิกถุง',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_factory')->insert([
+            'id' => 5,
+            'shot_name' => 'นนทบุรี',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_car')->insert([
+            'id' => 3120,
+            'car_no' => '84-3120',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $txId = (int) DB::table('tb_transaction')->insertGetId([
+            'inactive' => 0,
+            'doc_date' => $today,
+            'driver_id' => 162,
+            'hospital_id' => 12,
+            'factory_id' => 5,
+            'car_id' => 3120,
+            'tankcar' => 'N',
+            'qty' => 4,
+            'hospital_checked_out_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_transaction_dtl')->insert([
+            'transaction_id' => $txId,
+            'tank_weight' => 0,
+            'waste_weight' => 200.0,
+            'tank_waste_weight' => 200.0,
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $user = User::query()->find(162);
+        $rows = [(object) [
+            'id' => $txId,
+            'car_id' => 3120,
+            'car_no' => '84-3120',
+            'tankcar' => 'N',
+            'transaction_qty' => 4,
+            'status' => 'en_route_factory',
+        ]];
+
+        $summary = app(MobileOpenTransactionListQuery::class)->buildTruckLoadSummaryForUser($user, $rows);
+
+        $this->assertSame(3120, $summary['car_id']);
+        $this->assertSame(0, $summary['bin_count']);
+        $this->assertSame(4, $summary['bag_count']);
+        $this->assertSame(200.0, $summary['waste_weight_kg']);
+    }
+
+    public function test_build_truck_load_summary_ignores_other_cars_and_prefers_majority(): void
+    {
+        $today = now()->toDateString();
+        $now = now();
+
+        DB::table('tb_user')->insert([
+            'id' => 161,
+            'email' => 'admin@test.local',
+            'password' => 'x',
+            'uname' => 'admin161',
+            'full_name' => 'Admin',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_hospital')->insert([
+            'id' => 11,
+            'hospital_name' => 'คลินิก',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_factory')->insert([
+            'id' => 4,
+            'shot_name' => 'บางปู',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_car')->insert([
+            ['id' => 84, 'car_no' => '84-5893', 'inactive' => 0, 'created_at' => $now, 'updated_at' => $now],
+            ['id' => 99, 'car_no' => '99-0001', 'inactive' => 0, 'created_at' => $now, 'updated_at' => $now],
+        ]);
+
+        $txMajor = (int) DB::table('tb_transaction')->insertGetId([
+            'inactive' => 0,
+            'doc_date' => $today,
+            'driver_id' => 161,
+            'hospital_id' => 11,
+            'factory_id' => 4,
+            'car_id' => 84,
+            'hospital_checked_out_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $txMajor2 = (int) DB::table('tb_transaction')->insertGetId([
+            'inactive' => 0,
+            'doc_date' => $today,
+            'driver_id' => 161,
+            'hospital_id' => 11,
+            'factory_id' => 4,
+            'car_id' => 84,
+            'hospital_checked_out_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $txOther = (int) DB::table('tb_transaction')->insertGetId([
+            'inactive' => 0,
+            'doc_date' => $today,
+            'driver_id' => 161,
+            'hospital_id' => 11,
+            'factory_id' => 4,
+            'car_id' => 99,
+            'hospital_checked_out_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_transaction_dtl')->insert([
+            [
+                'transaction_id' => $txMajor,
+                'tank_weight' => 0,
+                'waste_weight' => 480.0,
+                'tank_waste_weight' => 480.0,
+                'inactive' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'transaction_id' => $txOther,
+                'tank_weight' => 10,
+                'waste_weight' => 999.0,
+                'tank_waste_weight' => 1009.0,
+                'inactive' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+
+        $user = User::query()->find(161);
+        // First row is the minority car — summary must still prefer majority (84) and ignore 999 kg.
+        $rows = [
+            (object) ['id' => $txOther, 'car_id' => 99, 'car_no' => '99-0001', 'status' => 'en_route_factory'],
+            (object) ['id' => $txMajor, 'car_id' => 84, 'car_no' => '84-5893', 'status' => 'en_route_factory'],
+            (object) ['id' => $txMajor2, 'car_id' => 84, 'car_no' => '84-5893', 'status' => 'en_route_factory'],
+        ];
+
+        $summary = app(MobileOpenTransactionListQuery::class)->buildTruckLoadSummaryForUser($user, $rows);
+
+        $this->assertSame(84, $summary['car_id']);
+        $this->assertSame('84-5893', $summary['car_no']);
+        $this->assertSame(480.0, $summary['waste_weight_kg']);
+        $this->assertSame(0.0, $summary['tank_weight_kg']);
+
+        $preferOther = app(MobileOpenTransactionListQuery::class)
+            ->buildTruckLoadSummaryForUser($user, $rows, 99);
+        $this->assertSame(99, $preferOther['car_id']);
+        $this->assertSame(999.0, $preferOther['waste_weight_kg']);
     }
 
     public function test_fetch_factory_rows_for_user_filters_driver_checkout_and_open_only(): void

@@ -91,9 +91,9 @@ String effectiveServerToday(String serverToday) {
   return deviceTodayYmd();
 }
 
-/// งานเก็บขนที่ยังไม่ปิดที่ศูนย์กำจัด (completed_at)
+/// งานเก็บขนที่คนขับยังไม่จบ (ยังไม่ completed_at และยังไม่ชั่งทั้งคัน)
 bool isOpenCollectionJob(HospitalsModel e) {
-  return !e.isCompleted;
+  return !e.isDriverStatsCompleted;
 }
 
 bool hasCollectionTimeout(HospitalsModel e) {
@@ -113,7 +113,7 @@ bool matchesHospitalStatsFilter(
     case HospitalStatsFilter.allToday:
       return doc == today;
     case HospitalStatsFilter.completed:
-      return doc == today && e.isCompleted;
+      return doc == today && e.isDriverStatsCompleted;
     case HospitalStatsFilter.inProgress:
       return doc == today && e.isOperationallyInProgress;
     case HospitalStatsFilter.remaining:

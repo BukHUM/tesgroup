@@ -77,6 +77,7 @@ class MobileCollectionListController extends Controller
                     &$diagScheduledDueBuilt,
                 ): array {
                     $rows = $listQuery->fetchHospitalRows($user);
+                    $rows = $listQuery->enrichFactoryRowsWithVisitLock($rows);
                     $diagFetchRows = count($rows);
                     $built = $listBuilder->build($rows, $userLat, $userLng);
                     $diagBuiltRows = count($built);
@@ -182,6 +183,7 @@ class MobileCollectionListController extends Controller
             'car_id' => 0,
             'car_no' => '',
             'bin_count' => 0,
+            'bag_count' => 0,
             'tank_weight_kg' => 0.0,
             'waste_weight_kg' => 0.0,
         ];

@@ -3,7 +3,11 @@
 namespace App\Services\Factory;
 
 use App\Models\FactoryVisit;
+use App\Services\Mobile\MobileFactoryBuiltListCache;
+use App\Services\Mobile\MobileHomeCollectionStatsCache;
+use App\Services\Mobile\MobileHospitalBuiltListCache;
 use App\Support\FactoryVisitStatus;
+use Illuminate\Support\Facades\DB;
 
 class FactoryWeighingService
 {
@@ -82,7 +86,10 @@ class FactoryWeighingService
         $this->tankDropSync->syncFromVisit($visit, $userId);
         $this->weights->refreshVisitTotals($visit)->save();
 
-        return $visit->fresh();
+        $fresh = $visit->fresh();
+        $this->forgetDriverCollectionCaches($fresh ?? $visit, $userId);
+
+        return $fresh;
     }
 
     public function completeWeighing(FactoryVisit $visit, float $grossKg, float $tareKg, int $userId): FactoryVisit
@@ -103,5 +110,32 @@ class FactoryWeighingService
         }
 
         return $this->recordTare($visit, $tareKg, $userId);
+    }
+
+    /** ให้รายการ HOS/สถิติคนขับเห็น factory_weighing_complete ทันทีหลังชั่งทั้งคัน */
+    private function forgetDriverCollectionCaches(FactoryVisit $visit, int $actorUserId): void
+    {
+        app(MobileFactoryBuiltListCache::class)->forgetAllForToday();
+
+        $userIds = DB::table('tb_factory_visit_transaction as fvt')
+            ->join('tb_transaction as t', 't.id', '=', 'fvt.transaction_id')
+            ->where('fvt.factory_visit_id', (int) $visit->id)
+            ->where('t.driver_id', '>', 0)
+            ->distinct()
+            ->pluck('t.driver_id')
+            ->map(static fn ($id) => (int) $id)
+            ->all();
+
+        if ($actorUserId > 0) {
+            $userIds[] = $actorUserId;
+        }
+        $userIds = array_values(array_unique(array_filter($userIds)));
+
+        $hosCache = app(MobileHospitalBuiltListCache::class);
+        $statsCache = app(MobileHomeCollectionStatsCache::class);
+        foreach ($userIds as $id) {
+            $hosCache->forgetForUser($id);
+            $statsCache->forgetForUser($id);
+        }
     }
 }

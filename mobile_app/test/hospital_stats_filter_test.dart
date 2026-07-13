@@ -65,6 +65,37 @@ void main() {
     expect(out.map((e) => e.id).toList(), ['1', '2', '3']);
   });
 
+  test('inProgress excludes factory weighing complete', () {
+    final weighed = row(id: '3', docdate: today, status: 'en_route_factory');
+    weighed.factoryWeighingComplete = true;
+    final items = [
+      row(id: '1', docdate: today, status: 'departing'),
+      weighed,
+    ];
+    final out = applyHospitalStatsFilter(
+      items,
+      today,
+      HospitalStatsFilter.inProgress,
+    );
+    expect(out.map((e) => e.id).toList(), ['1']);
+  });
+
+  test('completed includes factory weighing complete', () {
+    final weighed = row(id: '3', docdate: today, status: 'en_route_factory');
+    weighed.factoryWeighingComplete = true;
+    final items = [
+      row(id: '1', docdate: today, status: 'completed'),
+      weighed,
+      row(id: '4', docdate: today, status: 'en_route_factory'),
+    ];
+    final out = applyHospitalStatsFilter(
+      items,
+      today,
+      HospitalStatsFilter.completed,
+    );
+    expect(out.map((e) => e.id).toList(), ['1', '3']);
+  });
+
   test('remaining excludes started jobs', () {
     final items = [
       row(id: '1', docdate: today, status: 'pending'),

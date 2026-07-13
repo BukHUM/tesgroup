@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Models\FactoryVisit;
+use App\Services\Factory\FactoryVisitTankDropSyncService;
 use App\Services\Factory\FactoryVisitWeightAggregator;
 use App\Services\Factory\FactoryWeighingService;
 use App\Support\FactoryVisitStatus;
@@ -17,7 +18,9 @@ class FactoryWeighingTareTest extends TestCase
             static fn (FactoryVisit $visit) => $visit,
         );
 
-        return new FactoryWeighingService($aggregator);
+        $tankDrop = $this->createMock(FactoryVisitTankDropSyncService::class);
+
+        return new FactoryWeighingService($aggregator, $tankDrop);
     }
 
     public function test_record_tare_rejects_when_tare_not_less_than_gross(): void

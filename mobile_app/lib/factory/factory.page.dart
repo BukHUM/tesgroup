@@ -250,12 +250,17 @@ class _FactoryPageState extends State<FactoryPage> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(
-              FontAwesomeIcons.industry,
-              size: 14,
-              color: AppTheme.primary600,
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: AppTheme.primary50,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              FactoryWeighIcons.factory,
+              size: 15,
+              color: AppTheme.primary700,
             ),
           ),
           const SizedBox(width: 8),
@@ -429,17 +434,21 @@ class _FactoryPageState extends State<FactoryPage> {
         : const <FactoryWeighCarOption>[];
 
     String factoryLabel = '';
+    String factoryHint = '';
     for (final f in factories) {
       if (f.factoryId == factoryId) {
         factoryLabel = f.factoryName;
+        factoryHint = '${f.itemCount} รายการ · ${f.carCount} คัน';
         break;
       }
     }
 
     String carLabel = '';
+    String carHint = '';
     for (final c in cars) {
       if (c.carId == _selectedCarId) {
         carLabel = c.carNo;
+        carHint = 'รถเก็บขน · ${c.itemCount} รายการ';
         break;
       }
     }
@@ -462,39 +471,82 @@ class _FactoryPageState extends State<FactoryPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'เลือกก่อนชั่งทั้งคัน',
-              style: AppTheme.prompt(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.primary700,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              MobileAppPolicy.effectiveDemo(widget.userinfo) ||
-                      MobileAppPolicy.isProfileSuper(widget.userinfo)
-                  ? 'โหมดผู้ดูแล/Demo — เลือกโรงกำจัดและรถที่จะชั่ง'
-                  : 'รายการมีหลายโรง/หลายคัน — เลือกโรงกำจัดและรถที่จะชั่ง',
-              style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary50,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    FactoryWeighIcons.weigh,
+                    size: 18,
+                    color: AppTheme.primary700,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'เลือกก่อนชั่งทั้งคัน',
+                        style: AppTheme.prompt(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.primary700,
+                        ),
+                      ),
+                      Text(
+                        MobileAppPolicy.effectiveDemo(widget.userinfo) ||
+                                MobileAppPolicy.isProfileSuper(widget.userinfo)
+                            ? 'โหมดผู้ดูแล/Demo — เลือกโรงกำจัดแล้วเลือกรถเก็บขน'
+                            : 'มีหลายโรง/หลายคัน — เลือกโรงกำจัดแล้วเลือกรถเก็บขน',
+                        style: AppTheme.prompt(
+                          fontSize: 12,
+                          color: AppTheme.gray600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             FactoryWeighSelectionField(
               step: 1,
               label: 'โรงกำจัด',
               value: factoryLabel,
-              placeholder: 'เลือกโรงกำจัด',
-              icon: FontAwesomeIcons.industry,
+              placeholder: 'เลือกโรงกำจัดที่จะส่ง',
+              hint: factoryHint.isNotEmpty
+                  ? factoryHint
+                  : (factories.length > 1
+                      ? 'มี ${factories.length} โรงให้เลือก'
+                      : ''),
+              icon: FactoryWeighIcons.factory,
+              accentColor: AppTheme.primary800,
               enabled: factories.length > 1,
               onTap: () => _pickFactory(factories),
             ),
             const SizedBox(height: 10),
             FactoryWeighSelectionField(
               step: 2,
-              label: 'รถที่จะชั่ง',
+              label: 'รถเก็บขน',
               value: carLabel,
-              placeholder: 'เลือกรถ',
-              icon: FontAwesomeIcons.truck,
+              placeholder: factoryId > 0
+                  ? 'เลือกรถเก็บขนที่จะชั่ง'
+                  : 'เลือกโรงกำจัดก่อน',
+              hint: carHint.isNotEmpty
+                  ? carHint
+                  : (cars.length > 1
+                      ? 'มี ${cars.length} คันที่โรงนี้'
+                      : (factoryId > 0 && cars.length == 1
+                          ? 'มีรถเก็บขน 1 คันที่โรงนี้'
+                          : '')),
+              icon: FactoryWeighIcons.truck,
+              accentColor: AppTheme.warningDark,
               enabled: cars.length > 1,
               onTap: () => _pickCar(cars),
             ),
@@ -508,13 +560,16 @@ class _FactoryPageState extends State<FactoryPage> {
     final picked = await showFactoryWeighPickerSheet(
       context: context,
       title: 'เลือกโรงกำจัด',
+      headerIcon: FactoryWeighIcons.factory,
+      accentColor: AppTheme.primary800,
       selectedId: _selectedFactoryId,
       items: [
         for (final f in factories)
           FactoryWeighPickerItem(
             id: f.factoryId,
             title: f.factoryName,
-            subtitle: '${f.itemCount} รายการ · ${f.carCount} คัน',
+            subtitle: '${f.itemCount} รายการ · รถเก็บขน ${f.carCount} คัน',
+            icon: FactoryWeighIcons.factory,
           ),
       ],
     );
@@ -529,14 +584,17 @@ class _FactoryPageState extends State<FactoryPage> {
   Future<void> _pickCar(List<FactoryWeighCarOption> cars) async {
     final picked = await showFactoryWeighPickerSheet(
       context: context,
-      title: 'เลือกรถที่จะชั่ง',
+      title: 'เลือกรถเก็บขน',
+      headerIcon: FactoryWeighIcons.truck,
+      accentColor: AppTheme.warningDark,
       selectedId: _selectedCarId,
       items: [
         for (final c in cars)
           FactoryWeighPickerItem(
             id: c.carId,
             title: c.carNo,
-            subtitle: '${c.itemCount} รายการ',
+            subtitle: 'รถเก็บขน · ${c.itemCount} รายการที่จะชั่ง',
+            icon: FactoryWeighIcons.truck,
           ),
       ],
     );
@@ -551,26 +609,29 @@ class _FactoryPageState extends State<FactoryPage> {
       return null;
     }
     final scope = _weighScope();
+    final display = resolveDisplayTruckLoadSummary(
+      api: _truckSummary,
+      scope: scope,
+      showScopeChooser: _showScopeChooser,
+    );
     final sv = Services();
-    final carLabel = scope?.carNo.isNotEmpty == true
-        ? scope!.carNo
-        : (_truckSummary.carNo.isNotEmpty
-            ? _truckSummary.carNo
+    final carLabel = display.carNo.isNotEmpty
+        ? display.carNo
+        : (scope?.carNo.isNotEmpty == true
+            ? scope!.carNo
             : (data.isNotEmpty ? data.first.carno : ''));
     final sameCarAsApi =
         scope != null && scope.carId > 0 && scope.carId == _truckSummary.carId;
-    final bins = sameCarAsApi || !_showScopeChooser
-        ? '${_truckSummary.binCount}'
+    final bins = '${display.cargoCount}';
+    final tankKg = sameCarAsApi || !_showScopeChooser || display.tankWeightKg > 0
+        ? sv.fnnum(display.tankWeightKg, 1)
         : '—';
-    final tankKg = sameCarAsApi || !_showScopeChooser
-        ? sv.fnnum(_truckSummary.tankWeightKg, 1)
-        : '—';
-    final wasteKg = sameCarAsApi || !_showScopeChooser
-        ? sv.fnnum(_truckSummary.wasteWeightKg, 1)
+    final wasteKg = display.wasteWeightKg > 0 || sameCarAsApi || !_showScopeChooser
+        ? sv.fnnum(display.wasteWeightKg, 1)
         : '—';
     final scopeHint = _showScopeChooser && scope != null
         ? 'กำลังดู ${scope.items.length} รายการของรถและโรงที่เลือก'
-        : 'ถังนับจากรายการสแกนขึ้นรถ · น้ำหนักรวมจากรายการที่กำลังส่ง';
+        : 'ถังนับจากสแกนขึ้นรถ · ถุงนับจากจำนวนที่เก็บ · น้ำหนักจากรายการที่กำลังส่ง';
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppTheme.screenPaddingH,
@@ -604,9 +665,9 @@ class _FactoryPageState extends State<FactoryPage> {
                     borderRadius: BorderRadius.circular(9),
                   ),
                   child: const Icon(
-                    FontAwesomeIcons.truck,
-                    size: 16,
-                    color: AppTheme.primary600,
+                    FactoryWeighIcons.truck,
+                    size: 20,
+                    color: AppTheme.primary700,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -615,7 +676,7 @@ class _FactoryPageState extends State<FactoryPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'สรุปบนรถ',
+                        'สรุปบนรถเก็บขน',
                         style: AppTheme.prompt(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -641,12 +702,12 @@ class _FactoryPageState extends State<FactoryPage> {
                 children: [
                   Expanded(
                     child: _truckSummaryStatTile(
-                      icon: FontAwesomeIcons.dumpster,
+                      icon: FactoryWeighIcons.cargo,
                       iconColor: AppTheme.primary700,
                       iconBg: AppTheme.primary50,
-                      label: 'ถังบนรถ',
+                      label: display.cargoLabel,
                       value: bins,
-                      unit: 'ถัง',
+                      unit: display.cargoUnit,
                     ),
                   ),
                   const _TruckSummaryDivider(),

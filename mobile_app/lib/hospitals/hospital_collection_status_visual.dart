@@ -46,8 +46,9 @@ class HospitalCollectionStatusVisual {
   static HospitalCollectionStatusVisual forModel(HospitalsModel d) {
     final status = d.status.trim().toLowerCase();
 
-    if (d.isCompleted || status == 'completed') {
-      return _completed();
+    // มุมคนขับ: ชั่งทั้งคันเสร็จแล้ว = เสร็จสิ้น (รอโรงอนุมัติก็ได้)
+    if (d.isDriverStatsCompleted || status == 'completed') {
+      return _completed(awaitingFactoryApproval: d.factoryWeighingComplete && !d.isCompleted);
     }
     if (status == 'en_route_factory') {
       return _enRouteFactory(d);
@@ -109,10 +110,12 @@ class HospitalCollectionStatusVisual {
     );
   }
 
-  static HospitalCollectionStatusVisual _completed() {
+  static HospitalCollectionStatusVisual _completed({
+    bool awaitingFactoryApproval = false,
+  }) {
     return _fromStatTone(
       phase: 'completed',
-      label: 'เสร็จสิ้น',
+      label: awaitingFactoryApproval ? 'เสร็จสิ้น (รออนุมัติ)' : 'เสร็จสิ้น',
       toneBg: HospitalCollectionStatColors.completedBg,
       toneAccent: HospitalCollectionStatColors.completedAccent,
       icon: Icons.check_circle_rounded,
