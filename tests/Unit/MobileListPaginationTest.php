@@ -18,10 +18,18 @@ class MobileListPaginationTest extends TestCase
 
     public function test_from_request_clamps_per_page(): void
     {
-        $req = Request::create('/', 'POST', ['page' => '2', 'per_page' => '500']);
+        $req = Request::create('/', 'POST', ['page' => '2', 'per_page' => '900']);
         $p = MobileListPagination::fromRequest($req);
         $this->assertSame(2, $p->page);
-        $this->assertSame(80, $p->perPage);
-        $this->assertSame(80, $p->offset());
+        $this->assertSame(500, $p->perPage);
+        $this->assertSame(500, $p->offset());
+    }
+
+    public function test_from_request_allows_large_backlog_page(): void
+    {
+        $req = Request::create('/', 'POST', ['page' => '1', 'per_page' => '240']);
+        $p = MobileListPagination::fromRequest($req);
+        $this->assertSame(1, $p->page);
+        $this->assertSame(240, $p->perPage);
     }
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutterapp/hospitals/backlog_selection_helper.dart';
@@ -72,17 +73,25 @@ class _HospitalsState extends State<Hospitals> {
 
   bool get _isCollectionHub => widget.statsFilter == null;
 
-  HospitalsListLoader get _listLoader => HospitalsListLoader(
-        service: _hosServ,
-        cacheUserKey: _cacheUserKey,
-        expectedUserId: _loggedInUserId,
-        userinfo: widget.userinfo,
-        isCollectionHub: _isCollectionHub,
-        onSnapshot: _onListSnapshot,
-        onRequestFallbackStats: _isCollectionHub
-            ? () => unawaited(_statsPanelKey.currentState?.refreshStats())
-            : null,
-      );
+  HospitalsListLoader get _listLoader {
+    final filter = _activeStatsFilter;
+    final expected = filter != null ? _expectedCountForFilter(filter) : 0;
+    return HospitalsListLoader(
+      service: _hosServ,
+      cacheUserKey: _cacheUserKey,
+      expectedUserId: _loggedInUserId,
+      userinfo: widget.userinfo,
+      isCollectionHub: _isCollectionHub,
+      onSnapshot: _onListSnapshot,
+      onRequestFallbackStats: _isCollectionHub
+          ? () => unawaited(_statsPanelKey.currentState?.refreshStats())
+          : null,
+      userLat: _userLat,
+      userLng: _userLng,
+      statsFilter: filter,
+      expectedFilteredCount: expected,
+    );
+  }
 
   HospitalsCollectionActions get _actions => HospitalsCollectionActions(
         context: context,
@@ -515,26 +524,32 @@ class _HospitalsState extends State<Hospitals> {
     }
   }
 
-  /// โหลด remote config ก่อน — gate งานค้าง/ตามกำหนดอ่านจาก flags หลัง refresh
+  /// โหลด remote config กับ list ขนาน — gate อ่านจาก cache ได้ทันที
   Future<void> _bootstrap() async {
     await MobileConfigService.instance.loadCached();
-    await MobileConfigService.instance.refreshFromServer();
     if (!mounted) return;
     setState(() {});
-    await getData();
+
+    await Future.wait([
+      MobileConfigService.instance.refreshFromServer(),
+      getData(),
+    ]);
     if (!mounted) return;
-    if (_filterNeedsListPrefetch(_activeStatsFilter)) {
-      await _prefetchListForActiveFilter();
-    }
+    setState(() {});
   }
 
   Future<void> _reloadConfigAndList({bool forceList = true}) async {
-    await MobileConfigService.instance.refreshFromServer();
+    final refresh = MobileConfigService.instance.refreshFromServer();
+    if (forceList) {
+      await Future.wait([
+        refresh,
+        getData(force: true),
+      ]);
+    } else {
+      await refresh;
+    }
     if (!mounted) return;
     setState(() {});
-    if (forceList) {
-      await getData(force: true);
-    }
   }
 
   void _onScroll() {
@@ -601,6 +616,20 @@ class _HospitalsState extends State<Hospitals> {
   }
 
   Future<void> _loadMore() async {
+    final filter = _activeStatsFilter;
+    final expected = filter != null ? _expectedCountForFilter(filter) : 0;
+    final preferLarge = filter == HospitalStatsFilter.pendingBacklog ||
+        filter == HospitalStatsFilter.scheduledDue;
+    final perPage = preferLarge
+        ? math.min(
+            HospitalService.maxPerPage,
+            math.max(
+              HospitalService.defaultPerPage,
+              expected > 0 ? expected : HospitalService.maxPerPage,
+            ),
+          )
+        : HospitalService.defaultPerPage;
+
     await _hosServ.loadTransactions(
       context,
       loadMore: true,
@@ -608,6 +637,9 @@ class _HospitalsState extends State<Hospitals> {
       userCacheKey: _cacheUserKey,
       expectedUserId: _loggedInUserId,
       userinfo: widget.userinfo,
+      userLat: _userLat,
+      userLng: _userLng,
+      perPage: perPage,
       onUpdate: (snap) {
         if (!mounted) return;
         setState(() {

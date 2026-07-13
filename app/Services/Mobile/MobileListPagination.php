@@ -14,7 +14,7 @@ final class MobileListPagination
         public readonly int $perPage,
     ) {}
 
-    public static function fromRequest(Request $request, int $defaultPerPage = 40, int $maxPerPage = 80): self
+    public static function fromRequest(Request $request, int $defaultPerPage = 40, int $maxPerPage = 500): self
     {
         $page = max(1, (int) $request->input('page', 1));
         $perPage = min($maxPerPage, max(10, (int) $request->input('per_page', $defaultPerPage)));

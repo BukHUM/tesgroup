@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -26,11 +27,41 @@ class HospitalService {
   bool hasMore = false;
   bool _loadingMore = false;
   int _currentPage = 1;
-  static const int _perPage = 40;
+  int _sortEpoch = 0;
 
+  static const int defaultPerPage = 40;
+  static const int maxPerPage = 500;
   static const Duration _gpsSortTimeout = Duration(seconds: 2);
 
-  Future<Position?> _locationForSort() async {
+  /// พิกัดสำหรับเรียงระยะทาง — ใช้พิกัดที่มีแล้ว / Demo / last-known ก่อน แล้วค่อย GPS จริง
+  Future<Position?> _locationForSort({
+    dynamic userinfo,
+    double? knownLat,
+    double? knownLng,
+  }) async {
+    if (knownLat != null && knownLng != null) {
+      return Position(
+        latitude: knownLat,
+        longitude: knownLng,
+        timestamp: DateTime.now(),
+        accuracy: 50,
+        altitude: 0,
+        altitudeAccuracy: 0,
+        heading: 0,
+        headingAccuracy: 0,
+        speed: 0,
+        speedAccuracy: 0,
+      );
+    }
+    if (MobileAppPolicy.useSimulatedGpsLocation(userinfo)) {
+      return GeoLocateServices.demoBangkokPosition();
+    }
+    try {
+      final last = await Geolocator.getLastKnownPosition();
+      if (last != null) {
+        return last;
+      }
+    } catch (_) {}
     try {
       return await GeoLocateServices()
           .getUserLocation()
@@ -54,10 +85,14 @@ class HospitalService {
     String userCacheKey = '',
     int expectedUserId = 0,
     dynamic userinfo,
+    double? userLat,
+    double? userLng,
+    int? perPage,
   }) async {
     if (loadMore) {
       if (!hasMore || _loadingMore) return;
       _loadingMore = true;
+      _sortEpoch++;
       onUpdate(
         HospitalListSnapshot(
           items: existingItems,
@@ -72,6 +107,10 @@ class HospitalService {
     }
 
     final cacheKey = userCacheKey.trim();
+    final pageSize = math.min(
+      maxPerPage,
+      math.max(10, perPage ?? defaultPerPage),
+    );
 
     if (!loadMore && forceRefresh && cacheKey.isNotEmpty) {
       await HospitalListCache.instance.clear(userKey: cacheKey);
@@ -103,7 +142,7 @@ class HospitalService {
     final postBody = <String, String>{
       'id': '',
       'page': page.toString(),
-      'per_page': _perPage.toString(),
+      'per_page': pageSize.toString(),
     };
     if (forceRefresh) {
       postBody['refresh'] = '1';
@@ -120,7 +159,12 @@ class HospitalService {
       }
     }
 
-    final locationFuture = _locationForSort();
+    // เริ่มหาพิกัดขนานกับ API — แต่ไม่บล็อกการโชว์ list
+    final locationFuture = _locationForSort(
+      userinfo: userinfo,
+      knownLat: userLat,
+      knownLng: userLng,
+    );
     final apiFuture = sv.postData(postBody, context, null);
 
     if (!loadMore && warmedCache != null) {
@@ -131,12 +175,19 @@ class HospitalService {
               ? warmedCache.serverToday
               : today;
           hosCode = warmedCache.hosCode;
-          final cachedItems = filterHospitalListForLoggedInUser(
+          var cachedItems = filterHospitalListForLoggedInUser(
             warmedCache.items,
             userinfo: userinfo,
             apiEmployeeScoped:
                 warmedCache.employeeScoped || warmedCache.userId > 0,
           );
+          if (userLat != null && userLng != null) {
+            cachedItems = orderHospitalCollectionList(
+              cachedItems,
+              userLat: userLat,
+              userLng: userLng,
+            );
+          }
           onUpdate(
             HospitalListSnapshot(
               items: cachedItems,
@@ -211,7 +262,7 @@ class HospitalService {
             'HospitalService hos: ok raw=$rawCount after_date=$afterDateFilter '
             'list=${pageItems.length} server_today=$serverToday '
             'scoped=$trustServerScope bypass_route=$bypassRoute '
-            'stats_backlog=${todayStats?.pendingBacklog}'
+            'stats_backlog=${todayStats?.pendingBacklog} per_page=$pageSize'
             '$diagText',
             level: 'I',
           );
@@ -247,14 +298,42 @@ class HospitalService {
               context: context,
             ),
           );
-          // Sort with GPS before emitting — avoid race where unsorted
-          // networkOk snapshot overwrites a later sorted update.
-          final pos = await locationFuture;
-          if (pos != null) {
+
+          // โชว์ list ทันที — อย่ารอ GPS
+          final sortEpoch = ++_sortEpoch;
+          if (userLat != null && userLng != null) {
             listData = orderHospitalCollectionList(
               listData,
-              userLat: pos.latitude,
-              userLng: pos.longitude,
+              userLat: userLat,
+              userLng: userLng,
+            );
+          }
+          onUpdate(
+            HospitalListSnapshot(
+              items: listData,
+              hosCode:
+                  hosCode is List ? List<dynamic>.from(hosCode as List) : [],
+              updatedAt: DateTime.now(),
+              fromCache: false,
+              isRefreshing: false,
+              hasMore: hasMore,
+              isLoadingMore: false,
+              serverToday: serverToday,
+              todayStats: todayStats,
+            ),
+          );
+
+          // เรียงระยะทางทีหลังเมื่อได้พิกัด (ข้ามถ้ามีพิกัดแล้ว / โหลดหน้าถัดไป)
+          if (!loadMore && userLat == null && userLng == null) {
+            unawaited(
+              _applyDistanceSortWhenReady(
+                sortEpoch: sortEpoch,
+                locationFuture: locationFuture,
+                listData: listData,
+                serverToday: serverToday,
+                todayStats: todayStats,
+                onUpdate: onUpdate,
+              ),
             );
           }
         }
@@ -270,19 +349,6 @@ class HospitalService {
     }
 
     if (networkOk) {
-      onUpdate(
-        HospitalListSnapshot(
-          items: listData,
-          hosCode: hosCode is List ? List<dynamic>.from(hosCode as List) : [],
-          updatedAt: DateTime.now(),
-          fromCache: false,
-          isRefreshing: false,
-          hasMore: hasMore,
-          isLoadingMore: false,
-          serverToday: serverToday,
-          todayStats: todayStats,
-        ),
-      );
       return;
     }
 
@@ -329,6 +395,45 @@ class HospitalService {
         serverToday: serverToday,
       ),
     );
+  }
+
+  Future<void> _applyDistanceSortWhenReady({
+    required int sortEpoch,
+    required Future<Position?> locationFuture,
+    required List<HospitalsModel> listData,
+    required String serverToday,
+    required HubTodayStats? todayStats,
+    required void Function(HospitalListSnapshot snap) onUpdate,
+  }) async {
+    try {
+      final pos = await locationFuture;
+      if (pos == null || listData.isEmpty || sortEpoch != _sortEpoch) {
+        return;
+      }
+      final sorted = orderHospitalCollectionList(
+        listData,
+        userLat: pos.latitude,
+        userLng: pos.longitude,
+      );
+      if (sortEpoch != _sortEpoch) {
+        return;
+      }
+      onUpdate(
+        HospitalListSnapshot(
+          items: sorted,
+          hosCode: hosCode is List ? List<dynamic>.from(hosCode as List) : [],
+          updatedAt: DateTime.now(),
+          fromCache: false,
+          isRefreshing: false,
+          hasMore: hasMore,
+          isLoadingMore: false,
+          serverToday: serverToday,
+          todayStats: todayStats,
+        ),
+      );
+    } catch (e) {
+      appDebugLog('HospitalService distance sort: $e');
+    }
   }
 
   /// Legacy entry — prefer [loadTransactions].
