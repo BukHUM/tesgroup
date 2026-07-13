@@ -172,6 +172,41 @@ void main() {
     expect(ready.enableCheckOut, isTrue);
   });
 
+  test('stale blocking hint without checkoutReady hides checkout', () {
+    final ui = buildHospitalCollectionActionUi(
+      d: row(
+        status: 'in_progress',
+        checkedInAt: '2026-06-04 10:00',
+        sumwg: '480',
+        checkoutReady: false,
+        checkoutHint: 'รอลูกค้ายืนยัน PIN',
+      ),
+      activeDepartureTransactionId: '1',
+      withinCheckInRadius: true,
+      checkingProximity: false,
+    );
+    expect(ui.showCheckOut, isFalse);
+    expect(ui.showCollect, isTrue);
+  });
+
+  test('after collect return checkoutReady true shows checkout immediately', () {
+    final ui = buildHospitalCollectionActionUi(
+      d: row(
+        status: 'in_progress',
+        checkedInAt: '2026-06-04 10:00',
+        sumwg: '480',
+        checkoutReady: true,
+        checkoutHint: 'แจ้ง LINE ประเมิน',
+      ),
+      activeDepartureTransactionId: '1',
+      withinCheckInRadius: true,
+      checkingProximity: false,
+    );
+    expect(ui.showCheckOut, isTrue);
+    expect(ui.showCollect, isFalse);
+    expect(ui.showUnload, isFalse);
+  });
+
   test('resolveActiveDepartureTransactionId from list status', () {
     final active = resolveActiveDepartureTransactionId([
       row(id: '1', status: 'pending'),

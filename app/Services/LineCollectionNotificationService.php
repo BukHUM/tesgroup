@@ -167,7 +167,47 @@ class LineCollectionNotificationService
     }
 
     /**
-     * ขั้นที่ 3 — เช็คเอาท์จาก รพ. — แจ้งลูกค้า + ลิงก์ประเมิน (ไม่มีลิงก์ติดตาม)
+     * ขั้นที่ 3 — เช็คอินถึงหน้างาน — แจ้งลูกค้าว่าทีมถึงแล้ว
+     *
+     * @return array{fnsuccess: string, message: string, line_sent: bool}
+     */
+    public function sendAfterHospitalCheckIn(Transaction $transaction): array
+    {
+        $transaction->loadMissing(['hospital']);
+        if ($transaction->line_hospital_checkin_sent_at) {
+            return [
+                'fnsuccess' => 'true',
+                'message' => 'ส่ง LINE เช็คอินหน้างานไปแล้ว',
+                'line_sent' => false,
+            ];
+        }
+
+        $hospital = $transaction->hospital;
+        if (! $hospital) {
+            return $this->fail('ไม่พบโรงพยาบาล');
+        }
+
+        $result = $this->broadcastToHospital(
+            $hospital,
+            $transaction,
+            'hospital_checkin',
+            $this->buildHospitalCheckInMessage($transaction, $hospital),
+        );
+
+        if ($result['any_sent']) {
+            $transaction->line_hospital_checkin_sent_at = now();
+            $transaction->save();
+        }
+
+        return [
+            'fnsuccess' => 'true',
+            'message' => $result['message'],
+            'line_sent' => $result['any_sent'],
+        ];
+    }
+
+    /**
+     * ขั้นที่ 4 — เช็คเอาท์จาก รพ. — แจ้งลูกค้า + ลิงก์ประเมิน (ไม่มีลิงก์ติดตาม)
      *
      * @return array{fnsuccess: string, message: string, line_sent: bool}
      */
@@ -244,6 +284,54 @@ class LineCollectionNotificationService
 
         if ($result['any_sent']) {
             $transaction->line_customer_confirm_sent_at = now();
+            $transaction->save();
+        }
+
+        return [
+            'fnsuccess' => 'true',
+            'message' => $result['message'],
+            'line_sent' => $result['any_sent'],
+        ];
+    }
+
+    /**
+     * แจ้งลูกค้าเมื่อยืนยัน PIN / น้ำหนักสำเร็จแล้ว
+     *
+     * @return array{fnsuccess: string, message: string, line_sent: bool}
+     */
+    public function sendAfterCustomerConfirmed(Transaction $transaction): array
+    {
+        $transaction = $transaction->fresh(['hospital']);
+        if ($transaction->inactive) {
+            return $this->fail('รายการไม่พร้อมใช้งาน');
+        }
+
+        if ($transaction->line_customer_confirmed_sent_at) {
+            return [
+                'fnsuccess' => 'true',
+                'message' => 'ส่ง LINE ลูกค้ายืนยันแล้วไปก่อนหน้า',
+                'line_sent' => false,
+            ];
+        }
+
+        if ($transaction->customer_confirmed_at === null) {
+            return $this->fail('ลูกค้ายังไม่ได้ยืนยัน');
+        }
+
+        $hospital = $transaction->hospital;
+        if (! $hospital) {
+            return $this->fail('ไม่พบโรงพยาบาล');
+        }
+
+        $result = $this->broadcastToHospital(
+            $hospital,
+            $transaction,
+            'customer_confirmed',
+            $this->buildCustomerConfirmedMessage($transaction, $hospital),
+        );
+
+        if ($result['any_sent']) {
+            $transaction->line_customer_confirmed_sent_at = now();
             $transaction->save();
         }
 
@@ -399,6 +487,13 @@ class LineCollectionNotificationService
         return "ใกล้ถึง {$hospital->hospital_name} แล้ว (ประมาณ {$km} กม.) รหัสงาน {$ref}{$suffix}";
     }
 
+    private function buildHospitalCheckInMessage(Transaction $transaction, Hospital $hospital): string
+    {
+        $ref = $transaction->ref_no ?: '#'.$transaction->id;
+
+        return "ทีม TES ถึงหน้างานแล้วที่ {$hospital->hospital_name} รหัสงาน {$ref}\nกำลังเริ่มเก็บขน";
+    }
+
     private function buildHospitalCheckOutMessage(Transaction $transaction, Hospital $hospital): string
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
@@ -416,6 +511,13 @@ class LineCollectionNotificationService
 
         return "ทีม TES ถ่ายรูปหลักฐานครบแล้ว รอลูกค้ายืนยันน้ำหนัก\n{$hospital->hospital_name} รหัสงาน {$ref}\n".
             "หากไม่อยู่หน้างาน กรุณาเข้าพอร์ทัลลูกค้าเพื่อตรวจสอบรูป/น้ำหนักและกรอก PIN:\n{$portalUrl}";
+    }
+
+    private function buildCustomerConfirmedMessage(Transaction $transaction, Hospital $hospital): string
+    {
+        $ref = $transaction->ref_no ?: '#'.$transaction->id;
+
+        return "ลูกค้ายืนยันน้ำหนักแล้ว\n{$hospital->hospital_name} รหัสงาน {$ref}\nขอบคุณที่ยืนยัน — ทีม TES จะดำเนินการขั้นถัดไป";
     }
 
     /**

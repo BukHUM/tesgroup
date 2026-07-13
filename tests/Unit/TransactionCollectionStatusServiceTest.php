@@ -41,6 +41,7 @@ class TransactionCollectionStatusServiceTest extends TestCase
             $table->unsignedBigInteger('update_by')->nullable();
             $table->string('survey_token')->nullable();
             $table->timestamp('survey_expires_at')->nullable();
+            $table->timestamp('line_hospital_checkin_sent_at')->nullable();
             $table->timestamps();
         });
 
@@ -58,6 +59,42 @@ class TransactionCollectionStatusServiceTest extends TestCase
             $table->timestamp('equipment_on_truck_at')->nullable();
             $table->timestamps();
         });
+    }
+
+    public function test_check_in_notifies_customer_via_line(): void
+    {
+        $this->mock(LineCollectionNotificationService::class, function ($mock) {
+            $mock->shouldReceive('sendAfterHospitalCheckIn')
+                ->once()
+                ->andReturn([
+                    'fnsuccess' => 'true',
+                    'message' => 'ส่ง LINE แล้ว 1 ราย',
+                    'line_sent' => true,
+                ]);
+        });
+
+        $hospitalId = \DB::table('tb_hospital')->insertGetId([
+            'hospital_name' => 'Test Hospital',
+            'inactive' => 0,
+        ]);
+
+        $transactionId = \DB::table('tb_transaction')->insertGetId([
+            'inactive' => 0,
+            'doc_date' => now()->toDateString(),
+            'ref_no' => 'TN-CHECKIN-001',
+            'hospital_id' => $hospitalId,
+            'checked_in_at' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $transaction = Transaction::query()->findOrFail($transactionId);
+        $result = app(TransactionCollectionStatusService::class)->checkIn($transaction);
+
+        $this->assertSame('true', $result['fnsuccess']);
+        $this->assertTrue($result['line_sent']);
+        $transaction->refresh();
+        $this->assertNotNull($transaction->checked_in_at);
     }
 
     public function test_hospital_checkout_requires_customer_confirmation_by_default(): void

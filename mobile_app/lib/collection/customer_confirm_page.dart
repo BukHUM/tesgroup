@@ -227,6 +227,10 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
             TextField(
               controller: _pinController,
               keyboardType: TextInputType.number,
+              obscureText: true,
+              obscuringCharacter: '●',
+              enableSuggestions: false,
+              autocorrect: false,
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(6),

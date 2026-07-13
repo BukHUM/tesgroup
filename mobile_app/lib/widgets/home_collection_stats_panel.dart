@@ -133,9 +133,21 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   }
 
   Future<void> _fetchStats() async {
-    if (_isEmbeddedHub && widget.todayStats != null) {
+    // หน้ารายการเก็บขน — สถิติมาจาก today_stats ของ hos เท่านั้น
+    if (_isEmbeddedHub) {
+      if (widget.todayStats != null || widget.listReady) {
+        _syncDisplayFromWidget();
+        if (mounted) {
+          setState(() {
+            _initialLoading = false;
+            _error = false;
+            _refreshing = false;
+          });
+        }
+      }
       return;
     }
+
     final hadStats = !_showSpinner;
     if (mounted && hadStats) {
       setState(() => _refreshing = true);
@@ -143,26 +155,24 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
 
     HomeCollectionStatsSnapshot? cached;
     try {
-      if (!_isEmbeddedHub) {
-        cached = await loadHomeCollectionStatsCache(widget.userinfo);
-        if (cached != null && mounted && !hadStats) {
-          setState(() {
-            _display.applySnapshotThenList(
-              snap: cached!,
-              listItems: widget.listItems,
-              serverToday: widget.serverToday,
-              todayStats: widget.todayStats,
-            );
-            _initialLoading = false;
-            _error = false;
-          });
-        }
+      cached = await loadHomeCollectionStatsCache(widget.userinfo);
+      if (cached != null && mounted && !hadStats) {
+        setState(() {
+          _display.applySnapshotThenList(
+            snap: cached!,
+            listItems: widget.listItems,
+            serverToday: widget.serverToday,
+            todayStats: widget.todayStats,
+          );
+          _initialLoading = false;
+          _error = false;
+        });
       }
 
       final snap = await fetchHomeCollectionStatsFromServer(
         context,
         widget.userinfo,
-        persistCache: !_isEmbeddedHub,
+        persistCache: true,
       );
       if (!mounted) return;
       if (snap == null) {

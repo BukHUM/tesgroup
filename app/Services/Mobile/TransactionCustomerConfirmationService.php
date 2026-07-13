@@ -5,10 +5,12 @@ namespace App\Services\Mobile;
 use App\Models\Hospital;
 use App\Models\Transaction;
 use App\Models\TransactionCustomerConfirmation;
+use App\Services\LineCollectionNotificationService;
 use App\Support\GeoMaps;
 use App\Support\SchemaCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 
 class TransactionCustomerConfirmationService
@@ -17,6 +19,7 @@ class TransactionCustomerConfirmationService
         private readonly TransactionCollectionPhotoService $photos,
         private readonly MobileEquipmentScanGuard $equipmentGuard,
         private readonly MobileSignModeService $signModes,
+        private readonly LineCollectionNotificationService $lineNotifications,
     ) {}
 
     public function statusForTransaction(int $transactionId): array
@@ -174,6 +177,8 @@ class TransactionCustomerConfirmationService
 
         $confirmation = $this->findOrCreate((int) $transaction->id);
         if ($confirmation->isConfirmed()) {
+            $this->notifyCustomerConfirmedViaLine($transaction);
+
             return ['ok' => true, 'message' => 'ยืนยันแล้วก่อนหน้า'];
         }
 
@@ -206,6 +211,8 @@ class TransactionCustomerConfirmationService
         $transaction->save();
 
         RateLimiter::clear($rateKey);
+
+        $this->notifyCustomerConfirmedViaLine($transaction);
 
         return ['ok' => true, 'message' => 'ยืนยันน้ำหนักสำเร็จ'];
     }
@@ -484,5 +491,17 @@ class TransactionCustomerConfirmationService
             ->where('id', $hospitalId)
             ->where('inactive', 0)
             ->first();
+    }
+
+    private function notifyCustomerConfirmedViaLine(Transaction $transaction): void
+    {
+        try {
+            $this->lineNotifications->sendAfterCustomerConfirmed($transaction->fresh());
+        } catch (\Throwable $e) {
+            Log::warning('LINE notify after customer PIN confirm failed', [
+                'transaction_id' => $transaction->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 }

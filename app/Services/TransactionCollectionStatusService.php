@@ -18,9 +18,9 @@ class TransactionCollectionStatusService
     ) {}
 
     /**
-     * ถึงหน้างาน (เช็คอิน) — บันทึก checked_in_at ไม่ทับ time_in ตามแผน
+     * ถึงหน้างาน (เช็คอิน) — บันทึก checked_in_at ไม่ทับ time_in ตามแผน + แจ้ง LINE ลูกค้า
      *
-     * @return array{fnsuccess: string, message: string, data?: array}
+     * @return array{fnsuccess: string, message: string, line_sent: bool, data?: array}
      */
     public function checkIn(
         Transaction $transaction,
@@ -31,17 +31,20 @@ class TransactionCollectionStatusService
     ): array {
         $transaction = $transaction->fresh();
         if ($transaction->inactive) {
-            return $this->fail('รายการไม่พร้อมใช้งาน');
+            return $this->fail('รายการไม่พร้อมใช้งาน', lineSent: false);
         }
 
         if ($transaction->completed_at) {
-            return $this->fail('รายการเสร็จสิ้นแล้ว ไม่สามารถเช็คอินได้');
+            return $this->fail('รายการเสร็จสิ้นแล้ว ไม่สามารถเช็คอินได้', lineSent: false);
         }
 
         if ($transaction->checked_in_at) {
+            $lineResult = $this->lineNotifications->sendAfterHospitalCheckIn($transaction);
+
             return [
                 'fnsuccess' => 'true',
                 'message' => 'เช็คอินแล้วก่อนหน้า',
+                'line_sent' => $lineResult['line_sent'] ?? false,
                 'data' => [
                     'transaction_id' => $transaction->id,
                     'checked_in_at' => $transaction->checked_in_at->toIso8601String(),
@@ -52,7 +55,7 @@ class TransactionCollectionStatusService
 
         $docDate = Carbon::parse($transaction->doc_date)->startOfDay();
         if ($docDate->gt(now()->startOfDay())) {
-            return $this->fail('ยังไม่ถึงวันเก็บขน');
+            return $this->fail('ยังไม่ถึงวันเก็บขน', lineSent: false);
         }
 
         $now = now();
@@ -64,9 +67,12 @@ class TransactionCollectionStatusService
 
         $this->notifyWebCheckIn($transaction, $latitude, $longitude, $chkAddress);
 
+        $lineResult = $this->lineNotifications->sendAfterHospitalCheckIn($transaction->fresh());
+
         return [
             'fnsuccess' => 'true',
             'message' => 'บันทึกเช็คอิน (ถึงหน้างาน) แล้ว',
+            'line_sent' => $lineResult['line_sent'] ?? false,
             'data' => [
                 'transaction_id' => $transaction->id,
                 'checked_in_at' => $now->toIso8601String(),

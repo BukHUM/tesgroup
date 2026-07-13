@@ -6,6 +6,7 @@ import 'package:flutterapp/hospitals/backlog_selection_helper.dart';
 import 'package:flutterapp/hospitals/hospital_list_order.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hospitals/hospitals_collection_actions.dart';
+import 'package:flutterapp/hosptransection/hospital_collect_page_result.dart';
 import 'package:flutterapp/hospitals/hospitals_list_loader.dart';
 import 'package:flutterapp/hospitals/hospitals_location_header.dart';
 import 'package:flutterapp/hospitals/hospitals_qr_scan.dart';
@@ -27,6 +28,7 @@ import 'hospitals.controller.dart';
 import 'hospital_collection_action_state.dart';
 import 'backlog_resolution_wizard.dart';
 import 'package:flutterapp/utils/services_dialogs.dart';
+import 'package:flutterapp/widgets/home_collection_stats_loader.dart';
 
 class Hospitals extends StatefulWidget {
   const Hospitals({
@@ -83,9 +85,7 @@ class _HospitalsState extends State<Hospitals> {
       userinfo: widget.userinfo,
       isCollectionHub: _isCollectionHub,
       onSnapshot: _onListSnapshot,
-      onRequestFallbackStats: _isCollectionHub
-          ? () => unawaited(_statsPanelKey.currentState?.refreshStats())
-          : null,
+      onRequestFallbackStats: null,
       userLat: _userLat,
       userLng: _userLng,
       statsFilter: filter,
@@ -105,6 +105,19 @@ class _HospitalsState extends State<Hospitals> {
                 data[i].sumwg = sumWg;
                 break;
               }
+            }
+          });
+        },
+        onCollectWorkReturned: (id, HospitalCollectPageResult result) {
+          setState(() {
+            for (var i = 0; i < data.length; i++) {
+              if (data[i].id != id) continue;
+              data[i].sumwg = result.sumWg;
+              if (result.checkoutReady) {
+                data[i].checkoutReady = true;
+                data[i].checkoutHint = 'แจ้ง LINE ประเมิน';
+              }
+              break;
             }
           });
         },
@@ -137,9 +150,8 @@ class _HospitalsState extends State<Hospitals> {
       }
       if (snap.todayStats != null) {
         _hubTodayStats = snap.todayStats;
-      } else if (!snap.isRefreshing && !snap.fromCache) {
-        _hubTodayStats = null;
       }
+      // อย่าเคลียร์สถิติตอน refresh / cache อุ่นที่ยังไม่มี today_stats ใน snapshot
       _isRefreshing = snap.isRefreshing;
       _listUpdatedAt = snap.updatedAt;
       _networkFailed = snap.networkFailed;
@@ -530,12 +542,37 @@ class _HospitalsState extends State<Hospitals> {
     if (!mounted) return;
     setState(() {});
 
+    unawaited(_warmHubStatsFromHomeCache());
+
     await Future.wait([
       MobileConfigService.instance.refreshFromServer(),
       getData(),
     ]);
     if (!mounted) return;
     setState(() {});
+  }
+
+  /// โชว์ตัวเลขสถิติจาก cache หน้าแรกทันที ขณะรอ hos
+  Future<void> _warmHubStatsFromHomeCache() async {
+    if (!_isCollectionHub || _hubTodayStats != null) {
+      return;
+    }
+    try {
+      final cached = await loadHomeCollectionStatsCache(widget.userinfo);
+      if (!mounted || cached == null || _hubTodayStats != null) {
+        return;
+      }
+      setState(() {
+        _hubTodayStats = HubTodayStats(
+          total: cached.total,
+          completed: cached.completed,
+          inProgress: cached.inProgress,
+          remaining: cached.remaining,
+          scheduledDue: cached.scheduledDue,
+          pendingBacklog: cached.pendingBacklog,
+        );
+      });
+    } catch (_) {}
   }
 
   Future<void> _reloadConfigAndList({bool forceList = true}) async {

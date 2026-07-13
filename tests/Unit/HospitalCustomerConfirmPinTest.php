@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Services\LineCollectionNotificationService;
 use App\Services\Mobile\TransactionCustomerConfirmationService;
 use App\Services\Mobile\TransactionCollectionPhotoService;
 use Illuminate\Database\Schema\Blueprint;
@@ -22,14 +23,29 @@ class HospitalCustomerConfirmPinTest extends TestCase
         Schema::dropIfExists('tb_transaction_dtl');
         Schema::dropIfExists('tb_transaction');
         Schema::dropIfExists('tb_hospital');
+        Schema::dropIfExists('tb_app_settings');
 
         Schema::create('tb_hospital', function (Blueprint $table) {
             $table->id();
             $table->integer('inactive')->default(0);
             $table->string('hospital_name', 255)->nullable();
             $table->string('customer_confirm_pin_hash', 255)->nullable();
+            $table->string('customer_sign_mode', 32)->nullable();
             $table->timestamps();
         });
+
+        Schema::create('tb_app_settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('key')->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
+        });
+        DB::table('tb_app_settings')->insert([
+            'key' => 'mobile_sign_mode_customer',
+            'value' => 'pin',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         Schema::create('tb_transaction', function (Blueprint $table) {
             $table->id();
@@ -37,6 +53,7 @@ class HospitalCustomerConfirmPinTest extends TestCase
             $table->unsignedBigInteger('hospital_id')->nullable();
             $table->timestamp('customer_confirmed_at')->nullable();
             $table->string('customer_confirmed_via', 32)->nullable();
+            $table->timestamp('line_customer_confirmed_sent_at')->nullable();
             $table->timestamps();
         });
 
@@ -85,6 +102,16 @@ class HospitalCustomerConfirmPinTest extends TestCase
         $photos = Mockery::mock(TransactionCollectionPhotoService::class);
         $photos->shouldReceive('hasRequiredPhotos')->andReturn(true);
         $this->app->instance(TransactionCollectionPhotoService::class, $photos);
+
+        $this->mock(LineCollectionNotificationService::class, function ($mock) {
+            $mock->shouldReceive('sendAfterCustomerConfirmed')
+                ->once()
+                ->andReturn([
+                    'fnsuccess' => 'true',
+                    'message' => 'ส่ง LINE แล้ว 1 ราย',
+                    'line_sent' => true,
+                ]);
+        });
 
         $service = app(TransactionCustomerConfirmationService::class);
         $result = $service->confirmWithPin($txn, '123456', 'mobile');

@@ -31,7 +31,7 @@ class HospitalService {
 
   static const int defaultPerPage = 40;
   static const int maxPerPage = 500;
-  static const Duration _gpsSortTimeout = Duration(seconds: 2);
+  static const Duration _gpsSortTimeout = Duration(milliseconds: 800);
 
   /// พิกัดสำหรับเรียงระยะทาง — ใช้พิกัดที่มีแล้ว / Demo / last-known ก่อน แล้วค่อย GPS จริง
   Future<Position?> _locationForSort({
@@ -67,7 +67,7 @@ class HospitalService {
           .getUserLocation()
           .timeout(_gpsSortTimeout);
     } on TimeoutException {
-      appDebugLog('HospitalService GPS: timeout');
+      // background sort only — list already shown
       return null;
     } catch (e) {
       appDebugLog('HospitalService GPS: $e');
@@ -150,13 +150,9 @@ class HospitalService {
     if (loadMore) {
       postBody['include_hoscode'] = '0';
       postBody['include_stats'] = '0';
-    } else if (warmedCache != null) {
-      if (warmedCache.hosCode.isNotEmpty) {
-        postBody['include_hoscode'] = '0';
-      }
-      if (warmedCache.todayStats != null) {
-        postBody['include_stats'] = '0';
-      }
+    } else if (warmedCache != null && warmedCache.hosCode.isNotEmpty) {
+      // ข้าม hoscode ได้ แต่ยังดึง today_stats เสมอ — ถูกและกันสถิติค้าง
+      postBody['include_hoscode'] = '0';
     }
 
     // เริ่มหาพิกัดขนานกับ API — แต่ไม่บล็อกการโชว์ list
@@ -196,6 +192,7 @@ class HospitalService {
               fromCache: true,
               isRefreshing: true,
               serverToday: serverToday,
+              todayStats: warmedCache.todayStats,
             ),
           );
         } else {
@@ -234,6 +231,8 @@ class HospitalService {
           final trustServerScope =
               HospitalListParser.hasServerEmployeeScope(body);
           todayStats = HubTodayStats.fromJson(body['today_stats']);
+          // เมื่อ include_stats=0 API ส่ง {} — คงสถิติจาก cache อุ่นไว้
+          todayStats ??= warmedCache?.todayStats;
           if (!loadMore) {
             serverToday = body['server_today']?.toString() ?? '';
           }

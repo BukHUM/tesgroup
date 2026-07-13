@@ -7,7 +7,7 @@ import 'package:flutterapp/hospitals/hospital_collection_action_state.dart';
 import 'package:flutterapp/hospitals/hospitals.controller.dart';
 import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
-import 'package:flutterapp/hosptransection/hosptransection.model.dart';
+import 'package:flutterapp/hosptransection/hospital_collect_page_result.dart';
 import 'package:flutterapp/hosptransection/hosptransection.page.dart';
 import 'package:flutterapp/services/collection_status_service.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
@@ -24,6 +24,7 @@ class HospitalsCollectionActions {
     required this.onStatusChanged,
     required this.onSumWgChanged,
     this.onTankCountsChanged,
+    this.onCollectWorkReturned,
   });
 
   final BuildContext context;
@@ -33,6 +34,9 @@ class HospitalsCollectionActions {
   final void Function(String transactionId, String sumWg) onSumWgChanged;
   final void Function(String transactionId, int tankhos, int qty)?
       onTankCountsChanged;
+  /// อัปเดตการ์ดทันทีหลังปิดหน้าชั่ง (ก่อน/คู่กับ refresh list)
+  final void Function(String transactionId, HospitalCollectPageResult result)?
+      onCollectWorkReturned;
 
   Future<void> startDeparture(
     HospitalsModel d, {
@@ -256,21 +260,22 @@ class HospitalsCollectionActions {
     }
 
     await Navigator.of(context)
-        .push<List<HospTransectionModel>>(
-          MaterialPageRoute<List<HospTransectionModel>>(
+        .push<HospitalCollectPageResult>(
+          MaterialPageRoute<HospitalCollectPageResult>(
             builder: (BuildContext ctx) => HospTransction(
               parameters: parameters,
               resultTransectionEMP: result,
             ),
           ),
         )
-        .then((rows) {
-      if (!context.mounted || rows == null) return;
-      var sumwg = 0.0;
-      for (final row in rows) {
-        sumwg += double.tryParse(row.wasteweight) ?? 0;
+        .then((pageResult) async {
+      if (!context.mounted) return;
+      if (pageResult != null) {
+        onCollectWorkReturned?.call(parameters.id, pageResult);
+        onSumWgChanged(parameters.id, pageResult.sumWg);
       }
-      onSumWgChanged(parameters.id, sumwg.toStringAsFixed(2));
+      // ดึง checkout_ready จากเซิร์ฟเวอร์ทันที — ไม่รอ pull-to-refresh / cache เก่า
+      await refreshList(force: true);
     });
   }
 }

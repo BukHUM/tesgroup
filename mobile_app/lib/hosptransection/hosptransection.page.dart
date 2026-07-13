@@ -9,6 +9,8 @@ import 'package:flutterapp/collection/sign_confirm_flow.dart';
 import 'package:flutterapp/empscan/empscan.controller.dart';
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/hosptransection/hospital_collect_page_result.dart';
+import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/hosptransection/hospital_personnel_strip.dart';
 import 'package:flutterapp/hosptransection/hospital_work_stepper.dart';
 import 'package:flutterapp/hosptransection/hosptransection_actions.dart';
@@ -147,7 +149,7 @@ class _HospTransctionState extends State<HospTransction> {
     final shouldPop = await _actions.loadList();
     if (!mounted) return;
     if (shouldPop) {
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(_buildCollectResult());
       return;
     }
     setState(() => _session.isLoading = false);
@@ -272,6 +274,22 @@ class _HospTransctionState extends State<HospTransction> {
         isBagOnly: TransactionCollectionMode.isBagOnly(_parameters.tankcar),
       );
 
+  /// ส่งกลับหน้ารายการ — รวม checkout_ready ให้ปุ่มเช็คเอาท์ขึ้นทันที
+  HospitalCollectPageResult _buildCollectResult() {
+    final bottom = _workBottomState;
+    var sumWg = 0.0;
+    for (final row in _session.datas) {
+      sumWg += double.tryParse(row.wasteweight) ?? 0;
+    }
+    final ready =
+        bottom.hasWeighed && bottom.photosComplete && bottom.pinComplete;
+    return HospitalCollectPageResult(
+      rows: List<HospTransectionModel>.from(_session.datas),
+      checkoutReady: ready,
+      sumWg: sumWg.toStringAsFixed(2),
+    );
+  }
+
   Future<void> _showWorkflowBlocked(String hint) async {
     if (!mounted) return;
     final message = hint == 'ถัดไป'
@@ -303,7 +321,7 @@ class _HospTransctionState extends State<HospTransction> {
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) {
         if (didPop || !context.mounted) return;
-        Navigator.of(context).pop(_session.datas);
+        Navigator.of(context).pop(_buildCollectResult());
       },
       child: TesScreenScaffold(
         title: 'งานที่ รพ. — ชั่งน้ำหนัก',
