@@ -267,7 +267,15 @@ class _HospitalsState extends State<Hospitals> {
       await _reloadConfigAndList();
       await _statsPanelKey.currentState?.refreshStats();
     } else {
-      await ServicesDialogs.alertOK(context, 'ไม่สำเร็จ', result.message);
+      var message = result.message;
+      if (result.skipped.isNotEmpty) {
+        final skipLines = result.skipped
+            .take(5)
+            .map((s) => '#${s.id}: ${s.reason}')
+            .join('\n');
+        message = '$message\n\nรายละเอียด:\n$skipLines';
+      }
+      await ServicesDialogs.alertOK(context, 'ไม่สำเร็จ', message);
     }
   }
 
