@@ -7,6 +7,7 @@ use App\Support\SchemaCache;
 use App\Models\FactoryVisit;
 use App\Models\Transaction;
 use App\Models\TransactionWorker;
+use App\Models\User;
 use App\Services\TransactionBulkStatusService;
 use App\Support\FactoryVisitStatus;
 use App\Support\TransactionListStatus;
@@ -379,7 +380,7 @@ class FactoryTruckOperationsService
             'factory:id,full_name,shot_name',
             'routeParentZone:id,parent_id,applies_all_regions,parent_zone_name,parent_zone_code',
             'routeParentZone.thailandProvinces:id,name_th',
-            'driver:id,full_name',
+            // driver names come from loadPersonnelForTransactions (single tb_user batch)
             'details',
         ];
     }
@@ -936,38 +937,61 @@ class FactoryTruckOperationsService
             $map[$txId] = ['driver_name' => null, 'worker_names' => []];
         }
 
+        $userIds = [];
+        $junctionRows = collect();
+
         if ($this->hasTransactionWorkerTable()) {
             $junctionRows = TransactionWorker::query()
                 ->whereIn('transaction_id', $transactionIds)
                 ->where('inactive', 0)
-                ->with('user:id,full_name')
                 ->orderBy('transaction_id')
                 ->orderBy('seq')
-                ->get();
+                ->get(['transaction_id', 'user_id', 'role', 'seq']);
 
             foreach ($junctionRows as $row) {
-                $txId = (int) $row->transaction_id;
-                $name = trim((string) ($row->user?->full_name ?? ''));
-                if ($name === '') {
-                    continue;
-                }
-                if ($row->role === TransactionWorker::ROLE_DRIVER) {
-                    $map[$txId]['driver_name'] = $name;
-                } else {
-                    $map[$txId]['worker_names'][] = $name;
+                $uid = (int) $row->user_id;
+                if ($uid > 0) {
+                    $userIds[$uid] = true;
                 }
             }
         }
 
-        $drivers = Transaction::query()
+        $driverIdsByTx = Transaction::query()
             ->whereIn('id', $transactionIds)
-            ->with('driver:id,full_name')
-            ->get(['id', 'driver_id']);
+            ->whereNotNull('driver_id')
+            ->pluck('driver_id', 'id');
 
-        foreach ($drivers as $tx) {
-            $name = trim((string) ($tx->driver?->full_name ?? ''));
-            if ($name !== '' && empty($map[(int) $tx->id]['driver_name'])) {
-                $map[(int) $tx->id]['driver_name'] = $name;
+        foreach ($driverIdsByTx as $driverId) {
+            $uid = (int) $driverId;
+            if ($uid > 0) {
+                $userIds[$uid] = true;
+            }
+        }
+
+        $usersById = $userIds === []
+            ? collect()
+            : User::query()
+                ->whereIn('id', array_keys($userIds))
+                ->get(['id', 'full_name'])
+                ->keyBy('id');
+
+        foreach ($junctionRows as $row) {
+            $txId = (int) $row->transaction_id;
+            $name = trim((string) ($usersById->get((int) $row->user_id)?->full_name ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            if ($row->role === TransactionWorker::ROLE_DRIVER) {
+                $map[$txId]['driver_name'] = $name;
+            } else {
+                $map[$txId]['worker_names'][] = $name;
+            }
+        }
+
+        foreach ($driverIdsByTx as $txId => $driverId) {
+            $name = trim((string) ($usersById->get((int) $driverId)?->full_name ?? ''));
+            if ($name !== '' && empty($map[(int) $txId]['driver_name'])) {
+                $map[(int) $txId]['driver_name'] = $name;
             }
         }
 

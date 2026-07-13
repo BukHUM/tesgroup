@@ -10,6 +10,9 @@ class ChannelSettingsService
 {
     private const NOT_SET = '__CHANNEL_NOT_SET__';
 
+    /** @var array<string, mixed> Request-scoped raw values (avoids repeat DB hits for same key). */
+    private array $rawMemo = [];
+
     public function get(string $channel, string $key, mixed $default = null): mixed
     {
         $meta = $this->keyMeta($channel, $key);
@@ -146,6 +149,8 @@ class ChannelSettingsService
 
     public function isPortalLineLoginConfigured(): bool
     {
+        $this->preloadChannel('portal', ['login_channel_id', 'login_channel_secret', 'liff_id']);
+
         $id = $this->getString('portal', 'login_channel_id');
         $secret = $this->getString('portal', 'login_channel_secret');
 
@@ -154,7 +159,76 @@ class ChannelSettingsService
 
     public function getPortalLiffId(): ?string
     {
+        $this->preloadChannel('portal', ['login_channel_id', 'login_channel_secret', 'liff_id']);
+
         return $this->getString('portal', 'liff_id');
+    }
+
+    /**
+     * Load channel config keys in one query and warm request + Cache memo.
+     *
+     * @param  list<string>|null  $keys  null = all keys defined for the channel
+     */
+    public function preloadChannel(string $channel, ?array $keys = null): void
+    {
+        $defined = array_keys(config("notification.channels.{$channel}", []));
+        $keys = $keys === null ? $defined : array_values(array_intersect($defined, $keys));
+        if ($keys === []) {
+            return;
+        }
+
+        $missing = [];
+        foreach ($keys as $key) {
+            $memoKey = $this->memoKey($channel, $key);
+            if (array_key_exists($memoKey, $this->rawMemo)) {
+                continue;
+            }
+            $cacheKey = $this->cacheKey($channel, $key);
+            if (Cache::has($cacheKey)) {
+                $this->rawMemo[$memoKey] = Cache::get($cacheKey);
+
+                continue;
+            }
+            $missing[] = $key;
+        }
+
+        if ($missing === []) {
+            return;
+        }
+
+        $rows = DB::table('tb_notification_channel_config')
+            ->where('channel', $channel)
+            ->whereIn('config_key', $missing)
+            ->get(['config_key', 'config_value', 'is_secret']);
+
+        $byKey = [];
+        foreach ($rows as $row) {
+            $byKey[(string) $row->config_key] = $row;
+        }
+
+        foreach ($missing as $key) {
+            $raw = self::NOT_SET;
+            $row = $byKey[$key] ?? null;
+            if ($row !== null) {
+                $value = $row->config_value;
+                if ($value !== null && $value !== '') {
+                    if ((bool) $row->is_secret) {
+                        try {
+                            $value = Crypt::decryptString($value);
+                            $raw = $value;
+                        } catch (\Throwable) {
+                            $raw = self::NOT_SET;
+                        }
+                    } else {
+                        $raw = $value;
+                    }
+                }
+            }
+
+            $memoKey = $this->memoKey($channel, $key);
+            $this->rawMemo[$memoKey] = $raw;
+            Cache::put($this->cacheKey($channel, $key), $raw, (int) config('notification.cache_ttl_seconds', 300));
+        }
     }
 
     public function getEmailValue(string $key): mixed
@@ -305,9 +379,14 @@ class ChannelSettingsService
 
     private function getRawFromDb(string $channel, string $key): mixed
     {
+        $memoKey = $this->memoKey($channel, $key);
+        if (array_key_exists($memoKey, $this->rawMemo)) {
+            return $this->rawMemo[$memoKey];
+        }
+
         $cacheKey = $this->cacheKey($channel, $key);
 
-        return Cache::remember($cacheKey, (int) config('notification.cache_ttl_seconds', 300), function () use ($channel, $key) {
+        $raw = Cache::remember($cacheKey, (int) config('notification.cache_ttl_seconds', 300), function () use ($channel, $key) {
             $row = DB::table('tb_notification_channel_config')
                 ->where('channel', $channel)
                 ->where('config_key', $key)
@@ -332,16 +411,26 @@ class ChannelSettingsService
 
             return $value;
         });
+
+        $this->rawMemo[$memoKey] = $raw;
+
+        return $raw;
     }
 
     private function forgetCache(string $channel, string $key): void
     {
+        unset($this->rawMemo[$this->memoKey($channel, $key)]);
         Cache::forget($this->cacheKey($channel, $key));
     }
 
     private function cacheKey(string $channel, string $key): string
     {
         return 'notification_channel:'.$channel.':'.$key;
+    }
+
+    private function memoKey(string $channel, string $key): string
+    {
+        return $channel."\0".$key;
     }
 
     /**
