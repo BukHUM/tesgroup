@@ -334,7 +334,7 @@
                             <select id="detail_waste_type_id" name="waste_type_id" required
                                     class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500">
                                 <option value="">เลือกประเภทขยะ</option>
-                                @foreach(\App\Models\WasteType::active()->get() as $wasteType)
+                                @foreach($wasteTypes as $wasteType)
                                     <option value="{{ $wasteType->id }}">{{ $wasteType->waste_name }}</option>
                                 @endforeach
                             </select>

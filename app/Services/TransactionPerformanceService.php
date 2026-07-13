@@ -185,7 +185,6 @@ class TransactionPerformanceService
                     ->where('inactive', 0)
                     ->whereNull('delete_at')
                     ->with([
-                        'wasteType:id,waste_name',
                         'tank:id,qrcode,tank_code',
                     ])
                     ->orderBy('seq');

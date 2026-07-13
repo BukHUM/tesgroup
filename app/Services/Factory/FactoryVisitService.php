@@ -167,6 +167,14 @@ class FactoryVisitService
             ->refreshVisitTotals($visit)
             ->save();
 
+        app(\App\Services\TransactionEditHistoryService::class)->recordFactoryCargoEdit(
+            $tx,
+            $before,
+            $after,
+            $userId,
+            (int) $visit->id,
+        );
+
         AuditLogRecorder::recordWorkflow(
             'factory_cargo_edit',
             'mobile.factory-visit.cargo-weights',
@@ -221,6 +229,13 @@ class FactoryVisitService
             $tx->note = mb_substr('ขอแก้ไขน้ำหนัก: '.$note, 0, 255);
         }
         $tx->save();
+
+        app(\App\Services\TransactionEditHistoryService::class)->recordFactoryWeightEditRequest(
+            $tx,
+            $note,
+            $userId,
+            (int) $visit->id,
+        );
 
         AuditLogRecorder::recordWorkflow(
             'factory_weight_edit_request',

@@ -184,6 +184,12 @@ class FactoryApprovalService
             ['transaction_id' => $transactionId],
         );
 
+        app(\App\Services\TransactionEditHistoryService::class)->recordFactoryReopenForEdit(
+            $transaction,
+            $userId,
+            (int) $visit->id,
+        );
+
         return [
             'ok' => true,
             'message' => 'เปิดแก้ไขรายการแล้ว — แก้ไขข้อมูลแล้วกลับมาอนุมัติอีกครั้ง',

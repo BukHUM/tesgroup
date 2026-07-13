@@ -62,4 +62,25 @@ class TransactionEditHistoryServiceTest extends TestCase
         $this->assertTrue($method->invoke($service, '10:00', '100000'));
         $this->assertTrue($method->invoke($service, '2026-06-15 00:00:00', '2026-06-15'));
     }
+
+    public function test_format_kg_trims_trailing_zeros(): void
+    {
+        $service = new TransactionEditHistoryService;
+        $method = new \ReflectionMethod($service, 'formatKg');
+        $method->setAccessible(true);
+
+        $this->assertSame('175 กก.', $method->invoke($service, 175.0));
+        $this->assertSame('175.5 กก.', $method->invoke($service, 175.5));
+    }
+
+    public function test_action_labels_include_factory_cargo_edit(): void
+    {
+        $service = new TransactionEditHistoryService;
+        $ref = new \ReflectionClass($service);
+        $const = $ref->getConstant('ACTION_LABELS');
+
+        $this->assertArrayHasKey('factory_cargo_edit', $const);
+        $this->assertArrayHasKey('factory_weight_edit_request', $const);
+        $this->assertArrayHasKey('factory_visit_reopen_for_edit', $const);
+    }
 }

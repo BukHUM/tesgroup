@@ -563,13 +563,14 @@ class TransactionController extends Controller
                 ->where('inactive', 0)
                 ->with('user:id,full_name,uname,user_code'),
             'details' => function ($query) {
+                // Do not eager-load details.wasteType here — show UI only uses
+                // $transaction->wasteType; nested load duplicates the same whereIn query.
                 $query->select('id', 'transaction_id', 'seq', 'waste_type_id', 'qr_id',
                     'tank_weight', 'waste_weight', 'tank_waste_weight',
                     'is_scan', 'inactive')
                     ->where('inactive', 0)
                     ->whereNull('delete_at')
                     ->with([
-                        'wasteType:id,waste_name',
                         'tank:id,qrcode,tank_code',
                     ])
                     ->orderBy('seq');
@@ -606,6 +607,11 @@ class TransactionController extends Controller
         $resolvedDriver = $personnel->resolveDriverUser($model);
         $collectionWorkers = $personnel->resolveWorkerUsers($model);
 
+        $wasteTypes = WasteType::active()
+            ->select('id', 'waste_name')
+            ->orderBy('waste_name')
+            ->get();
+
         return view('transactions.show', compact(
             'isArchived',
             'seriesContext',
@@ -613,6 +619,7 @@ class TransactionController extends Controller
             'editHistoryEvents',
             'resolvedDriver',
             'collectionWorkers',
+            'wasteTypes',
         ))->with('transaction', $model);
     }
 

@@ -315,6 +315,13 @@ class FactoryVisitController extends Controller
             return back()->with('error', 'กรุณาระบุน้ำหนักรวมถังอย่างน้อย 1 รายการ');
         }
 
+        $tx->loadMissing('details');
+        $before = [
+            'sum_tank' => round((float) $tx->details->where('inactive', 0)->sum('tank_weight'), 2),
+            'sum_waste' => round((float) $tx->details->where('inactive', 0)->sum('waste_weight'), 2),
+            'sum_gross' => round((float) $tx->details->where('inactive', 0)->sum('tank_waste_weight'), 2),
+        ];
+
         $result = app(TransactionCollectionStatusService::class)->updateFactoryCargoWeights(
             $tx,
             $detailRows,
@@ -324,6 +331,21 @@ class FactoryVisitController extends Controller
         if (($result['fnsuccess'] ?? '') !== 'true') {
             return back()->with('error', $result['message'] ?? 'บันทึกไม่สำเร็จ');
         }
+
+        $tx->refresh()->load('details');
+        $after = [
+            'sum_tank' => round((float) $tx->details->where('inactive', 0)->sum('tank_weight'), 2),
+            'sum_waste' => round((float) $tx->details->where('inactive', 0)->sum('waste_weight'), 2),
+            'sum_gross' => round((float) $tx->details->where('inactive', 0)->sum('tank_waste_weight'), 2),
+        ];
+
+        app(\App\Services\TransactionEditHistoryService::class)->recordFactoryCargoEdit(
+            $tx,
+            $before,
+            $after,
+            (int) $user->id,
+            (int) $model->id,
+        );
 
         app(FactoryVisitWeightAggregator::class)
             ->refreshVisitTotals($model)

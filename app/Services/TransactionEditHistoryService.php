@@ -59,6 +59,10 @@ class TransactionEditHistoryService
         'complete_edit' => 'แก้ไขรายการ (อนุมัติแล้ว)',
         'request_edit' => 'ขออนุมัติแก้ไข',
         'approve_edit' => 'อนุมัติการแก้ไข',
+        'factory_cargo_edit' => 'แก้ไขน้ำหนักที่โรงกำจัด',
+        'factory_weight_edit_request' => 'ขอแก้ไขน้ำหนักที่โรงกำจัด',
+        'factory_visit_reopen_for_edit' => 'เปิดแก้ไขหลังอนุมัติรับมอบ',
+        'factory_visit_approve' => 'อนุมัติรับมอบที่โรงกำจัด',
         'transaction_detail_create' => 'เพิ่มรายละเอียด',
         'transaction_detail_update' => 'แก้ไขรายละเอียด',
         'transaction_detail_delete' => 'ลบรายละเอียด',
@@ -127,6 +131,133 @@ class TransactionEditHistoryService
     }
 
     /**
+     * บันทึกการแก้้ำหนักบรรทุกที่โรงกำจัด — ผูกกับรายการ Transaction เพื่อแสดงในประวัติหลังบ้าน
+     *
+     * @param  array{sum_tank: float, sum_waste: float, sum_gross: float}  $before
+     * @param  array{sum_tank: float, sum_waste: float, sum_gross: float}  $after
+     * @param  list<array{label: string, from: string, to: string}>  $extraChanges
+     */
+    public function recordFactoryCargoEdit(
+        Transaction $transaction,
+        array $before,
+        array $after,
+        int $userId,
+        ?int $visitId = null,
+        array $extraChanges = [],
+    ): void {
+        if (! AuditLogRecorder::isEnabled() || ! SchemaCache::hasTable('tb_audit_logs')) {
+            return;
+        }
+
+        $changes = [];
+        foreach ([
+            'sum_gross' => 'น้ำหนักรวม (ขยะ+ถัง)',
+            'sum_waste' => 'น้ำหนักขยะ',
+            'sum_tank' => 'น้ำหนักถัง',
+        ] as $key => $label) {
+            $from = round((float) ($before[$key] ?? 0), 2);
+            $to = round((float) ($after[$key] ?? 0), 2);
+            if (abs($from - $to) < 0.001) {
+                continue;
+            }
+            $changes[] = [
+                'field' => $key,
+                'label' => $label,
+                'from' => $this->formatKg($from),
+                'to' => $this->formatKg($to),
+            ];
+        }
+
+        foreach ($extraChanges as $extra) {
+            if (! is_array($extra)) {
+                continue;
+            }
+            $changes[] = [
+                'field' => (string) ($extra['field'] ?? 'detail'),
+                'label' => (string) ($extra['label'] ?? 'รายละเอียด'),
+                'from' => (string) ($extra['from'] ?? '—'),
+                'to' => (string) ($extra['to'] ?? '—'),
+            ];
+        }
+
+        if ($changes === []) {
+            $changes[] = [
+                'field' => 'cargo_weights',
+                'label' => 'น้ำหนักบรรทุก',
+                'from' => $this->formatKg((float) ($before['sum_gross'] ?? 0)),
+                'to' => $this->formatKg((float) ($after['sum_gross'] ?? 0)),
+            ];
+        }
+
+        AuditLog::logActivity(
+            'factory_cargo_edit',
+            'แก้ไขน้ำหนักที่โรงกำจัด #'.$transaction->getKey(),
+            [
+                'changes' => $changes,
+                'summary' => $this->buildSummary($changes),
+                'visit_id' => $visitId,
+                'before' => $before,
+                'after' => $after,
+            ],
+            $transaction,
+            $userId,
+        );
+    }
+
+    public function recordFactoryWeightEditRequest(
+        Transaction $transaction,
+        string $reason,
+        int $userId,
+        ?int $visitId = null,
+    ): void {
+        if (! AuditLogRecorder::isEnabled() || ! SchemaCache::hasTable('tb_audit_logs')) {
+            return;
+        }
+
+        AuditLog::logActivity(
+            'factory_weight_edit_request',
+            'ขอแก้ไขน้ำหนักที่โรงกำจัด #'.$transaction->getKey(),
+            [
+                'changes' => [],
+                'summary' => 'ขอ Super Admin เปิดแก้ไขน้ำหนัก',
+                'reason' => $reason,
+                'visit_id' => $visitId,
+            ],
+            $transaction,
+            $userId,
+        );
+    }
+
+    public function recordFactoryReopenForEdit(
+        Transaction $transaction,
+        int $userId,
+        ?int $visitId = null,
+    ): void {
+        if (! AuditLogRecorder::isEnabled() || ! SchemaCache::hasTable('tb_audit_logs')) {
+            return;
+        }
+
+        AuditLog::logActivity(
+            'factory_visit_reopen_for_edit',
+            'เปิดแก้ไขหลังอนุมัติรับมอบ #'.$transaction->getKey(),
+            [
+                'changes' => [],
+                'summary' => 'Super Admin เปิดแก้ไข — รายการกลับเป็นรออนุมัติ',
+                'visit_id' => $visitId,
+            ],
+            $transaction,
+            $userId,
+        );
+    }
+
+    private function formatKg(float $kg): string
+    {
+        $formatted = rtrim(rtrim(number_format($kg, 2, '.', ''), '0'), '.');
+
+        return $formatted.' กก.';
+    }
+
+    /**
      * @return list<array{
      *   action: string,
      *   action_label: string,
@@ -137,7 +268,7 @@ class TransactionEditHistoryService
      *   note: ?string
      * }>
      */
-    public function eventsForTransaction(int $transactionId, int $limit = 30): array
+    public function eventsForTransaction(int $transactionId, int $limit = 80): array
     {
         if ($transactionId <= 0 || ! SchemaCache::hasTable('tb_audit_logs')) {
             return [];
@@ -188,20 +319,43 @@ class TransactionEditHistoryService
         $editorName = $userNames[(int) ($log->user_id ?? 0)] ?? 'ระบบ';
         $editedAt = Carbon::parse($log->created_at)->timezone(config('app.timezone'))->format('d/m/Y H:i');
 
-        if ($log->action === 'transaction_edit' && is_array($log->new_values)) {
+        if (in_array($log->action, ['transaction_edit', 'factory_cargo_edit'], true) && is_array($log->new_values)) {
             $changes = $log->new_values['changes'] ?? [];
-            if ($changes === []) {
+            $note = null;
+            if (isset($log->new_values['reason']) && is_string($log->new_values['reason']) && $log->new_values['reason'] !== '') {
+                $note = $log->new_values['reason'];
+            }
+
+            if ($changes === [] && $note === null && empty($log->new_values['summary'])) {
                 return null;
             }
 
             return [
                 'action' => $log->action,
-                'action_label' => self::ACTION_LABELS[$log->action],
+                'action_label' => self::ACTION_LABELS[$log->action] ?? $log->action,
                 'editor_name' => $editorName,
                 'edited_at' => $editedAt,
-                'summary' => $log->new_values['summary'] ?? $this->buildSummary($changes),
-                'changes' => $changes,
-                'note' => null,
+                'summary' => $log->new_values['summary'] ?? ($changes !== [] ? $this->buildSummary($changes) : null),
+                'changes' => is_array($changes) ? $changes : [],
+                'note' => $note,
+            ];
+        }
+
+        if (in_array($log->action, ['factory_weight_edit_request', 'factory_visit_reopen_for_edit', 'factory_visit_approve'], true)) {
+            $meta = is_array($log->new_values) ? $log->new_values : [];
+            $note = null;
+            if (isset($meta['reason']) && is_string($meta['reason']) && $meta['reason'] !== '') {
+                $note = $meta['reason'];
+            }
+
+            return [
+                'action' => $log->action,
+                'action_label' => self::ACTION_LABELS[$log->action] ?? ($log->description ?: $log->action),
+                'editor_name' => $editorName,
+                'edited_at' => $editedAt,
+                'summary' => is_string($meta['summary'] ?? null) ? $meta['summary'] : null,
+                'changes' => [],
+                'note' => $note,
             ];
         }
 
