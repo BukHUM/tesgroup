@@ -553,11 +553,13 @@ class TransactionController extends Controller
     {
         $id = (int) $transaction;
 
+        // Skip eager-loading `driver` — TransactionPersonnelService resolves from
+        // transactionWorkers.user (same rows) and avoids a duplicate tb_user query.
+        // Eager-load signatures so the blade does not lazy-query tb_transaction_sign.
         $relations = [
             'hospital:id,hospital_name,parent_zone_id',
             'factory:id,full_name',
             'wasteType:id,waste_name',
-            'driver:id,full_name,uname,user_code',
             'car:id,car_no',
             'transactionWorkers' => fn ($query) => $query
                 ->where('inactive', 0)
@@ -575,6 +577,7 @@ class TransactionController extends Controller
                     ])
                     ->orderBy('seq');
             },
+            'signatures',
             'collectionSatisfaction',
         ];
 
@@ -601,16 +604,14 @@ class TransactionController extends Controller
             ->resolutionEventsForTransaction((int) $model->id);
 
         $editHistoryEvents = app(TransactionEditHistoryService::class)
-            ->eventsForTransaction((int) $model->id);
+            ->eventsForTransaction((int) $model->id, 30);
 
         $personnel = app(TransactionPersonnelService::class);
         $resolvedDriver = $personnel->resolveDriverUser($model);
         $collectionWorkers = $personnel->resolveWorkerUsers($model);
 
-        $wasteTypes = WasteType::active()
-            ->select('id', 'waste_name')
-            ->orderBy('waste_name')
-            ->get();
+        // Add Detail modal on show has no UI trigger — skip WasteType::active() scan.
+        $wasteTypes = collect();
 
         return view('transactions.show', compact(
             'isArchived',
