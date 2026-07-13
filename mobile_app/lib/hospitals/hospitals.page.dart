@@ -710,7 +710,7 @@ class _HospitalsState extends State<Hospitals> {
           _reloadConfigAndList(),
           _refreshUserLocation(),
         ]);
-        await _statsPanelKey.currentState?.refreshStats();
+        await _statsPanelKey.currentState?.refreshStats(forceRefresh: true);
       },
       body: ListenableBuilder(
         listenable: MobileConfigService.instance,

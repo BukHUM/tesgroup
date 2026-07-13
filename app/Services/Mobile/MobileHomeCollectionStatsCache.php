@@ -14,9 +14,13 @@ final class MobileHomeCollectionStatsCache
     /**
      * @return array<string, int|string>
      */
-    public function statsForUser(int $userId): array
+    public function statsForUser(int $userId, bool $forceRefresh = false): array
     {
         $key = 'mobile_home_stats:v2:'.$userId.':'.now()->format('Y-m-d');
+
+        if ($forceRefresh) {
+            $this->forgetForUser($userId);
+        }
 
         return Cache::remember($key, self::TTL_SECONDS, function () use ($userId): array {
             return app(MobileHomeCollectionStatsService::class)->statsForUser($userId);

@@ -273,7 +273,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                         return SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: HomeCollectionStatsPanel(userinfo: _userinfo),
+                            child: HomeCollectionStatsPanel(
+                              userinfo: _userinfo,
+                              refreshToken: _homeRefreshToken,
+                            ),
                           ),
                         );
                       },
@@ -287,7 +290,10 @@ class _MyHomeState extends State<MyHome> with WidgetsBindingObserver {
                         return SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.only(top: 8),
-                            child: HomeFactoryOpsStatsPanel(userinfo: _userinfo),
+                            child: HomeFactoryOpsStatsPanel(
+                              userinfo: _userinfo,
+                              refreshToken: _homeRefreshToken,
+                            ),
                           ),
                         );
                       },

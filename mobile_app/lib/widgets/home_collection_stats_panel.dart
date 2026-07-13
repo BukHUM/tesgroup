@@ -22,6 +22,7 @@ class HomeCollectionStatsPanel extends StatefulWidget {
     this.selectedFilter,
     this.onFilterSelected,
     this.todayStats,
+    this.refreshToken = 0,
   });
 
   final dynamic userinfo;
@@ -31,6 +32,8 @@ class HomeCollectionStatsPanel extends StatefulWidget {
   final HospitalStatsFilter? selectedFilter;
   final ValueChanged<HospitalStatsFilter>? onFilterSelected;
   final HubTodayStats? todayStats;
+  /// เพิ่มเมื่อ pull-to-refresh หน้า Home เพื่อบังคับดึงสถิติใหม่
+  final int refreshToken;
 
   @override
   HomeCollectionStatsPanelState createState() =>
@@ -81,6 +84,10 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
   @override
   void didUpdateWidget(HomeCollectionStatsPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken &&
+        widget.refreshToken > 0) {
+      unawaited(refreshStats(forceRefresh: true));
+    }
     final statsArrived = widget.todayStats != null &&
         widget.todayStats != oldWidget.todayStats;
     final listChanged = widget.listReady &&
@@ -109,7 +116,8 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
     unawaited(refreshStats());
   }
 
-  Future<void> refreshStats() => _fetchStats();
+  Future<void> refreshStats({bool forceRefresh = false}) =>
+      _fetchStats(forceRefresh: forceRefresh);
 
   Future<void> _loadFromCache() async {
     if (_isEmbeddedHub) return;
@@ -132,9 +140,10 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
     }
   }
 
-  Future<void> _fetchStats() async {
-    // หน้ารายการเก็บขน — สถิติมาจาก today_stats ของ hos เท่านั้น
-    if (_isEmbeddedHub) {
+  Future<void> _fetchStats({bool forceRefresh = false}) async {
+    // หน้ารายการเก็บขน — สถิติมาจาก today_stats ของ hos เป็นหลัก
+    // ถ้า force refresh ให้ดึง gethomecollectionstats เพิ่มเพื่อไม่ติด cache
+    if (_isEmbeddedHub && !forceRefresh) {
       if (widget.todayStats != null || widget.listReady) {
         _syncDisplayFromWidget();
         if (mounted) {
@@ -155,24 +164,27 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
 
     HomeCollectionStatsSnapshot? cached;
     try {
-      cached = await loadHomeCollectionStatsCache(widget.userinfo);
-      if (cached != null && mounted && !hadStats) {
-        setState(() {
-          _display.applySnapshotThenList(
-            snap: cached!,
-            listItems: widget.listItems,
-            serverToday: widget.serverToday,
-            todayStats: widget.todayStats,
-          );
-          _initialLoading = false;
-          _error = false;
-        });
+      if (!forceRefresh) {
+        cached = await loadHomeCollectionStatsCache(widget.userinfo);
+        if (cached != null && mounted && !hadStats) {
+          setState(() {
+            _display.applySnapshotThenList(
+              snap: cached!,
+              listItems: widget.listItems,
+              serverToday: widget.serverToday,
+              todayStats: widget.todayStats,
+            );
+            _initialLoading = false;
+            _error = false;
+          });
+        }
       }
 
       final snap = await fetchHomeCollectionStatsFromServer(
         context,
         widget.userinfo,
         persistCache: true,
+        forceRefresh: forceRefresh,
       );
       if (!mounted) return;
       if (snap == null) {
@@ -188,7 +200,7 @@ class HomeCollectionStatsPanelState extends State<HomeCollectionStatsPanel> {
           snap: snap,
           listItems: widget.listItems,
           serverToday: widget.serverToday,
-          todayStats: widget.todayStats,
+          todayStats: forceRefresh ? null : widget.todayStats,
         );
         _initialLoading = false;
         _error = false;

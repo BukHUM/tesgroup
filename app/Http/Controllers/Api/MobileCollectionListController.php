@@ -99,8 +99,9 @@ class MobileCollectionListController extends Controller
             $todayStats = null;
             if ($include->includeStats) {
                 try {
+                    $forceStatsRefresh = $forceRefresh;
                     $todayStats = app(MobileHomeCollectionStatsCache::class)
-                        ->statsForUser((int) $user->id);
+                        ->statsForUser((int) $user->id, $forceStatsRefresh);
                 } catch (\Throwable $statsEx) {
                     \Log::warning('mobile hos today_stats failed', [
                         'user_id' => $user->id,
@@ -341,7 +342,9 @@ class MobileCollectionListController extends Controller
                 return $menuGate->denyWidgetResponse('collection_stats');
             }
 
-            $stats = app(MobileHomeCollectionStatsCache::class)->statsForUser((int) $gateUser->id);
+            $forceRefresh = in_array($request->input('refresh'), [1, '1', true, 'true'], true);
+            $stats = app(MobileHomeCollectionStatsCache::class)
+                ->statsForUser((int) $gateUser->id, $forceRefresh);
             $data = [(object) $stats];
         } catch (\Throwable $e) {
             $msg = $e->getMessage();

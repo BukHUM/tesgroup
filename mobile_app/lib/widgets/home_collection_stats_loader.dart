@@ -82,10 +82,17 @@ Future<HomeCollectionStatsSnapshot?> fetchHomeCollectionStatsFromServer(
   BuildContext context,
   dynamic userinfo, {
   bool persistCache = true,
+  bool forceRefresh = false,
 }) async {
+  final userKey = homeStatsCacheUserKey(userinfo);
+  if (forceRefresh) {
+    await HomeStatsCache.instance.clear(userKey: userKey);
+  }
   final sv = Services();
   sv.showLoading = false;
-  sv.apiUrl = 'api/gethomecollectionstats';
+  sv.apiUrl = forceRefresh
+      ? 'api/gethomecollectionstats?refresh=1'
+      : 'api/gethomecollectionstats';
   final value = await sv.getData(null, context, null);
   if (!context.mounted) return null;
   final sc = value['statusCode'];
@@ -105,7 +112,7 @@ Future<HomeCollectionStatsSnapshot?> fetchHomeCollectionStatsFromServer(
   if (persistCache) {
     await HomeStatsCache.instance.save(
       snap,
-      userKey: homeStatsCacheUserKey(userinfo),
+      userKey: userKey,
     );
   }
   return snap;

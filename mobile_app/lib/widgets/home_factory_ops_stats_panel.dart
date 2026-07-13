@@ -7,9 +7,14 @@ import 'package:flutterapp/widgets/home_collection_stats_loader.dart';
 
 /// Home KPI for factory operations — pending approvals queue.
 class HomeFactoryOpsStatsPanel extends StatefulWidget {
-  const HomeFactoryOpsStatsPanel({super.key, this.userinfo});
+  const HomeFactoryOpsStatsPanel({
+    super.key,
+    this.userinfo,
+    this.refreshToken = 0,
+  });
 
   final dynamic userinfo;
+  final int refreshToken;
 
   @override
   State<HomeFactoryOpsStatsPanel> createState() =>
@@ -26,18 +31,30 @@ class _HomeFactoryOpsStatsPanelState extends State<HomeFactoryOpsStatsPanel> {
     _load();
   }
 
-  Future<void> _load() async {
-    final cached = await loadHomeCollectionStatsCache(widget.userinfo);
-    if (mounted && cached != null) {
-      setState(() {
-        _snap = cached;
-        _loading = false;
-      });
+  @override
+  void didUpdateWidget(HomeFactoryOpsStatsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshToken != oldWidget.refreshToken &&
+        widget.refreshToken > 0) {
+      _load(forceRefresh: true);
+    }
+  }
+
+  Future<void> _load({bool forceRefresh = false}) async {
+    if (!forceRefresh) {
+      final cached = await loadHomeCollectionStatsCache(widget.userinfo);
+      if (mounted && cached != null) {
+        setState(() {
+          _snap = cached;
+          _loading = false;
+        });
+      }
     }
     if (!mounted) return;
     final fresh = await fetchHomeCollectionStatsFromServer(
       context,
       widget.userinfo,
+      forceRefresh: forceRefresh,
     );
     if (!mounted) return;
     setState(() {
