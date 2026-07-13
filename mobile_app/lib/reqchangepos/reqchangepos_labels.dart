@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 /// Display label for request-change destination picker rows.
 String reqChangePosDestinationLabel(String type, String name) {
   switch (type) {
@@ -8,7 +10,8 @@ String reqChangePosDestinationLabel(String type, String name) {
     case 'fac':
       return 'ศูนย์: $name';
     case 'zon':
-      return 'สาย: $name';
+      // Zone/route names already include "สาย" (e.g. "สาย 01 - …").
+      return name;
     default:
       return '';
   }
@@ -20,8 +23,24 @@ String reqChangePosSavedDestinationName(String type, String name) {
     case 'car':
       return 'ทะเบียนรถ $name';
     case 'zon':
-      return 'สาย $name';
+      // Same as display: names already start with "สาย".
+      return name;
     default:
       return name;
+  }
+}
+
+IconData reqChangePosDestinationIcon(String type) {
+  switch (type) {
+    case 'car':
+      return Icons.local_shipping_outlined;
+    case 'hos':
+      return Icons.local_hospital_outlined;
+    case 'fac':
+      return Icons.factory_rounded;
+    case 'zon':
+      return Icons.alt_route_rounded;
+    default:
+      return Icons.place_outlined;
   }
 }

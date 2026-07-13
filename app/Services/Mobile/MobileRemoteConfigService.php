@@ -168,6 +168,10 @@ class MobileRemoteConfigService
             $this->boolToStored($input['mobile_skip_hospital_tank_qr_check'] ?? false),
         );
         $this->settings->set(
+            'mobile_allow_cross_route_equipment',
+            $this->boolToStored($input['mobile_allow_cross_route_equipment'] ?? false),
+        );
+        $this->settings->set(
             'mobile_allow_outside_factory_checkin',
             $this->boolToStored($input['mobile_allow_outside_factory_checkin'] ?? false),
         );
@@ -549,6 +553,15 @@ class MobileRemoteConfigService
         return $this->getBool('mobile_skip_hospital_tank_qr_check', false);
     }
 
+    /**
+     * เมื่อเปิด = สแกนรถ/เครื่องชั่ง/ปริ๊นเตอร์/อินเวอร์เตอร์/ถัง ได้ข้ามสายงานที่ผูกไว้
+     * ค่าเริ่มต้นปิด = ใช้ได้เฉพาะสายที่กำหนด (ยกเว้นรายการที่ไม่ได้ผูกสาย)
+     */
+    public function allowCrossRouteEquipment(): bool
+    {
+        return $this->getBool('mobile_allow_cross_route_equipment', false);
+    }
+
     public function requireEquipmentReturnBeforeEndDay(): bool
     {
         return $this->getBool('mobile_require_equipment_return_before_end_day', false);
@@ -669,6 +682,7 @@ class MobileRemoteConfigService
                 'block_today_when_backlog_pending' => $this->blockTodayWhenBacklogPending(),
                 'block_today_when_scheduled_due_pending' => $this->blockTodayWhenScheduledDuePending(),
                 'skip_hospital_tank_qr_check' => $this->skipHospitalTankQrCheckForUser($user),
+                'allow_cross_route_equipment' => $this->allowCrossRouteEquipment(),
                 'require_equipment_return_before_end_day' => $this->requireEquipmentReturnBeforeEndDayForUser($user),
                 'require_employee_before_departure' => $this->requireEmployeeBeforeDeparture(),
                 'require_car_before_departure' => $this->requireCarBeforeDeparture(),

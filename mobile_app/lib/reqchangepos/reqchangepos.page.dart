@@ -364,10 +364,11 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
                     for (final tab in tabs)
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(tab.$2, style: GoogleFonts.prompt(fontSize: 13)),
+                        child: _DestTypeChip(
+                          icon: reqChangePosDestinationIcon(tab.$1),
+                          label: tab.$2,
                           selected: contrl.destTab == tab.$1,
-                          onSelected: (_) => contrl.setDestTab(tab.$1, setState),
+                          onTap: () => contrl.setDestTab(tab.$1, setState),
                         ),
                       ),
                   ],
@@ -409,9 +410,37 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
                     return TesListCard(
                       onTap: () => contrl.selectDestination(item, setState),
                       margin: const EdgeInsets.only(bottom: AppTheme.gapMd),
-                      child: Text(
-                        reqChangePosDestinationLabel(item.type, item.name),
-                        style: GoogleFonts.prompt(fontSize: 15),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: AppTheme.primary100,
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusSm),
+                            ),
+                            child: Icon(
+                              reqChangePosDestinationIcon(item.type),
+                              color: AppTheme.primary700,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              reqChangePosDestinationLabel(item.type, item.name),
+                              style: AppTheme.prompt(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppTheme.gray400,
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -497,6 +526,60 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DestTypeChip extends StatelessWidget {
+  const _DestTypeChip({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppTheme.primary100 : Colors.white,
+      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: Border.all(
+              color: selected ? AppTheme.primary200 : AppTheme.gray200,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: selected ? AppTheme.primary700 : AppTheme.gray500,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: AppTheme.prompt(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? AppTheme.primary800 : AppTheme.gray700,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

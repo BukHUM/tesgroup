@@ -121,6 +121,14 @@
         :checked="$checked('mobile_skip_hospital_tank_qr_check')"
     />
 
+    <x-settings.toggle-row
+        name="mobile_allow_cross_route_equipment"
+        label="อนุญาตใช้รถ / อุปกรณ์ / ถัง ข้ามสายงาน"
+        hint="ปิด (ค่าเริ่มต้น) = สแกนได้เฉพาะรายการที่ผูกสายตรงกับพนักงาน · รายการที่ไม่ได้ผูกสายใช้ได้ทุกคน · เปิด = ไม่บังคับสายงาน (รถเก็บขน, เครื่องชั่ง, ปริ๊นเตอร์, อินเวอร์เตอร์, ถังขยะ)"
+        hint-in-details
+        :checked="$checked('mobile_allow_cross_route_equipment')"
+    />
+
     @php
         $signModeLabels = (array) config('mobile.sign_mode_labels', []);
         $signModeSections = [

@@ -54,6 +54,16 @@ class MobileTankNoScanService
                 }
             }
 
+            $routeMsg = app(MobileAssetWorkRouteGuard::class)->validateUserCanUse(
+                $gateUser instanceof User ? $gateUser : null,
+                MobileAssetWorkRouteGuard::KIND_TANK,
+                (int) $tank->id,
+                trim((string) ($tank->qrcode ?? $qr)),
+            );
+            if ($routeMsg !== null) {
+                return ['ok' => false, 'msg' => $routeMsg];
+            }
+
             $carMsg = $this->downScanGuard->assertAvailableForCarLoad(
                 (int) $tank->id,
                 $qr,

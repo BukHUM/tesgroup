@@ -447,4 +447,18 @@ class MobileRemoteConfigServiceTest extends TestCase
 
         $this->assertFalse($service->showCheckinPrepareFactorySelector());
     }
+
+    public function test_allow_cross_route_equipment_defaults_off(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        $this->assertFalse($service->allowCrossRouteEquipment());
+
+        $defaults = (array) config('mobile.defaults', []);
+        $service->saveFromFormTab(array_merge($defaults, [
+            'mobile_allow_cross_route_equipment' => '1',
+        ]), 'field');
+
+        $this->assertTrue($service->allowCrossRouteEquipment());
+    }
 }

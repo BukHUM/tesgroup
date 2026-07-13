@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 final class MobileEquipmentQrResolver
 {
     /**
-     * @return array{type: string, id: int, label: string}|null
+     * @return array{type: string, id: int, label: string, table: string}|null
      */
     public function resolve(string $qrcode): ?array
     {
@@ -25,6 +25,7 @@ final class MobileEquipmentQrResolver
             'type' => 'equipment',
             'id' => (int) $lookup['id'],
             'label' => (string) $lookup['label'],
+            'table' => (string) $lookup['table'],
         ];
     }
 

@@ -12,6 +12,7 @@ use App\Services\Mobile\MobileAppVersionService;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileMutationGuard;
 use App\Services\Mobile\MobileRemoteConfigService;
+use App\Services\Mobile\MobileAssetWorkRouteGuard;
 use App\Services\Mobile\MobileCheckinCarGuard;
 use App\Services\Mobile\MobileCheckinEmployeeGuard;
 use App\Services\Mobile\MobileEquipmentQrResolver;
@@ -388,6 +389,22 @@ class UserController extends Controller
                             'appver' => $this->getAppVersion(),
                         ], 200);
                     }
+
+                    $carRouteViolation = app(MobileAssetWorkRouteGuard::class)->validateUserCanUse(
+                        MobileAuthUserResolver::toUser($auth),
+                        MobileAssetWorkRouteGuard::KIND_CAR,
+                        (int) $target['user_id'],
+                        $this->carLabelForRouteGuard((int) $target['user_id']),
+                    );
+                    if ($carRouteViolation !== null) {
+                        return response()->json([
+                            'fnsuccess' => 'false',
+                            'message' => $carRouteViolation,
+                            'checkin' => [],
+                            'tankcar' => [],
+                            'appver' => $this->getAppVersion(),
+                        ], 200);
+                    }
                 }
 
                 $carBlock = $this->validateSingleActiveCarCheckin(
@@ -421,6 +438,32 @@ class UserController extends Controller
             }
 
             if ($shiftDirection === 'in' && $target['type'] === 'other' && $updateBy > 0) {
+                if (empty($target['demo_fallback'])) {
+                    $assetKind = (string) ($target['asset_kind'] ?? '');
+                    if ($assetKind === '' && ! empty($target['equipment_table'])) {
+                        $assetKind = (string) (MobileAssetWorkRouteGuard::kindFromEquipmentTable(
+                            (string) $target['equipment_table']
+                        ) ?? '');
+                    }
+                    if ($assetKind !== '') {
+                        $routeViolation = app(MobileAssetWorkRouteGuard::class)->validateUserCanUse(
+                            MobileAuthUserResolver::toUser($auth),
+                            $assetKind,
+                            (int) $target['user_id'],
+                            (string) ($target['label'] ?? ''),
+                        );
+                        if ($routeViolation !== null) {
+                            return response()->json([
+                                'fnsuccess' => 'false',
+                                'message' => $routeViolation,
+                                'checkin' => [],
+                                'tankcar' => [],
+                                'appver' => $this->getAppVersion(),
+                            ], 200);
+                        }
+                    }
+                }
+
                 $guard = app(MobileEquipmentScanGuard::class);
                 $equipmentId = (int) $target['user_id'];
                 $equipBlock = $guard->assertAvailableForCheckIn(
@@ -653,7 +696,7 @@ class UserController extends Controller
     }
 
     /**
-     * @return array{type: string, user_id: int, label: string}|null
+     * @return array{type: string, user_id: int, label: string, asset_kind?: string, equipment_table?: string}|null
      */
     private function resolveEquipmentQrTarget(string $qrcode): ?array
     {
@@ -666,11 +709,29 @@ class UserController extends Controller
             return null;
         }
 
-        return [
+        $table = (string) ($lookup['table'] ?? '');
+        $kind = MobileAssetWorkRouteGuard::kindFromEquipmentTable($table);
+
+        $target = [
             'type' => 'other',
             'user_id' => (int) $lookup['id'],
             'label' => (string) $lookup['label'],
+            'equipment_table' => $table,
         ];
+        if ($kind !== null) {
+            $target['asset_kind'] = $kind;
+        }
+
+        return $target;
+    }
+
+    private function carLabelForRouteGuard(int $carId): string
+    {
+        if ($carId < 1 || ! SchemaCache::hasTable('tb_car')) {
+            return '';
+        }
+
+        return trim((string) (DB::table('tb_car')->where('id', $carId)->value('car_no') ?? ''));
     }
 
     /**

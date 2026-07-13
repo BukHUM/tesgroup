@@ -364,6 +364,24 @@ class TransactionCustomerConfirmationService
 
         $driverUserId = (int) ($driverUserId ?? 0);
         if ($driverUserId > 0) {
+            $kind = MobileAssetWorkRouteGuard::kindFromEquipmentTable(
+                (string) ($equipment['table'] ?? '')
+            );
+            if ($kind !== null) {
+                $gateUser = SchemaCache::hasTable('tb_user')
+                    ? \App\Models\User::query()->find($driverUserId)
+                    : null;
+                $routeMsg = app(MobileAssetWorkRouteGuard::class)->validateUserCanUse(
+                    $gateUser,
+                    $kind,
+                    (int) ($equipment['id'] ?? 0),
+                    (string) ($equipment['label'] ?? ''),
+                );
+                if ($routeMsg !== null) {
+                    return ['ok' => false, 'message' => $routeMsg];
+                }
+            }
+
             $blockMsg = $this->equipmentGuard->assertAvailableForUse(
                 (int) ($equipment['id'] ?? 0),
                 (string) ($equipment['label'] ?? ''),
