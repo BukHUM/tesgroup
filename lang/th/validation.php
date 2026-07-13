@@ -6,6 +6,14 @@ return [
     'string' => ':attribute ต้องเป็นข้อความ',
     'max' => [
         'string' => ':attribute ต้องไม่เกิน :max ตัวอักษร',
+        'array' => ':attribute ต้องไม่เกิน :max รายการ',
+        'file' => ':attribute ต้องไม่เกิน :max กิโลไบต์',
+        'numeric' => ':attribute ต้องไม่เกิน :max',
+    ],
+    'min' => [
+        'array' => ':attribute ต้องมีอย่างน้อย :min รายการ',
+        'string' => ':attribute ต้องมีอย่างน้อย :min ตัวอักษร',
+        'numeric' => ':attribute ต้องไม่น้อยกว่า :min',
     ],
     'unique' => ':attribute นี้มีในระบบแล้ว กรุณาใช้ค่าอื่น',
     'integer' => ':attribute ต้องเป็นตัวเลขจำนวนเต็ม',
@@ -14,8 +22,14 @@ return [
     'date' => ':attribute ต้องเป็นวันที่ที่ถูกต้อง',
     'date_format' => 'รูปแบบ :attribute ไม่ถูกต้อง',
     'after_or_equal' => ':attribute ต้องไม่ก่อน :date',
+    'required_if' => 'กรุณาระบุ :attribute เมื่อ :other เป็น :value',
 
     'attributes' => [
+        'ids' => 'รายการที่เลือก',
+        'action' => 'การดำเนินการ',
+        'reason_code' => 'เหตุผล',
+        'reason_note' => 'รายละเอียดเหตุผล',
+        'target_doc_date' => 'วันที่ปลายทาง',
         'doc_date' => 'วันที่เข้าเก็บขน',
         'time_in' => 'เวลาเข้า',
         'time_out' => 'เวลาออก',

@@ -31,6 +31,15 @@ final class BacklogResolutionPolicy
     }
 
     /**
+     * Super Admin / Admin / System Admin — ยกเลิกงานค้างที่เริ่มดำเนินการแล้วได้
+     * (merge/เลื่อนวันยังบล็อกตามปกติ)
+     */
+    public static function canForceCancelInProgress(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    /**
      * แผนกทั้งหมดของผู้ใช้อยู่ในกลุ่มพนักงานเก็บขน/ขับรถเท่านั้น
      */
     public static function isFieldCollectionStaffOnly(User $user): bool

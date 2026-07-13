@@ -64,6 +64,27 @@ class TransactionBacklogScopeTest extends TestCase
 
         $this->assertTrue(TransactionListStatus::hasOperationalActivity($row));
         $this->assertFalse(TransactionBacklogScope::canResolve($row));
+        $this->assertNotNull(TransactionBacklogScope::skipReason($row));
+    }
+
+    public function test_admin_may_force_cancel_in_progress_backlog(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-06-14'));
+
+        $row = (object) [
+            'inactive' => 0,
+            'doc_date' => '2026-06-12',
+            'completed_at' => null,
+            'backlog_resolved_at' => null,
+            'checked_in_at' => '2026-06-12 09:00:00',
+            'departure_started_at' => '2026-06-12 08:00:00',
+            'hospital_checked_out_at' => null,
+            'factory_checked_in_at' => null,
+        ];
+
+        $this->assertTrue(TransactionListStatus::hasOperationalActivity($row));
+        $this->assertTrue(TransactionBacklogScope::canResolve($row, null, true));
+        $this->assertNull(TransactionBacklogScope::skipReason($row, null, true));
     }
 
     public function test_reason_codes_include_other(): void

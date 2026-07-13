@@ -340,6 +340,49 @@ class HospitalsHubListUi {
     ];
   }
 
+  static Widget? selectAllTrailing({
+    required bool selectionMode,
+    required VoidCallback? onSelectAll,
+    required bool allSelected,
+    required int selectedCount,
+  }) {
+    if (!selectionMode || onSelectAll == null) {
+      return null;
+    }
+    return TextButton(
+      onPressed: onSelectAll,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Text(
+        allSelected
+            ? 'ล้างการเลือก'
+            : selectedCount > 0
+                ? 'เลือกทั้งหมด ($selectedCount)'
+                : 'เลือกทั้งหมด',
+        style: AppTheme.prompt(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: AppTheme.primary700,
+        ),
+      ),
+    );
+  }
+
+  static String? selectionSubtitle({
+    required bool selectionMode,
+    required int selectedCount,
+  }) {
+    if (!selectionMode) {
+      return null;
+    }
+    return selectedCount > 0
+        ? 'เลือกแล้ว $selectedCount รายการ — แตะการ์ดเพื่อเลือก/ยกเลิก'
+        : 'แตะการ์ดเพื่อเลือกหลายรายการ หรือกดเลือกทั้งหมด';
+  }
+
   static List<Widget> hubFilteredListChildren({
     required HospitalStatsFilter filter,
     required List<HospitalsModel> items,
@@ -360,33 +403,16 @@ class HospitalsHubListUi {
       sectionHeader(
         filter.listTitle,
         icon: filter.hubSectionIcon,
-        trailing: selectionMode && onSelectAll != null
-            ? TextButton(
-                onPressed: onSelectAll,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(
-                  allSelected
-                      ? 'ล้างการเลือก'
-                      : selectedCount > 0
-                          ? 'เลือกทั้งหมด ($selectedCount)'
-                          : 'เลือกทั้งหมด',
-                  style: AppTheme.prompt(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.primary700,
-                  ),
-                ),
-              )
-            : null,
-        subtitle: selectionMode
-            ? (selectedCount > 0
-                ? 'เลือกแล้ว $selectedCount รายการ — แตะการ์ดเพื่อเลือก/ยกเลิก'
-                : 'แตะการ์ดเพื่อเลือกหลายรายการ หรือกดเลือกทั้งหมด')
-            : null,
+        trailing: selectAllTrailing(
+          selectionMode: selectionMode,
+          onSelectAll: onSelectAll,
+          allSelected: allSelected,
+          selectedCount: selectedCount,
+        ),
+        subtitle: selectionSubtitle(
+          selectionMode: selectionMode,
+          selectedCount: selectedCount,
+        ),
       ),
       if (partial)
         Padding(
@@ -428,12 +454,26 @@ class HospitalsHubListUi {
     required List<HospitalsModel> today,
     required bool showTodaySection,
     required Widget Function(HospitalsModel item) cardBuilder,
+    bool selectionMode = false,
+    int selectedCount = 0,
+    bool allSelected = false,
+    VoidCallback? onSelectAll,
   }) {
     return <Widget>[
       if (scheduled.isNotEmpty) ...[
         sectionHeader(
           'งานค้างทั้งหมด',
           icon: Icons.schedule,
+          trailing: selectAllTrailing(
+            selectionMode: selectionMode,
+            onSelectAll: onSelectAll,
+            allSelected: allSelected,
+            selectedCount: selectedCount,
+          ),
+          subtitle: selectionSubtitle(
+            selectionMode: selectionMode,
+            selectedCount: selectedCount,
+          ),
         ),
         ...scheduled.map(cardBuilder),
       ],

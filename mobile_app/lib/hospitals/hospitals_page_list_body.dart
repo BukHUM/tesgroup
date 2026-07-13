@@ -156,6 +156,10 @@ class HospitalsPageListBody extends StatelessWidget {
         today: _todayItems,
         showTodaySection: !isPendingBacklogScreen && !isScheduledDueScreen,
         cardBuilder: _card,
+        selectionMode: backlogSelectionMode,
+        selectedCount: selectedBacklogCount,
+        allSelected: allBacklogSelected,
+        onSelectAll: onSelectAllBacklog,
       );
 
   void _appendBlock(List<Widget> list, Widget block, {double? gapBefore}) {

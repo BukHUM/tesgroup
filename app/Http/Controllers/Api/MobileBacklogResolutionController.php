@@ -32,6 +32,7 @@ class MobileBacklogResolutionController extends Controller
 
         return response()->json([
             'success' => true,
+            'max_batch' => TransactionBacklogScope::MAX_BATCH,
             'reasons' => $options,
             'actions' => [
                 ['code' => 'cancel', 'label' => TransactionBacklogReason::actionLabel('cancel')],
@@ -43,14 +44,22 @@ class MobileBacklogResolutionController extends Controller
 
     public function resolve(Request $request): JsonResponse
     {
-        $request->validate([
-            'ids' => 'required|array|min:1|max:'.TransactionBacklogScope::MAX_BATCH,
-            'ids.*' => 'integer',
-            'action' => 'required|in:'.implode(',', TransactionBacklogScope::RESOLVE_ACTIONS),
-            'reason_code' => 'required|string|max:64',
-            'reason_note' => 'nullable|string|max:1000',
-            'target_doc_date' => 'nullable|date|required_if:action,merge_to_date',
-        ]);
+        $maxBatch = TransactionBacklogScope::MAX_BATCH;
+        $request->validate(
+            [
+                'ids' => "required|array|min:1|max:{$maxBatch}",
+                'ids.*' => 'integer',
+                'action' => 'required|in:'.implode(',', TransactionBacklogScope::RESOLVE_ACTIONS),
+                'reason_code' => 'required|string|max:64',
+                'reason_note' => 'nullable|string|max:1000',
+                'target_doc_date' => 'nullable|date|required_if:action,merge_to_date',
+            ],
+            [
+                'ids.max' => "เลือกได้สูงสุด {$maxBatch} รายการต่อครั้ง — แบ่งทำเป็นชุด หรือลดจำนวนที่เลือก",
+                'ids.required' => 'กรุณาเลือกรายการอย่างน้อย 1 รายการ',
+                'ids.min' => 'กรุณาเลือกรายการอย่างน้อย 1 รายการ',
+            ],
+        );
 
         $user = MobileAuthUserResolver::toUser($request->user());
         $ids = array_values(array_unique(array_map('intval', $request->input('ids', []))));

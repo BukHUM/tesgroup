@@ -435,9 +435,11 @@
 @php
     use App\Support\BacklogResolutionPolicy;
     use App\Support\TransactionBacklogScope;
+    $allowInProgressCancel = auth()->user()
+        && BacklogResolutionPolicy::canForceCancelInProgress(auth()->user());
     $showBacklogResolveOnShow = auth()->user()
         && BacklogResolutionPolicy::canResolve(auth()->user())
-        && TransactionBacklogScope::canResolve($transaction);
+        && TransactionBacklogScope::canResolve($transaction, null, $allowInProgressCancel);
 @endphp
 @if($showBacklogResolveOnShow)
     @include('transactions.partials.backlog-resolve-modal')

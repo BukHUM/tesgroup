@@ -1178,14 +1178,22 @@ class TransactionController extends Controller
      */
     public function resolveBacklogAction(Request $request, TransactionBacklogResolutionService $resolution): JsonResponse|RedirectResponse
     {
-        $request->validate([
-            'ids' => 'required|array|min:1|max:'.TransactionBacklogScope::MAX_BATCH,
-            'ids.*' => 'integer',
-            'action' => 'required|in:'.implode(',', TransactionBacklogScope::RESOLVE_ACTIONS),
-            'reason_code' => 'required|string|max:64',
-            'reason_note' => 'nullable|string|max:1000',
-            'target_doc_date' => 'nullable|date|required_if:action,merge_to_date',
-        ]);
+        $maxBatch = TransactionBacklogScope::MAX_BATCH;
+        $request->validate(
+            [
+                'ids' => "required|array|min:1|max:{$maxBatch}",
+                'ids.*' => 'integer',
+                'action' => 'required|in:'.implode(',', TransactionBacklogScope::RESOLVE_ACTIONS),
+                'reason_code' => 'required|string|max:64',
+                'reason_note' => 'nullable|string|max:1000',
+                'target_doc_date' => 'nullable|date|required_if:action,merge_to_date',
+            ],
+            [
+                'ids.max' => "เลือกได้สูงสุด {$maxBatch} รายการต่อครั้ง — แบ่งทำเป็นชุด หรือลดจำนวนที่เลือก",
+                'ids.required' => 'กรุณาเลือกรายการอย่างน้อย 1 รายการ',
+                'ids.min' => 'กรุณาเลือกรายการอย่างน้อย 1 รายการ',
+            ],
+        );
 
         $ids = array_values(array_unique(array_map('intval', $request->input('ids', []))));
 

@@ -7,6 +7,7 @@ use App\Models\TransactionBacklogResolution;
 use App\Models\TransactionWorker;
 use App\Models\User;
 use App\Support\AuditLogRecorder;
+use App\Support\BacklogResolutionPolicy;
 use App\Support\TransactionBacklogReason;
 use App\Support\TransactionBacklogScope;
 use App\Support\TransactionEditEligibility;
@@ -14,6 +15,7 @@ use App\Support\TransactionListStatus;
 use App\Support\TransactionRefNo;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -71,13 +73,16 @@ class TransactionBacklogResolutionService
         $processed = 0;
         $skipped = [];
         $resolutions = [];
+        $allowInProgressCancel = $action === 'cancel'
+            && BacklogResolutionPolicy::canForceCancelInProgress($resolver);
 
         /** @var array<string, Transaction> $batchTargets hospital_id|date => primary row */
         $batchTargets = [];
 
         DB::transaction(function () use (
             $ids, $items, $action, $reasonCode, $reasonNote, $resolvedTargetDate, $resolver,
-            $client, $batchId, $today, $sendLine, &$processed, &$skipped, &$resolutions, &$batchTargets
+            $client, $batchId, $today, $sendLine, $allowInProgressCancel,
+            &$processed, &$skipped, &$resolutions, &$batchTargets
         ) {
             foreach ($ids as $id) {
                 /** @var Transaction|null $source */
@@ -89,15 +94,35 @@ class TransactionBacklogResolutionService
                 }
 
                 $label = TransactionRefNo::display($source->ref_no, $source->id);
-                $skip = TransactionBacklogScope::skipReason($source, $today);
+                $skip = TransactionBacklogScope::skipReason($source, $today, $allowInProgressCancel);
                 if ($skip !== null) {
                     $skipped[] = ['id' => $id, 'name' => $label, 'reason' => $skip];
 
                     continue;
                 }
 
+                $forceInProgress = $allowInProgressCancel
+                    && TransactionListStatus::hasOperationalActivity($source);
+                if ($forceInProgress) {
+                    Log::warning('[BACKLOG_RESOLVE] admin force-cancel in-progress', [
+                        'user_id' => $resolver->id,
+                        'transaction_id' => $source->id,
+                        'ref_no' => $source->ref_no,
+                        'reason_code' => $reasonCode,
+                    ]);
+                }
+
                 $result = match ($action) {
-                    'cancel' => $this->applyCancel($source, $batchId, $action, $reasonCode, $reasonNote, $resolver, $client),
+                    'cancel' => $this->applyCancel(
+                        $source,
+                        $batchId,
+                        $action,
+                        $reasonCode,
+                        $reasonNote,
+                        $resolver,
+                        $client,
+                        $forceInProgress,
+                    ),
                     default => $this->applyMerge(
                         $source,
                         $resolvedTargetDate,
@@ -160,6 +185,7 @@ class TransactionBacklogResolutionService
         ?string $reasonNote,
         User $resolver,
         string $client,
+        bool $forceInProgress = false,
     ): array {
         $now = now();
         $source->inactive = 1;
@@ -178,7 +204,10 @@ class TransactionBacklogResolutionService
             $reasonNote,
             $resolver,
             $client,
-            ['source_doc_date' => $source->doc_date?->toDateString()],
+            [
+                'source_doc_date' => $source->doc_date?->toDateString(),
+                'force_in_progress_cancel' => $forceInProgress,
+            ],
         );
 
         AuditLogRecorder::recordWorkflow('backlog_resolve_cancel', 'transactions.resolve-backlog', $source, [
@@ -187,6 +216,7 @@ class TransactionBacklogResolutionService
             'reason_code' => $reasonCode,
             'reason_note' => $reasonNote,
             'resolved_by_name' => $resolver->full_name ?: $resolver->uname,
+            'force_in_progress_cancel' => $forceInProgress,
         ]);
 
         return $this->resolutionPayload($resolution, $action);

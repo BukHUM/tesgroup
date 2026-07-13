@@ -2,9 +2,11 @@
     use App\Support\BacklogResolutionPolicy;
     use App\Support\TransactionBacklogScope;
     $refNo = $transaction->display_ref_no;
+    $allowInProgressCancel = auth()->user()
+        && BacklogResolutionPolicy::canForceCancelInProgress(auth()->user());
     $canBacklogResolve = auth()->user()
         && BacklogResolutionPolicy::canResolve(auth()->user())
-        && TransactionBacklogScope::canResolve($transaction);
+        && TransactionBacklogScope::canResolve($transaction, null, $allowInProgressCancel);
     $canEdit = ! $canBacklogResolve && \App\Support\TransactionEditEligibility::canEdit($transaction, ! empty($isArchived));
     $canDelete = \App\Support\TransactionEditEligibility::canDelete($transaction, ! empty($isArchived));
     $hasSeries = ! empty($transaction->recurrence_series_id);

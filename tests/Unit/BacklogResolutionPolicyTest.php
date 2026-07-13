@@ -62,6 +62,17 @@ class BacklogResolutionPolicyTest extends TestCase
         $this->assertTrue(BacklogResolutionPolicy::canResolve($user));
     }
 
+    public function test_admin_can_force_cancel_in_progress(): void
+    {
+        $admin = $this->createMock(User::class);
+        $admin->method('isAdmin')->willReturn(true);
+        $this->assertTrue(BacklogResolutionPolicy::canForceCancelInProgress($admin));
+
+        $staff = $this->createMock(User::class);
+        $staff->method('isAdmin')->willReturn(false);
+        $this->assertFalse(BacklogResolutionPolicy::canForceCancelInProgress($staff));
+    }
+
     public function test_dual_role_field_and_factory_can_resolve_when_has_transactions(): void
     {
         $user = $this->createMock(User::class);

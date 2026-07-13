@@ -67,6 +67,7 @@ Future<BacklogResolutionResult?> showBacklogResolutionWizard({
     reasonCode: draft.reasonCode,
     reasonNote: draft.reasonNote,
     targetDocDate: draft.targetDocDate,
+    maxBatch: options.maxBatch,
   );
   pr.hide();
 

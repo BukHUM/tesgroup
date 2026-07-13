@@ -9,7 +9,7 @@ use Illuminate\Database\Query\Builder;
  */
 final class TransactionBacklogScope
 {
-    public const MAX_BATCH = 50;
+    public const MAX_BATCH = 500;
 
     /** @var list<string> */
     public const RESOLVE_ACTIONS = [
@@ -64,20 +64,20 @@ final class TransactionBacklogScope
         return $docDate !== '' && $docDate < $today;
     }
 
-    public static function canResolve(object $row, ?string $today = null): bool
+    public static function canResolve(object $row, ?string $today = null, bool $allowInProgressCancel = false): bool
     {
         if (! self::isPastBacklogRow($row, $today)) {
             return false;
         }
 
-        if (TransactionListStatus::hasOperationalActivity($row)) {
+        if (TransactionListStatus::hasOperationalActivity($row) && ! $allowInProgressCancel) {
             return false;
         }
 
         return true;
     }
 
-    public static function skipReason(object $row, ?string $today = null): ?string
+    public static function skipReason(object $row, ?string $today = null, bool $allowInProgressCancel = false): ?string
     {
         if ((int) ($row->inactive ?? 0) === 1) {
             return 'รายการถูกยกเลิกแล้ว';
@@ -97,8 +97,8 @@ final class TransactionBacklogScope
             return 'ไม่ใช่งานค้างจากวันก่อนหน้า';
         }
 
-        if (TransactionListStatus::hasOperationalActivity($row)) {
-            return 'รายการเริ่มดำเนินการแล้ว — ต้องปิดงานในระบบให้ครบ';
+        if (TransactionListStatus::hasOperationalActivity($row) && ! $allowInProgressCancel) {
+            return 'รายการเริ่มดำเนินการแล้ว — ยกเลิกได้เฉพาะ Super Admin (รวม/เลื่อนวันทำไม่ได้)';
         }
 
         return null;

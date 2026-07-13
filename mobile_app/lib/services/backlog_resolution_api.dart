@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutterapp/api/app_api_client.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
@@ -11,6 +12,9 @@ class BacklogResolutionApi {
 
   static const String _reasonsPath = 'api/mobile/transactions/backlog-reasons';
   static const String _resolvePath = 'api/mobile/transactions/resolve-backlog';
+
+  /// Fallback เมื่อเซิร์ฟเวอร์ยังไม่ส่ง [max_batch] (ต้องสอดคล้อง TransactionBacklogScope::MAX_BATCH)
+  static const int defaultMaxBatch = 500;
 
   static Future<BacklogResolutionOptions?> fetchOptions() async {
     final headers = await _authHeaders();
@@ -38,7 +42,109 @@ class BacklogResolutionApi {
     }
   }
 
+  /// ส่ง resolve — ถ้าเกิน max_batch จะแบ่งเป็นหลายคำขออัตโนมัติ
   static Future<BacklogResolutionResult> resolve({
+    required List<int> ids,
+    required String action,
+    required String reasonCode,
+    String? reasonNote,
+    String? targetDocDate,
+    int? maxBatch,
+  }) async {
+    final uniqueIds = ids.where((id) => id > 0).toSet().toList();
+    if (uniqueIds.isEmpty) {
+      return BacklogResolutionResult.failure('ไม่พบรหัสรายการที่เลือก');
+    }
+
+    final chunkSize = math.max(1, maxBatch ?? defaultMaxBatch);
+    if (uniqueIds.length <= chunkSize) {
+      return _resolveOnce(
+        ids: uniqueIds,
+        action: action,
+        reasonCode: reasonCode,
+        reasonNote: reasonNote,
+        targetDocDate: targetDocDate,
+      );
+    }
+
+    final chunks = <List<int>>[];
+    for (var i = 0; i < uniqueIds.length; i += chunkSize) {
+      final end = math.min(i + chunkSize, uniqueIds.length);
+      chunks.add(uniqueIds.sublist(i, end));
+    }
+
+    _log(
+      'resolve chunked',
+      detail:
+          'action=$action total=${uniqueIds.length} chunks=${chunks.length} size=$chunkSize',
+    );
+
+    var processed = 0;
+    final skipped = <BacklogSkippedItem>[];
+    String? lastBatchId;
+    final failMessages = <String>[];
+
+    for (var i = 0; i < chunks.length; i++) {
+      final chunk = chunks[i];
+      final part = await _resolveOnce(
+        ids: chunk,
+        action: action,
+        reasonCode: reasonCode,
+        reasonNote: reasonNote,
+        targetDocDate: targetDocDate,
+      );
+      if (part.ok) {
+        processed += part.processed;
+        skipped.addAll(part.skipped);
+        lastBatchId = part.raw?['batch_id']?.toString() ?? lastBatchId;
+      } else {
+        failMessages.add('ชุด ${i + 1}/${chunks.length}: ${part.message}');
+        skipped.addAll(part.skipped);
+      }
+    }
+
+    if (processed > 0 && failMessages.isEmpty) {
+      var message = 'จัดการงานค้างสำเร็จ $processed รายการ';
+      if (skipped.isNotEmpty) {
+        message += ' · ข้าม ${skipped.length} รายการ';
+      }
+      if (chunks.length > 1) {
+        message += ' (แบ่ง ${chunks.length} ชุด)';
+      }
+      return BacklogResolutionResult._(
+        ok: true,
+        message: message,
+        processed: processed,
+        skipped: skipped,
+        raw: {
+          'success': true,
+          'processed': processed,
+          'skipped': skipped
+              .map((s) => {'id': s.id, 'reason': s.reason})
+              .toList(),
+          if (lastBatchId != null) 'batch_id': lastBatchId,
+        },
+      );
+    }
+
+    if (processed > 0) {
+      return BacklogResolutionResult._(
+        ok: false,
+        message:
+            'จัดการได้บางส่วน $processed/${uniqueIds.length} รายการ\n${failMessages.join('\n')}',
+        processed: processed,
+        skipped: skipped,
+      );
+    }
+
+    return BacklogResolutionResult.failure(
+      failMessages.isNotEmpty
+          ? failMessages.first
+          : 'ไม่สามารถจัดการงานค้างได้',
+    );
+  }
+
+  static Future<BacklogResolutionResult> _resolveOnce({
     required List<int> ids,
     required String action,
     required String reasonCode,
@@ -85,7 +191,27 @@ class BacklogResolutionApi {
         statusCode: res.statusCode,
         decoded: decoded,
         body: res.body,
+        idsCount: ids.length,
       );
+
+      // Staging/เก่าอาจยังจำกัด 50 รายการ — แบ่งชุดแล้วลองใหม่
+      if (res.statusCode == 422 &&
+          ids.length > 50 &&
+          _looksLikeMaxArrayError(message, decoded)) {
+        _log(
+          'resolve retry chunked',
+          detail: 'server max likely 50; retry ids=${ids.length}',
+        );
+        return resolve(
+          ids: ids,
+          action: action,
+          reasonCode: reasonCode,
+          reasonNote: reasonNote,
+          targetDocDate: targetDocDate,
+          maxBatch: 50,
+        );
+      }
+
       _log(
         'resolve fail',
         detail:
@@ -98,14 +224,30 @@ class BacklogResolutionApi {
     }
   }
 
+  static bool _looksLikeMaxArrayError(
+    String message,
+    Map<String, dynamic>? decoded,
+  ) {
+    final blob = '$message ${_firstValidationError(decoded) ?? ''}'.toLowerCase();
+    return blob.contains('validation.max.array') ||
+        blob.contains('สูงสุด') ||
+        (blob.contains('more than') && blob.contains('item'));
+  }
+
   static String _failureMessage({
     required int statusCode,
     required Map<String, dynamic>? decoded,
     required String body,
+    required int idsCount,
   }) {
+    final fromErrors = _firstValidationError(decoded);
+    if (fromErrors != null) {
+      return _humanizeValidationText(fromErrors, idsCount: idsCount);
+    }
+
     final fromJson = decoded?['message']?.toString().trim();
     if (fromJson != null && fromJson.isNotEmpty) {
-      return fromJson;
+      return _humanizeValidationText(fromJson, idsCount: idsCount);
     }
 
     // Laravel validation HTML/redirect often arrives as 302 without JSON.
@@ -120,23 +262,42 @@ class BacklogResolutionApi {
       return 'ไม่มีสิทธิ์จัดการงานค้าง — ติดต่อเจ้าหน้าที่โรงกำจัดหรือผู้ดูแลระบบ';
     }
     if (statusCode == 422) {
-      final errors = decoded?['errors'];
-      if (errors is Map && errors.isNotEmpty) {
-        final first = errors.values.first;
-        if (first is List && first.isNotEmpty) {
-          return first.first.toString();
-        }
-        return first.toString();
-      }
       return 'ข้อมูลไม่ถูกต้อง — ตรวจสอบเหตุผล/วันที่แล้วลองใหม่';
     }
     if (statusCode >= 500) {
       return 'เซิร์ฟเวอร์ผิดพลาด ($statusCode) — ลองใหม่อีกครั้งหรือติดต่อผู้ดูแล';
     }
     if (body.trim().isNotEmpty && body.length < 180 && !body.contains('<')) {
-      return body.trim();
+      return _humanizeValidationText(body.trim(), idsCount: idsCount);
     }
     return 'ไม่สามารถจัดการงานค้างได้ (รหัส $statusCode)';
+  }
+
+  static String? _firstValidationError(Map<String, dynamic>? decoded) {
+    final errors = decoded?['errors'];
+    if (errors is! Map || errors.isEmpty) {
+      return null;
+    }
+    final first = errors.values.first;
+    if (first is List && first.isNotEmpty) {
+      return first.first.toString().trim();
+    }
+    return first.toString().trim();
+  }
+
+  static String _humanizeValidationText(String raw, {required int idsCount}) {
+    final key = raw.trim();
+    if (key == 'validation.max.array' ||
+        key.contains('validation.max.array') ||
+        (key.contains('may not have more than') && key.contains('items'))) {
+      return 'เลือกได้สูงสุด $defaultMaxBatch รายการต่อครั้ง '
+          '(ตอนนี้เลือก $idsCount) — ระบบจะแบ่งชุดให้อัตโนมัติหลังอัปเดตแอป '
+          'หรือลดจำนวนที่เลือกแล้วลองใหม่';
+    }
+    if (key.startsWith('validation.') || key == 'The given data was invalid.') {
+      return 'ข้อมูลไม่ถูกต้อง — ตรวจสอบเหตุผล/จำนวนรายการแล้วลองใหม่';
+    }
+    return key;
   }
 
   static Future<Map<String, String>> _authHeaders({bool jsonBody = false}) async {
@@ -165,15 +326,20 @@ class BacklogResolutionOptions {
   BacklogResolutionOptions({
     required this.reasons,
     required this.actions,
+    this.maxBatch = BacklogResolutionApi.defaultMaxBatch,
   });
 
   final List<BacklogCodeLabel> reasons;
   final List<BacklogCodeLabel> actions;
+  final int maxBatch;
 
   factory BacklogResolutionOptions.fromJson(Map<String, dynamic> json) {
+    final parsedMax = int.tryParse(json['max_batch']?.toString() ?? '') ??
+        BacklogResolutionApi.defaultMaxBatch;
     return BacklogResolutionOptions(
       reasons: _parseList(json['reasons']),
       actions: _parseList(json['actions']),
+      maxBatch: parsedMax > 0 ? parsedMax : BacklogResolutionApi.defaultMaxBatch,
     );
   }
 

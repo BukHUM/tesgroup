@@ -631,20 +631,6 @@ class _HospitalsState extends State<Hospitals> {
   Widget build(BuildContext context) {
     return TesScreenScaffold(
       title: _screenTitle,
-      actions: [
-        if (_backlogResolveMode)
-          TextButton(
-            onPressed: _toggleSelectAllBacklog,
-            child: Text(
-              _allVisibleBacklogSelected ? 'ล้างการเลือก' : 'เลือกทั้งหมด',
-              style: AppTheme.prompt(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppTheme.primary700,
-              ),
-            ),
-          ),
-      ],
       bottomNavigationBar: _backlogResolveBottomBar(),
       onRefresh: () async {
         await Future.wait([
@@ -734,7 +720,7 @@ class _HospitalsState extends State<Hospitals> {
             : 'เลือกรายการงานค้าง',
         subtitle: count > 0
             ? null
-            : 'แตะการ์ดหรือกด「เลือกทั้งหมด」ด้านบน',
+            : 'แตะการ์ดหรือกด「เลือกทั้งหมด」ข้างหัวข้อรายการ',
         gradientColors: const [AppTheme.primary600, AppTheme.primary700],
         enabled: true,
         onPressed: _openBacklogResolutionWizard,

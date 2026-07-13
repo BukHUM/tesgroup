@@ -6,6 +6,7 @@ use App\Models\MyUser;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\TransactionBacklogResolutionService;
+use App\Support\TransactionBacklogScope;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
@@ -157,6 +158,41 @@ class MobileBacklogResolutionHttpTest extends TestCase
 
         $this->assertNotSame(302, $response->status());
         $this->assertTrue(in_array($response->status(), [401, 403], true));
+    }
+
+    public function test_resolve_over_max_batch_returns_thai_message(): void
+    {
+        $user = $this->createAdminUser();
+        Sanctum::actingAs(MyUser::query()->findOrFail($user->id));
+
+        $ids = range(1, TransactionBacklogScope::MAX_BATCH + 1);
+
+        $response = $this->postJson('/api/mobile/transactions/resolve-backlog', [
+            'ids' => $ids,
+            'action' => 'cancel',
+            'reason_code' => 'customer_cancel',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['ids']);
+
+        $message = (string) data_get($response->json(), 'errors.ids.0');
+        $this->assertStringContainsString(
+            (string) TransactionBacklogScope::MAX_BATCH,
+            $message,
+        );
+        $this->assertStringNotContainsString('validation.max.array', $message);
+    }
+
+    public function test_reason_options_include_max_batch(): void
+    {
+        $user = $this->createAdminUser();
+        Sanctum::actingAs(MyUser::query()->findOrFail($user->id));
+
+        $response = $this->getJson('/api/mobile/transactions/backlog-reasons');
+
+        $response->assertOk()
+            ->assertJsonPath('max_batch', TransactionBacklogScope::MAX_BATCH);
     }
 
     private function createAdminUser(): User

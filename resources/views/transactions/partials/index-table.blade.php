@@ -59,8 +59,18 @@
                         />
                     @elseif($showBacklogResolveSelect)
                         @php
-                            $canBacklogResolve = \App\Support\TransactionBacklogScope::canResolve($transaction);
-                            $backlogSkipReason = \App\Support\TransactionBacklogScope::skipReason($transaction);
+                            $allowInProgressCancel = auth()->user()
+                                && \App\Support\BacklogResolutionPolicy::canForceCancelInProgress(auth()->user());
+                            $canBacklogResolve = \App\Support\TransactionBacklogScope::canResolve(
+                                $transaction,
+                                null,
+                                $allowInProgressCancel,
+                            );
+                            $backlogSkipReason = \App\Support\TransactionBacklogScope::skipReason(
+                                $transaction,
+                                null,
+                                $allowInProgressCancel,
+                            );
                         @endphp
                         <x-list-row-select
                             :value="$transaction->id"
@@ -156,8 +166,18 @@
                     <td class="whitespace-nowrap px-6 py-4 text-sm font-medium">
                         @if($showBacklogResolveSelect)
                             @php
-                                $canBacklogResolveRow = \App\Support\TransactionBacklogScope::canResolve($transaction);
-                                $backlogSkipReasonRow = \App\Support\TransactionBacklogScope::skipReason($transaction);
+                                $allowInProgressCancelRow = auth()->user()
+                                    && \App\Support\BacklogResolutionPolicy::canForceCancelInProgress(auth()->user());
+                                $canBacklogResolveRow = \App\Support\TransactionBacklogScope::canResolve(
+                                    $transaction,
+                                    null,
+                                    $allowInProgressCancelRow,
+                                );
+                                $backlogSkipReasonRow = \App\Support\TransactionBacklogScope::skipReason(
+                                    $transaction,
+                                    null,
+                                    $allowInProgressCancelRow,
+                                );
                             @endphp
                             <div class="tes-list-row-actions flex flex-col items-start gap-1.5">
                                 @if($canBacklogResolveRow)
