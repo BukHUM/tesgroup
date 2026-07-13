@@ -129,6 +129,20 @@ class ReqChangePosTankModel {
     );
   }
 
+  factory ReqChangePosTankModel.demoPlaceholder(String code) {
+    final qr = code.trim().isEmpty ? '01-0000003' : code.trim();
+    return ReqChangePosTankModel(
+      id: 0,
+      qrcode: qr,
+      tankCode: qr,
+      tankName: 'ถังทดสอบ Demo',
+      hospitalId: 0,
+      hospitalName: '',
+      locationNote: 'Demo Mode — ข้อมูลจำลองสำหรับทดสอบ',
+      routes: const [],
+    );
+  }
+
   String get currentLocationLabel {
     if (hospitalName.trim().isNotEmpty) return hospitalName;
     if (locationNote.trim().isNotEmpty) return locationNote;

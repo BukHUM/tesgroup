@@ -61,6 +61,8 @@ class TankChangeRequestServiceTest extends TestCase
             $table->string('tank_name')->nullable();
             $table->unsignedBigInteger('hospital_id')->nullable();
             $table->string('location_note')->nullable();
+            $table->decimal('tank_weight', 10, 2)->nullable();
+            $table->decimal('capacity', 10, 2)->nullable();
             $table->unsignedTinyInteger('inactive')->default(0);
             $table->unsignedBigInteger('update_by')->nullable();
             $table->timestamps();
@@ -245,7 +247,8 @@ class TankChangeRequestServiceTest extends TestCase
 
         $this->assertTrue($lookup['ok']);
         $this->assertTrue($lookup['demo_fallback'] ?? false);
-        $this->assertSame('REAL-TANK-99', $lookup['tank']['qrcode']);
-        $this->assertSame('รพ.เดโม', $lookup['tank']['hospital_name']);
+        // Known demo QR is created/ensured when missing.
+        $this->assertSame('01-0000003', $lookup['tank']['qrcode']);
+        $this->assertSame('ถังทดสอบ Demo', $lookup['tank']['tank_name']);
     }
 }

@@ -26,16 +26,23 @@ class TankChangeRequestService
      */
     public function lookupTank(string $qrcode, ?User $user = null): array
     {
+        $qrcode = trim($qrcode);
         $tank = $this->tanks->findActiveByQrcode($qrcode);
         $demoFallback = false;
 
-        if ($tank === null && $user !== null && $this->allowsDemoTankFallback($user)) {
-            $tank = $this->pickDemoFallbackTank();
-            $demoFallback = $tank !== null;
+        if ($tank === null) {
+            $allowDemo = $this->isKnownDemoTankQr($qrcode)
+                || ($user !== null && $this->allowsDemoTankFallback($user))
+                || $this->remoteConfig->isDemoModeEnabled();
+
+            if ($allowDemo) {
+                $tank = $this->pickDemoFallbackTank($qrcode);
+                $demoFallback = $tank !== null;
+            }
         }
 
         if ($tank === null) {
-            return ['ok' => false, 'msg' => 'ไม่พบถัง #'.trim($qrcode)];
+            return ['ok' => false, 'msg' => 'ไม่พบถัง #'.$qrcode];
         }
 
         $model = TankQrcode::query()
@@ -43,7 +50,7 @@ class TankChangeRequestService
             ->find((int) $tank->id);
 
         if ($model === null) {
-            return ['ok' => false, 'msg' => 'ไม่พบถัง #'.trim($qrcode)];
+            return ['ok' => false, 'msg' => 'ไม่พบถัง #'.$qrcode];
         }
 
         $routes = $model->parentZones
@@ -84,15 +91,33 @@ class TankChangeRequestService
             || $this->remoteConfig->shouldBypassTankQrForUser($user);
     }
 
+    private function isKnownDemoTankQr(string $qrcode): bool
+    {
+        return in_array($qrcode, [
+            '01-0000003',
+            TransactionCollectionMode::BAG_VIRTUAL_QRCODE,
+            'BIN-SEED0001',
+            'BIN-SEED0002',
+            'BIN-SEED0003',
+        ], true);
+    }
+
     /**
-     * Prefer a hospital-bound active tank so the preview shows meaningful data in demo.
+     * Prefer requested demo QR (create if needed), then hospital-bound, then any, then bag virtual.
      *
      * @return object{id: int, qrcode: string, tank_weight: float|string|null}|null
      */
-    private function pickDemoFallbackTank(): ?object
+    private function pickDemoFallbackTank(string $preferredQr = ''): ?object
     {
         if (! SchemaCache::hasTable('tb_tank_qrcde')) {
             return null;
+        }
+
+        if ($preferredQr !== '') {
+            $ensured = $this->ensureActiveDemoTank($preferredQr);
+            if ($ensured !== null) {
+                return $ensured;
+            }
         }
 
         $bagQr = TransactionCollectionMode::BAG_VIRTUAL_QRCODE;
@@ -101,9 +126,6 @@ class TankChangeRequestService
             ->where('inactive', 0)
             ->where(function ($q) use ($bagQr) {
                 $q->whereNull('qrcode')->orWhere('qrcode', '!=', $bagQr);
-            })
-            ->where(function ($q) use ($bagQr) {
-                $q->whereNull('tank_code')->orWhere('tank_code', '!=', $bagQr);
             })
             ->whereNotNull('hospital_id')
             ->where('hospital_id', '>', 0)
@@ -127,6 +149,67 @@ class TankChangeRequestService
         }
 
         return $this->tanks->ensureActiveVirtualBagTank();
+    }
+
+    /**
+     * @return object{id: int, qrcode: string, tank_weight: float|string|null}|null
+     */
+    private function ensureActiveDemoTank(string $qrcode): ?object
+    {
+        $existing = $this->tanks->findActiveByQrcode($qrcode);
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        if (! SchemaCache::hasTable('tb_tank_qrcde')) {
+            return null;
+        }
+
+        $now = now();
+        $row = DB::table('tb_tank_qrcde')
+            ->where(function ($q) use ($qrcode) {
+                $q->where('qrcode', $qrcode)->orWhere('tank_code', $qrcode);
+            })
+            ->first(['id']);
+
+        if ($row !== null) {
+            DB::table('tb_tank_qrcde')->where('id', (int) $row->id)->update([
+                'inactive' => 0,
+                'qrcode' => $qrcode,
+                'tank_code' => $qrcode,
+                'tank_name' => 'ถังทดสอบ Demo',
+                'updated_at' => $now,
+            ]);
+
+            return $this->tanks->findActiveByQrcode($qrcode);
+        }
+
+        $payload = [
+            'inactive' => 0,
+            'tank_code' => $qrcode,
+            'tank_name' => 'ถังทดสอบ Demo',
+            'qrcode' => $qrcode,
+            'hospital_id' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        if (SchemaCache::hasColumn('tb_tank_qrcde', 'tank_weight')) {
+            $payload['tank_weight'] = 12.5;
+        }
+        if (SchemaCache::hasColumn('tb_tank_qrcde', 'location_note')) {
+            $payload['location_note'] = 'Demo Mode';
+        }
+        if (SchemaCache::hasColumn('tb_tank_qrcde', 'capacity')) {
+            $payload['capacity'] = 0;
+        }
+
+        try {
+            DB::table('tb_tank_qrcde')->insert($payload);
+        } catch (\Throwable) {
+            return $this->tanks->ensureActiveVirtualBagTank();
+        }
+
+        return $this->tanks->findActiveByQrcode($qrcode);
     }
 
     /**
@@ -164,7 +247,7 @@ class TankChangeRequestService
             return ['ok' => false, 'msg' => 'โปรดเลือกปลายทาง'];
         }
 
-        $lookup = $this->lookupTank($qrcode);
+        $lookup = $this->lookupTank($qrcode, User::query()->find($userId));
         if (! ($lookup['ok'] ?? false)) {
             return ['ok' => false, 'msg' => $lookup['msg'] ?? 'ไม่พบถัง'];
         }

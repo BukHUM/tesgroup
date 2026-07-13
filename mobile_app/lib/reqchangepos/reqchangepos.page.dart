@@ -45,12 +45,16 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
   }
 
   Future<void> _startScan() async {
+    if (contrl.busy) return;
+    FocusScope.of(context).unfocus();
     final qr = await contrl.scanQr(context);
     if (!mounted || qr.isEmpty) return;
     await contrl.lookupTank(context, setState, qr);
   }
 
   Future<void> _lookupManual() async {
+    if (contrl.busy) return;
+    FocusScope.of(context).unfocus();
     await contrl.lookupTank(context, setState, contrl.manualQrController.text);
   }
 
@@ -71,6 +75,7 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
   }
 
   void _back() {
+    FocusScope.of(context).unfocus();
     if (contrl.step == 'confirm') {
       setState(() => contrl.step = 'destination');
       return;
@@ -91,19 +96,26 @@ class _ReqChangePosPageState extends State<ReqChangePosPage> {
 
   @override
   Widget build(BuildContext context) {
-    return TesScreenScaffold(
-      title: 'ร้องขอเปลี่ยนข้อมูลถัง',
-      onRefresh: contrl.step == 'home' ? _refreshHome : null,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back),
-        onPressed: _back,
-      ),
-      body: switch (contrl.step) {
-        'preview' => _previewStep(),
-        'destination' => _destinationStep(),
-        'confirm' => _confirmStep(),
-        _ => _homeStep(),
+    return PopScope(
+      canPop: contrl.step == 'home' && !contrl.busy,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _back();
       },
+      child: TesScreenScaffold(
+        title: 'ร้องขอเปลี่ยนข้อมูลถัง',
+        onRefresh: contrl.step == 'home' ? _refreshHome : null,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: contrl.busy ? null : _back,
+        ),
+        body: switch (contrl.step) {
+          'preview' => _previewStep(),
+          'destination' => _destinationStep(),
+          'confirm' => _confirmStep(),
+          _ => _homeStep(),
+        },
+      ),
     );
   }
 

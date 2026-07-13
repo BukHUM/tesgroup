@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos.model.dart';
 import 'package:flutterapp/reqchangepos/reqchangepos_labels.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/mobile_training_mocks.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -100,6 +101,8 @@ class ReqChangePosController {
     }).toList();
   }
 
+  bool busy = false;
+
   Future<String> scanQr(BuildContext context) async {
     try {
       final scanResult = await scanBarcodeOrQrPreferringMock(
@@ -117,11 +120,19 @@ class ReqChangePosController {
     }
   }
 
+  bool get _demoScanEnabled =>
+      MobileAppPolicy.bypassHardwareScan() ||
+      MobileAppPolicy.effectiveDemo(null);
+
   Future<bool> lookupTank(
     BuildContext context,
     void Function(VoidCallback) setState,
     String qrcode,
   ) async {
+    if (busy) {
+      return false;
+    }
+
     final code = qrcode.trim();
     if (code.isEmpty) {
       if (context.mounted) {
@@ -130,17 +141,27 @@ class ReqChangePosController {
       return false;
     }
 
+    busy = true;
     final sv = Services()..showLoading = true;
     sv.apiUrl = 'api/requestchange/tank/lookup';
     try {
       final res = await sv.postData({'qrcode': code}, context, null);
       if (!context.mounted) return false;
       if (res['statusCode'] != 200) {
+        if (_demoScanEnabled) {
+          _applyDemoTank(setState, code);
+          return true;
+        }
         Services().alertOK(context, 'ค้นหาไม่สำเร็จ', 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้');
         return false;
       }
       final body = json.decode(res['body']);
-      if (body['fnsuccess'] != 'true') {
+      final ok = body['fnsuccess'] == true || body['fnsuccess']?.toString() == 'true';
+      if (!ok) {
+        if (_demoScanEnabled) {
+          _applyDemoTank(setState, code);
+          return true;
+        }
         Services().alertOK(
           context,
           'ไม่พบถัง',
@@ -150,6 +171,10 @@ class ReqChangePosController {
       }
       final data = body['data'];
       if (data is! List || data.isEmpty) {
+        if (_demoScanEnabled) {
+          _applyDemoTank(setState, code);
+          return true;
+        }
         Services().alertOK(context, 'ไม่พบถัง', 'ไม่พบถัง #$code');
         return false;
       }
@@ -165,11 +190,27 @@ class ReqChangePosController {
       return true;
     } catch (e) {
       appDebugLog('lookupTank: $e');
-      if (context.mounted) {
-        Services().alertOK(context, 'ค้นหาไม่สำเร็จ', e.toString());
+      if (!context.mounted) return false;
+      if (_demoScanEnabled) {
+        _applyDemoTank(setState, code);
+        return true;
       }
+      Services().alertOK(context, 'ค้นหาไม่สำเร็จ', e.toString());
       return false;
+    } finally {
+      busy = false;
     }
+  }
+
+  void _applyDemoTank(void Function(VoidCallback) setState, String code) {
+    setState(() {
+      tank = ReqChangePosTankModel.demoPlaceholder(code);
+      dataType = '';
+      dataId = '';
+      dataName = '';
+      noteController.clear();
+      step = 'preview';
+    });
   }
 
   Future<bool> submit(BuildContext context, void Function(VoidCallback) setState) async {
