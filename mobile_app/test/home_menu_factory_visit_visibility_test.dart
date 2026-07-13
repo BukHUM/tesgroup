@@ -65,7 +65,7 @@ void main() {
     );
 
     expect(find.textContaining('รายการส่งมูลฝอยโรงงานเผา'), findsOneWidget);
-    expect(find.textContaining('รับมอบทั้งคัน'), findsOneWidget);
+    expect(find.textContaining('รายการที่โรงกำจัด'), findsOneWidget);
   });
 
   testWidgets('hides factory_visit when role layout disables it', (tester) async {
@@ -83,7 +83,7 @@ void main() {
     );
 
     expect(find.textContaining('รายการส่งมูลฝอยโรงงานเผา'), findsOneWidget);
-    expect(find.textContaining('รับมอบทั้งคัน'), findsNothing);
+    expect(find.textContaining('รายการที่โรงกำจัด'), findsNothing);
   });
 
   testWidgets('shows factory_visit alone when factory disabled', (tester) async {
@@ -101,6 +101,6 @@ void main() {
     );
 
     expect(find.textContaining('รายการส่งมูลฝอยโรงงานเผา'), findsNothing);
-    expect(find.textContaining('รับมอบทั้งคัน'), findsOneWidget);
+    expect(find.textContaining('รายการที่โรงกำจัด'), findsOneWidget);
   });
 }

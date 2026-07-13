@@ -11,6 +11,7 @@ use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileFactoryBuiltListCache;
 use App\Services\Mobile\MobileHomeCollectionStatsCache;
 use App\Services\Mobile\MobileMenuGate;
+use App\Services\Mobile\MobileRemoteConfigService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -28,8 +29,7 @@ class MobileFactoryVisitController extends Controller
     public function list(Request $request): JsonResponse
     {
         $date = $request->input('date', now()->format('Y-m-d'));
-        $user = $request->user();
-        $routeIds = $user ? $user->workRouteIds() : null;
+        $routeIds = $this->routeIdsForFactoryVisitList($request);
 
         return $this->mobileJsonResponse([
             'fnsuccess' => 'true',
@@ -47,8 +47,7 @@ class MobileFactoryVisitController extends Controller
         ]);
 
         $date = $request->input('date', now()->format('Y-m-d'));
-        $user = $request->user();
-        $routeIds = $user ? $user->workRouteIds() : null;
+        $routeIds = $this->routeIdsForFactoryVisitList($request);
 
         $rows = $this->visits->findEligibleForCar(
             (int) $request->car_id,
@@ -258,5 +257,29 @@ class MobileFactoryVisitController extends Controller
             app(MobileFactoryBuiltListCache::class)->forget($user);
             app(MobileHomeCollectionStatsCache::class)->forgetForUser((int) $user->id);
         }
+    }
+
+    /**
+     * Sanctum auth is {@see \App\Models\MyUser} — resolve to {@see \App\Models\User} before workRouteIds().
+     * Admin / demo bypass → null (ไม่กรองสายงาน).
+     *
+     * @return list<int>|null
+     */
+    private function routeIdsForFactoryVisitList(Request $request): ?array
+    {
+        $user = MobileAuthUserResolver::toUser($request->user());
+        if ($user === null) {
+            return null;
+        }
+
+        if ($user->bypassesMobileEmployeeScope()) {
+            return null;
+        }
+
+        if (app(MobileRemoteConfigService::class)->shouldBypassWorkRouteScopeForUser($user)) {
+            return null;
+        }
+
+        return $user->workRouteIds();
     }
 }

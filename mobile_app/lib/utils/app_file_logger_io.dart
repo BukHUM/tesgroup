@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -26,16 +27,40 @@ class AppFileLogger {
     return _file!;
   }
 
+  /// Corrupt / non-UTF-8 bytes (old truncated writes) must not break logging.
+  Future<String> _readUtf8Lenient(File f) async {
+    final bytes = await f.readAsBytes();
+    if (bytes.isEmpty) return '';
+    return utf8.decode(bytes, allowMalformed: true);
+  }
+
   Future<void> _rotateIfNeeded(File f) async {
     final len = await f.length();
     if (len <= _maxBytes) return;
-    final content = await f.readAsString();
-    final keep = content.substring(content.length - (_maxBytes ~/ 2));
-    await f.writeAsString('--- trimmed (older lines removed) ---\n$keep');
+    try {
+      final content = await _readUtf8Lenient(f);
+      final keepFrom =
+          content.length > (_maxBytes ~/ 2) ? content.length - (_maxBytes ~/ 2) : 0;
+      final keep = content.substring(keepFrom);
+      await f.writeAsBytes(
+        utf8.encode('--- trimmed (older lines removed) ---\n$keep'),
+        flush: true,
+      );
+    } catch (e) {
+      debugPrint('AppFileLogger rotate failed, resetting log: $e');
+      await f.writeAsBytes(
+        utf8.encode('--- log reset after rotate error ---\n'),
+        flush: true,
+      );
+    }
   }
 
   /// [level] single letter e.g. I, W, E
-  Future<void> log(String message, {String level = 'I', bool enqueueRemote = true}) async {
+  Future<void> log(
+    String message, {
+    String level = 'I',
+    bool enqueueRemote = true,
+  }) async {
     final ts = DateTime.now().toIso8601String();
     final line = '[$ts][$level] $message\n';
     debugPrint(line.trimRight());
@@ -44,17 +69,29 @@ class AppFileLogger {
     }
     try {
       final f = await _ensureFile();
-      await f.writeAsString(line, mode: FileMode.append);
+      await f.writeAsBytes(utf8.encode(line), mode: FileMode.append, flush: true);
       await _rotateIfNeeded(f);
     } catch (e) {
       debugPrint('AppFileLogger write failed: $e');
+      // Recover once if the existing file is unreadable UTF-8 garbage.
+      try {
+        final f = await _ensureFile();
+        await f.writeAsBytes(
+          utf8.encode('--- log reset after write error ---\n$line'),
+          flush: true,
+        );
+      } catch (e2) {
+        debugPrint('AppFileLogger reset failed: $e2');
+      }
     }
   }
 
   Future<String> readAsString() async {
     try {
       final f = await _ensureFile();
-      if (await f.exists()) return await f.readAsString();
+      if (await f.exists()) {
+        return await _readUtf8Lenient(f);
+      }
     } catch (_) {}
     return '(ยังไม่มีข้อความในไฟล์ล็อก)';
   }
@@ -62,7 +99,7 @@ class AppFileLogger {
   Future<void> clear() async {
     try {
       final f = await _ensureFile();
-      await f.writeAsString('');
+      await f.writeAsBytes(utf8.encode(''), flush: true);
     } catch (_) {}
   }
 

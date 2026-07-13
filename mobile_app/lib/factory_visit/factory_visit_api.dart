@@ -7,9 +7,25 @@ class FactoryVisitApi {
   final Services _sv;
 
   Future<List<Map<String, dynamic>>> listVisits({String? date}) async {
-    _sv.apiUrl = 'api/mobile/factory-visit/list${date != null ? '?date=$date' : ''}';
+    final detailed = await listVisitsDetailed(date: date);
+    return detailed.items;
+  }
+
+  Future<({bool ok, String message, List<Map<String, dynamic>> items})>
+      listVisitsDetailed({String? date}) async {
+    _sv.apiUrl =
+        'api/mobile/factory-visit/list${date != null ? '?date=$date' : ''}';
     final envelope = await _sv.getEnvelope(null);
-    return _listFrom(envelope);
+    if (!envelope.success) {
+      return (
+        ok: false,
+        message: envelope.userMessage.trim().isNotEmpty
+            ? envelope.userMessage
+            : 'โหลดรายการไม่สำเร็จ',
+        items: <Map<String, dynamic>>[],
+      );
+    }
+    return (ok: true, message: '', items: _listFrom(envelope));
   }
 
   Future<MobileApiEnvelope> showVisit(int id) async {

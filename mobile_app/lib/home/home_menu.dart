@@ -176,7 +176,7 @@ class HomeMainMenuColumn extends StatelessWidget {
           MaterialPageRoute(builder: (_) => const FactoryVisitListPage()),
         );
       },
-      label: 'รับมอบทั้งคัน (ชั่ง gross/tare)',
+      label: 'รายการที่โรงกำจัด',
       icon: FontAwesomeIcons.weightScale,
     );
   }

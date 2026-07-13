@@ -3,7 +3,7 @@
         'mobile_menu_checkin_prepare_enabled' => ['สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ', 'fa-id-card', 'text-blue-600', 'bg-blue-100', 'checkin_prepare'],
         'mobile_menu_collection_enabled' => ['รวมรายการเก็บขนมูลฝอย', 'fa-hospital', 'text-purple-600', 'bg-purple-100', 'collection'],
         'mobile_menu_factory_enabled' => ['รายการส่งมูลฝอยโรงงานเผา', 'fa-industry', 'text-orange-600', 'bg-orange-100', 'factory'],
-        'mobile_menu_factory_visit_enabled' => ['รับมอบทั้งคัน (ชั่ง gross/tare)', 'fa-truck-ramp-box', 'text-rose-600', 'bg-rose-100', 'factory_visit'],
+        'mobile_menu_factory_visit_enabled' => ['รายการที่โรงกำจัด', 'fa-industry', 'text-rose-600', 'bg-rose-100', 'factory_visit'],
         'mobile_menu_tank_change_enabled' => ['ร้องขอเปลี่ยนข้อมูลถัง', 'fa-pen-to-square', 'text-teal-600', 'bg-teal-100', 'tank_change'],
         'mobile_menu_first_weight_enabled' => ['เก็บน้ำหนักถังครั้งแรก', 'fa-weight-scale', 'text-emerald-600', 'bg-emerald-100', 'first_weight'],
         'mobile_menu_end_of_day_enabled' => ['ปิดงาน / คืนอุปกรณ์', 'fa-moon', 'text-indigo-600', 'bg-indigo-100', 'end_of_day'],
@@ -144,7 +144,8 @@
                 <div>
                     <p class="mb-3 text-xs font-medium uppercase tracking-wide text-gray-500">ปุ่มเมนูหลัก (ต่อบทบาท)</p>
                     <p class="mb-3 text-xs text-gray-500">
-                        「รายการส่งโรงงานเผา」(<code class="font-mono">factory</code>) กับ「รับมอบทั้งคัน」(<code class="font-mono">factory_visit</code>) เป็นคนละปุ่ม — เปิดทั้งคู่ได้พร้อมกัน
+                        「รายการส่งโรงงานเผา」(<code class="font-mono">factory</code>) กับ「รายการที่โรงกำจัด」(<code class="font-mono">factory_visit</code>) เป็นคนละปุ่ม — เปิดทั้งคู่ได้พร้อมกัน
+                        (เจ้าหน้าที่โรงอนุมัติรับมอบ / แก้ไขน้ำหนัก หลังคนขับชั่งทั้งคัน)
                     </p>
                     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
                         @foreach($mobileMenuKeys as $menuKey)
