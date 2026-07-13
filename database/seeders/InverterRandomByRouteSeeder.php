@@ -107,6 +107,8 @@ class InverterRandomByRouteSeeder extends Seeder
                 $payload
             );
 
+            $inverter->parentZones()->sync([(int) $routeId]);
+
             $inverter->wasRecentlyCreated ? $created++ : $updated++;
         }
 

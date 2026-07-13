@@ -153,6 +153,8 @@ class ScaleRandomByRouteSeeder extends Seeder
                 $payload
             );
 
+            $scale->parentZones()->sync([(int) $routeId]);
+
             if ($scale->wasRecentlyCreated) {
                 $created++;
             } else {

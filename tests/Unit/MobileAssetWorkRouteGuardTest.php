@@ -25,6 +25,7 @@ class MobileAssetWorkRouteGuardTest extends TestCase
         Schema::dropIfExists('tb_roles');
         Schema::dropIfExists('tb_scales');
         Schema::dropIfExists('tb_car');
+        Schema::dropIfExists('tb_hospital');
         Schema::dropIfExists('tb_parent_zone');
         Schema::dropIfExists('tb_user');
         Schema::dropIfExists('tb_app_settings');
@@ -90,6 +91,7 @@ class MobileAssetWorkRouteGuardTest extends TestCase
             $table->id();
             $table->string('qr_code')->nullable();
             $table->string('status')->default('active');
+            $table->unsignedBigInteger('hospital_id')->nullable();
             $table->timestamps();
         });
 
@@ -97,6 +99,13 @@ class MobileAssetWorkRouteGuardTest extends TestCase
             $table->id();
             $table->unsignedBigInteger('scale_id');
             $table->unsignedBigInteger('parent_zone_id');
+            $table->timestamps();
+        });
+
+        Schema::create('tb_hospital', function (Blueprint $table) {
+            $table->id();
+            $table->string('hospital_name')->nullable();
+            $table->unsignedBigInteger('parent_zone_id')->nullable();
             $table->timestamps();
         });
 
@@ -150,6 +159,31 @@ class MobileAssetWorkRouteGuardTest extends TestCase
         ]);
 
         $msg = $this->guard->validateUserCanUse($user, MobileAssetWorkRouteGuard::KIND_SCALE, 7, 'SCA-B');
+
+        $this->assertNotNull($msg);
+        $this->assertStringContainsString('ข้ามสาย', $msg);
+    }
+
+    public function test_uses_hospital_route_when_pivot_empty(): void
+    {
+        $user = $this->makeDriver([10]);
+        DB::table('tb_hospital')->insert([
+            'id' => 50,
+            'hospital_name' => 'รพ.ทดสอบ',
+            'parent_zone_id' => 20,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tb_scales')->insert([
+            'id' => 9,
+            'qr_code' => 'SCA-HOS',
+            'status' => 'active',
+            'hospital_id' => 50,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $msg = $this->guard->validateUserCanUse($user, MobileAssetWorkRouteGuard::KIND_SCALE, 9, 'SCA-HOS');
 
         $this->assertNotNull($msg);
         $this->assertStringContainsString('ข้ามสาย', $msg);

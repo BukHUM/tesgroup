@@ -83,4 +83,54 @@ class EquipmentWorkRouteService
             }
         });
     }
+
+    /**
+     * Sync pivot สายงานจากโรงพยาบาลที่ผูกอยู่ (เฉพาะรายการที่ยังไม่มี pivot)
+     *
+     * @return array{synced: int, skipped: int}
+     */
+    public function backfillMissingPivotsFromHospital(): array
+    {
+        $synced = 0;
+        $skipped = 0;
+
+        $targets = [
+            [\App\Models\Printer::class, 'tb_printer_parent_zone', 'printer_id'],
+            [\App\Models\Scale::class, 'tb_scale_parent_zone', 'scale_id'],
+            [\App\Models\Inverter::class, 'tb_inverter_parent_zone', 'inverter_id'],
+            [\App\Models\TankQrcode::class, 'tb_tank_parent_zone', 'tank_id'],
+        ];
+
+        foreach ($targets as [$modelClass, $pivot, $fk]) {
+            if (! \App\Support\SchemaCache::hasTable($pivot)) {
+                continue;
+            }
+
+            $items = $modelClass::query()
+                ->with(['hospital.parentZone', 'parentZones'])
+                ->whereNotNull('hospital_id')
+                ->where('hospital_id', '>', 0)
+                ->get();
+
+            foreach ($items as $item) {
+                if ($item->parentZones->isNotEmpty()) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $zone = $item->hospital?->parentZone;
+                if ($zone === null || ! $zone->isRoute()) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $item->parentZones()->sync([(int) $zone->id]);
+                $synced++;
+            }
+        }
+
+        return ['synced' => $synced, 'skipped' => $skipped];
+    }
 }

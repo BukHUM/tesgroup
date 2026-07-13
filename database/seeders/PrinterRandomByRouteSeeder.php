@@ -151,6 +151,8 @@ class PrinterRandomByRouteSeeder extends Seeder
                 $payload
             );
 
+            $printer->parentZones()->sync([(int) $routeId]);
+
             if ($printer->wasRecentlyCreated) {
                 $created++;
             } else {

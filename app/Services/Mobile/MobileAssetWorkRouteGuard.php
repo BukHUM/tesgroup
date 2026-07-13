@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
  *
  * ค่าเริ่มต้น: ถ้าสินทรัพย์ผูกสายงานไว้ ต้องทับซ้อนกับสายของพนักงาน
  * ถ้าไม่ได้ผูกสายงานเลย → ใช้ได้ทุกคน
+ * ถ้า pivot ว่างแต่มีโรงพยาบาลระดับสาย → ถือว่าผูกสายตามโรงพยาบาลนั้น
  * สวิตช์ mobile_allow_cross_route_equipment = เปิด → ข้ามกฎนี้
  */
 class MobileAssetWorkRouteGuard
@@ -85,18 +86,68 @@ class MobileAssetWorkRouteGuard
             return [];
         }
 
-        if (! SchemaCache::hasTable($cfg['pivot'])) {
+        $fromPivot = [];
+        if (SchemaCache::hasTable($cfg['pivot'])) {
+            $fromPivot = DB::table($cfg['pivot'])
+                ->where($cfg['fk'], $assetId)
+                ->pluck('parent_zone_id')
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn (int $id) => $id > 0)
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        if ($fromPivot !== []) {
+            return $fromPivot;
+        }
+
+        // Seed/รายการเก่ามักผูกผ่านโรงพยาบาลแต่ยังไม่ sync pivot — ใช้สายของรพ. ถ้าเป็นระดับสาย
+        return $this->routeIdsFromLinkedHospital($kind, $assetId);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function routeIdsFromLinkedHospital(string $kind, int $assetId): array
+    {
+        $equipmentTable = match ($kind) {
+            self::KIND_SCALE => 'tb_scales',
+            self::KIND_PRINTER => 'tb_printers',
+            self::KIND_INVERTER => 'tb_inverters',
+            self::KIND_TANK => 'tb_tank_qrcde',
+            default => null,
+        };
+        if ($equipmentTable === null
+            || ! SchemaCache::hasTable($equipmentTable)
+            || ! SchemaCache::hasColumn($equipmentTable, 'hospital_id')
+            || ! SchemaCache::hasTable('tb_hospital')
+            || ! SchemaCache::hasTable('tb_parent_zone')
+        ) {
             return [];
         }
 
-        return DB::table($cfg['pivot'])
-            ->where($cfg['fk'], $assetId)
-            ->pluck('parent_zone_id')
-            ->map(fn ($id) => (int) $id)
-            ->filter(fn (int $id) => $id > 0)
-            ->unique()
-            ->values()
-            ->all();
+        $hospitalId = (int) (DB::table($equipmentTable)->where('id', $assetId)->value('hospital_id') ?? 0);
+        if ($hospitalId < 1) {
+            return [];
+        }
+
+        $zoneId = (int) (DB::table('tb_hospital')->where('id', $hospitalId)->value('parent_zone_id') ?? 0);
+        if ($zoneId < 1) {
+            return [];
+        }
+
+        $zone = DB::table('tb_parent_zone')->where('id', $zoneId)->first(['id', 'parent_id', 'applies_all_regions', 'inactive']);
+        if ($zone === null || (int) ($zone->inactive ?? 0) !== 0) {
+            return [];
+        }
+
+        $isRoute = ((int) ($zone->parent_id ?? 0) > 0) || (bool) ($zone->applies_all_regions ?? false);
+        if (! $isRoute) {
+            return [];
+        }
+
+        return [(int) $zone->id];
     }
 
     public function validateUserCanUse(

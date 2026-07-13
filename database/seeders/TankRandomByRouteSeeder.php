@@ -138,6 +138,8 @@ class TankRandomByRouteSeeder extends Seeder
                 $payload
             );
 
+            $tank->parentZones()->sync([(int) $routeId]);
+
             if ($tank->wasRecentlyCreated) {
                 $created++;
             } else {
