@@ -559,6 +559,10 @@ class MobileRemoteConfigService
      */
     public function allowCrossRouteEquipment(): bool
     {
+        if (! SchemaCache::hasTable('tb_app_settings')) {
+            return false;
+        }
+
         return $this->getBool('mobile_allow_cross_route_equipment', false);
     }
 

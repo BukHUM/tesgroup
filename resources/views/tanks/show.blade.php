@@ -7,7 +7,6 @@
     use App\Support\ThaiDateFormatter;
 
     $hospital = $tank->hospital;
-    $routeLabel = $hospital?->workRouteDisplayLabel();
     $sizeLabel = $tank->capacity <= 60 ? 'ขนาดเล็ก' : ($tank->capacity <= 150 ? 'ขนาดกลาง' : 'ขนาดใหญ่');
 
     [$statusLabel, $statusBadgeClass] = match ((int) $tank->inactive) {
@@ -129,7 +128,10 @@
                         'icon' => 'fas fa-route',
                         'accent' => 'emerald',
                     ])
-                        @include('partials.equipment-work-routes-show', ['parentZones' => $tank->parentZones])
+                        @include('partials.equipment-work-routes-show', [
+                            'parentZones' => $tank->parentZones,
+                            'hospital' => $tank->hospital,
+                        ])
                     @endcomponent
 
                     @component('partials.show-section', [

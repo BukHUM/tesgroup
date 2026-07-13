@@ -240,16 +240,12 @@
                         <td class="px-6 py-4">
                             @php
                                 $hospital = $tank->hospital;
-                                $routeLabel = $hospital?->workRouteDisplayLabel();
                                 $locLine = $tank->location_note ?: $tank->note;
                             @endphp
-                            <div class="text-sm text-primary-700 font-medium max-w-xs truncate" title="{{ $routeLabel }}">
-                                @if($routeLabel)
-                                    <i class="fas fa-road mr-1 text-primary-500 text-xs" aria-hidden="true"></i>{{ $routeLabel }}
-                                @else
-                                    <span class="text-gray-400 font-normal">สายงาน: —</span>
-                                @endif
-                            </div>
+                            @include('partials.equipment-work-route-list-cell', [
+                                'parentZones' => $tank->parentZones,
+                                'hospital' => $hospital,
+                            ])
                             <div class="text-sm text-gray-900 max-w-xs truncate" title="{{ $hospital?->hospital_name }}">
                                 {{ $hospital?->hospital_name ?? '—' }}
                             </div>

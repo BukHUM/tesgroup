@@ -393,7 +393,7 @@ class PrinterController extends Controller
 
     public function show(Printer $printer)
     {
-        $printer->load(['parentZones.parentZone']);
+        $printer->load(['parentZones.parentZone', 'hospital.parentZone.parentZone']);
 
         $operationalStatus = app(EquipmentOperationalStatusService::class)
             ->forEquipmentTable('tb_printers', (int) $printer->id, $printer->qr_code);

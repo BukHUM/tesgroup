@@ -176,7 +176,6 @@
                     @forelse($inverters as $inverter)
                     @php
                         $hospital = $inverter->hospital;
-                        $routeLabel = $hospital?->workRouteDisplayLabel();
                         $locParts = array_filter([$inverter->department, $inverter->location_detail]);
                         $locLine = $locParts !== [] ? implode(' · ', $locParts) : null;
                         $voltageLine = ($inverter->input_voltage && $inverter->output_voltage)
@@ -221,13 +220,10 @@
                             @if($inverter->frequency)<div class="text-sm text-gray-500">{{ number_format($inverter->frequency, 0) }} Hz</div>@endif
                         </td>
                         <td class="px-6 py-4">
-                            <div class="text-sm text-primary-700 font-medium max-w-xs truncate" title="{{ $routeLabel }}">
-                                @if($routeLabel)
-                                    <i class="fas fa-road mr-1 text-primary-500 text-xs" aria-hidden="true"></i>{{ $routeLabel }}
-                                @else
-                                    <span class="text-gray-400 font-normal">สายงาน: —</span>
-                                @endif
-                            </div>
+                            @include('partials.equipment-work-route-list-cell', [
+                                'parentZones' => $inverter->parentZones,
+                                'hospital' => $hospital,
+                            ])
                             <div class="text-sm text-gray-900 max-w-xs truncate" title="{{ $hospital?->hospital_name }}">
                                 {{ $hospital?->hospital_name ?? '—' }}
                             </div>

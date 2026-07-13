@@ -133,7 +133,10 @@
                         'icon' => 'fas fa-route',
                         'accent' => 'emerald',
                     ])
-                        @include('partials.equipment-work-routes-show', ['parentZones' => $printer->parentZones])
+                        @include('partials.equipment-work-routes-show', [
+                            'parentZones' => $printer->parentZones,
+                            'hospital' => $printer->hospital,
+                        ])
                     @endcomponent
 
                     @if($printer->notes)

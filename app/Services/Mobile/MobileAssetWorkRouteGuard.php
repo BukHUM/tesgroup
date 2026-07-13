@@ -169,12 +169,15 @@ class MobileAssetWorkRouteGuard
             return null;
         }
 
-        if ($user->bypassesMobileEmployeeScope()) {
-            return null;
-        }
-
-        if ($config->shouldBypassWorkRouteScopeForUser($user)) {
-            return null;
+        try {
+            if ($user->bypassesMobileEmployeeScope()) {
+                return null;
+            }
+            if ($config->shouldBypassWorkRouteScopeForUser($user)) {
+                return null;
+            }
+        } catch (\Throwable) {
+            // schema ไม่ครบ (เช่น unit test) — ไม่ข้ามกฎสายงาน
         }
 
         $assetRoutes = $this->assetRouteIds($kind, $assetId);

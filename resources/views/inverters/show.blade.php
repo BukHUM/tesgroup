@@ -16,7 +16,6 @@
     $createdAtThai = ThaiDateFormatter::dateTime($inverter->created_at);
     $updatedAtThai = ThaiDateFormatter::dateTime($inverter->updated_at);
     $hospital = $inverter->hospital;
-    $routeLabel = $hospital?->workRouteDisplayLabel();
     $fg = 'gap-3';
 @endphp
 
@@ -135,7 +134,10 @@
                         'icon' => 'fas fa-route',
                         'accent' => 'emerald',
                     ])
-                        @include('partials.equipment-work-routes-show', ['parentZones' => $inverter->parentZones])
+                        @include('partials.equipment-work-routes-show', [
+                            'parentZones' => $inverter->parentZones,
+                            'hospital' => $inverter->hospital,
+                        ])
                     @endcomponent
 
                     @component('partials.show-section', [

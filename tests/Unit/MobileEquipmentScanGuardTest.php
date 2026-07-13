@@ -23,6 +23,14 @@ class MobileEquipmentScanGuardTest extends TestCase
         Schema::dropIfExists('tb_checkin');
         Schema::dropIfExists('tb_user');
         Schema::dropIfExists('tb_scales');
+        Schema::dropIfExists('tb_app_settings');
+
+        Schema::create('tb_app_settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('key')->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
+        });
 
         Schema::create('tb_user', function (Blueprint $table) {
             $table->id();

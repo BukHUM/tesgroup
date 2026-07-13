@@ -474,6 +474,21 @@ class UserController extends Controller
                 if ($equipBlock !== null) {
                     $holder = $guard->activeHolderForEquipment($equipmentId);
 
+                    // ทีมเดิม (คนที่ถืออยู่) สแกนซ้ำโดยไม่เช็คเอาท์ — ถือว่าสำเร็จแบบ idempotent
+                    if ($holder !== null && (int) ($holder['driver_id'] ?? 0) === $updateBy) {
+                        $existingRow = $this->findPendingEquipmentCheckinRow($updateBy, $equipmentId);
+                        if ($existingRow !== null) {
+                            return response()->json([
+                                'fnsuccess' => 'true',
+                                'message' => 'อุปกรณ์นี้อยู่ในรายการของคุณแล้ว',
+                                'already_checked_in' => true,
+                                'checkin' => [$existingRow],
+                                'tankcar' => [],
+                                'appver' => $this->getAppVersion(),
+                            ], 200);
+                        }
+                    }
+
                     $payload = [
                         'fnsuccess' => 'false',
                         'message' => $equipBlock,
@@ -484,14 +499,6 @@ class UserController extends Controller
                         'tankcar' => [],
                         'appver' => $this->getAppVersion(),
                     ];
-
-                    if ($holder !== null && (int) ($holder['driver_id'] ?? 0) === $updateBy) {
-                        $existingRow = $this->findPendingEquipmentCheckinRow($updateBy, $equipmentId);
-                        if ($existingRow !== null) {
-                            $payload['checkin'] = [$existingRow];
-                            $payload['already_checked_in'] = true;
-                        }
-                    }
 
                     return response()->json($payload, 200);
                 }

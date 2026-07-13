@@ -741,6 +741,20 @@ class CheckInPrepareController {
               fallback: 'เช็คอินไม่สำเร็จ',
             );
             await _scanLog('checkin rejected: $msg', level: 'W');
+            // เซิร์ฟเวอร์เก่าอาจส่ง already_checked_in พร้อม fnsuccess=false — ยังถือว่าใช้งานได้
+            if (body is Map &&
+                body['already_checked_in'] == true &&
+                body['checkin'] is List &&
+                (body['checkin'] as List).isNotEmpty) {
+              await _results.applyCheckInList(
+                res,
+                ctx,
+                setState,
+                showOutsideFactoryAlert: false,
+                replaceAll: false,
+              );
+              return;
+            }
             if (body is Map &&
                 body['checkin'] is List &&
                 (body['checkin'] as List).isNotEmpty) {
@@ -751,9 +765,7 @@ class CheckInPrepareController {
                 showOutsideFactoryAlert: false,
                 replaceAll: false,
               );
-              final title = body['already_checked_in'] == true
-                  ? 'สแกนแล้ว'
-                  : 'สแกนไม่สำเร็จ';
+              final title = 'สแกนไม่สำเร็จ';
               if (typeProcess == 'checkin_equip') {
                 await showEquipmentScanProblemSheet(
                   ctx,

@@ -145,7 +145,10 @@
                         'icon' => 'fas fa-route',
                         'accent' => 'emerald',
                     ])
-                        @include('partials.equipment-work-routes-show', ['parentZones' => $scale->parentZones])
+                        @include('partials.equipment-work-routes-show', [
+                            'parentZones' => $scale->parentZones,
+                            'hospital' => $scale->hospital,
+                        ])
                     @endcomponent
 
                     @component('partials.show-section', [

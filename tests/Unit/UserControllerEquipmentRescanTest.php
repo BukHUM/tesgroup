@@ -27,6 +27,14 @@ class UserControllerEquipmentRescanTest extends TestCase
         Schema::dropIfExists('tb_car');
         Schema::dropIfExists('tb_department');
         Schema::dropIfExists('tb_user');
+        Schema::dropIfExists('tb_app_settings');
+
+        Schema::create('tb_app_settings', function (Blueprint $table) {
+            $table->id();
+            $table->string('key')->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
+        });
 
         Schema::create('tb_user', function (Blueprint $table) {
             $table->id();
@@ -142,12 +150,12 @@ class UserControllerEquipmentRescanTest extends TestCase
 
         $payload = $controller->checkInQrCode($request)->getData(true);
 
-        $this->assertSame('false', $payload['fnsuccess']);
+        $this->assertSame('true', $payload['fnsuccess']);
         $this->assertTrue($payload['already_checked_in'] ?? false);
         $this->assertCount(1, $payload['checkin']);
         $this->assertSame('other', $payload['checkin'][0]['data_type']);
         $this->assertSame('24', $payload['checkin'][0]['user_id']);
-        $this->assertStringContainsString('สแกนในงานนี้แล้ว', (string) ($payload['message'] ?? ''));
+        $this->assertStringContainsString('อยู่ในรายการของคุณแล้ว', (string) ($payload['message'] ?? ''));
         $this->assertSame(1, DB::table('tb_checkin')->count());
     }
 
