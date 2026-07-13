@@ -124,14 +124,20 @@ class _HospTransctionState extends State<HospTransction> {
       if (data is Map) {
         setState(() {
           _session.resultTransectionEMP.photosComplete =
-              data['photos_complete'] == true;
+              _readBoolFlag(data['photos_complete']);
           _session.resultTransectionEMP.customerConfirmed =
-              data['confirmed'] == true;
+              _readBoolFlag(data['confirmed']);
           _session.resultTransectionEMP.equipmentOnTruck =
-              data['equipment_on_truck'] == true;
+              _readBoolFlag(data['equipment_on_truck']);
         });
       }
     } catch (_) {}
+  }
+
+  static bool _readBoolFlag(dynamic value) {
+    if (value == true || value == 1) return true;
+    final s = value?.toString().trim().toLowerCase() ?? '';
+    return s == '1' || s == 'true' || s == 'yes';
   }
 
   Future<void> _reloadEmpEnvelope() async {
@@ -221,14 +227,24 @@ class _HospTransctionState extends State<HospTransction> {
       emp: _session.resultTransectionEMP,
     );
     if (!mounted) return;
+    final photosWereComplete = _session.resultTransectionEMP.photosComplete;
     if (ok) {
       setState(() {
         _session.resultTransectionEMP.customerConfirmed = true;
         _session.resultTransectionEMP.hossign = 'Y';
       });
     }
-    await _refreshConfirmationStatus();
+    // emp reload อาจทับ flags — ให้ customer-confirm/status เป็นตัวชี้ขาดทีหลังสุด
     await _reloadEmpEnvelope();
+    await _refreshConfirmationStatus();
+    if (!mounted) return;
+    if (ok &&
+        photosWereComplete &&
+        !_session.resultTransectionEMP.photosComplete) {
+      setState(() {
+        _session.resultTransectionEMP.photosComplete = true;
+      });
+    }
   }
 
   Future<void> _openTesSign() async {

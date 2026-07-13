@@ -34,7 +34,7 @@ class LineMessagingService
     }
 
     /**
-     * @return array{ok: bool, skipped?: bool, reason?: string, request_id?: string, error?: string}
+     * @return array{ok: bool, skipped?: bool, reason?: string, request_id?: string, error?: string, fallback?: bool}
      */
     public function pushText(
         string $lineUserId,
@@ -42,6 +42,89 @@ class LineMessagingService
         ?int $hospitalId = null,
         ?int $transactionId = null,
         string $messageType = 'generic',
+    ): array {
+        return $this->pushMessages(
+            $lineUserId,
+            [['type' => 'text', 'text' => $message]],
+            $hospitalId,
+            $transactionId,
+            $messageType,
+            $message,
+        );
+    }
+
+    /**
+     * ส่ง Flex Message — ถ้าไม่สำเร็จจะ fallback เป็นข้อความ altText ครั้งเดียว
+     *
+     * @param  array<string, mixed>  $contents  Flex bubble/carousel contents
+     * @return array{ok: bool, skipped?: bool, reason?: string, request_id?: string, error?: string, fallback?: bool}
+     */
+    public function pushFlex(
+        string $lineUserId,
+        array $contents,
+        string $altText,
+        ?int $hospitalId = null,
+        ?int $transactionId = null,
+        string $messageType = 'generic',
+    ): array {
+        $altText = mb_substr(trim($altText), 0, 400);
+        if ($altText === '') {
+            $altText = 'การแจ้งเตือนจาก TES';
+        }
+
+        $result = $this->pushMessages(
+            $lineUserId,
+            [[
+                'type' => 'flex',
+                'altText' => $altText,
+                'contents' => $contents,
+            ]],
+            $hospitalId,
+            $transactionId,
+            $messageType,
+            $altText,
+            notifyOnFailure: false,
+        );
+
+        if ($result['ok'] ?? false) {
+            return $result;
+        }
+
+        if ($result['skipped'] ?? false) {
+            return $result;
+        }
+
+        $fallback = $this->pushText(
+            $lineUserId,
+            $altText,
+            $hospitalId,
+            $transactionId,
+            $messageType,
+        );
+
+        if ($fallback['ok'] ?? false) {
+            $fallback['fallback'] = true;
+
+            return $fallback;
+        }
+
+        return array_merge($fallback, [
+            'error' => $result['error'] ?? $fallback['error'] ?? 'flex_and_text_failed',
+        ]);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $messages
+     * @return array{ok: bool, skipped?: bool, reason?: string, request_id?: string, error?: string}
+     */
+    private function pushMessages(
+        string $lineUserId,
+        array $messages,
+        ?int $hospitalId,
+        ?int $transactionId,
+        string $messageType,
+        string $textPreview,
+        bool $notifyOnFailure = true,
     ): array {
         if (! $this->isConfigured()) {
             $this->logMessage($hospitalId, $transactionId, $messageType, $lineUserId, 'skipped', null, 'LINE not configured');
@@ -52,9 +135,7 @@ class LineMessagingService
         $url = config('line.api_base').'/message/push';
         $body = [
             'to' => $lineUserId,
-            'messages' => [
-                ['type' => 'text', 'text' => $message],
-            ],
+            'messages' => $messages,
         ];
 
         try {
@@ -63,21 +144,25 @@ class LineMessagingService
                 ->post($url, $body);
 
             if ($response->successful()) {
-                $this->logMessage($hospitalId, $transactionId, $messageType, $lineUserId, 'sent', null, null, $message);
+                $this->logMessage($hospitalId, $transactionId, $messageType, $lineUserId, 'sent', null, null, $textPreview, $messages);
 
                 return ['ok' => true];
             }
 
             $error = 'HTTP '.$response->status().': '.$response->body();
-            $this->logMessage($hospitalId, $transactionId, $messageType, $lineUserId, 'failed', null, $error, $message);
+            $this->logMessage($hospitalId, $transactionId, $messageType, $lineUserId, 'failed', null, $error, $textPreview, $messages);
             Log::warning('LINE push failed', ['user' => $lineUserId, 'status' => $response->status()]);
-            $this->notifyLinePushFailed($lineUserId, $messageType, $error);
+            if ($notifyOnFailure) {
+                $this->notifyLinePushFailed($lineUserId, $messageType, $error);
+            }
 
             return ['ok' => false, 'error' => $error];
         } catch (\Throwable $e) {
-            $this->logMessage($hospitalId, $transactionId, $messageType, $lineUserId, 'failed', null, $e->getMessage(), $message);
+            $this->logMessage($hospitalId, $transactionId, $messageType, $lineUserId, 'failed', null, $e->getMessage(), $textPreview, $messages);
             Log::error('LINE push exception', ['message' => $e->getMessage()]);
-            $this->notifyLinePushFailed($lineUserId, $messageType, $e->getMessage());
+            if ($notifyOnFailure) {
+                $this->notifyLinePushFailed($lineUserId, $messageType, $e->getMessage());
+            }
 
             return ['ok' => false, 'error' => $e->getMessage()];
         }
@@ -213,6 +298,9 @@ class LineMessagingService
         }
     }
 
+    /**
+     * @param  list<array<string, mixed>>|null  $messages
+     */
     private function logMessage(
         ?int $hospitalId,
         ?int $transactionId,
@@ -222,7 +310,18 @@ class LineMessagingService
         ?string $requestId,
         ?string $errorMessage,
         ?string $textPreview = null,
+        ?array $messages = null,
     ): void {
+        $snapshot = null;
+        if ($textPreview !== null || $messages !== null) {
+            $snapshot = [
+                'text' => $textPreview !== null ? mb_substr($textPreview, 0, 500) : null,
+            ];
+            if ($messages !== null && isset($messages[0]['type'])) {
+                $snapshot['type'] = $messages[0]['type'];
+            }
+        }
+
         LineMessageLog::create([
             'hospital_id' => $hospitalId,
             'transaction_id' => $transactionId,
@@ -231,7 +330,7 @@ class LineMessagingService
             'status' => $status,
             'line_request_id' => $requestId,
             'error_message' => $errorMessage,
-            'payload_snapshot' => $textPreview !== null ? ['text' => mb_substr($textPreview, 0, 500)] : null,
+            'payload_snapshot' => $snapshot,
             'sent_at' => now(),
         ]);
     }

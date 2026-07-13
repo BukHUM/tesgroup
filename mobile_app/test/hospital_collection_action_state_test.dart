@@ -101,11 +101,11 @@ void main() {
     expect(ui.phase, HospitalCardActionPhase.atHospital);
     expect(ui.showDepart, isFalse);
     expect(ui.showMap, isFalse);
-    // เก็บขนครบแล้ว — ซ่อนนำถังลง/เก็บขน เหลือเช็คเอาท์
-    expect(ui.showUnload, isFalse);
-    expect(ui.enableUnload, isFalse);
-    expect(ui.showCollect, isFalse);
-    expect(ui.enableCollect, isFalse);
+    // พร้อมเช็คเอาท์แล้วยังเข้าเก็บขนต่อได้ (เช่น ลงชื่อ TES)
+    expect(ui.showUnload, isTrue);
+    expect(ui.enableUnload, isTrue);
+    expect(ui.showCollect, isTrue);
+    expect(ui.enableCollect, isTrue);
     expect(ui.showCheckOut, isTrue);
     expect(ui.enableCheckOut, isTrue);
   });
@@ -203,8 +203,8 @@ void main() {
       checkingProximity: false,
     );
     expect(ui.showCheckOut, isTrue);
-    expect(ui.showCollect, isFalse);
-    expect(ui.showUnload, isFalse);
+    expect(ui.showCollect, isTrue);
+    expect(ui.showUnload, isTrue);
   });
 
   test('resolveActiveDepartureTransactionId from list status', () {

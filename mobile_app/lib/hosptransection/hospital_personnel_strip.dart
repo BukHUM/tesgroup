@@ -53,25 +53,13 @@ class HospitalPersonnelStrip extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppTheme.primary200),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              _chip(Icons.local_shipping_outlined, carLabel),
-              _chip(Icons.person_outline, driverLabel),
-              _chip(Icons.groups_outlined, 'ทีม $workers คน'),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            emp.personnelSource == 'shift'
-                ? 'จากการเริ่มงานวันนี้ — ไม่ต้องสแกนซ้ำ'
-                : 'ทีมปฏิบัติงาน',
-            style: AppTheme.prompt(fontSize: 11, color: AppTheme.gray600),
-          ),
+          _chip(Icons.local_shipping_outlined, carLabel),
+          _chip(Icons.person_outline, driverLabel),
+          _chip(Icons.groups_outlined, 'ทีม $workers คน'),
         ],
       ),
     );

@@ -6,6 +6,7 @@ use App\Models\Hospital;
 use App\Models\HospitalLineRecipient;
 use App\Models\Transaction;
 use App\Support\GeoDistance;
+use App\Support\LineCollectionFlexBuilder;
 use App\Support\PortalUrl;
 use Illuminate\Support\Collection;
 
@@ -68,7 +69,7 @@ class LineCollectionNotificationService
             $targetHospital,
             $transaction,
             'departure',
-            $this->buildDepartureMessage($transaction, $targetHospital),
+            $this->flexDeparture($transaction, $targetHospital),
         );
 
         if ($result['any_sent']) {
@@ -150,7 +151,7 @@ class LineCollectionNotificationService
             $hospital,
             $transaction,
             'near_arrival',
-            $this->buildNearArrivalMessage($transaction, $hospital, $distanceKm),
+            $this->flexNearArrival($transaction, $hospital, $distanceKm),
         );
 
         if ($result['any_sent']) {
@@ -191,7 +192,7 @@ class LineCollectionNotificationService
             $hospital,
             $transaction,
             'hospital_checkin',
-            $this->buildHospitalCheckInMessage($transaction, $hospital),
+            $this->flexHospitalCheckIn($transaction, $hospital),
         );
 
         if ($result['any_sent']) {
@@ -231,7 +232,7 @@ class LineCollectionNotificationService
             $hospital,
             $transaction,
             'hospital_checkout',
-            $this->buildHospitalCheckOutMessage($transaction, $hospital),
+            $this->flexHospitalCheckOut($transaction, $hospital),
         );
 
         if ($result['any_sent']) {
@@ -279,7 +280,7 @@ class LineCollectionNotificationService
             $hospital,
             $transaction,
             'customer_confirm',
-            $this->buildAwaitingCustomerConfirmMessage($transaction, $hospital),
+            $this->flexAwaitingCustomerConfirm($transaction, $hospital),
         );
 
         if ($result['any_sent']) {
@@ -327,7 +328,7 @@ class LineCollectionNotificationService
             $hospital,
             $transaction,
             'customer_confirmed',
-            $this->buildCustomerConfirmedMessage($transaction, $hospital),
+            $this->flexCustomerConfirmed($transaction, $hospital),
         );
 
         if ($result['any_sent']) {
@@ -368,10 +369,11 @@ class LineCollectionNotificationService
 
     public function sendTestToHospital(Hospital $hospital, string $lineUserId): array
     {
-        $message = '[TES] ทดสอบการแจ้งเตือน LINE — '.$hospital->hospital_name;
-        $push = $this->lineMessaging->pushText(
+        $flex = LineCollectionFlexBuilder::testPush($hospital->hospital_name);
+        $push = $this->lineMessaging->pushFlex(
             $lineUserId,
-            $message,
+            $flex['contents'],
+            $flex['altText'],
             $hospital->id,
             null,
             'test',
@@ -379,7 +381,9 @@ class LineCollectionNotificationService
 
         return [
             'ok' => $push['ok'] ?? false,
-            'message' => ($push['ok'] ?? false) ? 'ส่งข้อความทดสอบแล้ว' : ($push['error'] ?? $push['reason'] ?? 'ส่งไม่สำเร็จ'),
+            'message' => ($push['ok'] ?? false)
+                ? (($push['fallback'] ?? false) ? 'ส่งข้อความทดสอบแล้ว (fallback ข้อความ)' : 'ส่งการ์ดทดสอบแล้ว')
+                : ($push['error'] ?? $push['reason'] ?? 'ส่งไม่สำเร็จ'),
         ];
     }
 
@@ -401,13 +405,14 @@ class LineCollectionNotificationService
     }
 
     /**
+     * @param  array{altText: string, contents: array<string, mixed>}  $flex
      * @return array{any_sent: bool, sent_count: int, message: string, errors: array<int, string>}
      */
     private function broadcastToHospital(
         Hospital $hospital,
         Transaction $transaction,
         string $messageType,
-        string $text,
+        array $flex,
     ): array {
         if (! $hospital->line_notify_enabled) {
             return [
@@ -431,9 +436,10 @@ class LineCollectionNotificationService
         $sent = 0;
         $errors = [];
         foreach ($recipients as $recipient) {
-            $push = $this->lineMessaging->pushText(
+            $push = $this->lineMessaging->pushFlex(
                 $recipient->line_user_id,
-                $text,
+                $flex['contents'],
+                $flex['altText'],
                 $hospital->id,
                 $transaction->id,
                 $messageType,
@@ -466,66 +472,69 @@ class LineCollectionNotificationService
             ->get();
     }
 
-    private function buildDepartureMessage(Transaction $transaction, Hospital $hospital): string
+    /** @return array{altText: string, contents: array<string, mixed>} */
+    private function flexDeparture(Transaction $transaction, Hospital $hospital): array
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
         $trackUrl = $this->driverTrack->trackUrl($transaction->fresh());
 
-        return "ทีม TES กำลังเดินทางไป {$hospital->hospital_name} รหัสงาน {$ref}\nติดตามตำแหน่ง: {$trackUrl}";
+        return LineCollectionFlexBuilder::departure($hospital->hospital_name, $ref, $trackUrl);
     }
 
-    private function buildNearArrivalMessage(Transaction $transaction, Hospital $hospital, float $distanceKm): string
+    /** @return array{altText: string, contents: array<string, mixed>} */
+    private function flexNearArrival(Transaction $transaction, Hospital $hospital, float $distanceKm): array
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
-        $km = number_format($distanceKm, 1);
         $trackUrl = $transaction->track_token
             ? $this->driverTrack->trackUrl($transaction)
             : '';
 
-        $suffix = $trackUrl !== '' ? "\nติดตามตำแหน่ง: {$trackUrl}" : '';
-
-        return "ใกล้ถึง {$hospital->hospital_name} แล้ว (ประมาณ {$km} กม.) รหัสงาน {$ref}{$suffix}";
+        return LineCollectionFlexBuilder::nearArrival($hospital->hospital_name, $ref, $distanceKm, $trackUrl);
     }
 
-    private function buildHospitalCheckInMessage(Transaction $transaction, Hospital $hospital): string
+    /** @return array{altText: string, contents: array<string, mixed>} */
+    private function flexHospitalCheckIn(Transaction $transaction, Hospital $hospital): array
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
 
-        return "ทีม TES ถึงหน้างานแล้วที่ {$hospital->hospital_name} รหัสงาน {$ref}\nกำลังเริ่มเก็บขน";
+        return LineCollectionFlexBuilder::hospitalCheckIn($hospital->hospital_name, $ref);
     }
 
-    private function buildHospitalCheckOutMessage(Transaction $transaction, Hospital $hospital): string
+    /** @return array{altText: string, contents: array<string, mixed>} */
+    private function flexHospitalCheckOut(Transaction $transaction, Hospital $hospital): array
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
         $surveyUrl = $transaction->survey_token
             ? url('/survey/'.$transaction->survey_token)
             : $this->collectionSurvey->surveyUrl($transaction);
 
-        return "เก็บขนที่ {$hospital->hospital_name} เสร็จสิ้นแล้ว (ออกจากหน้างาน) รหัสงาน {$ref}\nกรุณาประเมินบริการ: {$surveyUrl}";
+        return LineCollectionFlexBuilder::hospitalCheckOut($hospital->hospital_name, $ref, $surveyUrl ?: '');
     }
 
-    private function buildAwaitingCustomerConfirmMessage(Transaction $transaction, Hospital $hospital): string
+    /** @return array{altText: string, contents: array<string, mixed>} */
+    private function flexAwaitingCustomerConfirm(Transaction $transaction, Hospital $hospital): array
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
         $portalUrl = PortalUrl::transaction((int) $transaction->id);
 
-        return "ทีม TES ถ่ายรูปหลักฐานครบแล้ว รอลูกค้ายืนยันน้ำหนัก\n{$hospital->hospital_name} รหัสงาน {$ref}\n".
-            "หากไม่อยู่หน้างาน กรุณาเข้าพอร์ทัลลูกค้าเพื่อตรวจสอบรูป/น้ำหนักและกรอก PIN:\n{$portalUrl}";
+        return LineCollectionFlexBuilder::awaitingCustomerConfirm($hospital->hospital_name, $ref, $portalUrl);
     }
 
-    private function buildCustomerConfirmedMessage(Transaction $transaction, Hospital $hospital): string
+    /** @return array{altText: string, contents: array<string, mixed>} */
+    private function flexCustomerConfirmed(Transaction $transaction, Hospital $hospital): array
     {
         $ref = $transaction->ref_no ?: '#'.$transaction->id;
 
-        return "ลูกค้ายืนยันน้ำหนักแล้ว\n{$hospital->hospital_name} รหัสงาน {$ref}\nขอบคุณที่ยืนยัน — ทีม TES จะดำเนินการขั้นถัดไป";
+        return LineCollectionFlexBuilder::customerConfirmed($hospital->hospital_name, $ref);
     }
 
     /**
+     * @param  array{altText: string, contents: array<string, mixed>}  $flex
      * @return array{line_sent: bool, line_recipients: int, line_errors?: list<string>|null}
      */
-    public function notifyBacklogResolution(Hospital $hospital, Transaction $transaction, string $text): array
+    public function notifyBacklogResolution(Hospital $hospital, Transaction $transaction, array $flex): array
     {
-        $result = $this->broadcastToHospital($hospital, $transaction, 'backlog_resolution', $text);
+        $result = $this->broadcastToHospital($hospital, $transaction, 'backlog_resolution', $flex);
 
         return [
             'line_sent' => $result['any_sent'],

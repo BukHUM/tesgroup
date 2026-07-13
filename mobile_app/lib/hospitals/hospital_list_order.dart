@@ -14,6 +14,43 @@ double? parseHospitalCoordinate(String? raw) {
   return double.tryParse(s);
 }
 
+/// กำลังดำเนินการ: เดินทางล่าสุดขึ้นก่อน — เช็คเอาท์แล้วไปท้าย
+List<HospitalsModel> orderInProgressHospitalList(List<HospitalsModel> items) {
+  if (items.length < 2) {
+    return List<HospitalsModel>.from(items);
+  }
+
+  final copy = List<HospitalsModel>.from(items);
+  copy.sort((a, b) {
+    final aOut = a.hasHospitalCheckedOut ? 1 : 0;
+    final bOut = b.hasHospitalCheckedOut ? 1 : 0;
+    if (aOut != bOut) {
+      return aOut.compareTo(bOut);
+    }
+
+    final da = departureStartedAtMs(a.departureStartedAt);
+    final db = departureStartedAtMs(b.departureStartedAt);
+    final byDeparture = db.compareTo(da);
+    if (byDeparture != 0) {
+      return byDeparture;
+    }
+
+    return b.id.compareTo(a.id);
+  });
+  return copy;
+}
+
+/// Parse `departure_started_at` to epoch ms; unknown/empty → 0 (older).
+int departureStartedAtMs(String? raw) {
+  final s = (raw ?? '').trim();
+  if (s.isEmpty || s.toLowerCase() == 'null') {
+    return 0;
+  }
+  final normalized = s.contains('T') ? s : s.replaceFirst(' ', 'T');
+  final parsed = DateTime.tryParse(normalized);
+  return parsed?.millisecondsSinceEpoch ?? 0;
+}
+
 /// Keeps today before scheduled (matches server builder); sorts each group by GPS.
 List<HospitalsModel> orderHospitalCollectionList(
   List<HospitalsModel> items, {

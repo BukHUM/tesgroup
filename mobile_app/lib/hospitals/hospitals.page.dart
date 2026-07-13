@@ -432,6 +432,10 @@ class _HospitalsState extends State<Hospitals> {
         radiusKm: _searchRadiusKm!,
       );
     }
+    // กำลังดำเนินการ: เดินทางล่าสุดก่อน — เช็คเอาท์แล้วไปท้าย
+    if (_activeStatsFilter == HospitalStatsFilter.inProgress) {
+      return orderInProgressHospitalList(list);
+    }
     // เรียงใกล้สุดทุกครั้งที่แสดง — ไม่พึ่งลำดับจาก API/cache ที่อาจถูกเขียนทับ
     return orderHospitalCollectionList(
       list,

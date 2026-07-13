@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Hospital;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Support\LineCollectionFlexBuilder;
+use App\Support\PortalUrl;
 use App\Support\TransactionBacklogReason;
 use App\Support\TransactionRefNo;
 use Carbon\Carbon;
@@ -36,7 +38,7 @@ class BacklogResolutionLineNotifier
             return ['line_sent' => false, 'line_recipients' => 0];
         }
 
-        $text = $this->buildMessage(
+        $flex = $this->buildFlex(
             $source,
             $hospital,
             $action,
@@ -47,10 +49,13 @@ class BacklogResolutionLineNotifier
             $reasonNote,
         );
 
-        return $this->lineCollection->notifyBacklogResolution($hospital, $source, $text);
+        return $this->lineCollection->notifyBacklogResolution($hospital, $source, $flex);
     }
 
-    private function buildMessage(
+    /**
+     * @return array{altText: string, contents: array<string, mixed>}
+     */
+    private function buildFlex(
         Transaction $source,
         Hospital $hospital,
         string $action,
@@ -59,36 +64,40 @@ class BacklogResolutionLineNotifier
         User $resolver,
         string $reasonCode,
         ?string $reasonNote,
-    ): string {
+    ): array {
         $ref = TransactionRefNo::display($source->ref_no, $source->id);
         $oldDate = $source->doc_date?->format('d/m/Y') ?? '-';
         $actionLabel = TransactionBacklogReason::actionLabel($action);
         $reasonLabel = TransactionBacklogReason::label($reasonCode);
         $resolverName = trim((string) ($resolver->full_name ?: $resolver->uname));
 
-        $lines = [
-            '[แจ้งจัดการงานเก็บขน]',
-            'โรงพยาบาล: '.$hospital->hospital_name,
-            'รายการ: '.$ref,
-            'วันเดิม: '.$oldDate,
-            'การดำเนินการ: '.$actionLabel,
+        $rows = [
+            ['label' => 'วันเดิม', 'value' => $oldDate],
+            ['label' => 'การดำเนินการ', 'value' => $actionLabel],
         ];
 
         if ($targetDocDate) {
-            $lines[] = 'วันใหม่: '.$targetDocDate->format('d/m/Y');
+            $rows[] = ['label' => 'วันใหม่', 'value' => $targetDocDate->format('d/m/Y')];
         }
 
         if ($target) {
-            $lines[] = 'รวมเข้ารายการ: '.TransactionRefNo::display($target->ref_no, $target->id);
+            $rows[] = [
+                'label' => 'รวมเข้ารายการ',
+                'value' => TransactionRefNo::display($target->ref_no, $target->id),
+            ];
         }
 
-        $lines[] = 'เหตุผล: '.$reasonLabel;
+        $rows[] = ['label' => 'เหตุผล', 'value' => $reasonLabel];
         if ($reasonNote !== null && trim($reasonNote) !== '') {
-            $lines[] = 'หมายเหตu: '.trim($reasonNote);
+            $rows[] = ['label' => 'หมายเหตุ', 'value' => trim($reasonNote)];
         }
+        $rows[] = ['label' => 'แก้ไขโดย', 'value' => $resolverName !== '' ? $resolverName : '-'];
 
-        $lines[] = 'แก้ไขโดย: '.$resolverName;
-
-        return implode("\n", $lines);
+        return LineCollectionFlexBuilder::backlogResolution(
+            $hospital->hospital_name,
+            $ref,
+            $rows,
+            PortalUrl::transaction((int) $source->id),
+        );
     }
 }

@@ -319,7 +319,9 @@ class _HospitalCollectionDetailActionsState
                   child: HospitalCollectionActionButton(
                     label: 'เก็บขน',
                     subtitle: ui.enableCollect
-                        ? '${Services().fnnum(d.sumwg, 2)} กก'
+                        ? (ui.showCheckOut
+                            ? 'ทำต่อ / ลงชื่อ'
+                            : '${Services().fnnum(d.sumwg, 2)} กก')
                         : ui.workBlockedHint,
                     icon: HospitalCollectionActionIcons.collect,
                     gradientColors: AppGradients.factory,

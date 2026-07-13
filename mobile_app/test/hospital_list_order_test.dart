@@ -113,4 +113,41 @@ void main() {
     expect(formatHospitalDistanceKm(25.34), '25.3 กม.');
     expect(formatHospitalDistanceKm(9.12), '9.1 กม.');
   });
+
+  test('orderInProgressHospitalList puts latest departure first and checked-out last', () {
+    final checkedOutOld = HospitalsModel(
+      id: '1',
+      status: 'en_route_factory',
+      departureStartedAt: '2026-07-13 08:00:00',
+      listGroup: 'today',
+    );
+    final checkedOutNew = HospitalsModel(
+      id: '2',
+      status: 'en_route_factory',
+      departureStartedAt: '2026-07-13 09:00:00',
+      listGroup: 'today',
+    );
+    final departingLatest = HospitalsModel(
+      id: '3',
+      status: 'departing',
+      departureStartedAt: '2026-07-13 10:30:00',
+      listGroup: 'today',
+    );
+    final inProgressEarlier = HospitalsModel(
+      id: '4',
+      status: 'in_progress',
+      departureStartedAt: '2026-07-13 09:30:00',
+      checkedInAt: '2026-07-13 09:45:00',
+      listGroup: 'today',
+    );
+
+    final ordered = orderInProgressHospitalList([
+      checkedOutOld,
+      departingLatest,
+      checkedOutNew,
+      inProgressEarlier,
+    ]);
+
+    expect(ordered.map((e) => e.id).toList(), ['3', '4', '2', '1']);
+  });
 }

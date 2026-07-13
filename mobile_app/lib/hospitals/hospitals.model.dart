@@ -36,6 +36,8 @@ class HospitalsModel {
     String listGroup;
     String scheduleTimeLabel;
     String checkedInAt;
+    /// เวลาเริ่มเดินทางจาก API (`departure_started_at`)
+    String departureStartedAt;
     String driverId;
     /// ตรงสถิติ「ต้องเข้าตามกำหนด」จาก API (งานค้าง + มีตารางเก็บวันนี้)
     bool scheduledDueStat;
@@ -79,6 +81,7 @@ class HospitalsModel {
       this.listGroup = 'today',
       this.scheduleTimeLabel = '',
       this.checkedInAt = '',
+      this.departureStartedAt = '',
       this.driverId = '',
       this.scheduledDueStat = false,
       this.pendingBacklogStat = false,
@@ -152,6 +155,7 @@ class HospitalsModel {
       listGroup: json['list_group']?.toString() ?? '',
       scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
       checkedInAt: json['checked_in_at']?.toString() ?? '',
+      departureStartedAt: json['departure_started_at']?.toString() ?? '',
       driverId: json['driver_id']?.toString() ?? '',
       scheduledDueStat: _parseBool(json['scheduled_due']),
       pendingBacklogStat: _parseBool(json['pending_backlog']),
@@ -175,6 +179,10 @@ class HospitalsModel {
       status == 'in_progress' ||
       status == 'en_route_factory';
   bool get isCompleted => status == 'completed';
+
+  /// เช็คเอาท์จาก รพ. แล้ว (กำลังไปศูนย์กำจัด)
+  bool get hasHospitalCheckedOut =>
+      status.trim().toLowerCase() == 'en_route_factory';
 
   /// เสร็จฝั่งคนขับ — รวมชั่งทั้งคันแล้ว (รออนุมัติโรง)
   bool get isDriverStatsCompleted => isCompleted || factoryWeighingComplete;
@@ -216,6 +224,7 @@ class HospitalsModel {
       data['list_group']=listGroup;
       data['schedule_time_label']=scheduleTimeLabel;
       data['checked_in_at']=checkedInAt;
+      data['departure_started_at']=departureStartedAt;
       data['driver_id']=driverId;
       data['scheduled_due']=scheduledDueStat;
       data['pending_backlog']=pendingBacklogStat;
@@ -271,6 +280,7 @@ class HospitalsModel {
       listGroup: json['list_group']?.toString() ?? '',
       scheduleTimeLabel: json['schedule_time_label']?.toString() ?? '',
       checkedInAt: json['checked_in_at']?.toString() ?? '',
+      departureStartedAt: json['departure_started_at']?.toString() ?? '',
       driverId: json['driver_id']?.toString() ?? '',
       scheduledDueStat: _parseBool(json['scheduled_due']),
       pendingBacklogStat: _parseBool(json['pending_backlog']),

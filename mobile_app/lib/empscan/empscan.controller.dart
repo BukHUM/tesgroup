@@ -174,12 +174,12 @@ class EmpSacnController {
         facsignname = body['fac_sign_name'];
         final cc = body['customer_confirmation'];
         if (cc is Map) {
-          customerConfirmed = cc['confirmed'] == true;
-          photosComplete = cc['photos_complete'] == true;
-          equipmentOnTruck = cc['equipment_on_truck'] == true;
+          customerConfirmed = _flagTrue(cc['confirmed']);
+          photosComplete = _flagTrue(cc['photos_complete']);
+          equipmentOnTruck = _flagTrue(cc['equipment_on_truck']);
           customerSignMode = cc['customer_sign_mode']?.toString() ?? '';
         }
-        personnelReady = body['personnel_ready'] == true;
+        personnelReady = _flagTrue(body['personnel_ready']);
         personnelSource = body['personnel_source']?.toString() ?? '';
       }
     }
@@ -224,6 +224,12 @@ class EmpSacnController {
     result.customerSignMode = customerSignMode;
     
     return result;
+  }
+
+  static bool _flagTrue(dynamic value) {
+    if (value == true || value == 1) return true;
+    final s = value?.toString().trim().toLowerCase() ?? '';
+    return s == '1' || s == 'true' || s == 'yes';
   }
 
   Color setColor(EmpScanModel data) {
