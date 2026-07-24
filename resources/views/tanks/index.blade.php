@@ -194,6 +194,7 @@
                         <td class="px-6 py-4 whitespace-nowrap">
                             @include('partials.equipment-photo-list-thumb', [
                                 'photoPath' => $tank->photo_path,
+                                'lightboxTitle' => 'รูปถัง '.$tank->tank_code,
                                 'fallbackIcon' => 'fa-trash-alt',
                                 'fallbackBg' => 'bg-blue-50',
                                 'fallbackText' => 'text-blue-400',
