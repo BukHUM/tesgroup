@@ -38,6 +38,16 @@ class _PrintReceiptState extends State<PrintReceipt> {
   void initState() {
     super.initState();
     _thermal = _extractThermal(widget.data);
+    printFlowLog(
+      'print_page_open',
+      null,
+      'I',
+      {
+        if (_docno.isNotEmpty) 'docno': _docno,
+        'has_thermal': _thermal != null,
+        'has_preview': _previewBytes() != null,
+      },
+    );
     _loadDevices();
   }
 
@@ -99,6 +109,15 @@ class _PrintReceiptState extends State<PrintReceipt> {
   Future<void> _printTo(BluetoothDevice device) async {
     final thermal = _thermal;
     if (thermal == null) {
+      printFlowWarn(
+        'print_ui_no_thermal',
+        'missing_payload',
+        extra: {
+          'address': device.address,
+          if (device.name != null) 'device': device.name,
+          if (_docno.isNotEmpty) 'docno': _docno,
+        },
+      );
       await Services().alertOK(
         context,
         'พิมพ์ใบเสร็จ',
@@ -110,7 +129,25 @@ class _PrintReceiptState extends State<PrintReceipt> {
     setState(() => _printing = true);
     final loading = Services().loadingService(context)..show();
     try {
+      printFlowLog(
+        'build_ticket_start',
+        null,
+        'I',
+        {
+          'address': device.address,
+          if (device.name != null) 'device': device.name,
+          if (_docno.isNotEmpty) 'docno': _docno,
+        },
+      );
       final bytes = await ThermalReceiptTicket.buildBytes(thermal);
+      printFlowLog(
+        'build_ticket_ok',
+        'bytes=${bytes.length}',
+        'I',
+        {
+          if (_docno.isNotEmpty) 'docno': _docno,
+        },
+      );
       final result = await _printerService.printBytes(
         device.address,
         bytes,
