@@ -193,7 +193,7 @@
 - [x] ส่งพิกัดทุก **90 วินาที** ผ่าน `DriverLocationTrackService` (ตาม Gate A8)
 - [x] **ไม่ทำ** UI แผนที่ในแอป (ตาม Gate A9)
 - [x] หยุดส่งเมื่อลายเซ็น รพ. (`hos`) หรือ logout
-- [ ] (Android) พิจารณา foreground service ถ้าต้องส่งต่อเมื่อจอปิด
+- [x] (Android) foreground service ผ่าน geolocator — ส่งพิกัดต่อได้เมื่อจอปิด / แอปพื้นหลัง
 
 ### 3.3 ทดสอบ Phase 3
 

@@ -12,6 +12,7 @@ import 'package:flutterapp/login/login.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/login/login_session.dart';
+import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/services/mobile_outbox_sync_service.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
@@ -74,6 +75,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     MobileConfigService.instance.addListener(_onRemoteConfigChanged);
     _startMaintenancePoll();
+    // Cold start after process death — restart FGS if a trip was in progress.
+    unawaited(DriverLocationTrackService.instance.resumeIfStored());
   }
 
   @override
@@ -109,6 +112,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(MobileOutboxSyncService.instance.flushPending());
+      unawaited(DriverLocationTrackService.instance.resumeIfStored());
       unawaited(_recheckSessionAfterResume());
     }
   }

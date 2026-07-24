@@ -36,6 +36,7 @@ stateDiagram-v2
 - **มือถือ:** ปุ่ม 「กำลังเดินทางไป รพ.」 (`hospitals.page.dart`) → `POST /api/mobile/transaction/start-departure`
 - **Server:** ตั้ง `departure_started_at`, `next_hospital_id`, สร้าง `track_token`, ส่ง LINE ครั้งที่ 1
 - **แอป:** ส่งพิกัดทุก **1–2 นาที** (`DriverLocationTrackService`, 90 วินาที) → `report-location`
+  - Android: **Foreground Service** + notification «กำลังส่งตำแหน่งรถเก็บขน» — ส่งต่อได้ตอนล็อกจอ / สลับแอป (ไม่รอด Force stop)
 
 ### 2. ใกล้ถึง
 

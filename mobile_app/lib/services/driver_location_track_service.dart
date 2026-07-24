@@ -1,28 +1,40 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/services/line_departure_api.dart';
-import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// ส่งพิกัดไป server ทุก ~90 วินาที ขณะกำลังเดินทางไป รพ. (ตามแผน 1–2 นาที)
+/// ส่งพิกัดไป server ทุก ~90 วินาที ขณะกำลังเดินทางไป รพ.
+///
+/// Android: ใช้ Geolocator Foreground Service + notification เพื่อส่งต่อได้ตอนล็อกจอ /
+/// สลับแอป (ไม่รอด Force stop)
 class DriverLocationTrackService {
   DriverLocationTrackService._();
-  static final DriverLocationTrackService instance = DriverLocationTrackService._();
+  static final DriverLocationTrackService instance =
+      DriverLocationTrackService._();
 
   static const Duration reportInterval = Duration(seconds: 90);
   static const String _prefTxnId = 'driver_track_transaction_id';
   static const String _prefHospitalId = 'driver_track_hospital_id';
 
   Timer? _timer;
+  StreamSubscription<Position>? _positionSub;
   String? _activeTransactionId;
   String? _activeHospitalId;
+  DateTime? _lastReportAt;
+  bool _sendInFlight = false;
 
   String? get activeTransactionId => _activeTransactionId;
+
+  bool get isListening =>
+      _positionSub != null || (_timer != null && _timer!.isActive);
 
   bool isTrackingTransaction(String transactionId) {
     return _activeTransactionId == transactionId;
@@ -43,6 +55,8 @@ class DriverLocationTrackService {
       }
     }
 
+    await _ensureNotificationPermission();
+
     stop();
 
     final body = await LineDepartureApi.startDeparture(
@@ -59,7 +73,7 @@ class DriverLocationTrackService {
       _activeTransactionId = transactionId;
       _activeHospitalId = hospitalId;
       await _persistActive();
-      _startTimer();
+      await _startTracking();
       unawaited(_sendLocationOnce());
       return DepartureStartResult.ok(
         hospitalName: hospitalName,
@@ -79,13 +93,18 @@ class DriverLocationTrackService {
     _activeTransactionId = transactionId;
     _activeHospitalId = hospitalId;
     await _persistActive();
-    _startTimer();
+    await _startTracking();
 
     unawaited(_sendLocationOnce());
 
-    final lineSent = body['line_sent'] == true || body['line_sent']?.toString() == 'true';
+    final lineSent =
+        body['line_sent'] == true || body['line_sent']?.toString() == 'true';
     final message = body['message']?.toString() ?? '';
     final trackUrl = body['track_url']?.toString();
+
+    await AppFileLogger.instance.log(
+      '[TRACK] startDeparture txn=$transactionId hos=$hospitalId',
+    );
 
     return DepartureStartResult.ok(
       hospitalName: hospitalName,
@@ -95,33 +114,114 @@ class DriverLocationTrackService {
     );
   }
 
-  /// กลับมาเปิดแอป — ส่งพิกัดต่อถ้ายังมีงานที่ติดตามอยู่
+  /// กลับมาเปิดแอป / cold start — ส่งพิกัดต่อถ้ายังมีงานที่ติดตามอยู่
   Future<void> resumeIfStored() async {
-    if (_activeTransactionId != null) return;
+    if (_activeTransactionId == null) {
+      final prefs = await SharedPreferences.getInstance();
+      final txnId = prefs.getString(_prefTxnId);
+      if (txnId == null || txnId.isEmpty) return;
 
-    final prefs = await SharedPreferences.getInstance();
-    final txnId = prefs.getString(_prefTxnId);
-    if (txnId == null || txnId.isEmpty) return;
+      _activeTransactionId = txnId;
+      _activeHospitalId = prefs.getString(_prefHospitalId);
+    }
 
-    _activeTransactionId = txnId;
-    _activeHospitalId = prefs.getString(_prefHospitalId);
-    _startTimer();
+    if (_activeTransactionId == null || _activeTransactionId!.isEmpty) {
+      return;
+    }
+
+    if (isListening) {
+      return;
+    }
+
+    await _ensureNotificationPermission();
+    await _startTracking();
     unawaited(_sendLocationOnce());
+    await AppFileLogger.instance.log(
+      '[TRACK] resumeIfStored txn=$_activeTransactionId',
+    );
   }
 
   void stop() {
+    final had = _activeTransactionId;
     _timer?.cancel();
     _timer = null;
+    final sub = _positionSub;
+    _positionSub = null;
+    unawaited(sub?.cancel());
     _activeTransactionId = null;
     _activeHospitalId = null;
+    _lastReportAt = null;
+    _sendInFlight = false;
     unawaited(_clearPersisted());
+    if (had != null && had.isNotEmpty) {
+      unawaited(AppFileLogger.instance.log('[TRACK] stop txn=$had'));
+    }
   }
 
-  void _startTimer() {
+  Future<void> _startTracking() async {
     _timer?.cancel();
+    _timer = null;
+    await _positionSub?.cancel();
+    _positionSub = null;
+
+    if (kIsWeb) {
+      return;
+    }
+
+    if (Platform.isAndroid) {
+      try {
+        final settings = AndroidSettings(
+          accuracy: LocationAccuracy.medium,
+          distanceFilter: 25,
+          intervalDuration: reportInterval,
+          foregroundNotificationConfig: const ForegroundNotificationConfig(
+            notificationTitle: 'TES WTMS',
+            notificationText: 'กำลังส่งตำแหน่งรถเก็บขน',
+            notificationChannelName: 'ติดตามตำแหน่งรถ',
+            notificationIcon:
+                AndroidResource(name: 'ic_launcher', defType: 'mipmap'),
+            enableWakeLock: true,
+            setOngoing: true,
+          ),
+        );
+
+        _positionSub = Geolocator.getPositionStream(locationSettings: settings)
+            .listen(
+          (Position pos) {
+            unawaited(_onPosition(pos));
+          },
+          onError: (Object e) {
+            unawaited(
+              AppFileLogger.instance.log(
+                '[TRACK] position stream error: $e',
+                level: 'W',
+              ),
+            );
+          },
+          cancelOnError: false,
+        );
+        await AppFileLogger.instance.log('[TRACK] Android FGS stream started');
+        return;
+      } catch (e) {
+        await AppFileLogger.instance.log(
+          '[TRACK] FGS stream failed, fallback timer: $e',
+          level: 'W',
+        );
+      }
+    }
+
     _timer = Timer.periodic(reportInterval, (_) {
       unawaited(_sendLocationOnce());
     });
+  }
+
+  Future<void> _onPosition(Position pos) async {
+    final now = DateTime.now();
+    if (_lastReportAt != null &&
+        now.difference(_lastReportAt!) < reportInterval) {
+      return;
+    }
+    await _reportPosition(pos);
   }
 
   Future<void> _sendLocationOnce() async {
@@ -132,7 +232,10 @@ class DriverLocationTrackService {
 
     final status = await GpsRequirement.evaluate();
     if (status != GpsRequirementStatus.ok) {
-      appDebugLog('driver track: GPS not ready ($status)');
+      await AppFileLogger.instance.log(
+        '[TRACK] GPS not ready ($status)',
+        level: 'W',
+      );
       return;
     }
 
@@ -142,13 +245,55 @@ class DriverLocationTrackService {
           accuracy: LocationAccuracy.medium,
         ),
       );
-      await LineDepartureApi.reportLocation(
+      await _reportPosition(pos);
+    } catch (e) {
+      await AppFileLogger.instance.log(
+        '[TRACK] getCurrentPosition error: $e',
+        level: 'W',
+      );
+    }
+  }
+
+  Future<void> _reportPosition(Position pos) async {
+    final txnId = _activeTransactionId;
+    if (txnId == null || txnId.isEmpty) return;
+    if (_sendInFlight) return;
+
+    _sendInFlight = true;
+    try {
+      final body = await LineDepartureApi.reportLocation(
         transactionId: txnId,
         latitude: pos.latitude,
         longitude: pos.longitude,
       );
+      _lastReportAt = DateTime.now();
+      final ok = body != null && body['fnsuccess']?.toString() == 'true';
+      await AppFileLogger.instance.log(
+        '[TRACK] report txn=$txnId lat=${pos.latitude.toStringAsFixed(5)} '
+        'lng=${pos.longitude.toStringAsFixed(5)} ok=$ok',
+      );
     } catch (e) {
-      appDebugLog('driver track location error: $e');
+      await AppFileLogger.instance.log(
+        '[TRACK] reportLocation error: $e',
+        level: 'W',
+      );
+    } finally {
+      _sendInFlight = false;
+    }
+  }
+
+  Future<void> _ensureNotificationPermission() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      final status = await Permission.notification.status;
+      if (!status.isGranted) {
+        await Permission.notification.request();
+      }
+    } catch (e) {
+      await AppFileLogger.instance.log(
+        '[TRACK] notification permission: $e',
+        level: 'W',
+      );
     }
   }
 
