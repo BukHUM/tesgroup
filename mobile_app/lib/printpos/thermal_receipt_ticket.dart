@@ -1,7 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
+import 'package:flutterapp/printpos/print_flow_log.dart';
 import 'package:flutterapp/printpos/thermal_esc_pos_builder.dart';
+import 'package:flutterapp/printpos/thermal_receipt_weight_row.dart';
 import 'package:flutterapp/printpos/thermal_thai_line_image.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:image/image.dart' as img;
@@ -69,51 +72,106 @@ class ThermalReceiptTicket {
     var totalCombined = 0.0;
 
     if (isBagMode) {
-      await ticket.textLine('จำนวนถุง          น้ำหนักรวม');
+      await ticket.columnsLine(
+        const [
+          ThermalColumnCell('จำนวนถุง', widthPx: 160),
+          ThermalColumnCell(
+            'น้ำหนักรวม',
+            widthPx: 224,
+            align: TextAlign.right,
+          ),
+        ],
+        fontSize: 20,
+      );
       ticket.textAscii('--------------------------------');
       for (final item in _detailRows(data['DETAIL_WEIGHT'])) {
-        final bagCount = _str(item['BAG_COUNT']).isNotEmpty
-            ? _str(item['BAG_COUNT'])
+        final row = ThermalReceiptWeightRow.fromDetailMap(item);
+        final bagCount = row.bagCount.isNotEmpty
+            ? row.bagCount
             : _str(data['BAG_COUNT']);
-        final combined = double.tryParse(_str(item['TANK_WASTE_WEIGHT'])) ?? 0;
-        totalCombined += combined;
-        await ticket.textLine(
-          '${_addSpace(bagCount, 8)}  ${_addSpace(sv.fnnum(combined, 2), 10)}',
+        totalCombined += row.combinedKg;
+        await ticket.columnsLine(
+          [
+            ThermalColumnCell(bagCount, widthPx: 160),
+            ThermalColumnCell(
+              sv.fnnum(row.combinedKg, 2),
+              widthPx: 224,
+              align: TextAlign.right,
+            ),
+          ],
+          fontSize: 20,
         );
       }
       ticket.textAscii('--------------------------------');
-      await ticket.textLine(
-        'รวมน้ำหนักถุงติดเชื้อ      ${sv.fnnum(totalCombined, 2)}',
+      await ticket.labelValueLine(
+        'รวมน้ำหนักถุงติดเชื้อ',
+        sv.fnnum(totalCombined, 2),
       );
     } else {
-      await ticket.textLine('# คิวอาร์โค้ด          ถัง  มูลฝอย    รวม');
+      // คอลัมน์: ถัง=TANK_WEIGHT, มูลฝอย=WASTE_WEIGHT, รวม=TANK_WASTE_WEIGHT
+      const qrW = 168;
+      const tankW = 72;
+      const wasteW = 72;
+      const totalW = 72;
+      await ticket.columnsLine(
+        const [
+          ThermalColumnCell('# คิวอาร์โค้ด', widthPx: qrW),
+          ThermalColumnCell('ถัง', widthPx: tankW, align: TextAlign.right),
+          ThermalColumnCell('มูลฝอย', widthPx: wasteW, align: TextAlign.right),
+          ThermalColumnCell('รวม', widthPx: totalW, align: TextAlign.right),
+        ],
+        fontSize: 18,
+      );
       ticket.textAscii('--------------------------------');
 
       for (final item in _detailRows(data['DETAIL_WEIGHT'])) {
-        final tank = double.tryParse(_str(item['TANK_WEIGHT'])) ?? 0;
-        final waste = double.tryParse(_str(item['WASTE_WEIGHT'])) ?? 0;
-        final combined = double.tryParse(_str(item['TANK_WASTE_WEIGHT'])) ?? 0;
-        totalTank += tank;
-        totalWaste += waste;
-        totalCombined += combined;
+        final row = ThermalReceiptWeightRow.fromDetailMap(item);
+        if (!row.isConsistent) {
+          printFlowWarn(
+            'weight_row_inconsistent',
+            'tank+waste!=combined',
+            extra: {
+              'seq': row.seq,
+              'qr': row.qrcode,
+              'tank': row.tankKg,
+              'waste': row.wasteKg,
+              'combined': row.combinedKg,
+            },
+          );
+        }
+        totalTank += row.tankKg;
+        totalWaste += row.wasteKg;
+        totalCombined += row.combinedKg;
 
-        await ticket.textLine(
-          '${_addSpace(_str(item['SEQ']), 3)}. ${_str(item['QRCODE'])}  '
-          '${_addSpace(sv.fnnum(tank, 2), 5)}  '
-          '${_addSpace(sv.fnnum(waste, 2), 6)}    '
-          '${_addSpace(sv.fnnum(combined, 2), 6)}',
+        await ticket.columnsLine(
+          [
+            ThermalColumnCell('${row.seq}. ${row.qrcode}', widthPx: qrW),
+            ThermalColumnCell(
+              sv.fnnum(row.tankKg, 2),
+              widthPx: tankW,
+              align: TextAlign.right,
+            ),
+            ThermalColumnCell(
+              sv.fnnum(row.wasteKg, 2),
+              widthPx: wasteW,
+              align: TextAlign.right,
+            ),
+            ThermalColumnCell(
+              sv.fnnum(row.combinedKg, 2),
+              widthPx: totalW,
+              align: TextAlign.right,
+            ),
+          ],
+          fontSize: 18,
         );
       }
 
       ticket.textAscii('--------------------------------');
-      await ticket.textLine(
-        'รวมน้ำหนักถัง              ${sv.fnnum(totalTank, 2)}',
-      );
-      await ticket.textLine(
-        'รวมน้ำหนักมูลฝอย            ${sv.fnnum(totalWaste, 2)}',
-      );
-      await ticket.textLine(
-        'รวมน้ำหนักถัง+มูลฝอย        ${sv.fnnum(totalCombined, 2)}',
+      await ticket.labelValueLine('รวมน้ำหนักถัง', sv.fnnum(totalTank, 2));
+      await ticket.labelValueLine('รวมน้ำหนักมูลฝอย', sv.fnnum(totalWaste, 2));
+      await ticket.labelValueLine(
+        'รวมน้ำหนักถัง+มูลฝอย',
+        sv.fnnum(totalCombined, 2),
       );
     }
     ticket.textAscii('================================');
@@ -187,13 +245,5 @@ class ThermalReceiptTicket {
   static String _paddedDocNo(String docNo) {
     final padded = '000000000$docNo';
     return padded.substring(padded.length - 9);
-  }
-
-  static String _addSpace(String value, int length) {
-    var v = value;
-    while (v.length < length) {
-      v = ' $v';
-    }
-    return v;
   }
 }

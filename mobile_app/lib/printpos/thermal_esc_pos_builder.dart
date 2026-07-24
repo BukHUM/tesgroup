@@ -60,6 +60,35 @@ class ThermalEscPosBuilder {
     imageRaster(image, maxWidth: ThermalThaiLineImage.paperWidthPx);
   }
 
+  /// Fixed columns (for weight table) — always raster so Thai header + ASCII
+  /// values share the same alignment.
+  Future<void> columnsLine(
+    List<ThermalColumnCell> columns, {
+    double fontSize = 20,
+  }) async {
+    final image = await ThermalThaiLineImage.renderColumns(
+      columns,
+      fontSize: fontSize,
+      maxWidth: ThermalThaiLineImage.paperWidthPx,
+    );
+    imageRaster(image, maxWidth: ThermalThaiLineImage.paperWidthPx);
+  }
+
+  /// Label left + value right-aligned (totals).
+  Future<void> labelValueLine(
+    String label,
+    String value, {
+    double fontSize = 22,
+  }) async {
+    final image = await ThermalThaiLineImage.renderLabelValue(
+      label,
+      value,
+      fontSize: fontSize,
+      maxWidth: ThermalThaiLineImage.paperWidthPx,
+    );
+    imageRaster(image, maxWidth: ThermalThaiLineImage.paperWidthPx);
+  }
+
   /// Print a portrait image as 1-bit raster (GS v 0).
   void imageRaster(
     img.Image src, {
@@ -174,30 +203,13 @@ class ThermalEscPosBuilder {
     _bytes.addAll(const [0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]);
   }
 
-  void image(img.Image src, {bool center = true}) {
+  /// Print an image via GS v 0 raster (works on cheap Chinese 58mm printers).
+  ///
+  /// Avoids ESC * column bit-image which many Chinese printers treat as text
+  /// (garbled Chinese glyphs instead of a logo/signature).
+  void image(img.Image src, {bool center = true, int maxWidth = 384}) {
     if (center) alignCenter();
-
-    var image = img.Image.from(src);
-    img.invert(image);
-    image = img.flip(image, direction: img.FlipDirection.horizontal);
-    image = img.copyRotate(image, angle: 270);
-
-    const lineHeight = 3;
-    final blobs = _toColumnFormat(image, lineHeight * 8);
-    final packed = blobs.map(_packBitsIntoBytes).toList();
-
-    final heightPx = image.height;
-    const densityByte = 33;
-
-    _bytes.addAll(const [0x1B, 0x33, 0x10]);
-    for (final blob in packed) {
-      _bytes.addAll(const [0x1B, 0x2A]);
-      _bytes.add(densityByte);
-      _bytes.addAll(_intLowHigh(heightPx, 2));
-      _bytes.addAll(blob);
-      _bytes.add(0x0A);
-    }
-    _bytes.addAll(const [0x1B, 0x32]);
+    imageRaster(src, maxWidth: maxWidth);
   }
 
   static bool _containsThai(String text) {
@@ -207,56 +219,5 @@ class ThermalEscPosBuilder {
       }
     }
     return false;
-  }
-
-  List<List<int>> _toColumnFormat(img.Image src, int lineHeight) {
-    final widthPx = (src.width + lineHeight) - (src.width % lineHeight);
-    final heightPx = src.height;
-
-    final bigger = img.copyResize(src, width: widthPx, height: heightPx);
-    img.fill(bigger, color: img.ColorRgb8(0, 0, 0));
-    img.compositeImage(bigger, src, dstX: 0, dstY: 0);
-
-    final blobs = <List<int>>[];
-    var left = 0;
-    while (left < widthPx) {
-      final slice = img.copyCrop(
-        bigger,
-        x: left,
-        y: 0,
-        width: lineHeight,
-        height: heightPx,
-      );
-      blobs.add(slice.getBytes(order: img.ChannelOrder.red));
-      left += lineHeight;
-    }
-    return blobs;
-  }
-
-  List<int> _packBitsIntoBytes(List<int> bytes) {
-    const threshold = 127;
-    final out = <int>[];
-    var i = 0;
-    while (i < bytes.length) {
-      var byte = 0;
-      for (var bit = 0; bit < 8; bit++) {
-        if (i < bytes.length && bytes[i] < threshold) {
-          byte |= 1 << (7 - bit);
-        }
-        i++;
-      }
-      out.add(byte);
-    }
-    return out;
-  }
-
-  List<int> _intLowHigh(int value, int bytesNb) {
-    final res = <int>[];
-    var buf = value;
-    for (var i = 0; i < bytesNb; i++) {
-      res.add(buf % 256);
-      buf ~/= 256;
-    }
-    return res;
   }
 }
