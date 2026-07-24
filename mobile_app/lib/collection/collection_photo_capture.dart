@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
+import 'package:flutterapp/collection/collection_photo_place_label.dart';
+import 'package:flutterapp/collection/collection_photo_watermark.dart';
+import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/gps_requirement.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -31,8 +34,23 @@ class CollectionPhotoCapture {
 
     final flowApi = api ?? CollectionFlowApi();
     try {
-      final bytes = await file.readAsBytes();
+      var bytes = await file.readAsBytes();
       final gps = await _resolveGps(gpsBeforeCamera);
+
+      if (gps != null) {
+        final placeName = await _resolvePlaceName(gps.latitude, gps.longitude);
+        try {
+          bytes = await CollectionPhotoWatermark.burn(
+            photoBytes: bytes,
+            latitude: gps.latitude,
+            longitude: gps.longitude,
+            placeName: placeName,
+          );
+        } catch (e) {
+          appDebugLog('collection photo watermark failed: $e');
+        }
+      }
+
       final envelope = await flowApi.savePhoto(
         transactionId,
         base64: base64Encode(bytes),
@@ -65,5 +83,17 @@ class CollectionPhotoCapture {
     }
 
     return GpsRequirement.bestEffortPosition();
+  }
+
+  static Future<String?> _resolvePlaceName(double lat, double lng) async {
+    try {
+      final place = await GeoLocateServices()
+          .getUserLocationName(lat, lng)
+          .timeout(const Duration(seconds: 8));
+      return CollectionPhotoPlaceLabel.fromPlacemark(place);
+    } catch (e) {
+      appDebugLog('collection photo place name failed: $e');
+      return null;
+    }
   }
 }
