@@ -6,6 +6,7 @@ use App\Http\Controllers\Portal\PortalContractController;
 use App\Http\Controllers\Portal\PortalDashboardController;
 use App\Http\Controllers\Portal\PortalHospitalController;
 use App\Http\Controllers\Portal\PortalPdpaController;
+use App\Http\Controllers\Portal\PortalPinController;
 use App\Http\Controllers\Portal\PortalStatsController;
 use App\Http\Controllers\Portal\PortalTrackingController;
 use App\Http\Controllers\Portal\PortalTransactionConfirmController;
@@ -60,6 +61,10 @@ Route::prefix('portal')->name('portal.')->middleware(['web'])->group(function ()
                 Route::get('/contract/download', [PortalContractController::class, 'download'])->name('contract.download');
                 Route::get('/contact', [PortalContactController::class, 'show'])->name('contact');
                 Route::post('/contact', [PortalContactController::class, 'store'])->name('contact.store');
+                Route::get('/pin', [PortalPinController::class, 'edit'])->name('pin.edit');
+                Route::post('/pin', [PortalPinController::class, 'update'])
+                    ->middleware('throttle:6,1')
+                    ->name('pin.update');
             });
         });
     });

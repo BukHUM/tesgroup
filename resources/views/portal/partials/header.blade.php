@@ -24,6 +24,9 @@
                 </div>
             </div>
             <div class="tes-portal-header__actions">
+                <a href="{{ route('portal.pin.edit') }}" class="tes-portal-header__link" title="เปลี่ยน PIN ยืนยัน">
+                    <i class="fas fa-key"></i>
+                </a>
                 @if(($allowedHospitalCount ?? 1) > 1)
                     <a href="{{ route('portal.hospitals.select') }}" class="tes-portal-header__link">
                         <i class="fas fa-hospital mr-1"></i>สลับ รพ.

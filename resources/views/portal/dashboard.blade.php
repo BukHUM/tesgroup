@@ -150,5 +150,8 @@
             <i class="fas fa-address-card text-gray-400"></i> ขอแก้ไขข้อมูลติดต่อ
         </a>
     @endif
+    <a href="{{ route('portal.pin.edit') }}" class="portal-btn portal-btn--secondary portal-btn--block">
+        <i class="fas fa-key text-gray-400"></i> เปลี่ยน PIN ยืนยัน
+    </a>
 </div>
 @endsection
