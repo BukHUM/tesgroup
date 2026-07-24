@@ -8,7 +8,8 @@ use App\Support\SchemaCache;
 use App\Support\TransactionRefNo;
 
 /**
- * บุคลากรที่ถูกมอบหมายในรายการเก็บขนวันเดียวกัน — ห้ามเลือกซ้ำทั้งวัน (ขับหรือเก็บขน)
+ * บุคลากรที่ถูกมอบหมายในรายการเก็บขนวันเดียวกัน — บล็อกข้ามทีม
+ * (ทีมคนขับเดิม + ชุดพนักงาน/รถเดิม ไปหลายงานต่อวันได้)
  */
 class TransactionDailyPersonnelBlockService
 {
@@ -28,6 +29,7 @@ class TransactionDailyPersonnelBlockService
      * @return array{
      *   user_id: int,
      *   transaction_id: int,
+     *   driver_id: int,
      *   role: string,
      *   role_label: string,
      *   ref_display: string
@@ -49,8 +51,33 @@ class TransactionDailyPersonnelBlockService
     }
 
     /**
+     * คนขับคนเดิม หรือพนักงานในทีมคนขับเดิม — ใช้ซ้ำในวันเดียวกันได้
+     *
+     * @param  array{user_id?: int, transaction_id?: int, driver_id?: int, role?: string, role_label?: string, ref_display?: string}|null  $conflict
+     */
+    public function isReusableOnSameCrew(?array $conflict, int $currentDriverId, int $userId): bool
+    {
+        if ($conflict === null || $currentDriverId <= 0) {
+            return false;
+        }
+
+        $role = (string) ($conflict['role'] ?? '');
+        $conflictDriverId = (int) ($conflict['driver_id'] ?? 0);
+
+        if ($userId === $currentDriverId && $role === 'driver') {
+            return true;
+        }
+
+        if ($role === 'worker' && $conflictDriverId === $currentDriverId) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * @param  list<int>  $excludeTransactionIds
-     * @return array<int, array{transaction_id: int, role: string, role_label: string, ref_display: string}>
+     * @return array<int, array{transaction_id: int, driver_id: int, role: string, role_label: string, ref_display: string}>
      */
     public function assignmentMapOnDate(string $docDate, array $excludeTransactionIds = []): array
     {
@@ -79,19 +106,25 @@ class TransactionDailyPersonnelBlockService
         foreach ($query->get() as $transaction) {
             $refDisplay = TransactionRefNo::display($transaction->ref_no, (int) $transaction->id);
             $txId = (int) $transaction->id;
+            $driverId = $this->resolveTransactionDriverId($transaction);
 
-            $this->appendJunctionAssignments($transaction, $map, $txId, $refDisplay);
-            $this->appendLegacyAssignments($transaction, $map, $txId, $refDisplay);
+            $this->appendJunctionAssignments($transaction, $map, $txId, $driverId, $refDisplay);
+            $this->appendLegacyAssignments($transaction, $map, $txId, $driverId, $refDisplay);
         }
 
         return $map;
     }
 
     /**
-     * @param  array<int, array{transaction_id: int, role: string, role_label: string, ref_display: string}>  $map
+     * @param  array<int, array{transaction_id: int, driver_id: int, role: string, role_label: string, ref_display: string}>  $map
      */
-    private function appendJunctionAssignments(Transaction $transaction, array &$map, int $txId, string $refDisplay): void
-    {
+    private function appendJunctionAssignments(
+        Transaction $transaction,
+        array &$map,
+        int $txId,
+        int $driverId,
+        string $refDisplay,
+    ): void {
         foreach ($transaction->transactionWorkers as $worker) {
             if ((int) $worker->inactive !== 0) {
                 continue;
@@ -103,15 +136,20 @@ class TransactionDailyPersonnelBlockService
             }
 
             $role = $worker->role === TransactionWorker::ROLE_DRIVER ? 'driver' : 'worker';
-            $map[$userId] = $this->assignmentRow($txId, $role, $refDisplay);
+            $map[$userId] = $this->assignmentRow($txId, $driverId, $role, $refDisplay);
         }
     }
 
     /**
-     * @param  array<int, array{transaction_id: int, role: string, role_label: string, ref_display: string}>  $map
+     * @param  array<int, array{transaction_id: int, driver_id: int, role: string, role_label: string, ref_display: string}>  $map
      */
-    private function appendLegacyAssignments(Transaction $transaction, array &$map, int $txId, string $refDisplay): void
-    {
+    private function appendLegacyAssignments(
+        Transaction $transaction,
+        array &$map,
+        int $txId,
+        int $driverId,
+        string $refDisplay,
+    ): void {
         $hasJunctionDriver = $transaction->transactionWorkers->contains(
             fn (TransactionWorker $worker) => (int) $worker->inactive === 0
                 && $worker->role === TransactionWorker::ROLE_DRIVER
@@ -119,9 +157,9 @@ class TransactionDailyPersonnelBlockService
         );
 
         if (! $hasJunctionDriver) {
-            $driverId = (int) ($transaction->driver_id ?? 0);
-            if ($driverId > 0 && ! isset($map[$driverId])) {
-                $map[$driverId] = $this->assignmentRow($txId, 'driver', $refDisplay);
+            $legacyDriverId = (int) ($transaction->driver_id ?? 0);
+            if ($legacyDriverId > 0 && ! isset($map[$legacyDriverId])) {
+                $map[$legacyDriverId] = $this->assignmentRow($txId, $driverId, 'driver', $refDisplay);
             }
         }
 
@@ -143,9 +181,25 @@ class TransactionDailyPersonnelBlockService
 
             $workerId = (int) ($transaction->{'worker_id'.$seq} ?? 0);
             if ($workerId > 0 && ! isset($map[$workerId])) {
-                $map[$workerId] = $this->assignmentRow($txId, 'worker', $refDisplay);
+                $map[$workerId] = $this->assignmentRow($txId, $driverId, 'worker', $refDisplay);
             }
         }
+    }
+
+    private function resolveTransactionDriverId(Transaction $transaction): int
+    {
+        $fromColumn = (int) ($transaction->driver_id ?? 0);
+        if ($fromColumn > 0) {
+            return $fromColumn;
+        }
+
+        $junctionDriver = $transaction->transactionWorkers->first(
+            fn (TransactionWorker $worker) => (int) $worker->inactive === 0
+                && $worker->role === TransactionWorker::ROLE_DRIVER
+                && (int) $worker->seq === 1
+        );
+
+        return $junctionDriver ? (int) $junctionDriver->user_id : 0;
     }
 
     private function supportsLegacyWorkerColumns(): bool
@@ -154,12 +208,13 @@ class TransactionDailyPersonnelBlockService
     }
 
     /**
-     * @return array{transaction_id: int, role: string, role_label: string, ref_display: string}
+     * @return array{transaction_id: int, driver_id: int, role: string, role_label: string, ref_display: string}
      */
-    private function assignmentRow(int $transactionId, string $role, string $refDisplay): array
+    private function assignmentRow(int $transactionId, int $driverId, string $role, string $refDisplay): array
     {
         return [
             'transaction_id' => $transactionId,
+            'driver_id' => $driverId,
             'role' => $role,
             'role_label' => $role === 'driver' ? 'คนขับรถ' : 'พนักงานเก็บขน',
             'ref_display' => $refDisplay,

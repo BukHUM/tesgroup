@@ -234,6 +234,29 @@ document.addEventListener('DOMContentLoaded', function() {
         return personnelAssignments[key] ? personnelAssignments[key].role : null;
     }
 
+    function personnelAssignmentDriverId(userId) {
+        const key = String(userId);
+        const row = personnelAssignments[key];
+        if (!row) {
+            return 0;
+        }
+        return parseInt(row.driver_id, 10) || 0;
+    }
+
+    function selectedFormDriverId() {
+        return driverHidden && driverHidden.value ? parseInt(driverHidden.value, 10) : 0;
+    }
+
+    /** พนักงาน/คนขับที่อยู่ในทีมคนขับที่เลือกอยู่ — ใช้ซ้ำหลายงานต่อวันได้ */
+    function personnelIsOnSelectedDriverCrew(userId) {
+        const selectedDriverId = selectedFormDriverId();
+        if (!selectedDriverId) {
+            return false;
+        }
+        const assignedDriverId = personnelAssignmentDriverId(userId);
+        return assignedDriverId > 0 && assignedDriverId === selectedDriverId;
+    }
+
     function personnelIsBlockedForDriver(item, currentUserId) {
         if (currentUserId && String(item.id) === String(currentUserId)) {
             return false;
@@ -242,11 +265,17 @@ document.addEventListener('DOMContentLoaded', function() {
         if (role === 'driver') {
             return false;
         }
+        if (personnelIsOnSelectedDriverCrew(item.id)) {
+            return false;
+        }
         return role === 'worker' || blockedPersonnelIds.includes(parseInt(item.id, 10));
     }
 
     function personnelIsBlockedForWorker(item, currentUserId) {
         if (currentUserId && String(item.id) === String(currentUserId)) {
+            return false;
+        }
+        if (personnelIsOnSelectedDriverCrew(item.id)) {
             return false;
         }
         return personnelAssignmentRole(item.id) !== null

@@ -57,7 +57,10 @@ class TransactionDailyPersonnelBlockServiceTest extends TestCase
         $conflict = $this->service->findConflict(100, '2026-07-07');
         $this->assertNotNull($conflict);
         $this->assertSame('driver', $conflict['role']);
+        $this->assertSame(100, $conflict['driver_id']);
         $this->assertSame('TN-TEST-001', $conflict['ref_display']);
+        $this->assertTrue($this->service->isReusableOnSameCrew($conflict, 100, 100));
+        $this->assertFalse($this->service->isReusableOnSameCrew($conflict, 999, 100));
     }
 
     #[Test]
@@ -82,6 +85,53 @@ class TransactionDailyPersonnelBlockServiceTest extends TestCase
         $conflict = $this->service->findConflict(300, '2026-07-07');
         $this->assertNotNull($conflict);
         $this->assertSame('worker', $conflict['role']);
+        $this->assertSame(200, $conflict['driver_id']);
+    }
+
+    #[Test]
+    public function same_crew_worker_is_reusable_for_same_driver(): void
+    {
+        $tx = Transaction::query()->create([
+            'ref_no' => 'TN-TEST-005',
+            'doc_date' => '2026-07-07',
+            'driver_id' => 200,
+            'inactive' => 0,
+        ]);
+
+        TransactionWorker::query()->create([
+            'transaction_id' => $tx->id,
+            'user_id' => 300,
+            'role' => TransactionWorker::ROLE_WORKER,
+            'seq' => 1,
+            'inactive' => 0,
+        ]);
+
+        $conflict = $this->service->findConflict(300, '2026-07-07');
+        $this->assertNotNull($conflict);
+        $this->assertTrue($this->service->isReusableOnSameCrew($conflict, 200, 300));
+        $this->assertFalse($this->service->isReusableOnSameCrew($conflict, 999, 300));
+    }
+
+    #[Test]
+    public function worker_on_other_crew_is_not_reusable(): void
+    {
+        $tx = Transaction::query()->create([
+            'ref_no' => 'TN-TEST-006',
+            'doc_date' => '2026-07-07',
+            'driver_id' => 200,
+            'inactive' => 0,
+        ]);
+
+        TransactionWorker::query()->create([
+            'transaction_id' => $tx->id,
+            'user_id' => 300,
+            'role' => TransactionWorker::ROLE_WORKER,
+            'seq' => 1,
+            'inactive' => 0,
+        ]);
+
+        $conflict = $this->service->findConflict(300, '2026-07-07');
+        $this->assertFalse($this->service->isReusableOnSameCrew($conflict, 201, 300));
     }
 
     #[Test]
@@ -119,5 +169,8 @@ class TransactionDailyPersonnelBlockServiceTest extends TestCase
         $conflict = $this->service->findConflict(600, '2026-07-07');
         $this->assertNotNull($conflict);
         $this->assertSame('worker', $conflict['role']);
+        $this->assertSame(500, $conflict['driver_id']);
+        // พนักงานของทีม 500 ไปเป็นคนขับคนละทีมไม่ได้ผ่าน isReusable
+        $this->assertFalse($this->service->isReusableOnSameCrew($conflict, 600, 600));
     }
 }

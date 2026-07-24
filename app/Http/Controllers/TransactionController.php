@@ -1908,8 +1908,8 @@ class TransactionController extends Controller
                     continue;
                 }
 
-                // คนขับคนเดิมสามารถมีหลายรายการ (หลาย รพ.) ในวันเดียวกันได้
-                if ($userId === $driverId && $conflict['role'] === 'driver') {
+                // คนขับคนเดิม / พนักงานในทีมเดิม — หลายรายการต่อวันได้ (รถ/ชุดทีมบังคับที่ assertDailyCrewConsistency)
+                if ($service->isReusableOnSameCrew($conflict, $driverId, $userId)) {
                     continue;
                 }
 
