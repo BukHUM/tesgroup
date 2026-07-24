@@ -6,13 +6,14 @@ import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
 import 'package:flutterapp/printpos/print_flow_log.dart';
 import 'package:flutterapp/printpos/thermal_print_error.dart';
 import 'package:flutterapp/printpos/thermal_printer_service.dart';
+import 'package:flutterapp/printpos/thermal_receipt_share_pdf.dart';
 import 'package:flutterapp/printpos/thermal_receipt_ticket.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// Thermal Bluetooth ESC/POS (58mm) + PNG preview/share fallback.
+/// Thermal Bluetooth ESC/POS (58mm) + PNG preview + PDF share.
 class PrintReceipt extends StatefulWidget {
   final List<Map<String, dynamic>> data;
 
@@ -29,6 +30,8 @@ class _PrintReceiptState extends State<PrintReceipt> {
   String? _devicesMessage;
   bool _loadingDevices = true;
   bool _printing = false;
+  bool _sharing = false;
+  bool _showAllBonded = false;
   Map<String, dynamic>? _thermal;
 
   @override
@@ -72,16 +75,25 @@ class _PrintReceiptState extends State<PrintReceipt> {
       _loadingDevices = true;
       _devicesMessage = null;
     });
-    final devices = await _printerService.listBondedDevices();
+    final devices = await _printerService.listBondedDevices(
+      slipPrintersOnly: !_showAllBonded,
+    );
     if (!mounted) return;
     setState(() {
       _devices = devices;
       _loadingDevices = false;
       if (devices.isEmpty) {
-        _devicesMessage =
-            'ไม่พบเครื่องพิมพ์ที่จับคู่แล้ว — จับคู่ Bluetooth ใน Settings ก่อน';
+        _devicesMessage = _showAllBonded
+            ? 'ไม่พบอุปกรณ์ Bluetooth ที่จับคู่แล้ว — จับคู่ใน Settings ก่อน'
+            : 'ไม่พบเครื่องพิมพ์สลิปที่จับคู่แล้ว — ตรวจชื่อเครื่องพิมพ์ '
+                'หรือกด「แสดงอุปกรณ์ที่จับคู่ทั้งหมด」';
       }
     });
+  }
+
+  Future<void> _toggleShowAllBonded() async {
+    setState(() => _showAllBonded = !_showAllBonded);
+    await _loadDevices();
   }
 
   Future<void> _printTo(BluetoothDevice device) async {
@@ -127,10 +139,62 @@ class _PrintReceiptState extends State<PrintReceipt> {
     }
   }
 
+  Future<void> _shareSlipPdf() async {
+    final preview = _previewBytes();
+    if (preview == null || preview.isEmpty) {
+      await Services().alertOK(
+        context,
+        'แชร์สลิป',
+        'ไม่มีภาพสลิปสำหรับสร้าง PDF',
+      );
+      return;
+    }
+
+    setState(() => _sharing = true);
+    final loading = Services().loadingService(context)..show();
+    try {
+      final pdfBytes = await ThermalReceiptSharePdf.fromPreviewPng(preview);
+      final name = ThermalReceiptSharePdf.fileName(_docno);
+      printFlowLog(
+        'share_pdf',
+        'bytes=${pdfBytes.length}',
+        'I',
+        {
+          if (_docno.isNotEmpty) 'docno': _docno,
+          'filename': name,
+        },
+      );
+      final xf = XFile.fromData(
+        pdfBytes,
+        name: name,
+        mimeType: 'application/pdf',
+      );
+      await Share.shareXFiles([xf], text: 'TES.GROUP slip');
+    } catch (error) {
+      printFlowError(
+        'share_pdf_failed',
+        error.toString(),
+        extra: {
+          if (_docno.isNotEmpty) 'docno': _docno,
+        },
+      );
+      if (!mounted) return;
+      await Services().alertOK(
+        context,
+        'แชร์สลิป',
+        'สร้าง PDF ไม่สำเร็จ — ลองใหม่',
+      );
+    } finally {
+      loading.hide();
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final preview = _previewBytes();
     final docno = _docno;
+    final canShare = preview != null && preview.isNotEmpty;
 
     return TesScreenScaffold(
       title: 'พิมพ์ใบเสร็จ',
@@ -157,7 +221,9 @@ class _PrintReceiptState extends State<PrintReceipt> {
               const SizedBox(height: 16),
             ],
             Text(
-              'เครื่องพิมพ์ Bluetooth (58mm)',
+              _showAllBonded
+                  ? 'อุปกรณ์การที่จับคู่ทั้งหมด (อาจไม่ใช่เครื่องพิมพ์)'
+                  : 'เครื่องพิมพ์สลิป Bluetooth (58mm)',
               style: AppTheme.prompt(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
@@ -182,38 +248,43 @@ class _PrintReceiptState extends State<PrintReceipt> {
                     leading: const Icon(Icons.print),
                     title: Text(device.name ?? 'เครื่องพิมพ์'),
                     subtitle: Text(device.address),
-                    enabled: !_printing,
+                    enabled: !_printing && !_sharing,
                     onTap: () => _printTo(device),
                   ),
                 ),
               ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: (_loadingDevices || _printing || _sharing)
+                    ? null
+                    : _toggleShowAllBonded,
+                child: Text(
+                  _showAllBonded
+                      ? 'แสดงเฉพาะเครื่องพิมพ์สลิป'
+                      : 'แสดงอุปกรณ์ที่จับคู่ทั้งหมด',
+                  style: AppTheme.prompt(fontSize: 13),
+                ),
+              ),
+            ),
             Text(
-              'ดึงลงเพื่อรีเฟรชรายการเครื่องพิมพ์ที่จับคู่แล้ว',
+              'ดึงลงเพื่อรีเฟรชรายการ',
               style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
             ),
           ],
         ),
-      bottomNavigationBar: preview != null && preview.isNotEmpty
+      bottomNavigationBar: canShare
           ? TesBottomBar(
               child: TesGradientActionButton(
-                label: 'แชร์รูปใบเสร็จ (PNG)',
+                label: 'แชร์สลิป',
                 height: 48,
+                enabled: !_printing && !_sharing,
                 gradientColors: const [
                   AppTheme.successDark,
                   AppTheme.successLight,
                 ],
-                onPressed: () async {
-                  final name = docno.isEmpty
-                      ? 'TES_receipt.png'
-                      : 'TES_receipt_$docno.png';
-                  final xf = XFile.fromData(
-                    preview,
-                    name: name,
-                    mimeType: 'image/png',
-                  );
-                  await Share.shareXFiles([xf], text: 'TES.GROUP receipt');
-                },
+                onPressed: _shareSlipPdf,
               ),
             )
           : null,

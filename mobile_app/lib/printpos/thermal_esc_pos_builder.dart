@@ -30,6 +30,84 @@ class ThermalEscPosBuilder {
     if (newLine) _bytes.add(0x0A);
   }
 
+  /// Print a portrait image as 1-bit raster (GS v 0).
+  ///
+  /// Use for Thai text baked into PNG — most Chinese 58mm printers lack Thai
+  /// code-page fonts and show GBK glyphs when sent TIS-620 bytes.
+  void imageRaster(
+    img.Image src, {
+    int maxWidth = 384,
+    int maxStripHeight = 240,
+  }) {
+    alignCenter();
+
+    var image = src;
+    if (image.width > maxWidth) {
+      image = img.copyResize(
+        image,
+        width: maxWidth,
+        interpolation: img.Interpolation.average,
+      );
+    }
+
+    final widthBytes = (image.width + 7) ~/ 8;
+    final widthPx = widthBytes * 8;
+    if (image.width != widthPx) {
+      final padded = img.Image(width: widthPx, height: image.height);
+      img.fill(padded, color: img.ColorRgb8(255, 255, 255));
+      img.compositeImage(padded, image, dstX: 0, dstY: 0);
+      image = padded;
+    }
+
+    var y = 0;
+    while (y < image.height) {
+      final stripHeight = (image.height - y) < maxStripHeight
+          ? (image.height - y)
+          : maxStripHeight;
+      final strip = img.copyCrop(
+        image,
+        x: 0,
+        y: y,
+        width: widthPx,
+        height: stripHeight,
+      );
+      _appendGsV0Raster(strip, widthBytes);
+      y += stripHeight;
+    }
+    _bytes.add(0x0A);
+  }
+
+  void _appendGsV0Raster(img.Image image, int widthBytes) {
+    final height = image.height;
+    final data = <int>[];
+    for (var row = 0; row < height; row++) {
+      for (var xByte = 0; xByte < widthBytes; xByte++) {
+        var packed = 0;
+        for (var bit = 0; bit < 8; bit++) {
+          final x = xByte * 8 + bit;
+          final pixel = image.getPixel(x, row);
+          final lum = pixel.luminance;
+          if (lum < 160) {
+            packed |= 0x80 >> bit;
+          }
+        }
+        data.add(packed);
+      }
+    }
+
+    _bytes.addAll([
+      0x1D,
+      0x76,
+      0x30,
+      0x00,
+      widthBytes & 0xFF,
+      (widthBytes >> 8) & 0xFF,
+      height & 0xFF,
+      (height >> 8) & 0xFF,
+      ...data,
+    ]);
+  }
+
   void feed([int lines = 1]) {
     for (var i = 0; i < lines; i++) {
       _bytes.add(0x0A);

@@ -5,6 +5,7 @@ import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
 import 'package:flutterapp/hosptransection/bluetooth_permission.dart';
 import 'package:flutterapp/printpos/print_flow_log.dart';
 import 'package:flutterapp/printpos/thermal_print_error.dart';
+import 'package:flutterapp/printpos/thermal_printer_device_filter.dart';
 
 /// Result of a one-shot Bluetooth ESC/POS print attempt.
 class ThermalPrintResult {
@@ -34,7 +35,9 @@ class ThermalPrintResult {
 
 /// Bluetooth thermal printer — bonded devices + one-shot print.
 class ThermalPrinterService {
-  Future<List<BluetoothDevice>> listBondedDevices() async {
+  Future<List<BluetoothDevice>> listBondedDevices({
+    bool slipPrintersOnly = true,
+  }) async {
     if (!await BluetoothPermission.ensureGranted()) {
       printFlowWarn('list_bonded', 'permission_denied');
       return [];
@@ -42,8 +45,14 @@ class ThermalPrinterService {
 
     try {
       final bonded = await FlutterBluetoothSerial.instance.getBondedDevices();
-      printFlowLog('list_bonded', 'count=${bonded.length}');
-      return bonded;
+      final devices = slipPrintersOnly
+          ? ThermalPrinterDeviceFilter.filterByName(bonded, (d) => d.name)
+          : bonded;
+      printFlowLog(
+        'list_bonded',
+        'bonded=${bonded.length} shown=${devices.length} filter=$slipPrintersOnly',
+      );
+      return devices;
     } catch (error) {
       final mapped = ThermalPrintError.from(error);
       printFlowError(

@@ -12,6 +12,37 @@ class ThermalReceiptTicket {
   static const companyShortName = 'THAI ENVIRONMENT SYSTEM GROUP';
 
   static Future<List<int>> buildBytes(Map<String, dynamic> data) async {
+    // Prefer raster preview (Thai font baked in). Chinese 58mm printers often
+    // lack TIS-620 and render Thai code-page bytes as Chinese glyphs.
+    final previewBytes = await _buildFromPreviewPng(data);
+    if (previewBytes != null) {
+      return previewBytes;
+    }
+    return _buildEscPosText(data);
+  }
+
+  static Future<List<int>?> _buildFromPreviewPng(Map<String, dynamic> data) async {
+    final b64 = _str(data['preview_png_base64']);
+    if (b64.isEmpty) {
+      return null;
+    }
+    try {
+      final png = base64Decode(b64);
+      final decoded = img.decodeImage(png);
+      if (decoded == null) {
+        return null;
+      }
+      final ticket = ThermalEscPosBuilder();
+      ticket.imageRaster(decoded, maxWidth: 384);
+      ticket.feed(2);
+      ticket.cut();
+      return ticket.build();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<List<int>> _buildEscPosText(Map<String, dynamic> data) async {
     final sv = Services();
     final ticket = ThermalEscPosBuilder();
 

@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/printpos/thermal_receipt_ticket.dart';
+import 'package:image/image.dart' as img;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -70,5 +73,35 @@ void main() {
     });
 
     expect(bytes, isNotEmpty);
+  });
+
+  test('buildBytes prefers preview PNG raster over Thai code-page text', () async {
+    final image = img.Image(width: 64, height: 32);
+    img.fill(image, color: img.ColorRgb8(255, 255, 255));
+    img.fillRect(
+      image,
+      x1: 8,
+      y1: 8,
+      x2: 40,
+      y2: 20,
+      color: img.ColorRgb8(0, 0, 0),
+    );
+    final b64 = base64Encode(img.encodePng(image));
+
+    final bytes = await ThermalReceiptTicket.buildBytes({
+      'HOS_NAME': 'โรงพยาบาลทดสอบ',
+      'preview_png_base64': b64,
+    });
+
+    expect(bytes, isNotEmpty);
+    // GS v 0 raster marker
+    var foundRaster = false;
+    for (var i = 0; i < bytes.length - 2; i++) {
+      if (bytes[i] == 0x1D && bytes[i + 1] == 0x76 && bytes[i + 2] == 0x30) {
+        foundRaster = true;
+        break;
+      }
+    }
+    expect(foundRaster, isTrue);
   });
 }
