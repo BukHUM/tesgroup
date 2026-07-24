@@ -11,7 +11,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// ส่งพิกัดไป server ทุก ~90 วินาที ขณะกำลังเดินทางไป รพ.
+/// ส่งพิกัดไป server ทุก ~30 วินาที ขณะกำลังเดินทางไป รพ.
 ///
 /// Android: ใช้ Geolocator Foreground Service + notification เพื่อส่งต่อได้ตอนล็อกจอ /
 /// สลับแอป (ไม่รอด Force stop)
@@ -20,7 +20,7 @@ class DriverLocationTrackService {
   static final DriverLocationTrackService instance =
       DriverLocationTrackService._();
 
-  static const Duration reportInterval = Duration(seconds: 90);
+  static const Duration reportInterval = Duration(seconds: 30);
   static const String _prefTxnId = 'driver_track_transaction_id';
   static const String _prefHospitalId = 'driver_track_hospital_id';
 

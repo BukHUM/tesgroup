@@ -13,6 +13,7 @@ class MobileTankNoScanService
         private readonly MobileTankQrResolver $tanks,
         private readonly MobileTankDownScanGuard $downScanGuard,
         private readonly MobileTankHospitalGuard $hospitalGuard,
+        private readonly MobileTankCarLoadHistoryGuard $carLoadHistory,
         private readonly MobileHospitalBuiltListCache $listCache,
         private readonly MobileRemoteConfigService $remoteConfig,
     ) {}
@@ -64,14 +65,40 @@ class MobileTankNoScanService
                 return ['ok' => false, 'msg' => $routeMsg];
             }
 
+            $requirePrevDay = $this->remoteConfig->requirePrevDayTankOnTruckForUser(
+                $gateUser instanceof User ? $gateUser : null,
+            );
+            $allowOvernightHos = false;
+            if ($requirePrevDay && ! $skipHospitalChecks) {
+                if (! $this->carLoadHistory->isCarInColdStart($groupId)) {
+                    $histMsg = $this->carLoadHistory->assertEligibleFromPreviousWorkday(
+                        (int) $tank->id,
+                        $qr,
+                        $groupId,
+                    );
+                    if ($histMsg !== null) {
+                        return ['ok' => false, 'msg' => $histMsg];
+                    }
+                }
+                $allowOvernightHos = $this->carLoadHistory->findActiveOvernightHospitalScan(
+                    (int) $tank->id,
+                    $qr,
+                ) !== null;
+            }
+
             $carMsg = $this->downScanGuard->assertAvailableForCarLoad(
                 (int) $tank->id,
                 $qr,
                 $tnId,
                 $skipHospitalChecks,
+                $allowOvernightHos,
             );
             if ($carMsg !== null) {
                 return ['ok' => false, 'msg' => $carMsg];
+            }
+
+            if ($allowOvernightHos) {
+                $this->carLoadHistory->closeActiveHospitalPlacements((int) $tank->id, $qr);
             }
         }
         if ($dtGroup === 'hos') {

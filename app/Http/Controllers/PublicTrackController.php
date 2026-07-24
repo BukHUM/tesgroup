@@ -25,7 +25,7 @@ class PublicTrackController extends Controller
         return view('track.show', [
             'token' => $token,
             'active' => $active,
-            'pollSeconds' => (int) config('line.track.poll_seconds', 20),
+            'pollSeconds' => (int) config('line.track.poll_seconds', 10),
             'tileUrl' => $this->tileLayerUrl(),
             'tileAttribution' => config('line.track.tile_attribution'),
         ]);

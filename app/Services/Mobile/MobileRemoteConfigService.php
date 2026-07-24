@@ -172,6 +172,10 @@ class MobileRemoteConfigService
             $this->boolToStored($input['mobile_skip_hospital_tank_qr_check'] ?? false),
         );
         $this->settings->set(
+            'mobile_require_prev_day_tank_on_truck',
+            $this->boolToStored($input['mobile_require_prev_day_tank_on_truck'] ?? false),
+        );
+        $this->settings->set(
             'mobile_allow_cross_route_equipment',
             $this->boolToStored($input['mobile_allow_cross_route_equipment'] ?? false),
         );
@@ -566,6 +570,36 @@ class MobileRemoteConfigService
     }
 
     /**
+     * Morning car-load may only recirculate tanks used by this car on the previous day
+     * (cold start: first calendar day of car use skips the lock).
+     */
+    public function requirePrevDayTankOnTruck(): bool
+    {
+        return $this->getBool('mobile_require_prev_day_tank_on_truck', false);
+    }
+
+    public function requirePrevDayTankOnTruckForUser(?User $user): bool
+    {
+        if (! $this->requirePrevDayTankOnTruck()) {
+            return false;
+        }
+
+        if ($user === null) {
+            return true;
+        }
+
+        if ($this->skipHospitalTankQrCheckForUser($user)) {
+            return false;
+        }
+
+        if ($this->userInTrainingMode($user)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * เมื่อเปิด = สแกนรถ/เครื่องชั่ง/ปริ๊นเตอร์/อินเวอร์เตอร์/ถัง ได้ข้ามสายงานที่ผูกไว้
      * ค่าเริ่มต้นปิด = ใช้ได้เฉพาะสายที่กำหนด (ยกเว้นรายการที่ไม่ได้ผูกสาย)
      */
@@ -704,6 +738,7 @@ class MobileRemoteConfigService
                 'block_today_when_backlog_pending' => $this->blockTodayWhenBacklogPending(),
                 'block_today_when_scheduled_due_pending' => $this->blockTodayWhenScheduledDuePending(),
                 'skip_hospital_tank_qr_check' => $this->skipHospitalTankQrCheckForUser($user),
+                'require_prev_day_tank_on_truck' => $this->requirePrevDayTankOnTruckForUser($user),
                 'allow_cross_route_equipment' => $this->allowCrossRouteEquipment(),
                 'require_equipment_return_before_end_day' => $this->requireEquipmentReturnBeforeEndDayForUser($user),
                 'require_employee_before_departure' => $this->requireEmployeeBeforeDeparture(),

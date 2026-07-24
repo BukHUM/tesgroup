@@ -18,7 +18,7 @@ return [
     /** ลิงก์ติดตามลูกค้า /track/{token} */
     'track' => [
         'token_ttl_hours' => (int) env('TRACK_TOKEN_TTL_HOURS', 48),
-        'poll_seconds' => (int) env('TRACK_POLL_SECONDS', 20),
+        'poll_seconds' => (int) env('TRACK_POLL_SECONDS', 10),
         'use_local_tiles' => (bool) env('TRACK_USE_LOCAL_TILES', false),
         'osm_tile_url' => env('TRACK_OSM_TILE_URL', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'),
         'tile_attribution' => '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',

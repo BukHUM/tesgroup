@@ -95,6 +95,7 @@ class SettingsMobileController extends Controller
                 'mobile_block_today_when_backlog_pending' => ['nullable', 'boolean'],
                 'mobile_block_today_when_scheduled_due_pending' => ['nullable', 'boolean'],
                 'mobile_skip_hospital_tank_qr_check' => ['nullable', 'boolean'],
+                'mobile_require_prev_day_tank_on_truck' => ['nullable', 'boolean'],
                 'mobile_allow_cross_route_equipment' => ['nullable', 'boolean'],
                 'mobile_allow_outside_factory_checkin' => ['nullable', 'boolean'],
                 'mobile_show_all_start_work_factories' => ['nullable', 'boolean'],

@@ -321,7 +321,7 @@ TRACK_USE_LOCAL_TILES=true
 (ค่าอื่นที่เกี่ยวข้อง — ดู `.env.example`)
 
 ```env
-TRACK_POLL_SECONDS=20
+TRACK_POLL_SECONDS=10
 TRACK_ETA_AVG_SPEED_KMH=28
 TRACK_ROUTE_ENABLED=true
 ```

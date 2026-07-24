@@ -19,6 +19,8 @@ class MobileTankDownScanGuard
     /**
      * Block loading tank onto truck when already in use elsewhere.
      *
+     * @param  bool  $allowOvernightHospitalPickup  When true, active hos placement does not block car load
+     *                                              (caller will close hos after validation).
      * @return string|null Error message in Thai when blocked; null when allowed.
      */
     public function assertAvailableForCarLoad(
@@ -26,6 +28,7 @@ class MobileTankDownScanGuard
         string $qr,
         int $currentTnId = -1,
         bool $skipHospitalPlacementChecks = false,
+        bool $allowOvernightHospitalPickup = false,
     ): ?string {
         if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return null;
@@ -40,9 +43,11 @@ class MobileTankDownScanGuard
             return null;
         }
 
-        $hosMsg = $this->blockingDownScanMessage($qrId, $qr, null);
-        if ($hosMsg !== null) {
-            return $hosMsg;
+        if (! $allowOvernightHospitalPickup) {
+            $hosMsg = $this->blockingDownScanMessage($qrId, $qr, null);
+            if ($hosMsg !== null) {
+                return $hosMsg;
+            }
         }
 
         return $this->blockingWeighedElsewhereMessage($qrId, $qr, $currentTnId);

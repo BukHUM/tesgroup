@@ -327,7 +327,7 @@ docker compose up -d
 ```env
 # ลิงก์ติดตาม
 TRACK_TOKEN_TTL_HOURS=48
-TRACK_POLL_SECONDS=20
+TRACK_POLL_SECONDS=10
 
 # แผนที่ — tile server แยก
 TRACK_USE_LOCAL_TILES=false

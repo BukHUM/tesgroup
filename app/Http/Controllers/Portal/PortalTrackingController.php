@@ -47,7 +47,7 @@ class PortalTrackingController extends Controller
             'context' => $context,
             'displayName' => session(PortalSession::KEY_DISPLAY_NAME),
             'allowedHospitalCount' => count(PortalSession::allowedHospitalIds()),
-            'pollSeconds' => (int) config('line.track.poll_seconds', 20),
+            'pollSeconds' => (int) config('line.track.poll_seconds', 10),
             'tileUrl' => $this->tileLayerUrl(),
             'tileAttribution' => config('line.track.tile_attribution'),
         ]);

@@ -35,12 +35,18 @@
 @endif
 
     @if($photoPath)
+        @php
+            $photoUrl = asset('storage/' . $photoPath);
+        @endphp
         <div class="text-center">
-            <a href="{{ asset('storage/' . $photoPath) }}" target="_blank" rel="noopener"
-               class="group inline-block max-w-full">
-                <img src="{{ asset('storage/' . $photoPath) }}" alt="{{ $alt }}"
+            <button type="button"
+               class="tes-image-lightbox group inline-block max-w-full cursor-zoom-in rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+               data-lightbox-src="{{ $photoUrl }}"
+               data-lightbox-title="{{ $alt }}"
+               title="คลิกดูรูปขนาดเต็ม">
+                <img src="{{ $photoUrl }}" alt="{{ $alt }}"
                      class="mx-auto max-h-64 w-full rounded-lg border border-gray-200 object-contain transition group-hover:opacity-95">
-            </a>
+            </button>
             <p class="mt-2 text-xs text-gray-500">คลิกรูปเพื่อดูขนาดเต็ม</p>
         </div>
     @else
@@ -64,3 +70,5 @@
 @else
 </div>
 @endif
+
+@include('users.partials.image-lightbox-init')

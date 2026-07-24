@@ -344,7 +344,7 @@ Idempotency-Key: offline-txn:{client_txn_id}:{step}
 **Body `report-location`:** `transaction_id` หรือ `transection_id`, `latitude`, `longitude`  
 **Response (ย่อ):** `{ "fnsuccess": "true"|"false", "message": "...", "line_sent": true|false, "track_url": "https://…/track/{token}", ... }`  
 
-**Flutter (พ.ค. 2026):** ปุ่ม “กำลังเดินทางไป รพ.” ที่ `hospitals.page.dart` → `LineDepartureApi` / `DriverLocationTrackService` (ส่งพิกัดทุก 90 วินาที)  
+**Flutter:** ปุ่ม “กำลังเดินทางไป รพ.” ที่ `hospitals.page.dart` → `LineDepartureApi` / `DriverLocationTrackService` (ส่งพิกัดทุก **30 วินาที**)  
 **ลูกค้า:** เปิด `track_url` จาก LINE → `GET /track/{token}` (ดู `docs/PLAN_LINE_REALTIME_DRIVER_TRACKING.md`)
 
 **Survey:** `GET /survey/{token}` · `POST /api/public/survey/{token}` (คะแนน 1–5 + comment)  
