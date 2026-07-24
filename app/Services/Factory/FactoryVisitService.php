@@ -284,7 +284,11 @@ class FactoryVisitService
 
         $transactions = $this->loadEligibleTransactions($carId, $factoryId, $visitDate, $transactionIds);
         if ($transactions->isEmpty()) {
-            return ['ok' => false, 'message' => 'ไม่พบรายการที่พร้อมรับเข้าโรงกำจัด'];
+            return [
+                'ok' => false,
+                'message' => 'ไม่พบรายการที่พร้อมรับเข้าโรงกำจัด — '
+                    .'ตรวจว่าเก็บขนและเช็คเอาท์จากโรงพยาบาลครบแล้วหรือยัง',
+            ];
         }
 
         $routeIds = $transactions->pluck('route_parent_zone_id')->map(fn ($id) => (int) $id)->unique()->values();
@@ -356,7 +360,11 @@ class FactoryVisitService
 
         $eligible = $this->findEligibleForCar($carId, $factoryId, $visitDate, null);
         if ($eligible->isEmpty()) {
-            return ['ok' => false, 'message' => 'ยังไม่มีรายการที่เก็บเสร็จและพร้อมชั่ง'];
+            return [
+                'ok' => false,
+                'message' => 'ยังไม่มีรายการที่เก็บขนเสร็จและพร้อมชั่ง — '
+                    .'เช็คเอาท์จากโรงพยาบาลให้ครบก่อน แล้วค่อยชั่งทั้งคัน',
+            ];
         }
 
         return $this->openVisit(
@@ -601,13 +609,20 @@ class FactoryVisitService
                 throw new \InvalidArgumentException('รายการ #'.$transaction->id.' มีวันที่ในอนาคต — ไม่สามารถเปิดรอบรับรถได้');
             }
             if (! $transaction->hospital_checked_out_at) {
-                throw new \InvalidArgumentException('รายการ #'.$transaction->id.' ยังไม่เช็คเอาท์จาก รพ.');
+                throw new \InvalidArgumentException(
+                    'รายการ #'.$transaction->id.' ยังเก็บขนไม่เสร็จ — '
+                    .'ต้องเช็คเอาท์จากโรงพยาบาลก่อนเปิดชั่งที่โรงกำจัด'
+                );
             }
             if ($transaction->completed_at) {
-                throw new \InvalidArgumentException('รายการ #'.$transaction->id.' รับมอบแล้ว');
+                throw new \InvalidArgumentException(
+                    'รายการ #'.$transaction->id.' รับมอบที่โรงกำจัดแล้ว — เปิดรอบชั่งซ้ำไม่ได้'
+                );
             }
             if (TransactionListStatus::hasCompleted($transaction)) {
-                throw new \InvalidArgumentException('รายการ #'.$transaction->id.' เสร็จสิ้นแล้ว');
+                throw new \InvalidArgumentException(
+                    'รายการ #'.$transaction->id.' เสร็จสิ้นแล้ว — เปิดรอบชั่งซ้ำไม่ได้'
+                );
             }
         }
 

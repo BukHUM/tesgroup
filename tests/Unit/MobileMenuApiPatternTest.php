@@ -33,4 +33,21 @@ class MobileMenuApiPatternTest extends TestCase
 
         $this->assertSame('factory', $menuKey);
     }
+
+    public function test_factory_visit_open_is_not_plant_staff_only(): void
+    {
+        $middleware = new EnsureMobileMenuAccess;
+        $method = new \ReflectionMethod(EnsureMobileMenuAccess::class, 'isFactoryVisitPlantStaffOnlyPath');
+        $method->setAccessible(true);
+
+        $open = Request::create('/api/mobile/factory-visit/open', 'POST');
+        $weigh = Request::create('/api/mobile/factory-visit/12/weigh-gross', 'POST');
+        $approve = Request::create('/api/mobile/factory-visit/12/approve', 'POST');
+        $cargo = Request::create('/api/mobile/factory-visit/12/cargo-weights/99', 'POST');
+
+        $this->assertFalse($method->invoke($middleware, $open));
+        $this->assertFalse($method->invoke($middleware, $weigh));
+        $this->assertTrue($method->invoke($middleware, $approve));
+        $this->assertTrue($method->invoke($middleware, $cargo));
+    }
 }

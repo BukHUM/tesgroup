@@ -876,10 +876,13 @@ class _FactoryPageState extends State<FactoryPage> {
       }
 
       if (!openEnvelope.success) {
+        final msg = openEnvelope.userMessage.trim().isNotEmpty
+            ? openEnvelope.userMessage
+            : 'เปิดรอบชั่งไม่สำเร็จ';
         await Services().alertOK(
           context,
-          'ชั่งทั้งคัน',
-          openEnvelope.userMessage,
+          openEnvelope.httpStatus == 403 ? 'ไม่มีสิทธิ์เปิดชั่ง' : 'ชั่งทั้งคัน',
+          msg,
         );
         return;
       }

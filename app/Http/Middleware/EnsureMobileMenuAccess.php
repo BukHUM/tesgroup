@@ -31,11 +31,21 @@ class EnsureMobileMenuAccess
             return $next($request);
         }
 
-        if (app(MobileMenuGate::class)->allows($user, $menuKey)) {
+        $gate = app(MobileMenuGate::class);
+        if ($gate->allows($user, $menuKey)) {
             return $next($request);
         }
 
-        return app(MobileMenuGate::class)->denyResponse($menuKey);
+        // ชั่งทั้งคันจากเมนู「ส่งโรงงาน」เรียก factory-visit/* — อนุญาตถ้ามีเมนู factory
+        // (อนุมัติ/แก้ cargo ยังต้องมี factory_visit)
+        if ($menuKey === 'factory_visit'
+            && ! $this->isFactoryVisitPlantStaffOnlyPath($request)
+            && $gate->allows($user, 'factory')
+        ) {
+            return $next($request);
+        }
+
+        return $gate->denyResponse($menuKey);
     }
 
     private function resolveMenuKey(Request $request): ?string
@@ -54,5 +64,19 @@ class EnsureMobileMenuAccess
         }
 
         return null;
+    }
+
+    /**
+     * Plant-staff-only factory-visit actions (approve / edit cargo / reopen).
+     * Driver weigh flow (open / weigh / unload) may use either factory or factory_visit.
+     */
+    private function isFactoryVisitPlantStaffOnlyPath(Request $request): bool
+    {
+        $path = trim($request->path(), '/');
+
+        return (bool) preg_match(
+            '#^api/mobile/factory-visit/\d+/(approve|cargo-weights|request-weight-edit|reopen)(/|$)#',
+            $path,
+        );
     }
 }
