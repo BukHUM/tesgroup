@@ -9,6 +9,7 @@ import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hospital_collect_page_result.dart';
 import 'package:flutterapp/hosptransection/hosptransection.page.dart';
+import 'package:flutterapp/printpos/receipt_print_nav.dart';
 import 'package:flutterapp/services/collection_status_service.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -245,6 +246,11 @@ class HospitalsCollectionActions {
       }
       await refreshList(force: true);
     });
+  }
+
+  Future<void> reprintSlip(HospitalsModel d) async {
+    final docno = d.refno.trim().isNotEmpty ? d.refno.trim() : d.id.trim();
+    await openMobileReceiptPrint(context, docno: docno);
   }
 
   Future<void> gotoEmpScanPage(HospitalsModel parameters) async {

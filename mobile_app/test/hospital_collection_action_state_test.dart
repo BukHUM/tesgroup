@@ -215,14 +215,18 @@ void main() {
     expect(active, '2');
   });
 
-  test('leg finished hides actions', () {
+  test('leg finished shows reprint only', () {
     final ui = buildHospitalCollectionActionUi(
       d: row(status: 'en_route_factory'),
       activeDepartureTransactionId: null,
       withinCheckInRadius: false,
       checkingProximity: false,
     );
-    expect(ui.hasAnyAction, isFalse);
+    expect(ui.showReprint, isTrue);
+    expect(ui.enableReprint, isTrue);
+    expect(ui.hasAnyAction, isTrue);
+    expect(ui.showDepart, isFalse);
+    expect(ui.showCheckOut, isFalse);
   });
 
   test('readOnlyMonitor hides all actions', () {

@@ -134,4 +134,5 @@ abstract class HospitalCollectionActionIcons {
   static const IconData checkOut = Icons.logout_rounded;
   static const IconData unload = Icons.inventory_2_outlined;
   static const IconData collect = Icons.scale_rounded;
+  static const IconData reprint = Icons.print_rounded;
 }

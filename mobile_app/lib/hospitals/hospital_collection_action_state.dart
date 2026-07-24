@@ -25,6 +25,8 @@ class HospitalCollectionActionUi {
     required this.enableCollect,
     required this.showCheckOut,
     required this.enableCheckOut,
+    this.showReprint = false,
+    this.enableReprint = false,
     this.checkOutSubtitle,
     this.departLabel,
     this.departSubtitle,
@@ -44,6 +46,8 @@ class HospitalCollectionActionUi {
   final bool enableCollect;
   final bool showCheckOut;
   final bool enableCheckOut;
+  final bool showReprint;
+  final bool enableReprint;
   final String? checkOutSubtitle;
   final String? departLabel;
   final String? departSubtitle;
@@ -56,7 +60,8 @@ class HospitalCollectionActionUi {
       showCheckIn ||
       showUnload ||
       showCollect ||
-      showCheckOut;
+      showCheckOut ||
+      showReprint;
 }
 
 /// รายการที่ยังเปิดขาเดินทาง (ยังไม่เช็คเอาท์จาก รพ.)
@@ -189,8 +194,8 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
 
   switch (phase) {
     case HospitalCardActionPhase.legFinished:
-      return HospitalCollectionActionUi(
-        phase: phase,
+      return const HospitalCollectionActionUi(
+        phase: HospitalCardActionPhase.legFinished,
         showDepart: false,
         enableDepart: false,
         showMap: false,
@@ -203,6 +208,8 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableCollect: false,
         showCheckOut: false,
         enableCheckOut: false,
+        showReprint: true,
+        enableReprint: true,
       );
     case HospitalCardActionPhase.atHospital:
       final readyCheckout = isHospitalWorkReadyForCheckout(d);

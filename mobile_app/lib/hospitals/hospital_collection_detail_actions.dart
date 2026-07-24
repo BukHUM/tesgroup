@@ -25,6 +25,7 @@ class HospitalCollectionDetailActions extends StatefulWidget {
     required this.onOpenMap,
     required this.onUnload,
     required this.onCollect,
+    required this.onReprint,
   });
 
   final HospitalsModel d;
@@ -37,6 +38,7 @@ class HospitalCollectionDetailActions extends StatefulWidget {
   final VoidCallback onOpenMap;
   final VoidCallback onUnload;
   final VoidCallback onCollect;
+  final Future<void> Function() onReprint;
 
   @override
   State<HospitalCollectionDetailActions> createState() =>
@@ -295,7 +297,7 @@ class _HospitalCollectionDetailActionsState
             dense: true,
             onPressed: _onCheckOutPressed,
           ),
-          if (ui.showUnload || ui.showCollect)
+          if (ui.showUnload || ui.showCollect || ui.showReprint)
             const SizedBox(height: AppTheme.gapSm),
         ],
         if (ui.showUnload || ui.showCollect)
@@ -335,6 +337,19 @@ class _HospitalCollectionDetailActionsState
                 ),
             ],
           ),
+        if (ui.showReprint) ...[
+          if (ui.showUnload || ui.showCollect)
+            const SizedBox(height: AppTheme.gapSm),
+          HospitalCollectionActionButton(
+            label: 'พิมพ์สลิปซ้ำ',
+            subtitle: 'ใบเสร็จ Bluetooth / แชร์ PDF',
+            icon: HospitalCollectionActionIcons.reprint,
+            gradientColors: AppGradients.scanQr,
+            enabled: ui.enableReprint,
+            dense: true,
+            onPressed: () => unawaited(widget.onReprint()),
+          ),
+        ],
       ],
     );
   }

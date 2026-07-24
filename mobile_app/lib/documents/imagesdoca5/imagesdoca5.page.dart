@@ -1,9 +1,6 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutterapp/printpos/printreceipt.dart';
+import 'package:flutterapp/printpos/receipt_print_nav.dart';
 import 'package:flutterapp/theme/app_theme.dart';
-import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 import 'imagesdoca5.controller.dart';
 
@@ -98,40 +95,7 @@ class _ImagesDocA5PageState extends State<ImagesDocA5Page> {
       label: 'พิมพ์ฉบับย่อ',
       height: 48,
       gradientColors: AppGradients.scanQr,
-      onPressed: () async {
-        final docno = contrl.docno;
-
-        final sv = Services();
-        sv.apiUrl =
-            'api/mobile/documents/receipt?no=${Uri.encodeQueryComponent(docno)}';
-        final envelope = await sv.getEnvelope(null);
-        if (!mounted) return;
-        if (!envelope.success || envelope.data is! Map) {
-          await sv.alertOK(
-            context,
-            'ใบเสร็จ',
-            envelope.userMessage.isNotEmpty
-                ? envelope.userMessage
-                : (envelope.message.isNotEmpty
-                    ? envelope.message
-                    : 'ไม่สามารถสร้างใบเสร็จ'),
-          );
-          return;
-        }
-        final thermal = Map<String, dynamic>.from(envelope.data as Map);
-        if (!mounted) return;
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => PrintReceipt([
-              {
-                'docno': docno,
-                ...thermal,
-              },
-            ]),
-          ),
-        );
-      },
+      onPressed: () => openMobileReceiptPrint(context, docno: contrl.docno),
     );
   }
 

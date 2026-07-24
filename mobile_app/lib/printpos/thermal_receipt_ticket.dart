@@ -2,47 +2,21 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutterapp/printpos/thermal_esc_pos_builder.dart';
+import 'package:flutterapp/printpos/thermal_thai_line_image.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:image/image.dart' as img;
 
 /// Builds ESC/POS ticket bytes for 58mm thermal receipt (legacy layout).
+///
+/// Thai lines are drawn with THSarabunNew then sent as small raster strips so
+/// Chinese printers without Thai code-page fonts still print readable Thai.
 class ThermalReceiptTicket {
   ThermalReceiptTicket._();
 
   static const companyShortName = 'THAI ENVIRONMENT SYSTEM GROUP';
 
   static Future<List<int>> buildBytes(Map<String, dynamic> data) async {
-    // Prefer raster preview (Thai font baked in). Chinese 58mm printers often
-    // lack TIS-620 and render Thai code-page bytes as Chinese glyphs.
-    final previewBytes = await _buildFromPreviewPng(data);
-    if (previewBytes != null) {
-      return previewBytes;
-    }
-    return _buildEscPosText(data);
-  }
-
-  static Future<List<int>?> _buildFromPreviewPng(Map<String, dynamic> data) async {
-    final b64 = _str(data['preview_png_base64']);
-    if (b64.isEmpty) {
-      return null;
-    }
-    try {
-      final png = base64Decode(b64);
-      final decoded = img.decodeImage(png);
-      if (decoded == null) {
-        return null;
-      }
-      final ticket = ThermalEscPosBuilder();
-      ticket.imageRaster(decoded, maxWidth: 384);
-      ticket.feed(2);
-      ticket.cut();
-      return ticket.build();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static Future<List<int>> _buildEscPosText(Map<String, dynamic> data) async {
+    await ThermalThaiLineImage.ensureFontLoaded();
     final sv = Services();
     final ticket = ThermalEscPosBuilder();
 
@@ -55,37 +29,37 @@ class ThermalReceiptTicket {
     }
 
     ticket.alignCenter();
-    ticket.textThai(companyShortName);
+    await ticket.textLine(companyShortName);
     ticket.feed();
 
     ticket.textAscii('================================');
-    ticket.textThai(_str(data['HOS_NAME']));
+    await ticket.textLine(_str(data['HOS_NAME']));
     ticket.textAscii('================================');
 
     ticket.alignLeft();
-    ticket.textThai('วันที่บันทึก: ${_str(data['DOC_DATE'])}');
-    ticket.textThai('เลขที่บันทึก: ${_paddedDocNo(_str(data['DOC_NO']))}');
-    ticket.textThai('ทะเบียนรถ:   ${_str(data['CAR_NO'])}');
+    await ticket.textLine('วันที่บันทึก: ${_str(data['DOC_DATE'])}');
+    await ticket.textLine('เลขที่บันทึก: ${_paddedDocNo(_str(data['DOC_NO']))}');
+    await ticket.textLine('ทะเบียนรถ:   ${_str(data['CAR_NO'])}');
 
     ticket.textAscii('--------------------------------');
-    ticket.textThai('พนักงานขับรถ:');
-    ticket.textThai(_str(data['DRIVER_NAME']));
+    await ticket.textLine('พนักงานขับรถ:');
+    await ticket.textLine(_str(data['DRIVER_NAME']));
     ticket.textAscii('--------------------------------');
-    ticket.textThai('พนักงานเก็บขน:');
+    await ticket.textLine('พนักงานเก็บขน:');
 
     var workerIndex = 0;
     for (final slot in [2, 3, 4, 5, 6]) {
       final name = _str(data['WORKER${slot}_NAME']);
       if (name.isEmpty) continue;
       workerIndex++;
-      ticket.textThai('$workerIndex.$name');
+      await ticket.textLine('$workerIndex.$name');
     }
 
     ticket.textAscii('--------------------------------');
     ticket.feed();
     ticket.alignCenter();
     ticket.doubleSizeOn();
-    ticket.textThai('รายการเก็บขน');
+    await ticket.textLine('รายการเก็บขน');
     ticket.doubleSizeOff();
     ticket.alignLeft();
 
@@ -95,7 +69,7 @@ class ThermalReceiptTicket {
     var totalCombined = 0.0;
 
     if (isBagMode) {
-      ticket.textThai('จำนวนถุง          น้ำหนักรวม');
+      await ticket.textLine('จำนวนถุง          น้ำหนักรวม');
       ticket.textAscii('--------------------------------');
       for (final item in _detailRows(data['DETAIL_WEIGHT'])) {
         final bagCount = _str(item['BAG_COUNT']).isNotEmpty
@@ -103,14 +77,16 @@ class ThermalReceiptTicket {
             : _str(data['BAG_COUNT']);
         final combined = double.tryParse(_str(item['TANK_WASTE_WEIGHT'])) ?? 0;
         totalCombined += combined;
-        ticket.textThai(
+        await ticket.textLine(
           '${_addSpace(bagCount, 8)}  ${_addSpace(sv.fnnum(combined, 2), 10)}',
         );
       }
       ticket.textAscii('--------------------------------');
-      ticket.textThai('รวมน้ำหนักถุงติดเชื้อ      ${sv.fnnum(totalCombined, 2)}');
+      await ticket.textLine(
+        'รวมน้ำหนักถุงติดเชื้อ      ${sv.fnnum(totalCombined, 2)}',
+      );
     } else {
-      ticket.textThai('# คิวอาร์โค้ด          ถัง  มูลฝอย    รวม');
+      await ticket.textLine('# คิวอาร์โค้ด          ถัง  มูลฝอย    รวม');
       ticket.textAscii('--------------------------------');
 
       for (final item in _detailRows(data['DETAIL_WEIGHT'])) {
@@ -121,7 +97,7 @@ class ThermalReceiptTicket {
         totalWaste += waste;
         totalCombined += combined;
 
-        ticket.textThai(
+        await ticket.textLine(
           '${_addSpace(_str(item['SEQ']), 3)}. ${_str(item['QRCODE'])}  '
           '${_addSpace(sv.fnnum(tank, 2), 5)}  '
           '${_addSpace(sv.fnnum(waste, 2), 6)}    '
@@ -130,41 +106,47 @@ class ThermalReceiptTicket {
       }
 
       ticket.textAscii('--------------------------------');
-      ticket.textThai('รวมน้ำหนักถัง              ${sv.fnnum(totalTank, 2)}');
-      ticket.textThai('รวมน้ำหนักมูลฝอย            ${sv.fnnum(totalWaste, 2)}');
-      ticket.textThai('รวมน้ำหนักถัง+มูลฝอย        ${sv.fnnum(totalCombined, 2)}');
+      await ticket.textLine(
+        'รวมน้ำหนักถัง              ${sv.fnnum(totalTank, 2)}',
+      );
+      await ticket.textLine(
+        'รวมน้ำหนักมูลฝอย            ${sv.fnnum(totalWaste, 2)}',
+      );
+      await ticket.textLine(
+        'รวมน้ำหนักถัง+มูลฝอย        ${sv.fnnum(totalCombined, 2)}',
+      );
     }
     ticket.textAscii('================================');
 
     ticket.feed();
     ticket.alignCenter();
-    ticket.textThai('พนักงานขับรถ');
+    await ticket.textLine('พนักงานขับรถ');
     final tesImage = _decodeSignature(_str(data['BASE64TES']));
     if (tesImage != null) {
       ticket.image(img.copyResize(tesImage, height: 80));
     }
-    ticket.textThai(_str(data['TES_EMP_NAME']));
+    await ticket.textLine(_str(data['TES_EMP_NAME']));
     ticket.textAscii('--------------------------------');
 
     ticket.feed();
-    ticket.textThai('เจ้าหน้าที่โรงพยาบาล');
+    await ticket.textLine('เจ้าหน้าที่โรงพยาบาล');
     final hosImage = _decodeSignature(_str(data['BASE64HOS']));
     if (hosImage != null) {
       ticket.image(img.copyResize(hosImage, height: 80));
     }
-    ticket.textThai(_str(data['HOS_EMP_NAME']));
+    await ticket.textLine(_str(data['HOS_EMP_NAME']));
     ticket.textAscii('--------------------------------');
 
     ticket.feed();
-    ticket.textThai('ศูนย์กำจัดมูลฝอย');
-    ticket.textThai(_str(data['FAC_NAME']));
+    await ticket.textLine('ศูนย์กำจัดมูลฝอย');
+    await ticket.textLine(_str(data['FAC_NAME']));
     ticket.feed();
 
     final qrLink = _str(data['QR_LINK']);
     if (qrLink.isNotEmpty) {
       ticket.qrcode(qrLink);
     }
-    ticket.textThai('(คิวอาร์โค้ดสำหรับพิมพ์เอกสาร ตช.)');
+    await ticket.textLine('(คิวอาร์โค้ดสำหรับพิมพ์เอกสาร ตช.)');
 
     ticket.cut();
     return ticket.build();

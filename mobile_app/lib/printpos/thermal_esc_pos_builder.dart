@@ -1,26 +1,39 @@
 import 'dart:convert';
 
+import 'package:flutterapp/printpos/thermal_thai_line_image.dart';
 import 'package:flutterapp/utils/services_thai_bytes.dart';
 import 'package:image/image.dart' as img;
 
-/// Minimal ESC/POS builder for 58mm thermal printers (Thai + QR + bitmap).
+/// Minimal ESC/POS builder for 58mm thermal printers (Thai font lines + QR + bitmap).
 class ThermalEscPosBuilder {
   ThermalEscPosBuilder() {
     _bytes.addAll(const [0x1B, 0x40]); // init
-    _bytes.addAll(const [0x1B, 0x74, 30]); // Thai code page (TIS-620)
   }
 
   final List<int> _bytes = [];
+  int _align = 0; // 0 left, 1 center, 2 right
+  bool _emphasize = false;
 
   List<int> build() => List<int>.from(_bytes);
 
-  void alignLeft() => _bytes.addAll(const [0x1B, 0x61, 0x00]);
+  void alignLeft() {
+    _align = 0;
+    _bytes.addAll(const [0x1B, 0x61, 0x00]);
+  }
 
-  void alignCenter() => _bytes.addAll(const [0x1B, 0x61, 0x01]);
+  void alignCenter() {
+    _align = 1;
+    _bytes.addAll(const [0x1B, 0x61, 0x01]);
+  }
 
-  void alignRight() => _bytes.addAll(const [0x1B, 0x61, 0x02]);
+  void alignRight() {
+    _align = 2;
+    _bytes.addAll(const [0x1B, 0x61, 0x02]);
+  }
 
-  void textThai(String text, {bool newLine = true}) {
+  /// Legacy TIS-620 bytes — only for printers that truly support Thai code page.
+  void textThaiCodePage(String text, {bool newLine = true}) {
+    _bytes.addAll(const [0x1B, 0x74, 30]);
     _bytes.addAll(thaiTextToRawBytes(text));
     if (newLine) _bytes.add(0x0A);
   }
@@ -30,17 +43,29 @@ class ThermalEscPosBuilder {
     if (newLine) _bytes.add(0x0A);
   }
 
+  /// Print a line with THSarabunNew when Thai is present; ASCII otherwise.
+  Future<void> textLine(String text, {double fontSize = 26}) async {
+    final value = text;
+    if (!_containsThai(value)) {
+      textAscii(value);
+      return;
+    }
+    final size = _emphasize ? fontSize * 1.35 : fontSize;
+    final image = await ThermalThaiLineImage.render(
+      value,
+      fontSize: size,
+      maxWidth: ThermalThaiLineImage.paperWidthPx,
+      align: _align,
+    );
+    imageRaster(image, maxWidth: ThermalThaiLineImage.paperWidthPx);
+  }
+
   /// Print a portrait image as 1-bit raster (GS v 0).
-  ///
-  /// Use for Thai text baked into PNG — most Chinese 58mm printers lack Thai
-  /// code-page fonts and show GBK glyphs when sent TIS-620 bytes.
   void imageRaster(
     img.Image src, {
     int maxWidth = 384,
     int maxStripHeight = 240,
   }) {
-    alignCenter();
-
     var image = src;
     if (image.width > maxWidth) {
       image = img.copyResize(
@@ -74,7 +99,6 @@ class ThermalEscPosBuilder {
       _appendGsV0Raster(strip, widthBytes);
       y += stripHeight;
     }
-    _bytes.add(0x0A);
   }
 
   void _appendGsV0Raster(img.Image image, int widthBytes) {
@@ -86,8 +110,8 @@ class ThermalEscPosBuilder {
         for (var bit = 0; bit < 8; bit++) {
           final x = xByte * 8 + bit;
           final pixel = image.getPixel(x, row);
-          final lum = pixel.luminance;
-          if (lum < 160) {
+          // Darker threshold keeps anti-aliased Thai glyphs readable, not blotchy.
+          if (pixel.luminance < 140) {
             packed |= 0x80 >> bit;
           }
         }
@@ -118,20 +142,23 @@ class ThermalEscPosBuilder {
 
   void boldOff() => _bytes.addAll(const [0x1B, 0x45, 0x00]);
 
-  void doubleSizeOn() => _bytes.addAll(const [0x1D, 0x21, 0x11]);
+  void doubleSizeOn() {
+    _emphasize = true;
+    _bytes.addAll(const [0x1D, 0x21, 0x11]);
+  }
 
-  void doubleSizeOff() => _bytes.addAll(const [0x1D, 0x21, 0x00]);
+  void doubleSizeOff() {
+    _emphasize = false;
+    _bytes.addAll(const [0x1D, 0x21, 0x00]);
+  }
 
   void cut() => _bytes.addAll(const [0x1D, 0x56, 0x00]);
 
   void qrcode(String text) {
     alignCenter();
     final textBytes = latin1.encode(text);
-  // FN 167 — module size 4
     _bytes.addAll(const [0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x04]);
-  // FN 169 — correction L
     _bytes.addAll(const [0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x30]);
-  // FN 180 — store data
     _bytes.addAll([
       0x1D,
       0x28,
@@ -143,9 +170,7 @@ class ThermalEscPosBuilder {
       0x30,
       ...textBytes,
     ]);
-  // FN 182 — transmit size
     _bytes.addAll(const [0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x52, 0x30]);
-  // FN 181 — print
     _bytes.addAll(const [0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]);
   }
 
@@ -162,17 +187,26 @@ class ThermalEscPosBuilder {
     final packed = blobs.map(_packBitsIntoBytes).toList();
 
     final heightPx = image.height;
-    const densityByte = 33; // high density horizontal + vertical
+    const densityByte = 33;
 
-    _bytes.addAll(const [0x1B, 0x33, 0x10]); // line spacing
+    _bytes.addAll(const [0x1B, 0x33, 0x10]);
     for (final blob in packed) {
-      _bytes.addAll(const [0x1B, 0x2A]); // ESC *
+      _bytes.addAll(const [0x1B, 0x2A]);
       _bytes.add(densityByte);
       _bytes.addAll(_intLowHigh(heightPx, 2));
       _bytes.addAll(blob);
       _bytes.add(0x0A);
     }
-    _bytes.addAll(const [0x1B, 0x32]); // reset line spacing
+    _bytes.addAll(const [0x1B, 0x32]);
+  }
+
+  static bool _containsThai(String text) {
+    for (final unit in text.runes) {
+      if (unit >= 0x0E00 && unit <= 0x0E7F) {
+        return true;
+      }
+    }
+    return false;
   }
 
   List<List<int>> _toColumnFormat(img.Image src, int lineHeight) {

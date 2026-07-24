@@ -45,6 +45,7 @@ class HospitalsPageListBody extends StatelessWidget {
     required this.onOpenMap,
     required this.onUnload,
     required this.onCollect,
+    required this.onReprint,
     required this.activeDepartureTransactionId,
     this.backlogSelectionMode = false,
     this.selectedBacklogIds = const {},
@@ -92,6 +93,7 @@ class HospitalsPageListBody extends StatelessWidget {
   final HospitalCardAction onOpenMap;
   final HospitalCardAction onUnload;
   final HospitalCardAction onCollect;
+  final HospitalCardAction onReprint;
   final String? activeDepartureTransactionId;
   final bool backlogSelectionMode;
   final Set<String> selectedBacklogIds;
@@ -132,6 +134,7 @@ class HospitalsPageListBody extends StatelessWidget {
       onOpenMap: onOpenMap,
       onUnload: onUnload,
       onCollect: onCollect,
+      onReprint: onReprint,
       distanceKm: _distanceFor(d),
     );
   }

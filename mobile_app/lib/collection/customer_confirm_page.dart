@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
-import 'package:flutterapp/printpos/printreceipt.dart';
+import 'package:flutterapp/printpos/receipt_print_nav.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -147,34 +147,10 @@ class _CustomerConfirmPageState extends State<CustomerConfirmPage> {
       ),
     );
     if (!mounted || print != true) return;
-    final sv = Services();
     final no = widget.parameters.refno.isNotEmpty
         ? widget.parameters.refno
         : widget.transactionId.toString();
-    sv.apiUrl = 'api/mobile/documents/receipt?no=${Uri.encodeQueryComponent(no)}';
-    final envelope = await sv.getEnvelope(null);
-    if (!mounted) return;
-    if (!envelope.success || envelope.data is! Map) {
-      await sv.alertOK(
-        context,
-        'ใบเสร็จ',
-        envelope.userMessage.isNotEmpty
-            ? envelope.userMessage
-            : 'ไม่สามารถโหลดข้อมูลใบเสร็จ',
-      );
-      return;
-    }
-    final thermal = Map<String, dynamic>.from(envelope.data as Map);
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PrintReceipt([
-          {
-            'docno': no,
-            ...thermal,
-          },
-        ]),
-      ),
-    );
+    await openMobileReceiptPrint(context, docno: no);
   }
 
   @override

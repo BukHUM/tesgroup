@@ -776,6 +776,7 @@ class _HospitalsState extends State<Hospitals> {
       onOpenMap: (d) async => _actions.openMaps(d),
       onUnload: (d) async => _actions.gotoChangePage(d),
       onCollect: (d) async => _actions.gotoEmpScanPage(d),
+      onReprint: (d) => _actions.reprintSlip(d),
       backlogSelectionMode: _backlogResolveMode,
       selectedBacklogIds: _selectedBacklogIds,
       onBacklogSelectionChanged: _toggleBacklogSelection,
