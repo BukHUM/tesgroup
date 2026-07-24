@@ -40,6 +40,20 @@ void main() {
     expect(controller.datas.first.dataType, 'equip');
   });
 
+  test('silentErrors skips alert on failed pending-shift sync', () async {
+    final controller = CheckInPrepareController();
+    final results = CheckInPrepareApplyResults(controller);
+
+    await results.applyCheckInList(
+      const <String, dynamic>{'statusCode': 500, 'body': '{}'},
+      null,
+      (fn) => fn(),
+      silentErrors: true,
+    );
+
+    expect(controller.datas, isEmpty);
+  });
+
   test('outside-factory notice hidden in demo mode', () {
     final base = MobileRemoteConfig.defaults();
     final flagsJson = Map<String, dynamic>.from(base.flags.toJson())

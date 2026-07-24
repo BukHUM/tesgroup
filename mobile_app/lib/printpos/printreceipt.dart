@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
+import 'package:flutterapp/printpos/print_flow_log.dart';
+import 'package:flutterapp/printpos/thermal_print_error.dart';
 import 'package:flutterapp/printpos/thermal_printer_service.dart';
 import 'package:flutterapp/printpos/thermal_receipt_ticket.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -97,12 +99,28 @@ class _PrintReceiptState extends State<PrintReceipt> {
     final loading = Services().loadingService(context)..show();
     try {
       final bytes = await ThermalReceiptTicket.buildBytes(thermal);
-      final msg = await _printerService.printBytes(device.address, bytes);
+      final result = await _printerService.printBytes(
+        device.address,
+        bytes,
+        deviceName: device.name,
+        docno: _docno.isEmpty ? null : _docno,
+      );
       if (!mounted) return;
-      await Services().alertOK(context, 'พิมพ์เอกสาร', msg);
+      await Services().alertOK(context, 'พิมพ์เอกสาร', result.userMessage);
     } catch (error) {
       if (!mounted) return;
-      await Services().alertOK(context, 'พิมพ์เอกสาร', 'พิมพ์ไม่สำเร็จ: $error');
+      final mapped = ThermalPrintError.from(error);
+      printFlowError(
+        'print_ui_exception',
+        mapped.detail,
+        extra: {
+          'code': mapped.code,
+          'address': device.address,
+          if (device.name != null) 'device': device.name,
+          if (_docno.isNotEmpty) 'docno': _docno,
+        },
+      );
+      await Services().alertOK(context, 'พิมพ์เอกสาร', mapped.userMessage);
     } finally {
       loading.hide();
       if (mounted) setState(() => _printing = false);

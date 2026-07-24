@@ -50,11 +50,15 @@ class CheckInPrepareApplyResults {
     void Function(void Function()) setState, {
     bool showOutsideFactoryAlert = true,
     bool replaceAll = false,
+    bool silentErrors = false,
   }) async {
     final ctx = refreshCheckInPrepareDialogContext(context);
 
     if (res['statusCode'].toString() != '200') {
       appDebugLog(res['statusCode']);
+      if (silentErrors) {
+        return;
+      }
       await showCheckInPrepareAlert(
         ctx ?? context,
         'เช็คอินไม่สำเร็จ',
@@ -69,6 +73,10 @@ class CheckInPrepareApplyResults {
         dataChkin,
         fallback: 'ไม่พบ QR นี้ในระบบ หรือไม่ตรงประเภทที่เลือกสแกน',
       );
+      if (silentErrors) {
+        appDebugLog('applyCheckInList silent: $msg');
+        return;
+      }
       await showCheckInPrepareAlert(ctx ?? context, 'สแกนไม่สำเร็จ', msg);
       return;
     }

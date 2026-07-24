@@ -3,51 +3,157 @@ import 'dart:typed_data';
 
 import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
 import 'package:flutterapp/hosptransection/bluetooth_permission.dart';
-import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/printpos/print_flow_log.dart';
+import 'package:flutterapp/printpos/thermal_print_error.dart';
+
+/// Result of a one-shot Bluetooth ESC/POS print attempt.
+class ThermalPrintResult {
+  const ThermalPrintResult._({
+    required this.ok,
+    required this.userMessage,
+    this.errorCode,
+    this.detail,
+  });
+
+  factory ThermalPrintResult.success([String message = 'พิมพ์สำเร็จ']) =>
+      ThermalPrintResult._(ok: true, userMessage: message);
+
+  factory ThermalPrintResult.failure(ThermalPrintError error) =>
+      ThermalPrintResult._(
+        ok: false,
+        userMessage: error.userMessage,
+        errorCode: error.code,
+        detail: error.detail,
+      );
+
+  final bool ok;
+  final String userMessage;
+  final String? errorCode;
+  final String? detail;
+}
 
 /// Bluetooth thermal printer — bonded devices + one-shot print.
 class ThermalPrinterService {
   Future<List<BluetoothDevice>> listBondedDevices() async {
     if (!await BluetoothPermission.ensureGranted()) {
-      appDebugLog('ThermalPrinter: Bluetooth permission denied.');
+      printFlowWarn('list_bonded', 'permission_denied');
       return [];
     }
 
     try {
       final bonded = await FlutterBluetoothSerial.instance.getBondedDevices();
+      printFlowLog('list_bonded', 'count=${bonded.length}');
       return bonded;
     } catch (error) {
-      appDebugLog('ThermalPrinter: list bonded failed: $error');
+      final mapped = ThermalPrintError.from(error);
+      printFlowError(
+        'list_bonded_failed',
+        mapped.detail,
+        extra: {'code': mapped.code},
+      );
       return [];
     }
   }
 
-  Future<String> printBytes(String address, List<int> bytes) async {
+  Future<ThermalPrintResult> printBytes(
+    String address,
+    List<int> bytes, {
+    String? deviceName,
+    String? docno,
+  }) async {
     if (!await BluetoothPermission.ensureGranted()) {
-      return 'ไม่ได้รับสิทธิ์ Bluetooth';
+      const mapped = ThermalPrintError(
+        userMessage:
+            'ไม่ได้รับสิทธิ์ Bluetooth — อนุญาตการเชื่อมอุปกรณ์ใกล้เคียงในการตั้งค่าแอป',
+        code: 'permission_denied',
+        detail: 'permission_denied',
+      );
+      printFlowError(
+        'print_permission_denied',
+        mapped.detail,
+        extra: {
+          'code': mapped.code,
+          'address': address,
+          if (deviceName != null) 'device': deviceName,
+          if (docno != null) 'docno': docno,
+        },
+      );
+      return ThermalPrintResult.failure(mapped);
     }
 
-    BluetoothConnection? connection;
-    try {
-      connection = await BluetoothConnection.toAddress(address)
-          .timeout(const Duration(seconds: 12));
-      if (!connection.isConnected) {
-        return 'เชื่อมต่อเครื่องพิมพ์ไม่สำเร็จ';
+    printFlowLog(
+      'print_start',
+      'bytes=${bytes.length}',
+      'I',
+      {
+        'address': address,
+        if (deviceName != null) 'device': deviceName,
+        if (docno != null) 'docno': docno,
+      },
+    );
+
+    Object? lastError;
+    for (var attempt = 1; attempt <= 2; attempt++) {
+      BluetoothConnection? connection;
+      try {
+        connection = await BluetoothConnection.toAddress(address)
+            .timeout(const Duration(seconds: 12));
+        if (!connection.isConnected) {
+          lastError = StateError('not_connected');
+          continue;
+        }
+
+        connection.output.add(Uint8List.fromList(bytes));
+        await connection.output.allSent;
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+
+        printFlowLog(
+          'print_ok',
+          'attempt=$attempt',
+          'I',
+          {
+            'address': address,
+            if (deviceName != null) 'device': deviceName,
+            if (docno != null) 'docno': docno,
+          },
+        );
+        return ThermalPrintResult.success();
+      } on TimeoutException catch (error) {
+        lastError = error;
+      } catch (error) {
+        lastError = error;
+      } finally {
+        try {
+          await connection?.finish();
+        } catch (_) {}
       }
 
-      connection.output.add(Uint8List.fromList(bytes));
-      await connection.output.allSent;
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-      return 'พิมพ์สำเร็จ';
-    } on TimeoutException {
-      return 'หมดเวลาเชื่อมต่อเครื่องพิมพ์';
-    } catch (error) {
-      appDebugLog('ThermalPrinter: print failed: $error');
-      return 'พิมพ์ไม่สำเร็จ: $error';
-    } finally {
-      try {
-        await connection?.finish();
-      } catch (_) {}
+      if (attempt < 2) {
+        printFlowWarn(
+          'print_retry',
+          'attempt=$attempt',
+          extra: {
+            'address': address,
+            if (deviceName != null) 'device': deviceName,
+            if (docno != null) 'docno': docno,
+          },
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+      }
     }
+
+    final mapped = ThermalPrintError.from(lastError ?? 'print_failed');
+    printFlowError(
+      'print_failed',
+      mapped.detail,
+      extra: {
+        'code': mapped.code,
+        'address': address,
+        if (deviceName != null) 'device': deviceName,
+        if (docno != null) 'docno': docno,
+        'bytes': bytes.length,
+      },
+    );
+    return ThermalPrintResult.failure(mapped);
   }
 }

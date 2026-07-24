@@ -29,6 +29,14 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
   CheckInPrepareController contrl = CheckInPrepareController();
   bool _isLoading = true;
   CheckInPrepareChecklistKind? _expandedKind;
+  int _loadGeneration = 0;
+
+  bool _isActiveLoad(int generation) => mounted && generation == _loadGeneration;
+
+  void _safeSetState(VoidCallback fn) {
+    if (!mounted) return;
+    setState(fn);
+  }
 
   /// ส่ง `false` เมื่อมีความคืบหน้า check-in แล้ว — `null` เมื่อยังไม่สแกนอะไร
   Object? _exitResultForParent() {
@@ -50,36 +58,64 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
       contrl.datas = <MapDataLocalCheckIN>[];
       contrl.dtFac = <SelectFactory>[];
     });
-    Future.delayed(const Duration(milliseconds: 10), getData);
+    Future.delayed(const Duration(milliseconds: 10), () {
+      if (mounted) {
+        unawaited(getData());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _loadGeneration++;
+    super.dispose();
   }
 
   Future<void> getData() async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    final generation = ++_loadGeneration;
+    _safeSetState(() => _isLoading = true);
     try {
       contrl.sessionUserKey = MobileCacheUserKey.fromUserinfo(widget.userinfo);
       contrl.userinfo = widget.userinfo;
       await MobileConfigService.instance.loadCached();
+      if (!_isActiveLoad(generation)) return;
       await MobileConfigService.instance.refreshFromServer();
+      if (!_isActiveLoad(generation)) return;
       await contrl.restoreFacIdFromStorage();
-      await contrl.restoreLocalSession(setState);
-      await contrl.syncPendingShiftFromServer(context, setState);
-      await contrl.getdtFac(context, setState);
+      if (!_isActiveLoad(generation)) return;
+      await contrl.restoreLocalSession(_safeSetState);
+      if (!_isActiveLoad(generation)) return;
+      await contrl.syncPendingShiftFromServer(
+        null,
+        _safeSetState,
+        silentErrors: true,
+      );
+      if (!_isActiveLoad(generation)) return;
+      await contrl.getdtFac(null, _safeSetState, silentErrors: true);
+      if (!_isActiveLoad(generation)) return;
       contrl.ensureFactoryInDropdownList();
       if (contrl.carID.isEmpty) {
-        await contrl.restoreCarFromStorage(context, setState);
+        await contrl.restoreCarFromStorage(_safeSetState);
       }
+      if (!_isActiveLoad(generation)) return;
       contrl.syncCarNoFromDatas();
       await contrl.syncFactorySelectionFromStorage();
+      if (!_isActiveLoad(generation)) return;
       if (contrl.carID.isNotEmpty && contrl.facID.isNotEmpty) {
-        await contrl.getDTchange(setState, context, contrl.facID);
+        await contrl.getDTchange(
+          _safeSetState,
+          null,
+          contrl.facID,
+          silentErrors: true,
+        );
       }
-      if (mounted) {
-        setState(() {});
+      if (_isActiveLoad(generation)) {
+        _safeSetState(() {});
       }
     } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
+      if (_isActiveLoad(generation)) {
+        _safeSetState(() => _isLoading = false);
       }
     }
   }

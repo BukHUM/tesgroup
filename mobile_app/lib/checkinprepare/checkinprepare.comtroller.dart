@@ -104,14 +104,16 @@ class CheckInPrepareController {
   /// โหลดรายการ check-in ที่ยังไม่เช็คเอาท์จากเซิร์ฟเวอร์ (sync กับ DB)
   Future<void> syncPendingShiftFromServer(
     dynamic context,
-    void Function(void Function()) setState,
-  ) async {
+    void Function(void Function()) setState, {
+    bool silentErrors = false,
+  }) async {
     final sv = Services();
     sv.apiUrl = 'api/checkin/pending-shift';
     sv.showLoading = false;
     try {
       final res = await sv.postData(<String, dynamic>{}, context, null);
-      if (context is BuildContext &&
+      if (!silentErrors &&
+          context is BuildContext &&
           context.mounted &&
           isUnauthorizedHttpStatus(res['statusCode'])) {
         await handleUnauthorizedApiResponse(
@@ -127,6 +129,7 @@ class CheckInPrepareController {
         setState,
         showOutsideFactoryAlert: false,
         replaceAll: false,
+        silentErrors: silentErrors,
       );
       syncCarNoFromDatas();
       await persistSession();
@@ -248,7 +251,9 @@ class CheckInPrepareController {
   }
 
   /// โหลดรถที่สแกนไว้จาก session ก่อนหน้า (SharedPreferences) แล้วดึงรายการถังถ้ามีโรงกำจัด
-  Future<void> restoreCarFromStorage(dynamic context, void Function(void Function()) setState) async {
+  Future<void> restoreCarFromStorage(
+    void Function(void Function()) setState,
+  ) async {
     if (sessionUserKey.trim().isEmpty) {
       return;
     }
@@ -288,7 +293,11 @@ class CheckInPrepareController {
     await showCheckInPrepareAlert(ctx, title, content);
   }
 
-  Future<void> getdtFac(context, setState) async {
+  Future<void> getdtFac(
+    context,
+    setState, {
+    bool silentErrors = false,
+  }) async {
     List<SelectFactory> dt = <SelectFactory>[];
     var resSucc = false;
     String sourceLabel = '';
@@ -338,6 +347,7 @@ class CheckInPrepareController {
       } else {
         loadError = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (HTTP $status)';
         if (isUnauthorizedHttpStatus(status) &&
+            !silentErrors &&
             context is BuildContext &&
             context.mounted) {
           await showCheckInPrepareAlert(
@@ -466,10 +476,13 @@ class CheckInPrepareController {
   Future<void> getDTchange(
     void Function(void Function()) setState,
     dynamic context,
-    String factoryID,
-  ) async {
+    String factoryID, {
+    bool silentErrors = false,
+  }) async {
     if (carID == '') {
-      await Services().alertOK(context, 'ทะเบียนรถ!!!', 'โปรดสแกนทะเบียนรถก่อน!!!');
+      if (!silentErrors) {
+        await Services().alertOK(context, 'ทะเบียนรถ!!!', 'โปรดสแกนทะเบียนรถก่อน!!!');
+      }
       return;
     }
     facID = factoryID;
