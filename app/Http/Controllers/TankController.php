@@ -248,8 +248,12 @@ class TankController extends Controller
             $q->where('tank_code', 'like', $term)
                 ->orWhere('tank_name', 'like', $term)
                 ->orWhere('qrcode', 'like', $term)
-                ->orWhere('material', 'like', $term)
-                ->orWhere('color', 'like', $term)
+                ->orWhereHas('materialOption', function (Builder $mq) use ($term) {
+                    $mq->where('name', 'like', $term);
+                })
+                ->orWhereHas('colorOption', function (Builder $cq) use ($term) {
+                    $cq->where('name', 'like', $term);
+                })
                 ->orWhere('note', 'like', $term)
                 ->orWhere('location_note', 'like', $term)
                 ->orWhereHas('hospital', function (Builder $hq) use ($term) {
