@@ -13,31 +13,47 @@
             · ตรวจทุก <strong>10 นาที</strong> (cron)
         </p>
     </div>
-    <div class="p-6 flex flex-col lg:flex-row lg:flex-wrap lg:items-end gap-4">
-        <label class="flex items-center gap-3 cursor-pointer">
-            <input type="checkbox" id="logAutoFeedbackEnabled" class="rounded border-gray-300 text-primary-600"
-                   {{ !empty($logAutoFeedbackEnabled) ? 'checked' : '' }}>
-            <span class="text-sm font-medium text-gray-900">เปิดใช้งาน</span>
-        </label>
-        <div class="w-full sm:w-40">
-            <label for="logAutoFeedbackDedupeHours" class="block text-sm font-medium text-gray-700 mb-1">Dedupe (ชม.)</label>
-            <input type="number" id="logAutoFeedbackDedupeHours" min="1" max="168"
-                   value="{{ (int) ($logAutoFeedbackDedupeHours ?? 24) }}"
-                   class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
-            <p class="text-xs text-gray-500 mt-1">ไม่เปิดเคสใหม่ถ้า error เดิมเพิ่งแจ้งไป</p>
+    <div class="p-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+            <div class="min-w-0">
+                <span class="block text-sm font-medium text-gray-700 mb-1">สถานะ</span>
+                <label for="logAutoFeedbackEnabled"
+                       class="flex h-10 items-center gap-2.5 cursor-pointer rounded-lg border border-gray-300 bg-white px-3 hover:bg-gray-50">
+                    <input type="checkbox" id="logAutoFeedbackEnabled"
+                           class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                           {{ !empty($logAutoFeedbackEnabled) ? 'checked' : '' }}>
+                    <span class="text-sm font-medium text-gray-900">เปิดใช้งาน</span>
+                </label>
+                <p class="text-xs text-gray-500 mt-1.5 leading-snug">เปิด/ปิดการสร้างเคสอัตโนมัติ</p>
+            </div>
+
+            <div class="min-w-0">
+                <label for="logAutoFeedbackDedupeHours" class="block text-sm font-medium text-gray-700 mb-1">Dedupe (ชม.)</label>
+                <input type="number" id="logAutoFeedbackDedupeHours" min="1" max="168"
+                       value="{{ (int) ($logAutoFeedbackDedupeHours ?? 24) }}"
+                       class="block h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-primary-500 focus:ring-primary-500">
+                <p class="text-xs text-gray-500 mt-1.5 leading-snug">ไม่เปิดเคสใหม่ถ้า error เดิมเพิ่งแจ้งไป</p>
+            </div>
+
+            <div class="min-w-0">
+                <label for="logAutoFeedbackMinOccurrences" class="block text-sm font-medium text-gray-700 mb-1">ขั้นต่ำ (ครั้ง)</label>
+                <input type="number" id="logAutoFeedbackMinOccurrences" min="1" max="20"
+                       value="{{ (int) ($logAutoFeedbackMinOccurrences ?? 1) }}"
+                       class="block h-10 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-primary-500 focus:ring-primary-500">
+                <p class="text-xs text-gray-500 mt-1.5 leading-snug">เกิดกี่ครั้งก่อนเปิดเคสครั้งแรก</p>
+            </div>
+
+            <div class="min-w-0 sm:col-span-2 xl:col-span-1">
+                <span class="block text-sm font-medium text-gray-700 mb-1">&nbsp;</span>
+                <button type="button" id="logAutoFeedbackSaveBtn"
+                        class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50">
+                    <i class="fas fa-save" aria-hidden="true"></i>
+                    บันทึก
+                </button>
+                <p class="text-xs text-transparent mt-1.5 leading-snug select-none" aria-hidden="true">-</p>
+            </div>
         </div>
-        <div class="w-full sm:w-40">
-            <label for="logAutoFeedbackMinOccurrences" class="block text-sm font-medium text-gray-700 mb-1">ขั้นต่ำ (ครั้ง)</label>
-            <input type="number" id="logAutoFeedbackMinOccurrences" min="1" max="20"
-                   value="{{ (int) ($logAutoFeedbackMinOccurrences ?? 1) }}"
-                   class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
-            <p class="text-xs text-gray-500 mt-1">เกิดกี่ครั้งก่อนเปิดเคสครั้งแรก</p>
-        </div>
-        <button type="button" id="logAutoFeedbackSaveBtn"
-                class="px-4 py-2 text-sm rounded-lg bg-primary-600 text-white hover:bg-primary-700">
-            <i class="fas fa-save mr-1"></i>บันทึก
-        </button>
-        <p id="logAutoFeedbackResult" class="w-full text-sm hidden"></p>
+        <p id="logAutoFeedbackResult" class="mt-3 text-sm hidden"></p>
     </div>
 </div>
 
@@ -57,7 +73,7 @@
     function showResult(text, ok) {
         if (!resultEl) return;
         resultEl.textContent = text;
-        resultEl.className = 'w-full text-sm ' + (ok ? 'text-green-700' : 'text-red-700');
+        resultEl.className = 'mt-3 text-sm ' + (ok ? 'text-green-700' : 'text-red-700');
         resultEl.classList.remove('hidden');
     }
 
