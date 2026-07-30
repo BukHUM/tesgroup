@@ -139,10 +139,15 @@ class CollectionWeightReportController extends Controller
             'mode' => CollectionWeightReportService::MODE_INSPECTION,
         ]));
 
+        $header = $this->weightReport->buildInspectionPdfHeader($result['filters']);
+
         $payload = [
             'rows' => $result['rows'],
             'totals' => $result['totals'],
             'filter_label' => $result['filter_label'],
+            'hospital_name' => $header['hospital_name'],
+            'date_label' => $header['date_label'],
+            'extra_label' => $header['extra_label'],
             'prepared_by' => $this->preparedByName(),
             'printed_at' => now()->format('d/m/Y H:i'),
             'company_name' => config('app.company_name', 'บริษัท ไทยเอ็นไวรอนเม้นท์ ซีสเท็มส์ จำกัด'),
@@ -164,7 +169,7 @@ class CollectionWeightReportController extends Controller
             ->setOption('isRemoteEnabled', false)
             ->setOption('isHtml5ParserEnabled', true);
 
-        $this->addMultiPageNumbers($pdf);
+        $this->decoratePdfPages($pdf, $payload['printed_at']);
 
         if ($request->boolean('inline')) {
             return $pdf->stream($filename);
@@ -173,7 +178,7 @@ class CollectionWeightReportController extends Controller
         return $pdf->download($filename);
     }
 
-    private function addMultiPageNumbers(\Barryvdh\DomPDF\PDF $pdf): void
+    private function decoratePdfPages(\Barryvdh\DomPDF\PDF $pdf, string $printedAt): void
     {
         $pdf->render();
         $dompdf = $pdf->getDomPDF();
@@ -183,17 +188,28 @@ class CollectionWeightReportController extends Controller
             ?: $fontMetrics->getFont('thsarabun')
             ?: $fontMetrics->getFont('DejaVu Sans');
 
-        $canvas->page_script(function (int $pageNumber, int $pageCount, $canvas, $fontMetrics) use ($font) {
-            if ($pageCount < 2 || $font === null) {
+        $printText = 'พิมพ์ '.$printedAt;
+
+        $canvas->page_script(function (int $pageNumber, int $pageCount, $canvas, $fontMetrics) use ($font, $printText) {
+            if ($font === null) {
                 return;
             }
 
-            $text = sprintf('หน้า %d/%d', $pageNumber, $pageCount);
             $size = 9.0;
-            $width = $fontMetrics->getTextWidth($text, $font, $size);
-            $x = ($canvas->get_width() - $width) / 2;
-            $y = $canvas->get_height() - 28;
-            $canvas->text($x, $y, $text, $font, $size, [0.15, 0.15, 0.15]);
+            $pageWidth = $canvas->get_width();
+            $pageHeight = $canvas->get_height();
+            $y = $pageHeight - 22;
+
+            // มุมขวาล่าง: วันเวลาที่พิมพ์
+            $printWidth = $fontMetrics->getTextWidth($printText, $font, $size);
+            $canvas->text($pageWidth - $printWidth - 24, $y, $printText, $font, $size, [0.15, 0.15, 0.15]);
+
+            // กึ่งกลางล่าง: เลขหน้า (เมื่อมีหลายหน้า)
+            if ($pageCount >= 2) {
+                $pageText = sprintf('หน้า %d/%d', $pageNumber, $pageCount);
+                $pageWidthText = $fontMetrics->getTextWidth($pageText, $font, $size);
+                $canvas->text(($pageWidth - $pageWidthText) / 2, $y, $pageText, $font, $size, [0.15, 0.15, 0.15]);
+            }
         });
     }
 

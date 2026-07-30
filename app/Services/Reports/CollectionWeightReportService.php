@@ -512,6 +512,67 @@ class CollectionWeightReportService
         return 'ข้อมูล'.implode(' ', $parts);
     }
 
+    /**
+     * Header lines for inspection PDF (hospital above date range).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{hospital_name: ?string, date_label: string, extra_label: ?string}
+     */
+    public function buildInspectionPdfHeader(array $filters): array
+    {
+        $dateLabel = 'ข้อมูลระหว่างวันที่ '.$this->thDate($filters['date_from']).' ถึงวันที่ '.$this->thDate($filters['date_to']);
+        if (! empty($filters['date_capped'])) {
+            $dateLabel .= ' (จำกัดไม่เกิน '.$filters['max_range_days'].' วัน)';
+        }
+
+        $hospitalName = null;
+        if ($filters['hospital_id'] > 0) {
+            $hospitalName = DB::table('tb_hospital')->where('id', $filters['hospital_id'])->value('hospital_name');
+            $hospitalName = $hospitalName ? (string) $hospitalName : null;
+        }
+
+        $extras = [];
+        if ($filters['route_id'] > 0 && SchemaCache::hasTable('tb_parent_zone')) {
+            $route = DB::table('tb_parent_zone')->where('id', $filters['route_id'])->first();
+            if ($route) {
+                $extras[] = 'สาย '.trim(($route->parent_zone_code ?? '').' '.($route->parent_zone_name ?? ''));
+            }
+        }
+        if ($filters['driver_id'] > 0) {
+            $d = DB::table('tb_user')->where('id', $filters['driver_id'])->first();
+            if ($d) {
+                $extras[] = 'พนักงานขับรถ '.($d->full_name ?: $d->uname);
+            }
+        }
+        if ($filters['car_id'] > 0) {
+            $car = DB::table('tb_car')->where('id', $filters['car_id'])->value('car_no');
+            if ($car) {
+                $extras[] = 'ทะเบียนรถ '.$car;
+            }
+        }
+        if ($filters['factory_id'] > 0) {
+            $f = DB::table('tb_factory')->where('id', $filters['factory_id'])->first();
+            if ($f) {
+                $extras[] = 'ศูนย์กำจัด '.($f->shot_name ?: $f->full_name);
+            }
+        }
+        if ($filters['waste_type_id'] > 0) {
+            $w = DB::table('tb_waste_type')->where('id', $filters['waste_type_id'])->value('waste_name');
+            if ($w) {
+                $extras[] = 'ประเภทมูลฝอย '.$w;
+            }
+        }
+        if ($filters['record_no'] !== '') {
+            $extras[] = 'เลขที่บันทึก '.$filters['record_no'];
+        }
+
+        return [
+            'hospital_name' => $hospitalName,
+            'date_label' => $dateLabel,
+            'extra_label' => $extras !== [] ? implode(' · ', $extras) : null,
+        ];
+    }
+
     private function thDate(string $ymd): string
     {
         return Carbon::parse($ymd)->format('d/m/Y');
