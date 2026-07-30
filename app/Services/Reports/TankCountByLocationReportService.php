@@ -39,10 +39,17 @@ class TankCountByLocationReportService
      */
     public function normalizeFilters(Request $request): array
     {
-        $dateFrom = Carbon::parse($request->input('date_from', now()->toDateString()))->toDateString();
-        $dateTo = Carbon::parse($request->input('date_to', $dateFrom))->toDateString();
+        $defaultFrom = now()->subDays(30)->toDateString();
+        $defaultTo = now()->toDateString();
+        $dateFrom = Carbon::parse($request->input('date_from', $defaultFrom))->toDateString();
+        $dateTo = Carbon::parse($request->input('date_to', $request->filled('date_from') ? $dateFrom : $defaultTo))->toDateString();
         if ($dateTo < $dateFrom) {
             [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+
+        $perPage = (int) $request->input('per_page', 20);
+        if (! in_array($perPage, [20, 40, 100], true)) {
+            $perPage = 20;
         }
 
         return [
@@ -53,6 +60,7 @@ class TankCountByLocationReportService
             'factory_id' => (int) $request->input('factory_id', 0),
             'driver_id' => (int) $request->input('driver_id', 0),
             'car_id' => (int) $request->input('car_id', 0),
+            'per_page' => $perPage,
         ];
     }
 

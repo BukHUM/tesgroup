@@ -58,8 +58,10 @@ class CollectionWeightReportService
      */
     public function normalizeFilters(Request $request): array
     {
-        $dateFrom = Carbon::parse($request->input('date_from', now()->toDateString()))->toDateString();
-        $dateTo = Carbon::parse($request->input('date_to', $dateFrom))->toDateString();
+        $defaultFrom = now()->subDays(30)->toDateString();
+        $defaultTo = now()->toDateString();
+        $dateFrom = Carbon::parse($request->input('date_from', $defaultFrom))->toDateString();
+        $dateTo = Carbon::parse($request->input('date_to', $request->filled('date_from') ? $dateFrom : $defaultTo))->toDateString();
         if ($dateTo < $dateFrom) {
             [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
         }
@@ -67,6 +69,11 @@ class CollectionWeightReportService
         $mode = (string) $request->input('mode', self::MODE_SUMMARY);
         if (! in_array($mode, [self::MODE_SUMMARY, self::MODE_INSPECTION, self::MODE_HOSPITAL], true)) {
             $mode = self::MODE_SUMMARY;
+        }
+
+        $perPage = (int) $request->input('per_page', 20);
+        if (! in_array($perPage, [20, 40, 100], true)) {
+            $perPage = 20;
         }
 
         return [
@@ -81,6 +88,7 @@ class CollectionWeightReportService
             'waste_type_id' => (int) $request->input('waste_type_id', 0),
             'record_no' => trim((string) $request->input('record_no', '')),
             'mode' => $mode,
+            'per_page' => $perPage,
         ];
     }
 

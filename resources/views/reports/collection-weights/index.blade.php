@@ -5,10 +5,14 @@
 @section('content')
 @php
     $f = $filters ?? [];
-    $dateFrom = $f['date_from'] ?? now()->toDateString();
+    $dateFrom = $f['date_from'] ?? now()->subDays(30)->toDateString();
     $dateTo = $f['date_to'] ?? now()->toDateString();
     $mode = $f['mode'] ?? 'summary';
     $report = $report ?? 'weight';
+    $perPage = (int) ($f['per_page'] ?? request('per_page', 20));
+    if (! in_array($perPage, [20, 40, 100], true)) {
+        $perPage = 20;
+    }
 @endphp
 <div class="p-6">
     <div class="tes-page-header mb-6 flex flex-wrap items-start justify-between gap-3">
@@ -30,6 +34,7 @@
             <input type="hidden" name="run" value="1">
             <input type="hidden" name="report" value="{{ $report }}">
             <input type="hidden" name="mode" value="{{ $report === 'tank_count' ? 'summary' : $mode }}">
+            <input type="hidden" name="page" value="1">
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
@@ -129,13 +134,24 @@
                     <input type="text" name="record_no" value="{{ $f['record_no'] ?? '' }}" placeholder="id หรือ ref_no"
                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
                 </div>
+                <div>
+                    <label for="cw_per_page" class="block text-sm font-medium text-gray-700 mb-1">แสดงต่อหน้า</label>
+                    <select id="cw_per_page" name="per_page" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                        @foreach([20, 40, 100] as $size)
+                            <option value="{{ $size }}" @selected($perPage === $size)>{{ $size }} รายการ</option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
 
             <div class="flex flex-wrap gap-2 pt-1">
                 <button type="submit" class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">
                     <i class="fas fa-file-alt mr-2"></i>เรียกรายงาน
                 </button>
-                <a href="{{ route('reports.collection-weights') }}"
+                <a href="{{ route('reports.collection-weights', array_filter([
+                        'report' => $report === 'tank_count' ? 'tank_count' : 'weight',
+                        'mode' => $report === 'tank_count' ? null : ($mode === 'inspection' ? 'inspection' : 'summary'),
+                    ])) }}"
                    class="inline-flex items-center rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
                     <i class="fas fa-eraser mr-2"></i>เคลียร์ค่า
                 </a>
@@ -174,13 +190,36 @@
                             @endif
                         </div>
                     </div>
-                    @if(($result['mode'] ?? '') === 'inspection')
-                        <a href="{{ route('reports.collection-weights.export-pdf', array_merge(request()->query(), ['mode' => 'inspection', 'report' => 'weight'])) }}"
-                           class="inline-flex items-center rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-700 print:hidden"
-                           target="_blank" rel="noopener">
-                            <i class="fas fa-file-pdf mr-2"></i>ส่งออกรายงาน PDF
-                        </a>
-                    @endif
+                    <div class="flex flex-wrap items-center gap-3 print:hidden">
+                        <form method="GET" action="{{ route('reports.collection-weights') }}" class="inline-flex items-center gap-2">
+                            @foreach(request()->except(['per_page', 'page']) as $key => $value)
+                                @if(is_array($value))
+                                    @foreach($value as $v)
+                                        <input type="hidden" name="{{ $key }}[]" value="{{ $v }}">
+                                    @endforeach
+                                @else
+                                    <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                                @endif
+                            @endforeach
+                            <input type="hidden" name="page" value="1">
+                            <span class="text-sm text-gray-600 whitespace-nowrap">แสดง</span>
+                            <select name="per_page"
+                                    onchange="this.form.submit()"
+                                    class="px-2 py-1 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 bg-white hover:bg-gray-50">
+                                @foreach([20, 40, 100] as $size)
+                                    <option value="{{ $size }}" @selected($perPage === $size)>{{ $size }}</option>
+                                @endforeach
+                            </select>
+                            <span class="text-sm text-gray-600 whitespace-nowrap">รายการ</span>
+                        </form>
+                        @if(($result['mode'] ?? '') === 'inspection')
+                            <a href="{{ route('reports.collection-weights.export-pdf', array_merge(request()->query(), ['mode' => 'inspection', 'report' => 'weight'])) }}"
+                               class="inline-flex items-center rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-700"
+                               target="_blank" rel="noopener">
+                                <i class="fas fa-file-pdf mr-2"></i>ส่งออกรายงาน PDF
+                            </a>
+                        @endif
+                    </div>
                 </div>
             </div>
 
@@ -193,6 +232,8 @@
                     @include('reports.collection-weights.partials.detail-table')
                 @endif
             </div>
+
+            <x-list-pagination :paginator="$result['rows']" class="print:hidden" />
         </div>
     @endif
 </div>

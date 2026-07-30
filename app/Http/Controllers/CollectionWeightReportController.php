@@ -14,6 +14,8 @@ use App\Services\Reports\TankCountByLocationReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -34,33 +36,19 @@ class CollectionWeightReportController extends Controller
 
         $filterOptions = $this->filterOptions();
         $preparedByName = $this->preparedByName();
-        $filtersPreview = $this->weightReport->normalizeFilters($request);
         $catalog = $this->reportsHub->catalog();
-        $activeReportId = $this->reportsHub->activeCatalogId(
-            $report,
-            $report === 'tank_count' ? null : ($filtersPreview['mode'] ?? 'summary')
-        );
-
-        if (! $request->has('date_from') && ! $request->has('run')) {
-            return view('reports.collection-weights.index', [
-                'report' => $report,
-                'result' => null,
-                'filterOptions' => $filterOptions,
-                'filters' => $filtersPreview,
-                'preparedByName' => $preparedByName,
-                'catalog' => $catalog,
-                'activeReportId' => $activeReportId,
-            ]);
-        }
 
         if ($report === 'tank_count') {
             $result = $this->tankCountReport->build($request);
             $filters = $result['filters'];
+            $activeReportId = $this->reportsHub->activeCatalogId($report);
         } else {
             $result = $this->weightReport->build($request);
             $filters = $result['filters'];
             $activeReportId = $this->reportsHub->activeCatalogId($report, $result['mode'] ?? 'summary');
         }
+
+        $result['rows'] = $this->paginateRows($result['rows'], $request, (int) ($filters['per_page'] ?? 20));
 
         return view('reports.collection-weights.index', [
             'report' => $report,
@@ -71,6 +59,30 @@ class CollectionWeightReportController extends Controller
             'catalog' => $catalog,
             'activeReportId' => $activeReportId,
         ]);
+    }
+
+    /**
+     * @param  Collection<int, object>  $rows
+     * @return LengthAwarePaginator<int, object>
+     */
+    private function paginateRows(Collection $rows, Request $request, int $perPage = 20): LengthAwarePaginator
+    {
+        if (! in_array($perPage, [20, 40, 100], true)) {
+            $perPage = 20;
+        }
+
+        $page = max(1, (int) $request->input('page', 1));
+
+        return new LengthAwarePaginator(
+            $rows->forPage($page, $perPage)->values(),
+            $rows->count(),
+            $perPage,
+            $page,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]
+        );
     }
 
     public function export(Request $request): StreamedResponse

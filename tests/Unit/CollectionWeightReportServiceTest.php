@@ -112,6 +112,29 @@ class CollectionWeightReportServiceTest extends TestCase
         }
     }
 
+    public function test_default_filters_use_last_30_days_and_per_page_20(): void
+    {
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::parse('2026-07-30 12:00:00'));
+
+        $filters = (new CollectionWeightReportService)->normalizeFilters(Request::create('/', 'GET'));
+
+        $this->assertSame('2026-06-30', $filters['date_from']);
+        $this->assertSame('2026-07-30', $filters['date_to']);
+        $this->assertSame(20, $filters['per_page']);
+
+        $filters40 = (new CollectionWeightReportService)->normalizeFilters(Request::create('/', 'GET', [
+            'per_page' => 40,
+        ]));
+        $this->assertSame(40, $filters40['per_page']);
+
+        $filtersInvalid = (new CollectionWeightReportService)->normalizeFilters(Request::create('/', 'GET', [
+            'per_page' => 15,
+        ]));
+        $this->assertSame(20, $filtersInvalid['per_page']);
+
+        \Carbon\Carbon::setTestNow();
+    }
+
     private function createSchema(): void
     {
         Schema::create('tb_parent_zone', function (Blueprint $table) {
