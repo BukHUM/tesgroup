@@ -104,6 +104,8 @@ class MobileEndDayCheckoutService
                     $locationText,
                     $now,
                     'out',
+                    null,
+                    (string) ($entity['note'] ?? $entity['name'] ?? '') ?: null,
                 );
             }
         }
@@ -255,10 +257,12 @@ class MobileEndDayCheckoutService
         string $locationText,
         \DateTimeInterface $at,
         string $direction = 'out',
+        ?string $equipmentTable = null,
+        ?string $equipmentNote = null,
     ): void {
         $table = match ($checkinType) {
             'car' => 'tb_car',
-            'other' => $this->resolveEquipmentTable($assetId),
+            'other' => $this->resolveEquipmentTable($assetId, $equipmentTable, $equipmentNote),
             default => null,
         };
 
@@ -303,8 +307,36 @@ class MobileEndDayCheckoutService
         DB::table($table)->where('id', $assetId)->update($payload);
     }
 
-    private function resolveEquipmentTable(int $assetId): ?string
-    {
+    private function resolveEquipmentTable(
+        int $assetId,
+        ?string $preferredTable = null,
+        ?string $equipmentNote = null,
+    ): ?string {
+        $preferred = trim((string) $preferredTable);
+        if ($preferred !== ''
+            && SchemaCache::hasTable($preferred)
+            && DB::table($preferred)->where('id', $assetId)->exists()) {
+            return $preferred;
+        }
+
+        $guard = app(MobileEquipmentScanGuard::class);
+        foreach (
+            [
+                MobileAssetWorkRouteGuard::KIND_INVERTER => 'tb_inverters',
+                MobileAssetWorkRouteGuard::KIND_PRINTER => 'tb_printers',
+                MobileAssetWorkRouteGuard::KIND_SCALE => 'tb_scales',
+            ] as $kindKey => $table
+        ) {
+            if ($equipmentNote !== null
+                && $equipmentNote !== ''
+                && $guard->noteMatchesKind($equipmentNote, $kindKey)
+                && SchemaCache::hasTable($table)
+                && DB::table($table)->where('id', $assetId)->exists()
+            ) {
+                return $table;
+            }
+        }
+
         foreach (['tb_inverters', 'tb_printers', 'tb_scales'] as $table) {
             if (SchemaCache::hasTable($table) && DB::table($table)->where('id', $assetId)->exists()) {
                 return $table;
@@ -354,6 +386,8 @@ class MobileEndDayCheckoutService
         ?float $latitude,
         ?float $longitude,
         string $locationText,
+        ?string $equipmentTable = null,
+        ?string $equipmentNote = null,
     ): void {
         $this->snapshotAssetLocation(
             $checkinType,
@@ -363,6 +397,8 @@ class MobileEndDayCheckoutService
             $locationText,
             now(),
             'out',
+            $equipmentTable,
+            $equipmentNote,
         );
     }
 
@@ -372,6 +408,8 @@ class MobileEndDayCheckoutService
         ?float $latitude,
         ?float $longitude,
         string $locationText,
+        ?string $equipmentTable = null,
+        ?string $equipmentNote = null,
     ): void {
         $this->snapshotAssetLocation(
             $checkinType,
@@ -381,6 +419,8 @@ class MobileEndDayCheckoutService
             $locationText,
             now(),
             'in',
+            $equipmentTable,
+            $equipmentNote,
         );
     }
 }

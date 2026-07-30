@@ -99,6 +99,7 @@ final class MobileEquipmentQrResolver
                 $candidate['id'],
                 $candidate['label'],
                 $driverId,
+                $candidate['table'],
             );
             if ($block === null) {
                 return $candidate;

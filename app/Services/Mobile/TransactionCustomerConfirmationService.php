@@ -386,9 +386,14 @@ class TransactionCustomerConfirmationService
                 (int) ($equipment['id'] ?? 0),
                 (string) ($equipment['label'] ?? ''),
                 $driverUserId,
+                (string) ($equipment['table'] ?? '') ?: null,
             );
             if ($blockMsg !== null) {
-                $holder = $this->equipmentGuard->activeHolderForEquipment((int) ($equipment['id'] ?? 0));
+                $holder = $this->equipmentGuard->activeHolderForEquipment(
+                    (int) ($equipment['id'] ?? 0),
+                    null,
+                    (string) ($equipment['table'] ?? '') ?: null,
+                );
 
                 return [
                     'ok' => false,

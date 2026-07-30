@@ -2,16 +2,25 @@
 
 namespace App\Services\Mobile;
 
-use App\Support\SchemaCache;
-
 use App\Support\CheckinTimeColumns;
+use App\Support\SchemaCache;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Prevents the same equipment QR (scale / printer / inverter) from being active with two teams at once.
+ *
+ * tb_checkin เก็บอุปกรณ์ทุกชนิดเป็น checkin_type=other + user_id = PK ของตารางต้นทาง
+ * (tb_scales / tb_printers / tb_inverters) ซึ่ง PK ชนกันได้ — ต้องแยกชนิดด้วย note/prefix หรือ table
  */
 class MobileEquipmentScanGuard
 {
+    /** @var array<string, list<string>> */
+    private const NOTE_PREFIXES_BY_KIND = [
+        MobileAssetWorkRouteGuard::KIND_SCALE => ['เครื่องชั่ง'],
+        MobileAssetWorkRouteGuard::KIND_PRINTER => ['เครื่องพิมพ์'],
+        MobileAssetWorkRouteGuard::KIND_INVERTER => ['UPS/อินเวอร์เตอร์', 'อินเวอร์เตอร์'],
+    ];
+
     /**
      * Morning check-in — block other teams; same driver gets duplicate message.
      */
@@ -19,8 +28,9 @@ class MobileEquipmentScanGuard
         int $equipmentId,
         string $equipmentLabel,
         int $currentDriverId,
+        ?string $equipmentTableOrKind = null,
     ): ?string {
-        $holder = $this->activeHolderForEquipment($equipmentId);
+        $holder = $this->activeHolderForEquipment($equipmentId, null, $equipmentTableOrKind);
         if ($holder === null) {
             return null;
         }
@@ -41,8 +51,9 @@ class MobileEquipmentScanGuard
         int $equipmentId,
         string $equipmentLabel,
         int $currentDriverId,
+        ?string $equipmentTableOrKind = null,
     ): ?string {
-        $holder = $this->activeHolderForEquipment($equipmentId);
+        $holder = $this->activeHolderForEquipment($equipmentId, null, $equipmentTableOrKind);
         if ($holder === null) {
             return null;
         }
@@ -57,8 +68,11 @@ class MobileEquipmentScanGuard
     /**
      * @return array{driver_id: int, driver_name: string, equipment_id: int}|null
      */
-    public function activeHolderForEquipment(int $equipmentId, ?string $date = null): ?array
-    {
+    public function activeHolderForEquipment(
+        int $equipmentId,
+        ?string $date = null,
+        ?string $equipmentTableOrKind = null,
+    ): ?array {
         if ($equipmentId < 1 || ! SchemaCache::hasTable('tb_checkin')) {
             return null;
         }
@@ -69,6 +83,7 @@ class MobileEquipmentScanGuard
         }
 
         $today = $date ?? now()->toDateString();
+        $kind = $this->normalizeKind($equipmentTableOrKind);
 
         $base = DB::table('tb_checkin')
             ->where('inactive', 0)
@@ -76,8 +91,10 @@ class MobileEquipmentScanGuard
             ->where('user_id', $equipmentId)
             ->whereDate($timeCol, $today);
 
+        $this->applyKindFilter($base, $kind);
+
         if (! SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
-            $latest = (clone $base)->orderByDesc('id')->first(['id', 'update_by']);
+            $latest = (clone $base)->orderByDesc('id')->first(['id', 'update_by', 'note']);
             if ($latest === null) {
                 return null;
             }
@@ -95,13 +112,72 @@ class MobileEquipmentScanGuard
         $latestIn = (clone $base)
             ->where('shift_direction', 'in')
             ->orderByDesc('id')
-            ->first(['id', 'update_by']);
+            ->first(['id', 'update_by', 'note']);
 
         if ($latestIn === null) {
             return null;
         }
 
         return $this->mapHolder($equipmentId, (int) ($latestIn->update_by ?? 0));
+    }
+
+    /**
+     * Whether a check-in note belongs to the given equipment kind (scale/printer/inverter).
+     */
+    public function noteMatchesKind(?string $note, ?string $equipmentTableOrKind): bool
+    {
+        $kind = $this->normalizeKind($equipmentTableOrKind);
+        if ($kind === null) {
+            return true;
+        }
+
+        $note = trim((string) $note);
+        if ($note === '') {
+            return false;
+        }
+
+        foreach (self::NOTE_PREFIXES_BY_KIND[$kind] ?? [] as $prefix) {
+            if ($prefix !== '' && str_starts_with($note, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public function normalizeKind(?string $equipmentTableOrKind): ?string
+    {
+        $raw = trim((string) $equipmentTableOrKind);
+        if ($raw === '') {
+            return null;
+        }
+
+        if (isset(self::NOTE_PREFIXES_BY_KIND[$raw])) {
+            return $raw;
+        }
+
+        return MobileAssetWorkRouteGuard::kindFromEquipmentTable($raw);
+    }
+
+    /**
+     * @param  \Illuminate\Database\Query\Builder  $query
+     */
+    private function applyKindFilter($query, ?string $kind): void
+    {
+        if ($kind === null || ! SchemaCache::hasColumn('tb_checkin', 'note')) {
+            return;
+        }
+
+        $prefixes = self::NOTE_PREFIXES_BY_KIND[$kind] ?? [];
+        if ($prefixes === []) {
+            return;
+        }
+
+        $query->where(function ($q) use ($prefixes): void {
+            foreach ($prefixes as $prefix) {
+                $q->orWhere('note', 'like', $prefix.'%');
+            }
+        });
     }
 
     /**

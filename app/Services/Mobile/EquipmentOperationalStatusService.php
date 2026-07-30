@@ -113,9 +113,9 @@ class EquipmentOperationalStatusService
             return $this->emptyPayload(self::STATUS_INACTIVE, 'หยุดใช้งาน', $this->lastEquipmentScanMeta($table, $row));
         }
 
-        $holder = $this->equipmentGuard->activeHolderForEquipment($equipmentId);
+        $holder = $this->equipmentGuard->activeHolderForEquipment($equipmentId, null, $table);
         if ($holder !== null) {
-            $lastScan = $this->lastEquipmentCheckinRow($equipmentId);
+            $lastScan = $this->lastEquipmentCheckinRow($equipmentId, $table);
 
             return [
                 'status' => self::STATUS_HELD_BY_TEAM,
@@ -375,17 +375,31 @@ class EquipmentOperationalStatusService
         ];
     }
 
-    private function lastEquipmentCheckinRow(int $equipmentId): ?object
+    private function lastEquipmentCheckinRow(int $equipmentId, ?string $equipmentTable = null): ?object
     {
         if (! SchemaCache::hasTable('tb_checkin')) {
             return null;
         }
 
-        return DB::table('tb_checkin')
+        $query = DB::table('tb_checkin')
             ->where('checkin_type', 'other')
-            ->where('user_id', $equipmentId)
-            ->orderByDesc('id')
-            ->first();
+            ->where('user_id', $equipmentId);
+
+        $kind = app(MobileEquipmentScanGuard::class)->normalizeKind($equipmentTable);
+        if ($kind !== null && SchemaCache::hasColumn('tb_checkin', 'note')) {
+            $guard = app(MobileEquipmentScanGuard::class);
+            // Filter in PHP for portability with noteMatchesKind (prefix list).
+            $rows = (clone $query)->orderByDesc('id')->limit(20)->get();
+            foreach ($rows as $row) {
+                if ($guard->noteMatchesKind($row->note ?? null, $kind)) {
+                    return $row;
+                }
+            }
+
+            return null;
+        }
+
+        return $query->orderByDesc('id')->first();
     }
 
     /**
@@ -393,7 +407,7 @@ class EquipmentOperationalStatusService
      */
     private function lastEquipmentScanMeta(string $table, object $row): array
     {
-        $checkin = $this->lastEquipmentCheckinRow((int) $row->id);
+        $checkin = $this->lastEquipmentCheckinRow((int) $row->id, $table);
 
         $at = $checkin?->created_at
             ?? ($row->last_mobile_checkout_at ?? null)

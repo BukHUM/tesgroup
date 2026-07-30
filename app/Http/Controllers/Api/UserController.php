@@ -466,17 +466,27 @@ class UserController extends Controller
 
                 $guard = app(MobileEquipmentScanGuard::class);
                 $equipmentId = (int) $target['user_id'];
+                $equipmentTable = (string) ($target['equipment_table'] ?? $target['asset_kind'] ?? '');
                 $equipBlock = $guard->assertAvailableForCheckIn(
                     $equipmentId,
                     (string) ($target['label'] ?? ''),
                     $updateBy,
+                    $equipmentTable !== '' ? $equipmentTable : null,
                 );
                 if ($equipBlock !== null) {
-                    $holder = $guard->activeHolderForEquipment($equipmentId);
+                    $holder = $guard->activeHolderForEquipment(
+                        $equipmentId,
+                        null,
+                        $equipmentTable !== '' ? $equipmentTable : null,
+                    );
 
                     // ทีมเดิม (คนที่ถืออยู่) สแกนซ้ำโดยไม่เช็คเอาท์ — ถือว่าสำเร็จแบบ idempotent
                     if ($holder !== null && (int) ($holder['driver_id'] ?? 0) === $updateBy) {
-                        $existingRow = $this->findPendingEquipmentCheckinRow($updateBy, $equipmentId);
+                        $existingRow = $this->findPendingEquipmentCheckinRow(
+                            $updateBy,
+                            $equipmentId,
+                            $equipmentTable !== '' ? $equipmentTable : null,
+                        );
                         if ($existingRow !== null) {
                             return response()->json([
                                 'fnsuccess' => 'true',
@@ -545,6 +555,8 @@ class UserController extends Controller
                     GeoDistance::parseCoordinate($lat),
                     GeoDistance::parseCoordinate($lng),
                     $chkAddress,
+                    (string) ($target['equipment_table'] ?? '') ?: null,
+                    (string) ($target['label'] ?? '') ?: null,
                 );
             }
 
@@ -555,6 +567,8 @@ class UserController extends Controller
                     GeoDistance::parseCoordinate($lat),
                     GeoDistance::parseCoordinate($lng),
                     $chkAddress,
+                    (string) ($target['equipment_table'] ?? '') ?: null,
+                    (string) ($target['label'] ?? '') ?: null,
                 );
             }
 
@@ -918,16 +932,22 @@ class UserController extends Controller
     /**
      * @return array<string, mixed>|null
      */
-    private function findPendingEquipmentCheckinRow(int $driverUserId, int $equipmentId): ?array
-    {
+    private function findPendingEquipmentCheckinRow(
+        int $driverUserId,
+        int $equipmentId,
+        ?string $equipmentTableOrKind = null,
+    ): ?array {
         if ($driverUserId < 1 || $equipmentId < 1) {
             return null;
         }
 
+        $guard = app(MobileEquipmentScanGuard::class);
+
         try {
             foreach ($this->pendingShiftCheckinRowsForDriver($driverUserId) as $row) {
                 if (($row['data_type'] ?? '') === 'other'
-                    && (int) ($row['user_id'] ?? 0) === $equipmentId) {
+                    && (int) ($row['user_id'] ?? 0) === $equipmentId
+                    && $guard->noteMatchesKind($row['full_name'] ?? $row['note'] ?? null, $equipmentTableOrKind)) {
                     return $row;
                 }
             }
@@ -935,7 +955,7 @@ class UserController extends Controller
             // Fall through to portable query builder lookup.
         }
 
-        return $this->fallbackEquipmentCheckinRow($driverUserId, $equipmentId);
+        return $this->fallbackEquipmentCheckinRow($driverUserId, $equipmentId, $equipmentTableOrKind);
     }
 
     /**
@@ -943,8 +963,11 @@ class UserController extends Controller
      *
      * @return array<string, mixed>|null
      */
-    private function fallbackEquipmentCheckinRow(int $driverUserId, int $equipmentId): ?array
-    {
+    private function fallbackEquipmentCheckinRow(
+        int $driverUserId,
+        int $equipmentId,
+        ?string $equipmentTableOrKind = null,
+    ): ?array {
         $timeCol = CheckinTimeColumns::primary();
         if (! preg_match('/^[a-zA-Z0-9_]+$/', $timeCol)) {
             return null;
@@ -961,7 +984,14 @@ class UserController extends Controller
             $query->where('shift_direction', 'in');
         }
 
-        $raw = $query->orderByDesc('id')->first();
+        $guard = app(MobileEquipmentScanGuard::class);
+        $raw = null;
+        foreach ($query->orderByDesc('id')->get() as $candidate) {
+            if ($guard->noteMatchesKind($candidate->note ?? null, $equipmentTableOrKind)) {
+                $raw = $candidate;
+                break;
+            }
+        }
         if ($raw === null) {
             return null;
         }

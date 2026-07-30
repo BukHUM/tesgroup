@@ -123,10 +123,64 @@ class MobileEquipmentScanGuardTest extends TestCase
         $this->seedEquipmentCheckin(driverId: 10, equipmentId: 55);
 
         $guard = app(MobileEquipmentScanGuard::class);
-        $msg = $guard->assertAvailableForCheckIn(55, 'เครื่องชั่ง SCA-001', 10);
+        $msg = $guard->assertAvailableForCheckIn(55, 'เครื่องชั่ง SCA-001', 10, 'tb_scales');
 
         $this->assertNotNull($msg);
         $this->assertStringContainsString('สแกนในงานนี้แล้ว', $msg);
+    }
+
+    public function test_scale_and_inverter_with_same_id_do_not_block_each_other(): void
+    {
+        DB::table('tb_user')->insert([
+            'id' => 10,
+            'full_name' => 'คนขับ A',
+            'uname' => 'drvA',
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Same numeric PK in different master tables — previously collided in tb_checkin.user_id
+        $this->seedEquipmentCheckin(
+            driverId: 10,
+            equipmentId: 7,
+            note: 'UPS/อินเวอร์เตอร์ delta MS300 INV-7',
+        );
+
+        $guard = app(MobileEquipmentScanGuard::class);
+
+        $this->assertNotNull(
+            $guard->assertAvailableForCheckIn(7, 'UPS/อินเวอร์เตอร์ delta MS300', 10, 'tb_inverters')
+        );
+        $this->assertNull(
+            $guard->assertAvailableForCheckIn(7, 'เครื่องชั่ง tanita HD-351', 10, 'tb_scales')
+        );
+        $this->assertNull(
+            $guard->activeHolderForEquipment(7, null, 'tb_scales')
+        );
+        $this->assertNotNull(
+            $guard->activeHolderForEquipment(7, null, 'tb_inverters')
+        );
+    }
+
+    public function test_other_team_still_blocked_for_same_kind(): void
+    {
+        DB::table('tb_user')->insert([
+            ['id' => 10, 'full_name' => 'คนขับ A', 'uname' => 'drvA', 'inactive' => 0, 'created_at' => now(), 'updated_at' => now()],
+            ['id' => 20, 'full_name' => 'คนขับ B', 'uname' => 'drvB', 'inactive' => 0, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $this->seedEquipmentCheckin(
+            driverId: 10,
+            equipmentId: 7,
+            note: 'เครื่องชั่ง tanita HD-351 SCA-7',
+        );
+
+        $guard = app(MobileEquipmentScanGuard::class);
+        $msg = $guard->assertAvailableForCheckIn(7, 'เครื่องชั่ง tanita HD-351', 20, 'tb_scales');
+
+        $this->assertNotNull($msg);
+        $this->assertStringContainsString('ทีมอื่น', $msg);
     }
 
     public function test_mark_equipment_on_truck_blocks_other_team(): void
@@ -175,7 +229,7 @@ class MobileEquipmentScanGuardTest extends TestCase
         $this->assertStringContainsString('ทีมอื่น', $result['message']);
     }
 
-    private function seedEquipmentCheckin(int $driverId, int $equipmentId): void
+    private function seedEquipmentCheckin(int $driverId, int $equipmentId, string $note = 'เครื่องชั่ง Test'): void
     {
         DB::table('tb_checkin')->insert(CheckinTimeColumns::applyTimestamp([
             'inactive' => 0,
@@ -183,13 +237,13 @@ class MobileEquipmentScanGuardTest extends TestCase
             'checkin_type' => 'other',
             'shift_direction' => 'in',
             'update_by' => $driverId,
-            'note' => 'เครื่องชั่ง Test',
+            'note' => $note,
             'created_at' => now(),
             'updated_at' => now(),
         ], now()));
     }
 
-    private function seedEquipmentCheckout(int $driverId, int $equipmentId): void
+    private function seedEquipmentCheckout(int $driverId, int $equipmentId, string $note = 'เครื่องชั่ง Test'): void
     {
         DB::table('tb_checkin')->insert(CheckinTimeColumns::applyTimestamp([
             'inactive' => 0,
@@ -197,7 +251,7 @@ class MobileEquipmentScanGuardTest extends TestCase
             'checkin_type' => 'other',
             'shift_direction' => 'out',
             'update_by' => $driverId,
-            'note' => 'เครื่องชั่ง Test',
+            'note' => $note,
             'created_at' => now(),
             'updated_at' => now(),
         ], now()));
