@@ -186,6 +186,11 @@ class DemoEquipmentCheckinFallbackTest extends TestCase
             'ไม่พบรหัส QR ในระบบ',
             (string) ($payload['message'] ?? ''),
         );
+        // อ่านแถวกลับไม่ได้ (sqlite ไม่มี DATE_FORMAT) ต้องยังส่งรายการให้แอปเสมอ
+        $this->assertSame('true', (string) ($payload['fnsuccess'] ?? ''), json_encode($payload));
+        $this->assertCount(1, $payload['checkin'] ?? [], json_encode($payload));
+        $this->assertSame('inverter', $payload['checkin'][0]['data_type'] ?? null);
+        $this->assertSame((string) $equipId, (string) ($payload['checkin'][0]['user_id'] ?? ''));
         $this->assertSame(
             1,
             (int) DB::table('tb_checkin')
@@ -305,6 +310,41 @@ class DemoEquipmentCheckinFallbackTest extends TestCase
         $picked = app(MobileEquipmentQrResolver::class)->pickActiveAvailableForDemo(0);
         $this->assertNotNull($picked);
         $this->assertSame('tb_scales', $picked['table']);
+    }
+
+    public function test_demo_pick_follows_qr_prefix_kind(): void
+    {
+        foreach ([
+            ['tb_inverters', 'INV-X'],
+            ['tb_printers', 'PRT-X'],
+            ['tb_scales', 'SCA-X'],
+        ] as [$table, $qr]) {
+            DB::table($table)->insert([
+                'qr_code' => $qr,
+                'brand' => 'A',
+                'model' => 'B',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $resolver = app(MobileEquipmentQrResolver::class);
+        foreach ([
+            'INV-DEMO0001' => 'tb_inverters',
+            'SCA-DEMO0001' => 'tb_scales',
+            'PRT-DEMO0001' => 'tb_printers',
+        ] as $qr => $expectedTable) {
+            $this->assertSame($expectedTable, $resolver->equipmentTableFromQrPrefix($qr));
+            $picked = $resolver->pickActiveAvailableForDemo(
+                0,
+                $resolver->equipmentTableFromQrPrefix($qr),
+            );
+            $this->assertNotNull($picked);
+            $this->assertSame($expectedTable, $picked['table'], $qr);
+        }
+
+        $this->assertNull($resolver->equipmentTableFromQrPrefix('04-0000001'));
     }
 
     private function mockFactoryGates(int $factoryId): void

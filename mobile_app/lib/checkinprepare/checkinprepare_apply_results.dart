@@ -7,6 +7,7 @@ import 'package:flutterapp/checkinprepare/checkinprepare_session_cache.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_tank_models.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
+import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/utils/app_user_alert.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -51,6 +52,7 @@ class CheckInPrepareApplyResults {
     bool showOutsideFactoryAlert = true,
     bool replaceAll = false,
     bool silentErrors = false,
+    bool expectRows = false,
   }) async {
     final ctx = refreshCheckInPrepareDialogContext(context);
 
@@ -98,6 +100,34 @@ class CheckInPrepareApplyResults {
       if ('${row['data_type'] ?? ''}' == 'emp') {
         controller.isNeedCheckIN = false;
       }
+    }
+
+    // สแกนสำเร็จแต่เซิร์ฟเวอร์ไม่ส่งแถวกลับ — เดิมเงียบทั้งจอและ log
+    if (expectRows && incoming.isEmpty) {
+      final serverMsg = dataChkin['message']?.toString().trim() ?? '';
+      appDebugLog(
+        'applyCheckInList: fnsuccess=true but no rows — body=${res['body']}',
+        level: 'W',
+      );
+      unawaited(
+        AppFileLogger.instance.log(
+          'checkin-prepare: server returned no checkin rows (msg="$serverMsg")',
+          level: 'W',
+          enqueueRemote: false,
+        ),
+      );
+      if (!silentErrors) {
+        await showCheckInPrepareAlert(
+          ctx ?? context,
+          'สแกนแล้วแต่ไม่มีรายการกลับมา',
+          serverMsg.isEmpty
+              ? 'เซิร์ฟเวอร์ตอบสำเร็จแต่ไม่ส่งรายการที่สแกน — ลองดึงหน้าลงเพื่อรีเฟรช หรือแจ้งผู้ดูแลระบบ'
+              : serverMsg,
+          isError: false,
+          tone: AppUserAlertTone.warning,
+        );
+      }
+      return;
     }
 
     final scannedIsEmployee = incoming.isNotEmpty &&

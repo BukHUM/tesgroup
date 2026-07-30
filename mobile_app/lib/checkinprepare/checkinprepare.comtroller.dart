@@ -539,6 +539,10 @@ class CheckInPrepareController {
     String typeProcess,
   ) async {
     if (context is! BuildContext || !context.mounted) {
+      await _scanLog(
+        'scanQr aborted type=$typeProcess — page context unavailable',
+        level: 'W',
+      );
       return;
     }
     final ctx = context;
@@ -631,6 +635,11 @@ class CheckInPrepareController {
           title: typeProcess == 'tanktocar' ? 'สถานะถังขยะ' : 'สถานะอุปกรณ์',
         );
         if (!proceed) {
+          await _scanLog(
+            'scanQr stopped at status sheet type=$typeProcess qr=$qrcode '
+            'status=${status?.status ?? 'unknown'}',
+            level: 'W',
+          );
           return;
         }
       }
@@ -813,6 +822,11 @@ class CheckInPrepareController {
           ctx,
           setState,
           showOutsideFactoryAlert: typeProcess == 'checkin_emp',
+          expectRows: true,
+        );
+        await _scanLog(
+          'saveDATA applied $typeProcess rows=${datas.length} '
+          'types=${datas.map((d) => d.dataType).join(',')}',
         );
       }
       if (typeProcess == 'tanktocar') {

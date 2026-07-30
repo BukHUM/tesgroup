@@ -54,6 +54,67 @@ void main() {
     expect(controller.datas, isEmpty);
   });
 
+  test('scan that returns no rows keeps existing list and does not throw',
+      () async {
+    final controller = CheckInPrepareController();
+    final results = CheckInPrepareApplyResults(controller);
+
+    await results.applyCheckInList(
+      const <String, dynamic>{
+        'statusCode': 200,
+        'body': '{"fnsuccess": "true", "checkin": [], "tankcar": []}',
+      },
+      null,
+      (fn) => fn(),
+      expectRows: true,
+      silentErrors: true,
+    );
+
+    expect(controller.datas, isEmpty);
+  });
+
+  test('empty pending-shift sync stays silent without expectRows', () async {
+    final controller = CheckInPrepareController();
+    final results = CheckInPrepareApplyResults(controller);
+
+    await results.applyCheckInList(
+      const <String, dynamic>{
+        'statusCode': 200,
+        'body': '{"fnsuccess": "true", "checkin": [], "tankcar": []}',
+      },
+      null,
+      (fn) => fn(),
+    );
+
+    expect(controller.datas, isEmpty);
+  });
+
+  test('equip scan with expectRows still applies the scanned row', () async {
+    final controller = CheckInPrepareController();
+    final results = CheckInPrepareApplyResults(controller);
+
+    await results.applyCheckInList(
+      const <String, dynamic>{
+        'statusCode': 200,
+        'body': '''
+{
+  "fnsuccess": "true",
+  "checkin": [
+    {"full_name": "INV-01", "checkin": "10:00", "data_type": "inverter", "user_id": "7"}
+  ],
+  "tankcar": []
+}
+''',
+      },
+      null,
+      (fn) => fn(),
+      expectRows: true,
+    );
+
+    expect(controller.datas.length, 1);
+    expect(controller.datas.first.dataType, 'inverter');
+  });
+
   test('outside-factory notice hidden in demo mode', () {
     final base = MobileRemoteConfig.defaults();
     final flagsJson = Map<String, dynamic>.from(base.flags.toJson())

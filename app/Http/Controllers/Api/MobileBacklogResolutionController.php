@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Mobile\MobileAuthUserResolver;
 use App\Services\Mobile\MobileEmployeeTransactionScope;
+use App\Services\Mobile\MobileOpenTransactionListQuery;
 use App\Services\TransactionBacklogResolutionService;
 use App\Support\BacklogResolutionPolicy;
 use App\Support\TransactionBacklogReason;
@@ -94,15 +95,28 @@ class MobileBacklogResolutionController extends Controller
         }
 
         if (! $this->userCanAccessTransactions($user, $ids)) {
+            $detail = $this->scopeDenialDetail($user, $ids);
             Log::warning('[BACKLOG_RESOLVE] scope denied', [
                 'user_id' => $user->id,
                 'ids' => $ids,
                 'action' => $action,
+                'user_work_routes' => $detail['routes'],
+                'denied_ids' => $detail['denied_ids'],
+                'denied_routes' => $detail['denied_routes'],
+                'factory_ops' => MobileOpenTransactionListQuery::appliesWorkRouteListScope($user),
             ]);
+
+            $message = 'ไม่มีสิทธิ์จัดการรายการที่เลือก (อยู่นอกสายงาน/ขอบเขตของคุณ)';
+            if ($detail['routes'] === []) {
+                $message = 'บัญชีนี้ยังไม่ได้ผูกสายงาน — ให้ผู้ดูแลระบบกำหนดสายงานก่อนจัดการงานค้าง';
+            } elseif ($detail['denied_ids'] !== []) {
+                $message .= ' — '.count($detail['denied_ids']).' รายการอยู่นอกสายงานที่คุณดูแล';
+            }
 
             return response()->json([
                 'success' => false,
-                'message' => 'ไม่มีสิทธิ์จัดการรายการที่เลือก (อยู่นอกสายงาน/ขอบเขตของคุณ)',
+                'message' => $message,
+                'denied_ids' => $detail['denied_ids'],
             ], 403);
         }
 
@@ -195,6 +209,9 @@ class MobileBacklogResolutionController extends Controller
     }
 
     /**
+     * ต้องใช้ scope เดียวกับที่ใช้สร้างรายการงานค้าง — ไม่งั้นเจ้าหน้าที่โรงกำจัด
+     * จะเห็นรายการตามสายงานแต่กดจัดการไม่ได้
+     *
      * @param  list<int>  $ids
      */
     private function userCanAccessTransactions(User $user, array $ids): bool
@@ -204,8 +221,48 @@ class MobileBacklogResolutionController extends Controller
         }
 
         $query = DB::table('tb_transaction')->whereIn('id', $ids);
-        MobileEmployeeTransactionScope::constrainForUser($query, $user, 'tb_transaction');
+
+        if (MobileOpenTransactionListQuery::appliesWorkRouteListScope($user)) {
+            MobileOpenTransactionListQuery::constrainWorkRouteForUser($query, $user, 'tb_transaction');
+        } elseif (MobileOpenTransactionListQuery::appliesEmployeePersonnelScope($user)) {
+            MobileEmployeeTransactionScope::constrainForUser($query, $user, 'tb_transaction');
+        } else {
+            return true;
+        }
 
         return (int) $query->count() === count($ids);
+    }
+
+    /**
+     * รายการที่หลุด scope — ใช้บอกผู้ใช้และเก็บ log ว่าติดที่สายงานไหน
+     *
+     * @param  list<int>  $ids
+     * @return array{denied_ids: list<int>, routes: list<int>, denied_routes: list<int>}
+     */
+    private function scopeDenialDetail(User $user, array $ids): array
+    {
+        $rows = DB::table('tb_transaction')
+            ->whereIn('id', $ids)
+            ->pluck('route_parent_zone_id', 'id');
+
+        $allowedRoutes = $user->workRouteIds();
+        $deniedIds = [];
+        $deniedRoutes = [];
+        foreach ($ids as $id) {
+            $route = (int) ($rows[$id] ?? 0);
+            if ($allowedRoutes !== [] && in_array($route, $allowedRoutes, true)) {
+                continue;
+            }
+            $deniedIds[] = $id;
+            if ($route > 0) {
+                $deniedRoutes[$route] = true;
+            }
+        }
+
+        return [
+            'denied_ids' => $deniedIds,
+            'routes' => array_values($allowedRoutes),
+            'denied_routes' => array_map('intval', array_keys($deniedRoutes)),
+        ];
     }
 }

@@ -76,11 +76,25 @@ final class MobileEquipmentQrResolver
     }
 
     /**
+     * ชนิดอุปกรณ์ที่ QR สื่อถึง จาก prefix มาตรฐาน (INV- / PRT- / SCA-)
+     */
+    public function equipmentTableFromQrPrefix(string $qrcode): ?string
+    {
+        return match (strtoupper(substr(trim($qrcode), 0, 4))) {
+            'INV-' => 'tb_inverters',
+            'PRT-' => 'tb_printers',
+            'SCA-' => 'tb_scales',
+            default => null,
+        };
+    }
+
+    /**
      * โหมด Demo/ฝึกอบรม — เลือกอุปกรณ์ที่ว่างแบบสุ่มเมื่อสแกน QR อะไรก็ได้
+     * [$preferTable] ให้เลือกเฉพาะชนิดนั้นก่อน เพื่อให้ QR จำลองแต่ละใบได้อุปกรณ์คนละชนิด
      *
      * @return array{id: int, label: string, table: string}|null
      */
-    public function pickActiveAvailableForDemo(int $driverId = 0): ?array
+    public function pickActiveAvailableForDemo(int $driverId = 0, ?string $preferTable = null): ?array
     {
         $candidates = $this->listActiveEquipment();
         if ($candidates === []) {
@@ -88,6 +102,22 @@ final class MobileEquipmentQrResolver
         }
 
         shuffle($candidates);
+
+        if ($preferTable !== null) {
+            $preferred = array_values(array_filter(
+                $candidates,
+                static fn (array $c): bool => $c['table'] === $preferTable,
+            ));
+            if ($preferred !== []) {
+                $candidates = array_merge(
+                    $preferred,
+                    array_values(array_filter(
+                        $candidates,
+                        static fn (array $c): bool => $c['table'] !== $preferTable,
+                    )),
+                );
+            }
+        }
 
         if ($driverId < 1) {
             return $candidates[0];

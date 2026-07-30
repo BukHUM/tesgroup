@@ -13,10 +13,12 @@ class MobileTrainingMocks {
   /// Mock QR for "ร้องขอเปลี่ยนข้อมูลถัง" — server may map to a real active tank in demo.
   static const String tankChangeQr = '01-0000003';
 
+  /// ใช้ prefix มาตรฐานของอุปกรณ์จริง (INV-/SCA-/PRT-) เพื่อให้เซิร์ฟเวอร์
+  /// จำลองได้ตรงชนิด — รหัส `04-xxxxxxx` แบบเดิมไม่มีอยู่ในระบบเลย
   static const List<String> equipmentQrCodes = [
-    '04-0000001', // UPS / อุปกรณ์
-    '04-0000002', // เครื่องชั่ง
-    '04-0000003', // เครื่องพิมพ์
+    'INV-DEMO0001', // UPS / อินเวอร์เตอร์
+    'SCA-DEMO0001', // เครื่องชั่ง
+    'PRT-DEMO0001', // เครื่องพิมพ์
   ];
 
   static const List<String> binOntoCarQrCodes = [

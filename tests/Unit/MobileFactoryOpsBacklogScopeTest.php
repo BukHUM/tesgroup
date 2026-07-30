@@ -2,11 +2,13 @@
 
 namespace Tests\Unit;
 
+use App\Http\Controllers\Api\MobileBacklogResolutionController;
 use App\Models\ParentZone;
 use App\Models\User;
 use App\Services\Mobile\MobileFactoryOpsUserPolicy;
 use App\Services\Mobile\MobileHomeCollectionStatsService;
 use App\Services\Mobile\MobileOpenTransactionListQuery;
+use App\Support\BacklogResolutionPolicy;
 use Carbon\Carbon;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -231,6 +233,72 @@ class MobileFactoryOpsBacklogScopeTest extends TestCase
         $this->assertFalse(app(MobileFactoryOpsUserPolicy::class)->isFactoryOpsUser($user));
         $this->assertTrue(MobileOpenTransactionListQuery::appliesEmployeePersonnelScope($user));
         $this->assertFalse(MobileOpenTransactionListQuery::appliesWorkRouteListScope($user));
+    }
+
+    public function test_factory_ops_can_resolve_backlog_rows_on_assigned_route(): void
+    {
+        $user = $this->makeFactoryOpsUserWithRoute();
+
+        $this->assertTrue(BacklogResolutionPolicy::canResolve($user));
+        $this->assertTrue($this->canAccess($user, [1, 2]));
+    }
+
+    public function test_factory_ops_denied_for_row_outside_assigned_route(): void
+    {
+        $user = $this->makeFactoryOpsUserWithRoute();
+
+        $this->assertFalse($this->canAccess($user, [1, 3]));
+
+        $detail = $this->invokeController('scopeDenialDetail', $user, [1, 3]);
+        $this->assertSame([3], $detail['denied_ids']);
+        $this->assertSame([$this->routeId], $detail['routes']);
+        $this->assertSame([999], $detail['denied_routes']);
+    }
+
+    public function test_driver_resolve_scope_still_matches_personnel(): void
+    {
+        DB::table('tb_department')->insert([
+            'dep_id' => '101',
+            'dep_name' => 'พนักงานเก็บขน',
+            'inactive' => 0,
+        ]);
+
+        $userId = DB::table('tb_user')->insertGetId([
+            'full_name' => 'คนขับ',
+            'uname' => 'driver2',
+            'user_level' => '101',
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tb_transaction')->where('id', 1)->update(['driver_id' => $userId]);
+
+        $user = User::query()->findOrFail($userId);
+        $user->setRelation('workRoutes', collect([ParentZone::query()->findOrFail($this->routeId)]));
+        $user->setRelation('departments', collect([(object) ['dep_id' => '101']]));
+
+        $this->assertTrue($this->canAccess($user, [1]));
+        $this->assertFalse($this->canAccess($user, [1, 2]));
+    }
+
+    /**
+     * @param  list<int>  $ids
+     */
+    private function canAccess(User $user, array $ids): bool
+    {
+        return (bool) $this->invokeController('userCanAccessTransactions', $user, $ids);
+    }
+
+    /**
+     * @param  list<int>  $ids
+     */
+    private function invokeController(string $method, User $user, array $ids): mixed
+    {
+        $controller = app(MobileBacklogResolutionController::class);
+        $ref = new \ReflectionMethod($controller, $method);
+        $ref->setAccessible(true);
+
+        return $ref->invoke($controller, $user, $ids);
     }
 
     private function makeFactoryOpsUserWithRoute(): User

@@ -286,8 +286,11 @@ class UserController extends Controller
                 && $gateUser !== null
                 && app(MobileRemoteConfigService::class)->effectiveDemoForUser($gateUser)
             ) {
-                $demoEquip = app(MobileEquipmentQrResolver::class)
-                    ->pickActiveAvailableForDemo($updateBy);
+                $equipResolver = app(MobileEquipmentQrResolver::class);
+                $demoEquip = $equipResolver->pickActiveAvailableForDemo(
+                    $updateBy,
+                    $equipResolver->equipmentTableFromQrPrefix($qrcode),
+                );
                 if ($demoEquip !== null) {
                     $table = (string) ($demoEquip['table'] ?? '');
                     $kind = MobileAssetWorkRouteGuard::kindFromEquipmentTable($table);
@@ -590,8 +593,26 @@ class UserController extends Controller
                 );
             }
 
-            $inserted = $this->fetchCheckinRowById($insertId, $timeCol);
-            $checkin = $inserted !== null ? [$inserted] : [];
+            // การอ่านแถวกลับต้องไม่ทำให้การสแกนที่บันทึกแล้วกลายเป็น error
+            // และห้ามตอบสำเร็จมือเปล่า — แอปจะเงียบทั้งจอจนหาสาเหตุไม่ได้
+            $inserted = null;
+            $readBackError = null;
+            try {
+                $inserted = $this->fetchCheckinRowById($insertId, $timeCol);
+            } catch (\Throwable $readEx) {
+                $readBackError = $readEx->getMessage();
+            }
+            if ($inserted === null) {
+                \Log::warning('mobile checkin row not readable after insert', [
+                    'checkin_id' => $insertId,
+                    'checkin_type' => $target['type'],
+                    'entity_id' => (int) $target['user_id'],
+                    'update_by' => $updateBy,
+                    'error' => $readBackError,
+                ]);
+                $inserted = $this->fallbackInsertedCheckinRow($insertId, $target, $now, $lat, $lng);
+            }
+            $checkin = [$inserted];
 
             $payload = [
                 'fnsuccess' => 'true',
@@ -1109,6 +1130,61 @@ class UserController extends Controller
         }
 
         return $this->mapMobileCheckinRow($rows[0]);
+    }
+
+    /**
+     * Minimal row built from what we just inserted — keeps the mobile list in sync
+     * even when the read-back query cannot run (legacy schema / SQL dialect).
+     *
+     * @param  array<string, mixed>  $target
+     * @return array<string, mixed>
+     */
+    private function fallbackInsertedCheckinRow(
+        int $insertId,
+        array $target,
+        \DateTimeInterface $now,
+        mixed $lat,
+        mixed $lng,
+    ): array {
+        $type = (string) ($target['type'] ?? 'other');
+        $entityId = (int) ($target['user_id'] ?? 0);
+        $label = trim((string) ($target['label'] ?? ''));
+
+        if ($label === '') {
+            $label = match ($type) {
+                'emp' => trim((string) ($target['full_name'] ?? '')),
+                'car' => trim((string) (DB::table('tb_car')->where('id', $entityId)->value('car_no') ?? '')),
+                default => '',
+            };
+        }
+        if ($label === '') {
+            $label = 'รายการ #'.$entityId;
+        }
+
+        $dataType = $type;
+        if ($type === 'other') {
+            $dataType = app(MobileEquipmentScanGuard::class)->mobileDataTypeForEquipment(
+                (string) ($target['asset_kind'] ?? '') ?: null,
+                $label,
+            );
+        }
+
+        $parsedLat = GeoDistance::parseCoordinate($lat);
+        $parsedLng = GeoDistance::parseCoordinate($lng);
+
+        return [
+            'id' => $insertId,
+            'full_name' => $label,
+            'position' => '',
+            'checkin' => $now->format('Y-m-d H:i:s'),
+            'data_type' => $dataType,
+            'user_id' => (string) $entityId,
+            'latitude' => $parsedLat !== null ? (string) $parsedLat : '',
+            'longitude' => $parsedLng !== null ? (string) $parsedLng : '',
+            'distance_km_from_factory' => null,
+            'outside_factory' => false,
+            'maps_url' => '',
+        ];
     }
 
     /**
