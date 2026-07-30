@@ -68,7 +68,11 @@ class ReportsHubServiceTest extends TestCase
         $this->assertContains('weight-inspection', $ids);
         $this->assertContains('tank-count', $ids);
         $this->assertContains('tor-chor', $ids);
-        $this->assertGreaterThanOrEqual(8, count($catalog));
+        $this->assertContains('satisfaction', $ids);
+        $this->assertContains('checkin', $ids);
+        $this->assertNotContains('waste-type', $ids);
+        $this->assertNotContains('performance', $ids);
+        $this->assertCount(8, $catalog);
     }
 
     public function test_executive_snapshot_returns_kpis_and_charts(): void
