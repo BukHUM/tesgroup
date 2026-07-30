@@ -15,6 +15,12 @@
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-1">รายงานเก็บขน (น้ำหนัก / จำนวนถัง)</h2>
             <p class="text-gray-600 text-sm">เรียกได้เฉพาะสายงาน — ไม่บังคับเลือกโรงพยาบาล (แก้ปัญหาแอพเก่า)</p>
+            <div class="mt-2 flex flex-wrap gap-2 text-xs">
+                <a href="{{ route('reports.collection-weights', ['report' => 'weight', 'mode' => 'summary']) }}" class="rounded-full px-2.5 py-1 {{ ($report === 'weight' && $mode === 'summary') ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">สรุปน้ำหนัก</a>
+                <a href="{{ route('reports.collection-weights', ['report' => 'weight', 'mode' => 'inspection']) }}" class="rounded-full px-2.5 py-1 {{ ($report === 'weight' && $mode === 'inspection') ? 'bg-violet-100 text-violet-800' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">ใบตรวจน้ำหนัก</a>
+                <a href="{{ route('reports.collection-weights', ['report' => 'tank_count']) }}" class="rounded-full px-2.5 py-1 {{ $report === 'tank_count' ? 'bg-fuchsia-100 text-fuchsia-800' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">จำนวนถัง</a>
+                <a href="{{ route('reports.tor-chor') }}" class="rounded-full px-2.5 py-1 bg-gray-100 text-gray-600 hover:bg-sky-100 hover:text-sky-800">เอกสาร ตช.</a>
+            </div>
         </div>
         <a href="{{ route('reports.index') }}" class="inline-flex items-center rounded-lg bg-gray-600 px-4 py-2 text-sm text-white hover:bg-gray-700">
             <i class="fas fa-arrow-left mr-2"></i>กลับเมนูรายงาน
@@ -30,14 +36,14 @@
                     <label class="block text-sm font-medium text-gray-700 mb-1">ประเภทรายงาน</label>
                     <select name="report" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
                         <option value="weight" @selected($report === 'weight')>รายงานน้ำหนักมูลฝอย</option>
-                        <option value="tank_count" @selected($report === 'tank_count')>รายงานจำนวนถังตามสถานที่</option>
+                        <option value="tank_count" @selected($report === 'tank_count')>รายงานจำนวนถังมูลฝอย</option>
                     </select>
                 </div>
                 <div id="modeWrap" class="{{ $report === 'tank_count' ? 'hidden' : '' }} lg:col-span-2">
                     <label class="block text-sm font-medium text-gray-700 mb-1">รูปแบบผลลัพธ์</label>
                     <select name="mode" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
-                        <option value="summary" @selected($mode === 'summary')>สรุปรวมน้ำหนัก (ตาม รพ.)</option>
-                        <option value="inspection" @selected($mode === 'inspection')>ใบตรวจรับน้ำหนัก</option>
+                        <option value="summary" @selected($mode === 'summary')>สรุปรวมน้ำหนักมูลฝอย</option>
+                        <option value="inspection" @selected($mode === 'inspection')>ใบตรวจน้ำหนักมูลฝอย</option>
                         <option value="hospital" @selected($mode === 'hospital')>รายละเอียดต่อโรงพยาบาล</option>
                     </select>
                 </div>

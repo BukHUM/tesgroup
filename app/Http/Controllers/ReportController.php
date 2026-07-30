@@ -14,6 +14,7 @@ use App\Models\TransactionArchive;
 use App\Models\User;
 use App\Models\WasteType;
 use App\Services\Reports\CheckInLocationReportService;
+use App\Services\Reports\ReportsHubService;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
 
@@ -22,9 +23,21 @@ class ReportController extends Controller
     /**
      * Display reports index page
      */
-    public function index()
+    public function index(ReportsHubService $hub)
     {
-        return view('reports.index');
+        $dashboard = $hub->executiveSnapshot();
+        $catalog = $hub->catalog();
+        $categories = collect($catalog)
+            ->groupBy('category')
+            ->map(fn ($items, $name) => [
+                'name' => $name,
+                'key' => $items->first()['category_key'] ?? 'other',
+                'items' => $items->values()->all(),
+            ])
+            ->values()
+            ->all();
+
+        return view('reports.index', compact('dashboard', 'catalog', 'categories'));
     }
 
     /**
