@@ -250,10 +250,14 @@ class BacklogResolutionApi {
       return _humanizeValidationText(fromJson, idsCount: idsCount);
     }
 
-    // Laravel validation HTML/redirect often arrives as 302 without JSON.
-    if (statusCode == 302 || statusCode == 301) {
-      return 'เซิร์ฟเวอร์ตอบกลับไม่ถูกต้อง (redirect $statusCode) — '
-          'มักเกิดจากเซสชันหมดอายุหรือคำขอไม่เป็น JSON; ลองออกจากระบบแล้วเข้าใหม่';
+    if (statusCode >= 300 && statusCode < 400) {
+      return 'เซิร์ฟเวอร์เปลี่ยนเส้นทางคำขอ (redirect $statusCode) — '
+          'ตรวจสอบ URL เซิร์ฟเวอร์ในแอปว่าตรงกับที่ระบบใช้จริง (http/https) '
+          'แล้วลองใหม่';
+    }
+    if (statusCode == 405) {
+      return 'เซิร์ฟเวอร์ไม่รับคำขอนี้ (405) — เวอร์ชันเซิร์ฟเวอร์กับแอปไม่ตรงกัน '
+          'หรือถูกเปลี่ยนเส้นทางระหว่างทาง; แจ้งผู้ดูแลระบบ';
     }
     if (statusCode == 401) {
       return 'เซสชันหมดอายุหรือยังไม่ได้เข้าสู่ระบบ — ออกจากระบบแล้วเข้าใหม่';
