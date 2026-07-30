@@ -4,103 +4,87 @@
 
 @section('content')
 <div class="p-6">
-    <div class="tes-page-header mb-8">
-        <div class="flex items-center justify-between flex-wrap gap-3">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">รายงานพิกัดเช็คอินเริ่มงาน</h2>
-                <p class="text-gray-600">เปรียบเทียบจุดสแกนจริงกับโรงกำจัดที่เลือก (สายวิ่งหลายจังหวัด)</p>
-            </div>
-            <div class="flex gap-2">
-                <a href="{{ route('reports.export', [
-                    'type' => 'checkin_location',
-                    'date_from' => $dateFrom,
-                    'date_to' => $dateTo,
-                    'factory_id' => $factoryId,
-                    'route_id' => $routeId,
-                    'checkin_type' => $checkinType,
-                ]) }}" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">
-                    <i class="fas fa-download mr-2"></i>ส่งออก CSV
-                </a>
-                <a href="{{ route('reports.index') }}" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors">
-                    <i class="fas fa-arrow-left mr-2"></i>กลับ
-                </a>
-            </div>
+    <div class="tes-page-header mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-900 mb-1">รายงานพิกัดเช็คอินเริ่มงาน</h2>
+            <p class="text-gray-600 text-sm">เปรียบเทียบจุดสแกนจริงกับโรงกำจัดที่เลือก (สายวิ่งหลายจังหวัด)</p>
+            @include('partials.reports-nav-bar', [
+                'catalog' => $catalog ?? [],
+                'activeReportId' => $activeReportId ?? 'checkin',
+                'wrapperClass' => 'mt-3',
+            ])
         </div>
+        <a href="{{ route('reports.index') }}" class="inline-flex items-center rounded-lg bg-gray-600 px-4 py-2 text-sm text-white hover:bg-gray-700">
+            <i class="fas fa-arrow-left mr-2"></i>กลับเมนูรายงาน
+        </a>
     </div>
 
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-        <form method="GET" action="{{ route('reports.checkin-location') }}" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 items-end">
-            <div>
-                @include('partials.flatpickr-date-field', [
-                    'name' => 'date_from',
-                    'id' => 'checkin_date_from',
-                    'value' => $dateFrom,
-                    'label' => 'จากวันที่',
-                ])
-            </div>
-            <div>
-                @include('partials.flatpickr-date-field', [
-                    'name' => 'date_to',
-                    'id' => 'checkin_date_to',
-                    'value' => $dateTo,
-                    'label' => 'ถึงวันที่',
-                ])
-            </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">โรงกำจัด</label>
-                <select name="factory_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
-                    <option value="">ทั้งหมด</option>
-                    @foreach($factories as $factory)
-                        <option value="{{ $factory->id }}" @selected((string) $factoryId === (string) $factory->id)>
-                            {{ $factory->shot_name ?: $factory->full_name }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">สายงาน</label>
-                <select name="route_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
-                    <option value="">ทั้งหมด</option>
-                    @foreach($routes as $route)
-                        <option value="{{ $route->id }}" @selected((string) $routeId === (string) $route->id)>
-                            {{ $route->routeListLabel() }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">ประเภท</label>
-                <select name="checkin_type" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
-                    <option value="">ทั้งหมด</option>
-                    <option value="emp" @selected($checkinType === 'emp')>พนักงาน</option>
-                    <option value="car" @selected($checkinType === 'car')>รถ</option>
-                    <option value="other" @selected($checkinType === 'other')>อุปกรณ์</option>
-                </select>
-            </div>
-            <div>
-                <button type="submit" class="w-full bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700">
-                    <i class="fas fa-search mr-2"></i>ค้นหา
-                </button>
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5 mb-6 print:hidden">
+        <form method="GET" action="{{ route('reports.checkin-location') }}" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    @include('partials.flatpickr-date-field', [
+                        'name' => 'date_from',
+                        'id' => 'checkin_date_from',
+                        'value' => $dateFrom,
+                        'label' => 'จากวันที่',
+                    ])
+                </div>
+                <div>
+                    @include('partials.flatpickr-date-field', [
+                        'name' => 'date_to',
+                        'id' => 'checkin_date_to',
+                        'value' => $dateTo,
+                        'label' => 'ถึงวันที่',
+                    ])
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">โรงกำจัด</label>
+                    <select name="factory_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">ทั้งหมด</option>
+                        @foreach($factories as $factory)
+                            <option value="{{ $factory->id }}" @selected((string) $factoryId === (string) $factory->id)>
+                                {{ $factory->shot_name ?: $factory->full_name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">สายงาน</label>
+                    <select name="route_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">ทั้งหมด</option>
+                        @foreach($routes as $route)
+                            <option value="{{ $route->id }}" @selected((string) $routeId === (string) $route->id)>
+                                {{ $route->routeListLabel() }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">ประเภท</label>
+                    <select name="checkin_type" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">ทั้งหมด</option>
+                        <option value="emp" @selected($checkinType === 'emp')>พนักงาน</option>
+                        <option value="car" @selected($checkinType === 'car')>รถ</option>
+                        <option value="other" @selected($checkinType === 'other')>อุปกรณ์</option>
+                    </select>
+                </div>
+                <div class="flex items-end">
+                    <button type="submit" class="w-full bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
+                        <i class="fas fa-search mr-2"></i>เรียกรายงาน
+                    </button>
+                </div>
             </div>
         </form>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-        <div class="bg-white p-4 rounded-lg border border-gray-200">
-            <p class="text-sm text-gray-500">รายการทั้งหมด</p>
-            <p class="text-2xl font-bold text-gray-900">{{ number_format($stats['total']) }}</p>
-        </div>
-        <div class="bg-white p-4 rounded-lg border border-gray-200">
-            <p class="text-sm text-gray-500">มีพิกัด GPS</p>
-            <p class="text-2xl font-bold text-blue-700">{{ number_format($stats['with_gps']) }}</p>
-        </div>
-        <div class="bg-white p-4 rounded-lg border border-amber-200 bg-amber-50">
-            <p class="text-sm text-amber-800">นอกรัศมีโรงกำจัด</p>
-            <p class="text-2xl font-bold text-amber-900">{{ number_format($stats['outside']) }}</p>
-        </div>
-    </div>
-
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-x-auto">
+        <div class="px-4 py-3 border-b border-gray-100">
+            <h3 class="text-sm font-semibold text-gray-900">
+                รายการเช็คอิน
+                <span class="text-gray-500 font-normal">({{ number_format($rows->count()) }} รายการ)</span>
+            </h3>
+        </div>
         <table class="min-w-full divide-y divide-gray-200 text-sm">
             <thead class="bg-gray-50">
                 <tr>

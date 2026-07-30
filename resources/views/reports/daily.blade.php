@@ -1,34 +1,27 @@
 @extends('layouts.app')
 
-@section('title', 'รายงานประจำวัน - TES Group')
+@section('title', 'สถิติรายวัน - TES Group')
 
 @section('content')
 <div class="p-6">
-    <!-- Page Header -->
-    <div class="tes-page-header mb-8">
-        <div class="flex items-center justify-between">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-900 mb-2">รายงานประจำวัน</h2>
-                <p class="text-gray-600">รายงานการขนส่งมูลฝอยประจำวันที่ @date(\Carbon\Carbon::parse($date))</p>
-            </div>
-            <div class="flex space-x-3">
-                <a href="{{ route('reports.export', ['type' => 'daily', 'date' => $date, 'hospital_id' => $hospitalId, 'factory_id' => $factoryId]) }}" 
-                   class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">
-                    <i class="fas fa-download mr-2"></i>
-                    ส่งออก CSV
-                </a>
-                <a href="{{ route('reports.index') }}" class="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors">
-                    <i class="fas fa-arrow-left mr-2"></i>
-                    กลับ
-                </a>
-            </div>
+    <div class="tes-page-header mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-900 mb-1">สถิติรายวัน</h2>
+            <p class="text-gray-600 text-sm">รายงานการขนส่งมูลฝอยประจำวันที่ @date(\Carbon\Carbon::parse($date))</p>
+            @include('partials.reports-nav-bar', [
+                'catalog' => $catalog ?? [],
+                'activeReportId' => $activeReportId ?? 'daily',
+                'wrapperClass' => 'mt-3',
+            ])
         </div>
+        <a href="{{ route('reports.index') }}" class="inline-flex items-center rounded-lg bg-gray-600 px-4 py-2 text-sm text-white hover:bg-gray-700">
+            <i class="fas fa-arrow-left mr-2"></i>กลับเมนูรายงาน
+        </a>
     </div>
 
-    <!-- Filter Form -->
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5 mb-6 print:hidden">
         <form method="GET" action="{{ route('reports.daily') }}" class="space-y-4">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                     @include('partials.flatpickr-date-field', [
                         'name' => 'date',
@@ -38,11 +31,10 @@
                         'required' => true,
                     ])
                 </div>
-                
                 <div>
                     <label for="hospital_id" class="block text-sm font-medium text-gray-700 mb-1">โรงพยาบาล</label>
-                    <select id="hospital_id" name="hospital_id" 
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                    <select id="hospital_id" name="hospital_id"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                         <option value="">ทุกโรงพยาบาล</option>
                         @foreach(\App\Models\Hospital::active()->get() as $hospital)
                             <option value="{{ $hospital->id }}" {{ $hospitalId == $hospital->id ? 'selected' : '' }}>
@@ -51,11 +43,10 @@
                         @endforeach
                     </select>
                 </div>
-                
                 <div>
                     <label for="factory_id" class="block text-sm font-medium text-gray-700 mb-1">โรงงาน</label>
-                    <select id="factory_id" name="factory_id" 
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                    <select id="factory_id" name="factory_id"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                         <option value="">ทุกโรงงาน</option>
                         @foreach(\App\Models\Factory::active()->get() as $factory)
                             <option value="{{ $factory->id }}" {{ $factoryId == $factory->id ? 'selected' : '' }}>
@@ -64,114 +55,18 @@
                         @endforeach
                     </select>
                 </div>
-                
                 <div class="flex items-end">
                     <button type="submit" class="w-full bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
-                        <i class="fas fa-search mr-2"></i>
-                        ค้นหา
+                        <i class="fas fa-search mr-2"></i>เรียกรายงาน
                     </button>
                 </div>
             </div>
         </form>
     </div>
 
-    <!-- Statistics Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">รายการทั้งหมด</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['total'] }}</p>
-                </div>
-                <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-clipboard-list text-blue-600 text-xl"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">รอการดำเนินการ</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['pending'] }}</p>
-                </div>
-                <div class="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-clock text-yellow-600 text-xl"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">กำลังดำเนินการ</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['in_progress'] }}</p>
-                </div>
-                <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-truck text-blue-600 text-xl"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">เสร็จสิ้น</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['completed'] }}</p>
-                </div>
-                <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-check-circle text-green-600 text-xl"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Additional Stats -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">จำนวนรวม</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ number_format($stats['total_qty']) }}</p>
-                    <p class="text-xs text-gray-500">รายการ</p>
-                </div>
-                <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-list text-purple-600 text-xl"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">ค่าเฉลี่ยต่อรายการ</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ number_format($stats['avg_qty'], 1) }}</p>
-                    <p class="text-xs text-gray-500">รายการ</p>
-                </div>
-                <div class="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-chart-line text-indigo-600 text-xl"></i>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-sm font-medium text-gray-600">โรงพยาบาลที่เกี่ยวข้อง</p>
-                    <p class="text-2xl font-bold text-gray-900">{{ $stats['hospitals_count'] }}</p>
-                    <p class="text-xs text-gray-500">แห่ง</p>
-                </div>
-                <div class="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
-                    <i class="fas fa-hospital text-red-600 text-xl"></i>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Transactions Table -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
         <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">รายการขนส่งมูลฝอย</h3>
+            <h3 class="text-lg font-semibold text-gray-900">รายการขนส่งมูลฝอย <span class="text-gray-500 font-normal text-sm">({{ $transactions->count() }} รายการ)</span></h3>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full">

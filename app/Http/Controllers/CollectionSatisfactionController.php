@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\CollectionSatisfactionReportService;
+use App\Services\Reports\ReportsHubService;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -10,6 +11,7 @@ class CollectionSatisfactionController extends Controller
 {
     public function __construct(
         private readonly CollectionSatisfactionReportService $report,
+        private readonly ReportsHubService $reportsHub,
     ) {}
 
     public function index(Request $request)
@@ -33,18 +35,20 @@ class CollectionSatisfactionController extends Controller
         $isPendingView = $this->report->isPendingView($request);
         $surveyStatus = $request->input('survey_status', 'rated');
 
-        return view('collection-satisfaction.index', compact(
-            'summary',
-            'surveyCounts',
-            'rows',
-            'hospitals',
-            'hospitalsForDropdown',
-            'startDate',
-            'endDate',
-            'request',
-            'isPendingView',
-            'surveyStatus',
-        ));
+        return view('collection-satisfaction.index', [
+            'summary' => $summary,
+            'surveyCounts' => $surveyCounts,
+            'rows' => $rows,
+            'hospitals' => $hospitals,
+            'hospitalsForDropdown' => $hospitalsForDropdown,
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'request' => $request,
+            'isPendingView' => $isPendingView,
+            'surveyStatus' => $surveyStatus,
+            'catalog' => $this->reportsHub->catalog(),
+            'activeReportId' => $this->reportsHub->activeCatalogId(page: 'satisfaction'),
+        ]);
     }
 
     public function export(Request $request): StreamedResponse

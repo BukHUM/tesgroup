@@ -4,96 +4,25 @@
 
 @section('content')
 <div class="p-6">
-    <div class="tes-page-header mb-8">
-        <h2 class="text-2xl font-bold text-gray-900 mb-2">ความพึงพอใจการเก็บขน</h2>
-        <p class="text-gray-600 text-sm">ติดตามแบบประเมินจากลูกค้า (โรงพยาบาล) หลังเช็คเอาท์ — คัดกรองตามช่วงวันที่ด้านล่าง</p>
-    </div>
-
-    {{-- สถิติหลัก — แถวเดียว 4 การ์ด --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-        @php
-            $surveyCards = [
-                [
-                    'status' => 'survey_pending',
-                    'label' => 'รอประเมิน',
-                    'value' => $surveyCounts['pending'],
-                    'icon' => 'fas fa-star-half-alt',
-                    'active' => 'border-amber-500 bg-amber-50/70',
-                    'iconBg' => 'bg-amber-100 text-amber-600',
-                    'desc' => 'เช็คเอาท์แล้ว ยังไม่มีคะแนน',
-                    'link' => true,
-                ],
-                [
-                    'status' => 'rated',
-                    'label' => 'ประเมินแล้ว',
-                    'value' => $surveyCounts['rated'],
-                    'icon' => 'fas fa-star',
-                    'active' => 'border-emerald-500 bg-emerald-50/70',
-                    'iconBg' => 'bg-emerald-100 text-emerald-600',
-                    'desc' => $summary['avg_score'] !== null ? 'ค่าเฉลี่ย '.$summary['avg_score'].'/5' : 'ยังไม่มีคะแนนในช่วงนี้',
-                    'link' => true,
-                ],
-                [
-                    'status' => 'survey_low',
-                    'label' => 'คะแนนต่ำ (≤2)',
-                    'value' => $surveyCounts['low'],
-                    'icon' => 'fas fa-frown',
-                    'active' => 'border-red-500 bg-red-50/70',
-                    'iconBg' => 'bg-red-100 text-red-600',
-                    'desc' => 'ต้องติดตาม / เปิดเคส feedback',
-                    'link' => true,
-                ],
-                [
-                    'status' => null,
-                    'label' => 'อัตราตอบกลับ',
-                    'value' => $summary['response_rate'] !== null ? $summary['response_rate'].'%' : '—',
-                    'icon' => 'fas fa-percentage',
-                    'active' => 'border-primary-500 bg-primary-50/70',
-                    'iconBg' => 'bg-primary-100 text-primary-600',
-                    'desc' => 'จาก '.number_format($summary['completed_count']).' รายการเช็คเอาท์',
-                    'link' => false,
-                ],
-            ];
-        @endphp
-        @foreach($surveyCards as $card)
-            @php
-                $isActive = $card['status'] && $surveyStatus === $card['status'];
-                $cardClasses = 'block bg-white rounded-lg border-2 p-4 shadow-sm transition-all '
-                    .($isActive ? $card['active'] : 'border-gray-200')
-                    .(($card['link'] ?? false) ? ' hover:shadow-md hover:border-gray-300' : '');
-            @endphp
-            @if($card['link'] ?? false)
-                <a href="{{ route('collection-satisfaction.index', array_merge(request()->except('page'), [
-                    'survey_status' => $card['status'],
-                    'start_date' => $startDate,
-                    'end_date' => $endDate,
-                ])) }}" class="{{ $cardClasses }}">
-            @else
-                <div class="{{ $cardClasses }}">
-            @endif
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="text-sm font-medium text-gray-600">{{ $card['label'] }}</p>
-                        <p class="text-2xl font-bold text-gray-900 mt-1">{{ is_numeric($card['value']) ? number_format($card['value']) : $card['value'] }}</p>
-                        <p class="text-xs text-gray-500 mt-1">{{ $card['desc'] }}</p>
-                    </div>
-                    <div class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 {{ $card['iconBg'] }}">
-                        <i class="{{ $card['icon'] }}"></i>
-                    </div>
-                </div>
-            @if($card['link'] ?? false)
-                </a>
-            @else
-                </div>
-            @endif
-        @endforeach
+    <div class="tes-page-header mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-900 mb-1">ความพึงพอใจการเก็บขน</h2>
+            <p class="text-gray-600 text-sm">ติดตามแบบประเมินจากลูกค้า (โรงพยาบาล) หลังเช็คเอาท์</p>
+            @include('partials.reports-nav-bar', [
+                'catalog' => $catalog ?? [],
+                'activeReportId' => $activeReportId ?? 'satisfaction',
+                'wrapperClass' => 'mt-3',
+            ])
+        </div>
+        <a href="{{ route('reports.index') }}" class="inline-flex items-center rounded-lg bg-gray-600 px-4 py-2 text-sm text-white hover:bg-gray-700">
+            <i class="fas fa-arrow-left mr-2"></i>กลับเมนูรายงาน
+        </a>
     </div>
 
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
-        <form method="GET" action="{{ route('collection-satisfaction.index') }}" id="satisfactionFilterForm" class="p-4">
-            <input type="hidden" name="survey_status" value="{{ $surveyStatus }}">
-            <div class="grid grid-cols-1 gap-y-1 gap-x-3 lg:grid-cols-[minmax(9rem,10.5rem)_minmax(9rem,10.5rem)_minmax(0,1fr)_auto] lg:items-end">
-                <div class="min-w-0 order-1">
+        <form method="GET" action="{{ route('collection-satisfaction.index') }}" id="satisfactionFilterForm" class="p-5 space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
                     @include('partials.flatpickr-date-field', [
                         'name' => 'start_date',
                         'id' => 'start_date_hidden',
@@ -103,7 +32,7 @@
                         'inputClass' => 'w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
                     ])
                 </div>
-                <div class="min-w-0 order-2">
+                <div>
                     @include('partials.flatpickr-date-field', [
                         'name' => 'end_date',
                         'id' => 'end_date_hidden',
@@ -113,7 +42,22 @@
                         'inputClass' => 'w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
                     ])
                 </div>
-                <div class="min-w-0 order-3 lg:row-start-1 lg:col-start-3">
+                <div>
+                    <label for="survey_status" class="block text-sm font-medium text-gray-700 mb-1">สถานะประเมิน</label>
+                    <select id="survey_status" name="survey_status"
+                            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="rated" @selected($surveyStatus === 'rated')>
+                            ประเมินแล้ว ({{ number_format($surveyCounts['rated']) }})
+                        </option>
+                        <option value="survey_pending" @selected($surveyStatus === 'survey_pending')>
+                            รอประเมิน ({{ number_format($surveyCounts['pending']) }})
+                        </option>
+                        <option value="survey_low" @selected($surveyStatus === 'survey_low')>
+                            คะแนนต่ำ ≤2 ({{ number_format($surveyCounts['low']) }})
+                        </option>
+                    </select>
+                </div>
+                <div>
                     @include('partials.searchable-hospital-dropdown', [
                         'prefix' => 'filter_hospital',
                         'hiddenName' => 'hospital_id',
@@ -127,22 +71,27 @@
                         'inputClass' => 'w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
                     ])
                 </div>
-                <p class="order-4 mt-0.5 text-xs text-gray-500 lg:order-none lg:col-start-3 lg:row-start-2 lg:-mt-0.5 lg:mb-1">
-                    ทุกโรงพยาบาล — พิมพ์ค้นหาหรือคลิกเลือก (ล้าง = ทั้งหมด)
-                </p>
-                <div class="order-5 flex shrink-0 gap-2 lg:order-none lg:col-start-4 lg:row-start-1">
-                    <button type="submit" class="min-w-[6rem] flex-1 whitespace-nowrap bg-primary-600 px-4 py-2 text-sm text-white rounded-lg transition-colors hover:bg-primary-700 lg:flex-none">
-                        <i class="fas fa-search mr-1"></i>ค้นหา
-                    </button>
-                    <a href="{{ route('collection-satisfaction.export', request()->query()) }}"
-                       class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                       title="Export รายการที่ประเมินแล้ว">
-                        <i class="fas fa-file-csv text-emerald-600"></i>
-                    </a>
-                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm text-white transition-colors hover:bg-primary-700">
+                    <i class="fas fa-search mr-2"></i>เรียกรายงาน
+                </button>
+                @if($summary['avg_score'] !== null || $summary['response_rate'] !== null)
+                    <p class="text-xs text-gray-500">
+                        @if($summary['avg_score'] !== null)
+                            ค่าเฉลี่ย {{ $summary['avg_score'] }}/5
+                        @endif
+                        @if($summary['avg_score'] !== null && $summary['response_rate'] !== null)
+                            ·
+                        @endif
+                        @if($summary['response_rate'] !== null)
+                            อัตราตอบกลับ {{ $summary['response_rate'] }}%
+                        @endif
+                    </p>
+                @endif
             </div>
         </form>
-        <div class="px-4 py-3 bg-gray-50 border-t border-gray-100">
+        <div class="px-5 py-3 bg-gray-50 border-t border-gray-100">
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-medium text-gray-600">ตัวกรองด่วน:</span>
                 @php

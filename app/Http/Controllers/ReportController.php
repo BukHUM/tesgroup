@@ -91,7 +91,17 @@ class ReportController extends Controller
             'date' => $date
         ], 300);
 
-        return view('reports.daily', compact('transactions', 'stats', 'date', 'hospitalId', 'factoryId'));
+        $hub = app(ReportsHubService::class);
+
+        return view('reports.daily', [
+            'transactions' => $transactions,
+            'stats' => $stats,
+            'date' => $date,
+            'hospitalId' => $hospitalId,
+            'factoryId' => $factoryId,
+            'catalog' => $hub->catalog(),
+            'activeReportId' => $hub->activeCatalogId(page: 'daily'),
+        ]);
     }
 
     /**
@@ -150,7 +160,18 @@ class ReportController extends Controller
             'month' => $month
         ], 600);
 
-        return view('reports.monthly', compact('transactions', 'stats', 'year', 'month', 'hospitalId', 'factoryId'));
+        $hub = app(ReportsHubService::class);
+
+        return view('reports.monthly', [
+            'transactions' => $transactions,
+            'stats' => $stats,
+            'year' => $year,
+            'month' => $month,
+            'hospitalId' => $hospitalId,
+            'factoryId' => $factoryId,
+            'catalog' => $hub->catalog(),
+            'activeReportId' => $hub->activeCatalogId(page: 'monthly'),
+        ]);
     }
 
     /**
@@ -314,17 +335,21 @@ class ReportController extends Controller
         $factories = Factory::active()->orderBy('shot_name')->get(['id', 'shot_name', 'full_name']);
         $routes = ParentZone::query()->routes()->active()->orderBy('parent_zone_code')->get();
 
-        return view('reports.checkin-location', compact(
-            'rows',
-            'stats',
-            'dateFrom',
-            'dateTo',
-            'factoryId',
-            'routeId',
-            'checkinType',
-            'factories',
-            'routes',
-        ));
+        $hub = app(ReportsHubService::class);
+
+        return view('reports.checkin-location', [
+            'rows' => $rows,
+            'stats' => $stats,
+            'dateFrom' => $dateFrom,
+            'dateTo' => $dateTo,
+            'factoryId' => $factoryId,
+            'routeId' => $routeId,
+            'checkinType' => $checkinType,
+            'factories' => $factories,
+            'routes' => $routes,
+            'catalog' => $hub->catalog(),
+            'activeReportId' => $hub->activeCatalogId(page: 'checkin'),
+        ]);
     }
 
     /**
