@@ -1,31 +1,56 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>ใบตรวจรับน้ำหนัก — {{ $doc_no }}</title>
     <style>
-        @page { margin: 16mm 14mm; }
-        body { font-family: DejaVu Sans, sans-serif; font-size: 11px; color: #111; }
-        h1 { font-size: 15px; text-align: center; margin: 0 0 6px; }
-        h2 { font-size: 13px; text-align: center; margin: 0 0 10px; font-weight: normal; }
-        .meta td { padding: 2px 6px; vertical-align: top; }
-        table.grid { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        @font-face {
+            font-family: 'thsarabun';
+            font-style: normal;
+            font-weight: normal;
+            src: url('{{ $fontRegular }}') format('truetype');
+        }
+        @font-face {
+            font-family: 'thsarabun';
+            font-style: normal;
+            font-weight: bold;
+            src: url('{{ $fontBold }}') format('truetype');
+        }
+        @page { margin: 14mm 12mm; }
+        body { font-family: thsarabun, sarabun, DejaVu Sans, sans-serif; font-size: 12pt; color: #111; }
+        .header-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+        .header-table td { vertical-align: middle; }
+        .logo { height: 40px; width: auto; max-width: 150px; }
+        h1 { font-size: 14pt; text-align: center; margin: 4px 0; font-weight: bold; }
+        h2 { font-size: 12.5pt; text-align: center; margin: 0 0 10px; font-weight: normal; }
+        .meta td { padding: 2px 6px; vertical-align: top; font-size: 11pt; }
+        table.grid { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11pt; }
         table.grid th, table.grid td { border: 1px solid #333; padding: 4px 5px; }
-        table.grid th { background: #eee; font-size: 10px; }
+        table.grid th { background: #eee; font-weight: bold; font-size: 10.5pt; }
         .right { text-align: right; }
         .muted { color: #888; }
         .sig { width: 100%; margin-top: 28px; }
-        .sig td { width: 50%; text-align: center; vertical-align: top; padding-top: 40px; }
+        .sig td { width: 50%; text-align: center; vertical-align: top; padding-top: 24px; font-size: 11pt; }
         img.sign { max-height: 52px; max-width: 140px; }
     </style>
 </head>
 <body>
+    <table class="header-table">
+        <tr>
+            <td style="width:50%">
+                @if(!empty($logoSrc))
+                    <img class="logo" src="{{ $logoSrc }}" alt="TES Group">
+                @endif
+            </td>
+            <td style="text-align:right;font-weight:bold">เลขที่ {{ $doc_no }}</td>
+        </tr>
+    </table>
+
     <h1>โครงการบริหารจัดการมูลฝอยติดเชื้อ (โรงพยาบาล)</h1>
     <h2>ใบตรวจรับน้ำหนักมูลฝอยติดเชื้อโรงพยาบาล {{ $hospital_name }}</h2>
 
     <table class="meta" width="100%">
         <tr>
-            <td>เลขที่: <strong>{{ $doc_no }}</strong></td>
             <td>วันที่ปฏิบัติงาน: {{ $doc_date }}</td>
             <td>เลขทะเบียนรถ: {{ $car_no }}</td>
         </tr>
@@ -34,7 +59,9 @@
                 {{ $driver_name }}
                 @if($workers) · {{ implode(', ', $workers) }} @endif
             </td>
-            <td>เข้า {{ $time_in }} / ออก {{ $time_out }}</td>
+        </tr>
+        <tr>
+            <td colspan="2">เข้า {{ $time_in }} / ออก {{ $time_out }}</td>
         </tr>
     </table>
 

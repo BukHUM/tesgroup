@@ -195,6 +195,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/transactions/day-hospitals', [TransactionController::class, 'dayHospitalsLookup'])->name('transactions.day-hospitals');
         Route::get('/transactions/day-personnel', [TransactionController::class, 'dayPersonnelLookup'])->name('transactions.day-personnel');
         Route::resource('transactions', TransactionController::class);
+        Route::get('/transactions/{transaction}/tor-chor.pdf', [TorChorDocumentController::class, 'pdfAll'])
+            ->name('transactions.tor-chor.all');
         Route::get('/transactions/{transaction}/tor-chor/{doc}.pdf', [TorChorDocumentController::class, 'pdf'])
             ->where('doc', 'doc011|doc012|doc02|doc03|doc04|doc05')
             ->name('transactions.tor-chor.pdf');

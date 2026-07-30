@@ -43,8 +43,8 @@
                 <td class="px-3 py-2 text-gray-600">{{ $row->note ?? $row->waste_name ?? '—' }}</td>
                 <td class="px-3 py-2 print:hidden whitespace-nowrap">
                     @if(!empty($row->transaction_id))
-                        <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $row->transaction_id, 'doc' => 'doc011']) }}"
-                           class="text-primary-600 hover:underline text-xs" target="_blank" rel="noopener">ตช.01/1</a>
+                            <a href="{{ route('transactions.tor-chor.all', ['transaction' => $row->transaction_id]) }}"
+                               class="text-primary-600 hover:underline text-xs" target="_blank" rel="noopener">ตช. 6 ฉบับ</a>
                     @endif
                 </td>
             </tr>

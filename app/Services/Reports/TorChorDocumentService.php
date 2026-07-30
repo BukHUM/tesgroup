@@ -7,45 +7,54 @@ use App\Models\Transaction;
 use App\Models\TransactionArchive;
 use App\Support\SchemaCache;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as DomPdfWrapper;
 use Carbon\Carbon;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * เอกสาร ตช.01–05 และใบตรวจรับน้ำหนักรายถัง — ข้อมูลชุดเดียวหลายสำเนา
+ * เอกสาร ตช.01–05 และใบตรวจรับน้ำหนักรายถัง — ข้อมูลชุดเดียวหลายสำเนา (ฉบับละ 1 หน้า)
  */
 class TorChorDocumentService
 {
-    /** @var array<string, array{title: string, copy_note: string}> */
+    /**
+     * @var array<string, array{title: string, copy_note: string, code: string, accent: string}>
+     */
     public const DOC_META = [
         'doc011' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.01/1',
-            'copy_note' => 'ต้นฉบับสำหรับโรงพยาบาล',
+            'copy_note' => 'ต้นฉบับสำหรับโรงพยาบาล (สีฟ้า)',
             'code' => 'ตช.01/1',
+            'accent' => 'accent-blue',
         ],
         'doc012' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.01/2',
-            'copy_note' => 'สำเนาสำหรับส่งคืนโรงพยาบาล',
+            'copy_note' => 'สำเนาส่งกลับโรงพยาบาล',
             'code' => 'ตช.01/2',
+            'accent' => 'accent-plain',
         ],
         'doc02' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.02',
-            'copy_note' => 'สำเนาสีเหลืองสำหรับผู้ก่อกำเนิดมูลฝอยติดเชื้อเก็บไว้เป็นหลักฐาน',
+            'copy_note' => 'สำหรับผู้ส่งมูลฝอยติดเชื้อเก็บเป็นหลักฐาน (สีเหลือง)',
             'code' => 'ตช.02',
+            'accent' => 'accent-yellow',
         ],
         'doc03' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.03',
-            'copy_note' => 'สำเนาสีชมพูสำหรับผู้กำจัดมูลฝอยติดเชื้อเก็บไว้เป็นหลักฐาน',
+            'copy_note' => 'สำหรับผู้กำจัดมูลฝอยติดเชื้อเก็บเป็นหลักฐาน (สีชมพู)',
             'code' => 'ตช.03',
+            'accent' => 'accent-pink',
         ],
         'doc04' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.04',
             'copy_note' => 'ส่งองค์กรปกครองส่วนท้องถิ่นที่โรงพยาบาลตั้งอยู่',
             'code' => 'ตช.04',
+            'accent' => 'accent-green',
         ],
         'doc05' => [
             'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ ตช.05',
             'copy_note' => 'ส่งองค์กรปกครองส่วนท้องถิ่นที่สถานที่กำจัดมูลฝอยติดเชื้อตั้งอยู่',
             'code' => 'ตช.05',
+            'accent' => 'accent-teal',
         ],
     ];
 
@@ -88,14 +97,8 @@ class TorChorDocumentService
     /**
      * @return array<string, mixed>
      */
-    public function buildPayload(Transaction $tx, string $docCode): array
+    public function buildPayload(Transaction $tx, ?string $docCode = null): array
     {
-        $meta = self::DOC_META[$docCode] ?? [
-            'title' => 'เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ',
-            'copy_note' => $docCode,
-            'code' => $docCode,
-        ];
-
         $details = $tx->relationLoaded('details')
             ? $tx->details
             : $tx->details()->where('inactive', 0)->orderBy('seq')->get();
@@ -129,9 +132,24 @@ class TorChorDocumentService
 
         $visit = $this->findFactoryVisit($tx);
 
+        $codes = $docCode !== null && isset(self::DOC_META[$docCode])
+            ? [$docCode]
+            : self::docCodes();
+
+        $pages = [];
+        foreach ($codes as $code) {
+            $pages[] = [
+                'doc_code' => $code,
+                'meta' => self::DOC_META[$code],
+            ];
+        }
+
         return [
+            'pages' => $pages,
             'doc_code' => $docCode,
-            'meta' => $meta,
+            'meta' => $docCode && isset(self::DOC_META[$docCode])
+                ? self::DOC_META[$docCode]
+                : self::DOC_META['doc011'],
             'transaction' => $tx,
             'doc_no' => $tx->display_ref_no ?? ($tx->ref_no ?: (string) $tx->id),
             'doc_date' => $tx->doc_date ? Carbon::parse($tx->doc_date)->format('d/m/Y') : '—',
@@ -161,7 +179,28 @@ class TorChorDocumentService
                 : ($visit && $visit->visit_date ? Carbon::parse($visit->visit_date)->format('d/m/Y') : ''),
             'company_name' => config('app.company_name', 'ห้างหุ้นส่วนจำกัด ไทยเอ็นไวรอนเม้นท์ ซิสเท็มส์'),
             'company_phone' => config('app.company_phone', '02-817-5950-2'),
+            'logoSrc' => $this->logoDataUri(),
+            'fontRegular' => $this->fontPathRegular(),
+            'fontBold' => $this->fontPathBold(),
         ];
+    }
+
+    /** PDF ทั้ง 6 ฉบับ (ฉบับละ 1 หน้า) */
+    public function downloadAllPdf(Transaction $tx): Response
+    {
+        $payload = $this->buildPayload($tx, null);
+        $pdf = $this->makePdf($payload);
+        $filename = sprintf('tor-chor-all-%s.pdf', $payload['doc_no']);
+
+        return $pdf->download($filename);
+    }
+
+    public function streamAllPdf(Transaction $tx): Response
+    {
+        $payload = $this->buildPayload($tx, null);
+
+        return $this->makePdf($payload)
+            ->stream(sprintf('tor-chor-all-%s.pdf', $payload['doc_no']));
     }
 
     public function downloadPdf(Transaction $tx, string $docCode): Response
@@ -171,21 +210,8 @@ class TorChorDocumentService
         }
 
         $payload = $this->buildPayload($tx, $docCode);
-        $pdf = Pdf::loadView('reports.tor-chor.document', $payload)
-            ->setPaper('a4', 'portrait');
-
+        $pdf = $this->makePdf($payload);
         $filename = sprintf('tor-chor-%s-%s.pdf', $docCode, $payload['doc_no']);
-
-        return $pdf->download($filename);
-    }
-
-    public function downloadWeightReceiptPdf(Transaction $tx): Response
-    {
-        $payload = $this->buildPayload($tx, 'doc011');
-        $pdf = Pdf::loadView('reports.tor-chor.weight-receipt', $payload)
-            ->setPaper('a4', 'portrait');
-
-        $filename = sprintf('weight-receipt-%s.pdf', $payload['doc_no']);
 
         return $pdf->download($filename);
     }
@@ -198,9 +224,63 @@ class TorChorDocumentService
 
         $payload = $this->buildPayload($tx, $docCode);
 
+        return $this->makePdf($payload)
+            ->stream(sprintf('tor-chor-%s-%s.pdf', $docCode, $payload['doc_no']));
+    }
+
+    public function downloadWeightReceiptPdf(Transaction $tx): Response
+    {
+        $payload = $this->buildPayload($tx, 'doc011');
+        $pdf = Pdf::loadView('reports.tor-chor.weight-receipt', $payload)
+            ->setPaper('a4', 'portrait')
+            ->setOption('defaultFont', 'thsarabun')
+            ->setOption('convert_entities', false);
+
+        $filename = sprintf('weight-receipt-%s.pdf', $payload['doc_no']);
+
+        return $pdf->download($filename);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function makePdf(array $payload): DomPdfWrapper
+    {
         return Pdf::loadView('reports.tor-chor.document', $payload)
             ->setPaper('a4', 'portrait')
-            ->stream(sprintf('tor-chor-%s-%s.pdf', $docCode, $payload['doc_no']));
+            ->setOption('defaultFont', 'thsarabun')
+            ->setOption('convert_entities', false)
+            ->setOption('isRemoteEnabled', false);
+    }
+
+    private function fontPathRegular(): string
+    {
+        $th = resource_path('fonts/THSarabunNew.ttf');
+        if (is_readable($th)) {
+            return str_replace('\\', '/', $th);
+        }
+
+        return str_replace('\\', '/', storage_path('fonts/Sarabun-Regular.ttf'));
+    }
+
+    private function fontPathBold(): string
+    {
+        $bold = storage_path('fonts/Sarabun-Bold.ttf');
+        if (is_readable($bold)) {
+            return str_replace('\\', '/', $bold);
+        }
+
+        return $this->fontPathRegular();
+    }
+
+    private function logoDataUri(): ?string
+    {
+        $path = public_path('logo-removebg-preview.png');
+        if (! is_readable($path)) {
+            return null;
+        }
+
+        return 'data:image/png;base64,'.base64_encode((string) file_get_contents($path));
     }
 
     private function findFactoryVisit(Transaction $tx): ?FactoryVisit

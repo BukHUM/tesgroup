@@ -46,33 +46,61 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">ระหว่างวันที่</label>
-                    <input type="date" name="date_from" value="{{ $dateFrom }}" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                    <div class="relative">
+                        <input type="text"
+                               id="cw_date_from_display"
+                               value="{{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }}"
+                               placeholder="วว/ดด/ปปปป"
+                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                               readonly
+                               aria-required="true">
+                        <input type="hidden" name="date_from" id="cw_date_from" value="{{ $dateFrom }}" required>
+                        <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                            <i class="fas fa-calendar-alt text-gray-400"></i>
+                        </div>
+                    </div>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">ถึงวันที่</label>
-                    <input type="date" name="date_to" value="{{ $dateTo }}" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                    <div class="relative">
+                        <input type="text"
+                               id="cw_date_to_display"
+                               value="{{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}"
+                               placeholder="วว/ดด/ปปปป"
+                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                               readonly
+                               aria-required="true">
+                        <input type="hidden" name="date_to" id="cw_date_to" value="{{ $dateTo }}" required>
+                        <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+                            <i class="fas fa-calendar-alt text-gray-400"></i>
+                        </div>
+                    </div>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">สายงาน</label>
-                    <select name="route_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
-                        <option value="">ทั้งหมด</option>
-                        @foreach($filterOptions['routes'] as $route)
-                            <option value="{{ $route->id }}" @selected((int)($f['route_id'] ?? 0) === (int)$route->id)>
-                                {{ $route->routeListLabel() }}
-                            </option>
-                        @endforeach
-                    </select>
+                    @include('partials.searchable-filter-dropdown', [
+                        'prefix' => 'cw_route',
+                        'hiddenName' => 'route_id',
+                        'hiddenId' => 'cw_route_id',
+                        'label' => 'สายงาน',
+                        'placeholder' => 'พิมพ์ค้นหาสายงาน...',
+                        'clearLabel' => 'ล้างสายงาน (ทั้งหมด)',
+                        'icon' => 'fa-route',
+                        'items' => $filterOptions['routesForDropdown'] ?? [],
+                        'selectedId' => $f['route_id'] ?? '',
+                    ])
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">โรงพยาบาล</label>
-                    <select name="hospital_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
-                        <option value="">ทั้งหมด</option>
-                        @foreach($filterOptions['hospitals'] as $h)
-                            <option value="{{ $h->id }}" @selected((int)($f['hospital_id'] ?? 0) === (int)$h->id)>
-                                {{ $h->hospital_code ? $h->hospital_code.' — ' : '' }}{{ $h->hospital_name }}
-                            </option>
-                        @endforeach
-                    </select>
+                    @include('partials.searchable-filter-dropdown', [
+                        'prefix' => 'cw_hospital',
+                        'hiddenName' => 'hospital_id',
+                        'hiddenId' => 'cw_hospital_id',
+                        'label' => 'โรงพยาบาล',
+                        'placeholder' => 'พิมพ์ค้นหาโรงพยาบาล...',
+                        'clearLabel' => 'ล้างโรงพยาบาล (ทั้งหมด)',
+                        'icon' => 'fa-hospital',
+                        'items' => $filterOptions['hospitalsForDropdown'] ?? [],
+                        'selectedId' => $f['hospital_id'] ?? '',
+                    ])
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">ศูนย์กำจัด</label>
@@ -86,24 +114,30 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">พนักงานขับรถ</label>
-                    <select name="driver_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
-                        <option value="">ทั้งหมด</option>
-                        @foreach($filterOptions['drivers'] as $d)
-                            <option value="{{ $d->id }}" @selected((int)($f['driver_id'] ?? 0) === (int)$d->id)>
-                                {{ $d->full_name ?: $d->uname }}
-                            </option>
-                        @endforeach
-                    </select>
+                    @include('partials.searchable-filter-dropdown', [
+                        'prefix' => 'cw_driver',
+                        'hiddenName' => 'driver_id',
+                        'hiddenId' => 'cw_driver_id',
+                        'label' => 'พนักงานขับรถ',
+                        'placeholder' => 'พิมพ์ค้นหาพนักงานขับรถ...',
+                        'clearLabel' => 'ล้างพนักงานขับรถ (ทั้งหมด)',
+                        'icon' => 'fa-user',
+                        'items' => $filterOptions['driversForDropdown'] ?? [],
+                        'selectedId' => $f['driver_id'] ?? '',
+                    ])
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">ทะเบียนรถ</label>
-                    <select name="car_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
-                        <option value="">ทั้งหมด</option>
-                        @foreach($filterOptions['cars'] as $car)
-                            <option value="{{ $car->id }}" @selected((int)($f['car_id'] ?? 0) === (int)$car->id)>{{ $car->car_no }}</option>
-                        @endforeach
-                    </select>
+                    @include('partials.searchable-filter-dropdown', [
+                        'prefix' => 'cw_car',
+                        'hiddenName' => 'car_id',
+                        'hiddenId' => 'cw_car_id',
+                        'label' => 'ทะเบียนรถ',
+                        'placeholder' => 'พิมพ์ค้นหาทะเบียนรถ...',
+                        'clearLabel' => 'ล้างทะเบียนรถ (ทั้งหมด)',
+                        'icon' => 'fa-truck',
+                        'items' => $filterOptions['carsForDropdown'] ?? [],
+                        'selectedId' => $f['car_id'] ?? '',
+                    ])
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">ประเภทมูลฝอย</label>
@@ -175,20 +209,88 @@
 @endsection
 
 @push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
 (function () {
     const reportSel = document.querySelector('select[name="report"]');
     const modeWrap = document.getElementById('modeWrap');
-    if (!reportSel || !modeWrap) return;
-    reportSel.addEventListener('change', function () {
-        modeWrap.classList.toggle('hidden', reportSel.value === 'tank_count');
+    if (reportSel && modeWrap) {
+        reportSel.addEventListener('change', function () {
+            modeWrap.classList.toggle('hidden', reportSel.value === 'tank_count');
+        });
+    }
+
+    const dateConfig = {
+        dateFormat: 'd/m/Y',
+        allowInput: false,
+        clickOpens: true,
+        disableMobile: true,
+        onChange: function (selectedDates, dateStr, instance) {
+            const hiddenInput = instance.element.nextElementSibling;
+            if (!hiddenInput || hiddenInput.type !== 'hidden') return;
+            hiddenInput.value = selectedDates.length > 0
+                ? instance.formatDate(selectedDates[0], 'Y-m-d')
+                : '';
+        },
+    };
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const fromEl = document.getElementById('cw_date_from_display');
+        const toEl = document.getElementById('cw_date_to_display');
+        if (fromEl && typeof flatpickr !== 'undefined') {
+            flatpickr(fromEl, dateConfig);
+        }
+        if (toEl && typeof flatpickr !== 'undefined') {
+            flatpickr(toEl, dateConfig);
+        }
     });
 })();
 </script>
 @endpush
 
+@include('partials.bind-searchable-filter-dropdown-script', [
+    'prefix' => 'cw_route',
+    'hiddenId' => 'cw_route_id',
+    'items' => $filterOptions['routesForDropdown'] ?? [],
+    'emptyText' => 'ไม่พบสายงาน — ลองค้นหาด้วยรหัสหรือชื่อ',
+    'icon' => 'fa-route',
+])
+@include('partials.bind-searchable-filter-dropdown-script', [
+    'prefix' => 'cw_hospital',
+    'hiddenId' => 'cw_hospital_id',
+    'items' => $filterOptions['hospitalsForDropdown'] ?? [],
+    'emptyText' => 'ไม่พบโรงพยาบาล — ลองค้นหาด้วยชื่อหรือรหัส',
+    'icon' => 'fa-hospital',
+    'subField' => 'code',
+])
+@include('partials.bind-searchable-filter-dropdown-script', [
+    'prefix' => 'cw_driver',
+    'hiddenId' => 'cw_driver_id',
+    'items' => $filterOptions['driversForDropdown'] ?? [],
+    'emptyText' => 'ไม่พบพนักงานขับรถ — ลองค้นหาด้วยชื่อ',
+    'icon' => 'fa-user',
+    'subField' => 'uname',
+])
+@include('partials.bind-searchable-filter-dropdown-script', [
+    'prefix' => 'cw_car',
+    'hiddenId' => 'cw_car_id',
+    'items' => $filterOptions['carsForDropdown'] ?? [],
+    'emptyText' => 'ไม่พบทะเบียนรถ — ลองค้นหาด้วยเลขทะเบียน',
+    'icon' => 'fa-truck',
+])
+
 @push('styles')
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <style>
+.flatpickr-input { cursor: pointer; }
+.flatpickr-calendar {
+    font-family: inherit;
+    border-radius: 0.5rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+}
+.flatpickr-day.selected { background: #3b82f6; border-color: #3b82f6; }
+.flatpickr-day.today { border-color: #3b82f6; }
+.flatpickr-day.today:hover { background: #3b82f6; color: white; }
 @media print {
     .tes-sidebar, .tes-header, .print\\:hidden, #sidebar, header, .tes-page-header a { display: none !important; }
     body { background: #fff !important; }

@@ -71,19 +71,25 @@
                             <i class="fas fa-print mr-2"></i>พิมพ์ ตช. / ใบน้ำหนัก
                             <i class="fas fa-chevron-down ml-2 text-xs opacity-70"></i>
                         </summary>
-                        <div class="absolute right-0 z-20 mt-1 w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                        <div class="absolute right-0 z-20 mt-1 w-64 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                            <a href="{{ route('transactions.tor-chor.all', $transaction) }}"
+                               target="_blank" rel="noopener"
+                               class="block px-4 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-50">
+                                ตช. ทั้ง 6 ฉบับ (แนะนำ)
+                            </a>
+                            <hr class="my-1 border-gray-100">
                             <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc011']) }}"
-                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.01/1</a>
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.01/1 เท่านั้น</a>
                             <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc012']) }}"
-                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.01/2</a>
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.01/2 เท่านั้น</a>
                             <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc02']) }}"
-                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.02</a>
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.02 เท่านั้น</a>
                             <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc03']) }}"
-                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.03</a>
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.03 เท่านั้น</a>
                             <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc04']) }}"
-                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.04</a>
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.04 เท่านั้น</a>
                             <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc05']) }}"
-                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.05</a>
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.05 เท่านั้น</a>
                             <hr class="my-1 border-gray-100">
                             <a href="{{ route('transactions.weight-receipt.pdf', $transaction) }}"
                                target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ใบตรวจรับน้ำหนักรายถัง</a>
@@ -100,9 +106,13 @@
                             <i class="fas fa-print mr-2"></i>พิมพ์ ตช. / ใบน้ำหนัก
                             <i class="fas fa-chevron-down ml-2 text-xs opacity-70"></i>
                         </summary>
-                        <div class="absolute right-0 z-20 mt-1 w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-                            <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc011']) }}"
-                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.01/1</a>
+                        <div class="absolute right-0 z-20 mt-1 w-64 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                            <a href="{{ route('transactions.tor-chor.all', $transaction) }}"
+                               target="_blank" rel="noopener"
+                               class="block px-4 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-50">
+                                ตช. ทั้ง 6 ฉบับ (แนะนำ)
+                            </a>
+                            <hr class="my-1 border-gray-100">
                             <a href="{{ route('transactions.weight-receipt.pdf', $transaction) }}"
                                target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ใบตรวจรับน้ำหนักรายถัง</a>
                         </div>

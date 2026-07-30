@@ -2,5 +2,9 @@
     "sarabun": {
         "normal": "sarabun_normal_b16b7d9d769516d2285a5422766c175a",
         "bold": "sarabun_bold_f9af00e177af68edeafc5aa5e2af8db0"
+    },
+    "thsarabun": {
+        "normal": "C:\\xampp\\htdocs\\tesgroup\\storage\\fonts\/thsarabun_normal_e915168e5127c79a8b21488eb9cb2609",
+        "bold": "thsarabun_bold_f9af00e177af68edeafc5aa5e2af8db0"
     }
 }

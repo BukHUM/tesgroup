@@ -126,13 +126,40 @@ class CollectionWeightReportController extends Controller
      */
     private function filterOptions(): array
     {
+        $routes = ParentZone::query()->routes()->where('inactive', 0)->orderBy('parent_zone_code')->get();
+        $hospitals = Hospital::query()->where('inactive', 0)->orderBy('hospital_name')->limit(2000)->get(['id', 'hospital_name', 'hospital_code']);
+        $drivers = User::query()->where('inactive', 0)->orderBy('full_name')->limit(2000)->get(['id', 'full_name', 'uname']);
+        $cars = Car::query()->where('inactive', 0)->orderBy('car_no')->get(['id', 'car_no']);
+
         return [
-            'routes' => ParentZone::query()->routes()->where('inactive', 0)->orderBy('parent_zone_code')->get(),
-            'hospitals' => Hospital::query()->where('inactive', 0)->orderBy('hospital_name')->limit(2000)->get(['id', 'hospital_name', 'hospital_code']),
+            'routes' => $routes,
+            'hospitals' => $hospitals,
             'factories' => Factory::query()->where('inactive', 0)->orderBy('full_name')->get(['id', 'full_name', 'shot_name']),
-            'drivers' => User::query()->where('inactive', 0)->orderBy('full_name')->limit(500)->get(['id', 'full_name', 'uname']),
-            'cars' => Car::query()->where('inactive', 0)->orderBy('car_no')->get(['id', 'car_no']),
+            'drivers' => $drivers,
+            'cars' => $cars,
             'wasteTypes' => WasteType::query()->where('inactive', 0)->orderBy('waste_name')->get(['id', 'waste_name']),
+            'routesForDropdown' => $routes->map(fn ($r) => [
+                'id' => $r->id,
+                'label' => $r->routeListLabel(),
+                'search' => trim(($r->parent_zone_code ?? '').' '.($r->parent_zone_name ?? '').' '.$r->routeListLabel()),
+            ])->values()->all(),
+            'hospitalsForDropdown' => $hospitals->map(fn ($h) => [
+                'id' => $h->id,
+                'label' => trim(($h->hospital_code ? $h->hospital_code.' — ' : '').($h->hospital_name ?? '')),
+                'search' => trim(($h->hospital_code ?? '').' '.($h->hospital_name ?? '').' '.$h->id),
+                'code' => $h->hospital_code,
+            ])->values()->all(),
+            'driversForDropdown' => $drivers->map(fn ($d) => [
+                'id' => $d->id,
+                'label' => $d->full_name ?: $d->uname,
+                'search' => trim(($d->full_name ?? '').' '.($d->uname ?? '').' '.$d->id),
+                'uname' => $d->uname,
+            ])->values()->all(),
+            'carsForDropdown' => $cars->map(fn ($c) => [
+                'id' => $c->id,
+                'label' => $c->car_no,
+                'search' => trim(($c->car_no ?? '').' '.$c->id),
+            ])->values()->all(),
         ];
     }
 

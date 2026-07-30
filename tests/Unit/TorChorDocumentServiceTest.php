@@ -52,10 +52,31 @@ class TorChorDocumentServiceTest extends TestCase
 
         $payload = $service->buildPayload($tx, 'doc011');
         $this->assertSame('ตช.01/1', $payload['meta']['code']);
+        $this->assertCount(1, $payload['pages']);
         $this->assertEqualsWithDelta(50.0, (float) $payload['waste_weight'], 0.01);
         $this->assertEqualsWithDelta(64.0, (float) $payload['total_weight'], 0.01);
+        $this->assertNotEmpty($payload['fontRegular']);
+        $this->assertFileExists($payload['fontRegular']);
 
         $response = $service->downloadPdf($tx, 'doc011');
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertStringContainsString('pdf', strtolower((string) $response->headers->get('content-type')));
+    }
+
+    public function test_download_all_six_copies(): void
+    {
+        $service = new TorChorDocumentService;
+        $tx = $service->resolveTransaction(55);
+        $this->assertNotNull($tx);
+
+        $payload = $service->buildPayload($tx, null);
+        $this->assertCount(6, $payload['pages']);
+        $this->assertSame(
+            ['ตช.01/1', 'ตช.01/2', 'ตช.02', 'ตช.03', 'ตช.04', 'ตช.05'],
+            array_map(fn ($p) => $p['meta']['code'], $payload['pages'])
+        );
+
+        $response = $service->downloadAllPdf($tx);
         $this->assertSame(200, $response->getStatusCode());
         $this->assertStringContainsString('pdf', strtolower((string) $response->headers->get('content-type')));
     }

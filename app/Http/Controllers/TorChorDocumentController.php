@@ -12,6 +12,21 @@ class TorChorDocumentController extends Controller
         private readonly TorChorDocumentService $documents,
     ) {}
 
+    /** PDF ตช. ทั้ง 6 ฉบับ (ฉบับละ 1 หน้า) */
+    public function pdfAll(Request $request, int $transaction): Response
+    {
+        $tx = $this->documents->resolveTransaction($transaction);
+        if (! $tx) {
+            abort(404, 'ไม่พบรายการเก็บขน');
+        }
+
+        if ($request->boolean('inline')) {
+            return $this->documents->streamAllPdf($tx);
+        }
+
+        return $this->documents->downloadAllPdf($tx);
+    }
+
     public function pdf(Request $request, int $transaction, string $doc): Response
     {
         if (! in_array($doc, TorChorDocumentService::docCodes(), true)) {
