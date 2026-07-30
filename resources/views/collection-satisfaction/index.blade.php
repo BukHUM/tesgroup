@@ -94,34 +94,24 @@
             <input type="hidden" name="survey_status" value="{{ $surveyStatus }}">
             <div class="grid grid-cols-1 gap-y-1 gap-x-3 lg:grid-cols-[minmax(9rem,10.5rem)_minmax(9rem,10.5rem)_minmax(0,1fr)_auto] lg:items-end">
                 <div class="min-w-0 order-1">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">วันที่เริ่มต้น</label>
-                    <div class="relative">
-                        <input type="text"
-                               id="start_date_display"
-                               value="{{ $startDate ? \Carbon\Carbon::parse($startDate)->format('d/m/Y') : '' }}"
-                               placeholder="dd/mm/yyyy"
-                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                               readonly>
-                        <input type="hidden" name="start_date" id="start_date_hidden" value="{{ $startDate }}">
-                        <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                            <i class="fas fa-calendar-alt text-gray-400"></i>
-                        </div>
-                    </div>
+                    @include('partials.flatpickr-date-field', [
+                        'name' => 'start_date',
+                        'id' => 'start_date_hidden',
+                        'displayId' => 'start_date_display',
+                        'value' => $startDate,
+                        'label' => 'วันที่เริ่มต้น',
+                        'inputClass' => 'w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
+                    ])
                 </div>
                 <div class="min-w-0 order-2">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">วันที่สิ้นสุด</label>
-                    <div class="relative">
-                        <input type="text"
-                               id="end_date_display"
-                               value="{{ $endDate ? \Carbon\Carbon::parse($endDate)->format('d/m/Y') : '' }}"
-                               placeholder="dd/mm/yyyy"
-                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                               readonly>
-                        <input type="hidden" name="end_date" id="end_date_hidden" value="{{ $endDate }}">
-                        <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                            <i class="fas fa-calendar-alt text-gray-400"></i>
-                        </div>
-                    </div>
+                    @include('partials.flatpickr-date-field', [
+                        'name' => 'end_date',
+                        'id' => 'end_date_hidden',
+                        'displayId' => 'end_date_display',
+                        'value' => $endDate,
+                        'label' => 'วันที่สิ้นสุด',
+                        'inputClass' => 'w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500',
+                    ])
                 </div>
                 <div class="min-w-0 order-3 lg:row-start-1 lg:col-start-3">
                     @include('partials.searchable-hospital-dropdown', [
@@ -261,54 +251,20 @@
 </div>
 @endsection
 
-@push('styles')
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<style>
-.flatpickr-input { cursor: pointer; }
-.flatpickr-calendar {
-    font-family: inherit;
-    border-radius: 0.5rem;
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-}
-.flatpickr-day.selected { background: #3b82f6; border-color: #3b82f6; }
-.flatpickr-day.today { border-color: #3b82f6; }
-.flatpickr-day.today:hover { background: #3b82f6; color: white; }
-</style>
-@endpush
+@include('partials.flatpickr-dmy-assets')
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
-let satisfactionStartPicker;
-let satisfactionEndPicker;
-
-document.addEventListener('DOMContentLoaded', function () {
-    const dateConfig = {
-        dateFormat: 'd/m/Y',
-        allowInput: true,
-        clickOpens: true,
-        onChange: function (selectedDates, dateStr, instance) {
-            const hiddenInput = instance.element.nextElementSibling;
-            hiddenInput.value = selectedDates.length > 0
-                ? instance.formatDate(selectedDates[0], 'Y-m-d')
-                : '';
-        },
-    };
-
+function setSatisfactionDateRange(startDate, endDate) {
     const startEl = document.getElementById('start_date_display');
     const endEl = document.getElementById('end_date_display');
-    if (startEl) satisfactionStartPicker = flatpickr(startEl, dateConfig);
-    if (endEl) satisfactionEndPicker = flatpickr(endEl, dateConfig);
-});
-
-function setSatisfactionDateRange(startDate, endDate) {
-    if (satisfactionStartPicker) {
-        satisfactionStartPicker.setDate(startDate, true);
+    if (startEl && startEl._flatpickr) {
+        startEl._flatpickr.setDate(startDate, true);
     } else {
         document.getElementById('start_date_hidden').value = startDate;
     }
-    if (satisfactionEndPicker) {
-        satisfactionEndPicker.setDate(endDate, true);
+    if (endEl && endEl._flatpickr) {
+        endEl._flatpickr.setDate(endDate, true);
     } else {
         document.getElementById('end_date_hidden').value = endDate;
     }

@@ -92,7 +92,7 @@
         <div class="body">
             <p class="muted">
                 นโยบายฉบับนี้อธิบายการเก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคลเมื่อท่านใช้งานแอปพลิเคชัน
-                <strong>TES - WTMS</strong> ของ <strong>ห้างหุ้นส่วน ไทยเอ็นไวรอนเม้นท์ จำกัด</strong> (“TES Group”, “เรา”)
+                <strong>TES - WTMS</strong> ของ <strong>{{ config('app.company_name') }}</strong> (“TES Group”, “เรา”)
                 ตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA)
             </p>
 
@@ -160,7 +160,7 @@
 
             <h2>9. ติดต่อเรา</h2>
             <div class="contact">
-                <p><strong>ผู้ควบคุมข้อมูล:</strong> ห้างหุ้นส่วน ไทยเอ็นไวรอนเม้นท์ จำกัด (TES Group)</p>
+                <p><strong>ผู้ควบคุมข้อมูล:</strong> {{ config('app.company_name') }} (TES Group)</p>
                 @if($contactEmail)
                     <p>อีเมล: <a href="mailto:{{ $contactEmail }}">{{ $contactEmail }}</a></p>
                 @else
@@ -173,7 +173,7 @@
         </div>
     </article>
     <footer>
-        © {{ date('Y') }} TES Group — ห้างหุ้นส่วน ไทยเอ็นไวรอนเม้นท์ จำกัด
+        © {{ date('Y') }} TES Group — {{ config('app.company_name') }}
     </footer>
 </div>
 </body>

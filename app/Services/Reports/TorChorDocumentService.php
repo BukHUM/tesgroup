@@ -214,7 +214,7 @@ class TorChorDocumentService
             'visit_date' => $visit && $visit->approved_at
                 ? Carbon::parse($visit->approved_at)->format('d/m/Y')
                 : ($visit && $visit->visit_date ? Carbon::parse($visit->visit_date)->format('d/m/Y') : ''),
-            'company_name' => config('app.company_name', 'ห้างหุ้นส่วนจำกัด ไทยเอ็นไวรอนเม้นท์ ซิสเท็มส์'),
+            'company_name' => config('app.company_name', 'บริษัท ไทยเอ็นไวรอนเม้นท์ ซีสเท็มส์ จำกัด'),
             'company_phone' => config('app.company_phone', '02-817-5950-2'),
             'company_address' => $companyAddress,
             'logoSrc' => $this->logoDataUri(),

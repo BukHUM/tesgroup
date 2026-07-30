@@ -30,15 +30,21 @@
         <form method="GET" action="{{ route('reports.waste-type') }}" class="space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
                 <div>
-                    <label for="start_date" class="block text-sm font-medium text-gray-700 mb-1">วันที่เริ่มต้น</label>
-                    <input type="date" id="start_date" name="start_date" value="{{ $startDate }}" 
-                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                    @include('partials.flatpickr-date-field', [
+                        'name' => 'start_date',
+                        'id' => 'start_date',
+                        'value' => $startDate,
+                        'label' => 'วันที่เริ่มต้น',
+                    ])
                 </div>
                 
                 <div>
-                    <label for="end_date" class="block text-sm font-medium text-gray-700 mb-1">วันที่สิ้นสุด</label>
-                    <input type="date" id="end_date" name="end_date" value="{{ $endDate }}" 
-                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                    @include('partials.flatpickr-date-field', [
+                        'name' => 'end_date',
+                        'id' => 'end_date',
+                        'value' => $endDate,
+                        'label' => 'วันที่สิ้นสุด',
+                    ])
                 </div>
                 
                 <div>
@@ -191,3 +197,5 @@
     </div>
 </div>
 @endsection
+
+@include('partials.flatpickr-dmy-assets')

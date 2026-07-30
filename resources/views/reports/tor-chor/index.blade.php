@@ -31,12 +31,20 @@
     <form method="GET" action="{{ route('reports.tor-chor') }}" class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 print:hidden">
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">ระหว่างวันที่</label>
-                <input type="date" name="date_from" value="{{ $dateFrom }}" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                @include('partials.flatpickr-date-field', [
+                    'name' => 'date_from',
+                    'id' => 'tor_chor_date_from',
+                    'value' => $dateFrom,
+                    'label' => 'ระหว่างวันที่',
+                ])
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">ถึงวันที่</label>
-                <input type="date" name="date_to" value="{{ $dateTo }}" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                @include('partials.flatpickr-date-field', [
+                    'name' => 'date_to',
+                    'id' => 'tor_chor_date_to',
+                    'value' => $dateTo,
+                    'label' => 'ถึงวันที่',
+                ])
             </div>
             <div class="md:col-span-2">
                 <label class="block text-sm font-medium text-gray-700 mb-1">ค้นหาเลขที่ / โรงพยาบาล</label>
@@ -106,3 +114,5 @@
     </div>
 </div>
 @endsection
+
+@include('partials.flatpickr-dmy-assets')

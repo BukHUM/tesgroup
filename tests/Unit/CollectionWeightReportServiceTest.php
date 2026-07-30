@@ -89,6 +89,29 @@ class CollectionWeightReportServiceTest extends TestCase
         $this->assertGreaterThanOrEqual(1, $result['rows']->count());
     }
 
+    public function test_inspection_note_excludes_record_number(): void
+    {
+        $service = new CollectionWeightReportService;
+        $request = Request::create('/', 'GET', [
+            'date_from' => '2026-07-10',
+            'date_to' => '2026-07-10',
+            'route_id' => 10,
+            'mode' => 'inspection',
+        ]);
+
+        $result = $service->build($request);
+        $this->assertGreaterThanOrEqual(1, $result['rows']->count());
+
+        foreach ($result['rows'] as $row) {
+            $note = (string) ($row->note ?? '');
+            $ref = (string) ($row->ref_no ?? $row->transaction_id ?? '');
+            $this->assertStringNotContainsString('(', $note);
+            if ($ref !== '') {
+                $this->assertStringNotContainsString($ref, $note);
+            }
+        }
+    }
+
     private function createSchema(): void
     {
         Schema::create('tb_parent_zone', function (Blueprint $table) {

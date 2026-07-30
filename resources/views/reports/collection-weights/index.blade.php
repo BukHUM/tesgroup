@@ -15,11 +15,48 @@
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-1">รายงานเก็บขน (น้ำหนัก / จำนวนถัง)</h2>
             <p class="text-gray-600 text-sm">เรียกได้เฉพาะสายงาน — ไม่บังคับเลือกโรงพยาบาล (แก้ปัญหาแอพเก่า)</p>
-            <div class="mt-2 flex flex-wrap gap-2 text-xs">
-                <a href="{{ route('reports.collection-weights', ['report' => 'weight', 'mode' => 'summary']) }}" class="rounded-full px-2.5 py-1 {{ ($report === 'weight' && $mode === 'summary') ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">สรุปน้ำหนัก</a>
-                <a href="{{ route('reports.collection-weights', ['report' => 'weight', 'mode' => 'inspection']) }}" class="rounded-full px-2.5 py-1 {{ ($report === 'weight' && $mode === 'inspection') ? 'bg-violet-100 text-violet-800' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">ใบตรวจน้ำหนัก</a>
-                <a href="{{ route('reports.collection-weights', ['report' => 'tank_count']) }}" class="rounded-full px-2.5 py-1 {{ $report === 'tank_count' ? 'bg-fuchsia-100 text-fuchsia-800' : 'bg-gray-100 text-gray-600 hover:bg-gray-200' }}">จำนวนถัง</a>
-                <a href="{{ route('reports.tor-chor') }}" class="rounded-full px-2.5 py-1 bg-gray-100 text-gray-600 hover:bg-sky-100 hover:text-sky-800">เอกสาร ตช.</a>
+            <div class="mt-3 print:hidden">
+                <p class="text-xs font-medium text-gray-500 mb-1.5">เลือกประเภทรายงาน</p>
+                <div class="inline-flex flex-wrap gap-1.5 p-1.5 rounded-xl bg-slate-100 border border-slate-200 shadow-sm" role="tablist" aria-label="ประเภทรายงาน">
+                    <a href="{{ route('reports.collection-weights', ['report' => 'weight', 'mode' => 'summary']) }}"
+                       role="tab"
+                       aria-selected="{{ ($report === 'weight' && $mode === 'summary') ? 'true' : 'false' }}"
+                       class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold border transition-all
+                              {{ ($report === 'weight' && $mode === 'summary')
+                                  ? 'bg-indigo-600 text-white border-indigo-600 shadow'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800' }}">
+                        <i class="fas fa-scale-balanced text-xs opacity-80"></i>
+                        สรุปน้ำหนัก
+                    </a>
+                    <a href="{{ route('reports.collection-weights', ['report' => 'weight', 'mode' => 'inspection']) }}"
+                       role="tab"
+                       aria-selected="{{ ($report === 'weight' && $mode === 'inspection') ? 'true' : 'false' }}"
+                       class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold border transition-all
+                              {{ ($report === 'weight' && $mode === 'inspection')
+                                  ? 'bg-violet-600 text-white border-violet-600 shadow'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800' }}">
+                        <i class="fas fa-clipboard-check text-xs opacity-80"></i>
+                        ใบตรวจน้ำหนัก
+                    </a>
+                    <a href="{{ route('reports.collection-weights', ['report' => 'tank_count']) }}"
+                       role="tab"
+                       aria-selected="{{ $report === 'tank_count' ? 'true' : 'false' }}"
+                       class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold border transition-all
+                              {{ $report === 'tank_count'
+                                  ? 'bg-fuchsia-600 text-white border-fuchsia-600 shadow'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:border-fuchsia-300 hover:bg-fuchsia-50 hover:text-fuchsia-800' }}">
+                        <i class="fas fa-boxes-stacked text-xs opacity-80"></i>
+                        จำนวนถัง
+                    </a>
+                    <a href="{{ route('reports.tor-chor') }}"
+                       role="tab"
+                       aria-selected="false"
+                       class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold border transition-all
+                              bg-white text-slate-700 border-slate-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800">
+                        <i class="fas fa-file-medical text-xs opacity-80"></i>
+                        เอกสาร ตช.
+                    </a>
+                </div>
             </div>
         </div>
         <a href="{{ route('reports.index') }}" class="inline-flex items-center rounded-lg bg-gray-600 px-4 py-2 text-sm text-white hover:bg-gray-700">
@@ -51,36 +88,24 @@
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">ระหว่างวันที่</label>
-                    <div class="relative">
-                        <input type="text"
-                               id="cw_date_from_display"
-                               value="{{ \Carbon\Carbon::parse($dateFrom)->format('d/m/Y') }}"
-                               placeholder="วว/ดด/ปปปป"
-                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                               readonly
-                               aria-required="true">
-                        <input type="hidden" name="date_from" id="cw_date_from" value="{{ $dateFrom }}" required>
-                        <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                            <i class="fas fa-calendar-alt text-gray-400"></i>
-                        </div>
-                    </div>
+                    @include('partials.flatpickr-date-field', [
+                        'name' => 'date_from',
+                        'id' => 'cw_date_from',
+                        'displayId' => 'cw_date_from_display',
+                        'value' => $dateFrom,
+                        'label' => 'ระหว่างวันที่',
+                        'required' => true,
+                    ])
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">ถึงวันที่</label>
-                    <div class="relative">
-                        <input type="text"
-                               id="cw_date_to_display"
-                               value="{{ \Carbon\Carbon::parse($dateTo)->format('d/m/Y') }}"
-                               placeholder="วว/ดด/ปปปป"
-                               class="w-full px-3 py-2 pr-10 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                               readonly
-                               aria-required="true">
-                        <input type="hidden" name="date_to" id="cw_date_to" value="{{ $dateTo }}" required>
-                        <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                            <i class="fas fa-calendar-alt text-gray-400"></i>
-                        </div>
-                    </div>
+                    @include('partials.flatpickr-date-field', [
+                        'name' => 'date_to',
+                        'id' => 'cw_date_to',
+                        'displayId' => 'cw_date_to_display',
+                        'value' => $dateTo,
+                        'label' => 'ถึงวันที่',
+                        'required' => true,
+                    ])
                 </div>
                 <div>
                     @include('partials.searchable-filter-dropdown', [
@@ -169,15 +194,12 @@
                    class="inline-flex items-center rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
                     <i class="fas fa-eraser mr-2"></i>เคลียร์ค่า
                 </a>
-                @if(!empty($result))
-                    <a href="{{ route('reports.collection-weights.export', request()->query()) }}"
-                       class="inline-flex items-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
-                        <i class="fas fa-download mr-2"></i>ส่งออก CSV
+                @if(!empty($result) && $report === 'weight' && ($result['mode'] ?? $mode) === 'inspection')
+                    <a href="{{ route('reports.collection-weights.export-pdf', array_merge(request()->query(), ['mode' => 'inspection', 'report' => 'weight'])) }}"
+                       class="inline-flex items-center rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700"
+                       target="_blank" rel="noopener">
+                        <i class="fas fa-file-pdf mr-2"></i>ส่งออก PDF
                     </a>
-                    <button type="button" onclick="window.print()"
-                            class="inline-flex items-center rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
-                        <i class="fas fa-print mr-2"></i>พิมพ์
-                    </button>
                 @endif
             </div>
         </form>
@@ -186,18 +208,35 @@
     @if(!empty($result))
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden print:shadow-none print:border-0">
             <div class="p-5 border-b border-gray-100">
-                <h3 class="text-lg font-semibold text-gray-900">
-                    @if($report === 'tank_count')
-                        รายงานจำนวนถังมูลฝอยตามสถานที่ต่างๆ
-                    @elseif(($result['mode'] ?? '') === 'inspection')
-                        ใบตรวจรับน้ำหนักมูลฝอย
-                    @elseif(($result['mode'] ?? '') === 'hospital')
-                        รายงานสรุปรวมน้ำหนักมูลฝอย (รายโรงพยาบาล)
-                    @else
-                        รายงานสรุปรวมน้ำหนักมูลฝอย
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="flex items-start gap-3 min-w-0">
+                        <img src="{{ asset('logo-removebg-preview.png') }}" alt="TES Group" class="h-10 w-auto max-w-[140px] object-contain print:block">
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-900">
+                                @if($report === 'tank_count')
+                                    รายงานจำนวนถังมูลฝอยตามสถานที่ต่างๆ
+                                @elseif(($result['mode'] ?? '') === 'inspection')
+                                    ใบตรวจรับน้ำหนักมูลฝอย
+                                @elseif(($result['mode'] ?? '') === 'hospital')
+                                    รายงานสรุปรวมน้ำหนักมูลฝอย (รายโรงพยาบาล)
+                                @else
+                                    รายงานสรุปรวมน้ำหนักมูลฝอย
+                                @endif
+                            </h3>
+                            <p class="text-sm text-gray-600 mt-1">{{ $result['filter_label'] ?? '' }}</p>
+                            @if(($result['mode'] ?? '') === 'inspection' && !empty($preparedByName))
+                                <p class="text-sm text-gray-500 mt-1">ผู้จัดทำ: <span class="font-medium text-gray-800">{{ $preparedByName }}</span></p>
+                            @endif
+                        </div>
+                    </div>
+                    @if(($result['mode'] ?? '') === 'inspection')
+                        <a href="{{ route('reports.collection-weights.export-pdf', array_merge(request()->query(), ['mode' => 'inspection', 'report' => 'weight'])) }}"
+                           class="inline-flex items-center rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-700 print:hidden"
+                           target="_blank" rel="noopener">
+                            <i class="fas fa-file-pdf mr-2"></i>ส่งออกรายงาน PDF
+                        </a>
                     @endif
-                </h3>
-                <p class="text-sm text-gray-600 mt-1">{{ $result['filter_label'] ?? '' }}</p>
+                </div>
             </div>
 
             <div class="overflow-x-auto p-5">
@@ -215,7 +254,6 @@
 @endsection
 
 @push('scripts')
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script>
 (function () {
     const reportSel = document.querySelector('select[name="report"]');
@@ -225,34 +263,11 @@
             modeWrap.classList.toggle('hidden', reportSel.value === 'tank_count');
         });
     }
-
-    const dateConfig = {
-        dateFormat: 'd/m/Y',
-        allowInput: false,
-        clickOpens: true,
-        disableMobile: true,
-        onChange: function (selectedDates, dateStr, instance) {
-            const hiddenInput = instance.element.nextElementSibling;
-            if (!hiddenInput || hiddenInput.type !== 'hidden') return;
-            hiddenInput.value = selectedDates.length > 0
-                ? instance.formatDate(selectedDates[0], 'Y-m-d')
-                : '';
-        },
-    };
-
-    document.addEventListener('DOMContentLoaded', function () {
-        const fromEl = document.getElementById('cw_date_from_display');
-        const toEl = document.getElementById('cw_date_to_display');
-        if (fromEl && typeof flatpickr !== 'undefined') {
-            flatpickr(fromEl, dateConfig);
-        }
-        if (toEl && typeof flatpickr !== 'undefined') {
-            flatpickr(toEl, dateConfig);
-        }
-    });
 })();
 </script>
 @endpush
+
+@include('partials.flatpickr-dmy-assets')
 
 @include('partials.bind-searchable-filter-dropdown-script', [
     'prefix' => 'cw_route',
@@ -286,17 +301,7 @@
 ])
 
 @push('styles')
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <style>
-.flatpickr-input { cursor: pointer; }
-.flatpickr-calendar {
-    font-family: inherit;
-    border-radius: 0.5rem;
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-}
-.flatpickr-day.selected { background: #3b82f6; border-color: #3b82f6; }
-.flatpickr-day.today { border-color: #3b82f6; }
-.flatpickr-day.today:hover { background: #3b82f6; color: white; }
 @media print {
     .tes-sidebar, .tes-header, .print\\:hidden, #sidebar, header, .tes-page-header a { display: none !important; }
     body { background: #fff !important; }

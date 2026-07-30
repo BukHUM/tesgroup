@@ -31,12 +31,20 @@
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
         <form method="GET" action="{{ route('reports.checkin-location') }}" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 items-end">
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">จากวันที่</label>
-                <input type="date" name="date_from" value="{{ $dateFrom }}" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                @include('partials.flatpickr-date-field', [
+                    'name' => 'date_from',
+                    'id' => 'checkin_date_from',
+                    'value' => $dateFrom,
+                    'label' => 'จากวันที่',
+                ])
             </div>
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">ถึงวันที่</label>
-                <input type="date" name="date_to" value="{{ $dateTo }}" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                @include('partials.flatpickr-date-field', [
+                    'name' => 'date_to',
+                    'id' => 'checkin_date_to',
+                    'value' => $dateTo,
+                    'label' => 'ถึงวันที่',
+                ])
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">โรงกำจัด</label>
@@ -151,3 +159,5 @@
     </div>
 </div>
 @endsection
+
+@include('partials.flatpickr-dmy-assets')

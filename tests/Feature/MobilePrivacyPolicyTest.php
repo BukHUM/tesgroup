@@ -13,7 +13,7 @@ class MobilePrivacyPolicyTest extends TestCase
         $response->assertOk();
         $response->assertSee('นโยบายความเป็นส่วนตัว', false);
         $response->assertSee('TES - WTMS', false);
-        $response->assertSee('ห้างหุ้นส่วน ไทยเอ็นไวรอนเม้นท์ จำกัด', false);
+        $response->assertSee('บริษัท ไทยเอ็นไวรอนเม้นท์ ซีสเท็มส์ จำกัด', false);
         $response->assertSee((string) config('mobile.privacy.version'), false);
     }
 

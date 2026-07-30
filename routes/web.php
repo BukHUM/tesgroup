@@ -318,6 +318,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/reports/export', [ReportController::class, 'exportReport'])->name('reports.export');
         Route::get('/reports/collection-weights', [CollectionWeightReportController::class, 'index'])->name('reports.collection-weights');
         Route::get('/reports/collection-weights/export', [CollectionWeightReportController::class, 'export'])->name('reports.collection-weights.export');
+        Route::get('/reports/collection-weights/export-pdf', [CollectionWeightReportController::class, 'exportPdf'])->name('reports.collection-weights.export-pdf');
         Route::get('/reports/tor-chor', [TorChorDocumentController::class, 'index'])->name('reports.tor-chor');
     });
 

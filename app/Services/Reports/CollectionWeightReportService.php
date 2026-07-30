@@ -272,10 +272,6 @@ class CollectionWeightReportService
 
         return $rows->map(function ($row) {
             $note = trim((string) ($row->waste_name ?? ''));
-            $ref = $row->ref_no ?: (string) $row->transaction_id;
-            if ($ref !== '') {
-                $note = $note === '' ? '('.$ref.')' : $note.' ('.$ref.')';
-            }
 
             return (object) [
                 'doc_date' => $row->doc_date,
@@ -288,7 +284,7 @@ class CollectionWeightReportService
                 'waste_weight' => round((float) $row->waste_weight, 2),
                 'total_weight' => round((float) $row->total_weight, 2),
                 'driver_name' => $row->driver_name,
-                'note' => $note,
+                'note' => $note !== '' ? $note : '—',
                 'reference_doc' => '',
             ];
         })->values();

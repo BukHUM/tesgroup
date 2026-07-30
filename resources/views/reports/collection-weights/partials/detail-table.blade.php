@@ -75,8 +75,8 @@
 @if($result['rows']->isNotEmpty() && ($result['mode'] ?? '') === 'inspection')
     <div class="mt-10 grid grid-cols-2 gap-8 max-w-xl mx-auto text-center text-sm text-gray-700 print:mt-16">
         <div>
-            <p class="mb-12">ผู้จัดทำ</p>
-            <p>........................................</p>
+            <p class="mb-2">ผู้จัดทำ</p>
+            <p class="font-semibold text-gray-900 mt-8">{{ $preparedByName ?? '—' }}</p>
         </div>
         <div>
             <p class="mb-12">ผู้ตรวจสอบ</p>

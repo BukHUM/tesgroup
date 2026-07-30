@@ -51,7 +51,7 @@ class Services {
 
   final String bluetoothName = 'TES-GROUP';
 
-  final String companyName = 'ห้างหุ้นส่วน ไทยเอ็นไวรอนเม้นท์ จำกัด';
+  final String companyName = 'บริษัท ไทยเอ็นไวรอนเม้นท์ ซีสเท็มส์ จำกัด';
   final String companyShotName = 'TES Group';
 
   final String printerIP = '192.168.43.162';

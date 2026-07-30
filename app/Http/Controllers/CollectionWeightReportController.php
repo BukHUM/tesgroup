@@ -10,7 +10,10 @@ use App\Models\User;
 use App\Models\WasteType;
 use App\Services\Reports\CollectionWeightReportService;
 use App\Services\Reports\TankCountByLocationReportService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CollectionWeightReportController extends Controller
@@ -28,6 +31,7 @@ class CollectionWeightReportController extends Controller
         }
 
         $filterOptions = $this->filterOptions();
+        $preparedByName = $this->preparedByName();
 
         if (! $request->has('date_from') && ! $request->has('run')) {
             return view('reports.collection-weights.index', [
@@ -35,6 +39,7 @@ class CollectionWeightReportController extends Controller
                 'result' => null,
                 'filterOptions' => $filterOptions,
                 'filters' => $this->weightReport->normalizeFilters($request),
+                'preparedByName' => $preparedByName,
             ]);
         }
 
@@ -51,6 +56,7 @@ class CollectionWeightReportController extends Controller
             'result' => $result,
             'filterOptions' => $filterOptions,
             'filters' => $filters,
+            'preparedByName' => $preparedByName,
         ]);
     }
 
@@ -104,7 +110,7 @@ class CollectionWeightReportController extends Controller
             'collection-weight-detail.csv',
             $headers,
             $result['rows']->values()->map(function ($row, $i) {
-                $date = $row->doc_date ? \Carbon\Carbon::parse($row->doc_date)->format('d/m/Y') : '';
+                $date = $row->doc_date ? Carbon::parse($row->doc_date)->format('d/m/Y') : '';
 
                 return [
                     $i + 1,
@@ -119,6 +125,83 @@ class CollectionWeightReportController extends Controller
                 ];
             })
         );
+    }
+
+    /** PDF ใบตรวจรับน้ำหนักมูลฝอย (A4 แนวตั้ง) */
+    public function exportPdf(Request $request): Response
+    {
+        $result = $this->weightReport->build($request->merge([
+            'report' => 'weight',
+            'mode' => CollectionWeightReportService::MODE_INSPECTION,
+        ]));
+
+        $payload = [
+            'rows' => $result['rows'],
+            'totals' => $result['totals'],
+            'filter_label' => $result['filter_label'],
+            'prepared_by' => $this->preparedByName(),
+            'printed_at' => now()->format('d/m/Y H:i'),
+            'company_name' => config('app.company_name', 'บริษัท ไทยเอ็นไวรอนเม้นท์ ซีสเท็มส์ จำกัด'),
+            'logoSrc' => $this->logoDataUri(),
+            'fontRegular' => $this->fontPathRegular(),
+            'fontBold' => $this->fontPathRegular(),
+        ];
+
+        $filename = sprintf(
+            'weight-inspection-%s-%s.pdf',
+            $result['filters']['date_from'],
+            $result['filters']['date_to']
+        );
+
+        $pdf = Pdf::loadView('reports.collection-weights.inspection-pdf', $payload)
+            ->setPaper('a4', 'portrait')
+            ->setOption('defaultFont', 'thsarabun')
+            ->setOption('convert_entities', false)
+            ->setOption('isRemoteEnabled', false)
+            ->setOption('isHtml5ParserEnabled', true);
+
+        if ($request->boolean('inline')) {
+            return $pdf->stream($filename);
+        }
+
+        return $pdf->download($filename);
+    }
+
+    private function preparedByName(): string
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return '—';
+        }
+
+        $name = trim((string) ($user->full_name ?: $user->uname ?: ''));
+
+        return $name !== '' ? $name : '—';
+    }
+
+    private function fontPathRegular(): string
+    {
+        $th = resource_path('fonts/THSarabunNew.ttf');
+        if (is_readable($th)) {
+            return str_replace('\\', '/', $th);
+        }
+
+        $stored = storage_path('fonts/thsarabun_normal_e915168e5127c79a8b21488eb9cb2609.ttf');
+        if (is_readable($stored)) {
+            return str_replace('\\', '/', $stored);
+        }
+
+        return str_replace('\\', '/', storage_path('fonts/Sarabun-Regular.ttf'));
+    }
+
+    private function logoDataUri(): ?string
+    {
+        $path = public_path('logo-removebg-preview.png');
+        if (! is_readable($path)) {
+            return null;
+        }
+
+        return 'data:image/png;base64,'.base64_encode((string) file_get_contents($path));
     }
 
     /**
