@@ -115,19 +115,28 @@
             <i class="fas fa-spinner fa-spin mr-2"></i> กำลังโหลด…
         </div>
         <div id="appLogEntryModalError" class="hidden p-4 m-4 rounded-lg bg-red-50 text-red-800 text-sm border border-red-100"></div>
-        <div id="appLogEntryModalToolbar" class="hidden flex-shrink-0 px-4 py-2 border-b border-gray-100 bg-white flex flex-wrap items-center justify-between gap-2">
-            <p id="appLogViewHint" class="text-xs text-gray-500">แถวเต็มความกว้าง · แบ่งตามวัน · ไฮไลต์ระดับ log</p>
-            <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="appLogCopyBtn"
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                        disabled>
-                    <i class="fas fa-copy" aria-hidden="true"></i>
-                    <span id="appLogCopyBtnLabel">คัดลอก</span>
-                </button>
-                <div class="flex rounded-lg border border-gray-200 p-0.5 text-xs" role="group" aria-label="รูปแบบการแสดง">
-                    <button type="button" id="appLogViewFormatted" class="app-log-view-mode px-3 py-1 rounded-md bg-primary-600 text-white font-medium">จัดรูปแบบ</button>
-                    <button type="button" id="appLogViewRaw" class="app-log-view-mode px-3 py-1 rounded-md text-gray-600 hover:bg-gray-50">ข้อความเดิม</button>
+        <div id="appLogEntryModalToolbar" class="hidden flex-shrink-0 px-4 py-2 border-b border-gray-100 bg-white space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <p id="appLogViewHint" class="text-xs text-gray-500">แถวเต็มความกว้าง · แบ่งตามวัน · กรองตามระดับ log</p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="appLogCopyBtn"
+                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            disabled>
+                        <i class="fas fa-copy" aria-hidden="true"></i>
+                        <span id="appLogCopyBtnLabel">คัดลอก</span>
+                    </button>
+                    <div class="flex rounded-lg border border-gray-200 p-0.5 text-xs" role="group" aria-label="รูปแบบการแสดง">
+                        <button type="button" id="appLogViewFormatted" class="app-log-view-mode px-3 py-1 rounded-md bg-primary-600 text-white font-medium">จัดรูปแบบ</button>
+                        <button type="button" id="appLogViewRaw" class="app-log-view-mode px-3 py-1 rounded-md text-gray-600 hover:bg-gray-50">ข้อความเดิม</button>
+                    </div>
                 </div>
+            </div>
+            <div id="appLogLevelFilterWrap" class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-medium text-gray-600 shrink-0">
+                    <i class="fas fa-filter text-gray-400 mr-1" aria-hidden="true"></i>ระดับ
+                </span>
+                <div id="appLogLevelFilter" class="app-log-level-filter" role="group" aria-label="กรองระดับ log"></div>
+                <span id="appLogFilterCount" class="text-xs text-gray-500 ml-auto"></span>
             </div>
         </div>
         <div id="appLogEntryModalContent" class="hidden flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden bg-gray-50 font-mono text-xs leading-relaxed"></div>
@@ -222,6 +231,83 @@
         word-break: break-word;
         overflow-wrap: anywhere;
     }
+    .app-log-level-filter {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+        align-items: center;
+    }
+    .app-log-level-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        padding: 0.2rem 0.55rem;
+        border-radius: 9999px;
+        border: 1px solid #d1d5db;
+        background: #fff;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        color: #4b5563;
+        cursor: pointer;
+        line-height: 1.25;
+        transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .app-log-level-chip:hover {
+        background: #f9fafb;
+        border-color: #9ca3af;
+    }
+    .app-log-level-chip.is-active {
+        background: #1d4ed8;
+        border-color: #1d4ed8;
+        color: #fff;
+    }
+    .app-log-level-chip--problems.is-active {
+        background: #b45309;
+        border-color: #b45309;
+    }
+    .app-log-level-chip--critical.is-active,
+    .app-log-level-chip--emergency.is-active,
+    .app-log-level-chip--alert.is-active {
+        background: #b91c1c;
+        border-color: #b91c1c;
+    }
+    .app-log-level-chip--error.is-active {
+        background: #c2410c;
+        border-color: #c2410c;
+    }
+    .app-log-level-chip--warning.is-active {
+        background: #b45309;
+        border-color: #b45309;
+    }
+    .app-log-level-chip--info.is-active {
+        background: #1d4ed8;
+        border-color: #1d4ed8;
+    }
+    .app-log-level-chip--debug.is-active,
+    .app-log-level-chip--notice.is-active {
+        background: #4b5563;
+        border-color: #4b5563;
+    }
+    .app-log-level-chip__count {
+        font-weight: 500;
+        opacity: 0.85;
+    }
+    .app-log-day.is-filtered-empty,
+    .app-log-row.is-filtered-out,
+    .app-log-unparsed.is-filtered-out {
+        display: none !important;
+    }
+    .app-log-filter-empty {
+        display: none;
+        padding: 2rem 1rem;
+        text-align: center;
+        font-size: 0.875rem;
+        color: #6b7280;
+        font-family: ui-sans-serif, system-ui, sans-serif;
+    }
+    .app-log-filter-empty.is-visible {
+        display: block;
+    }
 </style>
 @endpush
 
@@ -241,6 +327,9 @@
     const viewFormattedBtn = document.getElementById('appLogViewFormatted');
     const viewRawBtn = document.getElementById('appLogViewRaw');
     const viewHintEl = document.getElementById('appLogViewHint');
+    const levelFilterEl = document.getElementById('appLogLevelFilter');
+    const levelFilterWrapEl = document.getElementById('appLogLevelFilterWrap');
+    const filterCountEl = document.getElementById('appLogFilterCount');
     const copyBtn = document.getElementById('appLogCopyBtn');
     const copyBtnFooter = document.getElementById('appLogCopyBtnFooter');
     const copyBtnLabel = document.getElementById('appLogCopyBtnLabel');
@@ -249,7 +338,23 @@
 
     let lastRawContent = '';
     let viewMode = 'formatted';
+    let activeLevelFilter = 'all';
     let copyFeedbackTimer = null;
+
+    const PROBLEM_LEVELS = ['emergency', 'alert', 'critical', 'error', 'warning'];
+    const LEVEL_ORDER = ['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'debug'];
+    const LEVEL_LABELS = {
+        all: 'ทั้งหมด',
+        problems: 'ปัญหา',
+        emergency: 'Emergency',
+        alert: 'Alert',
+        critical: 'Critical',
+        error: 'Error',
+        warning: 'Warning',
+        notice: 'Notice',
+        info: 'Info',
+        debug: 'Debug',
+    };
 
     function updateCopyButtonsState() {
         const hasContent = Boolean(lastRawContent && lastRawContent.trim());
@@ -327,6 +432,9 @@
         if (viewHintEl) {
             viewHintEl.classList.toggle('hidden', !isFormatted);
         }
+        if (levelFilterWrapEl) {
+            levelFilterWrapEl.classList.toggle('hidden', !isFormatted);
+        }
         if (viewFormattedBtn) {
             viewFormattedBtn.classList.toggle('bg-primary-600', isFormatted);
             viewFormattedBtn.classList.toggle('text-white', isFormatted);
@@ -341,6 +449,127 @@
             viewRawBtn.classList.toggle('text-gray-600', isFormatted);
             viewRawBtn.classList.toggle('hover:bg-gray-50', isFormatted);
         }
+    }
+
+    function rowMatchesFilter(level, filter) {
+        if (filter === 'all') {
+            return true;
+        }
+        if (filter === 'problems') {
+            return PROBLEM_LEVELS.indexOf(level) !== -1;
+        }
+        return level === filter;
+    }
+
+    function applyLogLevelFilter(filter) {
+        activeLevelFilter = filter || 'all';
+        if (!contentEl) {
+            return;
+        }
+
+        const rows = contentEl.querySelectorAll('.app-log-row[data-log-level]');
+        let visible = 0;
+        const total = rows.length;
+
+        rows.forEach(function (row) {
+            const level = (row.getAttribute('data-log-level') || '').toLowerCase();
+            const show = rowMatchesFilter(level, activeLevelFilter);
+            row.classList.toggle('is-filtered-out', !show);
+            if (show) {
+                visible += 1;
+            }
+        });
+
+        contentEl.querySelectorAll('.app-log-unparsed').forEach(function (el) {
+            el.classList.toggle('is-filtered-out', activeLevelFilter !== 'all');
+        });
+
+        contentEl.querySelectorAll('.app-log-day').forEach(function (section) {
+            const hasVisible = section.querySelector('.app-log-row[data-log-level]:not(.is-filtered-out)');
+            section.classList.toggle('is-filtered-empty', !hasVisible);
+        });
+
+        let emptyEl = contentEl.querySelector('.app-log-filter-empty');
+        if (!emptyEl) {
+            emptyEl = document.createElement('p');
+            emptyEl.className = 'app-log-filter-empty';
+            contentEl.appendChild(emptyEl);
+        }
+        emptyEl.textContent = 'ไม่มีรายการในระดับที่เลือก';
+        emptyEl.classList.toggle('is-visible', total > 0 && visible === 0);
+
+        if (filterCountEl) {
+            if (total === 0) {
+                filterCountEl.textContent = '';
+            } else if (activeLevelFilter === 'all') {
+                filterCountEl.textContent = 'ทั้งหมด ' + total + ' รายการ';
+            } else {
+                filterCountEl.textContent = 'แสดง ' + visible + ' จาก ' + total + ' รายการ';
+            }
+        }
+
+        if (levelFilterEl) {
+            levelFilterEl.querySelectorAll('.app-log-level-chip').forEach(function (chip) {
+                const active = chip.getAttribute('data-filter') === activeLevelFilter;
+                chip.classList.toggle('is-active', active);
+                chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+        }
+    }
+
+    function buildLevelFilter(counts) {
+        if (!levelFilterEl) {
+            return;
+        }
+        levelFilterEl.replaceChildren();
+
+        const total = Object.keys(counts).reduce(function (sum, key) {
+            return sum + (counts[key] || 0);
+        }, 0);
+        const problemCount = PROBLEM_LEVELS.reduce(function (sum, level) {
+            return sum + (counts[level] || 0);
+        }, 0);
+
+        function addChip(filter, label, count, extraClass) {
+            if (filter !== 'all' && filter !== 'problems' && !count) {
+                return;
+            }
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'app-log-level-chip' + (extraClass ? ' ' + extraClass : '');
+            btn.setAttribute('data-filter', filter);
+            btn.setAttribute('aria-pressed', filter === activeLevelFilter ? 'true' : 'false');
+
+            const labelSpan = document.createElement('span');
+            labelSpan.textContent = label;
+            btn.appendChild(labelSpan);
+
+            if (typeof count === 'number') {
+                const countSpan = document.createElement('span');
+                countSpan.className = 'app-log-level-chip__count';
+                countSpan.textContent = '(' + count + ')';
+                btn.appendChild(countSpan);
+            }
+
+            btn.addEventListener('click', function () {
+                applyLogLevelFilter(filter);
+            });
+            levelFilterEl.appendChild(btn);
+        }
+
+        addChip('all', LEVEL_LABELS.all, total, 'app-log-level-chip--all');
+        if (problemCount > 0) {
+            addChip('problems', LEVEL_LABELS.problems, problemCount, 'app-log-level-chip--problems');
+        }
+        LEVEL_ORDER.forEach(function (level) {
+            addChip(level, LEVEL_LABELS[level] || level, counts[level] || 0, 'app-log-level-chip--' + level);
+        });
+
+        if (activeLevelFilter !== 'all' && activeLevelFilter !== 'problems' && !(counts[activeLevelFilter] > 0)) {
+            activeLevelFilter = 'all';
+        }
+
+        applyLogLevelFilter(activeLevelFilter);
     }
 
     function parseLogChunks(raw) {
@@ -422,11 +651,13 @@
             empty.className = 'p-6 text-sm text-gray-500 text-center';
             empty.textContent = 'ไม่มีข้อมูล log';
             container.appendChild(empty);
+            buildLevelFilter({});
             return;
         }
 
         const byDay = new Map();
         const unparsed = [];
+        const levelCounts = {};
 
         chunks.forEach(function (chunk) {
             const m = chunk.match(LOG_LINE_RE);
@@ -451,6 +682,7 @@
                 continuation: parts.continuation,
                 raw: chunk,
             };
+            levelCounts[level] = (levelCounts[level] || 0) + 1;
             if (!byDay.has(day)) {
                 byDay.set(day, []);
             }
@@ -470,6 +702,7 @@
             byDay.get(day).forEach(function (entry) {
                 const row = document.createElement('div');
                 row.className = 'app-log-row app-log-row--' + entry.level;
+                row.setAttribute('data-log-level', entry.level);
 
                 const line = document.createElement('div');
                 const levelSpan = document.createElement('span');
@@ -511,10 +744,13 @@
             pre.textContent = chunk;
             container.appendChild(pre);
         });
+
+        buildLevelFilter(levelCounts);
     }
 
     function showLogContent(raw) {
         lastRawContent = raw || '';
+        activeLevelFilter = 'all';
         if (contentRawEl) {
             contentRawEl.textContent = lastRawContent;
         }

@@ -343,6 +343,7 @@ class SettingsScriptController extends Controller
                         'assign-hospital-regions', 'assign-factory-regions' => 'บันทึกภูมิภาคเรียบร้อย',
                         'fill-hospital-coordinates' => 'บันทึกพิกัดเรียบร้อย',
                         'create-tanks-bulk' => 'สร้างถังขยะเรียบร้อย',
+                        'reset-equipment-status' => 'ล้างสถานะอุปกรณ์เรียบร้อย',
                         default => 'รันสคริปต์เรียบร้อย',
                     }
                     : 'Dry run เสร็จสิ้น — ยังไม่มีการแก้ไขข้อมูล')
@@ -555,6 +556,26 @@ class SettingsScriptController extends Controller
             if ($request->filled('hospital_id')) {
                 $options['--hospital'] = (string) $request->integer('hospital_id');
             }
+            if ($request->boolean('execute')) {
+                $options['--execute'] = true;
+            }
+
+            return $options;
+        }
+
+        if ($view === 'reset-equipment-status') {
+            $request->validate([
+                'types' => 'required|array|min:1',
+                'types.*' => 'in:tank,scale,printer,inverter,car',
+                'limit' => 'nullable|integer|min:1|max:200',
+                'execute' => 'nullable|boolean',
+            ]);
+
+            $options = [
+                '--types' => array_values($request->input('types', [])),
+                '--limit' => (string) $request->integer('limit', 20),
+            ];
+
             if ($request->boolean('execute')) {
                 $options['--execute'] = true;
             }

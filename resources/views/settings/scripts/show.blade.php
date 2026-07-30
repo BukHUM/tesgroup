@@ -76,6 +76,8 @@
                         'parentZoneRoutes' => $parentZoneRoutes ?? collect(),
                         'hospitals' => $hospitals ?? collect(),
                     ])
+                @elseif(($script['options_view'] ?? '') === 'reset-equipment-status')
+                    @include('settings.scripts.partials.reset-equipment-status')
                 @else
                     <p class="text-gray-500 text-sm">ยังไม่มีฟอร์มสำหรับสคริปต์นี้</p>
                 @endif

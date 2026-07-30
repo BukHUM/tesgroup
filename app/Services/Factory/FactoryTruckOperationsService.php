@@ -155,7 +155,7 @@ class FactoryTruckOperationsService
         $workDates = $allRows
             ->map(fn (Transaction $tx) => Carbon::parse($tx->doc_date)->format('Y-m-d'))
             ->push($viewDateNorm)
-            ->unique()
+            ->unique(fn (string $date) => $date)
             ->values()
             ->all();
 
@@ -285,7 +285,7 @@ class FactoryTruckOperationsService
 
         $workDates = $rows
             ->map(fn (Transaction $tx) => Carbon::parse($tx->doc_date)->format('Y-m-d'))
-            ->unique()
+            ->unique(fn (string $date) => $date)
             ->values()
             ->all();
         $this->ensureCheckinsCached($workDates);
