@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Services\Mobile\MobilePrepareScanRemoveService;
+use App\Support\SchemaCache;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -49,12 +50,15 @@ class MobilePrepareScanRemoveServiceTest extends TestCase
         Schema::create('tb_transaction', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('driver_id')->nullable();
+            $table->date('doc_date')->nullable();
             $table->timestamp('departure_started_at')->nullable();
             $table->timestamp('checked_in_at')->nullable();
             $table->timestamp('completed_at')->nullable();
             $table->unsignedTinyInteger('inactive')->default(0);
             $table->timestamps();
         });
+
+        SchemaCache::reset();
     }
 
     public function test_remove_checkin_marks_inactive(): void
@@ -93,6 +97,7 @@ class MobilePrepareScanRemoveServiceTest extends TestCase
         DB::table('tb_transaction')->insert([
             'inactive' => 0,
             'driver_id' => $driverId,
+            'doc_date' => $now->toDateString(),
             'departure_started_at' => $now,
             'created_at' => $now,
             'updated_at' => $now,
@@ -107,6 +112,34 @@ class MobilePrepareScanRemoveServiceTest extends TestCase
         ]);
         $this->assertFalse($result['ok']);
         $this->assertTrue($result['collection_locked'] ?? false);
+    }
+
+    public function test_yesterday_started_backlog_does_not_lock_prepare_scan(): void
+    {
+        $driverId = 91012;
+        $now = now();
+        $yesterday = $now->copy()->subDay();
+
+        DB::table('tb_transaction')->insert([
+            'inactive' => 0,
+            'driver_id' => $driverId,
+            'doc_date' => $yesterday->toDateString(),
+            'departure_started_at' => $yesterday,
+            'checked_in_at' => $yesterday,
+            'created_at' => $yesterday,
+            'updated_at' => $yesterday,
+        ]);
+
+        $service = app(MobilePrepareScanRemoveService::class);
+        $this->assertFalse($service->driverHasStartedCollection($driverId));
+
+        $result = $service->remove($driverId, 'checkin', [
+            'data_type' => 'emp',
+            'user_id' => 1,
+        ]);
+        // ไม่มีรายการเช็คอิน — แต่ต้องไม่ติด collection_locked จากงานค้างวันก่อน
+        $this->assertArrayNotHasKey('collection_locked', $result);
+        $this->assertFalse($result['collection_locked'] ?? false);
     }
 
     public function test_remove_car_clears_stale_prepare_tanks(): void

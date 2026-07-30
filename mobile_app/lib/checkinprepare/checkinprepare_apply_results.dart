@@ -141,8 +141,8 @@ class CheckInPrepareApplyResults {
     }
 
     setState(() {
-      if (dataChkin['collection_locked'] == true) {
-        controller.collectionLocked = true;
+      if (dataChkin.containsKey('collection_locked')) {
+        controller.collectionLocked = dataChkin['collection_locked'] == true;
       }
       controller.datas = replaceAll
           ? rowsToApply

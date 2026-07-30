@@ -44,7 +44,10 @@ class MobilePrepareScanRemoveService
     }
 
     /**
-     * มีรายการที่เริ่มเดินทางหรือเช็คอินหน้างานแล้วหรือไม่
+     * มีรายการของวันนี้ที่เริ่มเดินทางหรือเช็คอินหน้างานแล้วหรือไม่
+     *
+     * ล็อกเฉพาะงานวันนี้ — งานค้างวันก่อนที่เริ่มแล้วแต่ยังไม่จบ ไม่ควรบล็อกสแกนเตรียมงานวันใหม่
+     * (สวิตช์ mobile_block_today_when_backlog_pending คนละเรื่อง: ซ่อนรายการวันนี้ ไม่ได้ล็อกสแกน)
      */
     public function driverHasStartedCollection(int $driverId): bool
     {
@@ -56,6 +59,10 @@ class MobilePrepareScanRemoveService
             ->where('inactive', 0)
             ->where('driver_id', $driverId)
             ->whereNull('completed_at');
+
+        if (SchemaCache::hasColumn('tb_transaction', 'doc_date')) {
+            $query->whereDate('doc_date', now()->toDateString());
+        }
 
         $hasLockColumn = false;
         $query->where(function ($q) use (&$hasLockColumn) {
