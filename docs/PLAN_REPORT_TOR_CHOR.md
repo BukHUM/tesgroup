@@ -51,7 +51,7 @@
 | เลขที่บันทึก | `id` / `ref_no` (`TransactionRefNo::display`) |
 | นน.ถัง / มูลฝอย / รวม | `tank_weight`, `waste_weight`, `tank_waste_weight` จาก dtl (+ archive view) |
 | เวลาเข้า–ออก | `time_in`, `time_out` |
-| ลายเซ็น รพ./บริษัท/ศูนย์ | `tb_transaction_sign` (`hos` / `tes` / `fac`) |
+| ลายเซ็น รพ./บริษัท/ศูนย์ | **ไม่พิมพ์ลายเซ็นภาพ** — ใช้หลักฐานยืนยันในระบบ: ชื่อ + ช่องทาง (PIN หน้างาน / พอร์ทัล / LINE) + วันเวลา; ไม่พิมพ์ตัวเลข PIN; สำรองชื่อจาก `tb_transaction_sign.sign_name` / คนขับรถ / ผู้อนุมัติศูนย์ |
 | วันรับที่ศูนย์ / นน.สุทธิศูนย์ | `tb_factory_visit` (+ pivot `tb_factory_visit_transaction`) เมื่อมี |
 
 ---

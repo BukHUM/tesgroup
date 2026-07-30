@@ -57,6 +57,11 @@ class TorChorDocumentServiceTest extends TestCase
         $this->assertEqualsWithDelta(64.0, (float) $payload['total_weight'], 0.01);
         $this->assertNotEmpty($payload['fontRegular']);
         $this->assertFileExists($payload['fontRegular']);
+        $this->assertSame($payload['fontRegular'], $payload['fontBold'], 'Bold ต้องเป็น TH Sarabun New ชุดเดียวกับ regular');
+        $this->assertArrayHasKey('hos_confirm_method', $payload);
+        $this->assertArrayHasKey('tes_confirm_method', $payload);
+        $this->assertArrayHasKey('fac_confirm_method', $payload);
+        $this->assertStringContainsString('เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ', $payload['meta']['title']);
 
         $response = $service->downloadPdf($tx, 'doc011');
         $this->assertSame(200, $response->getStatusCode());

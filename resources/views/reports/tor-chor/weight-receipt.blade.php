@@ -17,7 +17,12 @@
             src: url('{{ $fontBold }}') format('truetype');
         }
         @page { margin: 14mm 12mm; }
-        body { font-family: thsarabun, sarabun, DejaVu Sans, sans-serif; font-size: 12pt; color: #111; }
+        body {
+            font-family: thsarabun, DejaVu Sans, sans-serif;
+            font-size: 13pt;
+            color: #111;
+            line-height: 1.45;
+        }
         .header-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
         .header-table td { vertical-align: middle; }
         .logo { height: 40px; width: auto; max-width: 150px; }
@@ -109,20 +114,16 @@
     <table class="sig">
         <tr>
             <td>
-                @if($sign_hos && $sign_hos->imageDataUri())
-                    <img class="sign" src="{{ $sign_hos->imageDataUri() }}" alt="hos"><br>
-                @endif
-                ........................................<br>
+                <strong>{{ $hos_confirm_name }}</strong><br>
+                <span style="font-size:11pt">{{ $hos_confirm_method }} · {{ $hos_confirm_at }}</span><br>
                 เจ้าหน้าที่โรงพยาบาลที่ส่งมอบ<br>
-                {{ $sign_hos?->sign_name ?? '' }}
+                (ยืนยันในระบบ — ไม่ใช้ลายเซ็น)
             </td>
             <td>
-                @if($sign_tes && $sign_tes->imageDataUri())
-                    <img class="sign" src="{{ $sign_tes->imageDataUri() }}" alt="tes"><br>
-                @endif
-                ........................................<br>
+                <strong>{{ $tes_confirm_name }}</strong><br>
+                <span style="font-size:11pt">{{ $tes_confirm_method }} · {{ $tes_confirm_at }}</span><br>
                 เจ้าหน้าที่บริษัทฯ ที่รับมอบ<br>
-                {{ $sign_tes?->sign_name ?? $driver_name }}
+                (ยืนยันในระบบ — ไม่ใช้ลายเซ็น)
             </td>
         </tr>
     </table>
