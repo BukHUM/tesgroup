@@ -8,19 +8,19 @@ use Illuminate\Support\Str;
 
 /**
  * Renders mobile DocA5-style PNG previews (base64) on Laravel — no eqmPDF.
- * Layout is informational; official government forms can be layered later (Blade/PDF).
+ * Layout mirrors Tor Chor field groups; official PDF forms are on the web reports module.
  */
 class MobileDocA5PngService
 {
     /** @var array<string, string> */
     private const DOC_LABELS = [
-        'doc011' => 'ตช. 01/1 — ข้อมูลสรุป (Laravel)',
-        'doc012' => 'ตช. 01/2 — ข้อมูลสรุป (Laravel)',
-        'doc02' => 'ตช. 02 — ข้อมูลสรุป (Laravel)',
-        'doc03' => 'ตช. 03 — ข้อมูลสรุป (Laravel)',
-        'doc04' => 'ตช. 04 — ข้อมูลสรุป (Laravel)',
-        'doc05' => 'ตช. 05 — ข้อมูลสรุป (Laravel)',
-        'receipt' => 'ใบเสร็จ — ข้อมูลสรุป (Laravel)',
+        'doc011' => 'ตช. 01/1 — ต้นฉบับโรงพยาบาล',
+        'doc012' => 'ตช. 01/2 — สำเนาคืนโรงพยาบาล',
+        'doc02' => 'ตช. 02 — สำเนาผู้ก่อกำเนิด',
+        'doc03' => 'ตช. 03 — สำเนาผู้กำจัด',
+        'doc04' => 'ตช. 04 — ส่ง อปท. ที่รพ.',
+        'doc05' => 'ตช. 05 — ส่ง อปท. ที่ศูนย์กำจัด',
+        'receipt' => 'ใบเสร็จ — สรุปน้ำหนัก',
     ];
 
     private const WIDTH = 1240;
@@ -121,7 +121,7 @@ class MobileDocA5PngService
 
         $this->drawSignatures($im, $t, $fontPath, $ink, $muted);
 
-        $footer = 'สร้างจากระบบ TES Group (Laravel) — ไม่ใช่แบบฟอร์มทางการจากบริการเดิม';
+        $footer = 'TES Group — ดูแบบฟอร์มทางการได้ที่เว็บ (พิมพ์ ตช.)';
         imagettftext($im, 18, 0, 56, self::HEIGHT - 48, $muted, $fontPath, $this->clipLine($footer, 58));
 
         ob_start();
@@ -173,19 +173,22 @@ class MobileDocA5PngService
             'รหัสธุรกรรม (id): '.$t->id,
             'เลขที่อ้างอิง: '.$this->nz($t->ref_no),
             'วันที่เอกสาร: '.$docDate,
-            'รหัสเอกสารมือถือ: '.$docCode,
+            'รหัสเอกสาร: '.$docCode.' ('.(self::DOC_LABELS[$docCode] ?? $docCode).')',
             '',
+            '— ผู้ก่อกำเนิด / โรงพยาบาล —',
             'โรงพยาบาล: '.$this->nz($h?->hospital_name),
-            'โรงงาน: '.$this->nz($f?->full_name ?? $f?->shot_name),
-            'ประเภทขยะ: '.$this->nz($w?->waste_name),
+            'เวลาเข้า: '.$this->nz((string) $t->time_in).'  เวลาออก: '.$this->nz((string) $t->time_out),
+            '',
+            '— ผู้ขนส่ง —',
             'ทะเบียนรถ: '.$this->nz($car?->car_no),
             'พขร.: '.$this->nz($driver?->full_name ?? $driver?->uname),
+            'ประเภทขยะ: '.$this->nz($w?->waste_name),
             'จำนวนถัง (qty): '.$this->nz((string) $t->qty),
             $sumLine,
-            'โหมดถังบนรถ (tankcar): '.$this->nz((string) $t->tankcar),
-            'เวลาเข้า: '.$this->nz((string) $t->time_in),
-            'เวลาออก: '.$this->nz((string) $t->time_out),
-            'จำนวนแถวลายเซ็นในระบบ: '.(string) $signCount,
+            '',
+            '— สถานที่กำจัด —',
+            'โรงงาน: '.$this->nz($f?->full_name ?? $f?->shot_name),
+            'จำนวนแถวลายเซ็น: '.(string) $signCount,
             'หมายเหตุ: '.$this->nz($t->note),
         ];
 

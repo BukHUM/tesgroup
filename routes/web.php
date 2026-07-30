@@ -20,6 +20,8 @@ use App\Http\Controllers\PublicTrackController;
 use App\Http\Controllers\LineMessageLogController;
 use App\Http\Controllers\PrinterController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\CollectionWeightReportController;
+use App\Http\Controllers\TorChorDocumentController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\ScaleController;
 use App\Http\Controllers\SettingsController;
@@ -193,6 +195,11 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/transactions/day-hospitals', [TransactionController::class, 'dayHospitalsLookup'])->name('transactions.day-hospitals');
         Route::get('/transactions/day-personnel', [TransactionController::class, 'dayPersonnelLookup'])->name('transactions.day-personnel');
         Route::resource('transactions', TransactionController::class);
+        Route::get('/transactions/{transaction}/tor-chor/{doc}.pdf', [TorChorDocumentController::class, 'pdf'])
+            ->where('doc', 'doc011|doc012|doc02|doc03|doc04|doc05')
+            ->name('transactions.tor-chor.pdf');
+        Route::get('/transactions/{transaction}/weight-receipt.pdf', [TorChorDocumentController::class, 'weightReceipt'])
+            ->name('transactions.weight-receipt.pdf');
         Route::post('/transactions/{transaction}/request-edit', [TransactionController::class, 'requestEdit'])->name('transactions.request-edit');
         Route::post('/transactions/{transaction}/approve-edit', [TransactionController::class, 'approveEdit'])->name('transactions.approve-edit');
         Route::post('/transactions/{transaction}/complete-edit', [TransactionController::class, 'completeEdit'])->name('transactions.complete-edit');
@@ -307,6 +314,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/reports/performance', [ReportController::class, 'performanceReport'])->name('reports.performance');
         Route::get('/reports/checkin-location', [ReportController::class, 'checkinLocationReport'])->name('reports.checkin-location');
         Route::get('/reports/export', [ReportController::class, 'exportReport'])->name('reports.export');
+        Route::get('/reports/collection-weights', [CollectionWeightReportController::class, 'index'])->name('reports.collection-weights');
+        Route::get('/reports/collection-weights/export', [CollectionWeightReportController::class, 'export'])->name('reports.collection-weights.export');
     });
 
     Route::prefix('feedback')->name('feedback.')->group(function () {

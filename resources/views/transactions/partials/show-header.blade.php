@@ -65,6 +65,49 @@
                     </button>
                 @endif
 
+                <div class="relative">
+                    <details class="group">
+                        <summary class="list-none inline-flex cursor-pointer items-center rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100 transition-colors">
+                            <i class="fas fa-print mr-2"></i>พิมพ์ ตช. / ใบน้ำหนัก
+                            <i class="fas fa-chevron-down ml-2 text-xs opacity-70"></i>
+                        </summary>
+                        <div class="absolute right-0 z-20 mt-1 w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                            <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc011']) }}"
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.01/1</a>
+                            <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc012']) }}"
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.01/2</a>
+                            <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc02']) }}"
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.02</a>
+                            <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc03']) }}"
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.03</a>
+                            <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc04']) }}"
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.04</a>
+                            <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc05']) }}"
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.05</a>
+                            <hr class="my-1 border-gray-100">
+                            <a href="{{ route('transactions.weight-receipt.pdf', $transaction) }}"
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ใบตรวจรับน้ำหนักรายถัง</a>
+                        </div>
+                    </details>
+                </div>
+
+            </div>
+        @else
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <div class="relative">
+                    <details class="group">
+                        <summary class="list-none inline-flex cursor-pointer items-center rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100 transition-colors">
+                            <i class="fas fa-print mr-2"></i>พิมพ์ ตช. / ใบน้ำหนัก
+                            <i class="fas fa-chevron-down ml-2 text-xs opacity-70"></i>
+                        </summary>
+                        <div class="absolute right-0 z-20 mt-1 w-56 rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                            <a href="{{ route('transactions.tor-chor.pdf', ['transaction' => $transaction->id, 'doc' => 'doc011']) }}"
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ตช.01/1</a>
+                            <a href="{{ route('transactions.weight-receipt.pdf', $transaction) }}"
+                               target="_blank" rel="noopener" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ใบตรวจรับน้ำหนักรายถัง</a>
+                        </div>
+                    </details>
+                </div>
             </div>
         @endunless
     </div>

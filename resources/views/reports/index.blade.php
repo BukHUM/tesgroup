@@ -20,6 +20,26 @@
 
     <!-- Report Types -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <!-- Collection weights / tank count (legacy TES reports) -->
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+            <div class="p-6">
+                <div class="flex items-center mb-4">
+                    <div class="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center mr-3">
+                        <i class="fas fa-weight-hanging text-indigo-600 text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-900">น้ำหนัก / จำนวนถัง / ตช.</h3>
+                        <p class="text-sm text-gray-500">รายงานแบบระบบเก่า — สายอย่างเดียวได้</p>
+                    </div>
+                </div>
+                <p class="text-sm text-gray-600 mb-4">สรุปน้ำหนัก · ใบตรวจรับ · จำนวนถังตามสถานที่ · พิมพ์เอกสาร ตช. จากรายการเก็บขน</p>
+                <a href="{{ route('reports.collection-weights') }}" class="w-full bg-indigo-600 text-white py-2 px-4 rounded-lg hover:bg-indigo-700 transition-colors text-center block">
+                    <i class="fas fa-file-alt mr-2"></i>
+                    เปิดรายงาน
+                </a>
+            </div>
+        </div>
+
         <!-- Collection Satisfaction -->
         <div class="bg-white rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
             <div class="p-6">
