@@ -18,18 +18,19 @@
         }
         @page {
             size: A4 portrait;
-            margin: 10mm 8mm 10mm 8mm;
+            margin: 10mm 8mm 14mm 8mm;
         }
         * { box-sizing: border-box; }
         body {
             font-family: thsarabun, DejaVu Sans, sans-serif;
             font-size: 11pt;
+            font-weight: bold;
             color: #111;
             margin: 0;
             padding: 0;
-            line-height: 1.3;
+            line-height: 1.2;
         }
-        .header { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+        .header { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
         .header td { vertical-align: middle; padding: 0; }
         .logo { height: 40px; width: auto; max-width: 140px; }
         h1 {
@@ -41,38 +42,45 @@
         .subtitle {
             text-align: center;
             font-size: 10.5pt;
-            margin: 0 0 8px;
-            color: #333;
+            font-weight: bold;
+            margin: 0 0 6px;
+            color: #222;
         }
         .meta {
             font-size: 10.5pt;
-            margin-bottom: 6px;
+            font-weight: bold;
+            margin-bottom: 4px;
         }
         table.grid {
             width: 100%;
             border-collapse: collapse;
             font-size: 9.5pt;
+            font-weight: bold;
         }
         table.grid th, table.grid td {
             border: 1px solid #333;
-            padding: 2px 3px;
+            padding: 0 3px;
             vertical-align: middle;
+            line-height: 1.15;
+            height: 16px;
         }
         table.grid th {
             background: #f0f0f0;
             font-weight: bold;
             text-align: center;
             font-size: 9pt;
-            line-height: 1.25;
+            line-height: 1.1;
+            height: 18px;
         }
         .right { text-align: right; }
         .center { text-align: center; }
         .muted { color: #888; }
         .sig {
             width: 90%;
-            margin: 20px auto 0;
+            margin: 16px auto 0;
             border-collapse: collapse;
             font-size: 11pt;
+            font-weight: bold;
         }
         .sig td {
             width: 50%;
@@ -81,16 +89,17 @@
             padding: 0 12px;
         }
         .sig .name {
-            margin-top: 26px;
+            margin-top: 22px;
             font-weight: bold;
         }
-        .sig .role { margin-top: 2px; }
-        .footer {
-            margin-top: 10px;
-            font-size: 9pt;
-            color: #555;
-            text-align: right;
+        .sig .blank-line {
+            display: block;
+            width: 92%;
+            margin: 28px auto 0;
+            border-bottom: 1px dotted #111;
+            height: 14px;
         }
+        .sig .role { margin-top: 2px; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -188,11 +197,9 @@
             </td>
             <td>
                 <div class="role">ผู้ตรวจสอบ</div>
-                <div class="name">........................................</div>
+                <div class="blank-line">&nbsp;</div>
             </td>
         </tr>
     </table>
-
-    <div class="footer">TES Group — ใบตรวจรับน้ำหนักมูลฝอย</div>
 </body>
 </html>

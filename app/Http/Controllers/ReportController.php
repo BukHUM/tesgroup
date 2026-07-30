@@ -13,9 +13,11 @@ use App\Models\TransactionArchive;
 use App\Models\User;
 use App\Models\WasteType;
 use App\Services\Reports\CheckInLocationReportService;
+use App\Services\Reports\ReportFilterOptionsService;
 use App\Services\Reports\ReportsHubService;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
 
 class ReportController extends Controller
 {
@@ -37,6 +39,20 @@ class ReportController extends Controller
             ->all();
 
         return view('reports.index', compact('dashboard', 'catalog', 'categories'));
+    }
+
+    /** AJAX: ตัวเลือกฟิลเตอร์รายงานตามช่วงวันที่ / สายงาน */
+    public function filterOptions(Request $request, ReportFilterOptionsService $service): JsonResponse
+    {
+        $dateFrom = Carbon::parse($request->input('date_from', now()->subDays(30)->toDateString()))->toDateString();
+        $dateTo = Carbon::parse($request->input('date_to', now()->toDateString()))->toDateString();
+        if ($dateTo < $dateFrom) {
+            [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
+        }
+
+        return response()->json(
+            $service->options($dateFrom, $dateTo, (int) $request->input('route_id', 0))
+        );
     }
 
     /**

@@ -52,7 +52,7 @@
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">สายงาน</label>
                     <select name="route_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-                        <option value="">ทั้งหมด</option>
+                        <option value="">ทุกสายงาน</option>
                         @foreach($routes as $route)
                             <option value="{{ $route->id }}" @selected((string) $routeId === (string) $route->id)>
                                 {{ $route->routeListLabel() }}

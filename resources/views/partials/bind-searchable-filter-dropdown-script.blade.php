@@ -4,7 +4,8 @@
     $items = $items ?? [];
     $emptyText = $emptyText ?? 'ไม่พบรายการ — ลองค้นหาด้วยคำอื่น';
     $icon = $icon ?? 'fa-search';
-    $subField = $subField ?? null; // optional secondary field key for subtitle
+    $subField = $subField ?? null;
+    $allOptionLabel = $allOptionLabel ?? null;
 @endphp
 @once
 @push('scripts')
@@ -13,6 +14,8 @@
     if (typeof window.tesBindSearchableFilterDropdown === 'function') {
         return;
     }
+
+    window.tesFilterDropdownRegistry = window.tesFilterDropdownRegistry || {};
 
     window.tesBindSearchableFilterDropdown = function (cfg) {
         const searchId = cfg.prefix + '_search';
@@ -26,11 +29,13 @@
         const suggestions = document.getElementById(suggestionsId);
         if (!searchInput || !dropdown || !hiddenInput || !suggestions) return;
 
-        const items = Array.isArray(cfg.items) ? cfg.items : [];
+        let items = Array.isArray(cfg.items) ? cfg.items.slice() : [];
         const emptyText = cfg.emptyText || 'ไม่พบรายการ';
         const icon = cfg.icon || 'fa-search';
         const subField = cfg.subField || null;
+        const allOptionLabel = cfg.allOptionLabel || null;
         const limit = cfg.limit || 80;
+        let suppressChange = false;
 
         function escapeHtml(text) {
             return String(text)
@@ -140,12 +145,46 @@
             suggestions.innerHTML = '';
         }
 
+        function emitChange() {
+            if (suppressChange) return;
+            hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        function clearSelection(emit) {
+            hiddenInput.value = '';
+            searchInput.value = '';
+            hideDropdown();
+            if (emit !== false) emitChange();
+        }
+
+        function selectItem(item) {
+            hiddenInput.value = item.id;
+            searchInput.value = item.label;
+            hideDropdown();
+            emitChange();
+        }
+
         function renderSuggestions() {
             const searchTermRaw = searchInput.value.trim();
             suggestions.innerHTML = '';
             const filtered = filteredItems(searchTermRaw);
 
-            if (filtered.length === 0) {
+            if (allOptionLabel && searchTermRaw.length === 0) {
+                const allRow = document.createElement('div');
+                allRow.className = 'cursor-pointer border-b border-gray-50 p-3 last:border-b-0 hover:bg-primary-50';
+                allRow.innerHTML = '<div class="flex min-w-0 items-start gap-3">' +
+                    '<div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-100">' +
+                    '<i class="fas fa-globe text-sm text-gray-600"></i></div>' +
+                    '<div class="min-w-0 flex-1">' +
+                    '<div class="text-sm font-medium text-gray-900">' + escapeHtml(allOptionLabel) + '</div>' +
+                    '</div></div>';
+                allRow.addEventListener('click', function () {
+                    clearSelection(true);
+                });
+                suggestions.appendChild(allRow);
+            }
+
+            if (filtered.length === 0 && !(allOptionLabel && searchTermRaw.length === 0)) {
                 const noResults = document.createElement('div');
                 noResults.className = 'p-6 text-center text-gray-500 text-sm';
                 noResults.textContent = emptyText;
@@ -167,12 +206,28 @@
                         : '') +
                     '</div></div>';
                 row.addEventListener('click', function () {
-                    hiddenInput.value = item.id;
-                    searchInput.value = item.label;
-                    hideDropdown();
+                    selectItem(item);
                 });
                 suggestions.appendChild(row);
             });
+        }
+
+        function setItems(nextItems, options) {
+            options = options || {};
+            items = Array.isArray(nextItems) ? nextItems.slice() : [];
+            const keepId = String(hiddenInput.value || '');
+            if (keepId !== '') {
+                const still = items.find(function (item) {
+                    return String(item.id) === keepId;
+                });
+                if (!still) {
+                    suppressChange = !!options.silentClear;
+                    clearSelection(true);
+                    suppressChange = false;
+                } else {
+                    searchInput.value = still.label;
+                }
+            }
         }
 
         searchInput.addEventListener('focus', function () {
@@ -184,7 +239,6 @@
         });
 
         searchInput.addEventListener('input', function () {
-            // Typing invalidates previous selection until a row is clicked
             hiddenInput.value = '';
             if (dropdown.classList.contains('hidden')) showDropdown();
             renderSuggestions();
@@ -196,9 +250,7 @@
             clearBtn.addEventListener('click', function (e) {
                 e.preventDefault();
                 e.stopPropagation();
-                hiddenInput.value = '';
-                searchInput.value = '';
-                hideDropdown();
+                clearSelection(true);
             });
         }
 
@@ -218,6 +270,12 @@
                 floatDropdown(dropdown, searchInput);
             }
         });
+
+        window.tesFilterDropdownRegistry[cfg.prefix] = {
+            setItems: setItems,
+            clear: function () { clearSelection(true); },
+            getValue: function () { return hiddenInput.value; },
+        };
     };
 })();
 </script>
@@ -235,6 +293,7 @@ document.addEventListener('DOMContentLoaded', function () {
             emptyText: @json($emptyText),
             icon: @json($icon),
             subField: @json($subField),
+            allOptionLabel: @json($allOptionLabel),
         });
     }
 });

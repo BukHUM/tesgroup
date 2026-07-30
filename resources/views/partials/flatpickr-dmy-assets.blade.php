@@ -35,6 +35,7 @@
                     hiddenInput.value = selectedDates.length > 0
                         ? instance.formatDate(selectedDates[0], 'Y-m-d')
                         : '';
+                    hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
                 },
             });
         });

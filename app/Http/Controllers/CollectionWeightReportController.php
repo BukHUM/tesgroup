@@ -2,13 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Car;
-use App\Models\Factory;
-use App\Models\Hospital;
-use App\Models\ParentZone;
-use App\Models\User;
-use App\Models\WasteType;
 use App\Services\Reports\CollectionWeightReportService;
+use App\Services\Reports\ReportFilterOptionsService;
 use App\Services\Reports\ReportsHubService;
 use App\Services\Reports\TankCountByLocationReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -32,7 +27,7 @@ class CollectionWeightReportController extends Controller
             $report = 'weight';
         }
 
-        $filterOptions = $this->filterOptions();
+        $filterOptions = $this->filterOptions($request);
         $preparedByName = $this->preparedByName();
         $catalog = $this->reportsHub->catalog();
 
@@ -153,7 +148,7 @@ class CollectionWeightReportController extends Controller
             'company_name' => config('app.company_name', 'บริษัท ไทยเอ็นไวรอนเม้นท์ ซีสเท็มส์ จำกัด'),
             'logoSrc' => $this->logoDataUri(),
             'fontRegular' => $this->fontPathRegular(),
-            'fontBold' => $this->fontPathRegular(),
+            'fontBold' => $this->fontPathBold(),
         ];
 
         $filename = sprintf(
@@ -169,11 +164,37 @@ class CollectionWeightReportController extends Controller
             ->setOption('isRemoteEnabled', false)
             ->setOption('isHtml5ParserEnabled', true);
 
+        $this->addMultiPageNumbers($pdf);
+
         if ($request->boolean('inline')) {
             return $pdf->stream($filename);
         }
 
         return $pdf->download($filename);
+    }
+
+    private function addMultiPageNumbers(\Barryvdh\DomPDF\PDF $pdf): void
+    {
+        $pdf->render();
+        $dompdf = $pdf->getDomPDF();
+        $canvas = $dompdf->getCanvas();
+        $fontMetrics = $dompdf->getFontMetrics();
+        $font = $fontMetrics->getFont('thsarabun', 'bold')
+            ?: $fontMetrics->getFont('thsarabun')
+            ?: $fontMetrics->getFont('DejaVu Sans');
+
+        $canvas->page_script(function (int $pageNumber, int $pageCount, $canvas, $fontMetrics) use ($font) {
+            if ($pageCount < 2 || $font === null) {
+                return;
+            }
+
+            $text = sprintf('หน้า %d/%d', $pageNumber, $pageCount);
+            $size = 9.0;
+            $width = $fontMetrics->getTextWidth($text, $font, $size);
+            $x = ($canvas->get_width() - $width) / 2;
+            $y = $canvas->get_height() - 28;
+            $canvas->text($x, $y, $text, $font, $size, [0.15, 0.15, 0.15]);
+        });
     }
 
     private function preparedByName(): string
@@ -203,6 +224,22 @@ class CollectionWeightReportController extends Controller
         return str_replace('\\', '/', storage_path('fonts/Sarabun-Regular.ttf'));
     }
 
+    private function fontPathBold(): string
+    {
+        $candidates = [
+            storage_path('fonts/thsarabun_bold_e915168e5127c79a8b21488eb9cb2609.ttf'),
+            storage_path('fonts/thsarabun_bold_f9af00e177af68edeafc5aa5e2af8db0.ttf'),
+            storage_path('fonts/Sarabun-Bold.ttf'),
+        ];
+        foreach ($candidates as $path) {
+            if (is_readable($path)) {
+                return str_replace('\\', '/', $path);
+            }
+        }
+
+        return $this->fontPathRegular();
+    }
+
     private function logoDataUri(): ?string
     {
         $path = public_path('logo-removebg-preview.png');
@@ -216,43 +253,15 @@ class CollectionWeightReportController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function filterOptions(): array
+    private function filterOptions(Request $request): array
     {
-        $routes = ParentZone::query()->routes()->where('inactive', 0)->orderBy('parent_zone_code')->get();
-        $hospitals = Hospital::query()->where('inactive', 0)->orderBy('hospital_name')->limit(2000)->get(['id', 'hospital_name', 'hospital_code']);
-        $drivers = User::query()->where('inactive', 0)->orderBy('full_name')->limit(2000)->get(['id', 'full_name', 'uname']);
-        $cars = Car::query()->where('inactive', 0)->orderBy('car_no')->get(['id', 'car_no']);
+        $filters = $this->weightReport->normalizeFilters($request);
 
-        return [
-            'routes' => $routes,
-            'hospitals' => $hospitals,
-            'factories' => Factory::query()->where('inactive', 0)->orderBy('full_name')->get(['id', 'full_name', 'shot_name']),
-            'drivers' => $drivers,
-            'cars' => $cars,
-            'wasteTypes' => WasteType::query()->where('inactive', 0)->orderBy('waste_name')->get(['id', 'waste_name']),
-            'routesForDropdown' => $routes->map(fn ($r) => [
-                'id' => $r->id,
-                'label' => $r->routeListLabel(),
-                'search' => trim(($r->parent_zone_code ?? '').' '.($r->parent_zone_name ?? '').' '.$r->routeListLabel()),
-            ])->values()->all(),
-            'hospitalsForDropdown' => $hospitals->map(fn ($h) => [
-                'id' => $h->id,
-                'label' => trim(($h->hospital_code ? $h->hospital_code.' — ' : '').($h->hospital_name ?? '')),
-                'search' => trim(($h->hospital_code ?? '').' '.($h->hospital_name ?? '').' '.$h->id),
-                'code' => $h->hospital_code,
-            ])->values()->all(),
-            'driversForDropdown' => $drivers->map(fn ($d) => [
-                'id' => $d->id,
-                'label' => $d->full_name ?: $d->uname,
-                'search' => trim(($d->full_name ?? '').' '.($d->uname ?? '').' '.$d->id),
-                'uname' => $d->uname,
-            ])->values()->all(),
-            'carsForDropdown' => $cars->map(fn ($c) => [
-                'id' => $c->id,
-                'label' => $c->car_no,
-                'search' => trim(($c->car_no ?? '').' '.$c->id),
-            ])->values()->all(),
-        ];
+        return app(ReportFilterOptionsService::class)->options(
+            $filters['date_from'],
+            $filters['date_to'],
+            (int) ($filters['route_id'] ?? 0),
+        );
     }
 
     /**

@@ -63,7 +63,7 @@
                         'hiddenId' => 'tc_route_id',
                         'label' => 'สายงาน',
                         'placeholder' => 'พิมพ์ค้นหาสายงาน...',
-                        'clearLabel' => 'ล้างสายงาน (ทั้งหมด)',
+                        'clearLabel' => 'ทุกสายงาน',
                         'icon' => 'fa-route',
                         'items' => $filterOptions['routesForDropdown'] ?? [],
                         'selectedId' => $f['route_id'] ?? '',
@@ -84,11 +84,17 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">ศูนย์กำจัด</label>
-                    <select name="factory_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                    <select name="factory_id" id="tc_factory_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
                         <option value="">ทั้งหมด</option>
                         @foreach($filterOptions['factories'] ?? [] as $fac)
-                            <option value="{{ $fac->id }}" @selected((int)($f['factory_id'] ?? 0) === (int)$fac->id)>
-                                {{ $fac->shot_name ?: $fac->full_name }}
+                            @php
+                                $facId = is_array($fac) ? ($fac['id'] ?? 0) : $fac->id;
+                                $facLabel = is_array($fac)
+                                    ? (($fac['shot_name'] ?? null) ?: ($fac['full_name'] ?? ''))
+                                    : ($fac->shot_name ?: $fac->full_name);
+                            @endphp
+                            <option value="{{ $facId }}" @selected((int)($f['factory_id'] ?? 0) === (int)$facId)>
+                                {{ $facLabel }}
                             </option>
                         @endforeach
                     </select>
@@ -121,10 +127,14 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">ประเภทมูลฝอย</label>
-                    <select name="waste_type_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                    <select name="waste_type_id" id="tc_waste_type_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
                         <option value="">ทั้งหมด</option>
                         @foreach($filterOptions['wasteTypes'] ?? [] as $wt)
-                            <option value="{{ $wt->id }}" @selected((int)($f['waste_type_id'] ?? 0) === (int)$wt->id)>{{ $wt->waste_name }}</option>
+                            @php
+                                $wtId = is_array($wt) ? ($wt['id'] ?? 0) : $wt->id;
+                                $wtName = is_array($wt) ? ($wt['waste_name'] ?? '') : $wt->waste_name;
+                            @endphp
+                            <option value="{{ $wtId }}" @selected((int)($f['waste_type_id'] ?? 0) === (int)$wtId)>{{ $wtName }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -210,6 +220,7 @@
     'items' => $filterOptions['routesForDropdown'] ?? [],
     'emptyText' => 'ไม่พบสายงาน — ลองค้นหาด้วยรหัสหรือชื่อ',
     'icon' => 'fa-route',
+    'allOptionLabel' => 'ทุกสายงาน',
 ])
 @include('partials.bind-searchable-filter-dropdown-script', [
     'prefix' => 'tc_hospital',
@@ -233,4 +244,15 @@
     'items' => $filterOptions['carsForDropdown'] ?? [],
     'emptyText' => 'ไม่พบทะเบียนรถ — ลองค้นหาด้วยเลขทะเบียน',
     'icon' => 'fa-truck',
+])
+@include('partials.reports-cascade-filter-options-script', [
+    'dateFromId' => 'tor_chor_date_from',
+    'dateToId' => 'tor_chor_date_to',
+    'routePrefix' => 'tc_route',
+    'routeHiddenId' => 'tc_route_id',
+    'hospitalPrefix' => 'tc_hospital',
+    'driverPrefix' => 'tc_driver',
+    'carPrefix' => 'tc_car',
+    'factorySelectId' => 'tc_factory_id',
+    'wasteSelectId' => 'tc_waste_type_id',
 ])

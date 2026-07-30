@@ -198,6 +198,6 @@ class TankCountByLocationReportService
             }
         }
 
-        return 'การแสดงข้อมูล'.implode(' ', $parts);
+        return 'ข้อมูล'.implode(' ', $parts);
     }
 }

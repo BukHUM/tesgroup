@@ -2,13 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Car;
-use App\Models\Factory;
-use App\Models\Hospital;
-use App\Models\ParentZone;
 use App\Models\Transaction;
-use App\Models\User;
-use App\Models\WasteType;
+use App\Services\Reports\ReportFilterOptionsService;
 use App\Services\Reports\ReportsHubService;
 use App\Services\Reports\TorChorDocumentService;
 use App\Support\SchemaCache;
@@ -77,7 +72,7 @@ class TorChorDocumentController extends Controller
         return view('reports.tor-chor.index', [
             'transactions' => $transactions,
             'filters' => $filters,
-            'filterOptions' => $this->filterOptions(),
+            'filterOptions' => $this->filterOptions($request),
             'doc_meta' => TorChorDocumentService::DOC_META,
             'catalog' => $this->reportsHub->catalog(),
             'activeReportId' => $this->reportsHub->activeCatalogId(page: 'tor-chor'),
@@ -156,38 +151,14 @@ class TorChorDocumentController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function filterOptions(): array
+    private function filterOptions(Request $request): array
     {
-        $routes = ParentZone::query()->routes()->where('inactive', 0)->orderBy('parent_zone_code')->get();
-        $hospitals = Hospital::query()->where('inactive', 0)->orderBy('hospital_name')->limit(2000)->get(['id', 'hospital_name', 'hospital_code']);
-        $drivers = User::query()->where('inactive', 0)->orderBy('full_name')->limit(2000)->get(['id', 'full_name', 'uname']);
-        $cars = Car::query()->where('inactive', 0)->orderBy('car_no')->get(['id', 'car_no']);
+        $filters = $this->normalizeFilters($request);
 
-        return [
-            'factories' => Factory::query()->where('inactive', 0)->orderBy('full_name')->get(['id', 'full_name', 'shot_name']),
-            'wasteTypes' => WasteType::query()->where('inactive', 0)->orderBy('waste_name')->get(['id', 'waste_name']),
-            'routesForDropdown' => $routes->map(fn ($r) => [
-                'id' => $r->id,
-                'label' => $r->routeListLabel(),
-                'search' => trim(($r->parent_zone_code ?? '').' '.($r->parent_zone_name ?? '').' '.$r->routeListLabel()),
-            ])->values()->all(),
-            'hospitalsForDropdown' => $hospitals->map(fn ($h) => [
-                'id' => $h->id,
-                'label' => trim(($h->hospital_code ? $h->hospital_code.' — ' : '').($h->hospital_name ?? '')),
-                'search' => trim(($h->hospital_code ?? '').' '.($h->hospital_name ?? '').' '.$h->id),
-                'code' => $h->hospital_code,
-            ])->values()->all(),
-            'driversForDropdown' => $drivers->map(fn ($d) => [
-                'id' => $d->id,
-                'label' => $d->full_name ?: $d->uname,
-                'search' => trim(($d->full_name ?? '').' '.($d->uname ?? '').' '.$d->id),
-                'uname' => $d->uname,
-            ])->values()->all(),
-            'carsForDropdown' => $cars->map(fn ($c) => [
-                'id' => $c->id,
-                'label' => $c->car_no,
-                'search' => trim(($c->car_no ?? '').' '.$c->id),
-            ])->values()->all(),
-        ];
+        return app(ReportFilterOptionsService::class)->options(
+            $filters['date_from'],
+            $filters['date_to'],
+            (int) ($filters['route_id'] ?? 0),
+        );
     }
 }

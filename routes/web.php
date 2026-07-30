@@ -309,6 +309,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     Route::middleware(['web.permission:reports'])->group(function () {
+        Route::get('/reports/filter-options', [ReportController::class, 'filterOptions'])->name('reports.filter-options');
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
         Route::get('/reports/daily', [ReportController::class, 'dailyReport'])->name('reports.daily');
         Route::get('/reports/monthly', [ReportController::class, 'monthlyReport'])->name('reports.monthly');
