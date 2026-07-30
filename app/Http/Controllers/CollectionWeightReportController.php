@@ -9,6 +9,7 @@ use App\Models\ParentZone;
 use App\Models\User;
 use App\Models\WasteType;
 use App\Services\Reports\CollectionWeightReportService;
+use App\Services\Reports\ReportsHubService;
 use App\Services\Reports\TankCountByLocationReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -21,6 +22,7 @@ class CollectionWeightReportController extends Controller
     public function __construct(
         private readonly CollectionWeightReportService $weightReport,
         private readonly TankCountByLocationReportService $tankCountReport,
+        private readonly ReportsHubService $reportsHub,
     ) {}
 
     public function index(Request $request)
@@ -32,14 +34,22 @@ class CollectionWeightReportController extends Controller
 
         $filterOptions = $this->filterOptions();
         $preparedByName = $this->preparedByName();
+        $filtersPreview = $this->weightReport->normalizeFilters($request);
+        $catalog = $this->reportsHub->catalog();
+        $activeReportId = $this->reportsHub->activeCatalogId(
+            $report,
+            $report === 'tank_count' ? null : ($filtersPreview['mode'] ?? 'summary')
+        );
 
         if (! $request->has('date_from') && ! $request->has('run')) {
             return view('reports.collection-weights.index', [
                 'report' => $report,
                 'result' => null,
                 'filterOptions' => $filterOptions,
-                'filters' => $this->weightReport->normalizeFilters($request),
+                'filters' => $filtersPreview,
                 'preparedByName' => $preparedByName,
+                'catalog' => $catalog,
+                'activeReportId' => $activeReportId,
             ]);
         }
 
@@ -49,6 +59,7 @@ class CollectionWeightReportController extends Controller
         } else {
             $result = $this->weightReport->build($request);
             $filters = $result['filters'];
+            $activeReportId = $this->reportsHub->activeCatalogId($report, $result['mode'] ?? 'summary');
         }
 
         return view('reports.collection-weights.index', [
@@ -57,6 +68,8 @@ class CollectionWeightReportController extends Controller
             'filterOptions' => $filterOptions,
             'filters' => $filters,
             'preparedByName' => $preparedByName,
+            'catalog' => $catalog,
+            'activeReportId' => $activeReportId,
         ]);
     }
 

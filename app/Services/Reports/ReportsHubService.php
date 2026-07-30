@@ -48,7 +48,7 @@ class ReportsHubService
     /**
      * แคตตาล็อกรายงานจัดหมวด — สำหรับค้นหา/กรองบนหน้า hub
      *
-     * @return list<array{id: string, category: string, category_key: string, title: string, description: string, href: string, icon: string, accent: string, keywords: string}>
+     * @return list<array{id: string, category: string, category_key: string, title: string, short_title?: string, description: string, href: string, icon: string, accent: string, keywords: string}>
      */
     public function catalog(): array
     {
@@ -152,6 +152,41 @@ class ReportsHubService
                 'keywords' => 'เช็คอิน checkin พิกัด gps โรงกำจัด',
             ],
         ];
+    }
+
+    /** รหัสรายการที่ active บนแถบรายงาน ตามหน้า/พารามิเตอร์ปัจจุบัน */
+    public function activeCatalogId(?string $report = null, ?string $mode = null, ?string $page = null): ?string
+    {
+        if ($page === 'tor-chor') {
+            return 'tor-chor';
+        }
+        if ($page === 'satisfaction') {
+            return 'satisfaction';
+        }
+        if ($page === 'daily') {
+            return 'daily';
+        }
+        if ($page === 'monthly') {
+            return 'monthly';
+        }
+        if ($page === 'checkin') {
+            return 'checkin';
+        }
+
+        $report = $report ?? '';
+        $mode = $mode ?? '';
+
+        if ($report === 'tank_count') {
+            return 'tank-count';
+        }
+        if ($report === 'weight' && $mode === 'inspection') {
+            return 'weight-inspection';
+        }
+        if ($report === 'weight') {
+            return 'weight-summary';
+        }
+
+        return null;
     }
 
     /**

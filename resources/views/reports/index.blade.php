@@ -7,45 +7,15 @@
     $dash = $dashboard ?? [];
     $kpis = $dash['kpis'] ?? [];
     $catalog = $catalog ?? [];
-    $tabIdle = [
-        'indigo' => 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800',
-        'violet' => 'bg-white text-slate-700 border-slate-200 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800',
-        'fuchsia' => 'bg-white text-slate-700 border-slate-200 hover:border-fuchsia-300 hover:bg-fuchsia-50 hover:text-fuchsia-800',
-        'sky' => 'bg-white text-slate-700 border-slate-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800',
-        'amber' => 'bg-white text-slate-700 border-slate-200 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-800',
-        'blue' => 'bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800',
-        'emerald' => 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800',
-        'cyan' => 'bg-white text-slate-700 border-slate-200 hover:border-cyan-300 hover:bg-cyan-50 hover:text-cyan-800',
-    ];
 @endphp
 <div class="p-6 space-y-8">
     <div class="tes-page-header">
         <h2 class="text-2xl font-bold text-gray-900 mb-1">รายงาน</h2>
         <p class="text-gray-600 text-sm mb-3">เลือกประเภทรายงาน หรือดูภาพรวมผู้บริหาร 30 วันล่าสุด</p>
-
-        <div class="print:hidden">
-            <p class="text-xs font-medium text-gray-500 mb-1.5">เลือกประเภทรายงาน</p>
-            <div class="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-slate-100 border border-slate-200 shadow-sm" role="navigation" aria-label="ประเภทรายงาน">
-                @foreach($catalog as $i => $item)
-                    @php
-                        $prevKey = $i > 0 ? ($catalog[$i - 1]['category_key'] ?? '') : null;
-                        $currKey = $item['category_key'] ?? '';
-                        $showDivider = $i > 0 && $prevKey !== $currKey;
-                        $idle = $tabIdle[$item['accent'] ?? 'blue'] ?? $tabIdle['blue'];
-                        $label = $item['short_title'] ?? $item['title'];
-                    @endphp
-                    @if($showDivider)
-                        <span class="hidden sm:inline-block w-px h-7 bg-slate-300 mx-1" aria-hidden="true"></span>
-                    @endif
-                    <a href="{{ $item['href'] }}"
-                       title="{{ $item['title'] }}"
-                       class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold border transition-all {{ $idle }}">
-                        <i class="fas {{ $item['icon'] }} text-xs opacity-80"></i>
-                        {{ $label }}
-                    </a>
-                @endforeach
-            </div>
-        </div>
+        @include('partials.reports-nav-bar', [
+            'catalog' => $catalog,
+            'activeReportId' => null,
+        ])
     </div>
 
     {{-- Executive KPIs --}}

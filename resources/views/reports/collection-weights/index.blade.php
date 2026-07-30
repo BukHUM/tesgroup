@@ -14,49 +14,11 @@
     <div class="tes-page-header mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-1">รายงานเก็บขน (น้ำหนัก / จำนวนถัง)</h2>
-            <div class="mt-3 print:hidden">
-                <p class="text-xs font-medium text-gray-500 mb-1.5">เลือกประเภทรายงาน</p>
-                <div class="inline-flex flex-wrap gap-1.5 p-1.5 rounded-xl bg-slate-100 border border-slate-200 shadow-sm" role="tablist" aria-label="ประเภทรายงาน">
-                    <a href="{{ route('reports.collection-weights', ['report' => 'weight', 'mode' => 'summary']) }}"
-                       role="tab"
-                       aria-selected="{{ ($report === 'weight' && $mode === 'summary') ? 'true' : 'false' }}"
-                       class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold border transition-all
-                              {{ ($report === 'weight' && $mode === 'summary')
-                                  ? 'bg-indigo-600 text-white border-indigo-600 shadow'
-                                  : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800' }}">
-                        <i class="fas fa-scale-balanced text-xs opacity-80"></i>
-                        สรุปน้ำหนัก
-                    </a>
-                    <a href="{{ route('reports.collection-weights', ['report' => 'weight', 'mode' => 'inspection']) }}"
-                       role="tab"
-                       aria-selected="{{ ($report === 'weight' && $mode === 'inspection') ? 'true' : 'false' }}"
-                       class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold border transition-all
-                              {{ ($report === 'weight' && $mode === 'inspection')
-                                  ? 'bg-violet-600 text-white border-violet-600 shadow'
-                                  : 'bg-white text-slate-700 border-slate-200 hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800' }}">
-                        <i class="fas fa-clipboard-check text-xs opacity-80"></i>
-                        ใบตรวจน้ำหนัก
-                    </a>
-                    <a href="{{ route('reports.collection-weights', ['report' => 'tank_count']) }}"
-                       role="tab"
-                       aria-selected="{{ $report === 'tank_count' ? 'true' : 'false' }}"
-                       class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold border transition-all
-                              {{ $report === 'tank_count'
-                                  ? 'bg-fuchsia-600 text-white border-fuchsia-600 shadow'
-                                  : 'bg-white text-slate-700 border-slate-200 hover:border-fuchsia-300 hover:bg-fuchsia-50 hover:text-fuchsia-800' }}">
-                        <i class="fas fa-boxes-stacked text-xs opacity-80"></i>
-                        จำนวนถัง
-                    </a>
-                    <a href="{{ route('reports.tor-chor') }}"
-                       role="tab"
-                       aria-selected="false"
-                       class="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold border transition-all
-                              bg-white text-slate-700 border-slate-200 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-800">
-                        <i class="fas fa-file-medical text-xs opacity-80"></i>
-                        เอกสาร ตช.
-                    </a>
-                </div>
-            </div>
+            @include('partials.reports-nav-bar', [
+                'catalog' => $catalog ?? [],
+                'activeReportId' => $activeReportId ?? null,
+                'wrapperClass' => 'mt-3',
+            ])
         </div>
         <a href="{{ route('reports.index') }}" class="inline-flex items-center rounded-lg bg-gray-600 px-4 py-2 text-sm text-white hover:bg-gray-700">
             <i class="fas fa-arrow-left mr-2"></i>กลับเมนูรายงาน

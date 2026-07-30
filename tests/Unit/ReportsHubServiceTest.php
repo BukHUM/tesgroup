@@ -75,6 +75,15 @@ class ReportsHubServiceTest extends TestCase
         $this->assertCount(8, $catalog);
     }
 
+    public function test_active_catalog_id_for_weight_modes(): void
+    {
+        $hub = new ReportsHubService;
+        $this->assertSame('weight-summary', $hub->activeCatalogId('weight', 'summary'));
+        $this->assertSame('weight-inspection', $hub->activeCatalogId('weight', 'inspection'));
+        $this->assertSame('tank-count', $hub->activeCatalogId('tank_count'));
+        $this->assertSame('tor-chor', $hub->activeCatalogId(page: 'tor-chor'));
+    }
+
     public function test_executive_snapshot_returns_kpis_and_charts(): void
     {
         $snap = (new ReportsHubService)->executiveSnapshot();

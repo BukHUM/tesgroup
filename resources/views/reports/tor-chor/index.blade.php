@@ -13,6 +13,11 @@
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-1">เอกสารกำกับการขนส่งมูลฝอยติดเชื้อ (ตช.)</h2>
             <p class="text-gray-600 text-sm">ค้นหารายการเก็บขนแล้วพิมพ์ ตช.01–05 — แสดงหลักฐานยืนยันในระบบแทนลายเซ็น (ไม่พิมพ์รหัส PIN)</p>
+            @include('partials.reports-nav-bar', [
+                'catalog' => $catalog ?? [],
+                'activeReportId' => $activeReportId ?? 'tor-chor',
+                'wrapperClass' => 'mt-3',
+            ])
         </div>
         <a href="{{ route('reports.index') }}" class="inline-flex items-center rounded-lg bg-gray-600 px-4 py-2 text-sm text-white hover:bg-gray-700">
             <i class="fas fa-arrow-left mr-2"></i>กลับเมนูรายงาน

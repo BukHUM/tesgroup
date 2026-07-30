@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
+use App\Services\Reports\ReportsHubService;
 use App\Services\Reports\TorChorDocumentService;
 use App\Support\SchemaCache;
 use Carbon\Carbon;
@@ -14,6 +15,7 @@ class TorChorDocumentController extends Controller
 {
     public function __construct(
         private readonly TorChorDocumentService $documents,
+        private readonly ReportsHubService $reportsHub,
     ) {}
 
     /** หน้ารายงาน: ค้นหารายการเพื่อพิมพ์เอกสาร ตช. */
@@ -55,6 +57,8 @@ class TorChorDocumentController extends Controller
             'date_to' => $dateTo,
             'q' => $q,
             'doc_meta' => TorChorDocumentService::DOC_META,
+            'catalog' => $this->reportsHub->catalog(),
+            'activeReportId' => $this->reportsHub->activeCatalogId(page: 'tor-chor'),
         ]);
     }
 
