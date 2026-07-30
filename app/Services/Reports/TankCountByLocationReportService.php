@@ -94,16 +94,19 @@ class TankCountByLocationReportService
         }
 
         // Location key: prefer hospital, else factory, else car plate
+        // ห้ามอ้าง t.id ใน SELECT เมื่อ GROUP BY (MySQL ONLY_FULL_GROUP_BY)
         $locationExpr = "CASE
             WHEN t.hospital_id IS NOT NULL AND t.hospital_id > 0 THEN COALESCE(h.hospital_name, CONCAT('รพ. #', t.hospital_id))
             WHEN t.factory_id IS NOT NULL AND t.factory_id > 0 THEN COALESCE(f.shot_name, f.full_name, CONCAT('ศูนย์ #', t.factory_id))
-            ELSE COALESCE(c.car_no, CONCAT('รายการ #', t.id))
+            WHEN t.car_id IS NOT NULL AND t.car_id > 0 THEN COALESCE(c.car_no, CONCAT('รถ #', t.car_id))
+            ELSE 'ไม่ระบุสถานที่'
         END";
 
         $locationTypeExpr = "CASE
             WHEN t.hospital_id IS NOT NULL AND t.hospital_id > 0 THEN 'hospital'
             WHEN t.factory_id IS NOT NULL AND t.factory_id > 0 THEN 'factory'
-            ELSE 'car'
+            WHEN t.car_id IS NOT NULL AND t.car_id > 0 THEN 'car'
+            ELSE 'unknown'
         END";
 
         return $q

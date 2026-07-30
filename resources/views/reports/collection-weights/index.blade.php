@@ -14,7 +14,6 @@
     <div class="tes-page-header mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
             <h2 class="text-2xl font-bold text-gray-900 mb-1">รายงานเก็บขน (น้ำหนัก / จำนวนถัง)</h2>
-            <p class="text-gray-600 text-sm">เรียกได้เฉพาะสายงาน — ไม่บังคับเลือกโรงพยาบาล (แก้ปัญหาแอพเก่า)</p>
             <div class="mt-3 print:hidden">
                 <p class="text-xs font-medium text-gray-500 mb-1.5">เลือกประเภทรายงาน</p>
                 <div class="inline-flex flex-wrap gap-1.5 p-1.5 rounded-xl bg-slate-100 border border-slate-200 shadow-sm" role="tablist" aria-label="ประเภทรายงาน">
@@ -67,24 +66,8 @@
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5 mb-6 print:hidden">
         <form method="GET" action="{{ route('reports.collection-weights') }}" id="collectionWeightForm" class="space-y-4">
             <input type="hidden" name="run" value="1">
-
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="lg:col-span-2">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">ประเภทรายงาน</label>
-                    <select name="report" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
-                        <option value="weight" @selected($report === 'weight')>รายงานน้ำหนักมูลฝอย</option>
-                        <option value="tank_count" @selected($report === 'tank_count')>รายงานจำนวนถังมูลฝอย</option>
-                    </select>
-                </div>
-                <div id="modeWrap" class="{{ $report === 'tank_count' ? 'hidden' : '' }} lg:col-span-2">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">รูปแบบผลลัพธ์</label>
-                    <select name="mode" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
-                        <option value="summary" @selected($mode === 'summary')>สรุปรวมน้ำหนักมูลฝอย</option>
-                        <option value="inspection" @selected($mode === 'inspection')>ใบตรวจน้ำหนักมูลฝอย</option>
-                        <option value="hospital" @selected($mode === 'hospital')>รายละเอียดต่อโรงพยาบาล</option>
-                    </select>
-                </div>
-            </div>
+            <input type="hidden" name="report" value="{{ $report }}">
+            <input type="hidden" name="mode" value="{{ $report === 'tank_count' ? 'summary' : $mode }}">
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
@@ -252,20 +235,6 @@
     @endif
 </div>
 @endsection
-
-@push('scripts')
-<script>
-(function () {
-    const reportSel = document.querySelector('select[name="report"]');
-    const modeWrap = document.getElementById('modeWrap');
-    if (reportSel && modeWrap) {
-        reportSel.addEventListener('change', function () {
-            modeWrap.classList.toggle('hidden', reportSel.value === 'tank_count');
-        });
-    }
-})();
-</script>
-@endpush
 
 @include('partials.flatpickr-dmy-assets')
 
