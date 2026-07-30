@@ -99,7 +99,12 @@ class MobilePrepareScanRemoveService
 
         $dataType = trim((string) ($payload['data_type'] ?? ''));
         $entityId = (int) ($payload['user_id'] ?? 0);
-        if (! in_array($dataType, ['emp', 'car', 'other'], true) || $entityId < 1) {
+        $resolved = app(MobileEquipmentScanGuard::class)
+            ->resolveCheckinTypeFromMobileDataType($dataType);
+        $checkinType = $resolved['checkin_type'];
+        $equipmentKind = $resolved['equipment_kind'];
+
+        if (! in_array($checkinType, ['emp', 'car', 'other'], true) || $entityId < 1) {
             return ['ok' => false, 'message' => 'ข้อมูลรายการไม่ครบ'];
         }
 
@@ -108,7 +113,7 @@ class MobilePrepareScanRemoveService
             ->where('inactive', 0)
             ->where('update_by', $driverId)
             ->where('user_id', $entityId)
-            ->where('checkin_type', $dataType);
+            ->where('checkin_type', $checkinType);
 
         if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
             $query->where('shift_direction', 'in');
@@ -118,13 +123,31 @@ class MobilePrepareScanRemoveService
             $query->whereDate($timeCol, now()->toDateString());
         }
 
-        $ids = $query->orderByDesc('id')->limit(20)->pluck('id')->all();
+        $select = ['id', 'note'];
+        if (SchemaCache::hasColumn('tb_checkin', 'equipment_kind')) {
+            $select[] = 'equipment_kind';
+        }
+
+        $guard = app(MobileEquipmentScanGuard::class);
+        $ids = [];
+        foreach ($query->orderByDesc('id')->limit(20)->get($select) as $candidate) {
+            if ($checkinType === 'other' && $equipmentKind !== null) {
+                $rowKind = $guard->kindFromCheckinRow(
+                    isset($candidate->equipment_kind) ? (string) $candidate->equipment_kind : null,
+                    isset($candidate->note) ? (string) $candidate->note : null,
+                );
+                if ($rowKind !== $equipmentKind) {
+                    continue;
+                }
+            }
+            $ids[] = (int) $candidate->id;
+        }
         if ($ids === []) {
             return ['ok' => false, 'message' => 'ไม่พบรายการสแกนที่ลบได้'];
         }
 
         $clearedTanks = 0;
-        if ($dataType === 'car') {
+        if ($checkinType === 'car') {
             // เคลียร์ถังเตรียมงานบนรถก่อนลบรถ — รวมถังค้างที่แอปไม่แสดง
             $clearedTanks = $this->clearPrepareTanksOnCar($entityId);
         }

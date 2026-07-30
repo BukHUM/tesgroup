@@ -2,9 +2,10 @@
 
 namespace App\Services\Dashboard;
 
-use App\Services\Factory\FactoryTruckOperationsService;
 use App\Models\FactoryVisit;
+use App\Services\Factory\FactoryTruckOperationsService;
 use App\Support\FactoryVisitStatus;
+use Illuminate\Support\Collection;
 
 class FactoryVisitDashboardQuery
 {
@@ -22,14 +23,6 @@ class FactoryVisitDashboardQuery
      */
     public function forDate(string $date, ?array $routeIds = null): array
     {
-        $base = FactoryVisit::query()
-            ->where('inactive', 0)
-            ->whereDate('visit_date', $date);
-
-        if ($routeIds !== null && $routeIds !== []) {
-            $base->whereIn('route_parent_zone_id', $routeIds);
-        }
-
         $openStatuses = FactoryVisitStatus::openStatuses();
 
         $activeTrucks = $this->trucks->listActiveTrucks($date, $routeIds);
@@ -55,6 +48,9 @@ class FactoryVisitDashboardQuery
             }
         }
 
+        $visitRows = $this->loadVisitRows($date, $routeIds);
+        $summaryAgg = $this->aggregateVisitRows($visitRows, $openStatuses);
+
         $summary = [
             'trucks_active' => count($activeTrucks),
             'trucks_collecting' => $statusCounts['collecting'],
@@ -62,27 +58,21 @@ class FactoryVisitDashboardQuery
             'trucks_weighed' => $trucksPendingApproval,
             'trucks_approved' => $statusCounts['approved'],
             'trucks_pending_approval' => $trucksPendingApproval,
-            'visits_total' => (clone $base)->count(),
-            'visits_open' => (clone $base)->whereIn('status', $openStatuses)->count(),
-            'visits_pending_approval' => (clone $base)->where('status', FactoryVisitStatus::PENDING_APPROVAL)->count(),
-            'visits_closed' => (clone $base)->where('status', FactoryVisitStatus::CLOSED)->count(),
-            'net_weight_closed_kg' => round((float) (clone $base)
-                ->where('status', FactoryVisitStatus::CLOSED)
-                ->sum('net_weight_kg'), 2),
+            'visits_total' => $summaryAgg['visits_total'],
+            'visits_open' => $summaryAgg['visits_open'],
+            'visits_pending_approval' => $summaryAgg['visits_pending_approval'],
+            'visits_closed' => $summaryAgg['visits_closed'],
+            'net_weight_closed_kg' => $summaryAgg['net_weight_closed_kg'],
         ];
 
-        $byRouteRows = (clone $base)
-            ->selectRaw('route_parent_zone_id as route_id, status, net_weight_kg')
-            ->get()
-            ->groupBy('route_id');
-
         $byRoute = [];
-        foreach ($byRouteRows as $routeId => $rows) {
+        foreach ($visitRows->groupBy(fn ($row) => (int) ($row->route_id ?? 0)) as $routeId => $rows) {
+            $agg = $this->aggregateVisitRows($rows, $openStatuses);
             $byRoute[(int) $routeId] = [
-                'visits_total' => $rows->count(),
-                'visits_open' => $rows->whereIn('status', $openStatuses)->count(),
-                'visits_pending_approval' => $rows->where('status', FactoryVisitStatus::PENDING_APPROVAL)->count(),
-                'net_weight_closed_kg' => round((float) $rows->where('status', FactoryVisitStatus::CLOSED)->sum('net_weight_kg'), 2),
+                'visits_total' => $agg['visits_total'],
+                'visits_open' => $agg['visits_open'],
+                'visits_pending_approval' => $agg['visits_pending_approval'],
+                'net_weight_closed_kg' => $agg['net_weight_closed_kg'],
             ];
         }
 
@@ -144,6 +134,66 @@ class FactoryVisitDashboardQuery
             'summary' => $summary,
             'by_route' => $byRoute,
             'queue' => $queue,
+        ];
+    }
+
+    /**
+     * @param  list<int>|null  $routeIds
+     * @return Collection<int, object>
+     */
+    private function loadVisitRows(string $date, ?array $routeIds): Collection
+    {
+        $query = FactoryVisit::query()
+            ->where('inactive', 0)
+            ->whereDate('visit_date', $date)
+            ->selectRaw('route_parent_zone_id as route_id, status, net_weight_kg');
+
+        if ($routeIds !== null && $routeIds !== []) {
+            $query->whereIn('route_parent_zone_id', $routeIds);
+        }
+
+        return $query->get();
+    }
+
+    /**
+     * @param  Collection<int, object>  $rows
+     * @param  list<string>  $openStatuses
+     * @return array{
+     *   visits_total: int,
+     *   visits_open: int,
+     *   visits_pending_approval: int,
+     *   visits_closed: int,
+     *   net_weight_closed_kg: float
+     * }
+     */
+    private function aggregateVisitRows(Collection $rows, array $openStatuses): array
+    {
+        $openLookup = array_fill_keys($openStatuses, true);
+        $visitsOpen = 0;
+        $visitsPending = 0;
+        $visitsClosed = 0;
+        $netClosed = 0.0;
+
+        foreach ($rows as $row) {
+            $status = (string) ($row->status ?? '');
+            if (isset($openLookup[$status])) {
+                $visitsOpen++;
+            }
+            if ($status === FactoryVisitStatus::PENDING_APPROVAL) {
+                $visitsPending++;
+            }
+            if ($status === FactoryVisitStatus::CLOSED) {
+                $visitsClosed++;
+                $netClosed += (float) ($row->net_weight_kg ?? 0);
+            }
+        }
+
+        return [
+            'visits_total' => $rows->count(),
+            'visits_open' => $visitsOpen,
+            'visits_pending_approval' => $visitsPending,
+            'visits_closed' => $visitsClosed,
+            'net_weight_closed_kg' => round($netClosed, 2),
         ];
     }
 }

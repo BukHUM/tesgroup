@@ -66,11 +66,14 @@ mixin CheckInPrepareComponentTables {
     CheckInPrepareController? contrl,
     void Function(VoidCallback)? setState,
   }) {
-    return dataTableCheckINByType(
-      datas,
-      'other',
-      'อุปกรณ์',
-      context,
+    final rows = datas.where((d) => d.isEquipmentCheckin).toList();
+    if (rows.isEmpty) {
+      return _emptyTablePlaceholder();
+    }
+    return _checkInList(
+      rows: rows,
+      nameColumnLabel: 'อุปกรณ์',
+      context: context,
       contrl: contrl,
       setState: setState,
     );

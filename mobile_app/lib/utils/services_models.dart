@@ -54,7 +54,7 @@ class MapBody {
 class MapDataLocalCheckIN {
   String fullname;
   String checkin;
-  /// emp | car | other (equipment / UPS / …)
+  /// emp | car | other | scale | printer | inverter
   String dataType;
   String userId;
   /// แผนก/ตำแหน่งจาก tb_department (เช่น พนักงานขับรถ, พนักงานเก็บขน)
@@ -80,6 +80,12 @@ class MapDataLocalCheckIN {
 
   bool get hasCoordinates =>
       latitude.trim().isNotEmpty && longitude.trim().isNotEmpty;
+
+  /// อุปกรณ์ขึ้นรถ (UPS / ปริ๊นเตอร์ / เครื่องชั่ง) — รวม kind แยกและค่าเดิม other
+  bool get isEquipmentCheckin {
+    const kinds = <String>{'other', 'scale', 'printer', 'inverter', 'equip'};
+    return kinds.contains(dataType.trim());
+  }
 
   String get coordinateLabel {
     if (!hasCoordinates) {

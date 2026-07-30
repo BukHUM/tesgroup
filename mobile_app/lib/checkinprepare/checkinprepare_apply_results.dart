@@ -201,7 +201,14 @@ class CheckInPrepareApplyResults {
       return false;
     }
     if (a.userId.isNotEmpty && b.userId.isNotEmpty) {
-      return a.userId == b.userId;
+      if (a.userId != b.userId) {
+        return false;
+      }
+      // เดิม other+user_id ชนกันข้ามชนิด — ถ้ายังเป็น other ให้เทียบชื่อด้วย
+      if (a.dataType == 'other' && b.dataType == 'other') {
+        return a.fullname == b.fullname;
+      }
+      return true;
     }
     return a.fullname.isNotEmpty && a.fullname == b.fullname;
   }

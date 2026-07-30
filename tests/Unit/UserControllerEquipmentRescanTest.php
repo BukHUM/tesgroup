@@ -153,7 +153,7 @@ class UserControllerEquipmentRescanTest extends TestCase
         $this->assertSame('true', $payload['fnsuccess']);
         $this->assertTrue($payload['already_checked_in'] ?? false);
         $this->assertCount(1, $payload['checkin']);
-        $this->assertSame('other', $payload['checkin'][0]['data_type']);
+        $this->assertSame('inverter', $payload['checkin'][0]['data_type']);
         $this->assertSame('24', $payload['checkin'][0]['user_id']);
         $this->assertStringContainsString('อยู่ในรายการของคุณแล้ว', (string) ($payload['message'] ?? ''));
         $this->assertSame(1, DB::table('tb_checkin')->count());

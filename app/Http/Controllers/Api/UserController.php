@@ -542,6 +542,18 @@ class UserController extends Controller
             if (SchemaCache::hasColumn('tb_checkin', 'shift_direction')) {
                 $insert['shift_direction'] = $shiftDirection;
             }
+            if ($target['type'] === 'other'
+                && SchemaCache::hasColumn('tb_checkin', 'equipment_kind')) {
+                $kind = (string) ($target['asset_kind'] ?? '');
+                if ($kind === '' && ! empty($target['equipment_table'])) {
+                    $kind = (string) (MobileAssetWorkRouteGuard::kindFromEquipmentTable(
+                        (string) $target['equipment_table']
+                    ) ?? '');
+                }
+                if ($kind !== '') {
+                    $insert['equipment_kind'] = $kind;
+                }
+            }
             if ($target['type'] === 'other' && ! empty($target['label'])) {
                 $insert['note'] = mb_substr((string) $target['label'], 0, 255);
             }
@@ -763,7 +775,7 @@ class UserController extends Controller
         try {
             $validated = $request->validate([
                 'kind' => 'required|in:checkin,tank,tank_clear',
-                'data_type' => 'nullable|in:emp,car,other',
+                'data_type' => 'nullable|in:emp,car,other,scale,printer,inverter',
                 'user_id' => 'nullable|integer|min:1',
                 'id' => 'nullable|integer|min:1',
                 'qr' => 'nullable|string|max:100',
@@ -945,11 +957,23 @@ class UserController extends Controller
 
         try {
             foreach ($this->pendingShiftCheckinRowsForDriver($driverUserId) as $row) {
-                if (($row['data_type'] ?? '') === 'other'
-                    && (int) ($row['user_id'] ?? 0) === $equipmentId
-                    && $guard->noteMatchesKind($row['full_name'] ?? $row['note'] ?? null, $equipmentTableOrKind)) {
-                    return $row;
+                $rowType = (string) ($row['data_type'] ?? '');
+                if (! $guard->isEquipmentMobileDataType($rowType)
+                    || (int) ($row['user_id'] ?? 0) !== $equipmentId) {
+                    continue;
                 }
+                if ($equipmentTableOrKind !== null
+                    && $equipmentTableOrKind !== ''
+                    && ! $guard->noteMatchesKind(
+                        $row['full_name'] ?? null,
+                        $equipmentTableOrKind
+                    )
+                    && $guard->normalizeKind($rowType) !== $guard->normalizeKind($equipmentTableOrKind)
+                ) {
+                    continue;
+                }
+
+                return $row;
             }
         } catch (\Throwable) {
             // Fall through to portable query builder lookup.
@@ -1002,13 +1026,18 @@ class UserController extends Controller
             $label = 'อุปกรณ์ #'.$equipmentId;
         }
 
+        $dataType = $guard->mobileDataTypeForEquipment(
+            isset($raw->equipment_kind) ? (string) $raw->equipment_kind : null,
+            $label,
+        );
+
         return [
             'full_name' => $label,
             'position' => '',
             'checkin' => $timestamp !== null
                 ? \Illuminate\Support\Carbon::parse($timestamp)->format('Y-m-d H:i:s')
                 : '',
-            'data_type' => 'other',
+            'data_type' => $dataType,
             'user_id' => (string) $equipmentId,
             'latitude' => GeoDistance::parseCoordinate($raw->latitude ?? null) !== null
                 ? (string) GeoDistance::parseCoordinate($raw->latitude ?? null)
@@ -1037,6 +1066,10 @@ class UserController extends Controller
         $positionExpr = "IF(c.checkin_type = 'emp', IFNULL(dep.dep_name, ''), '')";
         $deptJoin = 'LEFT JOIN tb_department dep ON c.checkin_type = \'emp\' AND dep.dep_id = u.user_level AND dep.inactive = 0';
 
+        $equipKindSelect = SchemaCache::hasColumn('tb_checkin', 'equipment_kind')
+            ? 'c.equipment_kind as equipment_kind,'
+            : 'NULL as equipment_kind,';
+
         $rows = DB::select("
             SELECT
                 {$nameExpr} as full_name,
@@ -1044,6 +1077,8 @@ class UserController extends Controller
                 DATE_FORMAT(c.`{$timeCol}`, '%Y-%m-%d %H:%i:%s') as `checkin`,
                 c.checkin_type as data_type,
                 c.user_id as user_id,
+                c.note as note,
+                {$equipKindSelect}
                 c.latitude as latitude,
                 c.longitude as longitude,
                 c.factory_id as factory_id,
@@ -1119,6 +1154,10 @@ class UserController extends Controller
         $positionExpr = "IF(c.checkin_type = 'emp', IFNULL(dep.dep_name, ''), '')";
         $deptJoin = 'LEFT JOIN tb_department dep ON c.checkin_type = \'emp\' AND dep.dep_id = u.user_level AND dep.inactive = 0';
 
+        $equipKindSelect = SchemaCache::hasColumn('tb_checkin', 'equipment_kind')
+            ? 'c.equipment_kind as equipment_kind,'
+            : 'NULL as equipment_kind,';
+
         $rows = DB::select("
             SELECT
                 {$nameExpr} as full_name,
@@ -1126,6 +1165,8 @@ class UserController extends Controller
                 DATE_FORMAT(c.`{$timeCol}`, '%Y-%m-%d %H:%i:%s') as `checkin`,
                 c.checkin_type as data_type,
                 c.user_id as user_id,
+                c.note as note,
+                {$equipKindSelect}
                 c.latitude as latitude,
                 c.longitude as longitude,
                 c.factory_id as factory_id,
@@ -1148,7 +1189,7 @@ class UserController extends Controller
         foreach ($rows as $r) {
             $row = $this->mapMobileCheckinRow($r);
             if ($latestPerEntity) {
-                $out[$row['data_type'].'_'.$row['user_id']] = $row;
+                $out[$this->mobileCheckinEntityKey($row)] = $row;
             } else {
                 $out[] = $row;
             }
@@ -1182,14 +1223,14 @@ class UserController extends Controller
 
         return array_values(array_filter(
             $rows,
-            static function (array $row) use ($outKeys): bool {
+            function (array $row) use ($outKeys): bool {
                 $type = (string) ($row['data_type'] ?? '');
                 $uid = (string) ($row['user_id'] ?? '');
                 if ($type === '' || $uid === '') {
                     return true;
                 }
 
-                return ! isset($outKeys[$type.'_'.$uid]);
+                return ! isset($outKeys[$this->mobileCheckinEntityKey($row)]);
             }
         ));
     }
@@ -1208,20 +1249,43 @@ class UserController extends Controller
             $timeCol = 'checkin_time';
         }
 
+        $select = ['checkin_type', 'user_id', 'note'];
+        if (SchemaCache::hasColumn('tb_checkin', 'equipment_kind')) {
+            $select[] = 'equipment_kind';
+        }
+
         $keys = [];
+        $guard = app(MobileEquipmentScanGuard::class);
         foreach (DB::table('tb_checkin')
             ->where('inactive', 0)
             ->whereDate($timeCol, now()->toDateString())
             ->where('shift_direction', 'out')
-            ->get(['checkin_type', 'user_id']) as $row) {
+            ->get($select) as $row) {
             $type = (string) ($row->checkin_type ?? '');
             $uid = (int) ($row->user_id ?? 0);
-            if ($uid > 0 && $type !== '') {
-                $keys[$type.'_'.$uid] = true;
+            if ($uid < 1 || $type === '') {
+                continue;
             }
+
+            $mobileType = $type === 'other'
+                ? $guard->mobileDataTypeForEquipment(
+                    isset($row->equipment_kind) ? (string) $row->equipment_kind : null,
+                    isset($row->note) ? (string) $row->note : null,
+                )
+                : $type;
+
+            $keys[$mobileType.'_'.$uid] = true;
         }
 
         return $keys;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function mobileCheckinEntityKey(array $row): string
+    {
+        return (string) ($row['data_type'] ?? '').'_'.(string) ($row['user_id'] ?? '');
     }
 
     /**
@@ -1242,11 +1306,19 @@ class UserController extends Controller
             $outside = $distanceKm > $maxKm;
         }
 
+        $dataType = (string) ($r->data_type ?? '');
+        if ($dataType === 'other') {
+            $dataType = app(MobileEquipmentScanGuard::class)->mobileDataTypeForEquipment(
+                isset($r->equipment_kind) ? (string) $r->equipment_kind : null,
+                isset($r->note) ? (string) $r->note : (isset($r->full_name) ? (string) $r->full_name : null),
+            );
+        }
+
         return [
             'full_name' => (string) ($r->full_name ?? ''),
             'position' => (string) ($r->position ?? ''),
             'checkin' => (string) ($r->checkin ?? ''),
-            'data_type' => (string) ($r->data_type ?? ''),
+            'data_type' => $dataType,
             'user_id' => (string) ($r->user_id ?? ''),
             'latitude' => $lat !== null ? (string) $lat : '',
             'longitude' => $lng !== null ? (string) $lng : '',

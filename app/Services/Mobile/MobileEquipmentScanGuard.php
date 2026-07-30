@@ -160,11 +160,94 @@ class MobileEquipmentScanGuard
     }
 
     /**
+     * Resolve kind from stored check-in row (column, then note prefix).
+     */
+    public function kindFromCheckinRow(?string $equipmentKind, ?string $note): ?string
+    {
+        $fromCol = $this->normalizeKind($equipmentKind);
+        if ($fromCol !== null) {
+            return $fromCol;
+        }
+
+        $note = trim((string) $note);
+        if ($note === '') {
+            return null;
+        }
+
+        foreach (self::NOTE_PREFIXES_BY_KIND as $kind => $prefixes) {
+            foreach ($prefixes as $prefix) {
+                if ($prefix !== '' && str_starts_with($note, $prefix)) {
+                    return $kind;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * data_type ที่ส่งให้แอปมือถือ — แยก scale/printer/inverter เพื่อไม่ให้ PK ชนกันตอน merge
+     */
+    public function mobileDataTypeForEquipment(?string $equipmentKind, ?string $note): string
+    {
+        return $this->kindFromCheckinRow($equipmentKind, $note) ?? 'other';
+    }
+
+    public function isEquipmentMobileDataType(string $dataType): bool
+    {
+        $dataType = trim($dataType);
+
+        return $dataType === 'other'
+            || isset(self::NOTE_PREFIXES_BY_KIND[$dataType]);
+    }
+
+    /**
+     * Map mobile data_type back to DB checkin_type + equipment kind.
+     *
+     * @return array{checkin_type: string, equipment_kind: string|null}
+     */
+    public function resolveCheckinTypeFromMobileDataType(string $dataType): array
+    {
+        $dataType = trim($dataType);
+        if (in_array($dataType, ['emp', 'car'], true)) {
+            return ['checkin_type' => $dataType, 'equipment_kind' => null];
+        }
+
+        $kind = $this->normalizeKind($dataType);
+
+        return [
+            'checkin_type' => 'other',
+            'equipment_kind' => $kind,
+        ];
+    }
+
+    /**
      * @param  \Illuminate\Database\Query\Builder  $query
      */
     private function applyKindFilter($query, ?string $kind): void
     {
-        if ($kind === null || ! SchemaCache::hasColumn('tb_checkin', 'note')) {
+        if ($kind === null) {
+            return;
+        }
+
+        if (SchemaCache::hasColumn('tb_checkin', 'equipment_kind')) {
+            $query->where(function ($q) use ($kind): void {
+                $q->where('equipment_kind', $kind);
+                if (SchemaCache::hasColumn('tb_checkin', 'note')) {
+                    $prefixes = self::NOTE_PREFIXES_BY_KIND[$kind] ?? [];
+                    foreach ($prefixes as $prefix) {
+                        $q->orWhere(function ($inner) use ($prefix): void {
+                            $inner->whereNull('equipment_kind')
+                                ->where('note', 'like', $prefix.'%');
+                        });
+                    }
+                }
+            });
+
+            return;
+        }
+
+        if (! SchemaCache::hasColumn('tb_checkin', 'note')) {
             return;
         }
 

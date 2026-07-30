@@ -29,6 +29,17 @@ class MobileEquipmentStatusController extends Controller
             ]);
         }
 
+        // ทีมตัวเองถืออยู่แล้ว — ไม่ต้องเด้งคำเตือนตอนสแกนซ้ำ (flow ถัดไปเป็น already_checked_in)
+        $viewerId = (int) ($request->user()?->id ?? 0);
+        $holderId = (int) ($status['holder']['driver_id'] ?? 0);
+        if ($viewerId > 0
+            && $holderId === $viewerId
+            && ($status['status'] ?? '') === EquipmentOperationalStatusService::STATUS_HELD_BY_TEAM
+        ) {
+            $status['status'] = EquipmentOperationalStatusService::STATUS_AVAILABLE;
+            $status['status_label'] = 'พร้อมใช้งาน (อยู่ในรายการของคุณแล้ว)';
+        }
+
         return $this->mobileJsonResponse([
             'fnsuccess' => 'true',
             'message' => '',

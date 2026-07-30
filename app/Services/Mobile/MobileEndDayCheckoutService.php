@@ -153,11 +153,13 @@ class MobileEndDayCheckoutService
                 'c.id',
                 'c.checkin_type',
                 SchemaCache::hasColumn('tb_checkin', 'data_type') ? 'c.data_type' : null,
+                SchemaCache::hasColumn('tb_checkin', 'equipment_kind') ? 'c.equipment_kind' : null,
                 'c.user_id',
                 'c.factory_id',
                 'c.note',
             ])));
 
+        $guard = app(MobileEquipmentScanGuard::class);
         $groupedIn = [];
         foreach ($inRows as $row) {
             $type = (string) ($row->checkin_type ?? '');
@@ -168,13 +170,20 @@ class MobileEndDayCheckoutService
             if ($uid < 1 || $type === '') {
                 continue;
             }
-            $key = $type.'_'.$uid;
+            $equipKind = $type === 'other'
+                ? $guard->kindFromCheckinRow(
+                    isset($row->equipment_kind) ? (string) $row->equipment_kind : null,
+                    isset($row->note) ? (string) $row->note : null,
+                )
+                : null;
+            $key = $equipKind !== null ? "{$type}_{$equipKind}_{$uid}" : "{$type}_{$uid}";
             $groupedIn[$key] = [
                 'checkin_type' => $type,
                 'user_id' => $uid,
                 'name' => $this->resolveEntityName($type, $uid, $row->note ?? null),
                 'factory_id' => isset($row->factory_id) ? (int) $row->factory_id : null,
                 'note' => $row->note !== null ? (string) $row->note : null,
+                'equipment_kind' => $equipKind,
             ];
         }
 
@@ -190,13 +199,26 @@ class MobileEndDayCheckoutService
             $outQuery->where('c.shift_direction', 'out');
         }
 
+        $outSelect = ['c.checkin_type', 'c.user_id', 'c.note'];
+        if (SchemaCache::hasColumn('tb_checkin', 'equipment_kind')) {
+            $outSelect[] = 'c.equipment_kind';
+        }
+
         $outKeys = [];
-        foreach ($outQuery->get(['c.checkin_type', 'c.user_id']) as $row) {
+        foreach ($outQuery->get($outSelect) as $row) {
             $type = (string) ($row->checkin_type ?? '');
             $uid = (int) ($row->user_id ?? 0);
-            if ($uid > 0 && $type !== '') {
-                $outKeys[$type.'_'.$uid] = true;
+            if ($uid < 1 || $type === '') {
+                continue;
             }
+            $equipKind = $type === 'other'
+                ? $guard->kindFromCheckinRow(
+                    isset($row->equipment_kind) ? (string) $row->equipment_kind : null,
+                    isset($row->note) ? (string) $row->note : null,
+                )
+                : null;
+            $key = $equipKind !== null ? "{$type}_{$equipKind}_{$uid}" : "{$type}_{$uid}";
+            $outKeys[$key] = true;
         }
 
         return collect($groupedIn)
@@ -238,6 +260,16 @@ class MobileEndDayCheckoutService
         }
         if (SchemaCache::hasColumn('tb_checkin', 'data_type')) {
             $insert['data_type'] = $entity['checkin_type'];
+        }
+        if ($entity['checkin_type'] === 'other'
+            && SchemaCache::hasColumn('tb_checkin', 'equipment_kind')) {
+            $kind = app(MobileEquipmentScanGuard::class)->kindFromCheckinRow(
+                isset($entity['equipment_kind']) ? (string) $entity['equipment_kind'] : null,
+                isset($entity['note']) ? (string) $entity['note'] : null,
+            );
+            if ($kind !== null) {
+                $insert['equipment_kind'] = $kind;
+            }
         }
         if (($entity['factory_id'] ?? 0) > 0 && SchemaCache::hasColumn('tb_checkin', 'factory_id')) {
             $insert['factory_id'] = $entity['factory_id'];
