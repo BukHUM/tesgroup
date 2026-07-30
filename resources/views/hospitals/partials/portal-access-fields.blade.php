@@ -6,9 +6,16 @@
      data-store-url="{{ $hospitalId ? route('hospitals.portal-access.store', $hospital) : '' }}"
      data-base-url="{{ $hospitalId ? url('hospitals/'.$hospitalId.'/portal-access') : '' }}">
     <p class="text-sm text-gray-600">
-        สำหรับทีมหลังบ้านที่<strong>ไม่ได้ผูก LINE</strong> แต่ต้องเข้าพอร์ทัล
-        <a href="{{ route('portal.login') }}" target="_blank" rel="noopener" class="text-primary-600 hover:underline">/portal</a>
-        ด้วยอีเมลและรหัสผ่าน · <span class="text-gray-500">ไม่บังคับ</span>
+        สำหรับทีมหลังบ้านที่<strong>ไม่ได้ผูก LINE</strong> แต่ต้องเข้าพอร์ทัลด้วยอีเมลและรหัสผ่าน ·
+        <span class="text-gray-500">ไม่บังคับ</span>
+        ·
+        <a href="{{ route('portal.login') }}"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="inline-flex items-center gap-1 text-primary-600 hover:underline font-medium">
+            เปิดพอร์ทัลลูกค้า
+            <i class="fas fa-external-link-alt text-[10px]" aria-hidden="true"></i>
+        </a>
     </p>
 
     @if(!$hospitalId)

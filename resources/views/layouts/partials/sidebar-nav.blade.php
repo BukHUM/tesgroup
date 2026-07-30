@@ -199,6 +199,15 @@
                     <i class="fas fa-coins {{ request()->routeIs('hospitals.billing-rules*') ? '' : 'text-teal-500' }}"></i>
                     <span class="sidebar-text">กฎคิดเงิน</span>
                 </a>
+                <a href="{{ route('portal.login') }}"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="tes-nav-link tes-nav-link--child"
+                   data-tooltip="พอร์ทัลลูกค้า (เปิดแท็บใหม่)">
+                    <i class="fas fa-door-open text-indigo-500"></i>
+                    <span class="sidebar-text">พอร์ทัลลูกค้า</span>
+                    <i class="fas fa-external-link-alt text-[10px] text-gray-400 ml-auto flex-shrink-0" aria-hidden="true"></i>
+                </a>
             </div>
         </div>
         @endif
