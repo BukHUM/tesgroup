@@ -289,12 +289,18 @@ class UserController extends Controller
                 $demoEquip = app(MobileEquipmentQrResolver::class)
                     ->pickActiveAvailableForDemo($updateBy);
                 if ($demoEquip !== null) {
+                    $table = (string) ($demoEquip['table'] ?? '');
+                    $kind = MobileAssetWorkRouteGuard::kindFromEquipmentTable($table);
                     $target = [
                         'type' => 'other',
                         'user_id' => $demoEquip['id'],
                         'label' => $demoEquip['label'].' (demo)',
+                        'equipment_table' => $table,
                         'demo_fallback' => true,
                     ];
+                    if ($kind !== null) {
+                        $target['asset_kind'] = $kind;
+                    }
                 }
             }
 
@@ -964,9 +970,10 @@ class UserController extends Controller
                 }
                 if ($equipmentTableOrKind !== null
                     && $equipmentTableOrKind !== ''
-                    && ! $guard->noteMatchesKind(
-                        $row['full_name'] ?? null,
-                        $equipmentTableOrKind
+                    && ! $guard->rowMatchesKind(
+                        null,
+                        isset($row['full_name']) ? (string) $row['full_name'] : null,
+                        $equipmentTableOrKind,
                     )
                     && $guard->normalizeKind($rowType) !== $guard->normalizeKind($equipmentTableOrKind)
                 ) {
@@ -1011,7 +1018,11 @@ class UserController extends Controller
         $guard = app(MobileEquipmentScanGuard::class);
         $raw = null;
         foreach ($query->orderByDesc('id')->get() as $candidate) {
-            if ($guard->noteMatchesKind($candidate->note ?? null, $equipmentTableOrKind)) {
+            if ($guard->rowMatchesKind(
+                isset($candidate->equipment_kind) ? (string) $candidate->equipment_kind : null,
+                isset($candidate->note) ? (string) $candidate->note : null,
+                $equipmentTableOrKind,
+            )) {
                 $raw = $candidate;
                 break;
             }

@@ -388,10 +388,14 @@ class EquipmentOperationalStatusService
         $kind = app(MobileEquipmentScanGuard::class)->normalizeKind($equipmentTable);
         if ($kind !== null && SchemaCache::hasColumn('tb_checkin', 'note')) {
             $guard = app(MobileEquipmentScanGuard::class);
-            // Filter in PHP for portability with noteMatchesKind (prefix list).
+            // Filter in PHP for portability with rowMatchesKind (kind column + note prefix).
             $rows = (clone $query)->orderByDesc('id')->limit(20)->get();
             foreach ($rows as $row) {
-                if ($guard->noteMatchesKind($row->note ?? null, $kind)) {
+                if ($guard->rowMatchesKind(
+                    isset($row->equipment_kind) ? (string) $row->equipment_kind : null,
+                    isset($row->note) ? (string) $row->note : null,
+                    $kind,
+                )) {
                     return $row;
                 }
             }

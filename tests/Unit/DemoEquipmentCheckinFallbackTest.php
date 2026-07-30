@@ -99,6 +99,7 @@ class DemoEquipmentCheckinFallbackTest extends TestCase
             $table->unsignedBigInteger('user_id');
             $table->unsignedBigInteger('transaction_id')->nullable();
             $table->string('checkin_type', 20);
+            $table->string('equipment_kind', 20)->nullable();
             $table->string('shift_direction', 10)->default('in');
             $table->unsignedBigInteger('update_by')->nullable();
             $table->unsignedBigInteger('factory_id')->nullable();
@@ -194,6 +195,100 @@ class DemoEquipmentCheckinFallbackTest extends TestCase
                 ->count(),
             json_encode($payload),
         );
+        $this->assertSame(
+            'inverter',
+            DB::table('tb_checkin')
+                ->where('user_id', $equipId)
+                ->where('update_by', $userId)
+                ->value('equipment_kind'),
+        );
+    }
+
+    public function test_demo_equip_scan_allows_scale_and_inverter_with_same_numeric_id(): void
+    {
+        DB::table('tb_app_settings')->insert([
+            'key' => 'mobile_demo_mode_enabled',
+            'value' => '1',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $userId = DB::table('tb_user')->insertGetId([
+            'full_name' => 'Demo Driver',
+            'uname' => 'demo.driver2',
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $factoryId = DB::table('tb_factory')->insertGetId([
+            'full_name' => 'Factory A',
+            'inactive' => 0,
+            'latitude' => 13.7,
+            'longitude' => 100.5,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Force same PK across tables — previously collided when demo_fallback dropped table/kind.
+        DB::table('tb_inverters')->insert([
+            'id' => 7,
+            'qr_code' => 'INV-7',
+            'brand' => 'Delta',
+            'model' => 'MS300',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tb_scales')->insert([
+            'id' => 7,
+            'qr_code' => 'SCA-7',
+            'brand' => 'Tanita',
+            'model' => 'HD-351',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $user = User::query()->findOrFail($userId);
+        $this->mockFactoryGates($factoryId);
+
+        $remote = Mockery::mock(MobileRemoteConfigService::class)->makePartial();
+        $remote->shouldReceive('effectiveDemoForUser')->andReturn(true);
+        $remote->shouldReceive('isDemoModeEnabled')->andReturn(true);
+        $remote->shouldReceive('allowOutsideFactoryCheckinForUser')->andReturn(true);
+        $this->app->instance(MobileRemoteConfigService::class, $remote);
+
+        foreach (['QR-DEMO-1', 'QR-DEMO-2'] as $qr) {
+            $request = Request::create('/api/checkin', 'POST', [
+                'qrcode' => $qr,
+                'factory_id' => $factoryId,
+                'latitude' => '13.7',
+                'longitude' => '100.5',
+                'chk_address' => 'demo',
+                'checkin_mode' => 'equip',
+            ]);
+            $request->setUserResolver(fn () => $user);
+            $payload = app(UserController::class)->checkInQrCode($request)->getData(true);
+            $this->assertStringNotContainsString('ทีมอื่น', (string) ($payload['message'] ?? ''));
+            $this->assertStringNotContainsString(
+                'สแกนในงานนี้แล้ว',
+                (string) ($payload['message'] ?? ''),
+                json_encode($payload),
+            );
+        }
+
+        $rows = DB::table('tb_checkin')
+            ->where('checkin_type', 'other')
+            ->where('user_id', 7)
+            ->where('update_by', $userId)
+            ->where('shift_direction', 'in')
+            ->orderBy('id')
+            ->get(['equipment_kind', 'note']);
+
+        $this->assertCount(2, $rows, json_encode($rows));
+        $kinds = $rows->pluck('equipment_kind')->sort()->values()->all();
+        $this->assertSame(['inverter', 'scale'], $kinds);
     }
 
     public function test_pick_active_for_demo_returns_equipment(): void

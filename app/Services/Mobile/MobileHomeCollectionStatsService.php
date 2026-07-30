@@ -252,6 +252,11 @@ class MobileHomeCollectionStatsService
             return self::SCOPE_ORGANIZATION;
         }
 
+        // เจ้าหน้าที่โรงกำจัด — ดูสถิติ/งานค้างตามสายงาน (ไม่ใช่รายการที่ตัวเองเป็นคนขับ)
+        if (app(MobileFactoryOpsUserPolicy::class)->isFactoryOpsUser($user)) {
+            return self::SCOPE_WORK_ROUTES;
+        }
+
         $code = $this->homeLayout->resolveForUser($user)['code'];
 
         return match ($code) {

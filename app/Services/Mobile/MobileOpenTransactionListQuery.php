@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
 class MobileOpenTransactionListQuery
 {
     /**
-     * พนักงานทั่วไป: กรองตามคนขับ/ลูกทีม — ยกเว้น Admin และโหมดทดสอบ「เห็น รพ. ทุกสายงาน」
+     * พนักงานทั่วไป: กรองตามคนขับ/ลูกทีม — ยกเว้น Admin, โหมดทดสอบ「ทุกสายงาน」, และเจ้าหน้าที่โรงกำจัด
+     * (เจ้าหน้าที่โรงดู/จัดการงานค้างตามสายงานที่ผูก — ไม่ใช่รายการที่ตัวเองเป็นคนขับ)
      */
     public static function appliesEmployeePersonnelScope(User $user): bool
     {
@@ -25,7 +26,27 @@ class MobileOpenTransactionListQuery
             return false;
         }
 
+        if (app(MobileFactoryOpsUserPolicy::class)->isFactoryOpsUser($user)) {
+            return false;
+        }
+
         return ! app(MobileRemoteConfigService::class)->shouldBypassWorkRouteScopeForUser($user);
+    }
+
+    /**
+     * เจ้าหน้าที่โรงกำจัด — กรองรายการเก็บขนตามสายงานที่ผูกกับบัญชี
+     */
+    public static function appliesWorkRouteListScope(User $user): bool
+    {
+        if ($user->bypassesMobileEmployeeScope()) {
+            return false;
+        }
+
+        if (app(MobileRemoteConfigService::class)->shouldBypassWorkRouteScopeForUser($user)) {
+            return false;
+        }
+
+        return app(MobileFactoryOpsUserPolicy::class)->isFactoryOpsUser($user);
     }
 
     /** ให้สถิติกับ list ใช้ รพ. active เหมือนกัน (list JOIN tb_hospital.inactive=0) */
@@ -37,6 +58,17 @@ class MobileOpenTransactionListQuery
                 ->whereColumn('h.id', $txAlias.'.hospital_id')
                 ->where('h.inactive', 0);
         });
+    }
+
+    /** กรองตามสายงานที่ผูกกับผู้ใช้ (เจ้าหน้าที่โรงกำจัด) */
+    public static function constrainWorkRouteForUser(Builder $query, User $user, string $txAlias = 'a'): void
+    {
+        $routeIds = $user->workRouteIds();
+        if ($routeIds === []) {
+            return;
+        }
+
+        $query->whereIn($txAlias.'.route_parent_zone_id', $routeIds);
     }
 
     /** Open rows cap (employee scope + schedule SQL reduce rows before PHP). */
@@ -191,7 +223,15 @@ class MobileOpenTransactionListQuery
                 [$today],
                 [$today, $today],
                 $user,
-                'ORDER BY (DATE(a.doc_date)',
+                'ORDER BY '.$this->sqlHospitalScheduledDuePriority(),
+            );
+        } elseif ($user !== null && self::appliesWorkRouteListScope($user)) {
+            [$sql, $bindings] = $this->appendHospitalWorkRouteScope(
+                $sql,
+                [$today],
+                [$today, $today],
+                $user,
+                'ORDER BY '.$this->sqlHospitalScheduledDuePriority(),
             );
         } else {
             $bindings = [$today, $today, $today];
@@ -208,10 +248,6 @@ class MobileOpenTransactionListQuery
         return array_values($byId);
     }
 
-    /**
-     * @param  array<int, mixed>  $bindings
-     * @return array{0: string, 1: array<int, mixed>}
-     */
     /**
      * Inject employee scope before ORDER BY. Bindings must be split: placeholders in the
      * main SQL before the IN clause first, then scope subquery, then any after (e.g. ORDER BY).
@@ -254,6 +290,40 @@ class MobileOpenTransactionListQuery
         return [
             $sql,
             array_merge($bindingsBeforeIn, $allowed->getBindings(), $bindingsAfterIn),
+        ];
+    }
+
+    /**
+     * Inject work-route scope before ORDER BY (factory ops).
+     *
+     * @param  array<int, mixed>  $bindingsBeforeIn
+     * @param  array<int, mixed>  $bindingsAfterIn
+     * @return array{0: string, 1: array<int, mixed>}
+     */
+    private function appendHospitalWorkRouteScope(
+        string $sql,
+        array $bindingsBeforeIn,
+        array $bindingsAfterIn,
+        User $user,
+        string $insertBeforeOrderBy,
+    ): array {
+        $routeIds = $user->workRouteIds();
+        if ($routeIds === []) {
+            return [$sql, array_merge($bindingsBeforeIn, $bindingsAfterIn)];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($routeIds), '?'));
+        $scopeSql = ' AND a.route_parent_zone_id IN ('.$placeholders.')';
+        $insertAt = stripos($sql, $insertBeforeOrderBy);
+        if ($insertAt === false) {
+            $sql .= $scopeSql;
+        } else {
+            $sql = substr($sql, 0, $insertAt).$scopeSql."\n            ".substr($sql, $insertAt);
+        }
+
+        return [
+            $sql,
+            array_merge($bindingsBeforeIn, $routeIds, $bindingsAfterIn),
         ];
     }
 
@@ -334,6 +404,14 @@ class MobileOpenTransactionListQuery
                 $user,
                 'ORDER BY a.completed_at',
             );
+        } elseif ($user !== null && self::appliesWorkRouteListScope($user)) {
+            [$sql, $bindings] = $this->appendHospitalWorkRouteScope(
+                $sql,
+                [$today],
+                [],
+                $user,
+                'ORDER BY a.completed_at',
+            );
         } else {
             $bindings = [$today];
         }
@@ -351,6 +429,28 @@ class MobileOpenTransactionListQuery
     {
         if ($user === null) {
             return [];
+        }
+        if (self::appliesWorkRouteListScope($user)) {
+            $routeIds = $user->workRouteIds();
+            if ($routeIds === []) {
+                return $rows;
+            }
+
+            $idSet = [];
+            foreach (
+                DB::table('tb_transaction as a')
+                    ->where('a.inactive', 0)
+                    ->where('a.hospital_id', '>', 0)
+                    ->whereIn('a.route_parent_zone_id', $routeIds)
+                    ->pluck('a.id') as $id
+            ) {
+                $idSet[(int) $id] = true;
+            }
+
+            return array_values(array_filter(
+                $rows,
+                static fn ($row) => isset($idSet[(int) ($row->id ?? 0)])
+            ));
         }
         if (! self::appliesEmployeePersonnelScope($user)) {
             return $rows;
@@ -411,6 +511,8 @@ class MobileOpenTransactionListQuery
 
         if (self::appliesEmployeePersonnelScope($user)) {
             MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
+        } elseif (self::appliesWorkRouteListScope($user)) {
+            self::constrainWorkRouteForUser($query, $user, 'a');
         }
 
         return (int) $query->count();
@@ -430,6 +532,8 @@ class MobileOpenTransactionListQuery
         self::constrainActiveHospital($query, 'a');
         if (self::appliesEmployeePersonnelScope($user)) {
             MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
+        } elseif (self::appliesWorkRouteListScope($user)) {
+            self::constrainWorkRouteForUser($query, $user, 'a');
         }
 
         return (int) $query->count();

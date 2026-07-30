@@ -145,6 +145,27 @@ class MobileEquipmentScanGuard
         return false;
     }
 
+    /**
+     * Match stored check-in row to equipment kind — prefer equipment_kind column, then note prefix.
+     */
+    public function rowMatchesKind(
+        ?string $equipmentKind,
+        ?string $note,
+        ?string $equipmentTableOrKind,
+    ): bool {
+        $want = $this->normalizeKind($equipmentTableOrKind);
+        if ($want === null) {
+            return true;
+        }
+
+        $fromRow = $this->kindFromCheckinRow($equipmentKind, $note);
+        if ($fromRow !== null) {
+            return $fromRow === $want;
+        }
+
+        return $this->noteMatchesKind($note, $want);
+    }
+
     public function normalizeKind(?string $equipmentTableOrKind): ?string
     {
         $raw = trim((string) $equipmentTableOrKind);
