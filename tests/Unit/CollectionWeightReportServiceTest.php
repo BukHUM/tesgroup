@@ -135,6 +135,31 @@ class CollectionWeightReportServiceTest extends TestCase
         \Carbon\Carbon::setTestNow();
     }
 
+    public function test_build_paginate_returns_length_aware_paginator(): void
+    {
+        $result = (new CollectionWeightReportService)->build(Request::create('/', 'GET', [
+            'date_from' => '2026-07-10',
+            'date_to' => '2026-07-11',
+            'mode' => 'summary',
+            'per_page' => 20,
+        ]), paginate: true);
+
+        $this->assertInstanceOf(\Illuminate\Contracts\Pagination\LengthAwarePaginator::class, $result['rows']);
+        $this->assertGreaterThanOrEqual(1, $result['rows']->total());
+    }
+
+    public function test_broad_date_range_is_capped_at_90_days(): void
+    {
+        $filters = (new CollectionWeightReportService)->normalizeFilters(Request::create('/', 'GET', [
+            'date_from' => '2026-01-01',
+            'date_to' => '2026-07-30',
+        ]));
+
+        $this->assertTrue($filters['date_capped']);
+        $this->assertSame('2026-05-01', $filters['date_from']);
+        $this->assertSame('2026-07-30', $filters['date_to']);
+    }
+
     private function createSchema(): void
     {
         Schema::create('tb_parent_zone', function (Blueprint $table) {

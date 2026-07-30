@@ -77,7 +77,7 @@
 
     <div class="bg-white rounded-lg shadow-sm border border-gray-200">
         <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900">รายการขนส่งมูลฝอย <span class="text-gray-500 font-normal text-sm">({{ $transactions->count() }} รายการ)</span></h3>
+            <h3 class="text-lg font-semibold text-gray-900">รายการขนส่งมูลฝอย <span class="text-gray-500 font-normal text-sm">({{ number_format($transactions->total()) }} รายการ)</span></h3>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full">
@@ -98,7 +98,7 @@
                     <tr class="hover:bg-gray-50">
                         <td class="px-6 py-4 whitespace-nowrap">
                             <div class="text-sm font-medium text-gray-900">
-                                {{ $transaction->display_ref_no }}
+                                {{ \App\Support\TransactionRefNo::display($transaction->ref_no, (int) $transaction->id) }}
                             </div>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
@@ -145,6 +145,7 @@
                 </tbody>
             </table>
         </div>
+        <x-list-pagination :paginator="$transactions" />
     </div>
 </div>
 @endsection

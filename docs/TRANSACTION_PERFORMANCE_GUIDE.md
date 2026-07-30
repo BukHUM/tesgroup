@@ -201,3 +201,26 @@ For performance issues or questions:
 - **v1.1**: Added computed columns and triggers
 - **v1.2**: Enhanced caching strategy
 - **v1.3**: Added performance monitoring tools
+- **v1.4**: Report-layer performance (2026-07): SQL paginate for weight reports, live-table shortcut, hub snapshot cache (3 min), `idx_transaction_route_date`, daily weight rollup `tb_report_weight_daily` + `php artisan reports:rebuild-weight-daily`
+
+## Reports performance (collection weights / hub)
+
+### What changed
+- **Weight summary / inspection / hospital detail**: aggregate in SQL; UI pagination uses `LIMIT/OFFSET` (not in-memory `forPage`).
+- **Live table shortcut**: when the date range is within `transaction.unified_query.live_only_within_days` (default 120), reports query `tb_transaction` / `tb_transaction_dtl` instead of `vw_transaction_all`.
+- **Date span caps**: without route/hospital filter, max **90** days; with either filter, max **366** days.
+- **Reports hub**: `executiveSnapshot` cached 180 seconds (`reports_hub_snapshot_{from}_{to}`).
+- **Index**: `(route_parent_zone_id, doc_date)` on live + archive.
+- **Rollup**: optional `tb_report_weight_daily` — rebuild with `php artisan reports:rebuild-weight-daily --from=YYYY-MM-DD --to=YYYY-MM-DD`. Summary auto-uses rollup when coverage is complete and no narrow filters are set.
+
+### EXPLAIN checklist
+After deploy, run against MySQL (not production write path):
+
+```sql
+EXPLAIN SELECT ... FROM tb_transaction t
+  WHERE t.inactive = 0 AND t.doc_date BETWEEN ? AND ?
+    AND t.route_parent_zone_id = ?
+  ...;
+```
+
+Expect range/ref on `idx_transaction_route_date` or `idx_transaction_docdate_inactive_created_at`. Prefer live table for recent ranges. Update `docs/QUERY_EXPLAIN_BASELINE.md` via `php artisan db:explain-baseline --write` when adding new report queries.

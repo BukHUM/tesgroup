@@ -14,8 +14,6 @@ use App\Services\Reports\TankCountByLocationReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -39,16 +37,14 @@ class CollectionWeightReportController extends Controller
         $catalog = $this->reportsHub->catalog();
 
         if ($report === 'tank_count') {
-            $result = $this->tankCountReport->build($request);
+            $result = $this->tankCountReport->build($request, paginate: true);
             $filters = $result['filters'];
             $activeReportId = $this->reportsHub->activeCatalogId($report);
         } else {
-            $result = $this->weightReport->build($request);
+            $result = $this->weightReport->build($request, paginate: true);
             $filters = $result['filters'];
             $activeReportId = $this->reportsHub->activeCatalogId($report, $result['mode'] ?? 'summary');
         }
-
-        $result['rows'] = $this->paginateRows($result['rows'], $request, (int) ($filters['per_page'] ?? 20));
 
         return view('reports.collection-weights.index', [
             'report' => $report,
@@ -59,30 +55,6 @@ class CollectionWeightReportController extends Controller
             'catalog' => $catalog,
             'activeReportId' => $activeReportId,
         ]);
-    }
-
-    /**
-     * @param  Collection<int, object>  $rows
-     * @return LengthAwarePaginator<int, object>
-     */
-    private function paginateRows(Collection $rows, Request $request, int $perPage = 20): LengthAwarePaginator
-    {
-        if (! in_array($perPage, [20, 40, 100], true)) {
-            $perPage = 20;
-        }
-
-        $page = max(1, (int) $request->input('page', 1));
-
-        return new LengthAwarePaginator(
-            $rows->forPage($page, $perPage)->values(),
-            $rows->count(),
-            $perPage,
-            $page,
-            [
-                'path' => $request->url(),
-                'query' => $request->query(),
-            ]
-        );
     }
 
     public function export(Request $request): StreamedResponse
@@ -106,14 +78,16 @@ class CollectionWeightReportController extends Controller
             );
         }
 
-        $result = $this->weightReport->build($request);
-        $mode = $result['mode'];
+        $filters = $this->weightReport->normalizeFilters($request);
+        $mode = $filters['mode'];
+        $lazy = $this->weightReport->lazyRows($request);
 
         if ($mode === CollectionWeightReportService::MODE_SUMMARY) {
-            return $this->streamCsv(
+            return $this->streamCsvLazy(
                 'collection-weight-summary.csv',
                 ['ลำดับ', 'สาย', 'รหัส รพ.', 'โรงพยาบาล', 'ประเภทมูลฝอย', 'นน.ถัง', 'นน.มูลฝอย', 'นน.ถัง+มูลฝอย', 'จำนวนรายการ'],
-                $result['rows']->values()->map(function ($row, $i) {
+                $lazy,
+                function ($row, $i) {
                     return [
                         $i + 1,
                         $row->route_code,
@@ -125,16 +99,17 @@ class CollectionWeightReportController extends Controller
                         number_format((float) $row->total_weight, 2, '.', ''),
                         $row->txn_count,
                     ];
-                })
+                }
             );
         }
 
         $headers = ['ลำดับ', 'วันที่', 'เลขที่บันทึก', 'เอกสารอ้างอิง', 'นน.ถัง', 'นน.มูลฝอย', 'นน.ถัง+มูลฝอย', 'พนง.ขับรถ', 'หมายเหตุ'];
 
-        return $this->streamCsv(
+        return $this->streamCsvLazy(
             'collection-weight-detail.csv',
             $headers,
-            $result['rows']->values()->map(function ($row, $i) {
+            $lazy,
+            function ($row, $i) {
                 $date = $row->doc_date ? Carbon::parse($row->doc_date)->format('d/m/Y') : '';
 
                 return [
@@ -148,13 +123,22 @@ class CollectionWeightReportController extends Controller
                     $row->driver_name ?? '',
                     $row->note ?? ($row->waste_name ?? ''),
                 ];
-            })
+            }
         );
     }
 
     /** PDF ใบตรวจรับน้ำหนักมูลฝอย (A4 แนวตั้ง) */
     public function exportPdf(Request $request): Response
     {
+        $filtersPreview = $this->weightReport->normalizeFilters($request->merge([
+            'report' => 'weight',
+            'mode' => CollectionWeightReportService::MODE_INSPECTION,
+        ]));
+        $span = Carbon::parse($filtersPreview['date_from'])->diffInDays(Carbon::parse($filtersPreview['date_to']));
+        if ($span > CollectionWeightReportService::MAX_RANGE_DAYS_BROAD && $filtersPreview['route_id'] <= 0 && $filtersPreview['hospital_id'] <= 0) {
+            abort(422, 'ช่วงวันที่สำหรับ PDF ต้องไม่เกิน '.CollectionWeightReportService::MAX_RANGE_DAYS_BROAD.' วัน หรือระบุสายงาน/โรงพยาบาล');
+        }
+
         $result = $this->weightReport->build($request->merge([
             'report' => 'weight',
             'mode' => CollectionWeightReportService::MODE_INSPECTION,
@@ -282,6 +266,26 @@ class CollectionWeightReportController extends Controller
             fputcsv($out, $headers);
             foreach ($rows as $row) {
                 fputcsv($out, $row);
+            }
+            fclose($out);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * @param  callable(object, int): array<int, scalar|null>  $mapper
+     */
+    private function streamCsvLazy(string $filename, array $headers, iterable $rows, callable $mapper): StreamedResponse
+    {
+        return response()->streamDownload(function () use ($headers, $rows, $mapper) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, $headers);
+            $i = 0;
+            foreach ($rows as $row) {
+                fputcsv($out, $mapper($row, $i));
+                $i++;
             }
             fclose($out);
         }, $filename, [

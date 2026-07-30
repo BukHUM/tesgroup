@@ -20,7 +20,6 @@
             <th class="px-3 py-2 text-right">นน.ถัง+มูลฝอย</th>
             <th class="px-3 py-2">พนง.ขับรถ</th>
             <th class="px-3 py-2">หมายเหตุ</th>
-            <th class="px-3 py-2 print:hidden">ตช.</th>
         </tr>
     </thead>
     <tbody class="bg-white divide-y divide-gray-200">
@@ -42,16 +41,10 @@
                 <td class="px-3 py-2 text-right {{ $ttC }}">{{ $tt }}</td>
                 <td class="px-3 py-2">{{ $row->driver_name ?: '—' }}</td>
                 <td class="px-3 py-2 text-gray-600">{{ $row->note ?? $row->waste_name ?? '—' }}</td>
-                <td class="px-3 py-2 print:hidden whitespace-nowrap">
-                    @if(!empty($row->transaction_id))
-                            <a href="{{ route('transactions.tor-chor.all', ['transaction' => $row->transaction_id]) }}"
-                               class="text-primary-600 hover:underline text-xs" target="_blank" rel="noopener">ตช. 6 ฉบับ</a>
-                    @endif
-                </td>
             </tr>
         @empty
             <tr>
-                <td colspan="10" class="px-3 py-8 text-center text-gray-500">ไม่พบข้อมูลตามเงื่อนไข</td>
+                <td colspan="9" class="px-3 py-8 text-center text-gray-500">ไม่พบข้อมูลตามเงื่อนไข</td>
             </tr>
         @endforelse
     </tbody>
@@ -67,7 +60,7 @@
                 <td class="px-3 py-2 text-right {{ $twC }}">{{ $tw }}</td>
                 <td class="px-3 py-2 text-right {{ $wwC }}">{{ $ww }}</td>
                 <td class="px-3 py-2 text-right {{ $ttC }}">{{ $tt }}</td>
-                <td colspan="3"></td>
+                <td colspan="2"></td>
             </tr>
         </tfoot>
     @endif

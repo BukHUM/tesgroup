@@ -134,15 +134,8 @@
                     <input type="text" name="record_no" value="{{ $f['record_no'] ?? '' }}" placeholder="id หรือ ref_no"
                            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
                 </div>
-                <div>
-                    <label for="cw_per_page" class="block text-sm font-medium text-gray-700 mb-1">แสดงต่อหน้า</label>
-                    <select id="cw_per_page" name="per_page" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
-                        @foreach([20, 40, 100] as $size)
-                            <option value="{{ $size }}" @selected($perPage === $size)>{{ $size }} รายการ</option>
-                        @endforeach
-                    </select>
-                </div>
             </div>
+            <input type="hidden" name="per_page" value="{{ $perPage }}">
 
             <div class="flex flex-wrap gap-2 pt-1">
                 <button type="submit" class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">
@@ -155,13 +148,6 @@
                    class="inline-flex items-center rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
                     <i class="fas fa-eraser mr-2"></i>เคลียร์ค่า
                 </a>
-                @if(!empty($result) && $report === 'weight' && ($result['mode'] ?? $mode) === 'inspection')
-                    <a href="{{ route('reports.collection-weights.export-pdf', array_merge(request()->query(), ['mode' => 'inspection', 'report' => 'weight'])) }}"
-                       class="inline-flex items-center rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700"
-                       target="_blank" rel="noopener">
-                        <i class="fas fa-file-pdf mr-2"></i>ส่งออก PDF
-                    </a>
-                @endif
             </div>
         </form>
     </div>
@@ -216,7 +202,7 @@
                             <a href="{{ route('reports.collection-weights.export-pdf', array_merge(request()->query(), ['mode' => 'inspection', 'report' => 'weight'])) }}"
                                class="inline-flex items-center rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-700"
                                target="_blank" rel="noopener">
-                                <i class="fas fa-file-pdf mr-2"></i>ส่งออกรายงาน PDF
+                                <i class="fas fa-file-pdf mr-2"></i>ส่งออกรายงาน
                             </a>
                         @endif
                     </div>

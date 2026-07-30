@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Cache;
 use App\Models\Car;
 use App\Models\Factory;
 use App\Models\Hospital;
@@ -48,57 +47,47 @@ class ReportController extends Controller
         $date = $request->get('date', Carbon::today()->format('Y-m-d'));
         $hospitalId = $request->get('hospital_id');
         $factoryId = $request->get('factory_id');
-        
-        $with = ['hospital', 'factory', 'wasteType', 'driver', 'car', 'details'];
-        $baseQuery = function () use ($with, $date, $hospitalId, $factoryId) {
-            $q = Transaction::with($with)
-                ->whereDate('doc_date', $date)
-                ->where('inactive', 0);
-            if ($hospitalId) {
-                $q->where('hospital_id', $hospitalId);
-            }
-            if ($factoryId) {
-                $q->where('factory_id', $factoryId);
-            }
+        $perPage = (int) $request->input('per_page', 20);
+        if (! in_array($perPage, [20, 40, 100], true)) {
+            $perPage = 20;
+        }
 
-            return $q;
-        };
+        $txTable = $this->resolveReportTransactionTable($date, $date);
 
-        $transactions = $baseQuery()->get()->concat(
-            TransactionArchive::with($with)
-                ->whereDate('doc_date', $date)
-                ->where('inactive', 0)
-                ->when($hospitalId, fn ($q) => $q->where('hospital_id', $hospitalId))
-                ->when($factoryId, fn ($q) => $q->where('factory_id', $factoryId))
-                ->get()
-        )->sort(function ($a, $b) {
-            $dc = strcmp((string) $b->doc_date, (string) $a->doc_date);
-            if ($dc !== 0) {
-                return $dc;
-            }
+        $query = DB::table($txTable.' as t')
+            ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
+            ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
+            ->leftJoin('tb_waste_type as w', 't.waste_type_id', '=', 'w.id')
+            ->leftJoin('tb_user as u', 't.driver_id', '=', 'u.id')
+            ->where('t.doc_date', $date)
+            ->where('t.inactive', 0)
+            ->when($hospitalId, fn ($q) => $q->where('t.hospital_id', $hospitalId))
+            ->when($factoryId, fn ($q) => $q->where('t.factory_id', $factoryId))
+            ->select([
+                't.id',
+                't.ref_no',
+                't.doc_date',
+                't.qty',
+                't.time_in',
+                't.time_out',
+                'h.hospital_name',
+                'f.full_name as factory_name',
+                'w.waste_name',
+                'u.full_name as driver_name',
+            ])
+            ->orderBy('t.time_in');
 
-            return strcmp((string) ($a->time_in ?? ''), (string) ($b->time_in ?? ''));
-        })->values();
-
-        // Calculate statistics
-        $stats = $this->calculateTransactionStats($transactions);
-
-        // Cache the results for 5 minutes
-        $cacheKey = 'daily_report_' . $date . '_' . $hospitalId . '_' . $factoryId;
-        Cache::put($cacheKey, [
-            'transactions' => $transactions,
-            'stats' => $stats,
-            'date' => $date
-        ], 300);
+        $transactions = $query->paginate($perPage)->appends($request->query());
 
         $hub = app(ReportsHubService::class);
 
         return view('reports.daily', [
             'transactions' => $transactions,
-            'stats' => $stats,
+            'stats' => [],
             'date' => $date,
             'hospitalId' => $hospitalId,
             'factoryId' => $factoryId,
+            'perPage' => $perPage,
             'catalog' => $hub->catalog(),
             'activeReportId' => $hub->activeCatalogId(page: 'daily'),
         ]);
@@ -113,52 +102,42 @@ class ReportController extends Controller
         $month = $request->get('month', Carbon::now()->month);
         $hospitalId = $request->get('hospital_id');
         $factoryId = $request->get('factory_id');
+        $perPage = (int) $request->input('per_page', 20);
+        if (! in_array($perPage, [20, 40, 100], true)) {
+            $perPage = 20;
+        }
 
-        $startDate = Carbon::create($year, $month, 1)->startOfMonth();
-        $endDate = Carbon::create($year, $month, 1)->endOfMonth();
+        $startDate = Carbon::create($year, $month, 1)->startOfMonth()->toDateString();
+        $endDate = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
 
-        // Use raw query for better performance with large datasets
-        $txTable = TransactionTables::allTransactions();
+        $txTable = $this->resolveReportTransactionTable($startDate, $endDate);
+
         $query = DB::table($txTable.' as t')
             ->leftJoin('tb_hospital as h', 't.hospital_id', '=', 'h.id')
             ->leftJoin('tb_factory as f', 't.factory_id', '=', 'f.id')
             ->leftJoin('tb_waste_type as w', 't.waste_type_id', '=', 'w.id')
             ->leftJoin('tb_user as u', 't.driver_id', '=', 'u.id')
-            ->leftJoin('tb_car as c', 't.car_id', '=', 'c.id')
             ->whereBetween('t.doc_date', [$startDate, $endDate])
             ->where('t.inactive', 0)
+            ->when($hospitalId, fn ($q) => $q->where('t.hospital_id', $hospitalId))
+            ->when($factoryId, fn ($q) => $q->where('t.factory_id', $factoryId))
             ->select([
-                't.*',
+                't.id',
+                't.ref_no',
+                't.doc_date',
+                't.qty',
+                't.time_in',
+                't.time_out',
                 'h.hospital_name',
                 'f.full_name as factory_name',
                 'w.waste_name',
                 'u.full_name as driver_name',
-                'c.car_no'
-            ]);
+            ])
+            ->orderBy('t.doc_date', 'desc')
+            ->orderBy('t.time_in', 'asc');
 
-        if ($hospitalId) {
-            $query->where('t.hospital_id', $hospitalId);
-        }
-
-        if ($factoryId) {
-            $query->where('t.factory_id', $factoryId);
-        }
-
-        $transactions = $query->orderBy('t.doc_date', 'desc')
-            ->orderBy('t.time_in', 'asc')
-            ->get();
-
-        // Get detailed statistics
+        $transactions = $query->paginate($perPage)->appends($request->query());
         $stats = $this->calculateMonthlyStats($startDate, $endDate, $hospitalId, $factoryId);
-
-        // Cache the results for 10 minutes
-        $cacheKey = 'monthly_report_' . $year . '_' . $month . '_' . $hospitalId . '_' . $factoryId;
-        Cache::put($cacheKey, [
-            'transactions' => $transactions,
-            'stats' => $stats,
-            'year' => $year,
-            'month' => $month
-        ], 600);
 
         $hub = app(ReportsHubService::class);
 
@@ -169,9 +148,27 @@ class ReportController extends Controller
             'month' => $month,
             'hospitalId' => $hospitalId,
             'factoryId' => $factoryId,
+            'perPage' => $perPage,
             'catalog' => $hub->catalog(),
             'activeReportId' => $hub->activeCatalogId(page: 'monthly'),
         ]);
+    }
+
+    private function resolveReportTransactionTable(string $dateFrom, string $dateTo): string
+    {
+        if (! config('transaction.unified_query.prefer_live_table', true)) {
+            return TransactionTables::allTransactions();
+        }
+        if (! TransactionTables::hasTransactionArchive()) {
+            return TransactionTables::liveTransactions();
+        }
+        $days = max(1, (int) config('transaction.unified_query.live_only_within_days', 120));
+        $cutoff = now()->subDays($days)->format('Y-m-d');
+        if ($dateFrom >= $cutoff && $dateTo >= $cutoff) {
+            return TransactionTables::liveTransactions();
+        }
+
+        return TransactionTables::allTransactions();
     }
 
     /**
@@ -234,15 +231,6 @@ class ReportController extends Controller
             ->orderBy('transaction_count', 'desc')
             ->get();
 
-        // Cache the results for 15 minutes
-        $cacheKey = 'waste_type_report_' . $startDate . '_' . $endDate . '_' . $hospitalId . '_' . $factoryId;
-        Cache::put($cacheKey, [
-            'wasteTypeStats' => $wasteTypeStats,
-            'hospitalStats' => $hospitalStats,
-            'startDate' => $startDate,
-            'endDate' => $endDate
-        ], 900);
-
         return view('reports.waste-type', compact('wasteTypeStats', 'hospitalStats', 'startDate', 'endDate', 'hospitalId', 'factoryId'));
     }
 
@@ -304,16 +292,6 @@ class ReportController extends Controller
             ->groupBy('h.hospital_name')
             ->orderBy('completion_rate', 'desc')
             ->get();
-
-        // Cache the results for 20 minutes
-        $cacheKey = 'performance_report_' . $startDate . '_' . $endDate . '_' . $hospitalId . '_' . $factoryId;
-        Cache::put($cacheKey, [
-            'performanceMetrics' => $performanceMetrics,
-            'dailyTrends' => $dailyTrends,
-            'hospitalPerformance' => $hospitalPerformance,
-            'startDate' => $startDate,
-            'endDate' => $endDate
-        ], 1200);
 
         return view('reports.performance', compact('performanceMetrics', 'dailyTrends', 'hospitalPerformance', 'startDate', 'endDate', 'hospitalId', 'factoryId'));
     }

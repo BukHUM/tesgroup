@@ -4,9 +4,9 @@
 
 @section('content')
 @php
-    $dateFrom = $date_from ?? now()->subDays(7)->toDateString();
-    $dateTo = $date_to ?? now()->toDateString();
-    $q = $q ?? '';
+    $f = $filters ?? [];
+    $dateFrom = $f['date_from'] ?? now()->subDays(7)->toDateString();
+    $dateTo = $f['date_to'] ?? now()->toDateString();
 @endphp
 <div class="p-6 space-y-6">
     <div class="tes-page-header flex flex-wrap items-start justify-between gap-3">
@@ -33,37 +33,119 @@
         </ul>
     </div>
 
-    <form method="GET" action="{{ route('reports.tor-chor') }}" class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 print:hidden">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-                @include('partials.flatpickr-date-field', [
-                    'name' => 'date_from',
-                    'id' => 'tor_chor_date_from',
-                    'value' => $dateFrom,
-                    'label' => 'ระหว่างวันที่',
-                ])
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 print:hidden">
+        <form method="GET" action="{{ route('reports.tor-chor') }}" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                    @include('partials.flatpickr-date-field', [
+                        'name' => 'date_from',
+                        'id' => 'tor_chor_date_from',
+                        'displayId' => 'tor_chor_date_from_display',
+                        'value' => $dateFrom,
+                        'label' => 'ระหว่างวันที่',
+                        'required' => true,
+                    ])
+                </div>
+                <div>
+                    @include('partials.flatpickr-date-field', [
+                        'name' => 'date_to',
+                        'id' => 'tor_chor_date_to',
+                        'displayId' => 'tor_chor_date_to_display',
+                        'value' => $dateTo,
+                        'label' => 'ถึงวันที่',
+                        'required' => true,
+                    ])
+                </div>
+                <div>
+                    @include('partials.searchable-filter-dropdown', [
+                        'prefix' => 'tc_route',
+                        'hiddenName' => 'route_id',
+                        'hiddenId' => 'tc_route_id',
+                        'label' => 'สายงาน',
+                        'placeholder' => 'พิมพ์ค้นหาสายงาน...',
+                        'clearLabel' => 'ล้างสายงาน (ทั้งหมด)',
+                        'icon' => 'fa-route',
+                        'items' => $filterOptions['routesForDropdown'] ?? [],
+                        'selectedId' => $f['route_id'] ?? '',
+                    ])
+                </div>
+                <div>
+                    @include('partials.searchable-filter-dropdown', [
+                        'prefix' => 'tc_hospital',
+                        'hiddenName' => 'hospital_id',
+                        'hiddenId' => 'tc_hospital_id',
+                        'label' => 'โรงพยาบาล',
+                        'placeholder' => 'พิมพ์ค้นหาโรงพยาบาล...',
+                        'clearLabel' => 'ล้างโรงพยาบาล (ทั้งหมด)',
+                        'icon' => 'fa-hospital',
+                        'items' => $filterOptions['hospitalsForDropdown'] ?? [],
+                        'selectedId' => $f['hospital_id'] ?? '',
+                    ])
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">ศูนย์กำจัด</label>
+                    <select name="factory_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                        <option value="">ทั้งหมด</option>
+                        @foreach($filterOptions['factories'] ?? [] as $fac)
+                            <option value="{{ $fac->id }}" @selected((int)($f['factory_id'] ?? 0) === (int)$fac->id)>
+                                {{ $fac->shot_name ?: $fac->full_name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    @include('partials.searchable-filter-dropdown', [
+                        'prefix' => 'tc_driver',
+                        'hiddenName' => 'driver_id',
+                        'hiddenId' => 'tc_driver_id',
+                        'label' => 'พนักงานขับรถ',
+                        'placeholder' => 'พิมพ์ค้นหาพนักงานขับรถ...',
+                        'clearLabel' => 'ล้างพนักงานขับรถ (ทั้งหมด)',
+                        'icon' => 'fa-user',
+                        'items' => $filterOptions['driversForDropdown'] ?? [],
+                        'selectedId' => $f['driver_id'] ?? '',
+                    ])
+                </div>
+                <div>
+                    @include('partials.searchable-filter-dropdown', [
+                        'prefix' => 'tc_car',
+                        'hiddenName' => 'car_id',
+                        'hiddenId' => 'tc_car_id',
+                        'label' => 'ทะเบียนรถ',
+                        'placeholder' => 'พิมพ์ค้นหาทะเบียนรถ...',
+                        'clearLabel' => 'ล้างทะเบียนรถ (ทั้งหมด)',
+                        'icon' => 'fa-truck',
+                        'items' => $filterOptions['carsForDropdown'] ?? [],
+                        'selectedId' => $f['car_id'] ?? '',
+                    ])
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">ประเภทมูลฝอย</label>
+                    <select name="waste_type_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                        <option value="">ทั้งหมด</option>
+                        @foreach($filterOptions['wasteTypes'] ?? [] as $wt)
+                            <option value="{{ $wt->id }}" @selected((int)($f['waste_type_id'] ?? 0) === (int)$wt->id)>{{ $wt->waste_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">เลขที่บันทึก</label>
+                    <input type="text" name="record_no" value="{{ $f['record_no'] ?? '' }}" placeholder="id หรือ ref_no"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
+                </div>
             </div>
-            <div>
-                @include('partials.flatpickr-date-field', [
-                    'name' => 'date_to',
-                    'id' => 'tor_chor_date_to',
-                    'value' => $dateTo,
-                    'label' => 'ถึงวันที่',
-                ])
+
+            <div class="flex flex-wrap gap-2 pt-1">
+                <button type="submit" class="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700">
+                    <i class="fas fa-file-alt mr-2"></i>เรียกรายงาน
+                </button>
+                <a href="{{ route('reports.tor-chor') }}"
+                   class="inline-flex items-center rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
+                    <i class="fas fa-eraser mr-2"></i>เคลียร์ค่า
+                </a>
             </div>
-            <div class="md:col-span-2">
-                <label class="block text-sm font-medium text-gray-700 mb-1">ค้นหาเลขที่ / โรงพยาบาล</label>
-                <input type="search" name="q" value="{{ $q }}" placeholder="เลขที่เอกสาร หรือชื่อโรงพยาบาล…"
-                       class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm">
-            </div>
-        </div>
-        <div class="mt-4 flex flex-wrap gap-2">
-            <button type="submit" class="inline-flex items-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700">
-                <i class="fas fa-search mr-2"></i>ค้นหา
-            </button>
-            <a href="{{ route('reports.tor-chor') }}" class="inline-flex items-center rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">ล้าง</a>
-        </div>
-    </form>
+        </form>
+    </div>
 
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         <div class="px-5 py-3 border-b border-gray-100 flex items-center justify-between">
@@ -121,3 +203,34 @@
 @endsection
 
 @include('partials.flatpickr-dmy-assets')
+
+@include('partials.bind-searchable-filter-dropdown-script', [
+    'prefix' => 'tc_route',
+    'hiddenId' => 'tc_route_id',
+    'items' => $filterOptions['routesForDropdown'] ?? [],
+    'emptyText' => 'ไม่พบสายงาน — ลองค้นหาด้วยรหัสหรือชื่อ',
+    'icon' => 'fa-route',
+])
+@include('partials.bind-searchable-filter-dropdown-script', [
+    'prefix' => 'tc_hospital',
+    'hiddenId' => 'tc_hospital_id',
+    'items' => $filterOptions['hospitalsForDropdown'] ?? [],
+    'emptyText' => 'ไม่พบโรงพยาบาล — ลองค้นหาด้วยชื่อหรือรหัส',
+    'icon' => 'fa-hospital',
+    'subField' => 'code',
+])
+@include('partials.bind-searchable-filter-dropdown-script', [
+    'prefix' => 'tc_driver',
+    'hiddenId' => 'tc_driver_id',
+    'items' => $filterOptions['driversForDropdown'] ?? [],
+    'emptyText' => 'ไม่พบพนักงานขับรถ — ลองค้นหาด้วยชื่อ',
+    'icon' => 'fa-user',
+    'subField' => 'uname',
+])
+@include('partials.bind-searchable-filter-dropdown-script', [
+    'prefix' => 'tc_car',
+    'hiddenId' => 'tc_car_id',
+    'items' => $filterOptions['carsForDropdown'] ?? [],
+    'emptyText' => 'ไม่พบทะเบียนรถ — ลองค้นหาด้วยเลขทะเบียน',
+    'icon' => 'fa-truck',
+])

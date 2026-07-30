@@ -4,6 +4,8 @@ namespace App\Services\Reports;
 
 use App\Support\TransactionTables;
 use Carbon\Carbon;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -16,20 +18,33 @@ class TankCountByLocationReportService
     /**
      * @return array{
      *     filters: array<string, mixed>,
-     *     rows: Collection<int, object>,
+     *     rows: Collection<int, object>|LengthAwarePaginator,
      *     totals: array{tank_count: int},
      *     filter_label: string
      * }
      */
-    public function build(Request $request): array
+    public function build(Request $request, bool $paginate = false): array
     {
         $filters = $this->normalizeFilters($request);
-        $rows = $this->queryRows($filters);
+
+        $totalsRow = DB::query()
+            ->fromSub($this->locationQuery($filters), 'loc')
+            ->selectRaw('COALESCE(SUM(loc.tank_count), 0) as tank_count')
+            ->first();
+        $totals = ['tank_count' => (int) ($totalsRow->tank_count ?? 0)];
+
+        if ($paginate) {
+            $rows = $this->locationQuery($filters)
+                ->paginate($filters['per_page'], ['*'], 'page', max(1, (int) $request->input('page', 1)))
+                ->appends($request->query());
+        } else {
+            $rows = $this->locationQuery($filters)->get();
+        }
 
         return [
             'filters' => $filters,
             'rows' => $rows,
-            'totals' => ['tank_count' => (int) $rows->sum('tank_count')],
+            'totals' => $totals,
             'filter_label' => $this->buildFilterLabel($filters),
         ];
     }
@@ -47,6 +62,16 @@ class TankCountByLocationReportService
             [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
         }
 
+        $routeId = (int) $request->input('route_id', 0);
+        $hospitalId = (int) $request->input('hospital_id', 0);
+        $narrow = $routeId > 0 || $hospitalId > 0;
+        $maxDays = $narrow
+            ? CollectionWeightReportService::MAX_RANGE_DAYS_NARROW
+            : CollectionWeightReportService::MAX_RANGE_DAYS_BROAD;
+        if (Carbon::parse($dateFrom)->diffInDays(Carbon::parse($dateTo)) > $maxDays) {
+            $dateFrom = Carbon::parse($dateTo)->subDays($maxDays)->toDateString();
+        }
+
         $perPage = (int) $request->input('per_page', 20);
         if (! in_array($perPage, [20, 40, 100], true)) {
             $perPage = 20;
@@ -55,8 +80,8 @@ class TankCountByLocationReportService
         return [
             'date_from' => $dateFrom,
             'date_to' => $dateTo,
-            'route_id' => (int) $request->input('route_id', 0),
-            'hospital_id' => (int) $request->input('hospital_id', 0),
+            'route_id' => $routeId,
+            'hospital_id' => $hospitalId,
             'factory_id' => (int) $request->input('factory_id', 0),
             'driver_id' => (int) $request->input('driver_id', 0),
             'car_id' => (int) $request->input('car_id', 0),
@@ -64,14 +89,33 @@ class TankCountByLocationReportService
         ];
     }
 
-    /**
-     * @param  array<string, mixed>  $filters
-     * @return Collection<int, object>
-     */
-    private function queryRows(array $filters): Collection
+    private function resolveTables(array $filters): array
     {
-        $tx = TransactionTables::allTransactions();
-        $dtl = TransactionTables::allTransactionDtl();
+        if ($this->canUseLiveOnly($filters)) {
+            return [TransactionTables::liveTransactions(), TransactionTables::liveTransactionDtl()];
+        }
+
+        return [TransactionTables::allTransactions(), TransactionTables::allTransactionDtl()];
+    }
+
+    private function canUseLiveOnly(array $filters): bool
+    {
+        if (! config('transaction.unified_query.prefer_live_table', true)) {
+            return false;
+        }
+        if (! TransactionTables::hasTransactionArchive()) {
+            return true;
+        }
+
+        $days = max(1, (int) config('transaction.unified_query.live_only_within_days', 120));
+        $cutoff = now()->subDays($days)->format('Y-m-d');
+
+        return $filters['date_from'] >= $cutoff && $filters['date_to'] >= $cutoff;
+    }
+
+    private function locationQuery(array $filters): Builder
+    {
+        [$tx, $dtl] = $this->resolveTables($filters);
 
         $q = DB::table($tx.' as t')
             ->join($dtl.' as d', function ($join) {
@@ -101,8 +145,6 @@ class TankCountByLocationReportService
             $q->where('t.car_id', $filters['car_id']);
         }
 
-        // Location key: prefer hospital, else factory, else car plate
-        // ห้ามอ้าง t.id ใน SELECT เมื่อ GROUP BY (MySQL ONLY_FULL_GROUP_BY)
         $locationExpr = "CASE
             WHEN t.hospital_id IS NOT NULL AND t.hospital_id > 0 THEN COALESCE(h.hospital_name, CONCAT('รพ. #', t.hospital_id))
             WHEN t.factory_id IS NOT NULL AND t.factory_id > 0 THEN COALESCE(f.shot_name, f.full_name, CONCAT('ศูนย์ #', t.factory_id))
@@ -137,8 +179,7 @@ class TankCountByLocationReportService
                 DB::raw('COUNT(d.id) as tank_count'),
             ])
             ->orderBy('route_tank')
-            ->orderBy('location_label')
-            ->get();
+            ->orderBy('location_label');
     }
 
     /**

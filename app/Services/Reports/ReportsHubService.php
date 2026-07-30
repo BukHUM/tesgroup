@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Support\SchemaCache;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -33,16 +34,19 @@ class ReportsHubService
 
         $dateFrom = $from->toDateString();
         $dateTo = $to->toDateString();
+        $cacheKey = 'reports_hub_snapshot_'.$dateFrom.'_'.$dateTo;
 
-        return [
-            'period_label' => $from->format('d/m/Y').' – '.$to->format('d/m/Y'),
-            'date_from' => $dateFrom,
-            'date_to' => $dateTo,
-            'kpis' => $this->kpis($dateFrom, $dateTo),
-            'status_chart' => $this->statusChart($dateFrom, $dateTo),
-            'waste_chart' => $this->wasteWeightChart($dateFrom, $dateTo),
-            'daily_chart' => $this->dailyTrendChart($dateFrom, $dateTo),
-        ];
+        return Cache::remember($cacheKey, 180, function () use ($from, $to, $dateFrom, $dateTo) {
+            return [
+                'period_label' => $from->format('d/m/Y').' – '.$to->format('d/m/Y'),
+                'date_from' => $dateFrom,
+                'date_to' => $dateTo,
+                'kpis' => $this->kpis($dateFrom, $dateTo),
+                'status_chart' => $this->statusChart($dateFrom, $dateTo),
+                'waste_chart' => $this->wasteWeightChart($dateFrom, $dateTo),
+                'daily_chart' => $this->dailyTrendChart($dateFrom, $dateTo),
+            ];
+        });
     }
 
     /**

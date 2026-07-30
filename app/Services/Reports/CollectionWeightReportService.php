@@ -5,13 +5,15 @@ namespace App\Services\Reports;
 use App\Support\SchemaCache;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * รายงานน้ำหนักเก็บขนแบบระบบเก่า — สรุปรวม / ใบตรวจรับ / รายละเอียดต่อ รพ.
- * ฟิลเตอร์สายงานอย่างเดียว (กับช่วงวันที่) ใช้ได้โดยไม่บังคับโรงพยาบาล
+ * รายงานน้ำหนักเก็บขน — สรุปรวม / ใบตรวจรับ / รายละเอียดต่อ รพ.
+ * Aggregate + paginate ใน SQL; ใช้ live table เมื่อช่วงวันอยู่ในหน้าต่างล่าสุด
  */
 class CollectionWeightReportService
 {
@@ -21,36 +23,72 @@ class CollectionWeightReportService
 
     public const MODE_HOSPITAL = 'hospital';
 
+    /** เพดานช่วงวันเมื่อไม่มีฟิลเตอร์สาย/รพ. */
+    public const MAX_RANGE_DAYS_BROAD = 90;
+
+    /** เพดานช่วงวันเมื่อมีฟิลเตอร์สายหรือรพ. */
+    public const MAX_RANGE_DAYS_NARROW = 366;
+
     /**
      * @return array{
      *     filters: array<string, mixed>,
      *     mode: string,
-     *     rows: Collection<int, object>,
+     *     rows: Collection<int, object>|LengthAwarePaginator,
      *     totals: array{tank_weight: float, waste_weight: float, total_weight: float, txn_count: int, tank_count: int},
      *     filter_label: string
      * }
      */
-    public function build(Request $request): array
+    public function build(Request $request, bool $paginate = false): array
     {
         $filters = $this->normalizeFilters($request);
         $mode = $filters['mode'];
+        $totals = $this->totalsFromSql($filters);
 
-        $base = $this->baseQuery($filters);
-        $agg = $this->aggregatedRows($base);
-
-        $rows = match ($mode) {
-            self::MODE_HOSPITAL => $this->hospitalDetailRows($agg, $filters),
-            self::MODE_INSPECTION => $this->inspectionRows($agg, $filters),
-            default => $this->summaryRows($agg),
-        };
+        if ($paginate) {
+            $rows = match ($mode) {
+                self::MODE_HOSPITAL => $this->paginateDetailRows($filters, $request, self::MODE_HOSPITAL),
+                self::MODE_INSPECTION => $this->paginateDetailRows($filters, $request, self::MODE_INSPECTION),
+                default => $this->paginateSummaryRows($filters, $request),
+            };
+        } else {
+            $rows = match ($mode) {
+                self::MODE_HOSPITAL => $this->mapDetailRows($this->perTransactionQuery($filters)->get(), self::MODE_HOSPITAL),
+                self::MODE_INSPECTION => $this->mapDetailRows($this->perTransactionQuery($filters)->get(), self::MODE_INSPECTION),
+                default => $this->summaryQuery($filters)->get(),
+            };
+        }
 
         return [
             'filters' => $filters,
             'mode' => $mode,
             'rows' => $rows,
-            'totals' => $this->totalsFromRows($agg),
+            'totals' => $totals,
             'filter_label' => $this->buildFilterLabel($filters),
         ];
+    }
+
+    /**
+     * Stream summary/detail rows without hydrating the full collection (CSV export).
+     *
+     * @return \Illuminate\Support\LazyCollection<int, object>
+     */
+    public function lazyRows(Request $request)
+    {
+        $filters = $this->normalizeFilters($request);
+        $mode = $filters['mode'];
+
+        $query = match ($mode) {
+            self::MODE_HOSPITAL, self::MODE_INSPECTION => $this->perTransactionQuery($filters),
+            default => $this->summaryQuery($filters),
+        };
+
+        return $query->cursor()->map(function ($row) use ($mode) {
+            if ($mode === self::MODE_SUMMARY) {
+                return $row;
+            }
+
+            return $this->mapDetailRows(collect([$row]), $mode)->first();
+        });
     }
 
     /**
@@ -66,6 +104,17 @@ class CollectionWeightReportService
             [$dateFrom, $dateTo] = [$dateTo, $dateFrom];
         }
 
+        $routeId = (int) $request->input('route_id', 0);
+        $hospitalId = (int) $request->input('hospital_id', 0);
+        $narrow = $routeId > 0 || $hospitalId > 0;
+        $maxDays = $narrow ? self::MAX_RANGE_DAYS_NARROW : self::MAX_RANGE_DAYS_BROAD;
+        $span = Carbon::parse($dateFrom)->diffInDays(Carbon::parse($dateTo));
+        $dateCapped = false;
+        if ($span > $maxDays) {
+            $dateFrom = Carbon::parse($dateTo)->subDays($maxDays)->toDateString();
+            $dateCapped = true;
+        }
+
         $mode = (string) $request->input('mode', self::MODE_SUMMARY);
         if (! in_array($mode, [self::MODE_SUMMARY, self::MODE_INSPECTION, self::MODE_HOSPITAL], true)) {
             $mode = self::MODE_SUMMARY;
@@ -79,8 +128,10 @@ class CollectionWeightReportService
         return [
             'date_from' => $dateFrom,
             'date_to' => $dateTo,
-            'route_id' => (int) $request->input('route_id', 0),
-            'hospital_id' => (int) $request->input('hospital_id', 0),
+            'date_capped' => $dateCapped,
+            'max_range_days' => $maxDays,
+            'route_id' => $routeId,
+            'hospital_id' => $hospitalId,
             'factory_id' => (int) $request->input('factory_id', 0),
             'driver_id' => (int) $request->input('driver_id', 0),
             'worker_id' => (int) $request->input('worker_id', 0),
@@ -93,12 +144,38 @@ class CollectionWeightReportService
     }
 
     /**
+     * @return array{0: string, 1: string}
+     */
+    private function resolveTables(array $filters): array
+    {
+        if ($this->canUseLiveOnly($filters)) {
+            return [TransactionTables::liveTransactions(), TransactionTables::liveTransactionDtl()];
+        }
+
+        return [TransactionTables::allTransactions(), TransactionTables::allTransactionDtl()];
+    }
+
+    private function canUseLiveOnly(array $filters): bool
+    {
+        if (! config('transaction.unified_query.prefer_live_table', true)) {
+            return false;
+        }
+        if (! TransactionTables::hasTransactionArchive()) {
+            return true;
+        }
+
+        $days = max(1, (int) config('transaction.unified_query.live_only_within_days', 120));
+        $cutoff = now()->subDays($days)->format('Y-m-d');
+
+        return $filters['date_from'] >= $cutoff && $filters['date_to'] >= $cutoff;
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      */
-    private function baseQuery(array $filters)
+    private function baseQuery(array $filters): Builder
     {
-        $tx = TransactionTables::allTransactions();
-        $dtl = TransactionTables::allTransactionDtl();
+        [$tx, $dtl] = $this->resolveTables($filters);
 
         $q = DB::table($tx.' as t')
             ->leftJoin($dtl.' as d', function ($join) {
@@ -161,156 +238,175 @@ class CollectionWeightReportService
     }
 
     /**
-     * One row per transaction + effective waste type (header or dtl).
-     *
-     * @return Collection<int, object>
+     * One row per transaction (weights summed from dtl). GROUP BY t.id + MAX(...) for labels.
      */
-    private function aggregatedRows($base): Collection
+    private function perTransactionQuery(array $filters): Builder
     {
         $hasDtlWaste = SchemaCache::hasColumn('tb_transaction_dtl', 'waste_type_id');
 
         $wasteTypeIdExpr = $hasDtlWaste
-            ? 'COALESCE(MAX(d.waste_type_id), t.waste_type_id)'
-            : 't.waste_type_id';
+            ? 'COALESCE(MAX(d.waste_type_id), MAX(t.waste_type_id))'
+            : 'MAX(t.waste_type_id)';
         $wasteNameExpr = $hasDtlWaste
             ? 'COALESCE(MAX(wt_dtl.waste_name), MAX(wt_header.waste_name), \'\')'
             : 'COALESCE(MAX(wt_header.waste_name), \'\')';
 
-        return $base
-            ->groupBy([
-                't.id',
-                't.doc_date',
-                't.ref_no',
-                't.hospital_id',
-                't.factory_id',
-                't.driver_id',
-                't.car_id',
-                't.route_parent_zone_id',
-                't.waste_type_id',
-                't.time_in',
-                't.time_out',
-                'h.hospital_code',
-                'h.hospital_name',
-                'f.full_name',
-                'f.shot_name',
-                'driver.full_name',
-                'driver.uname',
-                'c.car_no',
-                'route.parent_zone_code',
-                'route.parent_zone_name',
-            ])
+        return $this->baseQuery($filters)
+            ->groupBy('t.id')
             ->select([
                 't.id as transaction_id',
-                't.doc_date',
-                't.ref_no',
-                't.hospital_id',
-                't.factory_id',
-                't.driver_id',
-                't.car_id',
-                't.route_parent_zone_id',
-                't.time_in',
-                't.time_out',
+                DB::raw('MAX(t.doc_date) as doc_date'),
+                DB::raw('MAX(t.ref_no) as ref_no'),
+                DB::raw('MAX(t.hospital_id) as hospital_id'),
+                DB::raw('MAX(t.factory_id) as factory_id'),
+                DB::raw('MAX(t.driver_id) as driver_id'),
+                DB::raw('MAX(t.car_id) as car_id'),
+                DB::raw('MAX(t.route_parent_zone_id) as route_parent_zone_id'),
+                DB::raw('MAX(t.time_in) as time_in'),
+                DB::raw('MAX(t.time_out) as time_out'),
                 DB::raw($wasteTypeIdExpr.' as waste_type_id'),
                 DB::raw($wasteNameExpr.' as waste_name'),
-                'h.hospital_code',
-                'h.hospital_name',
-                DB::raw('COALESCE(f.shot_name, f.full_name, \'\') as factory_name'),
-                DB::raw('COALESCE(driver.full_name, driver.uname, \'\') as driver_name'),
-                'c.car_no',
-                DB::raw('COALESCE(route.parent_zone_code, \'\') as route_code'),
-                DB::raw('COALESCE(route.parent_zone_name, \'\') as route_name'),
+                DB::raw('MAX(h.hospital_code) as hospital_code'),
+                DB::raw('MAX(h.hospital_name) as hospital_name'),
+                DB::raw('COALESCE(MAX(f.shot_name), MAX(f.full_name), \'\') as factory_name'),
+                DB::raw('COALESCE(MAX(driver.full_name), MAX(driver.uname), \'\') as driver_name'),
+                DB::raw('MAX(c.car_no) as car_no'),
+                DB::raw('COALESCE(MAX(route.parent_zone_code), \'\') as route_code'),
+                DB::raw('COALESCE(MAX(route.parent_zone_name), \'\') as route_name'),
                 DB::raw('COALESCE(SUM(d.tank_weight), 0) as tank_weight'),
                 DB::raw('COALESCE(SUM(d.waste_weight), 0) as waste_weight'),
                 DB::raw('COALESCE(SUM(COALESCE(d.tank_waste_weight, d.tank_weight + d.waste_weight)), 0) as total_weight'),
                 DB::raw('COUNT(d.id) as tank_count'),
             ])
-            ->orderBy('t.doc_date')
-            ->orderBy('t.id')
-            ->get();
+            ->orderBy(DB::raw('MAX(t.doc_date)'))
+            ->orderBy('t.id');
+    }
+
+    private function summaryQuery(array $filters): Builder
+    {
+        if ($this->canUseRollup($filters)) {
+            return DB::table('tb_report_weight_daily')
+                ->whereBetween('doc_date', [$filters['date_from'], $filters['date_to']])
+                ->select([
+                    DB::raw('MAX(route_code) as route_code'),
+                    DB::raw('MAX(route_code) as route_name'),
+                    'hospital_id',
+                    'route_parent_zone_id',
+                    DB::raw('MAX(hospital_code) as hospital_code'),
+                    DB::raw('MAX(hospital_name) as hospital_name'),
+                    'waste_type_id',
+                    DB::raw('MAX(waste_name) as waste_name'),
+                    DB::raw('ROUND(SUM(tank_weight), 2) as tank_weight'),
+                    DB::raw('ROUND(SUM(waste_weight), 2) as waste_weight'),
+                    DB::raw('ROUND(SUM(total_weight), 2) as total_weight'),
+                    DB::raw('SUM(txn_count) as txn_count'),
+                    DB::raw('SUM(tank_count) as tank_count'),
+                ])
+                ->groupBy('hospital_id', 'waste_type_id', 'route_parent_zone_id')
+                ->orderBy(DB::raw('MAX(route_code)'))
+                ->orderBy(DB::raw('MAX(hospital_name)'))
+                ->orderBy(DB::raw('MAX(waste_name)'));
+        }
+
+        $txn = $this->perTransactionQuery($filters);
+
+        return DB::query()
+            ->fromSub($txn, 'txn')
+            ->select([
+                DB::raw('MAX(txn.route_code) as route_code'),
+                DB::raw('MAX(txn.route_name) as route_name'),
+                'txn.hospital_id',
+                'txn.route_parent_zone_id',
+                DB::raw('MAX(txn.hospital_code) as hospital_code'),
+                DB::raw('MAX(txn.hospital_name) as hospital_name'),
+                'txn.waste_type_id',
+                DB::raw('MAX(txn.waste_name) as waste_name'),
+                DB::raw('ROUND(SUM(txn.tank_weight), 2) as tank_weight'),
+                DB::raw('ROUND(SUM(txn.waste_weight), 2) as waste_weight'),
+                DB::raw('ROUND(SUM(txn.total_weight), 2) as total_weight'),
+                DB::raw('COUNT(*) as txn_count'),
+                DB::raw('SUM(txn.tank_count) as tank_count'),
+            ])
+            ->groupBy('txn.hospital_id', 'txn.waste_type_id', 'txn.route_parent_zone_id')
+            ->orderBy(DB::raw('MAX(txn.route_code)'))
+            ->orderBy(DB::raw('MAX(txn.hospital_name)'))
+            ->orderBy(DB::raw('MAX(txn.waste_name)'));
+    }
+
+    private function canUseRollup(array $filters): bool
+    {
+        if (! SchemaCache::hasTable('tb_report_weight_daily')) {
+            return false;
+        }
+        foreach (['route_id', 'hospital_id', 'factory_id', 'driver_id', 'car_id', 'worker_id', 'waste_type_id'] as $key) {
+            if ((int) ($filters[$key] ?? 0) > 0) {
+                return false;
+            }
+        }
+        if (($filters['record_no'] ?? '') !== '') {
+            return false;
+        }
+
+        $coverage = DB::table('tb_report_weight_daily')
+            ->whereBetween('doc_date', [$filters['date_from'], $filters['date_to']])
+            ->selectRaw('MIN(doc_date) as min_d, MAX(doc_date) as max_d, COUNT(DISTINCT doc_date) as days')
+            ->first();
+        if (! $coverage || ! $coverage->min_d) {
+            return false;
+        }
+
+        $expectedDays = Carbon::parse($filters['date_from'])->diffInDays(Carbon::parse($filters['date_to'])) + 1;
+
+        return (int) $coverage->days >= $expectedDays
+            && $coverage->min_d <= $filters['date_from']
+            && $coverage->max_d >= $filters['date_to'];
+    }
+
+    private function paginateSummaryRows(array $filters, Request $request): LengthAwarePaginator
+    {
+        return $this->summaryQuery($filters)
+            ->paginate($filters['per_page'], ['*'], 'page', max(1, (int) $request->input('page', 1)))
+            ->appends($request->query());
+    }
+
+    private function paginateDetailRows(array $filters, Request $request, string $mode): LengthAwarePaginator
+    {
+        $paginator = $this->perTransactionQuery($filters)
+            ->paginate($filters['per_page'], ['*'], 'page', max(1, (int) $request->input('page', 1)))
+            ->appends($request->query());
+
+        $mapped = $this->mapDetailRows(collect($paginator->items()), $mode);
+        $paginator->setCollection($mapped);
+
+        return $paginator;
     }
 
     /**
-     * @param  Collection<int, object>  $agg
+     * @param  Collection<int, object>  $rows
      * @return Collection<int, object>
      */
-    private function summaryRows(Collection $agg): Collection
+    private function mapDetailRows(Collection $rows, string $mode): Collection
     {
-        return $agg
-            ->groupBy(function ($row) {
-                return ((int) $row->hospital_id).'|'.((int) ($row->waste_type_id ?? 0)).'|'.((int) ($row->route_parent_zone_id ?? 0));
-            })
-            ->map(function (Collection $group) {
-                $first = $group->first();
+        return $rows->map(function ($row) use ($mode) {
+            if ($mode === self::MODE_INSPECTION) {
+                $note = trim((string) ($row->waste_name ?? ''));
 
                 return (object) [
-                    'route_code' => $first->route_code,
-                    'route_name' => $first->route_name,
-                    'hospital_id' => $first->hospital_id,
-                    'hospital_code' => $first->hospital_code,
-                    'hospital_name' => $first->hospital_name,
-                    'waste_type_id' => $first->waste_type_id,
-                    'waste_name' => $first->waste_name,
-                    'tank_weight' => round((float) $group->sum('tank_weight'), 2),
-                    'waste_weight' => round((float) $group->sum('waste_weight'), 2),
-                    'total_weight' => round((float) $group->sum('total_weight'), 2),
-                    'txn_count' => $group->count(),
-                    'tank_count' => (int) $group->sum('tank_count'),
+                    'doc_date' => $row->doc_date,
+                    'transaction_id' => $row->transaction_id,
+                    'ref_no' => $row->ref_no,
+                    'hospital_id' => $row->hospital_id,
+                    'hospital_name' => $row->hospital_name,
+                    'waste_name' => $row->waste_name,
+                    'tank_weight' => round((float) $row->tank_weight, 2),
+                    'waste_weight' => round((float) $row->waste_weight, 2),
+                    'total_weight' => round((float) $row->total_weight, 2),
+                    'driver_name' => $row->driver_name,
+                    'note' => $note !== '' ? $note : '—',
+                    'reference_doc' => '',
                 ];
-            })
-            ->values()
-            ->sortBy([
-                ['route_code', 'asc'],
-                ['hospital_name', 'asc'],
-                ['waste_name', 'asc'],
-            ])
-            ->values();
-    }
+            }
 
-    /**
-     * @param  Collection<int, object>  $agg
-     * @param  array<string, mixed>  $filters
-     * @return Collection<int, object>
-     */
-    private function inspectionRows(Collection $agg, array $filters): Collection
-    {
-        $rows = $agg;
-        if ($filters['hospital_id'] > 0) {
-            $rows = $rows->where('hospital_id', $filters['hospital_id'])->values();
-        }
-
-        return $rows->map(function ($row) {
-            $note = trim((string) ($row->waste_name ?? ''));
-
-            return (object) [
-                'doc_date' => $row->doc_date,
-                'transaction_id' => $row->transaction_id,
-                'ref_no' => $row->ref_no,
-                'hospital_id' => $row->hospital_id,
-                'hospital_name' => $row->hospital_name,
-                'waste_name' => $row->waste_name,
-                'tank_weight' => round((float) $row->tank_weight, 2),
-                'waste_weight' => round((float) $row->waste_weight, 2),
-                'total_weight' => round((float) $row->total_weight, 2),
-                'driver_name' => $row->driver_name,
-                'note' => $note !== '' ? $note : '—',
-                'reference_doc' => '',
-            ];
-        })->values();
-    }
-
-    /**
-     * @param  Collection<int, object>  $agg
-     * @param  array<string, mixed>  $filters
-     * @return Collection<int, object>
-     */
-    private function hospitalDetailRows(Collection $agg, array $filters): Collection
-    {
-        $rows = $agg;
-        if ($filters['hospital_id'] > 0) {
-            $rows = $rows->where('hospital_id', $filters['hospital_id'])->values();
-        }
-
-        return $rows->map(function ($row) {
             return (object) [
                 'doc_date' => $row->doc_date,
                 'transaction_id' => $row->transaction_id,
@@ -327,17 +423,36 @@ class CollectionWeightReportService
     }
 
     /**
-     * @param  Collection<int, object>  $agg
      * @return array{tank_weight: float, waste_weight: float, total_weight: float, txn_count: int, tank_count: int}
      */
-    private function totalsFromRows(Collection $agg): array
+    private function totalsFromSql(array $filters): array
     {
+        if ($this->canUseRollup($filters)) {
+            $row = DB::table('tb_report_weight_daily')
+                ->whereBetween('doc_date', [$filters['date_from'], $filters['date_to']])
+                ->selectRaw('COALESCE(SUM(tank_weight), 0) as tank_weight')
+                ->selectRaw('COALESCE(SUM(waste_weight), 0) as waste_weight')
+                ->selectRaw('COALESCE(SUM(total_weight), 0) as total_weight')
+                ->selectRaw('COALESCE(SUM(txn_count), 0) as txn_count')
+                ->selectRaw('COALESCE(SUM(tank_count), 0) as tank_count')
+                ->first();
+        } else {
+            $row = DB::query()
+                ->fromSub($this->perTransactionQuery($filters), 'txn')
+                ->selectRaw('COALESCE(SUM(txn.tank_weight), 0) as tank_weight')
+                ->selectRaw('COALESCE(SUM(txn.waste_weight), 0) as waste_weight')
+                ->selectRaw('COALESCE(SUM(txn.total_weight), 0) as total_weight')
+                ->selectRaw('COUNT(*) as txn_count')
+                ->selectRaw('COALESCE(SUM(txn.tank_count), 0) as tank_count')
+                ->first();
+        }
+
         return [
-            'tank_weight' => round((float) $agg->sum('tank_weight'), 2),
-            'waste_weight' => round((float) $agg->sum('waste_weight'), 2),
-            'total_weight' => round((float) $agg->sum('total_weight'), 2),
-            'txn_count' => $agg->count(),
-            'tank_count' => (int) $agg->sum('tank_count'),
+            'tank_weight' => round((float) ($row->tank_weight ?? 0), 2),
+            'waste_weight' => round((float) ($row->waste_weight ?? 0), 2),
+            'total_weight' => round((float) ($row->total_weight ?? 0), 2),
+            'txn_count' => (int) ($row->txn_count ?? 0),
+            'tank_count' => (int) ($row->tank_count ?? 0),
         ];
     }
 
@@ -349,6 +464,10 @@ class CollectionWeightReportService
         $parts = [
             'ระหว่างวันที่ '.$this->thDate($filters['date_from']).' ถึงวันที่ '.$this->thDate($filters['date_to']),
         ];
+
+        if (! empty($filters['date_capped'])) {
+            $parts[] = '(จำกัดไม่เกิน '.$filters['max_range_days'].' วัน)';
+        }
 
         if ($filters['route_id'] > 0 && SchemaCache::hasTable('tb_parent_zone')) {
             $route = DB::table('tb_parent_zone')->where('id', $filters['route_id'])->first();
