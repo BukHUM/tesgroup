@@ -68,34 +68,22 @@
             font-size: 9.5pt;
             font-weight: bold;
         }
+        /*
+         * TH Sarabun ใช้ line box ~1.46em ต่อ line-height 1.0 และวาง baseline ค่อนไปทางล่างของกล่อง
+         * จึงต้องบีบ line-height และเพิ่ม padding-bottom เพื่อให้ตัวอักษรอยู่กลางแถวจริง
+         */
         table.grid th,
         table.grid td {
             border: 1px solid #333;
-            padding: 0;
-            vertical-align: middle !important;
+            padding: 0 4px 2px;
+            line-height: 0.95;
+            vertical-align: middle;
         }
         table.grid th {
             background: #f0f0f0;
             font-weight: bold;
             text-align: center;
             font-size: 9pt;
-        }
-        table.grid .inner {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        table.grid .inner td {
-            border: none !important;
-            padding: 3px 4px;
-            vertical-align: middle !important;
-            line-height: 1.2;
-            font-size: 9.5pt;
-            font-weight: bold;
-        }
-        table.grid th .inner td {
-            font-size: 9pt;
-            padding: 4px 3px;
-            text-align: center;
         }
         .right { text-align: right; }
         .center { text-align: center; }
@@ -158,15 +146,15 @@
     <table class="grid">
         <thead>
             <tr>
-                <th style="width:5%" valign="middle"><table class="inner"><tr><td>ลำดับ</td></tr></table></th>
-                <th style="width:9%" valign="middle"><table class="inner"><tr><td>วันที่</td></tr></table></th>
-                <th style="width:13%" valign="middle"><table class="inner"><tr><td>เลขที่บันทึก</td></tr></table></th>
-                <th style="width:9%" valign="middle"><table class="inner"><tr><td>เอกสารอ้างอิง</td></tr></table></th>
-                <th style="width:9%" valign="middle"><table class="inner"><tr><td>นน.ถัง</td></tr></table></th>
-                <th style="width:10%" valign="middle"><table class="inner"><tr><td>นน.มูลฝอย</td></tr></table></th>
-                <th style="width:11%" valign="middle"><table class="inner"><tr><td>นน.ถัง+มูลฝอย</td></tr></table></th>
-                <th style="width:15%" valign="middle"><table class="inner"><tr><td>พนง.ขับรถ</td></tr></table></th>
-                <th style="width:19%" valign="middle"><table class="inner"><tr><td>หมายเหตุ</td></tr></table></th>
+                <th style="width:5%">ลำดับ</th>
+                <th style="width:9%">วันที่</th>
+                <th style="width:13%">เลขที่บันทึก</th>
+                <th style="width:9%">เอกสารอ้างอิง</th>
+                <th style="width:9%">นน.ถัง</th>
+                <th style="width:10%">นน.มูลฝอย</th>
+                <th style="width:11%">นน.ถัง+มูลฝอย</th>
+                <th style="width:15%">พนง.ขับรถ</th>
+                <th style="width:19%">หมายเหตุ</th>
             </tr>
         </thead>
         <tbody>
@@ -184,19 +172,19 @@
                     }
                 @endphp
                 <tr>
-                    <td class="center" valign="middle"><table class="inner"><tr><td class="center">{{ $i + 1 }}</td></tr></table></td>
-                    <td class="center" valign="middle"><table class="inner"><tr><td class="center">{{ $date }}</td></tr></table></td>
-                    <td valign="middle"><table class="inner"><tr><td>{{ $ref }}</td></tr></table></td>
-                    <td class="center" valign="middle"><table class="inner"><tr><td class="center">{{ $row->reference_doc ?: '—' }}</td></tr></table></td>
-                    <td class="right" valign="middle"><table class="inner"><tr><td class="right">{{ $fmt($row->tank_weight) }}</td></tr></table></td>
-                    <td class="right" valign="middle"><table class="inner"><tr><td class="right">{{ $fmt($row->waste_weight) }}</td></tr></table></td>
-                    <td class="right" valign="middle"><table class="inner"><tr><td class="right">{{ $fmt($row->total_weight) }}</td></tr></table></td>
-                    <td valign="middle"><table class="inner"><tr><td>{{ $row->driver_name ?: '—' }}</td></tr></table></td>
-                    <td valign="middle"><table class="inner"><tr><td>{{ $note }}</td></tr></table></td>
+                    <td class="center">{{ $i + 1 }}</td>
+                    <td class="center">{{ $date }}</td>
+                    <td>{{ $ref }}</td>
+                    <td class="center">{{ $row->reference_doc ?: '—' }}</td>
+                    <td class="right">{{ $fmt($row->tank_weight) }}</td>
+                    <td class="right">{{ $fmt($row->waste_weight) }}</td>
+                    <td class="right">{{ $fmt($row->total_weight) }}</td>
+                    <td>{{ $row->driver_name ?: '—' }}</td>
+                    <td>{{ $note }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="9" class="center" valign="middle"><table class="inner"><tr><td class="center">ไม่พบข้อมูลตามเงื่อนไข</td></tr></table></td>
+                    <td colspan="9" class="center">ไม่พบข้อมูลตามเงื่อนไข</td>
                 </tr>
             @endforelse
             @if($rows->isNotEmpty())
@@ -207,11 +195,11 @@
                     };
                 @endphp
                 <tr>
-                    <td colspan="4" class="right" valign="middle"><table class="inner"><tr><td class="right"><strong>รวมน้ำหนัก</strong></td></tr></table></td>
-                    <td class="right" valign="middle"><table class="inner"><tr><td class="right"><strong>{{ $fmt($totals['tank_weight'] ?? 0) }}</strong></td></tr></table></td>
-                    <td class="right" valign="middle"><table class="inner"><tr><td class="right"><strong>{{ $fmt($totals['waste_weight'] ?? 0) }}</strong></td></tr></table></td>
-                    <td class="right" valign="middle"><table class="inner"><tr><td class="right"><strong>{{ $fmt($totals['total_weight'] ?? 0) }}</strong></td></tr></table></td>
-                    <td colspan="2" valign="middle"></td>
+                    <td colspan="4" class="right"><strong>รวมน้ำหนัก</strong></td>
+                    <td class="right"><strong>{{ $fmt($totals['tank_weight'] ?? 0) }}</strong></td>
+                    <td class="right"><strong>{{ $fmt($totals['waste_weight'] ?? 0) }}</strong></td>
+                    <td class="right"><strong>{{ $fmt($totals['total_weight'] ?? 0) }}</strong></td>
+                    <td colspan="2"></td>
                 </tr>
             @endif
         </tbody>
