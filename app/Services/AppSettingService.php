@@ -71,7 +71,10 @@ class AppSettingService
             }
 
             $raw = $rows[$key] ?? null;
-            $this->resolved[$key] = ($raw !== null && $raw !== '') ? $raw : $default;
+            $value = ($raw !== null && $raw !== '') ? $raw : $default;
+            $this->resolved[$key] = $value;
+            // Seed Laravel cache so later requests / other get() paths skip per-key SELECTs.
+            Cache::put($this->cacheKey($key), $value, 3600);
         }
     }
 

@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 class DatabaseCacheRetentionService
 {
+    private bool $settingsWarmed = false;
+
     public function __construct(
         private readonly AppSettingService $settings,
     ) {}
@@ -16,6 +18,25 @@ class DatabaseCacheRetentionService
     public function isDatabaseDriver(): bool
     {
         return config('cache.default') === 'database';
+    }
+
+    /**
+     * Load both prune settings in one query (avoids duplicate tb_app_settings lookups).
+     */
+    private function ensureSettingsWarmed(): void
+    {
+        if ($this->settingsWarmed) {
+            return;
+        }
+
+        $this->settings->warmUp([
+            (string) config('cache_retention.setting_auto_prune_enabled') => null,
+            (string) config('cache_retention.setting_auto_prune_interval_hours') => (string) (int) config(
+                'cache_retention.auto_prune_interval_hours_default',
+                6
+            ),
+        ]);
+        $this->settingsWarmed = true;
     }
 
     public function cacheTable(): string
@@ -40,6 +61,8 @@ class DatabaseCacheRetentionService
 
     public function autoPruneEnabled(): bool
     {
+        $this->ensureSettingsWarmed();
+
         $default = (bool) config('cache_retention.auto_prune_enabled_default', true);
         $raw = $this->settings->get((string) config('cache_retention.setting_auto_prune_enabled'));
 
@@ -60,6 +83,8 @@ class DatabaseCacheRetentionService
 
     public function autoPruneIntervalHours(): int
     {
+        $this->ensureSettingsWarmed();
+
         $default = (int) config('cache_retention.auto_prune_interval_hours_default', 6);
         $hours = $this->settings->getInt(
             (string) config('cache_retention.setting_auto_prune_interval_hours'),
