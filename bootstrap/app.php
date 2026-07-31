@@ -47,5 +47,23 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // มือถือรายงาน 502 พร้อมข้อความ 405 ("GET ... resolve-backlog") ทั้งที่แอปยิง POST —
+        // เก็บ header ของคำขอ 405 ฝั่ง api ไว้ดูว่าใคร/อะไร แปลง method ระหว่างทาง (proxy, redirect)
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException $e, \Illuminate\Http\Request $request) {
+            if ($request->is('api/*')) {
+                \Illuminate\Support\Facades\Log::warning('[HTTP 405] method not allowed on api route', [
+                    'method' => $request->method(),
+                    'path' => $request->path(),
+                    'ip' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                    'x_forwarded_for' => $request->header('x-forwarded-for'),
+                    'via' => $request->header('via'),
+                    'referer' => $request->header('referer'),
+                    'has_authorization' => $request->hasHeader('authorization'),
+                    'query' => $request->getQueryString(),
+                ]);
+            }
+
+            return null; // ใช้ response 405 ปกติของ framework ต่อ
+        });
     })->create();

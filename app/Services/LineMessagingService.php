@@ -140,6 +140,7 @@ class LineMessagingService
 
         try {
             $response = Http::withToken($this->accessToken())
+                ->connectTimeout(5)
                 ->timeout(15)
                 ->post($url, $body);
 
@@ -181,6 +182,7 @@ class LineMessagingService
 
         try {
             $response = Http::withToken($this->accessToken())
+                ->connectTimeout(5)
                 ->timeout(10)
                 ->get(config('line.api_base').'/profile/'.$lineUserId);
 

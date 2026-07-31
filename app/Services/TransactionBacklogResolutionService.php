@@ -79,10 +79,13 @@ class TransactionBacklogResolutionService
         /** @var array<string, Transaction> $batchTargets hospital_id|date => primary row */
         $batchTargets = [];
 
+        /** @var list<array{source_id: int, result: array<string, mixed>}> $pendingNotifications */
+        $pendingNotifications = [];
+
         DB::transaction(function () use (
             $ids, $items, $action, $reasonCode, $reasonNote, $resolvedTargetDate, $resolver,
             $client, $batchId, $today, $sendLine, $allowInProgressCancel,
-            &$processed, &$skipped, &$resolutions, &$batchTargets
+            &$processed, &$skipped, &$resolutions, &$batchTargets, &$pendingNotifications
         ) {
             foreach ($ids as $id) {
                 /** @var Transaction|null $source */
@@ -140,20 +143,16 @@ class TransactionBacklogResolutionService
                 $resolutions[] = $result;
 
                 if ($sendLine) {
-                    $this->lineNotifier->notify(
-                        $source->fresh(['hospital']),
-                        $result['stored_action'],
-                        isset($result['target_transaction_id'])
-                            ? Transaction::find($result['target_transaction_id'])
-                            : null,
-                        $result['target_doc_date'] ? Carbon::parse($result['target_doc_date']) : null,
-                        $resolver,
-                        $reasonCode,
-                        $reasonNote,
-                    );
+                    $pendingNotifications[] = ['source_id' => $source->id, 'result' => $result];
                 }
             }
         });
+
+        // แจ้ง LINE หลัง commit เท่านั้น — การยิง HTTP ใน transaction ทำให้
+        // request ถูก proxy/php-fpm ตัดทิ้งทั้งก้อนเมื่อ LINE ช้า และ rollback งานที่ทำสำเร็จ
+        foreach ($pendingNotifications as $pending) {
+            $this->notifyAfterCommit($pending['source_id'], $pending['result'], $resolver, $reasonCode, $reasonNote);
+        }
 
         if ($processed > 0) {
             AuditLogRecorder::recordWorkflow('backlog_resolve_batch', 'transactions.resolve-backlog', null, [
@@ -171,6 +170,41 @@ class TransactionBacklogResolutionService
             'skipped' => $skipped,
             'resolutions' => $resolutions,
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $result
+     */
+    private function notifyAfterCommit(
+        int $sourceId,
+        array $result,
+        User $resolver,
+        string $reasonCode,
+        ?string $reasonNote,
+    ): void {
+        try {
+            $source = Transaction::query()->with('hospital')->find($sourceId);
+            if (! $source) {
+                return;
+            }
+
+            $this->lineNotifier->notify(
+                $source,
+                $result['stored_action'],
+                isset($result['target_transaction_id'])
+                    ? Transaction::find($result['target_transaction_id'])
+                    : null,
+                $result['target_doc_date'] ? Carbon::parse($result['target_doc_date']) : null,
+                $resolver,
+                $reasonCode,
+                $reasonNote,
+            );
+        } catch (\Throwable $e) {
+            Log::warning('[BACKLOG_RESOLVE] line notify failed', [
+                'source_transaction_id' => $sourceId,
+                'message' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
