@@ -15,6 +15,7 @@ use App\Models\WasteType;
 use App\Services\Reports\CheckInLocationReportService;
 use App\Services\Reports\ReportFilterOptionsService;
 use App\Services\Reports\ReportsHubService;
+use App\Services\TransactionPerformanceService;
 use App\Support\TransactionTables;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -106,6 +107,7 @@ class ReportController extends Controller
             'perPage' => $perPage,
             'catalog' => $hub->catalog(),
             'activeReportId' => $hub->activeCatalogId(page: 'daily'),
+            ...$this->cachedReportFilterLists(),
         ]);
     }
 
@@ -167,7 +169,23 @@ class ReportController extends Controller
             'perPage' => $perPage,
             'catalog' => $hub->catalog(),
             'activeReportId' => $hub->activeCatalogId(page: 'monthly'),
+            ...$this->cachedReportFilterLists(),
         ]);
+    }
+
+    /**
+     * Cached hospital/factory options for report filter dropdowns (avoid querying in Blade).
+     *
+     * @return array{hospitals: \Illuminate\Support\Collection, factories: \Illuminate\Support\Collection}
+     */
+    private function cachedReportFilterLists(): array
+    {
+        $perf = app(TransactionPerformanceService::class);
+
+        return [
+            'hospitals' => $perf->getHospitals(),
+            'factories' => $perf->getFactories(),
+        ];
     }
 
     private function resolveReportTransactionTable(string $dateFrom, string $dateTo): string
@@ -247,7 +265,10 @@ class ReportController extends Controller
             ->orderBy('transaction_count', 'desc')
             ->get();
 
-        return view('reports.waste-type', compact('wasteTypeStats', 'hospitalStats', 'startDate', 'endDate', 'hospitalId', 'factoryId'));
+        return view('reports.waste-type', array_merge(
+            compact('wasteTypeStats', 'hospitalStats', 'startDate', 'endDate', 'hospitalId', 'factoryId'),
+            $this->cachedReportFilterLists(),
+        ));
     }
 
     /**
@@ -309,7 +330,10 @@ class ReportController extends Controller
             ->orderBy('completion_rate', 'desc')
             ->get();
 
-        return view('reports.performance', compact('performanceMetrics', 'dailyTrends', 'hospitalPerformance', 'startDate', 'endDate', 'hospitalId', 'factoryId'));
+        return view('reports.performance', array_merge(
+            compact('performanceMetrics', 'dailyTrends', 'hospitalPerformance', 'startDate', 'endDate', 'hospitalId', 'factoryId'),
+            $this->cachedReportFilterLists(),
+        ));
     }
 
     /**

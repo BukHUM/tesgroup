@@ -36,9 +36,9 @@
                     <select id="hospital_id" name="hospital_id"
                             class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                         <option value="">ทุกโรงพยาบาล</option>
-                        @foreach(\App\Models\Hospital::active()->get() as $hospital)
-                            <option value="{{ $hospital->id }}" {{ $hospitalId == $hospital->id ? 'selected' : '' }}>
-                                {{ $hospital->hospital_name }}
+                        @foreach($hospitals as $hospital)
+                            <option value="{{ $hospital['id'] ?? $hospital->id }}" {{ (string) $hospitalId === (string) ($hospital['id'] ?? $hospital->id) ? 'selected' : '' }}>
+                                {{ $hospital['hospital_name'] ?? $hospital->hospital_name }}
                             </option>
                         @endforeach
                     </select>
@@ -48,9 +48,9 @@
                     <select id="factory_id" name="factory_id"
                             class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                         <option value="">ทุกโรงงาน</option>
-                        @foreach(\App\Models\Factory::active()->get() as $factory)
-                            <option value="{{ $factory->id }}" {{ $factoryId == $factory->id ? 'selected' : '' }}>
-                                {{ $factory->full_name }}
+                        @foreach($factories as $factory)
+                            <option value="{{ $factory['id'] ?? $factory->id }}" {{ (string) $factoryId === (string) ($factory['id'] ?? $factory->id) ? 'selected' : '' }}>
+                                {{ $factory['full_name'] ?? $factory->full_name }}
                             </option>
                         @endforeach
                     </select>

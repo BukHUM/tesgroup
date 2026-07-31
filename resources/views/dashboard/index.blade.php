@@ -33,5 +33,6 @@
 @endsection
 
 @push('scripts')
+@include('partials.chart-js')
 @include('dashboard.partials.scripts')
 @endpush

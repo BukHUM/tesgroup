@@ -217,12 +217,19 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        if (hasTransportChart) {
-            createChart(@json($period ?? 'today'));
-            initializePeriodButtons();
-        }
-        if (hasRevenueChart) createRevenueChart();
-        if (hasWeightChart) createWeightChart();
+        const bootCharts = () => {
+            if ((hasTransportChart || hasRevenueChart || hasWeightChart) && typeof Chart === 'undefined') {
+                document.addEventListener('tes:chart-ready', bootCharts, { once: true });
+                return;
+            }
+            if (hasTransportChart) {
+                createChart(@json($period ?? 'today'));
+                initializePeriodButtons();
+            }
+            if (hasRevenueChart) createRevenueChart();
+            if (hasWeightChart) createWeightChart();
+        };
+        bootCharts();
         initializeStatsCards();
         startDashboardClock();
         if (document.getElementById('web-users-count')) {

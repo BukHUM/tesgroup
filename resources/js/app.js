@@ -6,17 +6,19 @@ import { initFontSize } from './font-size';
 
 window.TesDate = { dateToLocalIso, isoToDisplay, localTodayIso, localYesterdayIso };
 
-// 1. Import Font Awesome CSS
 import '@fortawesome/fontawesome-free/css/all.css';
+import '@fontsource/prompt/300.css';
+import '@fontsource/prompt/400.css';
+import '@fontsource/prompt/500.css';
+import '@fontsource/prompt/600.css';
+import '@fontsource/prompt/700.css';
 
 initTheme();
 initFontSize();
 
-// 2. Import SweetAlert2
 import Swal from 'sweetalert2';
 import 'sweetalert2/dist/sweetalert2.min.css';
 
-// ทำให้ Swal พร้อมใช้งานได้ทั่วทั้งโปรเจกต์ (แบบ Global)
 window.Swal = Swal;
 
 /** Toast มุมล่างขวา — ไม่บัง header, ปิดด้วยกากบาทได้ */
@@ -45,7 +47,8 @@ window.showAppToast = function showAppToast(options = {}) {
     });
 };
 
-// Load page-specific scripts lazily
+import './admin/shell';
+
 if (document.getElementById('loginForm')) {
     import('./pages/login');
 }

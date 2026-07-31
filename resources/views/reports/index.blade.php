@@ -86,6 +86,7 @@
 @endsection
 
 @push('scripts')
+@include('partials.chart-js')
 <script>
 (function () {
     const dashboard = @json($dash);
@@ -104,7 +105,16 @@
         }
     }
 
+    function whenChartReady(fn) {
+        if (typeof Chart !== 'undefined') {
+            fn();
+            return;
+        }
+        document.addEventListener('tes:chart-ready', fn, { once: true });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
+        whenChartReady(function () {
         if (typeof Chart === 'undefined') return;
 
         const statusSum = (status.values || []).reduce((a, b) => a + Number(b), 0);
@@ -196,6 +206,7 @@
                 }
             });
         }
+        });
     });
 })();
 </script>

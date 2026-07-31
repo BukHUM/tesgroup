@@ -433,6 +433,38 @@ html.dark .search-highlight {
     color: #fff !important;
 }
 
+/* Alpine cloak + admin nav progress (mirrors portal) */
+[x-cloak] {
+    display: none !important;
+}
+
+.tes-nav-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10070;
+    height: 3px;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(90deg, #1e88e5, #42a5f5, #1e88e5);
+    background-size: 200% 100%;
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.tes-nav-progress--active {
+    opacity: 1;
+    animation: tes-nav-progress 1.1s ease-in-out infinite;
+    transform: scaleX(1);
+}
+
+@keyframes tes-nav-progress {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+}
+
 /* Mobile settings — subsection anchor nav (sticky within page scroll) */
 @media (min-width: 1024px) {
     .mobile-settings-anchor-nav {
