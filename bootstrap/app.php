@@ -45,6 +45,12 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\HandleApiAuthentication::class,
             \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
         ]);
+
+        // ปิด FastCGI หลังส่ง JSON แล้ว — งาน afterResponse (เช่น LINE backlog)
+        // รันต่อได้โดยไม่ให้มือถือรอจน timeout/502
+        $middleware->api(append: [
+            \App\Http\Middleware\FinishFastCgiRequest::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // มือถือรายงาน 502 พร้อมข้อความ 405 ("GET ... resolve-backlog") ทั้งที่แอปยิง POST —

@@ -10,8 +10,12 @@ import 'package:flutterapp/utils/token_secure_store.dart';
 class BacklogResolutionApi {
   BacklogResolutionApi._();
 
-  static const String _reasonsPath = 'api/mobile/transactions/backlog-reasons';
-  static const String _resolvePath = 'api/mobile/transactions/resolve-backlog';
+  // ใช้ path แบบ mobiletransection/* ให้สอดคล้อง endpoint อื่นที่ staging รับ POST ได้
+  // fallback เป็น path เดิมถ้าเซิร์ฟเวอร์ยังไม่ deploy alias
+  static const String _reasonsPath = 'api/mobiletransection/backlog-reasons';
+  static const String _reasonsPathLegacy = 'api/mobile/transactions/backlog-reasons';
+  static const String _resolvePath = 'api/mobiletransection/resolve-backlog';
+  static const String _resolvePathLegacy = 'api/mobile/transactions/resolve-backlog';
 
   /// Fallback เมื่อเซิร์ฟเวอร์ยังไม่ส่ง [max_batch] (ต้องสอดคล้อง TransactionBacklogScope::MAX_BATCH)
   static const int defaultMaxBatch = 500;
@@ -19,11 +23,18 @@ class BacklogResolutionApi {
   static Future<BacklogResolutionOptions?> fetchOptions() async {
     final headers = await _authHeaders();
     try {
-      final res = await AppApiClient.instance.get(
+      var res = await AppApiClient.instance.get(
         _reasonsPath,
         headers: headers,
         timeout: AppApiClient.defaultGetTimeout,
       );
+      if (res.statusCode == 404) {
+        res = await AppApiClient.instance.get(
+          _reasonsPathLegacy,
+          headers: headers,
+          timeout: AppApiClient.defaultGetTimeout,
+        );
+      }
       if (res.statusCode != 200) {
         _log(
           'reasons → ${res.statusCode}',
@@ -163,11 +174,19 @@ class BacklogResolutionApi {
     };
 
     try {
-      final res = await AppApiClient.instance.post(
+      var res = await AppApiClient.instance.post(
         _resolvePath,
         headers: headers,
         body: json.encode(payload),
       );
+      if (res.statusCode == 404) {
+        _log('resolve alias 404 — fallback legacy path');
+        res = await AppApiClient.instance.post(
+          _resolvePathLegacy,
+          headers: headers,
+          body: json.encode(payload),
+        );
+      }
       Map<String, dynamic>? decoded;
       try {
         final raw = json.decode(res.body);
@@ -255,9 +274,12 @@ class BacklogResolutionApi {
           'ตรวจสอบ URL เซิร์ฟเวอร์ในแอปว่าตรงกับที่ระบบใช้จริง (http/https) '
           'แล้วลองใหม่';
     }
-    if (statusCode == 405) {
-      return 'เซิร์ฟเวอร์ไม่รับคำขอนี้ (405) — เวอร์ชันเซิร์ฟเวอร์กับแอปไม่ตรงกัน '
-          'หรือถูกเปลี่ยนเส้นทางระหว่างทาง; แจ้งผู้ดูแลระบบ';
+    if (statusCode == 405 ||
+        (statusCode == 502 &&
+            body.contains('GET method is not supported') &&
+            body.contains('resolve-backlog'))) {
+      return 'เซิร์ฟเวอร์ยังไม่รับคำขอนี้ (502/405) — ต้อง deploy โค้ดล่าสุดบน staging '
+          'แล้ว hot restart แอป; ถ้ายังไม่หาย แจ้งผู้ดูแลระบบตรวจ proxy';
     }
     if (statusCode == 401) {
       return 'เซสชันหมดอายุหรือยังไม่ได้เข้าสู่ระบบ — ออกจากระบบแล้วเข้าใหม่';

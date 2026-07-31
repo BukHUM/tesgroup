@@ -118,6 +118,33 @@ class MobileBacklogResolutionHttpTest extends TestCase
             ->assertJsonPath('message', 'จัดการงานค้างสำเร็จ 1 รายการ');
     }
 
+    public function test_resolve_alias_mobiletransection_path_works(): void
+    {
+        $user = $this->createAdminUser();
+        Sanctum::actingAs(MyUser::query()->findOrFail($user->id));
+
+        $this->mock(TransactionBacklogResolutionService::class, function ($mock) {
+            $mock->shouldReceive('apply')
+                ->once()
+                ->andReturn([
+                    'processed' => 1,
+                    'skipped' => [],
+                    'batch_id' => 'batch-alias',
+                    'resolutions' => [],
+                ]);
+        });
+
+        $response = $this->postJson('/api/mobiletransection/resolve-backlog', [
+            'ids' => [202],
+            'action' => 'cancel',
+            'reason_code' => 'other',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('processed', 1);
+    }
+
     public function test_resolve_returns_422_with_skip_reason_when_none_processed(): void
     {
         $user = $this->createAdminUser();

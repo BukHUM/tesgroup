@@ -148,10 +148,14 @@ class TransactionBacklogResolutionService
             }
         });
 
-        // แจ้ง LINE หลัง commit เท่านั้น — การยิง HTTP ใน transaction ทำให้
-        // request ถูก proxy/php-fpm ตัดทิ้งทั้งก้อนเมื่อ LINE ช้า และ rollback งานที่ทำสำเร็จ
+        // แจ้ง LINE หลังส่ง HTTP response แล้ว — ถ้ายิง sync ก่อน return
+        // มือถือยังเจอ 502 เมื่อ LINE/เครือข่ายช้า แม้ commit ไปแล้ว
         foreach ($pendingNotifications as $pending) {
-            $this->notifyAfterCommit($pending['source_id'], $pending['result'], $resolver, $reasonCode, $reasonNote);
+            $sourceId = $pending['source_id'];
+            $result = $pending['result'];
+            dispatch(function () use ($sourceId, $result, $resolver, $reasonCode, $reasonNote): void {
+                $this->notifyAfterCommit($sourceId, $result, $resolver, $reasonCode, $reasonNote);
+            })->afterResponse();
         }
 
         if ($processed > 0) {

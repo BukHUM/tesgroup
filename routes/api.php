@@ -226,6 +226,14 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     Route::post('/mobile/transaction/check-out', [MobileLineController::class, 'checkOut']);
     Route::get('/mobile/transactions/backlog-reasons', [MobileBacklogResolutionController::class, 'reasonOptions']);
     Route::post('/mobile/transactions/resolve-backlog', [MobileBacklogResolutionController::class, 'resolve']);
+    // Alias ให้ตรงสไตล์ path อื่นของแอป (hos/fac) — บาง proxy ที่ staging
+    // จัดการ /api/mobile/transactions/* แปลก ทำให้มือถือได้ 502 + body 405
+    foreach (['/mobiletransaction/resolve-backlog', '/mobiletransection/resolve-backlog'] as $resolveBacklogPath) {
+        Route::post($resolveBacklogPath, [MobileBacklogResolutionController::class, 'resolve']);
+    }
+    foreach (['/mobiletransaction/backlog-reasons', '/mobiletransection/backlog-reasons'] as $backlogReasonsPath) {
+        Route::get($backlogReasonsPath, [MobileBacklogResolutionController::class, 'reasonOptions']);
+    }
     Route::post('/mobiletransaction/start-departure', [MobileLineController::class, 'startDeparture']);
     Route::post('/mobiletransaction/report-location', [MobileLineController::class, 'reportLocation'])
         ->middleware('throttle:120,1');
