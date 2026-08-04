@@ -11,7 +11,7 @@
     <p class="mb-1 text-sm font-medium text-gray-800">
         เวลาเข้าเก็บขน <span class="font-normal text-gray-400">(ตารางรายสัปดาห์)</span>
     </p>
-    <p class="{{ $fh }} mb-4">24 ชม. — กำหนดวันและช่วงเวลาแยกตามวัน ระบบจะสร้างรายการซ้ำตามตารางนี้จนถึงวันสิ้นสุดที่กำหนด</p>
+    <p class="{{ $fh }} mb-4">24 ชม. — พิมพ์ตัวเลขอย่างเดียว (เช่น 0900 → 09:00) กำหนดวันและช่วงเวลาแยกตามวัน ระบบจะสร้างรายการซ้ำตามตารางนี้จนถึงวันสิ้นสุดที่กำหนด</p>
 
     <div class="mb-4 flex flex-wrap items-center gap-2">
         <span class="w-full text-xs font-medium text-gray-600 sm:w-auto">ตั้งค่าเร็ว:</span>
@@ -59,7 +59,7 @@
     </div>
 
     <p class="{{ $fh }} mt-3">
-        รูปแบบ 24 ชม. — บังคับเฉพาะ<strong>เวลาเข้า</strong> เช่น <span class="font-mono">09:00</span> หรือ <span class="font-mono">09:00</span> ถึง <span class="font-mono">11:00</span>
+        รูปแบบ 24 ชม. — พิมพ์ตัวเลขอย่างเดียว (เช่น <span class="font-mono">0900</span>) ระบบค้าง <span class="font-mono">:</span> ให้อัตโนมัติ — บังคับเฉพาะ<strong>เวลาเข้า</strong>
     </p>
 
     <input type="hidden" name="repeat_schedule_json" id="repeat_schedule_json" value="">

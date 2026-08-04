@@ -93,7 +93,7 @@
     </div>
 
     <p class="{{ $fh }}">
-        รูปแบบ 24 ชม. — บังคับเฉพาะ<strong>เวลาเข้า</strong> เช่น <span class="font-mono">09:00</span> หรือ <span class="font-mono">09:00</span> ถึง <span class="font-mono">11:00</span>
+        รูปแบบ 24 ชม. — พิมพ์ตัวเลขอย่างเดียว (เช่น <span class="font-mono">0900</span>) ระบบค้าง <span class="font-mono">:</span> ให้อัตโนมัติ — บังคับเฉพาะ<strong>เวลาเข้า</strong>
     </p>
 
     <input type="hidden" name="collection_schedule_json" id="collection_schedule_json" value="">

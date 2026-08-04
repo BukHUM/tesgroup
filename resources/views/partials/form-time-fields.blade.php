@@ -48,9 +48,10 @@
                inputmode="numeric"
                autocomplete="off"
                placeholder="09:00"
+               data-time-hhmm
                @if($timeInRequired) required @endif
                class="{{ $fc }} max-w-[9rem] font-mono text-base @error('time_in') border-red-500 @enderror">
-        <p class="{{ $fh }}">รูปแบบ 24 ชม. เช่น <span class="font-mono">09:00</span> หรือ <span class="font-mono">17:30</span></p>
+        <p class="{{ $fh }}">พิมพ์ตัวเลขอย่างเดียว เช่น <span class="font-mono">0900</span> → <span class="font-mono">09:00</span> (ค้างเครื่องหมาย : ให้อัตโนมัติ)</p>
         @error('time_in')
             <p class="{{ $fe }}">{{ $message }}</p>
         @enderror
@@ -65,8 +66,9 @@
                inputmode="numeric"
                autocomplete="off"
                placeholder="17:00"
+               data-time-hhmm
                class="{{ $fc }} max-w-[9rem] font-mono text-base @error('time_out') border-red-500 @enderror">
-        <p class="{{ $fh }}">รูปแบบ 24 ชม. เช่น <span class="font-mono">08:00</span> หรือ <span class="font-mono">18:30</span></p>
+        <p class="{{ $fh }}">พิมพ์ตัวเลขอย่างเดียว เช่น <span class="font-mono">1730</span> → <span class="font-mono">17:30</span></p>
         @error('time_out')
             <p class="{{ $fe }}">{{ $message }}</p>
         @enderror

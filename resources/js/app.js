@@ -1,10 +1,19 @@
 import './bootstrap';
 import './list-clickable-rows';
 import { dateToLocalIso, isoToDisplay, localTodayIso, localYesterdayIso } from './date-local';
+import {
+    initTimeHhmmMask,
+    maskHhmmPartial,
+    normalizeHhmm,
+    applyHhmmMask,
+} from './time-hhmm-mask';
 import { initTheme } from './theme';
 import { initFontSize } from './font-size';
 
 window.TesDate = { dateToLocalIso, isoToDisplay, localTodayIso, localYesterdayIso };
+window.TesTimeHhmm = { mask: maskHhmmPartial, normalize: normalizeHhmm, applyMask: applyHhmmMask };
+window.tesNormalizeTimeInput = normalizeHhmm;
+initTimeHhmmMask();
 
 import '@fortawesome/fontawesome-free/css/all.css';
 import '@fontsource/prompt/300.css';
