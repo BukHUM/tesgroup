@@ -335,6 +335,7 @@ class ParentZoneController extends Controller
             'parent_zone_name' => 'required|string|max:255',
             'inactive' => 'boolean',
             'mobile_allow_outside_factory_checkin' => 'nullable|boolean',
+            'mobile_skip_tank_on_truck' => 'nullable|boolean',
             'hospital_type_ids' => [
                 Rule::requiredIf(fn () => $request->boolean('apply_all_regions')),
                 'nullable',
@@ -364,6 +365,7 @@ class ParentZoneController extends Controller
         $routeName = trim((string) $request->parent_zone_name);
         $inactive = $request->boolean('inactive') ? 1 : 0;
         $allowOutsideFactory = $request->boolean('mobile_allow_outside_factory_checkin');
+        $skipTankOnTruck = $request->boolean('mobile_skip_tank_on_truck');
 
         if ($request->boolean('apply_all_regions')) {
             $duplicateAllRegions = ParentZone::query()
@@ -385,6 +387,7 @@ class ParentZoneController extends Controller
                 'parent_zone_name' => $routeName,
                 'inactive' => $inactive,
                 'mobile_allow_outside_factory_checkin' => $allowOutsideFactory,
+                'mobile_skip_tank_on_truck' => $skipTankOnTruck,
                 'update_by' => auth()->id() ?? 0,
             ]);
 
@@ -444,7 +447,7 @@ class ParentZoneController extends Controller
             }
         }
 
-        DB::transaction(function () use ($regionIds, $routeCode, $routeName, $inactive, $provinceIds, $allowOutsideFactory) {
+        DB::transaction(function () use ($regionIds, $routeCode, $routeName, $inactive, $provinceIds, $allowOutsideFactory, $skipTankOnTruck) {
             foreach ($regionIds as $regionId) {
                 $route = ParentZone::create([
                     'parent_id' => (int) $regionId,
@@ -453,6 +456,7 @@ class ParentZoneController extends Controller
                     'parent_zone_name' => $routeName,
                     'inactive' => $inactive,
                     'mobile_allow_outside_factory_checkin' => $allowOutsideFactory,
+                    'mobile_skip_tank_on_truck' => $skipTankOnTruck,
                     'update_by' => auth()->id() ?? 0,
                 ]);
 
@@ -676,6 +680,7 @@ class ParentZoneController extends Controller
             ],
             'inactive' => 'boolean',
             'mobile_allow_outside_factory_checkin' => 'nullable|boolean',
+            'mobile_skip_tank_on_truck' => 'nullable|boolean',
             'hospital_type_ids' => [
                 Rule::requiredIf(fn () => $request->input('zone_kind') === 'route' && $request->boolean('applies_all_regions')),
                 'nullable',
@@ -774,6 +779,7 @@ class ParentZoneController extends Controller
             'parent_zone_name' => $request->parent_zone_name,
             'inactive' => $request->boolean('inactive') ? 1 : 0,
             'mobile_allow_outside_factory_checkin' => $isRoute && $request->boolean('mobile_allow_outside_factory_checkin'),
+            'mobile_skip_tank_on_truck' => $isRoute && $request->boolean('mobile_skip_tank_on_truck'),
             'update_by' => auth()->id() ?? 0,
         ]);
 
@@ -1103,6 +1109,7 @@ class ParentZoneController extends Controller
             'applies_all_regions' => (bool) $route->applies_all_regions,
             'inactive' => (int) $route->inactive,
             'mobile_allow_outside_factory_checkin' => (bool) ($route->mobile_allow_outside_factory_checkin ?? false),
+            'mobile_skip_tank_on_truck' => (bool) ($route->mobile_skip_tank_on_truck ?? false),
             'hospital_type_ids' => $route->hospitalTypes->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
             'thailand_province_ids' => $this->selectedProvinceIdsForRoute($route),
         ];
@@ -1121,6 +1128,10 @@ class ParentZoneController extends Controller
             $payload['mobile_allow_outside_factory_checkin'] = (bool) old(
                 'mobile_allow_outside_factory_checkin',
                 $payload['mobile_allow_outside_factory_checkin'] ?? false,
+            );
+            $payload['mobile_skip_tank_on_truck'] = (bool) old(
+                'mobile_skip_tank_on_truck',
+                $payload['mobile_skip_tank_on_truck'] ?? false,
             );
             $payload['hospital_type_ids'] = collect(old('hospital_type_ids', $payload['hospital_type_ids']))
                 ->map(fn ($id) => (int) $id)->filter(fn ($id) => $id > 0)->values()->all();

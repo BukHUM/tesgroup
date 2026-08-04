@@ -405,6 +405,51 @@ class MobileRemoteConfigService
     }
 
     /**
+     * สายงานขยะถุงโยน — ไม่บังคับสแกนถังขึ้นรถก่อนเดินทาง
+     */
+    public function userWorkRouteSkipsTankOnTruck(User $user): bool
+    {
+        if (! SchemaCache::hasColumn('tb_parent_zone', 'mobile_skip_tank_on_truck')) {
+            return false;
+        }
+
+        $user->loadMissing('workRoutes');
+
+        return $user->workRoutes
+            ->contains(fn ($route) => (bool) ($route->mobile_skip_tank_on_truck ?? false));
+    }
+
+    /**
+     * บังคับสแกนถังขึ้นรถก่อนเดินทาง — ปิดอัตโนมัติถ้าพนักงานอยู่สายขยะถุงโยน
+     */
+    public function requireTankOnTruckBeforeDepartureForUser(?User $user): bool
+    {
+        if (! $this->requireTankOnTruckBeforeDeparture()) {
+            return false;
+        }
+
+        if ($user !== null && $this->userWorkRouteSkipsTankOnTruck($user)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * บังคับสแกนถังขึ้นรถก่อนเดินทางตามรหัสพนักงาน (โหลด User จาก DB)
+     */
+    public function requireTankOnTruckBeforeDepartureForDriver(?int $driverUserId): bool
+    {
+        if ($driverUserId === null || $driverUserId < 1) {
+            return $this->requireTankOnTruckBeforeDeparture();
+        }
+
+        return $this->requireTankOnTruckBeforeDepartureForUser(
+            User::query()->find($driverUserId)
+        );
+    }
+
+    /**
      * แสดงโรงกำจัดเริ่มงานทั้งหมดในแอป — รายบุคคล override ค่าทั้งระบบ
      */
     public function shouldShowAllStartWorkFactoriesForUser(User $user): bool
@@ -744,13 +789,14 @@ class MobileRemoteConfigService
                 'require_employee_before_departure' => $this->requireEmployeeBeforeDeparture(),
                 'require_car_before_departure' => $this->requireCarBeforeDeparture(),
                 'require_equipment_before_departure' => $this->requireEquipmentBeforeDeparture(),
-                'require_tank_on_truck_before_departure' => $this->requireTankOnTruckBeforeDeparture(),
+                'require_tank_on_truck_before_departure' => $this->requireTankOnTruckBeforeDepartureForDriver((int) $user->id),
+                'skip_tank_on_truck' => $this->userWorkRouteSkipsTankOnTruck($user),
                 'show_checkin_prepare_factory_selector' => $this->showCheckinPrepareFactorySelector(),
                 'client_logging_enabled' => app(MobileAppLoggingService::class)->clientLoggingEnabled(),
             ],
             'departure_prerequisites' => $this->shouldBypassDeparturePrerequisitesForUser($user)
                 ? [
-                    'requirements' => app(MobileDeparturePrerequisiteService::class)->requirementFlags(),
+                    'requirements' => app(MobileDeparturePrerequisiteService::class)->requirementFlags((int) $user->id),
                     'can_depart' => true,
                     'missing' => [],
                 ]

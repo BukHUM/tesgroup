@@ -80,7 +80,7 @@
                     @enderror
                 </div>
 
-                <div class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3">
+                <div class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 space-y-3">
                     <label class="inline-flex items-start gap-2 cursor-pointer">
                         <input type="checkbox" name="mobile_allow_outside_factory_checkin" value="1"
                                @checked(old('mobile_allow_outside_factory_checkin'))
@@ -88,6 +88,15 @@
                         <span>
                             <span class="block text-sm font-medium text-gray-800">เช็คอินนอกพื้นที่โรงกำจัดได้ (สายวิ่งหลายจังหวัด)</span>
                             <span class="block text-xs text-gray-600 mt-0.5">พนักงานในสายนี้สแกนเริ่มงานได้แม้อยู่นอกรัศมีโรงกำจัด — ระบบบันทึกพิกัดจริงและเตือนเมื่ออยู่นอกพื้นที่</span>
+                        </span>
+                    </label>
+                    <label class="inline-flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" name="mobile_skip_tank_on_truck" value="1"
+                               @checked(old('mobile_skip_tank_on_truck'))
+                               class="mt-1 rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                        <span>
+                            <span class="block text-sm font-medium text-gray-800">ขยะถุงโยน — ไม่ต้องสแกนถังขึ้นรถ</span>
+                            <span class="block text-xs text-gray-600 mt-0.5">พนักงานในสายนี้ข้ามขั้น「ถังมูลฝอยขึ้นรถ」ได้ — ยังต้องสแกนบัตร พนักงาน รถ และอุปกรณ์ตามที่ตั้งค่า</span>
                         </span>
                     </label>
                 </div>
@@ -187,7 +196,7 @@
                            maxlength="255" placeholder="เช่น สายเก็บกลางเมือง">
                 </div>
 
-                <div class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3">
+                <div class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 space-y-3">
                     <label class="inline-flex items-start gap-2 cursor-pointer">
                         <input type="checkbox" id="edit_mobile_allow_outside_factory_checkin"
                                name="mobile_allow_outside_factory_checkin" value="1"
@@ -195,6 +204,15 @@
                         <span>
                             <span class="block text-sm font-medium text-gray-800">เช็คอินนอกพื้นที่โรงกำจัดได้ (สายวิ่งหลายจังหวัด)</span>
                             <span class="block text-xs text-gray-600 mt-0.5">บันทึกพิกัดจริงตอนสแกน และเตือนเมื่ออยู่นอกรัศมีโรงกำจัดที่เลือก</span>
+                        </span>
+                    </label>
+                    <label class="inline-flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" id="edit_mobile_skip_tank_on_truck"
+                               name="mobile_skip_tank_on_truck" value="1"
+                               class="mt-1 rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                        <span>
+                            <span class="block text-sm font-medium text-gray-800">ขยะถุงโยน — ไม่ต้องสแกนถังขึ้นรถ</span>
+                            <span class="block text-xs text-gray-600 mt-0.5">พนักงานในสายนี้ข้ามขั้น「ถังมูลฝอยขึ้นรถ」ได้ในหน้าเช็คอินเตรียมงาน</span>
                         </span>
                     </label>
                 </div>

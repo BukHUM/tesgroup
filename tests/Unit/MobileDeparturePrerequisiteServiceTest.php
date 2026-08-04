@@ -17,7 +17,7 @@ class MobileDeparturePrerequisiteServiceTest extends TestCase
         $config->method('requireEmployeeBeforeDeparture')->willReturn(true);
         $config->method('requireCarBeforeDeparture')->willReturn(true);
         $config->method('requireEquipmentBeforeDeparture')->willReturn(false);
-        $config->method('requireTankOnTruckBeforeDeparture')->willReturn(false);
+        $config->method('requireTankOnTruckBeforeDepartureForDriver')->willReturn(false);
 
         $gate = $this->createMock(MobileCheckinGateService::class);
         $gate->method('evaluateForUser')->willReturn(['needs_checkin' => false]);
@@ -41,7 +41,7 @@ class MobileDeparturePrerequisiteServiceTest extends TestCase
         $config->method('requireEmployeeBeforeDeparture')->willReturn(false);
         $config->method('requireCarBeforeDeparture')->willReturn(true);
         $config->method('requireEquipmentBeforeDeparture')->willReturn(false);
-        $config->method('requireTankOnTruckBeforeDeparture')->willReturn(false);
+        $config->method('requireTankOnTruckBeforeDepartureForDriver')->willReturn(false);
 
         $gate = $this->createMock(MobileCheckinGateService::class);
         $endDay = $this->createMock(MobileEndDayCheckoutService::class);
@@ -60,7 +60,7 @@ class MobileDeparturePrerequisiteServiceTest extends TestCase
         $config->method('requireEmployeeBeforeDeparture')->willReturn(true);
         $config->method('requireCarBeforeDeparture')->willReturn(true);
         $config->method('requireEquipmentBeforeDeparture')->willReturn(true);
-        $config->method('requireTankOnTruckBeforeDeparture')->willReturn(false);
+        $config->method('requireTankOnTruckBeforeDepartureForDriver')->willReturn(false);
 
         $gate = $this->createMock(MobileCheckinGateService::class);
         $gate->method('evaluateForUser')->willReturn(['needs_checkin' => true]);
@@ -75,5 +75,25 @@ class MobileDeparturePrerequisiteServiceTest extends TestCase
         $this->assertStringContainsString('สแกนบัตรพนักงาน', $message);
         $this->assertStringContainsString('สแกนรถ', $message);
         $this->assertStringContainsString('สแกนอุปกรณ์', $message);
+    }
+
+    public function test_bag_waste_route_skips_tank_requirement(): void
+    {
+        $config = $this->createMock(MobileRemoteConfigService::class);
+        $config->method('requireEmployeeBeforeDeparture')->willReturn(false);
+        $config->method('requireCarBeforeDeparture')->willReturn(false);
+        $config->method('requireEquipmentBeforeDeparture')->willReturn(false);
+        $config->method('requireTankOnTruckBeforeDepartureForDriver')->willReturn(false);
+
+        $gate = $this->createMock(MobileCheckinGateService::class);
+        $endDay = $this->createMock(MobileEndDayCheckoutService::class);
+        $endDay->method('pendingShiftEntities')->willReturn(collect());
+
+        $service = new MobileDeparturePrerequisiteService($config, $gate, $endDay);
+        $status = $service->statusForDriver(5);
+
+        $this->assertTrue($status['can_depart']);
+        $this->assertFalse($status['requirements']['tank_on_truck']);
+        $this->assertSame([], $status['missing']);
     }
 }

@@ -396,6 +396,42 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertFalse($service->allowOutsideFactoryCheckinForUser($user));
     }
 
+    public function test_work_route_skip_tank_on_truck_disables_requirement_for_driver(): void
+    {
+        Schema::dropIfExists('tb_user_parent_zone');
+        Schema::dropIfExists('tb_parent_zone');
+        Schema::create('tb_parent_zone', function (Blueprint $table) {
+            $table->id();
+            $table->boolean('mobile_skip_tank_on_truck')->default(false);
+        });
+
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_require_tank_on_truck_before_departure', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $routeOff = new ParentZone;
+        $routeOff->id = 1;
+        $routeOff->mobile_skip_tank_on_truck = false;
+
+        $routeOn = new ParentZone;
+        $routeOn->id = 2;
+        $routeOn->mobile_skip_tank_on_truck = true;
+
+        $user = new User;
+        $user->id = 12;
+        $user->setRelation('workRoutes', collect([$routeOff, $routeOn]));
+
+        $this->assertTrue($service->requireTankOnTruckBeforeDeparture());
+        $this->assertTrue($service->userWorkRouteSkipsTankOnTruck($user));
+        $this->assertFalse($service->requireTankOnTruckBeforeDepartureForUser($user));
+
+        $user->setRelation('workRoutes', collect([$routeOff]));
+        $this->assertFalse($service->userWorkRouteSkipsTankOnTruck($user));
+        $this->assertTrue($service->requireTankOnTruckBeforeDepartureForUser($user));
+    }
+
     public function test_api_payload_includes_features_and_maintenance(): void
     {
         $service = app(MobileRemoteConfigService::class);

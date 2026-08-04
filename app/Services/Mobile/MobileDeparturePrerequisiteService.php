@@ -26,13 +26,13 @@ class MobileDeparturePrerequisiteService
      *     tank_on_truck: bool
      * }
      */
-    public function requirementFlags(): array
+    public function requirementFlags(?int $driverUserId = null): array
     {
         return [
             'employee' => $this->mobileConfig->requireEmployeeBeforeDeparture(),
             'car' => $this->mobileConfig->requireCarBeforeDeparture(),
             'equipment' => $this->mobileConfig->requireEquipmentBeforeDeparture(),
-            'tank_on_truck' => $this->mobileConfig->requireTankOnTruckBeforeDeparture(),
+            'tank_on_truck' => $this->mobileConfig->requireTankOnTruckBeforeDepartureForDriver($driverUserId),
         ];
     }
 
@@ -45,7 +45,7 @@ class MobileDeparturePrerequisiteService
      */
     public function statusForDriver(int $driverUserId): array
     {
-        $requirements = $this->requirementFlags();
+        $requirements = $this->requirementFlags($driverUserId);
         $missing = $this->missingForDriver($driverUserId, $requirements);
 
         return [

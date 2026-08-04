@@ -32,6 +32,7 @@ class ParentZone extends Model
         'parent_zone_name',
         'inactive',
         'mobile_allow_outside_factory_checkin',
+        'mobile_skip_tank_on_truck',
         'update_by',
     ];
 
@@ -41,6 +42,7 @@ class ParentZone extends Model
         'parent_id' => 'integer',
         'applies_all_regions' => 'boolean',
         'mobile_allow_outside_factory_checkin' => 'boolean',
+        'mobile_skip_tank_on_truck' => 'boolean',
     ];
 
     public function parentZone(): BelongsTo

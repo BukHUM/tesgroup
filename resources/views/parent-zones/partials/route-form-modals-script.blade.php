@@ -74,6 +74,11 @@
             outsideFactory.checked = Boolean(payload.mobile_allow_outside_factory_checkin);
         }
 
+        const skipTank = document.getElementById('edit_mobile_skip_tank_on_truck');
+        if (skipTank) {
+            skipTank.checked = Boolean(payload.mobile_skip_tank_on_truck);
+        }
+
         const returnToInput = document.getElementById('edit_return_to');
         if (returnToInput) {
             returnToInput.value = payload.return_to || '';
