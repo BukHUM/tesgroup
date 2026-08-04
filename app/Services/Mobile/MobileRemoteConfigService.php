@@ -6,6 +6,7 @@ use App\Support\SchemaCache;
 
 use App\Models\User;
 use App\Support\BacklogResolutionPolicy;
+use App\Support\TransactionCollectionMode;
 use App\Services\AppSettingService;
 use App\Support\MobileHomeLayoutDefinition;
 use Illuminate\Support\Facades\Cache;
@@ -420,7 +421,42 @@ class MobileRemoteConfigService
     }
 
     /**
-     * บังคับสแกนถังขึ้นรถก่อนเดินทาง — ปิดอัตโนมัติถ้าพนักงานอยู่สายขยะถุงโยน
+     * งานเก็บขนวันนี้ของพนักงานบังคับสแกนถังขึ้นรถหรือไม่
+     *
+     * @return bool|null true = มีงาน Y/X ต้องขึ้นถัง, false = งานวันนี้เป็นขยะโยน (N) อย่างเดียว, null = ไม่มีงานวันนี้
+     */
+    public function todayJobsRequireTankOnTruck(User $user): ?bool
+    {
+        if (! SchemaCache::hasTable('tb_transaction')
+            || ! SchemaCache::hasColumn('tb_transaction', 'tankcar')
+            || ! SchemaCache::hasColumn('tb_transaction', 'doc_date')) {
+            return null;
+        }
+
+        $query = DB::table('tb_transaction as a')
+            ->where('a.inactive', 0)
+            ->whereDate('a.doc_date', now()->toDateString());
+
+        MobileEmployeeTransactionScope::constrainForUser($query, $user, 'a');
+
+        $tankcars = $query->pluck('a.tankcar');
+        if ($tankcars->isEmpty()) {
+            return null;
+        }
+
+        foreach ($tankcars as $tankcar) {
+            if (! TransactionCollectionMode::isBagOnly(is_string($tankcar) ? $tankcar : null)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * บังคับสแกนถังขึ้นรถก่อนเดินทาง —
+     * 1) ดูงานเก็บขนวันนี้ของพนักงานก่อน (Y/X บังคับ, N อย่างเดียวไม่บังคับ)
+     * 2) ถ้าไม่มีงานวันนี้ ใช้ธงสายงานขยะโยน
      */
     public function requireTankOnTruckBeforeDepartureForUser(?User $user): bool
     {
@@ -428,11 +464,16 @@ class MobileRemoteConfigService
             return false;
         }
 
-        if ($user !== null && $this->userWorkRouteSkipsTankOnTruck($user)) {
-            return false;
+        if ($user === null) {
+            return true;
         }
 
-        return true;
+        $todayRequires = $this->todayJobsRequireTankOnTruck($user);
+        if ($todayRequires !== null) {
+            return $todayRequires;
+        }
+
+        return ! $this->userWorkRouteSkipsTankOnTruck($user);
     }
 
     /**
@@ -790,7 +831,8 @@ class MobileRemoteConfigService
                 'require_car_before_departure' => $this->requireCarBeforeDeparture(),
                 'require_equipment_before_departure' => $this->requireEquipmentBeforeDeparture(),
                 'require_tank_on_truck_before_departure' => $this->requireTankOnTruckBeforeDepartureForDriver((int) $user->id),
-                'skip_tank_on_truck' => $this->userWorkRouteSkipsTankOnTruck($user),
+                'skip_tank_on_truck' => $this->requireTankOnTruckBeforeDeparture()
+                    && ! $this->requireTankOnTruckBeforeDepartureForUser($user),
                 'show_checkin_prepare_factory_selector' => $this->showCheckinPrepareFactorySelector(),
                 'client_logging_enabled' => app(MobileAppLoggingService::class)->clientLoggingEnabled(),
             ],

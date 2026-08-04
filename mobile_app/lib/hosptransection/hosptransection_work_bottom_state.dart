@@ -1,8 +1,9 @@
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/utils/mobile_sign_mode_policy.dart';
 
-/// สถานะปุ่มล่างหน้างานชั่ง — เปิดตามลำดับ ชั่ง → รูป → ยืนยันลูกค้า → ยืนยัน TES
-/// โหมดเก็บถุง (tankcar=N): ยืนยันลูกค้า/PIN ไม่บังคับ — TES กดได้หลังถ่ายรูปครบ
+/// สถานะปุ่มล่างหน้างานชั่ง
+/// - โหมดถัง: ชั่ง → รูป (1–5) → ยืนยันลูกค้า → ยืนยัน TES
+/// - โหมดเก็บถุง (tankcar=N): รูปได้ก่อนชั่ง / ไม่สแกน QR ถัง — PIN ไม่บังคับ
 class HosptransectionWorkBottomState {
   const HosptransectionWorkBottomState({
     required this.weighedTankCount,
@@ -10,6 +11,9 @@ class HosptransectionWorkBottomState {
     required this.signCount,
     this.isBagOnly = false,
   });
+
+  static const int minPhotosRequired = 1;
+  static const int maxPhotosAllowed = 5;
 
   final int weighedTankCount;
   final ResultTransectionEMP emp;
@@ -19,6 +23,13 @@ class HosptransectionWorkBottomState {
   bool get hasWeighed => weighedTankCount > 0;
 
   bool get photosComplete => emp.photosComplete;
+
+  int get photoCount => emp.photoCount;
+
+  int get photosMax =>
+      emp.photosMax > 0 ? emp.photosMax : maxPhotosAllowed;
+
+  bool get photosAtMax => photoCount >= photosMax;
 
   bool get pinComplete => MobileSignModePolicy.customerStepComplete(emp);
 
@@ -31,7 +42,12 @@ class HosptransectionWorkBottomState {
 
   bool get canWeigh => !workflowLocked && signCount <= 1;
 
-  bool get canPhotos => hasWeighed && !photosComplete && !workflowLocked;
+  /// ถังต้องชั่งก่อนถ่ายรูป — ถุงถ่ายรูปได้ทันที (หลักฐานก่อนขึ้นรถ)
+  bool get canPhotos {
+    if (workflowLocked || photosAtMax) return false;
+    if (isBagOnly) return true;
+    return hasWeighed;
+  }
 
   bool get canPin =>
       hasWeighed && photosComplete && !pinComplete && !workflowLocked;
@@ -59,9 +75,10 @@ class HosptransectionWorkBottomState {
   }
 
   String get photosSubtitle {
-    if (!hasWeighed) return 'ชั่งก่อน';
-    if (photosComplete) return 'ครบแล้ว';
-    return 'ถัดไป';
+    if (!isBagOnly && !hasWeighed) return 'ชั่งก่อน';
+    if (photosAtMax) return 'ครบ $photosMax รูป';
+    if (photosComplete) return '$photoCount/$photosMax รูป · เพิ่มได้อีก';
+    return 'อย่างน้อย $minPhotosRequired รูป (สูงสุด $photosMax)';
   }
 
   String get pinLabel =>

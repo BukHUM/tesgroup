@@ -104,7 +104,7 @@ class HomeMainMenuColumn extends StatelessWidget {
         });
       },
       label: 'สแกนบัตรเข้างาน / นำอุปกรณ์ขึ้นรถ',
-      icon: FontAwesomeIcons.idCard,
+      icon: FontAwesomeIcons.idCard.data,
     );
   }
 
@@ -120,7 +120,7 @@ class HomeMainMenuColumn extends StatelessWidget {
         );
       },
       label: 'เก็บน้ำหนักถังครั้งแรก',
-      icon: FontAwesomeIcons.weightScale,
+      icon: FontAwesomeIcons.weightScale.data,
     );
   }
 
@@ -136,7 +136,7 @@ class HomeMainMenuColumn extends StatelessWidget {
         );
       },
       label: 'รายการเก็บขน',
-      icon: FontAwesomeIcons.hospital,
+      icon: FontAwesomeIcons.hospital.data,
     );
   }
 
@@ -152,7 +152,7 @@ class HomeMainMenuColumn extends StatelessWidget {
         );
       },
       label: 'รายการส่งมูลฝอยโรงงานเผา',
-      icon: FontAwesomeIcons.industry,
+      icon: FontAwesomeIcons.industry.data,
     );
   }
 
@@ -166,7 +166,7 @@ class HomeMainMenuColumn extends StatelessWidget {
         );
       },
       label: 'รายการที่โรงกำจัด',
-      icon: FontAwesomeIcons.weightScale,
+      icon: FontAwesomeIcons.weightScale.data,
     );
   }
 
@@ -180,7 +180,7 @@ class HomeMainMenuColumn extends StatelessWidget {
         );
       },
       label: 'ปิดงาน / คืนอุปกรณ์',
-      icon: FontAwesomeIcons.doorOpen,
+      icon: FontAwesomeIcons.doorOpen.data,
     );
   }
 
@@ -194,7 +194,7 @@ class HomeMainMenuColumn extends StatelessWidget {
         );
       },
       label: 'ร้องขอเปลี่ยนข้อมูลถัง',
-      icon: FontAwesomeIcons.penToSquare,
+      icon: FontAwesomeIcons.penToSquare.data,
     );
   }
 }
@@ -214,7 +214,7 @@ class HomeExtraMenuTiles {
         );
       },
       label: 'ระบุสถานที่เก็บถัง',
-      icon: FontAwesomeIcons.locationDot,
+      icon: FontAwesomeIcons.locationDot.data,
     );
   }
 
@@ -227,7 +227,7 @@ class HomeExtraMenuTiles {
         );
       },
       label: 'แจ้งถังชำรุดเสียหาย / จำหน่ายถัง',
-      icon: FontAwesomeIcons.triangleExclamation,
+      icon: FontAwesomeIcons.triangleExclamation.data,
     );
   }
 }

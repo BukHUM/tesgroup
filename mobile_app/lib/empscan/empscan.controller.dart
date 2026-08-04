@@ -146,6 +146,8 @@ class EmpSacnController {
     String facsignname = '';
     bool customerConfirmed = false;
     bool photosComplete = false;
+    int photoCount = 0;
+    int photosMax = 5;
     bool equipmentOnTruck = false;
     bool personnelReady = false;
     String personnelSource = '';
@@ -176,6 +178,9 @@ class EmpSacnController {
         if (cc is Map) {
           customerConfirmed = _flagTrue(cc['confirmed']);
           photosComplete = _flagTrue(cc['photos_complete']);
+          photoCount = int.tryParse('${cc['photo_count']}') ?? 0;
+          photosMax = int.tryParse('${cc['photos_max']}') ?? 5;
+          if (photosMax < 1) photosMax = 5;
           equipmentOnTruck = _flagTrue(cc['equipment_on_truck']);
           customerSignMode = cc['customer_sign_mode']?.toString() ?? '';
         }
@@ -218,6 +223,8 @@ class EmpSacnController {
     result.facsignname = facsignname;
     result.customerConfirmed = customerConfirmed;
     result.photosComplete = photosComplete;
+    result.photoCount = photoCount;
+    result.photosMax = photosMax;
     result.equipmentOnTruck = equipmentOnTruck;
     result.personnelReady = personnelReady;
     result.personnelSource = personnelSource;

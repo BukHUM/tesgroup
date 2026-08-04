@@ -125,6 +125,13 @@ class _HospTransctionState extends State<HospTransction> {
         setState(() {
           _session.resultTransectionEMP.photosComplete =
               _readBoolFlag(data['photos_complete']);
+          _session.resultTransectionEMP.photoCount =
+              int.tryParse('${data['photo_count']}') ??
+                  _session.resultTransectionEMP.photoCount;
+          final maxParsed = int.tryParse('${data['photos_max']}');
+          if (maxParsed != null && maxParsed > 0) {
+            _session.resultTransectionEMP.photosMax = maxParsed;
+          }
           _session.resultTransectionEMP.customerConfirmed =
               _readBoolFlag(data['confirmed']);
           _session.resultTransectionEMP.equipmentOnTruck =
@@ -181,7 +188,9 @@ class _HospTransctionState extends State<HospTransction> {
       await _showWorkflowBlocked(_workBottomState.photosSubtitle);
       return;
     }
-    if (!_validateTankCarForSign(context)) return;
+    final isBag =
+        TransactionCollectionMode.isBagOnly(_parameters.tankcar);
+    if (!isBag && !_validateTankCarForSign(context)) return;
     final txnId = int.tryParse(_parameters.id) ?? 0;
     if (txnId <= 0) return;
 

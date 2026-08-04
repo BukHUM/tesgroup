@@ -162,7 +162,7 @@ class LoginScreenBody extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             alignment: Alignment.center,
-            child: FaIcon(icon, size: 16, color: iconColor),
+            child: Icon(icon, size: 16, color: iconColor),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -202,7 +202,7 @@ class LoginScreenBody extends StatelessWidget {
     switch (deviceRegistrationStatus) {
       case MobileDeviceRegistrationStatus.pending:
         return _deviceStatusBanner(
-          icon: FontAwesomeIcons.clock,
+          icon: FontAwesomeIcons.clock.data,
           iconColor: const Color(0xFFB45309),
           backgroundColor: const Color(0xFFFFFBEB),
           title: 'รออนุมัติการลงทะเบียน',
@@ -421,7 +421,7 @@ class LoginScreenBody extends StatelessWidget {
       children: [
         const SizedBox(height: 16),
         _deviceStatusBanner(
-          icon: FontAwesomeIcons.triangleExclamation,
+          icon: FontAwesomeIcons.triangleExclamation.data,
           iconColor: AppTheme.error,
           backgroundColor: AppTheme.error.withValues(alpha: 0.08),
           title: loginAlert,
@@ -449,7 +449,7 @@ class LoginScreenBody extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              FaIcon(icon, size: 14, color: AppTheme.primary700),
+              Icon(icon, size: 14, color: AppTheme.primary700),
               const SizedBox(width: 8),
               Text(
                 label,
@@ -568,7 +568,7 @@ class LoginScreenBody extends StatelessWidget {
               const SizedBox(height: 10),
               _secondaryActionButton(
                 key: const Key('login_copy_device_id'),
-                icon: FontAwesomeIcons.copy,
+                icon: FontAwesomeIcons.copy.data,
                 label: 'คัดลอกรหัสเครื่อง',
                 onPressed: _formLocked ? null : () => _copyDeviceId(context),
               ),
@@ -576,7 +576,7 @@ class LoginScreenBody extends StatelessWidget {
                 const SizedBox(height: 8),
                 _secondaryActionButton(
                   key: const Key('login_request_device_registration'),
-                  icon: FontAwesomeIcons.paperPlane,
+                  icon: FontAwesomeIcons.paperPlane.data,
                   label: 'ส่งคำขอลงทะเบียนเครื่อง',
                   onPressed:
                       _formLocked ? null : onRequestDeviceRegistration,
@@ -675,7 +675,7 @@ class LoginScreenBody extends StatelessWidget {
                 style: GoogleFonts.prompt(fontSize: 16),
                 decoration: loginFieldDecoration(
                   label: 'อีเมล หรือ ไอดีพนักงาน',
-                  prefix: FontAwesomeIcons.user,
+                  prefix: FontAwesomeIcons.user.data,
                 ),
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) {
@@ -695,7 +695,7 @@ class LoginScreenBody extends StatelessWidget {
                 style: GoogleFonts.prompt(fontSize: 16),
                 decoration: loginFieldDecoration(
                   label: 'รหัสผ่าน',
-                  prefix: FontAwesomeIcons.lock,
+                  prefix: FontAwesomeIcons.lock.data,
                   suffix: IconButton(
                     tooltip: obscurePassword
                         ? 'แสดงรหัสผ่าน'

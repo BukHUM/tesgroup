@@ -121,7 +121,7 @@ class _CargoEditSheetState extends State<_CargoEditSheet> {
               Row(
                 children: [
                   Icon(
-                    FontAwesomeIcons.penToSquare,
+                    FontAwesomeIcons.penToSquare.data,
                     size: 16,
                     color: AppTheme.primary700,
                   ),

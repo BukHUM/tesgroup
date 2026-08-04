@@ -77,6 +77,8 @@ class ResultTransectionEMP {
 
   bool customerConfirmed;
   bool photosComplete;
+  int photoCount;
+  int photosMax;
   bool equipmentOnTruck;
   bool personnelReady;
   String personnelSource;
@@ -106,6 +108,8 @@ class ResultTransectionEMP {
     this.facsignname = '',
     this.customerConfirmed = false,
     this.photosComplete = false,
+    this.photoCount = 0,
+    this.photosMax = 5,
     this.equipmentOnTruck = false,
     this.personnelReady = false,
     this.personnelSource = '',

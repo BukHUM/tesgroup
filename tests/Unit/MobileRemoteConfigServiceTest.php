@@ -432,6 +432,146 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertTrue($service->requireTankOnTruckBeforeDepartureForUser($user));
     }
 
+    public function test_today_bag_only_jobs_skip_tank_on_truck_requirement(): void
+    {
+        Schema::dropIfExists('tb_transaction_worker');
+        Schema::dropIfExists('tb_transaction');
+        Schema::create('tb_transaction', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('driver_id')->nullable();
+            $table->unsignedBigInteger('worker_id1')->nullable();
+            $table->string('tankcar', 1)->default('N');
+            $table->date('doc_date')->nullable();
+            $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_require_tank_on_truck_before_departure', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 21;
+        $user->setRelation('workRoutes', collect());
+
+        \DB::table('tb_transaction')->insert([
+            [
+                'driver_id' => 21,
+                'tankcar' => 'N',
+                'doc_date' => now()->toDateString(),
+                'inactive' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'driver_id' => 21,
+                'tankcar' => 'N',
+                'doc_date' => now()->toDateString(),
+                'inactive' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $this->assertFalse($service->todayJobsRequireTankOnTruck($user));
+        $this->assertFalse($service->requireTankOnTruckBeforeDepartureForUser($user));
+    }
+
+    public function test_today_tank_jobs_require_tank_on_truck_even_on_bag_route(): void
+    {
+        Schema::dropIfExists('tb_user_parent_zone');
+        Schema::dropIfExists('tb_parent_zone');
+        Schema::dropIfExists('tb_transaction_worker');
+        Schema::dropIfExists('tb_transaction');
+        Schema::create('tb_parent_zone', function (Blueprint $table) {
+            $table->id();
+            $table->boolean('mobile_skip_tank_on_truck')->default(false);
+        });
+        Schema::create('tb_transaction', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('driver_id')->nullable();
+            $table->string('tankcar', 1)->default('N');
+            $table->date('doc_date')->nullable();
+            $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_require_tank_on_truck_before_departure', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $routeOn = new ParentZone;
+        $routeOn->id = 9;
+        $routeOn->mobile_skip_tank_on_truck = true;
+
+        $user = new User;
+        $user->id = 22;
+        $user->setRelation('workRoutes', collect([$routeOn]));
+
+        \DB::table('tb_transaction')->insert([
+            'driver_id' => 22,
+            'tankcar' => 'Y',
+            'doc_date' => now()->toDateString(),
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->assertTrue($service->userWorkRouteSkipsTankOnTruck($user));
+        $this->assertTrue($service->todayJobsRequireTankOnTruck($user));
+        $this->assertTrue($service->requireTankOnTruckBeforeDepartureForUser($user));
+    }
+
+    public function test_mixed_today_jobs_require_tank_when_any_needs_tank(): void
+    {
+        Schema::dropIfExists('tb_transaction_worker');
+        Schema::dropIfExists('tb_transaction');
+        Schema::create('tb_transaction', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('driver_id')->nullable();
+            $table->string('tankcar', 1)->default('N');
+            $table->date('doc_date')->nullable();
+            $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_require_tank_on_truck_before_departure', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 23;
+        $user->setRelation('workRoutes', collect());
+
+        \DB::table('tb_transaction')->insert([
+            [
+                'driver_id' => 23,
+                'tankcar' => 'N',
+                'doc_date' => now()->toDateString(),
+                'inactive' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'driver_id' => 23,
+                'tankcar' => 'X',
+                'doc_date' => now()->toDateString(),
+                'inactive' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $this->assertTrue($service->todayJobsRequireTankOnTruck($user));
+        $this->assertTrue($service->requireTankOnTruckBeforeDepartureForUser($user));
+    }
+
     public function test_api_payload_includes_features_and_maintenance(): void
     {
         $service = app(MobileRemoteConfigService::class);

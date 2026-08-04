@@ -12,6 +12,8 @@ class TransactionCollectionPhotoService
 {
     public const MIN_PHOTOS_REQUIRED = 1;
 
+    public const MAX_PHOTOS_ALLOWED = 5;
+
     public function countActive(int $transactionId): int
     {
         return TransactionCollectionPhoto::query()
@@ -23,6 +25,27 @@ class TransactionCollectionPhotoService
     public function hasRequiredPhotos(int $transactionId): bool
     {
         return $this->countActive($transactionId) >= self::MIN_PHOTOS_REQUIRED;
+    }
+
+    public function isAtMaxPhotos(int $transactionId): bool
+    {
+        return $this->countActive($transactionId) >= self::MAX_PHOTOS_ALLOWED;
+    }
+
+    /**
+     * @return array{count: int, required: int, max: int, complete: bool, at_max: bool}
+     */
+    public function statusCounts(int $transactionId): array
+    {
+        $count = $this->countActive($transactionId);
+
+        return [
+            'count' => $count,
+            'required' => self::MIN_PHOTOS_REQUIRED,
+            'max' => self::MAX_PHOTOS_ALLOWED,
+            'complete' => $count >= self::MIN_PHOTOS_REQUIRED,
+            'at_max' => $count >= self::MAX_PHOTOS_ALLOWED,
+        ];
     }
 
     /**
@@ -86,6 +109,14 @@ class TransactionCollectionPhotoService
             return ['ok' => false, 'message' => 'รูปภาพไม่ถูกต้อง'];
         }
 
+        $transactionId = (int) $transaction->id;
+        if ($this->isAtMaxPhotos($transactionId)) {
+            return [
+                'ok' => false,
+                'message' => 'ถ่ายรูปได้สูงสุด '.self::MAX_PHOTOS_ALLOWED.' รูป',
+            ];
+        }
+
         $kind = trim((string) ($input['kind'] ?? 'evidence'));
         if (! in_array($kind, ['before', 'after', 'evidence'], true)) {
             $kind = 'evidence';
@@ -93,7 +124,7 @@ class TransactionCollectionPhotoService
 
         $path = sprintf(
             'collection-photos/%d/%s_%s.jpg',
-            (int) $transaction->id,
+            $transactionId,
             $kind,
             now()->format('YmdHis').'_'.Str::random(6),
         );
@@ -102,7 +133,7 @@ class TransactionCollectionPhotoService
 
         $coords = GeoMaps::fromInput($input);
         $photoData = [
-            'transaction_id' => (int) $transaction->id,
+            'transaction_id' => $transactionId,
             'kind' => $kind,
             'storage_path' => $path,
             'taken_by' => $userId,
@@ -115,6 +146,7 @@ class TransactionCollectionPhotoService
         }
 
         $photo = TransactionCollectionPhoto::query()->create($photoData);
+        $counts = $this->statusCounts($transactionId);
 
         return [
             'ok' => true,
@@ -122,9 +154,11 @@ class TransactionCollectionPhotoService
             'photo' => [
                 'id' => (int) $photo->id,
                 'kind' => $kind,
-                'count' => $this->countActive((int) $transaction->id),
-                'photos_required' => self::MIN_PHOTOS_REQUIRED,
-                'photos_complete' => $this->hasRequiredPhotos((int) $transaction->id),
+                'count' => $counts['count'],
+                'photos_required' => $counts['required'],
+                'photos_max' => $counts['max'],
+                'photos_complete' => $counts['complete'],
+                'photos_at_max' => $counts['at_max'],
             ],
         ];
     }

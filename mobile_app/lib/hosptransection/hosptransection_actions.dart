@@ -255,11 +255,18 @@ class HosptransectionActions {
     weighFlowLog('openBagWeigh.start');
     if (!isMounted() || !context.mounted) return;
 
+    final scaleSession = await _prepareScaleSession();
+    if (scaleSession == null || !isMounted() || !context.mounted) {
+      weighFlowLog('openBagWeigh.scale_session_aborted');
+      return;
+    }
+
     final lines = await Navigator.of(context).push<List<HospTransectionModel>>(
       MaterialPageRoute(
         builder: (_) => BagWeighPage(
           parameters: parameters,
           btServices: scanQrBin.btSevices,
+          scaleSession: scaleSession,
         ),
       ),
     );

@@ -85,7 +85,7 @@ class _HospTransectionEnterDataState extends State<HospTransectionEnterData> {
           IconButton(
             tooltip: 'สแกนคิวอาร์',
             icon: Icon(
-              FontAwesomeIcons.qrcode,
+              FontAwesomeIcons.qrcode.data,
               size: 22,
               color: AppTheme.primary700,
             ),

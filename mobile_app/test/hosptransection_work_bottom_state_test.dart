@@ -3,6 +3,47 @@ import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection_work_bottom_state.dart';
 
 void main() {
+  test('bag mode allows photos before weigh and up to five', () {
+    final emp = ResultTransectionEMP()
+      ..photosComplete = false
+      ..photoCount = 0
+      ..photosMax = 5;
+    final state = HosptransectionWorkBottomState(
+      weighedTankCount: 0,
+      emp: emp,
+      signCount: 0,
+      isBagOnly: true,
+    );
+
+    expect(state.canPhotos, isTrue);
+    expect(state.photosSubtitle, contains('อย่างน้อย 1'));
+    expect(state.canTesSign, isFalse);
+
+    emp.photosComplete = true;
+    emp.photoCount = 1;
+    expect(state.canPhotos, isTrue);
+    expect(state.photosSubtitle, contains('1/5'));
+
+    emp.photoCount = 5;
+    expect(state.canPhotos, isFalse);
+    expect(state.photosAtMax, isTrue);
+  });
+
+  test('tank mode still requires weigh before photos', () {
+    final emp = ResultTransectionEMP()
+      ..photosComplete = false
+      ..photoCount = 0;
+    final state = HosptransectionWorkBottomState(
+      weighedTankCount: 0,
+      emp: emp,
+      signCount: 0,
+      isBagOnly: false,
+    );
+
+    expect(state.canPhotos, isFalse);
+    expect(state.photosSubtitle, 'ชั่งก่อน');
+  });
+
   test('bag mode weigh labels', () {
     final state = HosptransectionWorkBottomState(
       weighedTankCount: 0,

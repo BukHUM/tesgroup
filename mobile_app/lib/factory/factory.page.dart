@@ -713,7 +713,7 @@ class _FactoryPageState extends State<FactoryPage> {
                   const _TruckSummaryDivider(),
                   Expanded(
                     child: _truckSummaryStatTile(
-                      icon: FontAwesomeIcons.weightScale,
+                      icon: FontAwesomeIcons.weightScale.data,
                       iconColor: AppTheme.warningDark,
                       iconBg: const Color(0xFFFFF3E0),
                       label: 'น้ำหนักถัง',
@@ -724,7 +724,7 @@ class _FactoryPageState extends State<FactoryPage> {
                   const _TruckSummaryDivider(),
                   Expanded(
                     child: _truckSummaryStatTile(
-                      icon: FontAwesomeIcons.biohazard,
+                      icon: FontAwesomeIcons.biohazard.data,
                       iconColor: AppTheme.error,
                       iconBg: const Color(0xFFFFEBEE),
                       label: 'น้ำหนักขยะ',

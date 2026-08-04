@@ -21,7 +21,7 @@ bool scaleWeightReadingIsStable({
 /// ผลหลังปิดหน้าจอชั่ง — null = ยกเลิก
 typedef WeighLiveOutcome = String?;
 
-/// หน้าจอแสดงน้ำหนักจากเครื่องชั่งแบบ real-time หลังสแกน QR
+/// หน้าจอแสดงน้ำหนักจากเครื่องชั่งแบบ real-time หลังสแกน QR (หรือชั่งถุงโดยไม่สแกน)
 Future<WeighLiveOutcome> showWeighLiveScreen(
   BuildContext context, {
   required String qrCode,
@@ -30,6 +30,9 @@ Future<WeighLiveOutcome> showWeighLiveScreen(
   String? mockWeightKg,
   bool manualEntry = false,
   String title = 'ชั่งน้ำหนัก',
+  String subjectLabel = 'ถังที่สแกน',
+  IconData subjectIcon = Icons.qr_code_2_rounded,
+  String? liveHint,
 }) {
   return Navigator.of(context).push<WeighLiveOutcome>(
     MaterialPageRoute(
@@ -41,6 +44,9 @@ Future<WeighLiveOutcome> showWeighLiveScreen(
         mockWeightKg: mockWeightKg,
         manualEntry: manualEntry,
         title: title,
+        subjectLabel: subjectLabel,
+        subjectIcon: subjectIcon,
+        liveHint: liveHint,
       ),
     ),
   ).then((v) => v);
@@ -55,6 +61,9 @@ class HosptransectionWeighLiveScreen extends StatefulWidget {
     this.mockWeightKg,
     this.manualEntry = false,
     this.title = 'ชั่งน้ำหนัก',
+    this.subjectLabel = 'ถังที่สแกน',
+    this.subjectIcon = Icons.qr_code_2_rounded,
+    this.liveHint,
   });
 
   final String qrCode;
@@ -63,6 +72,9 @@ class HosptransectionWeighLiveScreen extends StatefulWidget {
   final String? mockWeightKg;
   final bool manualEntry;
   final String title;
+  final String subjectLabel;
+  final IconData subjectIcon;
+  final String? liveHint;
 
   @override
   State<HosptransectionWeighLiveScreen> createState() =>
@@ -178,7 +190,11 @@ class _HosptransectionWeighLiveScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _QrChip(qrCode: widget.qrCode),
+                    _QrChip(
+                      qrCode: widget.qrCode,
+                      subjectLabel: widget.subjectLabel,
+                      subjectIcon: widget.subjectIcon,
+                    ),
                     const SizedBox(height: 20),
                     if (manual) ...[
                       TextField(
@@ -229,7 +245,8 @@ class _HosptransectionWeighLiveScreenState
                       const SizedBox(height: 20),
                       Text(
                         live
-                            ? 'วางถังบนเครื่องชั่ง รอให้ตัวเลขนิ่งแล้วกด\n「ยืนยันน้ำหนัก」'
+                            ? (widget.liveHint ??
+                                'วางถังบนเครื่องชั่ง รอให้ตัวเลขนิ่งแล้วกด\n「ยืนยันน้ำหนัก」')
                             : 'โหมดทดสอบ — ตรวจสอบค่าแล้วกดยืนยัน',
                         style: AppTheme.prompt(
                           fontSize: 13,
@@ -256,9 +273,15 @@ class _HosptransectionWeighLiveScreenState
 }
 
 class _QrChip extends StatelessWidget {
-  const _QrChip({required this.qrCode});
+  const _QrChip({
+    required this.qrCode,
+    this.subjectLabel = 'ถังที่สแกน',
+    this.subjectIcon = Icons.qr_code_2_rounded,
+  });
 
   final String qrCode;
+  final String subjectLabel;
+  final IconData subjectIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -279,8 +302,8 @@ class _QrChip extends StatelessWidget {
               color: AppTheme.successContainer,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(
-              Icons.qr_code_2_rounded,
+            child: Icon(
+              subjectIcon,
               color: AppTheme.successDark,
               size: 26,
             ),
@@ -291,7 +314,7 @@ class _QrChip extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'ถังที่สแกน',
+                  subjectLabel,
                   style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray500),
                 ),
                 const SizedBox(height: 2),

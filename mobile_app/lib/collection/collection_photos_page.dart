@@ -28,6 +28,7 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
   bool _loading = true;
   bool _uploading = false;
   int _photoCount = 0;
+  int _photosMax = 5;
   bool _photosComplete = false;
   String _customerSignMode = '';
 
@@ -46,6 +47,8 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
         final status = data['status'];
         if (status is Map) {
           _photoCount = int.tryParse('${status['photo_count']}') ?? 0;
+          _photosMax = int.tryParse('${status['photos_max']}') ?? 5;
+          if (_photosMax < 1) _photosMax = 5;
           _photosComplete = status['photos_complete'] == true;
           _customerSignMode = status['customer_sign_mode']?.toString() ?? '';
         }
@@ -59,7 +62,17 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
     }
   }
 
+  bool get _atMax => _photoCount >= _photosMax;
+
   Future<void> _capture() async {
+    if (_atMax) {
+      await Services().alertOK(
+        context,
+        'ครบจำนวนแล้ว',
+        'ถ่ายรูปได้สูงสุด $_photosMax รูป',
+      );
+      return;
+    }
     setState(() => _uploading = true);
     try {
       final ok = await CollectionPhotoCapture.captureAndUpload(
@@ -104,20 +117,25 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
           const SizedBox(height: 12),
           if (_loading || _uploading)
             const LinearProgressIndicator(),
-          Text('รูปที่อัปโหลด: $_photoCount', style: AppTheme.prompt(fontSize: 14)),
+          Text(
+            'รูปที่อัปโหลด: $_photoCount / $_photosMax (อย่างน้อย 1 รูป)',
+            style: AppTheme.prompt(fontSize: 14),
+          ),
           if (_photosComplete)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'ถ่ายรูปครบแล้ว — หากลูกค้าไม่อยู่หน้างาน ระบบจะแจ้ง LINE พร้อมลิงก์พอร์ทัลให้ลูกค้ายืนยัน PIN',
+                _atMax
+                    ? 'ถ่ายครบจำนวนสูงสุดแล้ว'
+                    : 'ครบขั้นต่ำแล้ว — กดถ่ายรูปเพิ่มได้อีกจนกว่าจะครบ $_photosMax รูป',
                 style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600, height: 1.4),
               ),
             ),
           const SizedBox(height: 24),
           TesGradientActionButton(
-            label: 'ถ่ายรูป',
+            label: _atMax ? 'ถ่ายครบแล้ว' : 'ถ่ายรูป',
             onPressed: _capture,
-            enabled: !_uploading,
+            enabled: !_uploading && !_atMax,
             gradientColors: AppGradients.homeMenuHospital,
           ),
           const SizedBox(height: 12),

@@ -1,30 +1,31 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/bluetooth_services.dart';
-import 'package:flutterapp/hosptransection/bluetooth_permission.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
+import 'package:flutterapp/hosptransection/hosptransection_actions.dart';
+import 'package:flutterapp/hosptransection/hosptransection_weigh_live_screen.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
-import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
 
-/// Bag-only weigh screen — bag count + total weight (no QR scan).
+/// Bag-only weigh — จำนวนถุง + ชั่งน้ำหนักบนเครื่องชั่ง Bluetooth (ไม่สแกน QR)
 class BagWeighPage extends StatefulWidget {
   const BagWeighPage({
     super.key,
     required this.parameters,
     required this.btServices,
+    required this.scaleSession,
     this.defaultBagCount,
   });
 
   final HospitalsModel parameters;
   final BluetoothServices btServices;
+  final ScaleWeighSession scaleSession;
   final int? defaultBagCount;
 
   @override
@@ -33,12 +34,9 @@ class BagWeighPage extends StatefulWidget {
 
 class _BagWeighPageState extends State<BagWeighPage> {
   final _bagCountCtrl = TextEditingController();
-  final _weightCtrl = TextEditingController();
   final _flowApi = CollectionFlowApi();
-  Timer? _pollTimer;
   bool _saving = false;
-  bool _btConnected = false;
-  bool _useLiveBt = false;
+  String? _confirmedWeightKg;
 
   @override
   void initState() {
@@ -48,62 +46,57 @@ class _BagWeighPageState extends State<BagWeighPage> {
         int.tryParse(widget.parameters.qty.trim()) ??
         1;
     _bagCountCtrl.text = defaultCount > 0 ? '$defaultCount' : '1';
-    _bootstrapBluetooth();
-  }
-
-  Future<void> _bootstrapBluetooth() async {
-    if (MobileAppPolicy.useManualWeightEntry() ||
-        !Services().runOnMobliePhone) {
-      setState(() => _useLiveBt = false);
-      return;
-    }
-    if (!await BluetoothPermission.ensureGranted()) {
-      return;
-    }
-    final connected = await widget.btServices.ensureConnected(context);
-    if (!mounted) return;
-    setState(() {
-      _btConnected = connected;
-      _useLiveBt = connected;
-    });
-    if (connected) {
-      _pollTimer = Timer.periodic(
-        const Duration(milliseconds: 300),
-        (_) => _pollScale(),
-      );
-    }
-  }
-
-  void _pollScale() {
-    if (!_useLiveBt || !widget.btServices.isConnectedBluetooth) return;
-    final raw = widget.btServices.stringData.trim();
-    if (raw.isEmpty) return;
-    final parsed = double.tryParse(raw.replaceAll(',', ''));
-    if (parsed == null || parsed <= 0) return;
-    final formatted = Services().fnnum(parsed.toString(), 2);
-    if (_weightCtrl.text != formatted) {
-      setState(() => _weightCtrl.text = formatted);
-    }
   }
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
     _bagCountCtrl.dispose();
-    _weightCtrl.dispose();
     super.dispose();
   }
 
+  int get _bagCount => int.tryParse(_bagCountCtrl.text.trim()) ?? 0;
+
+  Future<void> _openScaleWeigh() async {
+    final bagCount = _bagCount;
+    if (bagCount < 1) {
+      await Services().alertOK(context, 'จำนวนถุง', 'กรุณาระบุจำนวนถุงอย่างน้อย 1');
+      return;
+    }
+
+    final session = widget.scaleSession;
+    final weight = await showWeighLiveScreen(
+      context,
+      qrCode: '× $bagCount ถุง',
+      btServices: widget.btServices,
+      useLiveBluetooth: session.useLiveBluetooth,
+      mockWeightKg: session.mockWeightKg,
+      manualEntry: session.manualEntry,
+      title: 'ชั่งถุงติดเชื้อ',
+      subjectLabel: 'ถุงติดเชื้อ (ไม่สแกน QR)',
+      subjectIcon: Icons.shopping_bag_outlined,
+      liveHint:
+          'วางถุงบนเครื่องชั่ง รอให้ตัวเลขนิ่งแล้วกด\n「ยืนยันน้ำหนัก」— ไม่ต้องสแกน QR',
+    );
+    if (!mounted || weight == null || weight.trim().isEmpty) return;
+
+    setState(() => _confirmedWeightKg = weight.trim());
+  }
+
   Future<void> _save() async {
-    final bagCount = int.tryParse(_bagCountCtrl.text.trim()) ?? 0;
-    final weight = double.tryParse(_weightCtrl.text.trim().replaceAll(',', '')) ?? 0;
+    final bagCount = _bagCount;
+    final weightRaw = _confirmedWeightKg?.trim() ?? '';
+    final weight = double.tryParse(weightRaw.replaceAll(',', '')) ?? 0;
 
     if (bagCount < 1) {
       await Services().alertOK(context, 'จำนวนถุง', 'กรุณาระบุจำนวนถุงอย่างน้อย 1');
       return;
     }
     if (weight <= 0) {
-      await Services().alertOK(context, 'น้ำหนัก', 'กรุณาระบุน้ำหนักรวมมากกว่า 0 กก.');
+      await Services().alertOK(
+        context,
+        'น้ำหนัก',
+        'กรุณาชั่งบนเครื่องชั่ง Bluetooth ก่อนบันทึก',
+      );
       return;
     }
 
@@ -161,6 +154,11 @@ class _BagWeighPageState extends State<BagWeighPage> {
 
   @override
   Widget build(BuildContext context) {
+    final hasWeight = (_confirmedWeightKg ?? '').isNotEmpty;
+    final weightLabel = hasWeight
+        ? '${Services().fnnum(_confirmedWeightKg!, 2)} กก.'
+        : 'ยังไม่ได้ชั่ง';
+
     return TesScreenScaffold(
       title: 'ชั่งถุงติดเชื้อ',
       onRefresh: () async => setState(() {}),
@@ -178,76 +176,93 @@ class _BagWeighPageState extends State<BagWeighPage> {
           ),
           const SizedBox(height: 4),
           Text(
-            'กรอกจำนวนถุงและน้ำหนักรวม (ไม่ต้องสแกน QR ถัง)',
-            style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
+            'ระบุจำนวนถุง แล้วชั่งน้ำหนักรวมบนเครื่องชั่ง Bluetooth — ไม่ต้องสแกน QR',
+            style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600, height: 1.4),
           ),
           const SizedBox(height: 20),
-          _field(
-            label: 'จำนวนถุง',
+          Text(
+            'จำนวนถุง',
+            style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray700),
+          ),
+          const SizedBox(height: 6),
+          TextField(
             controller: _bagCountCtrl,
-            keyboard: TextInputType.number,
+            keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onChanged: (_) => setState(() => _confirmedWeightKg = null),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: hasWeight ? AppTheme.success : AppTheme.gray200,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  hasWeight ? Icons.bluetooth_connected : Icons.scale_rounded,
+                  color: hasWeight ? AppTheme.success : AppTheme.primary600,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'น้ำหนักจากเครื่องชั่ง',
+                        style: AppTheme.prompt(
+                          fontSize: 12,
+                          color: AppTheme.gray500,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        weightLabel,
+                        style: AppTheme.prompt(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: hasWeight ? AppTheme.gray900 : AppTheme.gray500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          TesGradientActionButton(
+            height: 48,
+            label: hasWeight ? 'ชั่งใหม่บนเครื่องชั่ง' : 'ชั่งบนเครื่องชั่ง Bluetooth',
+            subtitle: widget.scaleSession.manualEntry
+                ? 'โหมดฝึกอบรม — กรอกน้ำหนักได้'
+                : 'วางถุงบนเครื่องชั่ง · ไม่สแกน QR',
+            enabled: !_saving,
+            gradientColors: AppGradients.homeMenuFirstWeight,
+            onPressed: () => unawaited(_openScaleWeigh()),
           ),
           const SizedBox(height: 12),
-          _field(
-            label: 'น้ำหนักรวม (กก.)',
-            controller: _weightCtrl,
-            keyboard: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-            ],
-            trailing: _btConnected
-                ? Icon(Icons.bluetooth_connected, color: AppTheme.success, size: 20)
-                : null,
-          ),
-          if (kDebugMode && !Services().runOnMobliePhone) ...[
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => _weightCtrl.text = '25.50',
-              child: const Text('ใส่น้ำหนักทดสอบ 25.50'),
-            ),
-          ],
-          const SizedBox(height: 24),
           TesGradientActionButton(
             height: 48,
             label: _saving ? 'กำลังบันทึก…' : 'บันทึกน้ำหนักถุง',
-            subtitle: 'จำนวนถุง + น้ำหนักรวม',
-            enabled: !_saving,
+            subtitle: hasWeight
+                ? '× ${_bagCountCtrl.text} ถุง · $weightLabel'
+                : 'ต้องชั่งบนเครื่องชั่งก่อน',
+            enabled: !_saving && hasWeight,
             gradientColors: AppGradients.hospital,
             onPressed: () => unawaited(_save()),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _field({
-    required String label,
-    required TextEditingController controller,
-    required TextInputType keyboard,
-    List<TextInputFormatter>? inputFormatters,
-    Widget? trailing,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray700),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: controller,
-          keyboardType: keyboard,
-          inputFormatters: inputFormatters,
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-            suffixIcon: trailing,
-          ),
-        ),
-      ],
     );
   }
 }

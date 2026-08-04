@@ -48,6 +48,22 @@ class HospitalWorkStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isBag = TransactionCollectionMode.isBagOnly(parameters.tankcar);
+    final weighStep = _StepUi(
+      label: isBag ? 'ชั่งถุง' : 'ชั่ง',
+      icon: Icons.scale_rounded,
+      done: weighDone(emp, weighedTankCount),
+      detail: weighedTankCount > 0
+          ? '${isBag ? parameters.qty.isNotEmpty ? parameters.qty : weighedTankCount : weighedTankCount} ${isBag ? 'ถุง' : 'ถัง'}'
+          : null,
+    );
+    final photoStep = _StepUi(
+      label: 'รูป',
+      icon: Icons.photo_camera_outlined,
+      done: emp.photosComplete,
+      detail: emp.photoCount > 0
+          ? '${emp.photoCount}/${emp.photosMax > 0 ? emp.photosMax : 5}'
+          : (isBag ? 'หลักฐานถุง' : null),
+    );
     final steps = <_StepUi>[
       if (!isBag)
         _StepUi(
@@ -56,20 +72,9 @@ class HospitalWorkStepper extends StatelessWidget {
           done: unloadDone(parameters),
           detail: hospitalTankCountLabel(parameters),
         ),
-      _StepUi(
-        label: isBag ? 'ชั่งถุง' : 'ชั่ง',
-        icon: Icons.scale_rounded,
-        done: weighDone(emp, weighedTankCount),
-        detail: weighedTankCount > 0
-            ? '${isBag ? parameters.qty.isNotEmpty ? parameters.qty : weighedTankCount : weighedTankCount} ${isBag ? 'ถุง' : 'ถัง'}'
-            : null,
-      ),
-      _StepUi(
-        label: 'รูป',
-        icon: Icons.photo_camera_outlined,
-        done: emp.photosComplete,
-        detail: null,
-      ),
+      // ถุง: ถ่ายรูปก่อนชั่ง — ถัง: ชั่งก่อนถ่ายรูป
+      if (isBag) photoStep else weighStep,
+      if (isBag) weighStep else photoStep,
       _StepUi(
         label: _customerStepLabel(),
         icon: _customerStepIcon(),

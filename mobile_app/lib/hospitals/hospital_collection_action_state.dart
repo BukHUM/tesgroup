@@ -1,4 +1,5 @@
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
 
 /// ระยะปุ่มในการ์ด — สอดคล้อง [docs/MOBILE_HOSPITAL_CARD_ACTIONS.md]
@@ -191,6 +192,8 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
   final departDone = d.hasDeparted || tracking;
   final otherActive = activeDepartureTransactionId != null &&
       activeDepartureTransactionId != d.id;
+  final isBagOnly = TransactionCollectionMode.isBagOnly(d.tankcar);
+  final showUnloadForCard = !isBagOnly;
 
   switch (phase) {
     case HospitalCardActionPhase.legFinished:
@@ -215,6 +218,7 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
       final readyCheckout = isHospitalWorkReadyForCheckout(d);
       // ยังอยู่ที่ รพ. — เปิด「เก็บขน」เสมอให้ทำต่อได้ (เช่น ลงชื่อ TES)
       // เช็คเอาท์โชว์เมื่อชั่ง/รูป/PIN พร้อมแล้ว แต่ไม่บังคับให้จบจากหน้านี้ทันที
+      // เก็บถุง (tankcar=N) — ไม่แสดงนำถังลง
       return HospitalCollectionActionUi(
         phase: phase,
         showDepart: false,
@@ -223,8 +227,8 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableMap: false,
         showCheckIn: false,
         enableCheckIn: false,
-        showUnload: true,
-        enableUnload: true,
+        showUnload: showUnloadForCard,
+        enableUnload: showUnloadForCard,
         showCollect: true,
         enableCollect: true,
         showCheckOut: readyCheckout,
@@ -242,11 +246,13 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         showCheckIn: true,
         enableCheckIn: !checkingProximity &&
             (bypassProximity || withinCheckInRadius),
-        showUnload: true,
+        showUnload: showUnloadForCard,
         enableUnload: false,
         showCollect: true,
         enableCollect: false,
-        workBlockedHint: 'เช็คอินที่ รพ. ก่อนนำถังลงหรือเก็บขน',
+        workBlockedHint: isBagOnly
+            ? 'เช็คอินที่ รพ. ก่อนเก็บขน'
+            : 'เช็คอินที่ รพ. ก่อนนำถังลงหรือเก็บขน',
         showCheckOut: false,
         enableCheckOut: false,
       );
@@ -275,7 +281,7 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableMap: false,
         showCheckIn: false,
         enableCheckIn: false,
-        showUnload: true,
+        showUnload: showUnloadForCard,
         enableUnload: false,
         showCollect: true,
         enableCollect: false,

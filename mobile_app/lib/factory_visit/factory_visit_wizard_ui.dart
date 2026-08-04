@@ -75,8 +75,8 @@ class FactoryVisitHeaderCard extends StatelessWidget {
                   color: AppTheme.primary50,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
-                  FontAwesomeIcons.weightScale,
+                child: Icon(
+                  FontAwesomeIcons.weightScale.data,
                   size: 20,
                   color: AppTheme.primary600,
                 ),
@@ -561,7 +561,7 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                FontAwesomeIcons.hospitalUser,
+                FontAwesomeIcons.hospitalUser.data,
                 size: 14,
                 color: AppTheme.primary700,
               ),
@@ -692,8 +692,8 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
                     ),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(
-                    FontAwesomeIcons.hospital,
+                  child: Icon(
+                    FontAwesomeIcons.hospital.data,
                     size: 16,
                     color: Colors.white,
                   ),
@@ -716,7 +716,7 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
                         Row(
                           children: [
                             Icon(
-                              FontAwesomeIcons.hashtag,
+                              FontAwesomeIcons.hashtag.data,
                               size: 10,
                               color: AppTheme.gray500,
                             ),
@@ -739,7 +739,7 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
                       Row(
                         children: [
                           Icon(
-                            FontAwesomeIcons.weightScale,
+                            FontAwesomeIcons.weightScale.data,
                             size: 11,
                             color: AppTheme.gray600,
                           ),
@@ -762,15 +762,15 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
                         children: [
                           if (binsDropped)
                             _txnStatusChip(
-                              icon: FontAwesomeIcons.boxOpen,
+                              icon: FontAwesomeIcons.boxOpen.data,
                               label: 'ลงถังแล้ว',
                               bg: const Color(0xFFE3F2FD),
                               fg: AppTheme.primary800,
                             ),
                           _txnStatusChip(
                             icon: approved
-                                ? FontAwesomeIcons.circleCheck
-                                : FontAwesomeIcons.clock,
+                                ? FontAwesomeIcons.circleCheck.data
+                                : FontAwesomeIcons.clock.data,
                             label: approved ? 'อนุมัติแล้ว' : 'รออนุมัติ',
                             bg: approved
                                 ? const Color(0xFFE8F5E9)
@@ -781,26 +781,26 @@ class FactoryVisitTransactionsCard extends StatelessWidget {
                           ),
                           if (awaitingEdit)
                             _txnStatusChip(
-                              icon: FontAwesomeIcons.userShield,
+                              icon: FontAwesomeIcons.userShield.data,
                               label: 'รอ Super Admin',
                               bg: const Color(0xFFF3E8FF),
                               fg: const Color(0xFF6B21A8),
                             ),
                           if (canEdit)
                             _TxnActionChip(
-                              icon: FontAwesomeIcons.penToSquare,
+                              icon: FontAwesomeIcons.penToSquare.data,
                               label: 'แก้ไข',
                               onPressed: () => onEditWeights?.call(tx),
                             ),
                           if (canRequest)
                             _TxnActionChip(
-                              icon: FontAwesomeIcons.paperPlane,
+                              icon: FontAwesomeIcons.paperPlane.data,
                               label: 'ขอแก้ไข',
                               onPressed: () => onRequestWeightEdit?.call(tx),
                             ),
                           if (canReopen)
                             _TxnActionChip(
-                              icon: FontAwesomeIcons.unlock,
+                              icon: FontAwesomeIcons.unlock.data,
                               label: 'อนุมัติเปิดแก้ไข',
                               emphasize: true,
                               onPressed: () => onReopenForEdit?.call(tx),

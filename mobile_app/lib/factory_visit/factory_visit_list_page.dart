@@ -120,7 +120,7 @@ class _FactoryVisitListPageState extends State<FactoryVisitListPage> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                FontAwesomeIcons.clipboardCheck,
+                                FontAwesomeIcons.clipboardCheck.data,
                                 size: 36,
                                 color: AppTheme.gray300,
                               ),
@@ -241,8 +241,8 @@ class _VisitApprovalCard extends StatelessWidget {
               ),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
-              FontAwesomeIcons.truck,
+            child: Icon(
+              FontAwesomeIcons.truck.data,
               size: 18,
               color: Colors.white,
             ),
@@ -272,7 +272,7 @@ class _VisitApprovalCard extends StatelessWidget {
                   Row(
                     children: [
                       Icon(
-                        FontAwesomeIcons.industry,
+                        FontAwesomeIcons.industry.data,
                         size: 11,
                         color: AppTheme.gray500,
                       ),
@@ -297,22 +297,22 @@ class _VisitApprovalCard extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     _MetaPill(
-                      icon: FontAwesomeIcons.listUl,
+                      icon: FontAwesomeIcons.listUl.data,
                       label: total > 0 ? '$total รายการ' : '— รายการ',
                     ),
                     if (pending > 0)
                       _MetaPill(
-                        icon: FontAwesomeIcons.clock,
+                        icon: FontAwesomeIcons.clock.data,
                         label: 'รออนุมัติ $pending',
                         emphasize: true,
                       ),
                     if (approved > 0)
                       _MetaPill(
-                        icon: FontAwesomeIcons.circleCheck,
+                        icon: FontAwesomeIcons.circleCheck.data,
                         label: 'อนุมัติแล้ว $approved',
                       ),
                     _MetaPill(
-                      icon: FontAwesomeIcons.weightScale,
+                      icon: FontAwesomeIcons.weightScale.data,
                       label: 'สุทธิ ${fmtKg(netKg)}',
                     ),
                   ],

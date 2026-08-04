@@ -26,18 +26,19 @@ class TransactionCustomerConfirmationService
     public function statusForTransaction(int $transactionId): array
     {
         $confirmation = $this->findOrCreate($transactionId);
-        $photoCount = $this->photos->countActive($transactionId);
-
-        $photosComplete = $photoCount >= TransactionCollectionPhotoService::MIN_PHOTOS_REQUIRED;
+        $photoCounts = $this->photos->statusCounts($transactionId);
+        $photosComplete = $photoCounts['complete'];
         $confirmed = $confirmation->isConfirmed();
         $customerMode = $this->signModes->customerModeForTransactionId($transactionId);
         $pinActive = $customerMode === MobileSignModeService::MODE_PIN
             && $this->hospitalHasCustomerPin($transactionId);
 
         return [
-            'photo_count' => $photoCount,
-            'photos_required' => TransactionCollectionPhotoService::MIN_PHOTOS_REQUIRED,
+            'photo_count' => $photoCounts['count'],
+            'photos_required' => $photoCounts['required'],
+            'photos_max' => $photoCounts['max'],
             'photos_complete' => $photosComplete,
+            'photos_at_max' => $photoCounts['at_max'],
             'confirmed' => $confirmed,
             'confirmed_at' => $confirmation->confirmed_at?->toIso8601String(),
             'confirmed_via' => $confirmation->confirmed_via,
@@ -99,6 +100,7 @@ class TransactionCustomerConfirmationService
 
         $globalMode = $this->signModes->customerMode();
         $minPhotos = TransactionCollectionPhotoService::MIN_PHOTOS_REQUIRED;
+        $maxPhotos = TransactionCollectionPhotoService::MAX_PHOTOS_ALLOWED;
         $out = [];
 
         foreach ($transactionIds as $transactionId) {
@@ -114,7 +116,9 @@ class TransactionCustomerConfirmationService
             $out[$transactionId] = [
                 'photo_count' => $photoCount,
                 'photos_required' => $minPhotos,
+                'photos_max' => $maxPhotos,
                 'photos_complete' => $photosComplete,
+                'photos_at_max' => $photoCount >= $maxPhotos,
                 'confirmed' => $confirmed,
                 'confirmed_at' => $confirmation?->confirmed_at?->toIso8601String(),
                 'confirmed_via' => $confirmation?->confirmed_via,
