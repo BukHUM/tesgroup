@@ -96,11 +96,6 @@ bool isOpenCollectionJob(HospitalsModel e) {
   return !e.isDriverStatsCompleted;
 }
 
-bool hasCollectionTimeout(HospitalsModel e) {
-  final t = e.timeout.trim();
-  return t.isNotEmpty && t != 'null';
-}
-
 bool matchesHospitalStatsFilter(
   HospitalsModel e,
   String serverToday,
@@ -124,7 +119,9 @@ bool matchesHospitalStatsFilter(
       }
       return isOpenCollectionJob(e) && !e.hasDeparted;
     case HospitalStatsFilter.scheduledDue:
-      if (!isOpenCollectionJob(e) || hasCollectionTimeout(e)) {
+      // อย่าใช้ time_out เป็นเงื่อนไขตัด — เป็นเวลาออกตามแผนจากเว็บ ไม่ใช่สถานะปิดงาน
+      // ต้องสอดคล้อง countHospitalScheduledDueForUser / scheduled_due จาก API
+      if (!isOpenCollectionJob(e)) {
         return false;
       }
       if (e.scheduledDueStat) {

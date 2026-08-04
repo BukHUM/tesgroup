@@ -142,6 +142,26 @@ void main() {
     expect(out.first.id, '2');
   });
 
+  test('scheduledDue includes rows with planned time_out from web form', () {
+    final withPlan = row(
+      id: '7',
+      docdate: '2026-05-22',
+      status: 'pending',
+      listGroup: 'scheduled',
+      timeout: '11:00',
+    );
+    withPlan.scheduledDueStat = true;
+    withPlan.scheduleTimeLabel = '09:00–11:00';
+
+    final out = applyHospitalStatsFilter(
+      [withPlan],
+      today,
+      HospitalStatsFilter.scheduledDue,
+    );
+
+    expect(out.map((e) => e.id).toList(), ['7']);
+  });
+
   test('pendingBacklog all open before today not only scheduled', () {
     final items = [
       row(id: '1', docdate: today, status: 'pending'),
