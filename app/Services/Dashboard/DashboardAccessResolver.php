@@ -94,11 +94,12 @@ class DashboardAccessResolver
 
     private function defaultForUser(User $user, Collection $allowed): ?Dashboard
     {
-        $user->loadMissing('roles');
+        $user->loadMissing([
+            'roles.dashboards' => fn ($q) => $q->where('tb_dashboards.inactive', 0),
+        ]);
 
         foreach ($user->roles->filter(fn ($r) => (int) $r->inactive === 0) as $role) {
-            $role->loadMissing(['dashboards' => fn ($q) => $q->where('tb_dashboards.inactive', 0)]);
-            $default = $role->dashboards->first(fn ($d) => (bool) $d->pivot->is_default);
+            $default = $role->dashboards->first(fn ($d) => (bool) ($d->pivot->is_default ?? false));
             if ($default && $allowed->contains('id', $default->id)) {
                 return $allowed->firstWhere('id', $default->id);
             }

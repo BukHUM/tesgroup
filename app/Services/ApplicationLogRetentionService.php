@@ -59,6 +59,7 @@ class ApplicationLogRetentionService
         );
 
         $this->cachedCurrentDays = null;
+        Cache::forget('mobile_app_log_retention_days_v1');
     }
 
     public function cutoffDate(?int $days = null): Carbon

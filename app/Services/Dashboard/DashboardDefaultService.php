@@ -33,7 +33,12 @@ class DashboardDefaultService
         $filterRouteIds = $this->filterRouteIds($selectedRouteId, $allowedIds, $previewAllRoutes);
 
         $today = now()->format('Y-m-d');
-        $vehiclesInOperation = $this->trucks->countActiveTrucks($today, $filterRouteIds);
+        $routeKey = md5(json_encode($filterRouteIds));
+        $vehiclesInOperation = (int) cache()->remember(
+            "dashboard_vehicles_in_op_{$today}_{$routeKey}",
+            60,
+            fn () => $this->trucks->countActiveTrucks($today, $filterRouteIds),
+        );
 
         $routeOptions = $routes->map(fn (ParentZone $route) => [
             'id' => (int) $route->id,

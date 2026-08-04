@@ -4,6 +4,7 @@ namespace App\Services\Mobile;
 
 use App\Services\ApplicationLogRetentionService;
 use App\Services\AppSettingService;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Mobile client logs: daily files mobile-app-YYYY-MM-DD.log + retention from admin.
@@ -36,8 +37,15 @@ class MobileAppLoggingService
      */
     public function applyMonologRetention(): void
     {
+        // หลีกเลี่ยง query ตอน boot ทุก request — ใช้ค่าที่ cache ไว้ (TTL 1 ชม.)
+        $days = Cache::remember(
+            'mobile_app_log_retention_days_v1',
+            3600,
+            fn () => $this->retentionDays(),
+        );
+
         config([
-            'logging.channels.mobile_app.days' => $this->retentionDays(),
+            'logging.channels.mobile_app.days' => $days,
         ]);
     }
 }

@@ -42,11 +42,16 @@ class DashboardController extends Controller
         }
 
         $period = $this->normalizePeriod($request->query('period', 'today'));
-        $liveStats = self::mergeLiveUserSnapshots();
+        $liveStats = cache()->remember(
+            'dashboard_live_user_stats_v1',
+            30,
+            fn () => self::mergeLiveUserSnapshots(),
+        );
 
         $defaultDashboard = null;
         $filterRouteIds = null;
         if ($active->code === Dashboard::CODE_DEFAULT) {
+            $user->loadMissing(['roles', 'workRoutes']);
             $defaultDashboard = $this->defaultDashboard->build($user, $request->query('route_id'));
             $filterRouteIds = $defaultDashboard['filter_route_ids'];
         }

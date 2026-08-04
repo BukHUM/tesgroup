@@ -8,6 +8,7 @@ use App\Models\Hospital;
 use App\Services\Portal\PortalPresenceService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -29,7 +30,10 @@ class PortalOnlineStats
      */
     public static function snapshot(): array
     {
-        PortalPresenceService::pruneExpired();
+        // อย่า prune ทุก request ของ dashboard — ทำอย่างมากทุก 5 นาที
+        if (Cache::add('portal_presence_prune_throttle', 1, 300)) {
+            PortalPresenceService::pruneExpired();
+        }
 
         if (! self::available()) {
             return [
