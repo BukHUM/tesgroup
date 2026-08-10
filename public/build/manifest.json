@@ -180,11 +180,19 @@
     "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-v4compatibility.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-Ct1vZvYw.css",
+    "file": "assets/app-oqzlMGua.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "names": [
       "app.css"
+    ]
+  },
+  "resources/css/corporate.css": {
+    "file": "assets/corporate-BF27lR2f.css",
+    "src": "resources/css/corporate.css",
+    "isEntry": true,
+    "names": [
+      "corporate.css"
     ]
   },
   "resources/css/portal.css": {
@@ -255,6 +263,15 @@
       "assets/prompt-latin-ext-700-normal-iiM_gSWc.woff",
       "assets/prompt-latin-700-normal-I2gc831J.woff2",
       "assets/prompt-latin-700-normal-BfbftDSq.woff"
+    ]
+  },
+  "resources/js/corporate.js": {
+    "file": "assets/corporate-GMk02eFm.js",
+    "name": "corporate",
+    "src": "resources/js/corporate.js",
+    "isEntry": true,
+    "imports": [
+      "_module.esm-DLuZkmyn.js"
     ]
   },
   "resources/js/pages/chart.js": {

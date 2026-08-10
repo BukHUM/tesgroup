@@ -1,8 +1,11 @@
 # แผนพัฒนา Corporate Web + CMS (ต่อจาก WTMS)
 
-**อัปเดต:** มิ.ย. 2026  
-**สถานะ:** รอเริ่มหลัง WTMS ปิดงานหลัก  
-**ขอบเขต:** เว็บสาธารณะ `www.thaien.co.th` + CMS สำหรับทีมเนื้อหา (แยกจากผู้ใช้ WTMS)  
+> **เอกสารพัฒนาหลัก (implement):** [`CORPORATE_WEB_DEVELOPMENT.md`](./CORPORATE_WEB_DEVELOPMENT.md)  
+> รองรับ **path prefix** (`CORPORATE_PUBLIC_PREFIX`) และ/หรือ **โดเมนแยก** (`CORPORATE_PUBLIC_DOMAIN`) — รายละเอียด ENV อยู่ในเอกสารพัฒนาหลัก
+
+**อัปเดต:** ก.ค. 2026  
+**สถานะ:** C1–C3 พื้นฐานพร้อม — ดู progress ใน `CORPORATE_WEB_DEVELOPMENT.md`  
+**ขอบเขต:** เว็บสาธารณะ (prefix/โดเมนตั้งค่าได้) + CMS สำหรับทีมเนื้อหา (แยกสิทธิ์จากผู้ใช้ WTMS)  
 **Mockup อ้างอิง:** `corporate-web/mockup/` · [`PLAN_CORPORATE_WEB_MOCKUP.md`](./PLAN_CORPORATE_WEB_MOCKUP.md) · [`DESIGN.md`](../corporate-web/mockup/DESIGN.md)
 
 ---
