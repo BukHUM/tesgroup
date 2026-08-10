@@ -19,8 +19,20 @@ class MobileAppPolicy {
     return s == '1' || s == 'true' || s == 'yes';
   }
 
+  /// Global Demo Mode จากหลังบ้าน (`flags.demo_mode_active`)
+  static bool isDemoModeActive() =>
+      MobileConfigService.instance.config.flags.demoModeActive;
+
+  /// Demo / ฝึกอบรม — ข้ามเงื่อนไขบังคับภาคสนามเพื่อทดสอบ flow
+  static bool isDemoOrTraining([dynamic userinfo]) =>
+      isDemoModeActive() || isTrainingMode(userinfo);
+
+  /// ข้ามบังคับลงถังครบก่อนเก็บขน
+  static bool bypassHospitalUnloadRequirement([dynamic userinfo]) =>
+      isDemoOrTraining(userinfo) || isProfileSuper(userinfo);
+
   static bool _bypassFromConfig(String flagName, dynamic userinfo) {
-    if (isTrainingMode(userinfo)) {
+    if (isDemoOrTraining(userinfo)) {
       return true;
     }
 
@@ -55,7 +67,7 @@ class MobileAppPolicy {
     if (bypassGps(userinfo)) {
       return true;
     }
-    return MobileConfigService.instance.config.flags.demoModeActive;
+    return isDemoModeActive();
   }
 
   static bool bypassProximity([dynamic userinfo]) =>
@@ -118,6 +130,9 @@ class MobileAppPolicy {
 
   /// ข้ามตรวจ QR ถังกับรายการโรงพยาบาล (กฎการใช้งาน หรือ demo override)
   static bool skipHospitalTankQrCheck() {
+    if (isDemoModeActive()) {
+      return true;
+    }
     final flags = MobileConfigService.instance.config.flags;
     return flags.skipHospitalTankQrCheck || flags.bypassTankQr;
   }
@@ -125,7 +140,7 @@ class MobileAppPolicy {
   static bool bypassWorkRouteScope([dynamic userinfo]) =>
       _bypassFromConfig('work_route_scope', userinfo);
 
-  /// โหมดฝึกอบรมหรือ demo — ข้ามกล้องสแกน QR แล้วใช้รหัสจำลอง
+  /// โหมดฝึกอบรม — ข้ามกล้องเสมอ · Demo ใช้ติ๊ก `bypass_hardware_scan` จากหลังบ้าน
   static bool bypassHardwareScan([dynamic userinfo]) {
     if (isTrainingMode(userinfo)) {
       return true;
@@ -133,7 +148,8 @@ class MobileAppPolicy {
     return MobileConfigService.instance.config.flags.bypassHardwareScan;
   }
 
-  /// โหมดฝึกอบรมหรือ demo — กรอกน้ำหนักแทนเครื่องชั่ง Bluetooth
+  /// โหมดฝึกอบรม — กรอกมือเสมอ · Demo ใช้ติ๊ก `bypass_manual_weight` จากหลังบ้าน
+  /// (ปิดติ๊ก = ใช้เครื่องชั่ง Bluetooth)
   static bool useManualWeightEntry([dynamic userinfo]) {
     if (isTrainingMode(userinfo)) {
       return true;
@@ -159,7 +175,7 @@ class MobileAppPolicy {
       MobileConfigService.instance.config.flags.checkinGateMode;
 
   static bool effectiveDemo(dynamic userinfo) {
-    if (isProfileSuper(userinfo) || isTrainingMode(userinfo)) {
+    if (isProfileSuper(userinfo) || isDemoOrTraining(userinfo)) {
       return true;
     }
     return MobileConfigService.instance.config.userOverrides.effectiveDemo;
@@ -223,7 +239,7 @@ class MobileAppPolicy {
 
   /// จัดการงานเก็บขนค้าง (ยกเลิก/รวมวัน) — จากสิทธิ์บทบาทหลังบ้าน
   static bool canResolveBacklog(dynamic userinfo) {
-    if (isProfileSuper(userinfo) || isTrainingMode(userinfo)) {
+    if (isProfileSuper(userinfo) || isDemoOrTraining(userinfo)) {
       return true;
     }
     if (isFactoryOpsUser(userinfo)) {
@@ -233,7 +249,7 @@ class MobileAppPolicy {
   }
 
   static bool bypassDeparturePrerequisites(dynamic userinfo) {
-    if (isProfileSuper(userinfo) || isTrainingMode(userinfo)) {
+    if (isProfileSuper(userinfo) || isDemoOrTraining(userinfo)) {
       return true;
     }
     if (isCollectionMonitorReadOnly(userinfo)) {

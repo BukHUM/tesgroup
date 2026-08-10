@@ -3,6 +3,7 @@ import 'package:flutterapp/hospitals/hospitals.controller.dart';
 import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hospitals/hospitals_collection_actions.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 
 /// สแกน QR รพ. แล้วเปิด flow ลงถัง / เก็บขน
@@ -31,7 +32,11 @@ void handleHospitalQrScan({
         }
       }
       if (foundHos == 1 && hos != null) {
-        if (hospitalHasQtyTarget(hos) && !hospitalUnloadRequirementMet(hos)) {
+        final mustUnloadFirst =
+            !MobileAppPolicy.bypassHospitalUnloadRequirement() &&
+                hospitalHasQtyTarget(hos) &&
+                !hospitalUnloadRequirementMet(hos);
+        if (mustUnloadFirst) {
           actions.gotoChangePage(hos);
         } else {
           actions.gotoEmpScanPage(hos);

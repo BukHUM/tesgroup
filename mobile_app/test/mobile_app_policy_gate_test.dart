@@ -31,6 +31,8 @@ void main() {
           skipHospitalTankQrCheck: false,
           showCheckinPrepareFactorySelector: true,
           clientLoggingEnabled: true,
+          bypassHardwareScan: true,
+          bypassManualWeight: true,
         ),
         features: MobileRemoteConfigFeatures.defaults(),
         messages: MobileRemoteConfigMessages.defaults(),
@@ -42,18 +44,25 @@ void main() {
     );
   });
 
-  test('field backlog gate enforced when demo bypass backlog is off', () {
+  test('demo mode bypasses all field gates including backlog', () {
     const user = {'mobile_super_user': 0};
-    expect(MobileAppPolicy.enforceBacklogGate(user), isTrue);
-    expect(MobileAppPolicy.enforceScheduledDueGate(user), isTrue);
+    expect(MobileAppPolicy.isDemoModeActive(), isTrue);
+    expect(MobileAppPolicy.bypassHospitalUnloadRequirement(user), isTrue);
+    expect(MobileAppPolicy.enforceBacklogGate(user), isFalse);
+    expect(MobileAppPolicy.enforceScheduledDueGate(user), isFalse);
+    expect(MobileAppPolicy.bypassGps(user), isTrue);
+    expect(MobileAppPolicy.bypassProximity(user), isTrue);
+    expect(MobileAppPolicy.bypassHardwareScan(user), isTrue);
+    expect(MobileAppPolicy.useManualWeightEntry(user), isTrue);
+    expect(MobileAppPolicy.skipHospitalTankQrCheck(), isTrue);
   });
 
-  test('demo bypass backlog disables only backlog gate', () {
+  test('without demo, bypass backlog disables only backlog gate', () {
     MobileConfigService.instance.replaceConfigForTesting(
       MobileRemoteConfig(
         configVersion: 2,
         flags: const MobileRemoteConfigFlags(
-          demoModeActive: true,
+          demoModeActive: false,
           maintenanceEnabled: false,
           requireGps: true,
           hospitalCheckinRadiusKm: 1,
@@ -61,14 +70,14 @@ void main() {
           checkinStaleHours: 15,
           checkinGateMode: 'last_active_hours',
           showEnvironmentBanner: false,
-          bypassGps: true,
-          bypassProximity: true,
-          allowOutsideFactoryCheckin: true,
+          bypassGps: false,
+          bypassProximity: false,
+          allowOutsideFactoryCheckin: false,
           showAllStartWorkFactories: false,
-          bypassCheckinGate: true,
+          bypassCheckinGate: false,
           bypassBacklogGate: true,
           bypassScheduledDueGate: false,
-          bypassWorkRouteScope: true,
+          bypassWorkRouteScope: false,
           requireEquipmentReturnBeforeEndDay: false,
           blockTodayWhenBacklogPending: true,
           blockTodayWhenScheduledDuePending: true,
@@ -85,6 +94,7 @@ void main() {
       ),
     );
     const user = {'mobile_super_user': 0};
+    expect(MobileAppPolicy.bypassHospitalUnloadRequirement(user), isFalse);
     expect(MobileAppPolicy.enforceBacklogGate(user), isFalse);
     expect(MobileAppPolicy.enforceScheduledDueGate(user), isTrue);
   });
@@ -279,5 +289,50 @@ void main() {
     expect(MobileAppPolicy.departureBlockMessage(factoryOps), isNull);
     expect(MobileAppPolicy.canResolveBacklog(factoryOps), isTrue);
     expect(MobileAppPolicy.enforceBacklogGate(factoryOps), isTrue);
+  });
+
+  test('demo mode respects manual-weight and hardware-scan toggles', () {
+    MobileConfigService.instance.replaceConfigForTesting(
+      MobileRemoteConfig(
+        configVersion: 8,
+        flags: const MobileRemoteConfigFlags(
+          demoModeActive: true,
+          maintenanceEnabled: false,
+          requireGps: true,
+          hospitalCheckinRadiusKm: 1,
+          factoryCheckinRadiusKm: 1,
+          checkinStaleHours: 15,
+          checkinGateMode: 'last_active_hours',
+          showEnvironmentBanner: false,
+          bypassGps: true,
+          bypassProximity: true,
+          allowOutsideFactoryCheckin: true,
+          showAllStartWorkFactories: false,
+          bypassCheckinGate: true,
+          bypassBacklogGate: true,
+          bypassScheduledDueGate: true,
+          bypassWorkRouteScope: true,
+          requireEquipmentReturnBeforeEndDay: false,
+          blockTodayWhenBacklogPending: true,
+          blockTodayWhenScheduledDuePending: true,
+          skipHospitalTankQrCheck: false,
+          showCheckinPrepareFactorySelector: true,
+          clientLoggingEnabled: true,
+          bypassHardwareScan: false,
+          bypassManualWeight: false,
+        ),
+        features: MobileRemoteConfigFeatures.defaults(),
+        messages: MobileRemoteConfigMessages.defaults(),
+        userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+        homeLayout: MobileHomeLayout.defaults(),
+        departurePrerequisites: MobileDeparturePrerequisites.defaults(),
+        signModes: MobileSignModes.defaults(),
+      ),
+    );
+    const user = {'mobile_super_user': 0, 'mobile_training_mode': 0};
+    expect(MobileAppPolicy.isDemoModeActive(), isTrue);
+    expect(MobileAppPolicy.bypassHardwareScan(user), isFalse);
+    expect(MobileAppPolicy.useManualWeightEntry(user), isFalse);
+    expect(MobileAppPolicy.bypassHospitalUnloadRequirement(user), isTrue);
   });
 }

@@ -254,7 +254,8 @@ class HospitalsCollectionActions {
   }
 
   Future<void> gotoEmpScanPage(HospitalsModel parameters) async {
-    if (hospitalHasQtyTarget(parameters) &&
+    if (!MobileAppPolicy.bypassHospitalUnloadRequirement(userinfo) &&
+        hospitalHasQtyTarget(parameters) &&
         !hospitalUnloadRequirementMet(parameters)) {
       await Services().alertOK(
         context,

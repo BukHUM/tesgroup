@@ -62,7 +62,7 @@ void main() {
     expect(pos.latitude, closeTo(13.7563, 0.001));
   });
 
-  test('demoModeActive alone uses simulated GPS even if bypassGps off', () {
+  test('demoModeActive alone bypasses GPS and uses simulated location', () {
     final base = MobileConfigService.instance.config;
     MobileConfigService.instance.replaceConfigForTesting(
       MobileRemoteConfig(
@@ -99,7 +99,8 @@ void main() {
         signModes: base.signModes,
       ),
     );
-    expect(MobileAppPolicy.bypassGps(), isFalse);
+    expect(MobileAppPolicy.isDemoModeActive(), isTrue);
+    expect(MobileAppPolicy.bypassGps(), isTrue);
     expect(MobileAppPolicy.useSimulatedGpsLocation(), isTrue);
   });
 }
