@@ -224,6 +224,17 @@ class User extends Authenticatable implements FilamentUser, HasName
         return $this->belongsToMany(\App\Models\Role::class, 'tb_user_roles', 'user_id', 'role_id');
     }
 
+    /**
+     * Active roles only (inactive = 0). Real relation so refresh()/load() stay safe.
+     */
+    public function activeRoles()
+    {
+        $roleTable = $this->roles()->getRelated()->getTable();
+
+        return $this->belongsToMany(\App\Models\Role::class, 'tb_user_roles', 'user_id', 'role_id')
+            ->where($roleTable.'.inactive', 0);
+    }
+
     public function feedbackTickets()
     {
         return $this->hasMany(FeedbackTicket::class, 'user_id');
@@ -236,28 +247,25 @@ class User extends Authenticatable implements FilamentUser, HasName
      */
     protected function cachedActiveRoles(): Collection
     {
+        if ($this->relationLoaded('activeRoles')) {
+            return $this->getRelation('activeRoles');
+        }
+
+        // Legacy cache key from older setRelation('active_roles') — do not treat as
+        // a loadable relation (refresh() would otherwise call undefined active_roles()).
         if (array_key_exists('active_roles', $this->relations)) {
             return $this->getRelation('active_roles');
         }
 
         if ($this->relationLoaded('roles')) {
-            $this->setRelation(
-                'active_roles',
-                $this->roles
-                    ->filter(fn (Role $role) => (int) $role->inactive === 0)
-                    ->values()
-            );
-
-            return $this->getRelation('active_roles');
+            return $this->roles
+                ->filter(fn (Role $role) => (int) $role->inactive === 0)
+                ->values();
         }
 
-        $roleTable = $this->roles()->getRelated()->getTable();
-        $this->setRelation(
-            'active_roles',
-            $this->roles()->where($roleTable.'.inactive', 0)->get()
-        );
+        $this->loadMissing('activeRoles');
 
-        return $this->getRelation('active_roles');
+        return $this->getRelation('activeRoles');
     }
 
     public function isAdmin(): bool
