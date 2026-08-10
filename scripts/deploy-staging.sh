@@ -75,6 +75,10 @@ sudo -u "${WWW_USER}" git reset --hard "origin/${GIT_BRANCH}"
 # กันกรณี webhook / git ยังทิ้ง owner ผิด — บังคับ www ทั้ง tree
 fix_ownership "${APP_DIR}"
 
+# ติดตั้ง PHP deps (เช่น Filament) — ต้องรันทุกครั้งหลัง composer.lock เปลี่ยน
+echo "Installing Composer dependencies..."
+sudo -u "${WWW_USER}" composer install --no-dev --optimize-autoloader --no-interaction --working-dir="${APP_DIR}"
+
 # Backup DB ก่อน migrate
 echo "Backing up database..."
 load_db_credentials_from_env
@@ -105,6 +109,9 @@ sudo -u "${WWW_USER}" php artisan migrate --force
 
 echo "Clearing caches..."
 sudo -u "${WWW_USER}" php artisan optimize:clear
+
+# Filament assets (idempotent)
+sudo -u "${WWW_USER}" php artisan filament:upgrade --no-interaction 2>/dev/null || true
 
 # Build assets (เปิดเมื่อ build บน server)
 # fix_ownership "${APP_DIR}/node_modules" 2>/dev/null || true
