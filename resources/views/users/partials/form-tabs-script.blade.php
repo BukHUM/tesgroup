@@ -27,6 +27,8 @@
         }
     }
 
+    window.userFormActivateTab = activate;
+
     buttons.forEach(function (btn) {
         btn.addEventListener('click', function () {
             activate(btn.getAttribute('data-user-form-tab'));
