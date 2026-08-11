@@ -38,9 +38,12 @@ class SettingsNotificationController extends Controller
         $portalLineSettings = $this->channelSettings->allForChannel('portal');
         $emailSettings = $this->channelSettings->allForChannel('email');
 
-        $rulesCount = $this->notificationRules->all()->count();
+        $allRules = $this->notificationRules->all();
+        $rulesCount = $allRules->count();
         if ($rulesCount === 0) {
             $this->notificationRules->seedDefaults(onlyMissing: true);
+            $allRules = $this->notificationRules->all();
+            $rulesCount = $allRules->count();
         }
 
         $events = config('notification.events', []);
@@ -123,7 +126,7 @@ class SettingsNotificationController extends Controller
             'events' => $events,
             'eventGroups' => $eventGroups,
             'rulesMatrix' => $rulesMatrix,
-            'rulesCount' => $this->notificationRules->all()->count(),
+            'rulesCount' => $rulesCount,
             'hospitalsForLineTest' => $hospitalsForLineTest,
             'appDebug' => (bool) config('app.debug'),
             'rolesForRules' => $rolesForRules,

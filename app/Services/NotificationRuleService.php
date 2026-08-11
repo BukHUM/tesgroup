@@ -10,6 +10,9 @@ class NotificationRuleService
     /** @var array<string, object|null> */
     private array $ruleCache = [];
 
+    /** @var Collection<int, object>|null */
+    private ?Collection $allRulesMemo = null;
+
     public function isEnabled(string $eventKey, string $channel): bool
     {
         $rule = $this->findRule($eventKey, $channel);
@@ -27,14 +30,14 @@ class NotificationRuleService
             return $this->ruleCache[$cacheKey];
         }
 
-        $rule = DB::table('tb_notification_rules')
-            ->where('event_key', $eventKey)
-            ->where('channel', $channel)
-            ->first();
+        foreach ($this->all() as $rule) {
+            $this->ruleCache[$rule->event_key.'|'.$rule->channel] = $rule;
+        }
+        if (! array_key_exists($cacheKey, $this->ruleCache)) {
+            $this->ruleCache[$cacheKey] = null;
+        }
 
-        $this->ruleCache[$cacheKey] = $rule;
-
-        return $rule;
+        return $this->ruleCache[$cacheKey];
     }
 
     /**
@@ -42,7 +45,15 @@ class NotificationRuleService
      */
     public function all(): Collection
     {
-        return collect(DB::table('tb_notification_rules')->orderBy('event_key')->orderBy('channel')->get());
+        if ($this->allRulesMemo !== null) {
+            return $this->allRulesMemo;
+        }
+
+        $this->allRulesMemo = collect(
+            DB::table('tb_notification_rules')->orderBy('event_key')->orderBy('channel')->get()
+        );
+
+        return $this->allRulesMemo;
     }
 
     /**
@@ -107,6 +118,8 @@ class NotificationRuleService
             }
         }
 
+        $this->forgetMemo();
+
         return $inserted;
     }
 
@@ -142,6 +155,8 @@ class NotificationRuleService
                 'created_at' => $now,
             ]));
         }
+
+        $this->forgetMemo();
     }
 
     /**
@@ -229,6 +244,12 @@ class NotificationRuleService
                 ]);
             }
         }
+    }
+
+    private function forgetMemo(): void
+    {
+        $this->allRulesMemo = null;
+        $this->ruleCache = [];
     }
 
     private function productionPresetEnabled(string $eventKey, string $channel): bool

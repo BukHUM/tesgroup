@@ -73,4 +73,59 @@ class ChannelSettingsPreloadTest extends TestCase
 
         $this->assertSame(1, $queries);
     }
+
+    public function test_all_for_channel_and_summary_preload_once_per_channel(): void
+    {
+        DB::table('tb_notification_channel_config')->insert([
+            [
+                'channel' => 'line',
+                'config_key' => 'enabled',
+                'config_value' => '1',
+                'is_secret' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'channel' => 'line',
+                'config_key' => 'channel_access_token',
+                'config_value' => 'token-abc',
+                'is_secret' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'channel' => 'email',
+                'config_key' => 'enabled',
+                'config_value' => '1',
+                'is_secret' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'channel' => 'email',
+                'config_key' => 'host',
+                'config_value' => 'smtp.gmail.com',
+                'is_secret' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $queries = 0;
+        DB::listen(function ($query) use (&$queries): void {
+            if (preg_match('/from [`"]?tb_notification_channel_config[`"]?/i', $query->sql) === 1) {
+                $queries++;
+            }
+        });
+
+        $service = app(ChannelSettingsService::class);
+        $service->getChannelSummary('line');
+        $service->getChannelSummary('email');
+        $service->allForChannel('line');
+        $service->allForChannel('portal');
+        $service->allForChannel('email');
+
+        // One batched preload query per channel (line, email, portal)
+        $this->assertSame(3, $queries);
+    }
 }

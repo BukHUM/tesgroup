@@ -241,6 +241,8 @@ class ChannelSettingsService
      */
     public function getChannelSummary(string $channel): array
     {
+        $this->preloadChannel($channel);
+
         $keys = array_keys(config("notification.channels.{$channel}", []));
         $inDb = 0;
         foreach ($keys as $key) {
@@ -307,6 +309,8 @@ class ChannelSettingsService
      */
     public function allForChannel(string $channel, bool $maskSecrets = true): array
     {
+        $this->preloadChannel($channel);
+
         $keys = config("notification.channels.{$channel}", []);
         $out = [];
         foreach (array_keys($keys) as $key) {
