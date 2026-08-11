@@ -62,4 +62,76 @@ LOG);
             @unlink($path);
         }
     }
+
+    #[Test]
+    public function it_separates_web_and_mobile_log_sources(): void
+    {
+        $dir = storage_path('logs');
+        if (! is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $suffix = uniqid('src', true);
+        $webPath = $dir.'/laravel-test-'.$suffix.'.log';
+        $mobilePath = $dir.'/mobile-app-test-'.$suffix.'.log';
+        $stamp = now()->addMinute()->format('Y-m-d H:i:s');
+        $stampMobile = now()->addMinutes(2)->format('Y-m-d H:i:s');
+
+        file_put_contents($webPath, "[{$stamp}] local.ERROR: Web only failure\n");
+        file_put_contents($mobilePath, "[{$stampMobile}] local.ERROR: Mobile only failure\n");
+
+        try {
+            $reader = new ApplicationLogAlertReader;
+
+            $web = $reader->recentAlerts(10, ApplicationLogAlertReader::SOURCE_WEB);
+            $mobile = $reader->recentAlerts(10, ApplicationLogAlertReader::SOURCE_MOBILE);
+
+            $this->assertTrue(collect($web)->contains(fn (array $row): bool => str_contains($row['summary'], 'Web only failure')));
+            $this->assertFalse(collect($web)->contains(fn (array $row): bool => str_contains($row['summary'], 'Mobile only failure')));
+
+            $this->assertTrue(collect($mobile)->contains(fn (array $row): bool => str_contains($row['summary'], 'Mobile only failure')));
+            $this->assertFalse(collect($mobile)->contains(fn (array $row): bool => str_contains($row['summary'], 'Web only failure')));
+        } finally {
+            @unlink($webPath);
+            @unlink($mobilePath);
+        }
+    }
+
+    #[Test]
+    public function it_paginates_recent_alerts(): void
+    {
+        $dir = storage_path('logs');
+        if (! is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $path = $dir.'/laravel-paginate-'.uniqid().'.log';
+        $lines = [];
+        $base = now()->addHour();
+        for ($i = 1; $i <= 15; $i++) {
+            $at = $base->copy()->addSeconds($i)->format('Y-m-d H:i:s');
+            $lines[] = "[{$at}] local.WARNING: Paginate alert {$i}";
+        }
+        file_put_contents($path, implode("\n", $lines)."\n");
+
+        try {
+            $reader = new ApplicationLogAlertReader;
+            $page1 = $reader->paginateRecentAlerts(ApplicationLogAlertReader::SOURCE_WEB, 10, 1, 50);
+            $page2 = $reader->paginateRecentAlerts(ApplicationLogAlertReader::SOURCE_WEB, 10, 2, 50);
+
+            $this->assertSame(10, $page1->perPage());
+            $this->assertGreaterThanOrEqual(15, $page1->total());
+            $this->assertCount(10, $page1->items());
+            $this->assertGreaterThanOrEqual(5, count($page2->items()));
+            $this->assertNotSame(
+                $page1->items()[0]['at'] ?? null,
+                $page2->items()[0]['at'] ?? null
+            );
+            $this->assertTrue(collect($page1->items())->contains(
+                fn (array $row): bool => str_contains($row['summary'], 'Paginate alert')
+            ));
+        } finally {
+            @unlink($path);
+        }
+    }
 }

@@ -13,6 +13,18 @@
         'error' => 'Error',
         'warning' => 'Warning',
     ];
+    $logSource = in_array($logSource ?? 'web', ['web', 'mobile'], true) ? ($logSource ?? 'web') : 'web';
+    $isPaginator = is_object($recentLogAlerts) && method_exists($recentLogAlerts, 'total');
+    $alertItems = $isPaginator ? $recentLogAlerts->items() : (array) $recentLogAlerts;
+    $alertTotal = $isPaginator ? (int) $recentLogAlerts->total() : count($alertItems);
+    $alertPerPage = $isPaginator ? (int) $recentLogAlerts->perPage() : max(1, count($alertItems));
+    $firstAlertFile = ! empty($alertItems)
+        ? ($alertItems[0]['file'] ?? ($logSource === 'mobile' ? 'mobile-app.log' : 'laravel.log'))
+        : ($logSource === 'mobile' ? 'mobile-app.log' : 'laravel.log');
+    $sourceTabs = [
+        'web' => ['label' => 'Web App', 'icon' => 'fa-globe', 'hint' => 'laravel.log และไฟล์ log อื่น (ยกเว้น mobile-app*)'],
+        'mobile' => ['label' => 'Mobile App', 'icon' => 'fa-mobile-screen', 'hint' => 'mobile-app-*.log'],
+    ];
 @endphp
 
 <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
@@ -23,26 +35,56 @@
                 ปัญหาล่าสุดจาก Log แอป
             </h3>
             <p class="text-sm text-gray-600 mt-1">
-                แสดง {{ count($recentLogAlerts) }} รายการล่าสุดระดับ
-                <span class="font-medium">Warning / Error / Critical</span>
-                จาก <code class="text-xs bg-gray-100 px-1 rounded">storage/logs/*.log</code>
+                แสดงสูงสุด {{ $alertPerPage }} รายการต่อหน้า (ระดับ
+                <span class="font-medium">Warning / Error / Critical</span>)
+                จาก <code class="text-xs bg-gray-100 px-1 rounded">{{ $logSource === 'mobile' ? 'storage/logs/mobile-app-*.log' : 'storage/logs/*.log' }}</code>
+                @if($alertTotal > 0)
+                    — พบ {{ number_format($alertTotal) }} รายการ
+                @endif
             </p>
         </div>
-        @if(!empty($recentLogAlerts))
+        @if(!empty($alertItems))
             <button type="button"
                     class="js-app-log-file-tail shrink-0 text-sm text-primary-600 hover:text-primary-700 font-medium"
-                    data-log-file="{{ $recentLogAlerts[0]['file'] ?? 'laravel.log' }}"
+                    data-log-file="{{ $firstAlertFile }}"
                     data-log-tail-kb="2048">
                 เปิดไฟล์ log เต็ม <i class="fas fa-arrow-right text-xs ml-0.5"></i>
             </button>
         @endif
     </div>
 
+    <div class="px-6 pt-4">
+        <nav class="flex flex-wrap gap-1 p-1 bg-gray-50 border border-gray-200 rounded-lg" aria-label="แหล่งที่มาของ Log">
+            @foreach($sourceTabs as $sourceKey => $sourceMeta)
+                @php
+                    $sourceHref = route('settings.audit-log', array_filter(array_merge(
+                        ['tab' => 'app', 'log_source' => $sourceKey],
+                        request()->only(['log_file', 'log_tail_kb'])
+                    )));
+                    $sourceActive = $logSource === $sourceKey;
+                @endphp
+                <a href="{{ $sourceHref }}"
+                   class="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors {{ $sourceActive ? 'bg-white text-primary-700 shadow-sm border border-gray-200' : 'text-gray-600 hover:text-gray-900 hover:bg-white/70' }}"
+                   aria-current="{{ $sourceActive ? 'page' : 'false' }}"
+                   title="{{ $sourceMeta['hint'] }}">
+                    <i class="fas {{ $sourceMeta['icon'] }} {{ $sourceActive ? 'text-primary-600' : 'text-gray-400' }}"></i>
+                    {{ $sourceMeta['label'] }}
+                </a>
+            @endforeach
+        </nav>
+    </div>
+
     <div class="p-6">
-        @if(empty($recentLogAlerts))
+        @if(empty($alertItems))
             <div class="flex items-center gap-3 text-sm text-gray-600 rounded-lg bg-green-50 border border-green-100 px-4 py-3">
                 <i class="fas fa-circle-check text-green-600"></i>
-                <span>ไม่พบ Warning / Error / Critical ในส่วนท้ายของไฟล์ log ที่อ่านได้ — ระบบดูปกติในช่วงล่าสุด</span>
+                <span>
+                    @if($logSource === 'mobile')
+                        ไม่พบ Warning / Error / Critical ในส่วนท้ายของไฟล์ mobile-app log ที่อ่านได้
+                    @else
+                        ไม่พบ Warning / Error / Critical ในส่วนท้ายของไฟล์ log ที่อ่านได้ — ระบบดูปกติในช่วงล่าสุด
+                    @endif
+                </span>
             </div>
         @else
             <div class="overflow-x-auto">
@@ -57,7 +99,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
-                        @foreach($recentLogAlerts as $alert)
+                        @foreach($alertItems as $alert)
                             @php
                                 $level = $alert['level'] ?? 'warning';
                                 $badgeClass = $levelStyles[$level] ?? 'bg-gray-100 text-gray-800';
@@ -94,6 +136,12 @@
                     </tbody>
                 </table>
             </div>
+
+            @if($isPaginator && $recentLogAlerts->hasPages())
+                <div class="mt-4 pt-4 border-t border-gray-100">
+                    {{ $recentLogAlerts->links() }}
+                </div>
+            @endif
         @endif
     </div>
 </div>

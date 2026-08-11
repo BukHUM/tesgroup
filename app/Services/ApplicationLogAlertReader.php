@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 
 class ApplicationLogAlertReader
@@ -17,15 +18,59 @@ class ApplicationLogAlertReader
 
     private const MAX_ENTRY_CHARS = 65536;
 
+    public const SOURCE_WEB = 'web';
+
+    public const SOURCE_MOBILE = 'mobile';
+
     /**
      * @return list<array{at: string, level: string, file: string, summary: string}>
      */
-    public function recentAlerts(int $limit = 5): array
+    public function recentAlerts(int $limit = 10, string $source = self::SOURCE_WEB): array
     {
-        $limit = max(1, min(20, $limit));
+        $limit = max(1, min(100, $limit));
+
+        return array_values(array_slice($this->collectRecentAlerts($source, $limit), 0, $limit));
+    }
+
+    /**
+     * @return LengthAwarePaginator<int, array{at: string, level: string, file: string, summary: string}>
+     */
+    public function paginateRecentAlerts(
+        string $source = self::SOURCE_WEB,
+        int $perPage = 10,
+        int $page = 1,
+        int $pool = 100,
+    ): LengthAwarePaginator {
+        $source = $this->normalizeSource($source);
+        $perPage = max(1, min(50, $perPage));
+        $page = max(1, $page);
+        $pool = max($perPage, min(200, $pool));
+
+        $entries = $this->collectRecentAlerts($source, $pool);
+        $total = count($entries);
+        $slice = array_values(array_slice($entries, ($page - 1) * $perPage, $perPage));
+
+        return new LengthAwarePaginator($slice, $total, $perPage, $page, [
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
+            'pageName' => 'alert_page',
+        ]);
+    }
+
+    public function isMobileLogFile(string $fileName): bool
+    {
+        return str_starts_with(strtolower(basename($fileName)), 'mobile-app');
+    }
+
+    /**
+     * @return list<array{at: string, level: string, file: string, summary: string}>
+     */
+    private function collectRecentAlerts(string $source, int $limit): array
+    {
+        $source = $this->normalizeSource($source);
+        $fileLimit = $source === self::SOURCE_MOBILE ? 7 : 5;
         $entries = [];
 
-        foreach (array_slice($this->logFilesOrdered(), 0, 3) as $file) {
+        foreach (array_slice($this->logFilesOrdered($source), 0, $fileLimit) as $file) {
             $content = $this->readTail($file['path'], self::TAIL_KB);
             if ($content === null) {
                 continue;
@@ -38,7 +83,12 @@ class ApplicationLogAlertReader
 
         usort($entries, fn (array $a, array $b): int => strcmp($b['at'], $a['at']));
 
-        return array_values(array_slice($entries, 0, $limit));
+        return array_values(array_slice($entries, 0, max(1, $limit)));
+    }
+
+    private function normalizeSource(string $source): string
+    {
+        return $source === self::SOURCE_MOBILE ? self::SOURCE_MOBILE : self::SOURCE_WEB;
     }
 
     /**
@@ -56,7 +106,7 @@ class ApplicationLogAlertReader
 
         $entries = [];
 
-        foreach (array_slice($this->logFilesOrdered(), 0, 3) as $file) {
+        foreach (array_slice($this->logFilesOrdered(self::SOURCE_WEB), 0, 5) as $file) {
             $content = $this->readTail($file['path'], self::SCAN_TAIL_KB);
             if ($content === null) {
                 continue;
@@ -185,22 +235,33 @@ class ApplicationLogAlertReader
     /**
      * @return list<array{name: string, path: string, modified: int}>
      */
-    private function logFilesOrdered(): array
+    private function logFilesOrdered(?string $source = null): array
     {
         $dir = storage_path('logs');
         if (! is_dir($dir)) {
             return [];
         }
 
+        $source = $source !== null ? $this->normalizeSource($source) : null;
         $files = [];
         foreach (glob($dir.DIRECTORY_SEPARATOR.'*.log') ?: [] as $path) {
             if (! is_file($path)) {
                 continue;
             }
+
+            $name = basename($path);
+            $isMobile = $this->isMobileLogFile($name);
+            if ($source === self::SOURCE_MOBILE && ! $isMobile) {
+                continue;
+            }
+            if ($source === self::SOURCE_WEB && $isMobile) {
+                continue;
+            }
+
             $mtime = @filemtime($path);
 
             $files[] = [
-                'name' => basename($path),
+                'name' => $name,
                 'path' => $path,
                 'modified' => $mtime !== false ? $mtime : 0,
             ];

@@ -626,7 +626,22 @@ class SettingsController extends Controller
             $auditLogTotal = 0;
             $users = collect();
             $applicationLogFiles = $appLogRetention->listLogFiles();
-            $recentLogAlerts = $logAlerts->recentAlerts(5);
+            $logSource = in_array($request->query('log_source'), [
+                ApplicationLogAlertReader::SOURCE_WEB,
+                ApplicationLogAlertReader::SOURCE_MOBILE,
+            ], true)
+                ? $request->query('log_source')
+                : ApplicationLogAlertReader::SOURCE_WEB;
+            $alertPage = max(1, (int) $request->query('alert_page', 1));
+            $recentLogAlerts = $logAlerts->paginateRecentAlerts(
+                source: $logSource,
+                perPage: 10,
+                page: $alertPage,
+            );
+            $recentLogAlerts->appends(array_merge(
+                ['tab' => 'app', 'log_source' => $logSource],
+                $request->only(['log_file', 'log_tail_kb'])
+            ));
 
             $auditRetentionDays = $retention->defaultDays();
             $auditRetentionCutoff = now()->subDays($auditRetentionDays);
@@ -652,7 +667,14 @@ class SettingsController extends Controller
             $auditLogs->appends(array_merge(['tab' => 'usage'], $request->only(['user_id', 'action', 'date_from', 'date_to'])));
             $auditLogTotal = $this->auditLogSystemTotalCount($request, $auditLogs);
             $users = DB::table('tb_user')->select('id', 'uname', 'full_name')->get();
-            $recentLogAlerts = [];
+            $logSource = ApplicationLogAlertReader::SOURCE_WEB;
+            $recentLogAlerts = new \Illuminate\Pagination\LengthAwarePaginator(
+                [],
+                0,
+                10,
+                1,
+                ['path' => $request->url(), 'pageName' => 'alert_page']
+            );
 
             $auditRetentionDays = $retention->currentDays();
             $auditRetentionCutoff = $retention->cutoffDate($auditRetentionDays);
@@ -672,6 +694,7 @@ class SettingsController extends Controller
             'auditLogTotal',
             'users',
             'recentLogAlerts',
+            'logSource',
             'applicationLogFiles',
             'applicationLogContent',
             'applicationLogError',

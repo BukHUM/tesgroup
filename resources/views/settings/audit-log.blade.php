@@ -16,7 +16,9 @@
             'usage' => ['label' => 'ประวัติการใช้งาน', 'icon' => 'fa-clipboard-list', 'icon_color' => 'text-amber-600'],
             'app' => ['label' => 'Log แอปพลิเคชัน', 'icon' => 'fa-file-code', 'icon_color' => 'text-slate-600'],
         ];
-        $appAlertCount = count($recentLogAlerts ?? []);
+        $appAlertCount = isset($recentLogAlerts) && is_object($recentLogAlerts) && method_exists($recentLogAlerts, 'total')
+            ? (int) $recentLogAlerts->total()
+            : count($recentLogAlerts ?? []);
     @endphp
 
     <nav class="mb-6 bg-white rounded-lg shadow-sm border border-gray-200 p-2 overflow-x-auto" aria-label="แท็บ Audit Log">
@@ -27,7 +29,7 @@
                         ['tab' => $key],
                         $key === 'usage'
                             ? request()->only(['user_id', 'action', 'date_from', 'date_to', 'page'])
-                            : request()->only(['log_file', 'log_tail_kb'])
+                            : request()->only(['log_file', 'log_tail_kb', 'log_source', 'alert_page'])
                     ));
                     $auditTabActive = $auditTab === $key;
                 @endphp
@@ -377,7 +379,10 @@
 
     @include('settings.partials.application-log-management')
 
-    @include('settings.partials.application-log-alerts', ['recentLogAlerts' => $recentLogAlerts ?? []])
+    @include('settings.partials.application-log-alerts', [
+        'recentLogAlerts' => $recentLogAlerts ?? [],
+        'logSource' => $logSource ?? 'web',
+    ])
 
     <!-- Application / Laravel logs (storage/logs) -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
