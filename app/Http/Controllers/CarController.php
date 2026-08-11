@@ -278,7 +278,10 @@ class CarController extends Controller
 
         VehicleMobileScanDisplay::warmFallbackCacheForCars($cars);
 
-        return view('vehicles.index', compact('cars', 'stats', 'factories', 'parentZoneRoutes'));
+        $vehicleUsageByCarId = app(\App\Services\Vehicle\VehicleCurrentUsageService::class)
+            ->forCarIds($carIds);
+
+        return view('vehicles.index', compact('cars', 'stats', 'factories', 'parentZoneRoutes', 'vehicleUsageByCarId'));
     }
 
     public function printQrPdf(Request $request)

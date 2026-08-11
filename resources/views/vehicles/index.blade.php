@@ -202,6 +202,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สายงาน</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ยี่ห้อ/รุ่นรถ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">QR Code</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ใช้งานวันนี้</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ตำแหน่งสแกนล่าสุด</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สถานะ</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">การดำเนินการ</th>
@@ -255,6 +256,11 @@
                                 <span class="text-sm text-gray-500">ไม่มี QR Code</span>
                             @endif
                         </td>
+                        <td class="px-6 py-4 align-top max-w-[14rem]" data-no-row-nav>
+                            @include('vehicles.partials.current-usage', [
+                                'usage' => ($vehicleUsageByCarId ?? collect())->get($car->id),
+                            ])
+                        </td>
                         <td class="px-6 py-4 align-top max-w-xs">
                             @include('vehicles.partials.last-mobile-scan', ['car' => $car])
                         </td>
@@ -276,7 +282,7 @@
                     </x-list-row>
                     @empty
                     <tr>
-                        <td colspan="7" class="px-6 py-4 text-center text-gray-500">
+                        <td colspan="8" class="px-6 py-4 text-center text-gray-500">
                             ไม่มีข้อมูลรถ
                         </td>
                     </tr>
