@@ -32,57 +32,92 @@ class SettingsNotificationController extends Controller
             ? $request->query('tab')
             : 'overview';
 
-        $lineSummary = $this->channelSettings->getChannelSummary('line');
-        $emailSummary = $this->channelSettings->getChannelSummary('email');
-        $lineSettings = $this->channelSettings->allForChannel('line');
-        $portalLineSettings = $this->channelSettings->allForChannel('portal');
-        $emailSettings = $this->channelSettings->allForChannel('email');
-
-        $allRules = $this->notificationRules->all();
-        $rulesCount = $allRules->count();
-        if ($rulesCount === 0) {
-            $this->notificationRules->seedDefaults(onlyMissing: true);
-            $allRules = $this->notificationRules->all();
-            $rulesCount = $allRules->count();
-        }
-
-        $events = config('notification.events', []);
-        $eventGroups = config('notification.event_groups', []);
-        $rulesMatrix = $this->notificationRules->matrix();
-
-        $hospitalsForLineTest = $tab === 'line'
-            ? Hospital::query()
-                ->where('inactive', 0)
-                ->whereHas('activeLineRecipients')
-                ->with(['activeLineRecipients' => function ($q) {
-                    $q->orderByRaw("CASE WHEN role = 'primary' THEN 0 WHEN role = 'backup' THEN 1 ELSE 2 END");
-                }])
-                ->orderBy('hospital_name')
-                ->get(['id', 'hospital_name'])
-            : collect();
-
-        $rolesForRules = $tab === 'rules'
-            ? Role::query()->where('inactive', 0)->orderBy('name')->get(['id', 'name'])
-            : collect();
-
-        $usersForRules = $tab === 'rules'
-            ? User::query()->where('inactive', 0)->orderBy('uname')->get(['id', 'uname', 'full_name', 'email'])
-            : collect();
-
-        $permissionOptions = config('web_permissions.definitions', []);
-        $recipientModes = config('notification.recipient_modes', []);
+        $lineSummary = ['configured' => false, 'enabled' => false, 'source' => 'env', 'keys_in_db' => 0];
+        $emailSummary = ['configured' => false, 'enabled' => false, 'source' => 'env', 'keys_in_db' => 0];
+        $lineSettings = [];
+        $portalLineSettings = [];
+        $emailSettings = [];
+        $rulesMatrix = [];
+        $rulesCount = 0;
+        $events = [];
+        $eventGroups = [];
+        $hospitalsForLineTest = collect();
+        $rolesForRules = collect();
+        $usersForRules = collect();
+        $permissionOptions = [];
+        $recipientModes = [];
+        $deliveryLogs = null;
+        $lineMessageLogs = null;
+        $logHospitals = collect();
+        $deliveryLogRetentionDays = 90;
+        $dispatcherEnabled = true;
+        $inAppRetentionDays = (int) config('notification.in_app.retention_days_default', 30);
+        $inAppRetentionOptions = [(int) config('notification.in_app.retention_days_default', 30)];
+        $inAppRetentionCutoff = now()->subDays($inAppRetentionDays);
 
         $logSource = $tab === 'logs' ? $request->query('log_source', 'email') : 'email';
         if (! in_array($logSource, ['email', 'line'], true)) {
             $logSource = 'email';
         }
 
-        $deliveryLogs = null;
-        $lineMessageLogs = null;
-        $logHospitals = collect();
-        $deliveryLogRetentionDays = (int) app(AppSettingService::class)->getInt('notification_delivery_log_retention_days', 90);
+        if (in_array($tab, ['overview', 'line'], true)) {
+            $lineSummary = $this->channelSettings->getChannelSummary('line');
+        }
+        if (in_array($tab, ['overview', 'email'], true)) {
+            $emailSummary = $this->channelSettings->getChannelSummary('email');
+        }
+
+        if ($tab === 'line') {
+            $lineSettings = $this->channelSettings->allForChannel('line');
+            $portalLineSettings = $this->channelSettings->allForChannel('portal');
+            $hospitalsForLineTest = Hospital::query()
+                ->where('inactive', 0)
+                ->whereHas('activeLineRecipients')
+                ->with(['activeLineRecipients' => function ($q) {
+                    $q->orderByRaw("CASE WHEN role = 'primary' THEN 0 WHEN role = 'backup' THEN 1 ELSE 2 END");
+                }])
+                ->orderBy('hospital_name')
+                ->get(['id', 'hospital_name']);
+        }
+
+        if ($tab === 'email') {
+            $emailSettings = $this->channelSettings->allForChannel('email');
+        }
+
+        if (in_array($tab, ['overview', 'rules'], true)) {
+            $allRules = $this->notificationRules->all();
+            $rulesCount = $allRules->count();
+            if ($rulesCount === 0) {
+                $this->notificationRules->seedDefaults(onlyMissing: true);
+                $allRules = $this->notificationRules->all();
+                $rulesCount = $allRules->count();
+            }
+        }
+
+        if ($tab === 'rules') {
+            $events = config('notification.events', []);
+            $eventGroups = config('notification.event_groups', []);
+            $rulesMatrix = $this->notificationRules->matrix();
+            $rolesForRules = Role::query()->where('inactive', 0)->orderBy('name')->get(['id', 'name']);
+            $usersForRules = User::query()->where('inactive', 0)->orderBy('uname')->get(['id', 'uname', 'full_name', 'email']);
+            $permissionOptions = config('web_permissions.definitions', []);
+            $recipientModes = config('notification.recipient_modes', []);
+        }
+
+        if ($tab === 'overview') {
+            $dispatcherEnabled = ! in_array(
+                (string) app(AppSettingService::class)->get('notifications_dispatcher_enabled', '1'),
+                ['0', 'false', 'off'],
+                true
+            );
+            $inAppRetention = app(InAppNotificationRetentionService::class);
+            $inAppRetentionDays = $inAppRetention->currentDays();
+            $inAppRetentionOptions = $inAppRetention->allowedDays();
+            $inAppRetentionCutoff = $inAppRetention->cutoffDate();
+        }
 
         if ($tab === 'logs') {
+            $deliveryLogRetentionDays = (int) app(AppSettingService::class)->getInt('notification_delivery_log_retention_days', 90);
             if ($logSource === 'line') {
                 $lineQuery = LineMessageLog::query()
                     ->with(['hospital:id,hospital_name', 'transaction:id,ref_no'])
@@ -103,17 +138,6 @@ class SettingsNotificationController extends Controller
                 $deliveryLogs = $logQuery->paginate(30)->withQueryString();
             }
         }
-
-        $dispatcherEnabled = ! in_array(
-            (string) app(AppSettingService::class)->get('notifications_dispatcher_enabled', '1'),
-            ['0', 'false', 'off'],
-            true
-        );
-
-        $inAppRetention = app(InAppNotificationRetentionService::class);
-        $inAppRetentionDays = $inAppRetention->currentDays();
-        $inAppRetentionOptions = $inAppRetention->allowedDays();
-        $inAppRetentionCutoff = $inAppRetention->cutoffDate();
 
         return view('settings.notifications', [
             'tab' => $tab,
