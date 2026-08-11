@@ -11,14 +11,22 @@ import 'package:flutterapp/utils/services.dart';
 /// Maps API login errors to Thai messages for the login form.
 String loginFailureMessage(dynamic res) {
   final code = res['statusCode'];
-  if (code == 408 || code == -1) {
+  final raw = res['body']?.toString() ?? '';
+
+  if (code == 408) {
+    return '* เชื่อมต่อเซิร์ฟเวอร์หมดเวลา ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
+  }
+  if (code == -1) {
+    if (_looksLikeTlsHandshakeFailure(raw)) {
+      return '* เชื่อมต่อ HTTPS ไม่สำเร็จ (SSL/TLS) — เครื่องรุ่นเก่าอาจไม่รองรับใบรับรองหรือการเข้ารหัสของเซิร์ฟเวอร์ '
+          'โปรดแจ้งผู้ดูแลระบบตรวจ SSL ของ ${ApiConfig.rootWithoutTrailingSlash()}';
+    }
     return '* เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ตหรือว่า Laravel เปิดที่ ${ApiConfig.normalizedRoot()}';
   }
   if (code.toString() == 'AppVersion') {
     return '* เวอร์ชันแอปไม่ตรงกับเซิร์ฟเวอร์ โปรดอัปเดตแอป';
   }
 
-  final raw = res['body']?.toString() ?? '';
   if (raw.isEmpty) {
     return '* ไอดีพนักงานหรือรหัสผ่านไม่ถูกต้อง (HTTP $code)';
   }
@@ -51,6 +59,16 @@ String loginFailureMessage(dynamic res) {
   }
 
   return '* ไอดีพนักงานหรือรหัสผ่านไม่ถูกต้อง';
+}
+
+bool _looksLikeTlsHandshakeFailure(String raw) {
+  final t = raw.toLowerCase();
+  return t.contains('tls_handshake') ||
+      t.contains('handshakeexception') ||
+      t.contains('handshake error') ||
+      t.contains('sslv3_alert_handshake_failure') ||
+      t.contains('certificate_verify_failed') ||
+      t.contains('tlsexception');
 }
 
 Future<bool> loginSaveTokenAndNavigate(

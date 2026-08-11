@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutterapp/api/app_api_client.dart';
@@ -203,8 +204,28 @@ class AppMobileHttp {
         }
       } on TimeoutException {
         msg = {'statusCode': 408, 'body': 'error!!! Request timeout'};
-      } on http.ClientException catch (e) {
+      } on HandshakeException catch (e) {
+        msg = {
+          'statusCode': -1,
+          'body': 'error!!! TLS_HANDSHAKE: ${e.message}',
+        };
+      } on TlsException catch (e) {
+        msg = {
+          'statusCode': -1,
+          'body': 'error!!! TLS_HANDSHAKE: ${e.message}',
+        };
+      } on SocketException catch (e) {
         msg = {'statusCode': -1, 'body': 'error!!! Network: ${e.message}'};
+      } on http.ClientException catch (e) {
+        final raw = e.message;
+        final isTls = raw.contains('HandshakeException') ||
+            raw.contains('Handshake error') ||
+            raw.contains('CERTIFICATE_VERIFY_FAILED') ||
+            raw.contains('TlsException');
+        msg = {
+          'statusCode': -1,
+          'body': isTls ? 'error!!! TLS_HANDSHAKE: $raw' : 'error!!! Network: $raw',
+        };
       }
     } finally {
       if (canShowDialog) {
