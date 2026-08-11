@@ -2,8 +2,6 @@
 
 namespace App\Support;
 
-use App\Support\SchemaCache;
-
 use App\Models\MyUser;
 use App\Services\Mobile\MobileAuthService;
 use Carbon\Carbon;
@@ -137,6 +135,7 @@ class OnlineUserStats
         }
 
         $hasLoginMeta = SchemaCache::hasColumn('personal_access_tokens', 'login_method');
+        $hasDeviceMeta = SchemaCache::hasColumn('personal_access_tokens', 'os_version');
         $select = [
             't.id as token_id',
             't.tokenable_id as user_id',
@@ -155,6 +154,15 @@ class OnlineUserStats
                 't.login_location_at',
             ]);
         }
+        if ($hasDeviceMeta) {
+            $select = array_merge($select, [
+                't.device_platform',
+                't.os_version',
+                't.os_sdk',
+                't.device_model',
+                't.app_version',
+            ]);
+        }
 
         $tokens = self::mobileTokensBase($cutoff)
             ->orderByRaw('COALESCE(t.last_used_at, t.updated_at) DESC')
@@ -164,7 +172,7 @@ class OnlineUserStats
         $userIds = $tokens->pluck('user_id')->unique()->map(fn ($id) => (int) $id)->values()->all();
         $geoByUser = self::latestEmpCheckinLocationsForUserIds($userIds);
 
-        return $tokens->map(function ($row) use ($geoByUser, $hasLoginMeta) {
+        return $tokens->map(function ($row) use ($geoByUser, $hasLoginMeta, $hasDeviceMeta) {
             $lastUsed = $row->last_used_at ? self::parseDbTime($row->last_used_at) : null;
             $updated = $row->updated_at ? self::parseDbTime($row->updated_at) : null;
             $created = $row->created_at ? self::parseDbTime($row->created_at) : null;
@@ -216,6 +224,16 @@ class OnlineUserStats
                 'channel_label' => 'แอปมือถือ (API)',
                 'login_method' => $loginMethod,
                 'login_method_label' => MobileAuthService::loginMethodLabel($loginMethod),
+                'device_platform' => $hasDeviceMeta ? ($row->device_platform ?? null) : null,
+                'os_version' => $hasDeviceMeta ? ($row->os_version ?? null) : null,
+                'os_sdk' => $hasDeviceMeta && $row->os_sdk !== null ? (int) $row->os_sdk : null,
+                'device_model' => $hasDeviceMeta ? ($row->device_model ?? null) : null,
+                'app_version' => $hasDeviceMeta ? ($row->app_version ?? null) : null,
+                'os_label' => MobileTokenDeviceMeta::displayLabel(
+                    $hasDeviceMeta ? ($row->device_platform ?? null) : null,
+                    $hasDeviceMeta ? ($row->os_version ?? null) : null,
+                    $hasDeviceMeta && $row->os_sdk !== null ? (int) $row->os_sdk : null,
+                ),
                 'location_note' => 'พิกัดตอนเข้าสู่ระบบหรือจากการเช็คอิน QR ล่าสุด — คลิกพิกัดเพื่อเปิด Google Maps',
                 'latest_lat' => $latestLat,
                 'latest_lng' => $latestLng,

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Mobile\MobileRemoteConfigService;
 use App\Support\MobileDeviceId;
 use App\Support\MobileLoginMode;
+use App\Support\MobileTokenDeviceMeta;
 use App\Support\OnlineUserStats;
 use App\Support\UserIdentifierNormalizer;
 use Illuminate\Support\Facades\DB;
@@ -126,6 +127,7 @@ class MobileAuthService
     }
 
     /**
+     * @param  array{device_platform?: ?string, os_version?: ?string, os_sdk?: ?int, device_model?: ?string, app_version?: ?string}|null  $deviceMeta
      * @return array{fnsuccess: bool|string, message: string, user: array|object, work_route_ids: array, tes_token: string, original_token: string, secret: string, allpos: array, qr: array, master_data_deferred: bool, appver: string}
      */
     public function buildLoginPayload(
@@ -134,6 +136,7 @@ class MobileAuthService
         string $loginMethod = 'password',
         ?float $latitude = null,
         ?float $longitude = null,
+        ?array $deviceMeta = null,
     ): array {
         $userModel->tokens()
             ->where('name', OnlineUserStats::MOBILE_TOKEN_NAME)
@@ -141,7 +144,13 @@ class MobileAuthService
 
         $tokenResult = $userModel->createToken(OnlineUserStats::MOBILE_TOKEN_NAME);
         $token = $tokenResult->plainTextToken;
-        $this->storeLoginMetaOnToken($tokenResult->accessToken, $loginMethod, $latitude, $longitude);
+        $this->storeLoginMetaOnToken(
+            $tokenResult->accessToken,
+            $loginMethod,
+            $latitude,
+            $longitude,
+            $deviceMeta,
+        );
 
         $workRouteIds = $gateUser->workRouteIds();
         $userRows = $this->mobileLoginProfileRows((int) $userModel->id, $gateUser);
@@ -201,23 +210,33 @@ class MobileAuthService
         };
     }
 
+    /**
+     * @param  array{device_platform?: ?string, os_version?: ?string, os_sdk?: ?int, device_model?: ?string, app_version?: ?string}|null  $deviceMeta
+     */
     private function storeLoginMetaOnToken(
         mixed $tokenRecord,
         string $loginMethod,
         ?float $latitude,
         ?float $longitude,
+        ?array $deviceMeta = null,
     ): void {
-        if ($tokenRecord === null || ! SchemaCache::hasColumn('personal_access_tokens', 'login_method')) {
+        if ($tokenRecord === null) {
             return;
         }
 
-        $hasCoords = $latitude !== null && $longitude !== null;
-        $tokenRecord->forceFill([
-            'login_method' => $loginMethod === 'imei' ? 'imei' : 'password',
-            'login_latitude' => $latitude,
-            'login_longitude' => $longitude,
-            'login_location_at' => $hasCoords ? now() : null,
-        ])->save();
+        if (SchemaCache::hasColumn('personal_access_tokens', 'login_method')) {
+            $hasCoords = $latitude !== null && $longitude !== null;
+            $tokenRecord->forceFill([
+                'login_method' => $loginMethod === 'imei' ? 'imei' : 'password',
+                'login_latitude' => $latitude,
+                'login_longitude' => $longitude,
+                'login_location_at' => $hasCoords ? now() : null,
+            ])->save();
+        }
+
+        if (is_array($deviceMeta)) {
+            MobileTokenDeviceMeta::applyToToken($tokenRecord, $deviceMeta);
+        }
     }
 
     /**

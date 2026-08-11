@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\MobileTokenDeviceMeta;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -70,6 +71,17 @@ class MobileAppLogController extends Controller
             $message = Str::limit((string) $event['message'], 12000, '…');
             Log::channel('mobile_app')->log($level, $message, $payload);
             $accepted++;
+        }
+
+        $token = $user?->currentAccessToken();
+        if ($token !== null) {
+            MobileTokenDeviceMeta::applyToToken(
+                $token,
+                MobileTokenDeviceMeta::fromClientPayload(
+                    is_array($request->input('client.device')) ? $request->input('client.device') : null,
+                    $request->input('client.app_version'),
+                ),
+            );
         }
 
         return $this->addCorsHeaders(response()->json([

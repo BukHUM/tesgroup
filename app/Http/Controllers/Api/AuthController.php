@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Mobile\MobileAuthService;
 use App\Services\Mobile\MobileDeviceRegistrationRequestService;
 use App\Services\Mobile\MobileRemoteConfigService;
+use App\Support\MobileTokenDeviceMeta;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,7 @@ class AuthController extends Controller
             'password',
             $lat,
             $lng,
+            MobileTokenDeviceMeta::fromLoginInput($request->all()),
         );
         $payload['fnsuccess'] = true;
 
@@ -113,6 +115,7 @@ class AuthController extends Controller
             'imei',
             $lat,
             $lng,
+            MobileTokenDeviceMeta::fromLoginInput($request->all()),
         );
         $payload['fnsuccess'] = true;
 

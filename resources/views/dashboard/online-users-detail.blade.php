@@ -229,6 +229,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ผู้ใช้</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">อีเมล / ยูสเซอร์</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ช่องทาง</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Android / OS</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">พิกัดล่าสุด</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ใช้งาน API ล่าสุด</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">สร้างโทเคน</th>
@@ -271,6 +272,20 @@
                                             เข้าสู่ระบบ: {{ $row['login_method_label'] }}
                                         </span>
                                     </div>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                                @if(($row['os_label'] ?? '—') !== '—')
+                                    <div class="font-medium text-gray-900">{{ $row['os_label'] }}</div>
+                                    @if(!empty($row['device_model']))
+                                        <div class="text-xs text-gray-500 mt-0.5">{{ $row['device_model'] }}</div>
+                                    @endif
+                                    @if(!empty($row['app_version']))
+                                        <div class="text-xs text-gray-400 mt-0.5">แอป v{{ $row['app_version'] }}</div>
+                                    @endif
+                                @else
+                                    <span class="text-gray-400">—</span>
+                                    <p class="text-xs text-gray-400 mt-1">รอแอปส่งเวอร์ชัน OS</p>
                                 @endif
                             </td>
                             <td class="px-6 py-4 text-sm text-gray-700">
@@ -323,7 +338,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-6 py-12 text-center">
+                            <td colspan="9" class="px-6 py-12 text-center">
                                 <div class="flex flex-col items-center text-gray-500">
                                     <div class="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mb-3">
                                         <i class="fas fa-mobile-alt text-2xl text-gray-300"></i>
