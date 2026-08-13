@@ -153,6 +153,32 @@ class TankSearchFilterTest extends TestCase
         $this->assertSame([1], $ids);
     }
 
+    #[Test]
+    public function search_result_item_does_not_require_material_or_color(): void
+    {
+        $now = now();
+
+        DB::table('tb_tank_qrcde')->insert([
+            'id' => 10,
+            'tank_code' => 'T-EMPTY',
+            'tank_name' => 'ถังไม่มีวัสดุสี',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $tank = TankQrcode::query()->findOrFail(10);
+        $controller = app(TankController::class);
+        $method = new ReflectionMethod(TankController::class, 'tankSearchResultItem');
+        $method->setAccessible(true);
+
+        $item = $method->invoke($controller, $tank, 'T-EMPTY');
+
+        $this->assertSame('tank', $item['type']);
+        $this->assertSame(10, $item['id']);
+        $this->assertStringContainsString('T-EMPTY', strip_tags((string) $item['title']));
+    }
+
     /**
      * @return list<int>
      */

@@ -277,10 +277,15 @@ class TankController extends Controller
     {
         $hospital = $tank->hospital;
         $routeLabel = $hospital?->workRouteDisplayLabel();
+        $material = $tank->resolvedMaterial();
+        $color = $tank->resolvedColor();
+        $materialColor = ($material && $color)
+            ? $material.' · '.$color
+            : ($material ?: $color);
         $subtitleParts = array_filter([
             $routeLabel,
             $hospital?->hospital_name,
-            ($m = $tank->resolvedMaterial()) && ($c = $tank->resolvedColor()) ? $m.' · '.$c : ($m ?: $c),
+            $materialColor,
             $tank->location_note,
         ]);
 
