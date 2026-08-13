@@ -36,7 +36,7 @@ class MobileTokenDeviceMetaTest extends TestCase
         $this->assertSame('1.0.1 (2)', $meta['app_version']);
     }
 
-    public function test_from_login_input_keeps_display_label(): void
+    public function test_from_login_input_keeps_play_console_label(): void
     {
         $meta = MobileTokenDeviceMeta::fromLoginInput([
             'app_version' => '1.0.1 (2)',
@@ -66,11 +66,13 @@ class MobileTokenDeviceMetaTest extends TestCase
         $this->assertSame('1.0.1 (2)', $meta['app_version']);
     }
 
-    public function test_normalize_app_version_fills_known_build(): void
+    public function test_normalize_app_version_matches_play_console(): void
     {
         $this->assertSame('1.0.1 (2)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.1'));
         $this->assertSame('1.0.0 (1)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.0'));
         $this->assertSame('1.0.1 (2)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.1 (2)'));
+        $this->assertSame('1.0.2 (3)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.2'));
+        $this->assertSame('1.0.2 (3)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.2', '3'));
     }
 
     public function test_from_login_input_uses_explicit_brand(): void

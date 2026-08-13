@@ -176,13 +176,14 @@ class MobileTokenDeviceMeta
     }
 
     /**
-     * pubspec.yaml `version: name+build` — used when the app sent only versionName.
+     * Play Console / pubspec `version: name+build` → `name (build)`.
      *
      * @var array<string, string>
      */
     private const KNOWN_BUILDS = [
         '1.0.0' => '1',
         '1.0.1' => '2',
+        '1.0.2' => '3',
     ];
 
     public static function normalizeAppVersion(mixed $value, mixed $build = null): ?string
