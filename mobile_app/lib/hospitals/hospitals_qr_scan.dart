@@ -32,6 +32,10 @@ void handleHospitalQrScan({
         }
       }
       if (foundHos == 1 && hos != null) {
+        if (hos.tripLocked) {
+          Services().alertOK(context, 'รอเที่ยวก่อน', hos.tripLockMessage);
+          return;
+        }
         final mustUnloadFirst =
             !MobileAppPolicy.bypassHospitalUnloadRequirement() &&
                 hospitalRequiresUnloadBeforeCollect(hos);

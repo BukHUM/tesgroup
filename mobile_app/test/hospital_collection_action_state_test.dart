@@ -230,6 +230,38 @@ void main() {
     expect(ui.showCheckOut, isFalse);
   });
 
+  test('tripLocked disables depart and work actions', () {
+    final ui = buildHospitalCollectionActionUi(
+      d: row()
+        ..tripLocked = true
+        ..tripLockHint = 'รอเที่ยว 1 เสร็จก่อน'
+        ..tripNo = 2,
+      activeDepartureTransactionId: null,
+      withinCheckInRadius: false,
+      checkingProximity: false,
+    );
+    expect(ui.enableDepart, isFalse);
+    expect(ui.departLabel, 'รอเที่ยวก่อน');
+    expect(ui.departSubtitle, 'รอเที่ยว 1 เสร็จก่อน');
+    expect(ui.enableCollect, isFalse);
+    expect(ui.enableUnload, isFalse);
+    expect(ui.enableCheckIn, isFalse);
+    expect(ui.workBlockedHint, 'รอเที่ยว 1 เสร็จก่อน');
+  });
+
+  test('current trip still allows depart', () {
+    final ui = buildHospitalCollectionActionUi(
+      d: row()
+        ..tripNo = 1
+        ..tripLocked = false,
+      activeDepartureTransactionId: null,
+      withinCheckInRadius: false,
+      checkingProximity: false,
+    );
+    expect(ui.enableDepart, isTrue);
+    expect(ui.departLabel, 'กำลังเดินทาง');
+  });
+
   test('bag-only atHospital hides unload and labels collect as weigh bags', () {
     final ui = buildHospitalCollectionActionUi(
       d: row(

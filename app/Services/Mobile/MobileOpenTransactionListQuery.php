@@ -137,6 +137,13 @@ class MobileOpenTransactionListQuery
         return TransactionTankSql::tankIdsSelectFromJoin('tank_agg').' AS tank_ids';
     }
 
+    private static function tripNoSelectSql(): string
+    {
+        return SchemaCache::hasColumn('tb_transaction', 'trip_no')
+            ? 'COALESCE(a.trip_no, 1) AS trip_no'
+            : '1 AS trip_no';
+    }
+
     /**
      * Open hospital collection rows relevant for today (SQL pre-filter + JOIN aggregates).
      * When [$user] is set, rows are limited to that employee (or all for Admin).
@@ -150,6 +157,7 @@ class MobileOpenTransactionListQuery
         $dayPath = '$.days."'.$isoDay.'"';
 
         $tankIdsSelect = self::tankIdsSelect();
+        $tripNoSelect = self::tripNoSelectSql();
 
         $sql = "
             SELECT
@@ -182,6 +190,7 @@ class MobileOpenTransactionListQuery
                 a.completed_at,
                 a.car_id,
                 e.car_no,
+                {$tripNoSelect},
                 a.tankcar,
                 COALESCE(a.qty, 0) AS transaction_qty,
                 CASE
@@ -203,15 +212,15 @@ class MobileOpenTransactionListQuery
             LEFT JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
             LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
             LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
-            LEFT JOIN (".self::DTL_AGG_SUBQUERY.") td_agg ON td_agg.transaction_id = a.id
-            LEFT JOIN (".self::HOS_DROP_AGG_SUBQUERY.") hos_drop ON hos_drop.transaction_id = a.id
-            LEFT JOIN (".self::CAR_BIN_AGG_SUBQUERY.") car_bins ON car_bins.car_id = a.car_id AND a.car_id > 0
-            LEFT JOIN ".self::tankAggJoinSql()."
+            LEFT JOIN (".self::DTL_AGG_SUBQUERY.') td_agg ON td_agg.transaction_id = a.id
+            LEFT JOIN ('.self::HOS_DROP_AGG_SUBQUERY.') hos_drop ON hos_drop.transaction_id = a.id
+            LEFT JOIN ('.self::CAR_BIN_AGG_SUBQUERY.') car_bins ON car_bins.car_id = a.car_id AND a.car_id > 0
+            LEFT JOIN '.self::tankAggJoinSql().'
             WHERE a.inactive = 0
             AND a.completed_at IS NULL
             AND a.hospital_id > 0
             AND DATE(a.doc_date) <= ?
-            ORDER BY ".$this->sqlHospitalScheduledDuePriority().' DESC,
+            ORDER BY '.$this->sqlHospitalScheduledDuePriority().' DESC,
                 (DATE(a.doc_date) = ?) DESC,
                 a.doc_date ASC
             LIMIT '.self::HOSPITAL_OPEN_LIMIT.'
@@ -338,6 +347,7 @@ class MobileOpenTransactionListQuery
         string $dayPath,
         ?User $user = null,
     ): array {
+        $tripNoSelect = self::tripNoSelectSql();
         $sql = "
             SELECT
                 a.id,
@@ -369,6 +379,7 @@ class MobileOpenTransactionListQuery
                 a.completed_at,
                 a.car_id,
                 e.car_no,
+                {$tripNoSelect},
                 a.tankcar,
                 COALESCE(a.qty, 0) AS transaction_qty,
                 CASE
@@ -384,17 +395,17 @@ class MobileOpenTransactionListQuery
             LEFT JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
             LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
             LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
-            LEFT JOIN (".self::DTL_AGG_SUBQUERY.") td_agg ON td_agg.transaction_id = a.id
-            LEFT JOIN (".self::HOS_DROP_AGG_SUBQUERY.") hos_drop ON hos_drop.transaction_id = a.id
-            LEFT JOIN (".self::CAR_BIN_AGG_SUBQUERY.") car_bins ON car_bins.car_id = a.car_id AND a.car_id > 0
-            LEFT JOIN ".self::tankAggJoinSql()."
+            LEFT JOIN (".self::DTL_AGG_SUBQUERY.') td_agg ON td_agg.transaction_id = a.id
+            LEFT JOIN ('.self::HOS_DROP_AGG_SUBQUERY.') hos_drop ON hos_drop.transaction_id = a.id
+            LEFT JOIN ('.self::CAR_BIN_AGG_SUBQUERY.') car_bins ON car_bins.car_id = a.car_id AND a.car_id > 0
+            LEFT JOIN '.self::tankAggJoinSql().'
             WHERE a.inactive = 0
             AND a.hospital_id > 0
             AND DATE(a.doc_date) = ?
             AND a.completed_at IS NOT NULL
             ORDER BY a.completed_at DESC
-            LIMIT ".self::HOSPITAL_COMPLETED_TODAY_LIMIT."
-        ";
+            LIMIT '.self::HOSPITAL_COMPLETED_TODAY_LIMIT.'
+        ';
 
         if ($user !== null && self::appliesEmployeePersonnelScope($user)) {
             [$sql, $bindings] = $this->appendHospitalEmployeeScope(
@@ -578,6 +589,7 @@ class MobileOpenTransactionListQuery
         $offset = max(0, $offset);
         $today = now()->format('Y-m-d');
         $tankIdsSelect = self::tankIdsSelect();
+        $tripNoSelect = self::tripNoSelectSql();
 
         $sql = "
             SELECT
@@ -610,6 +622,7 @@ class MobileOpenTransactionListQuery
                 a.completed_at,
                 a.car_id,
                 e.car_no,
+                {$tripNoSelect},
                 a.tankcar,
                 COALESCE(a.qty, 0) AS transaction_qty,
                 a.qty,
@@ -627,15 +640,15 @@ class MobileOpenTransactionListQuery
             INNER JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
             LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
             LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
-            LEFT JOIN (".self::DTL_AGG_SUBQUERY.") td_agg ON td_agg.transaction_id = a.id
-            LEFT JOIN (".self::FAC_DROP_AGG_SUBQUERY.") fac_drop ON fac_drop.transaction_id = a.id
-            LEFT JOIN ".self::tankAggJoinSql()."
+            LEFT JOIN (".self::DTL_AGG_SUBQUERY.') td_agg ON td_agg.transaction_id = a.id
+            LEFT JOIN ('.self::FAC_DROP_AGG_SUBQUERY.') fac_drop ON fac_drop.transaction_id = a.id
+            LEFT JOIN '.self::tankAggJoinSql().'
             WHERE a.inactive = 0
             AND a.completed_at IS NULL
             AND a.factory_id > 0
             AND a.hospital_checked_out_at IS NOT NULL
             AND DATE(a.doc_date) <= ?
-        ";
+        ';
 
         $bindings = [$today];
 
@@ -850,6 +863,7 @@ class MobileOpenTransactionListQuery
         $limit = max(1, min(100, $limit));
         $offset = max(0, $offset);
         $tankIdsSelect = self::tankIdsSelect();
+        $tripNoSelect = self::tripNoSelectSql();
 
         $sql = "
             SELECT
@@ -880,6 +894,7 @@ class MobileOpenTransactionListQuery
                 a.completed_at,
                 a.car_id,
                 e.car_no,
+                {$tripNoSelect},
                 a.tankcar,
                 COALESCE(a.qty, 0) AS transaction_qty,
                 a.qty,
@@ -897,9 +912,9 @@ class MobileOpenTransactionListQuery
             INNER JOIN tb_factory c ON a.factory_id = c.id AND c.inactive = 0
             LEFT JOIN tb_waste_type d ON a.waste_type_id = d.id AND d.inactive = 0
             LEFT JOIN tb_car e ON a.car_id = e.id AND e.inactive = 0
-            LEFT JOIN (".self::DTL_AGG_SUBQUERY.") td_agg ON td_agg.transaction_id = a.id
-            LEFT JOIN (".self::FAC_DROP_AGG_SUBQUERY.") fac_drop ON fac_drop.transaction_id = a.id
-            LEFT JOIN ".self::tankAggJoinSql()."
+            LEFT JOIN (".self::DTL_AGG_SUBQUERY.') td_agg ON td_agg.transaction_id = a.id
+            LEFT JOIN ('.self::FAC_DROP_AGG_SUBQUERY.') fac_drop ON fac_drop.transaction_id = a.id
+            LEFT JOIN '.self::tankAggJoinSql()."
             WHERE a.inactive = 0
             AND a.completed_at IS NULL
             AND a.factory_id > 0

@@ -39,6 +39,18 @@ class HospitalsCollectionActions {
   final void Function(String transactionId, HospitalCollectPageResult result)?
       onCollectWorkReturned;
 
+  Future<bool> _blockedByTripLock(HospitalsModel d) async {
+    if (!d.tripLocked) {
+      return false;
+    }
+    await Services().alertOK(
+      context,
+      'รอเที่ยวก่อน',
+      d.tripLockMessage,
+    );
+    return true;
+  }
+
   Future<void> startDeparture(
     HospitalsModel d, {
     List<HospitalsModel>? allItems,
@@ -50,6 +62,9 @@ class HospitalsCollectionActions {
         'ไม่สามารถดำเนินการ',
         'พนักงานโรงกำจัดดูความคืบหน้าสายงานได้อย่างเดียว — จัดการได้เฉพาะงานเก็บขนค้าง',
       );
+      return;
+    }
+    if (await _blockedByTripLock(d)) {
       return;
     }
     final active = activeDepartureTransactionId ??
@@ -127,6 +142,9 @@ class HospitalsCollectionActions {
       );
       return;
     }
+    if (await _blockedByTripLock(d)) {
+      return;
+    }
     Services().loadingService(context).show();
     try {
       await _checkInCore(d);
@@ -164,6 +182,9 @@ class HospitalsCollectionActions {
   }
 
   Future<void> checkOut(HospitalsModel d) async {
+    if (await _blockedByTripLock(d)) {
+      return;
+    }
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -230,6 +251,16 @@ class HospitalsCollectionActions {
   }
 
   void gotoChangePage(HospitalsModel parameters) {
+    if (parameters.tripLocked) {
+      unawaited(
+        Services().alertOK(
+          context,
+          'รอเที่ยวก่อน',
+          parameters.tripLockMessage,
+        ),
+      );
+      return;
+    }
     Navigator.of(context)
         .push<Object?>(
           MaterialPageRoute<Object?>(
@@ -254,6 +285,9 @@ class HospitalsCollectionActions {
   }
 
   Future<void> gotoEmpScanPage(HospitalsModel parameters) async {
+    if (await _blockedByTripLock(parameters)) {
+      return;
+    }
     if (!MobileAppPolicy.bypassHospitalUnloadRequirement(userinfo) &&
         hospitalRequiresUnloadBeforeCollect(parameters)) {
       await Services().alertOK(

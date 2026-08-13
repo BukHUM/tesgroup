@@ -50,6 +50,9 @@ class HospitalsModel {
     /// ชั่งทั้งคัน (gross → นำถังลง → tare) เสร็จแล้ว — ปิดปุ่มชั่งทั้งคัน/นำถังลง
     bool factoryWeighingComplete;
     CollectionCancelRequestInfo? cancelRequest;
+    int tripNo;
+    bool tripLocked;
+    String tripLockHint;
 
     HospitalsModel({
       this.id = '',
@@ -92,7 +95,15 @@ class HospitalsModel {
       this.checkoutHint = '',
       this.factoryWeighingComplete = false,
       this.cancelRequest,
+      this.tripNo = 1,
+      this.tripLocked = false,
+      this.tripLockHint = '',
     });
+
+    String get tripLockMessage {
+      final hint = tripLockHint.trim();
+      return hint.isNotEmpty ? hint : 'รอเที่ยวก่อน';
+    }
 
     bool isAssignedToUser(int userId) {
       if (userId <= 0) {
@@ -167,6 +178,9 @@ class HospitalsModel {
       checkoutHint: json['checkout_hint']?.toString() ?? '',
       factoryWeighingComplete: _parseBool(json['factory_weighing_complete']),
       cancelRequest: CollectionCancelRequestInfo.tryParse(json['cancel_request']),
+      tripNo: _parseTripNo(json['trip_no']),
+      tripLocked: _parseBool(json['trip_locked']),
+      tripLockHint: json['trip_lock_hint']?.toString() ?? '',
     );
   }
 
@@ -239,7 +253,17 @@ class HospitalsModel {
       if (cancelRequest != null) {
         data['cancel_request'] = cancelRequest!.toJson();
       }
+      data['trip_no'] = tripNo;
+      data['trip_locked'] = tripLocked;
+      data['trip_lock_hint'] = tripLockHint;
     return data;
+  }
+
+  static int _parseTripNo(dynamic value) {
+    final n = int.tryParse(value?.toString() ?? '') ?? 1;
+    if (n < 1) return 1;
+    if (n > 5) return 1;
+    return n;
   }
 
   static bool _parseBool(dynamic value) {
@@ -296,6 +320,9 @@ class HospitalsModel {
       checkoutHint: json['checkout_hint']?.toString() ?? '',
       factoryWeighingComplete: _parseBool(json['factory_weighing_complete']),
       cancelRequest: CollectionCancelRequestInfo.tryParse(json['cancel_request']),
+      tripNo: _parseTripNo(json['trip_no']),
+      tripLocked: _parseBool(json['trip_locked']),
+      tripLockHint: json['trip_lock_hint']?.toString() ?? '',
     );
   }
 

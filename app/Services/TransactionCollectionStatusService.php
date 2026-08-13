@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\FactoryVisit;
 use App\Models\Transaction;
 use App\Models\TransactionDtl;
+use App\Services\Mobile\MobileHospitalBuiltListCache;
 use App\Services\Mobile\TransactionCustomerConfirmationService;
 use App\Support\TankQr;
 use Carbon\Carbon;
@@ -157,6 +159,14 @@ class TransactionCollectionStatusService
         }
         $this->collectionSurvey->prepareSurveyToken($transaction);
         $transaction->save();
+
+        $driverId = (int) ($transaction->driver_id ?? 0);
+        if ($driverId > 0) {
+            app(MobileHospitalBuiltListCache::class)->forgetForUser($driverId);
+        }
+        if ($updateBy && (int) $updateBy !== $driverId) {
+            app(MobileHospitalBuiltListCache::class)->forgetForUser((int) $updateBy);
+        }
 
         $lineResult = $this->lineNotifications->sendAfterHospitalCheckOut($transaction->fresh());
 
@@ -361,7 +371,7 @@ class TransactionCollectionStatusService
     }
 
     public function notifyFactoryVisitBulkApproved(
-        \App\Models\FactoryVisit $visit,
+        FactoryVisit $visit,
         int $approvedCount,
     ): void {
         if ($approvedCount < 1) {

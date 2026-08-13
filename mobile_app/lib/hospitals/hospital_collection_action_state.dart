@@ -209,6 +209,28 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
   final isBagOnly = TransactionCollectionMode.isBagOnly(d.tankcar);
   final showUnloadForCard = !isBagOnly;
 
+  if (d.tripLocked && phase != HospitalCardActionPhase.legFinished) {
+    return HospitalCollectionActionUi(
+      phase: phase,
+      showDepart: true,
+      enableDepart: false,
+      departLabel: 'รอเที่ยวก่อน',
+      departSubtitle: d.tripLockMessage,
+      showMap: false,
+      enableMap: false,
+      showCheckIn: false,
+      enableCheckIn: false,
+      showUnload: showUnloadForCard,
+      enableUnload: false,
+      showCollect: true,
+      enableCollect: false,
+      collectLabel: isBagOnly ? 'ชั่งถุง' : 'เก็บขน',
+      showCheckOut: false,
+      enableCheckOut: false,
+      workBlockedHint: d.tripLockMessage,
+    );
+  }
+
   switch (phase) {
     case HospitalCardActionPhase.legFinished:
       return const HospitalCollectionActionUi(

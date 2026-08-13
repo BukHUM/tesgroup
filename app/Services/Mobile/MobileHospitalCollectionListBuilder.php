@@ -4,6 +4,7 @@ namespace App\Services\Mobile;
 
 use App\Services\CollectionCancelRequestService;
 use App\Support\HospitalCollectionSchedule;
+use App\Support\SchemaCache;
 
 /**
  * Filters open hospital transactions for mobile list (schedule + today).
@@ -83,8 +84,13 @@ class MobileHospitalCollectionListBuilder
             $out[] = (object) $item;
         }
 
-        $this->attachCheckoutStatus($out);
-        $this->attachCancelRequest($out);
+        if (SchemaCache::hasTable('tb_transaction_dtl')) {
+            $this->attachCheckoutStatus($out);
+        }
+        if (SchemaCache::hasTable('tb_collection_cancel_requests')) {
+            $this->attachCancelRequest($out);
+        }
+        app(MobileTripSequenceLock::class)->attach($out);
 
         return $out;
     }

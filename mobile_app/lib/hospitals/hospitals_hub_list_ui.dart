@@ -56,8 +56,38 @@ class HospitalsHubListUi {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (schedule != null) Text(schedule, style: metaStyle),
-        Text(transactionDateRefLine(d), style: metaStyle),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          runSpacing: 2,
+          children: [
+            Text(transactionDateRefLine(d), style: metaStyle),
+            _tripBadge(d),
+          ],
+        ),
       ],
+    );
+  }
+
+  static Widget _tripBadge(HospitalsModel d) {
+    final locked = d.tripLocked;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      decoration: BoxDecoration(
+        color: locked ? const Color(0xFFFFF3E0) : const Color(0xFFF3E5F5),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: locked ? const Color(0xFFFFCC80) : const Color(0xFFCE93D8),
+        ),
+      ),
+      child: Text(
+        'เที่ยว ${d.tripNo}',
+        style: AppTheme.prompt(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: locked ? const Color(0xFFE65100) : const Color(0xFF6A1B9A),
+        ),
+      ),
     );
   }
 
