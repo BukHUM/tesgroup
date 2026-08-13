@@ -228,7 +228,9 @@ class OnlineUserStats
                 'os_version' => $hasDeviceMeta ? ($row->os_version ?? null) : null,
                 'os_sdk' => $hasDeviceMeta && $row->os_sdk !== null ? (int) $row->os_sdk : null,
                 'device_model' => $hasDeviceMeta ? ($row->device_model ?? null) : null,
-                'app_version' => $hasDeviceMeta ? ($row->app_version ?? null) : null,
+                'app_version' => $hasDeviceMeta
+                    ? MobileTokenDeviceMeta::normalizeAppVersion($row->app_version ?? null)
+                    : null,
                 'os_label' => MobileTokenDeviceMeta::displayLabel(
                     $hasDeviceMeta ? ($row->device_platform ?? null) : null,
                     $hasDeviceMeta ? ($row->os_version ?? null) : null,

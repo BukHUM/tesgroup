@@ -175,6 +175,16 @@ class MobileTokenDeviceMeta
         return Str::limit($value, 96, '');
     }
 
+    /**
+     * pubspec.yaml `version: name+build` — used when the app sent only versionName.
+     *
+     * @var array<string, string>
+     */
+    private const KNOWN_BUILDS = [
+        '1.0.0' => '1',
+        '1.0.1' => '2',
+    ];
+
     public static function normalizeAppVersion(mixed $value, mixed $build = null): ?string
     {
         $value = trim((string) $value);
@@ -182,7 +192,13 @@ class MobileTokenDeviceMeta
         if ($value === '') {
             return ($build !== '' && $build !== '0') ? Str::limit($build, 64, '') : null;
         }
-        if ($build !== '' && $build !== '0' && ! preg_match('/\(\d+\)\s*$/', $value)) {
+        if (preg_match('/\(\d+\)\s*$/', $value)) {
+            return Str::limit($value, 64, '');
+        }
+        if ($build === '' || $build === '0') {
+            $build = self::KNOWN_BUILDS[$value] ?? '';
+        }
+        if ($build !== '' && $build !== '0') {
             $value .= ' ('.$build.')';
         }
 

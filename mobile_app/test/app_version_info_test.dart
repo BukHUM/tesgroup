@@ -9,11 +9,15 @@ void main() {
     );
     expect(
       AppVersionInfo.formatDisplayLabel('1.0.1', ''),
-      '1.0.1',
+      '1.0.1 (2)',
     );
     expect(
       AppVersionInfo.formatDisplayLabel('1.0.1', '0'),
-      '1.0.1',
+      '1.0.1 (2)',
+    );
+    expect(
+      AppVersionInfo.formatDisplayLabel('', ''),
+      '1.0.1 (2)',
     );
   });
 }

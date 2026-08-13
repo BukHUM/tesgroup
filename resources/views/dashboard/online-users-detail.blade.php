@@ -281,7 +281,7 @@
                                         <div class="text-xs text-gray-500 mt-0.5">{{ $row['device_model'] }}</div>
                                     @endif
                                     @if(!empty($row['app_version']))
-                                        <div class="text-xs text-gray-400 mt-0.5">แอป v{{ $row['app_version'] }}</div>
+                                        <div class="text-xs text-gray-400 mt-0.5">แอป {{ $row['app_version'] }}</div>
                                     @endif
                                 @else
                                     <span class="text-gray-400">—</span>

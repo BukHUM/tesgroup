@@ -14,16 +14,23 @@ class AppVersionInfo {
   final String appName;
   final String packageName;
 
+  /// Keep in sync with `pubspec.yaml` `version:` when PackageInfo omits build.
+  static const String pubspecVersion = '1.0.1';
+  static const String pubspecBuild = '2';
+
   /// e.g. `1.0.1 (2)` for pubspec `1.0.1+2`.
   String get displayLabel => formatDisplayLabel(version, buildNumber);
 
   static String formatDisplayLabel(String version, String buildNumber) {
-    final v = version.trim();
-    final build = buildNumber.trim();
+    final v = version.trim().isEmpty ? pubspecVersion : version.trim();
+    var build = buildNumber.trim();
+    if (build.isEmpty || build == '0') {
+      build = v == pubspecVersion ? pubspecBuild : '';
+    }
     if (v.isEmpty) {
       return build.isEmpty ? '—' : build;
     }
-    if (build.isEmpty || build == '0') {
+    if (build.isEmpty) {
       return v;
     }
     return '$v ($build)';
@@ -38,9 +45,14 @@ class AppVersionInfo {
         return _cached!;
       }
       final info = await PackageInfo.fromPlatform();
+      final version = info.version.trim().isEmpty ? pubspecVersion : info.version.trim();
+      var build = info.buildNumber.trim();
+      if (build.isEmpty || build == '0') {
+        build = version == pubspecVersion ? pubspecBuild : build;
+      }
       _cached = AppVersionInfo._(
-        version: info.version,
-        buildNumber: info.buildNumber,
+        version: version,
+        buildNumber: build,
         appName: info.appName,
         packageName: info.packageName,
       );

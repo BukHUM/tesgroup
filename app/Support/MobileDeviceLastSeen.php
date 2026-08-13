@@ -106,6 +106,9 @@ final class MobileDeviceLastSeen
 
         foreach (['device_id', 'device_brand', 'device_model', 'device_platform', 'os_version', 'os_sdk', 'app_version'] as $key) {
             if ($overlay[$key] !== null && $overlay[$key] !== '') {
+                if ($key === 'app_version' && self::appVersionHasBuild((string) $base[$key]) && ! self::appVersionHasBuild((string) $overlay[$key])) {
+                    continue;
+                }
                 $base[$key] = $overlay[$key];
             }
         }
@@ -164,6 +167,11 @@ final class MobileDeviceLastSeen
     /**
      * @param  array{device_id: ?string, device_brand: ?string, device_model: ?string, device_platform: ?string, os_version: ?string, os_sdk: ?int, app_version: ?string}  $meta
      */
+    private static function appVersionHasBuild(string $value): bool
+    {
+        return (bool) preg_match('/\(\d+\)\s*$/', trim($value));
+    }
+
     private static function isEmpty(array $meta): bool
     {
         foreach ($meta as $value) {

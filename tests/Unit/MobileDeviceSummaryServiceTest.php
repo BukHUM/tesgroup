@@ -97,6 +97,7 @@ class MobileDeviceSummaryServiceTest extends TestCase
             'os_sdk' => 36,
             'device_model' => 'CPH2725',
             'device_brand' => 'OPPO',
+            'app_version' => '1.0.1',
             'last_used_at' => now(),
             'created_at' => now(),
             'updated_at' => now(),
@@ -111,6 +112,7 @@ class MobileDeviceSummaryServiceTest extends TestCase
         $this->assertSame('OPPO', $row['brand']);
         $this->assertSame('CPH2725', $row['model']);
         $this->assertSame('Android 16 (API 36)', $row['os_label']);
+        $this->assertSame('1.0.1 (2)', $row['app_version']);
         $this->assertTrue($row['is_online']);
         $this->assertSame(1, $summary['stats']['total']);
         $this->assertSame(1, $summary['stats']['online']);

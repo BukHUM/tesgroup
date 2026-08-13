@@ -23,7 +23,7 @@ class MobileTokenDeviceMetaTest extends TestCase
         $this->assertSame('Pixel 2', $meta['device_model']);
         $this->assertSame('Google', $meta['device_brand']);
         $this->assertNull($meta['device_id']);
-        $this->assertSame('1.0.1', $meta['app_version']);
+        $this->assertSame('1.0.1 (2)', $meta['app_version']);
     }
 
     public function test_from_login_input_appends_build_number(): void
@@ -63,7 +63,14 @@ class MobileTokenDeviceMetaTest extends TestCase
         $this->assertSame('CPH2725', $meta['device_model']);
         $this->assertSame('OPPO', $meta['device_brand']);
         $this->assertSame('A1B2C3D4E5F67890', $meta['device_id']);
-        $this->assertSame('1.0.1', $meta['app_version']);
+        $this->assertSame('1.0.1 (2)', $meta['app_version']);
+    }
+
+    public function test_normalize_app_version_fills_known_build(): void
+    {
+        $this->assertSame('1.0.1 (2)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.1'));
+        $this->assertSame('1.0.0 (1)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.0'));
+        $this->assertSame('1.0.1 (2)', MobileTokenDeviceMeta::normalizeAppVersion('1.0.1 (2)'));
     }
 
     public function test_from_login_input_uses_explicit_brand(): void
