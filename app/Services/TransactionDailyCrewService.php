@@ -4,11 +4,11 @@ namespace App\Services;
 
 use App\Models\Transaction;
 use App\Models\User;
-use App\Models\Car;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 
 /**
- * ชุดคนขับ+พนักงาน+รถ ต่อวัน — รายการแรกของวันกำหนดชุด รายการถัดไปต้องตรงกัน
+ * ชุดคนขับ+พนักงาน+รถ ต่อเที่ยวในวันเดียวกัน — รายการแรกของเที่ยวกำหนดชุด
  */
 class TransactionDailyCrewService
 {
@@ -19,6 +19,7 @@ class TransactionDailyCrewService
     /**
      * @return array{
      *   locked: true,
+     *   trip_no: int,
      *   source_transaction_id: int,
      *   driver_id: int,
      *   doc_date: string,
@@ -28,16 +29,19 @@ class TransactionDailyCrewService
      *   worker_labels: array<int, string>
      * }|null
      */
-    public function resolve(int $driverId, string $docDate, ?int $excludeTransactionId = null): ?array
-    {
+    public function resolve(
+        int $driverId,
+        string $docDate,
+        ?int $excludeTransactionId = null,
+        int $tripNo = Transaction::TRIP_NO_MIN,
+    ): ?array {
         if ($driverId <= 0 || trim($docDate) === '') {
             return null;
         }
 
-        $baseQuery = fn () => Transaction::query()
-            ->where('inactive', 0)
-            ->whereDate('doc_date', $docDate)
-            ->where('driver_id', $driverId);
+        $tripNo = Transaction::normalizeTripNo($tripNo);
+
+        $baseQuery = fn () => $this->driverDateTripQuery($driverId, $docDate, $tripNo);
 
         /** @var Transaction|null $anchor */
         $anchor = $baseQuery()
@@ -78,6 +82,7 @@ class TransactionDailyCrewService
 
         return [
             'locked' => true,
+            'trip_no' => $tripNo,
             'source_transaction_id' => (int) $anchor->id,
             'driver_id' => $driverId,
             'doc_date' => $docDate,
@@ -89,7 +94,75 @@ class TransactionDailyCrewService
     }
 
     /**
-     * รถที่ถูกใช้ในรายการอื่นวันเดียวกัน (ไม่รวมรถของชุดคนขับเดียวกัน)
+     * เที่ยวอื่นของคนขับในวันเดียวกัน (สำหรับ hint บนฟอร์ม)
+     *
+     * @return list<array{
+     *   trip_no: int,
+     *   car_id: ?int,
+     *   car_no: ?string,
+     *   workers: array<int, int>,
+     *   worker_labels: array<int, string>,
+     *   source_transaction_id: int
+     * }>
+     */
+    public function otherTripsForDriverDate(
+        int $driverId,
+        string $docDate,
+        int $currentTripNo,
+        ?int $excludeTransactionId = null,
+    ): array {
+        if ($driverId <= 0 || trim($docDate) === '' || ! Transaction::hasTripNoColumn()) {
+            return [];
+        }
+
+        $currentTripNo = Transaction::normalizeTripNo($currentTripNo);
+
+        $query = Transaction::query()
+            ->where('inactive', 0)
+            ->whereDate('doc_date', $docDate)
+            ->where('driver_id', $driverId)
+            ->where('trip_no', '!=', $currentTripNo)
+            ->orderBy('trip_no')
+            ->orderBy('id')
+            ->with(['transactionWorkers', 'car:id,car_no']);
+
+        if ($excludeTransactionId !== null && $excludeTransactionId > 0) {
+            $query->where('id', '!=', $excludeTransactionId);
+        }
+
+        $seen = [];
+        $trips = [];
+        foreach ($query->get() as $transaction) {
+            $tripNo = $transaction->resolvedTripNo();
+            if (isset($seen[$tripNo])) {
+                continue;
+            }
+            $seen[$tripNo] = true;
+
+            $workers = [];
+            for ($seq = 1; $seq <= 5; $seq++) {
+                $workerId = $this->personnel->resolveWorkerId($transaction, $seq);
+                if ($workerId !== null && $workerId > 0) {
+                    $workers[$seq] = $workerId;
+                }
+            }
+
+            $carId = (int) ($transaction->car_id ?? 0);
+            $trips[] = [
+                'trip_no' => $tripNo,
+                'car_id' => $carId > 0 ? $carId : null,
+                'car_no' => $carId > 0 ? ($transaction->car?->car_no ?? null) : null,
+                'workers' => $workers,
+                'worker_labels' => $this->workerLabels($workers),
+                'source_transaction_id' => (int) $transaction->id,
+            ];
+        }
+
+        return $trips;
+    }
+
+    /**
+     * รถที่ถูกใช้ในรายการอื่นวันเดียวกัน (ไม่รวมรถของคนขับคนเดียวกัน)
      *
      * @return list<int>
      */
@@ -145,10 +218,9 @@ class TransactionDailyCrewService
     }
 
     /**
-     * @param  array<int, int>  $expectedWorkers
      * @return list<int>
      */
-    public function submittedWorkerIdsFromRequest(\Illuminate\Http\Request $request): array
+    public function submittedWorkerIdsFromRequest(Request $request): array
     {
         $ids = [];
         foreach (range(1, 5) as $slot) {
@@ -165,6 +237,7 @@ class TransactionDailyCrewService
 
     /**
      * @param  array<int, int>  $expectedWorkers
+     * @param  list<int>  $submittedIds
      */
     public function workersMatch(array $expectedWorkers, array $submittedIds): bool
     {
@@ -172,5 +245,19 @@ class TransactionDailyCrewService
         sort($expected);
 
         return $expected === $submittedIds;
+    }
+
+    private function driverDateTripQuery(int $driverId, string $docDate, int $tripNo): Builder
+    {
+        $query = Transaction::query()
+            ->where('inactive', 0)
+            ->whereDate('doc_date', $docDate)
+            ->where('driver_id', $driverId);
+
+        if (Transaction::hasTripNoColumn()) {
+            $query->where('trip_no', $tripNo);
+        }
+
+        return $query;
     }
 }

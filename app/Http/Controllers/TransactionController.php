@@ -163,26 +163,32 @@ class TransactionController extends Controller
         $request->validate([
             'driver_id' => 'required|integer|min:1',
             'doc_date' => 'required|date',
+            'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
             'exclude_transaction_id' => 'nullable|integer|min:1',
         ]);
 
         $driverId = (int) $request->driver_id;
         $docDate = $request->date('doc_date')->toDateString();
+        $tripNo = Transaction::normalizeTripNo($request->input('trip_no', Transaction::TRIP_NO_MIN));
         $excludeId = $request->filled('exclude_transaction_id')
             ? (int) $request->exclude_transaction_id
             : null;
 
         $service = app(TransactionDailyCrewService::class);
-        $crew = $service->resolve($driverId, $docDate, $excludeId);
+        $crew = $service->resolve($driverId, $docDate, $excludeId, $tripNo);
+        $otherTrips = $service->otherTripsForDriverDate($driverId, $docDate, $tripNo, $excludeId);
 
         if ($crew === null) {
             return response()->json([
                 'locked' => false,
+                'trip_no' => $tripNo,
+                'other_trips' => $otherTrips,
                 'blocked_car_ids' => $service->carIdsBlockedForDate($docDate, $excludeId, $driverId),
             ]);
         }
 
         return response()->json(array_merge($crew, [
+            'other_trips' => $otherTrips,
             'blocked_car_ids' => $service->carIdsBlockedForDate($docDate, $excludeId, $driverId),
         ]));
     }
@@ -264,6 +270,7 @@ class TransactionController extends Controller
             'repeat_until' => 'nullable|required_if:repeat_enabled,1|date|after_or_equal:doc_date',
             'repeat_schedule_json' => 'nullable|string',
             'collection_schedule_strict' => ['nullable', 'boolean'],
+            'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
         ]);
 
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
@@ -503,7 +510,7 @@ class TransactionController extends Controller
      */
     private function transactionPayloadFromRequest(Request $request): array
     {
-        return [
+        $payload = [
             'ref_no' => null,
             'hospital_id' => $request->hospital_id,
             'route_parent_zone_id' => $request->route_parent_zone_id,
@@ -522,6 +529,14 @@ class TransactionController extends Controller
             'contract_id' => $request->contract_id,
             'tn_contract_id' => $request->tn_contract_id,
         ];
+
+        if (Transaction::hasTripNoColumn()) {
+            $payload['trip_no'] = Transaction::normalizeTripNo(
+                $request->input('trip_no', Transaction::TRIP_NO_MIN)
+            );
+        }
+
+        return $payload;
     }
 
     /**
@@ -764,6 +779,7 @@ class TransactionController extends Controller
             'tn_contract_id' => 'nullable|integer',
             'edit_scope' => 'nullable|in:single,this_and_following',
             'collection_schedule_strict' => ['nullable', 'boolean'],
+            'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
         ]);
 
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
@@ -1354,10 +1370,12 @@ class TransactionController extends Controller
             'plan_group' => 'nullable|string|max:20',
             'contract_id' => 'nullable|integer',
             'tn_contract_id' => 'nullable|integer',
+            'trip_no' => 'nullable|integer|min:'.Transaction::TRIP_NO_MIN.'|max:'.Transaction::TRIP_NO_MAX,
         ]);
 
         $this->assertRouteIsWorkLine((int) $request->route_parent_zone_id);
         $this->assertHospitalMatchesRoute((int) $request->route_parent_zone_id, (int) $request->hospital_id);
+        $this->assertDailyCrewConsistency($request, (int) $transaction->id);
 
         $beforeState = app(TransactionEditHistoryService::class)->captureState($transaction);
 
@@ -1811,22 +1829,23 @@ class TransactionController extends Controller
         }
 
         $docDate = \Carbon\Carbon::parse($docDateRaw)->toDateString();
+        $tripNo = Transaction::normalizeTripNo($request->input('trip_no', Transaction::TRIP_NO_MIN));
         $service = app(TransactionDailyCrewService::class);
-        $crew = $service->resolve($driverId, $docDate, $excludeTransactionId);
+        $crew = $service->resolve($driverId, $docDate, $excludeTransactionId, $tripNo);
         $submittedWorkers = $service->submittedWorkerIdsFromRequest($request);
         $carId = (int) $request->input('car_id', 0);
 
         if ($crew !== null) {
             if (! $service->workersMatch($crew['workers'], $submittedWorkers)) {
                 throw ValidationException::withMessages([
-                    'worker_id1' => 'ชุดพนักงานเก็บขนต้องตรงกับรายการแรกของคนขับในวันนี้ (รายการ #'.$crew['source_transaction_id'].')',
+                    'worker_id1' => 'ชุดพนักงานเก็บขนต้องตรงกับรายการแรกของเที่ยวที่ '.$tripNo.' (รายการ #'.$crew['source_transaction_id'].')',
                 ]);
             }
 
             $lockedCarId = $crew['car_id'];
             if ($lockedCarId !== null && $lockedCarId > 0 && $carId !== $lockedCarId) {
                 throw ValidationException::withMessages([
-                    'car_id' => 'รถต้องตรงกับรายการแรกของคนขับในวันนี้ ('.($crew['car_no'] ?? $lockedCarId).')',
+                    'car_id' => 'รถต้องตรงกับรายการแรกของเที่ยวที่ '.$tripNo.' ('.($crew['car_no'] ?? $lockedCarId).')',
                 ]);
             }
         } elseif ($carId > 0) {

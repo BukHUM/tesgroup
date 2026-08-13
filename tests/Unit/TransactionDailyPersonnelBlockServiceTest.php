@@ -25,6 +25,7 @@ class TransactionDailyPersonnelBlockServiceTest extends TestCase
             $table->id();
             $table->string('ref_no')->nullable();
             $table->date('doc_date');
+            $table->unsignedTinyInteger('trip_no')->default(1);
             $table->unsignedBigInteger('driver_id')->nullable();
             $table->unsignedTinyInteger('inactive')->default(0);
             $table->timestamps();
@@ -172,5 +173,54 @@ class TransactionDailyPersonnelBlockServiceTest extends TestCase
         $this->assertSame(500, $conflict['driver_id']);
         // พนักงานของทีม 500 ไปเป็นคนขับคนละทีมไม่ได้ผ่าน isReusable
         $this->assertFalse($this->service->isReusableOnSameCrew($conflict, 600, 600));
+    }
+
+    #[Test]
+    public function worker_can_reuse_across_trips_of_same_driver_but_not_other_driver(): void
+    {
+        $trip1 = Transaction::query()->create([
+            'ref_no' => 'TN-TRIP-1',
+            'doc_date' => '2026-08-13',
+            'trip_no' => 1,
+            'driver_id' => 700,
+            'inactive' => 0,
+        ]);
+        TransactionWorker::query()->create([
+            'transaction_id' => $trip1->id,
+            'user_id' => 800,
+            'role' => TransactionWorker::ROLE_WORKER,
+            'seq' => 1,
+            'inactive' => 0,
+        ]);
+        TransactionWorker::query()->create([
+            'transaction_id' => $trip1->id,
+            'user_id' => 801,
+            'role' => TransactionWorker::ROLE_WORKER,
+            'seq' => 2,
+            'inactive' => 0,
+        ]);
+
+        $trip2 = Transaction::query()->create([
+            'ref_no' => 'TN-TRIP-2',
+            'doc_date' => '2026-08-13',
+            'trip_no' => 2,
+            'driver_id' => 700,
+            'inactive' => 0,
+        ]);
+        TransactionWorker::query()->create([
+            'transaction_id' => $trip2->id,
+            'user_id' => 800,
+            'role' => TransactionWorker::ROLE_WORKER,
+            'seq' => 1,
+            'inactive' => 0,
+        ]);
+
+        $conflictA = $this->service->findConflict(800, '2026-08-13');
+        $this->assertTrue($this->service->isReusableOnSameCrew($conflictA, 700, 800));
+        $this->assertFalse($this->service->isReusableOnSameCrew($conflictA, 999, 800));
+
+        $conflictB = $this->service->findConflict(801, '2026-08-13');
+        $this->assertTrue($this->service->isReusableOnSameCrew($conflictB, 700, 801));
+        $this->assertFalse($this->service->isReusableOnSameCrew($conflictB, 999, 801));
     }
 }

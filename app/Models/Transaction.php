@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\TransactionPersonnelService;
 use App\Services\TransactionTankService;
+use App\Support\SchemaCache;
 use App\Support\TransactionRefNo;
 use Illuminate\Database\Eloquent\Model;
 
@@ -11,9 +12,14 @@ class Transaction extends Model
 {
     protected $table = 'tb_transaction';
 
+    public const TRIP_NO_MIN = 1;
+
+    public const TRIP_NO_MAX = 5;
+
     protected $fillable = [
         'inactive',
         'doc_date',
+        'trip_no',
         'ref_no',
         'hospital_id',
         'route_parent_zone_id',
@@ -73,6 +79,7 @@ class Transaction extends Model
     protected $casts = [
         'inactive' => 'integer',
         'doc_date' => 'date',
+        'trip_no' => 'integer',
         'hospital_id' => 'integer',
         'route_parent_zone_id' => 'integer',
         'factory_id' => 'integer',
@@ -119,6 +126,27 @@ class Transaction extends Model
     public function getDisplayRefNoAttribute(): string
     {
         return TransactionRefNo::display($this->ref_no, $this->id);
+    }
+
+    public static function hasTripNoColumn(): bool
+    {
+        return SchemaCache::hasColumn('tb_transaction', 'trip_no');
+    }
+
+    public static function normalizeTripNo(mixed $value): int
+    {
+        $n = (int) $value;
+
+        if ($n < self::TRIP_NO_MIN || $n > self::TRIP_NO_MAX) {
+            return self::TRIP_NO_MIN;
+        }
+
+        return $n;
+    }
+
+    public function resolvedTripNo(): int
+    {
+        return self::normalizeTripNo($this->trip_no ?? self::TRIP_NO_MIN);
     }
 
     /** รหัสถังสำหรับแสดงผล — จากรายละเอียด (dtl) ก่อน tank_ids */

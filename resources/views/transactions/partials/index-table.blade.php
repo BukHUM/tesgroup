@@ -128,6 +128,9 @@
                     </td>
                     <td class="whitespace-nowrap px-6 py-4">
                         <div class="text-sm text-gray-900">{{ \Carbon\Carbon::parse($transaction->doc_date)->format('d/m/Y') }}</div>
+                        <div class="mt-1">
+                            <span class="inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-800 ring-1 ring-inset ring-violet-200">เที่ยว {{ (int) ($transaction->trip_no ?? 1) }}</span>
+                        </div>
                         <div class="text-sm text-gray-500">
                             @if($transaction->time_in)
                                 เข้า: {{ $transaction->time_in }}

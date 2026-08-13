@@ -28,7 +28,9 @@
                 <i class="fas fa-arrow-left mr-2"></i>กลับรายการขนส่ง
             </a>
             <h2 class="text-2xl font-bold text-gray-900 mb-2">รายละเอียดการขนส่ง</h2>
-            <p class="text-gray-600">รหัสรายการ: <span class="font-medium text-gray-900">{{ $refNo }}</span></p>
+            <p class="text-gray-600">รหัสรายการ: <span class="font-medium text-gray-900">{{ $refNo }}</span>
+                <span class="ml-2 inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-800 ring-1 ring-inset ring-violet-200">เที่ยว {{ (int) ($transaction->trip_no ?? 1) }}</span>
+            </p>
         </div>
 
         @unless(!empty($isArchived))

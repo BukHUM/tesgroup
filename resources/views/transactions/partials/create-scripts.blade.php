@@ -201,6 +201,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const factoryHidden = document.getElementById('factory_id');
     const personnelHint = document.getElementById('personnel_route_hint');
     const dailyCrewHint = document.getElementById('personnel_daily_crew_hint');
+    const dailyCrewHintText = document.getElementById('personnel_daily_crew_hint_text');
+    const otherTripsHint = document.getElementById('personnel_other_trips_hint');
+    const otherTripsHintText = document.getElementById('personnel_other_trips_hint_text');
+    const tripNoSelect = document.getElementById('trip_no');
     const driverSearch = document.getElementById('driver_search');
     const driverHidden = document.getElementById('driver_id');
     const carSearch = document.getElementById('car_search');
@@ -208,12 +212,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
     let dailyCrewState = {
         locked: false,
+        tripNo: 1,
         workers: {},
         workerLabels: {},
         carId: null,
         carNo: null,
         blockedCarIds: [],
         sourceTransactionId: null,
+        otherTrips: [],
     };
     let dailyCrewFetchToken = 0;
     let blockedHospitalIds = [];
@@ -1394,22 +1400,71 @@ document.addEventListener('DOMContentLoaded', function() {
     const allDrivers = allUsers.filter(user => userHasDepartment(user, DEPT_DRIVER));
     const baseCollectionWorkers = allUsers.filter(user => userHasDepartment(user, DEPT_COLLECTION_WORKER));
 
+    function selectedTripNo() {
+        const raw = tripNoSelect && tripNoSelect.value ? parseInt(tripNoSelect.value, 10) : 1;
+        return (raw >= 1 && raw <= 5) ? raw : 1;
+    }
+
+    function formatWorkerTeam(labels) {
+        const names = Object.keys(labels || {})
+            .sort((a, b) => parseInt(a, 10) - parseInt(b, 10))
+            .map(seq => labels[seq])
+            .filter(Boolean);
+        return names.length ? names.join(', ') : 'ไม่ระบุทีม';
+    }
+
+    function updateOtherTripsHint(trips) {
+        if (!otherTripsHint || !otherTripsHintText) {
+            return;
+        }
+        const list = Array.isArray(trips) ? trips : [];
+        if (!list.length) {
+            otherTripsHint.classList.add('hidden');
+            otherTripsHintText.textContent = '';
+            return;
+        }
+        const parts = list.map(function (trip) {
+            const tripNo = trip.trip_no || '?';
+            const car = trip.car_no ? ' (รถ ' + trip.car_no + ')' : '';
+            return 'เที่ยว ' + tripNo + car;
+        });
+        otherTripsHintText.textContent = 'วันนี้มี' + parts.join(', ') + ' แล้ว';
+        otherTripsHint.classList.remove('hidden');
+    }
+
+    function updateDailyCrewHintText() {
+        if (!dailyCrewHintText) {
+            return;
+        }
+        if (!dailyCrewState.locked) {
+            return;
+        }
+        const trip = dailyCrewState.tripNo || selectedTripNo();
+        const car = dailyCrewState.carNo || '—';
+        const team = formatWorkerTeam(dailyCrewState.workerLabels);
+        dailyCrewHintText.textContent = 'เที่ยวที่ ' + trip + ' ใช้ ' + car + ' และทีม ' + team;
+    }
+
     function resetDailyCrewState() {
         dailyCrewState = {
             locked: false,
+            tripNo: selectedTripNo(),
             workers: {},
             workerLabels: {},
             carId: null,
             carNo: null,
             blockedCarIds: [],
             sourceTransactionId: null,
+            otherTrips: [],
         };
     }
 
     function applyDailyCrewUI() {
+        updateDailyCrewHintText();
         if (dailyCrewHint) {
             dailyCrewHint.classList.toggle('hidden', !dailyCrewState.locked);
         }
+        updateOtherTripsHint(dailyCrewState.otherTrips);
 
         if (!dailyCrewState.locked) {
             syncRouteUi();
@@ -1448,6 +1503,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function releaseDailyCrewUI() {
         resetDailyCrewState();
         if (dailyCrewHint) dailyCrewHint.classList.add('hidden');
+        updateOtherTripsHint([]);
         syncRouteUi();
     }
 
@@ -1470,9 +1526,11 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         const token = ++dailyCrewFetchToken;
+        const tripNo = selectedTripNo();
         const params = new URLSearchParams({
             driver_id: String(driverId),
             doc_date: docDate,
+            trip_no: String(tripNo),
         });
         if (TX_DAY_CREW_EXCLUDE_ID) {
             params.set('exclude_transaction_id', String(TX_DAY_CREW_EXCLUDE_ID));
@@ -1493,6 +1551,8 @@ document.addEventListener('DOMContentLoaded', function() {
             dailyCrewState.blockedCarIds = Array.isArray(data.blocked_car_ids)
                 ? data.blocked_car_ids.map(id => parseInt(id, 10)).filter(id => id > 0)
                 : [];
+            dailyCrewState.otherTrips = Array.isArray(data.other_trips) ? data.other_trips : [];
+            dailyCrewState.tripNo = data.trip_no ? parseInt(data.trip_no, 10) : tripNo;
 
             if (data.locked) {
                 dailyCrewState.locked = true;
@@ -1510,6 +1570,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 dailyCrewState.carNo = null;
                 dailyCrewState.sourceTransactionId = null;
                 if (dailyCrewHint) dailyCrewHint.classList.add('hidden');
+                updateOtherTripsHint(dailyCrewState.otherTrips);
                 syncRouteUi();
                 if (carHidden && carHidden.value && carIsBlockedForDailyCrew(allCars.find(c => String(c.id) === String(carHidden.value)))) {
                     carHidden.value = '';
@@ -1519,6 +1580,12 @@ document.addEventListener('DOMContentLoaded', function() {
         } catch (err) {
             console.warn('day-crew lookup failed', err);
         }
+    }
+
+    if (tripNoSelect) {
+        tripNoSelect.addEventListener('change', function () {
+            if (typeof fetchDailyCrew === 'function') fetchDailyCrew();
+        });
     }
 
     function clearHospitalIfBlockedForDate() {

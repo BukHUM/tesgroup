@@ -9,7 +9,7 @@ use App\Support\TransactionRefNo;
 
 /**
  * บุคลากรที่ถูกมอบหมายในรายการเก็บขนวันเดียวกัน — บล็อกข้ามทีม
- * (ทีมคนขับเดิม + ชุดพนักงาน/รถเดิม ไปหลายงานต่อวันได้)
+ * พนักงานในทีมคนขับเดิมใช้ซ้ำได้แม้ต่างเที่ยว (ชุดทีม/รถล็อกที่ assertDailyCrewConsistency ตาม trip_no)
  */
 class TransactionDailyPersonnelBlockService
 {
@@ -51,7 +51,7 @@ class TransactionDailyPersonnelBlockService
     }
 
     /**
-     * คนขับคนเดิม หรือพนักงานในทีมคนขับเดิม — ใช้ซ้ำในวันเดียวกันได้
+     * คนขับคนเดิม หรือพนักงานในทีมคนขับเดิม — ใช้ซ้ำในวันเดียวกันได้ (รวมต่างเที่ยว)
      *
      * @param  array{user_id?: int, transaction_id?: int, driver_id?: int, role?: string, role_label?: string, ref_display?: string}|null  $conflict
      */

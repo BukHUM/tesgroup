@@ -32,6 +32,7 @@ class TransactionUpdatePayloadTest extends TestCase
             'waste_type_id' => 5,
             'tankcar' => 'Y',
             'time_in' => '08:00',
+            'car_id' => 12,
             'ref_no' => 'TN-26061500001',
         ]);
 

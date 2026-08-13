@@ -2,10 +2,32 @@
     <i class="fas fa-info-circle mr-1"></i>กรุณาเลือกสายงานก่อน — แสดงเฉพาะคนขับ พนักงานเก็บขน และรถที่ผูกสายงานแล้วเท่านั้น
 </p>
 <p id="personnel_daily_crew_hint" class="{{ $fh }} mb-4 hidden rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-violet-950">
-    <i class="fas fa-users mr-1"></i>เลือกรถเก็บขนและพนักงานเก็บขนให้อัตโนมัติ เนื่องจากมีรายการเก็บขนในวันเดียวกัน
+    <i class="fas fa-users mr-1"></i><span id="personnel_daily_crew_hint_text">เลือกรถเก็บขนและพนักงานเก็บขนให้อัตโนมัติ เนื่องจากมีรายการเก็บขนในเที่ยวนี้แล้ว</span>
+</p>
+<p id="personnel_other_trips_hint" class="{{ $fh }} mb-4 hidden rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sky-950">
+    <i class="fas fa-route mr-1"></i><span id="personnel_other_trips_hint_text"></span>
 </p>
 
 <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+    <x-transaction-form-field label="เที่ยวที่" icon="fa-route" :required="true" for="trip_no">
+        @php
+            $selectedTripNo = (int) ($txv('trip_no', \App\Models\Transaction::TRIP_NO_MIN) ?: \App\Models\Transaction::TRIP_NO_MIN);
+            if ($selectedTripNo < \App\Models\Transaction::TRIP_NO_MIN || $selectedTripNo > \App\Models\Transaction::TRIP_NO_MAX) {
+                $selectedTripNo = \App\Models\Transaction::TRIP_NO_MIN;
+            }
+        @endphp
+        <select id="trip_no" name="trip_no"
+                class="{{ $fc }} @error('trip_no') border-red-500 @enderror" required>
+            @for($trip = \App\Models\Transaction::TRIP_NO_MIN; $trip <= \App\Models\Transaction::TRIP_NO_MAX; $trip++)
+                <option value="{{ $trip }}" {{ $selectedTripNo === $trip ? 'selected' : '' }}>เที่ยวที่ {{ $trip }}</option>
+            @endfor
+        </select>
+        <p class="mt-1 text-xs text-gray-500">คนขับคนเดิมออกหลายรอบในวันเดียวกัน ให้เลือกเลขเที่ยวใหม่แล้วเลือกรถ/ทีมใหม่ได้</p>
+        @error('trip_no')
+            <p class="{{ $fe }}">{{ $message }}</p>
+        @enderror
+    </x-transaction-form-field>
+
     <div>
         <p class="mb-3 flex items-center gap-1.5 text-sm font-medium text-violet-700">
             <i class="fas fa-id-card text-xs"></i>คนขับรถ
