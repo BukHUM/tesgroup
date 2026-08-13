@@ -28,11 +28,12 @@ class MobileConfigController extends Controller
         return response()->json(
             $this->config->apiPayload($user, $profileSuper),
             200
-        );
+        )->header('Cache-Control', 'private, max-age=15');
     }
 
     public function publicConfig()
     {
-        return response()->json($this->config->publicApiPayload(), 200);
+        return response()->json($this->config->publicApiPayload(), 200)
+            ->header('Cache-Control', 'private, max-age=15');
     }
 }

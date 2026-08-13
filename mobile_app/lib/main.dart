@@ -122,8 +122,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (token.trim().isEmpty) {
       return;
     }
-    await MobileConfigService.instance.refreshPublicFromServer();
-    await MobileConfigService.instance.refreshFromServer(force: true);
+    await MobileConfigService.instance.loadPublicCached();
+    await MobileConfigService.instance.loadCached();
+    unawaited(MobileConfigService.instance.refreshPublicFromServer());
+    unawaited(MobileConfigService.instance.refreshFromServer());
     await MaintenanceSessionGuard.enforceIfNeeded();
     await _recheckGpsAfterResumeIfLoggedIn();
   }

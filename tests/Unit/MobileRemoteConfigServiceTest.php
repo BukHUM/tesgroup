@@ -6,6 +6,7 @@ use App\Models\ParentZone;
 use App\Models\User;
 use App\Services\Mobile\MobileRemoteConfigService;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -14,7 +15,11 @@ class MobileRemoteConfigServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Cache::flush();
 
+        Schema::dropIfExists('tb_user_department');
+        Schema::dropIfExists('tb_department');
+        Schema::dropIfExists('tb_user');
         Schema::dropIfExists('tb_user_roles');
         Schema::dropIfExists('tb_roles');
         Schema::dropIfExists('tb_role_dashboard');
@@ -63,6 +68,28 @@ class MobileRemoteConfigServiceTest extends TestCase
         Schema::create('tb_appversion', function (Blueprint $table) {
             $table->id();
             $table->string('version_id', 50)->nullable();
+        });
+
+        Schema::create('tb_department', function (Blueprint $table) {
+            $table->string('dep_id', 8)->primary();
+            $table->string('dep_name')->nullable();
+            $table->integer('inactive')->default(0);
+        });
+
+        Schema::create('tb_user', function (Blueprint $table) {
+            $table->id();
+            $table->string('uname')->nullable();
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->boolean('mobile_training_mode')->nullable();
+            $table->boolean('mobile_allow_outside_factory_checkin')->nullable();
+            $table->boolean('mobile_show_all_start_work_factories')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('tb_user_department', function (Blueprint $table) {
+            $table->unsignedBigInteger('user_id');
+            $table->string('dep_id', 8);
+            $table->timestamps();
         });
 
         \DB::table('tb_appversion')->insert([
@@ -636,5 +663,55 @@ class MobileRemoteConfigServiceTest extends TestCase
         ]), 'field');
 
         $this->assertTrue($service->allowCrossRouteEquipment());
+    }
+
+    public function test_public_payload_is_cached_until_settings_save(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        $first = $service->publicApiPayload();
+        $this->assertFalse($first['maintenance']['enabled']);
+        $this->assertSame('1.0.0', $first['appver']);
+
+        \DB::table('tb_app_settings')->updateOrInsert(
+            ['key' => 'mobile_maintenance_enabled'],
+            ['value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        );
+        Cache::forget('app_setting:mobile_maintenance_enabled');
+
+        $this->assertFalse($service->publicApiPayload()['maintenance']['enabled']);
+
+        $defaults = (array) config('mobile.defaults', []);
+        $service->saveFromFormTab(array_merge($defaults, [
+            'mobile_maintenance_enabled' => '1',
+        ]), 'maintenance');
+
+        $this->assertTrue($service->publicApiPayload()['maintenance']['enabled']);
+    }
+
+    public function test_auth_payload_is_cached_per_user_until_settings_save(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+        $user = new User;
+        $user->id = 9;
+
+        $first = $service->apiPayload($user, false);
+        $this->assertFalse($first['flags']['maintenance_enabled']);
+
+        \DB::table('tb_app_settings')->updateOrInsert(
+            ['key' => 'mobile_maintenance_enabled'],
+            ['value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        );
+        Cache::forget('app_setting:mobile_maintenance_enabled');
+        Cache::forget('mobile_maintenance_mode_v1');
+
+        $this->assertFalse($service->apiPayload($user, false)['flags']['maintenance_enabled']);
+
+        $defaults = (array) config('mobile.defaults', []);
+        $service->saveFromFormTab(array_merge($defaults, [
+            'mobile_maintenance_enabled' => '1',
+        ]), 'maintenance');
+
+        $this->assertTrue($service->apiPayload($user, false)['flags']['maintenance_enabled']);
     }
 }

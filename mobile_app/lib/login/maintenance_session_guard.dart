@@ -66,7 +66,7 @@ class MaintenanceSessionGuard {
     _enforceInProgress = true;
     try {
       if (!MobileAppPolicy.isMaintenanceMode()) {
-        await MobileConfigService.instance.refreshPublicFromServer(force: true);
+        await MobileConfigService.instance.refreshPublicFromServer();
       }
 
       if (!confirmedByApi && !MobileAppPolicy.isMaintenanceMode()) {

@@ -135,6 +135,7 @@ class MobileConfigService extends ChangeNotifier {
       notifyListeners();
       return _public;
     } catch (e) {
+      _lastPublicRefreshAt = DateTime.now();
       await _logConfigFetch('GET api/mobile/config/public', -1, error: e);
       return _public;
     }
@@ -183,6 +184,7 @@ class MobileConfigService extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
+      _lastAuthRefreshAt = DateTime.now();
       await _logConfigFetch('GET api/mobile/config', -1, error: e);
       return false;
     }

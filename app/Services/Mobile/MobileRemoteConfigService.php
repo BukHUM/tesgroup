@@ -16,6 +16,14 @@ class MobileRemoteConfigService
 {
     private const MAINTENANCE_MODE_CACHE_KEY = 'mobile_maintenance_mode_v1';
 
+    private const PUBLIC_PAYLOAD_CACHE_KEY = 'mobile_public_config_payload_v1';
+
+    private const PUBLIC_PAYLOAD_TTL_SECONDS = 30;
+
+    private const AUTH_PAYLOAD_GEN_KEY = 'mobile_auth_config_gen';
+
+    private const AUTH_PAYLOAD_TTL_SECONDS = 15;
+
     public function __construct(
         private readonly AppSettingService $settings,
         private readonly MobileHomeLayoutResolver $homeLayout,
@@ -258,7 +266,7 @@ class MobileRemoteConfigService
             'mobile_login_emergency_enabled',
             $this->boolToStored($input['mobile_login_emergency_enabled'] ?? true),
         );
-        Cache::forget(self::MAINTENANCE_MODE_CACHE_KEY);
+        $this->forgetPublicConfigCache();
     }
 
     /**
@@ -281,13 +289,34 @@ class MobileRemoteConfigService
     }
 
     /**
-     * Public payload before login (maintenance only).
+     * Public payload before login (maintenance only). Cached — this endpoint is
+     * polled on app resume and must stay cheap so the 12s client timeout is not hit.
      *
      * @return array<string, mixed>
      */
     public function publicApiPayload(): array
     {
+        return Cache::remember(
+            self::PUBLIC_PAYLOAD_CACHE_KEY,
+            now()->addSeconds(self::PUBLIC_PAYLOAD_TTL_SECONDS),
+            fn () => $this->buildPublicApiPayload(),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildPublicApiPayload(): array
+    {
         $defaults = (array) config('mobile.defaults', []);
+        $versionKey = (string) config('mobile.config_version_key', 'mobile_config_version');
+        $this->settings->warmUp([
+            $versionKey => 1,
+            'mobile_maintenance_enabled' => $defaults['mobile_maintenance_enabled'] ?? '0',
+            'mobile_maintenance_message' => $defaults['mobile_maintenance_message'] ?? '',
+            'mobile_require_gps' => $defaults['mobile_require_gps'] ?? '1',
+            'mobile_login_emergency_enabled' => $defaults['mobile_login_emergency_enabled'] ?? '1',
+        ]);
 
         return [
             'fnsuccess' => true,
@@ -302,7 +331,7 @@ class MobileRemoteConfigService
             'login' => [
                 'emergency_manual_enabled' => $this->loginEmergencyManualEnabled(),
             ],
-            'appver' => $this->appVersion(),
+            'appver' => app(MobileAppVersionService::class)->current(),
         ];
     }
 
@@ -310,7 +339,7 @@ class MobileRemoteConfigService
     {
         return (bool) Cache::remember(
             self::MAINTENANCE_MODE_CACHE_KEY,
-            now()->addSeconds(2),
+            now()->addSeconds(15),
             fn () => $this->getBool('mobile_maintenance_enabled', false)
         );
     }
@@ -770,31 +799,55 @@ class MobileRemoteConfigService
      */
     public function apiPayload(User $user, bool $profileSuperUser): array
     {
+        $userId = (int) $user->id;
+        if ($userId < 1) {
+            return $this->buildApiPayload($user, $profileSuperUser);
+        }
+
+        $gen = (int) Cache::get(self::AUTH_PAYLOAD_GEN_KEY, 1);
+        $cacheKey = 'mobile_auth_config_payload_v1:'.$gen.':'.$userId.':'.($profileSuperUser ? '1' : '0');
+
+        return Cache::remember(
+            $cacheKey,
+            now()->addSeconds(self::AUTH_PAYLOAD_TTL_SECONDS),
+            fn () => $this->buildApiPayload($user, $profileSuperUser),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function buildApiPayload(User $user, bool $profileSuperUser): array
+    {
         $defaults = (array) config('mobile.defaults', []);
         $this->settings->warmUp($defaults);
 
         $demoGlobal = $this->isDemoModeEnabled();
         $training = $this->userInTrainingMode($user);
         $effectiveDemo = $this->effectiveDemoForUser($user);
+        $features = $this->featureFlags();
+        $requireTankOnTruck = $this->requireTankOnTruckBeforeDepartureForUser($user);
+        $checkinGate = app(MobileCheckinGateService::class);
+        $departure = app(MobileDeparturePrerequisiteService::class);
+        $bypassDeparture = $this->shouldBypassDeparturePrerequisitesForUser($user);
 
         $updatedAt = DB::table('tb_app_settings')
             ->whereIn('key', array_merge(array_keys($defaults), [(string) config('mobile.config_version_key')]))
             ->max('updated_at');
 
         $layoutRaw = $this->homeLayout->resolveForUser($user);
-        $globalFeatures = $this->featureFlags();
         $homeLayout = MobileHomeLayoutDefinition::toApiPayload(
             $layoutRaw['code'],
             $layoutRaw['name'],
             $layoutRaw,
-            $globalFeatures,
+            $features,
         );
 
         return [
             'fnsuccess' => true,
             'config_version' => $this->configVersion(),
             'updated_at' => $updatedAt ? (string) $updatedAt : now()->toIso8601String(),
-            'appver' => $this->appVersion(),
+            'appver' => app(MobileAppVersionService::class)->current(),
             'home_layout' => $homeLayout,
             'flags' => [
                 'demo_mode_active' => $demoGlobal,
@@ -802,10 +855,10 @@ class MobileRemoteConfigService
                 'require_gps' => $this->getBool('mobile_require_gps', true),
                 'hospital_checkin_radius_km' => $this->hospitalCheckinRadiusKm(),
                 'factory_checkin_radius_km' => $this->factoryCheckinRadiusKm(),
-                'checkin_gate_mode' => app(MobileCheckinGateService::class)->mode(),
-                'checkin_stale_hours' => app(MobileCheckinGateService::class)->staleHours(),
+                'checkin_gate_mode' => $checkinGate->mode(),
+                'checkin_stale_hours' => $checkinGate->staleHours(),
                 'factory_ops_require_employee_checkin' => $this->factoryOpsRequireEmployeeCheckin(),
-                'show_environment_banner' => $this->isDemoModeEnabled()
+                'show_environment_banner' => $demoGlobal
                     && $this->getBool('mobile_show_environment_banner', false),
                 'bypass_gps' => $this->shouldBypassGpsForUser($user),
                 'bypass_proximity' => $this->shouldBypassProximityForUser($user),
@@ -817,7 +870,7 @@ class MobileRemoteConfigService
                 'bypass_work_route_scope' => $this->shouldBypassWorkRouteScopeForUser($user),
                 'bypass_hardware_scan' => $this->shouldBypassHardwareScanForUser($user),
                 'bypass_manual_weight' => $this->shouldBypassManualWeightForUser($user),
-                'bypass_departure_prereqs' => $this->shouldBypassDeparturePrerequisitesForUser($user),
+                'bypass_departure_prereqs' => $bypassDeparture,
                 'bypass_tank_qr' => $this->shouldBypassTankQrForUser($user),
                 'force_sign_modes_none' => $this->shouldForceSignModesNoneForUser($user),
                 'bypass_end_day_equipment' => $this->shouldBypassEndDayEquipmentForUser($user),
@@ -830,20 +883,19 @@ class MobileRemoteConfigService
                 'require_employee_before_departure' => $this->requireEmployeeBeforeDeparture(),
                 'require_car_before_departure' => $this->requireCarBeforeDeparture(),
                 'require_equipment_before_departure' => $this->requireEquipmentBeforeDeparture(),
-                'require_tank_on_truck_before_departure' => $this->requireTankOnTruckBeforeDepartureForDriver((int) $user->id),
-                'skip_tank_on_truck' => $this->requireTankOnTruckBeforeDeparture()
-                    && ! $this->requireTankOnTruckBeforeDepartureForUser($user),
+                'require_tank_on_truck_before_departure' => $requireTankOnTruck,
+                'skip_tank_on_truck' => $this->requireTankOnTruckBeforeDeparture() && ! $requireTankOnTruck,
                 'show_checkin_prepare_factory_selector' => $this->showCheckinPrepareFactorySelector(),
                 'client_logging_enabled' => app(MobileAppLoggingService::class)->clientLoggingEnabled(),
             ],
-            'departure_prerequisites' => $this->shouldBypassDeparturePrerequisitesForUser($user)
+            'departure_prerequisites' => $bypassDeparture
                 ? [
-                    'requirements' => app(MobileDeparturePrerequisiteService::class)->requirementFlags((int) $user->id),
+                    'requirements' => $departure->requirementFlags((int) $user->id),
                     'can_depart' => true,
                     'missing' => [],
                 ]
-                : app(MobileDeparturePrerequisiteService::class)->statusForDriver((int) $user->id),
-            'features' => $this->featureFlags(),
+                : $departure->statusForDriver((int) $user->id),
+            'features' => $features,
             'messages' => [
                 'maintenance' => $this->maintenanceMessage(),
                 'environment_banner' => trim((string) $this->settings->get(
@@ -1040,6 +1092,15 @@ class MobileRemoteConfigService
         $key = (string) config('mobile.config_version_key', 'mobile_config_version');
         $next = $this->configVersion() + 1;
         $this->settings->set($key, (string) $next);
+        $this->forgetPublicConfigCache();
+    }
+
+    public function forgetPublicConfigCache(): void
+    {
+        Cache::forget(self::PUBLIC_PAYLOAD_CACHE_KEY);
+        Cache::forget(self::MAINTENANCE_MODE_CACHE_KEY);
+        $gen = (int) Cache::get(self::AUTH_PAYLOAD_GEN_KEY, 1);
+        Cache::forever(self::AUTH_PAYLOAD_GEN_KEY, $gen + 1);
     }
 
     private function getBool(string $key, bool $default): bool
@@ -1076,15 +1137,5 @@ class MobileRemoteConfigService
         }
 
         return $value ? '1' : '0';
-    }
-
-    private function appVersion(): string
-    {
-        $data = DB::select('select version_id from tb_appversion limit 1');
-        if (empty($data)) {
-            return '1.0.0';
-        }
-
-        return (string) ($data[0]->version_id ?? '1.0.0');
     }
 }
