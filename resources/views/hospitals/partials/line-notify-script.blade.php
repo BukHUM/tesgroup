@@ -70,18 +70,29 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function initLineProfileLightbox(root) {
+        if (typeof window.initLineProfileLightbox === 'function') {
+            window.initLineProfileLightbox(root);
+            return;
+        }
         (root || document).querySelectorAll('.line-profile-lightbox').forEach(function (btn) {
             if (btn.dataset.lbBound) return;
             btn.dataset.lbBound = '1';
             btn.addEventListener('click', function (e) {
+                e.preventDefault();
                 e.stopPropagation();
-                const src = btn.dataset.lightboxSrc;
-                const title = btn.dataset.lightboxTitle || '';
+                const src = btn.getAttribute('data-lightbox-src') || '';
+                const title = btn.getAttribute('data-lightbox-title') || '';
                 if (!src || typeof Swal === 'undefined') return;
+                const escapeAttr = function (value) {
+                    return String(value)
+                        .replace(/&/g, '&amp;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;');
+                };
                 Swal.fire({
-                    imageUrl: src,
-                    imageAlt: title,
                     title: title,
+                    html: '<img src="' + escapeAttr(src) + '" alt="' + escapeAttr(title) + '" referrerpolicy="no-referrer" class="max-h-[80vh] max-w-full rounded-lg mx-auto">',
                     showConfirmButton: false,
                     showCloseButton: true,
                     width: 'auto',

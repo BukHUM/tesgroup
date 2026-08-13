@@ -16,4 +16,19 @@ class SummaryPagesRoutesTest extends TestCase
         $this->assertContains('hospitals/line-ids', $uris);
         $this->assertContains('users/mobile-devices', $uris);
     }
+
+    public function test_line_id_summary_view_wires_profile_lightbox(): void
+    {
+        $view = file_get_contents(resource_path('views/hospitals/line-ids.blade.php'));
+        $avatar = file_get_contents(resource_path('views/hospitals/partials/line-profile-avatar.blade.php'));
+        $init = file_get_contents(resource_path('views/hospitals/partials/line-profile-lightbox-init.blade.php'));
+
+        $this->assertNotFalse($view);
+        $this->assertNotFalse($avatar);
+        $this->assertNotFalse($init);
+        $this->assertStringContainsString('line-profile-avatar', $view);
+        $this->assertStringContainsString('line-profile-lightbox-init', $view);
+        $this->assertStringContainsString('initLineProfileLightbox', $init);
+        $this->assertStringContainsString('referrerpolicy="no-referrer"', $init);
+    }
 }

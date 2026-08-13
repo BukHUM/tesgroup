@@ -11,6 +11,7 @@
             title="คลิกดูรูปใหญ่">
         <img src="{{ $src }}" alt="{{ $title }}" class="{{ $size }} rounded-full object-cover pointer-events-none" loading="lazy" referrerpolicy="no-referrer">
     </button>
+    @include('hospitals.partials.line-profile-lightbox-init')
 @else
     <span class="{{ $size }} flex shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700" aria-hidden="true">
         <i class="fab fa-line"></i>

@@ -169,4 +169,5 @@
         @endif
     </div>
 </div>
+@include('hospitals.partials.line-profile-lightbox-init')
 @endsection
