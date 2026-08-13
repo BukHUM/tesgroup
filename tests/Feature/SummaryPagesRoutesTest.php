@@ -17,6 +17,17 @@ class SummaryPagesRoutesTest extends TestCase
         $this->assertContains('users/mobile-devices', $uris);
     }
 
+    public function test_get_user_login_accepts_post_for_device_meta(): void
+    {
+        $match = collect(Route::getRoutes())->first(function ($route) {
+            return $route->uri() === 'api/auth/getUserLogin'
+                && in_array('POST', $route->methods(), true)
+                && in_array('GET', $route->methods(), true);
+        });
+
+        $this->assertNotNull($match);
+    }
+
     public function test_line_id_summary_view_wires_profile_lightbox(): void
     {
         $view = file_get_contents(resource_path('views/hospitals/line-ids.blade.php'));

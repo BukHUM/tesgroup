@@ -67,7 +67,7 @@
 |---|----------------------------------------|----------------|---------------------------|------|-----------|
 | 1 | `api/auth/login` | POST | `POST /auth/login` | ไม่ | สาธารณะ |
 | 1b | `api/auth/login-imei` | POST | `POST /auth/login-imei` | ไม่ | **Implemented** — login ด้วย IMEI/รหัสเครื่อง (§4.6) |
-| 2 | `api/auth/getUserLogin` | GET | `GET /auth/getUserLogin` | Sanctum | ตรวจ token |
+| 2 | `api/auth/getUserLogin` | GET / POST | `GET|POST /auth/getUserLogin` | Sanctum | ตรวจ token; POST ส่ง device meta เพื่อหน้าสรุปโทรศัพท์ |
 | 3 | `api/localstorage/data/save` | POST | `POST /localstorage/data/save` | Sanctum | มี `get` คู่กัน |
 | 4 | `api/getdatetime` | GET | `GET /getdatetime` | ไม่ | สาธารณะ |
 | 5 | `api/mobiletransection/allfacAndCheckin` | POST | `POST /mobiletransaction/allfacAndCheckin` (+ alias ชื่อเก่า) | Sanctum | **มี legacy alias** |
@@ -271,6 +271,7 @@ Idempotency-Key: offline-txn:{client_txn_id}:{step}
 ### 4.1 `POST /api/auth/login`
 
 - **Request (ปัจจุบัน):** form field `uname`, `password` (และพารามิเตอร์อื่นที่แอปส่ง)
+- **Request (optional device meta):** `device_id`, `device_platform`, `os_version`, `os_sdk`, `device_model`, `device_brand`, `app_version` (เช่น `1.0.1 (2)`), `app_build` — เก็บที่ Sanctum token + last-seen เพื่อหน้าสรุปโทรศัพท์มือถือ แม้ยังไม่ผูก IMEI ในโปรไฟล์
 - **Response สำเร็จ (รูปแบบจาก `AuthController::login`):** ประกอบด้วย `fnsuccess`, `message`, `user`, `tes_token`, `original_token`, `secret`, `allpos`, `qr`, `appver` — แอปควรใช้ **`original_token`** เป็น Bearer สำหรับ Sanctum
 - **Planned (ยังไม่ implement):** ถ้า user มี `mobile_login_mode = imei` → ปฏิเสธ login ด้วย password; ดู [`MOBILE_IMEI_LOGIN_REQUIREMENTS.md`](./MOBILE_IMEI_LOGIN_REQUIREMENTS.md)
 
@@ -284,9 +285,10 @@ Idempotency-Key: offline-txn:{client_txn_id}:{step}
 - **ข้อความ error:** IMEI ไม่ลงทะเบียน / โหมด username only / inactive — ดู requirement doc §5.2
 - **Admin:** ตั้ง `mobile_device_id`, `mobile_login_mode` จาก `/users` (เมนู **ผู้ใช้และสิทธิ์**)
 
-### 4.2 `GET /api/auth/getUserLogin` (ภายใต้ Sanctum)
+### 4.2 `GET|POST /api/auth/getUserLogin` (ภายใต้ Sanctum)
 
 - **Header:** `Authorization: Bearer {original_token}`
+- **Request (POST, optional):** `device_id`, `device_platform`, `os_version`, `os_sdk`, `device_model`, `device_brand`, `app_version` — อัปเดต token + last-seen เมื่อ restore session
 - **Response:** `fnsuccess`, `user`, `allpos`, `qr`, `appver`
 
 ### 4.3 บันทึกธุรกรรม — พนักงาน (`POST .../transaction/save` หรือเทียบเท่า)
@@ -325,6 +327,8 @@ Idempotency-Key: offline-txn:{client_txn_id}:{step}
 | ก.ค. 2026 | ทีม repo | §2.2 Offline/Emergency Sync — ร่าง endpoint ingest + idempotency (ดู [`PLAN_OFFLINE_EMERGENCY_TRANSACTION.md`](./PLAN_OFFLINE_EMERGENCY_TRANSACTION.md)) |
 | ก.ค. 2026 | ทีม repo | `bag-weigh` โหมดถุง `tankcar=N` |
 | ส.ค. 2026 | ทีม repo | login ส่ง `device_brand` (optional) — หน้าสรุปโทรศัพท์มือถือ |
+| ส.ค. 2026 | ทีม repo | `POST /auth/getUserLogin` + password login ส่ง device meta แม้ยังไม่ผูก IMEI |
+| ส.ค. 2026 | ทีม repo | `app_version` เก็บแบบ `1.0.1 (2)` (version + build) |
 
 ---
 

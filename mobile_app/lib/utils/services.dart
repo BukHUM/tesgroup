@@ -5,6 +5,7 @@ import 'package:flutterapp/api/app_api_client.dart';
 import 'package:flutterapp/api/mobile_api_body_codec.dart';
 import 'package:flutterapp/api/mobile_api_envelope.dart';
 import 'package:flutterapp/config/api_config.dart';
+import 'package:flutterapp/login/login_imei.dart';
 import 'package:flutterapp/utils/app_mobile_http.dart';
 import 'package:flutterapp/utils/services_dialogs.dart';
 import 'package:flutterapp/utils/services_format.dart';
@@ -151,11 +152,11 @@ class Services {
 
   Future<dynamic> accessAuthToken(context) async {
     apiUrl = 'api/auth/getUserLogin';
-    final value = await getData(
-      null,
+    final value = await postData(
+      await loginDeviceMetaParams(),
       context,
       null,
-      timeout: AppApiClient.authGetTimeout,
+      retry: true,
     );
     if (value['statusCode'] == 200) {
       return value;

@@ -18,6 +18,8 @@ class MobileDeviceSummaryServiceTest extends TestCase
     {
         parent::setUp();
 
+        Schema::dropIfExists('tb_user_mobile_device_last');
+        Schema::dropIfExists('tb_mobile_device_registration_requests');
         Schema::dropIfExists('personal_access_tokens');
         Schema::dropIfExists('tb_user');
 
@@ -47,6 +49,26 @@ class MobileDeviceSummaryServiceTest extends TestCase
             $table->string('device_model', 96)->nullable();
             $table->string('device_brand', 48)->nullable();
             $table->string('app_version', 64)->nullable();
+            $table->string('device_id', 32)->nullable();
+            $table->timestamps();
+        });
+        Schema::create('tb_user_mobile_device_last', function (Blueprint $table) {
+            $table->unsignedBigInteger('user_id')->primary();
+            $table->string('device_id', 32)->nullable();
+            $table->string('brand', 48)->nullable();
+            $table->string('model', 96)->nullable();
+            $table->string('platform', 16)->nullable();
+            $table->string('os_version', 32)->nullable();
+            $table->unsignedSmallInteger('os_sdk')->nullable();
+            $table->string('app_version', 64)->nullable();
+            $table->timestamp('seen_at')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('tb_mobile_device_registration_requests', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->string('device_id', 32);
+            $table->string('status', 16)->default('pending');
             $table->timestamps();
         });
 
@@ -152,5 +174,126 @@ class MobileDeviceSummaryServiceTest extends TestCase
         $this->assertNotNull($row);
         $this->assertNull($row['imei']);
         $this->assertSame('Samsung', $row['brand']);
+    }
+
+    public function test_fills_imei_from_last_seen_and_brand_from_older_token(): void
+    {
+        DB::table('tb_user')->insert([
+            'id' => 14,
+            'uname' => 'merge',
+            'full_name' => 'รวมข้อมูลเก่า',
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('personal_access_tokens')->insert([
+            [
+                'tokenable_type' => MyUser::class,
+                'tokenable_id' => 14,
+                'name' => OnlineUserStats::MOBILE_TOKEN_NAME,
+                'token' => 'new',
+                'os_version' => '16',
+                'device_model' => null,
+                'last_used_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'tokenable_type' => MyUser::class,
+                'tokenable_id' => 14,
+                'name' => OnlineUserStats::MOBILE_TOKEN_NAME,
+                'token' => 'old',
+                'os_version' => null,
+                'device_model' => '23127PN0CG',
+                'last_used_at' => now()->subDay(),
+                'created_at' => now()->subDay(),
+                'updated_at' => now()->subDay(),
+            ],
+        ]);
+        DB::table('tb_user_mobile_device_last')->insert([
+            'user_id' => 14,
+            'device_id' => 'A1B2C3D4E5F67890',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $row = app(MobileDeviceSummaryService::class)->summarize()['rows']->first();
+
+        $this->assertSame('A1B2C3D4E5F67890', $row['imei']);
+        $this->assertFalse($row['imei_bound']);
+        $this->assertSame('23127PN0CG', $row['model']);
+        $this->assertSame('Xiaomi', $row['brand']);
+        $this->assertSame('Android 16', $row['os_label']);
+    }
+
+    public function test_fills_imei_from_registration_request(): void
+    {
+        DB::table('tb_user')->insert([
+            'id' => 15,
+            'uname' => 'reg',
+            'full_name' => 'มีคำขอลงทะเบียน',
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tb_mobile_device_registration_requests')->insert([
+            'user_id' => 15,
+            'device_id' => 'BE4B.251210.005',
+            'status' => 'pending',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('personal_access_tokens')->insert([
+            'tokenable_type' => MyUser::class,
+            'tokenable_id' => 15,
+            'name' => OnlineUserStats::MOBILE_TOKEN_NAME,
+            'token' => 'tok',
+            'last_used_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $row = app(MobileDeviceSummaryService::class)->summarize()['rows']->first();
+
+        $this->assertSame('BE4B.251210.005', $row['imei']);
+        $this->assertFalse($row['imei_bound']);
+    }
+
+    public function test_password_login_last_seen_without_bound_imei_shows_model(): void
+    {
+        DB::table('tb_user')->insert([
+            'id' => 16,
+            'uname' => 'passwordonly',
+            'full_name' => 'เข้าด้วยรหัสผ่าน',
+            'inactive' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tb_user_mobile_device_last')->insert([
+            'user_id' => 16,
+            'device_id' => 'A1B2C3D4E5F67890',
+            'brand' => 'vivo',
+            'model' => 'V2302A',
+            'platform' => 'android',
+            'os_version' => '14',
+            'os_sdk' => 34,
+            'seen_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $summary = app(MobileDeviceSummaryService::class)->summarize(null, 'unbound');
+        $row = $summary['rows']->first();
+
+        $this->assertNotNull($row);
+        $this->assertFalse($row['imei_bound']);
+        $this->assertSame('A1B2C3D4E5F67890', $row['imei']);
+        $this->assertSame('vivo', $row['brand']);
+        $this->assertSame('V2302A', $row['model']);
+        $this->assertSame(1, $summary['stats']['unbound']);
+        $this->assertSame(0, $summary['stats']['bound']);
+        $this->assertSame('vivo', $summary['model_usage']->first()['brand']);
+        $this->assertSame('V2302A', $summary['model_usage']->first()['model']);
+        $this->assertSame(1, $summary['model_usage']->first()['count']);
     }
 }

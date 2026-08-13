@@ -16,12 +16,13 @@ class MobileTokenDeviceMeta
         'os_sdk',
         'device_model',
         'device_brand',
+        'device_id',
         'app_version',
     ];
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{device_platform: ?string, os_version: ?string, os_sdk: ?int, device_model: ?string, device_brand: ?string, app_version: ?string}
+     * @return array{device_platform: ?string, os_version: ?string, os_sdk: ?int, device_model: ?string, device_brand: ?string, device_id: ?string, app_version: ?string}
      */
     public static function fromLoginInput(array $input): array
     {
@@ -32,7 +33,11 @@ class MobileTokenDeviceMeta
         $osSdk = self::normalizeSdk($input['os_sdk'] ?? $input['sdk_int'] ?? null);
         $model = self::normalizeModel($input['device_model'] ?? $input['model'] ?? null);
         $brand = DeviceBrand::fromLoginInput($input + ['device_model' => $model]);
-        $appVersion = self::normalizeAppVersion($input['app_version'] ?? null);
+        $deviceId = MobileDeviceId::normalize($input['device_id'] ?? $input['imei'] ?? null);
+        $appVersion = self::normalizeAppVersion(
+            $input['app_version'] ?? null,
+            $input['app_build'] ?? $input['build_number'] ?? null
+        );
 
         return [
             'device_platform' => $platform,
@@ -40,15 +45,16 @@ class MobileTokenDeviceMeta
             'os_sdk' => $osSdk,
             'device_model' => $model,
             'device_brand' => $brand,
+            'device_id' => $deviceId,
             'app_version' => $appVersion,
         ];
     }
 
     /**
      * @param  array<string, mixed>|null  $device  client.device from mobile logs
-     * @return array{device_platform: ?string, os_version: ?string, os_sdk: ?int, device_model: ?string, device_brand: ?string, app_version: ?string}
+     * @return array{device_platform: ?string, os_version: ?string, os_sdk: ?int, device_model: ?string, device_brand: ?string, device_id: ?string, app_version: ?string}
      */
-    public static function fromClientPayload(?array $device, mixed $appVersion = null): array
+    public static function fromClientPayload(?array $device, mixed $appVersion = null, mixed $appBuild = null): array
     {
         $device = is_array($device) ? $device : [];
 
@@ -58,7 +64,9 @@ class MobileTokenDeviceMeta
             'os_sdk' => $device['sdk_int'] ?? $device['os_sdk'] ?? null,
             'device_model' => $device['model'] ?? null,
             'device_brand' => $device['brand'] ?? $device['manufacturer'] ?? null,
+            'device_id' => $device['device_id'] ?? $device['android_id'] ?? $device['id'] ?? null,
             'app_version' => $appVersion,
+            'app_build' => $appBuild,
         ]);
     }
 
@@ -95,7 +103,7 @@ class MobileTokenDeviceMeta
     }
 
     /**
-     * @param  array{device_platform?: ?string, os_version?: ?string, os_sdk?: ?int, device_model?: ?string, device_brand?: ?string, app_version?: ?string}  $meta
+     * @param  array{device_platform?: ?string, os_version?: ?string, os_sdk?: ?int, device_model?: ?string, device_brand?: ?string, device_id?: ?string, app_version?: ?string}  $meta
      */
     public static function applyToToken(mixed $tokenRecord, array $meta): void
     {
@@ -167,11 +175,15 @@ class MobileTokenDeviceMeta
         return Str::limit($value, 96, '');
     }
 
-    public static function normalizeAppVersion(mixed $value): ?string
+    public static function normalizeAppVersion(mixed $value, mixed $build = null): ?string
     {
         $value = trim((string) $value);
+        $build = trim((string) $build);
         if ($value === '') {
-            return null;
+            return ($build !== '' && $build !== '0') ? Str::limit($build, 64, '') : null;
+        }
+        if ($build !== '' && $build !== '0' && ! preg_match('/\(\d+\)\s*$/', $value)) {
+            $value .= ' ('.$build.')';
         }
 
         return Str::limit($value, 64, '');

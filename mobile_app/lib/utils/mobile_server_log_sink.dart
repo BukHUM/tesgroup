@@ -4,7 +4,9 @@ import 'dart:convert';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutterapp/api/app_api_client.dart';
+import 'package:flutterapp/login/login_imei.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
+import 'package:flutterapp/utils/app_version_info.dart';
 import 'package:flutterapp/utils/token_secure_store.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -149,6 +151,13 @@ class MobileServerLogSink {
         default:
           map = {'platform': defaultTargetPlatform.name};
       }
+      try {
+        final identity = await readMobileDeviceIdentity();
+        final id = identity?.deviceId.trim() ?? '';
+        if (id.isNotEmpty) {
+          map['device_id'] = id;
+        }
+      } catch (_) {}
     }
 
     _deviceCache = map;
@@ -229,7 +238,11 @@ class MobileServerLogSink {
       final payload = <String, dynamic>{
         'events': batch,
         'client': <String, dynamic>{
-          'app_version': _packageInfo!.version,
+          'app_version': AppVersionInfo.formatDisplayLabel(
+            _packageInfo!.version,
+            _packageInfo!.buildNumber,
+          ),
+          'app_build': _packageInfo!.buildNumber,
           'package_name': _packageInfo!.packageName,
           'uname': uname,
           'device': await _deviceBlock(),

@@ -209,6 +209,7 @@ class AuthController extends Controller
                 $user = $gateUser
                     ? $this->mobileAuth->mobileLoginProfileRows($id, $gateUser)
                     : [];
+                $this->mobileAuth->rememberDeviceFromRequest($request);
             } else {
                 $fnsuccess = false;
                 $user = [];

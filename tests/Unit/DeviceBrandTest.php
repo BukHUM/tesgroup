@@ -23,6 +23,8 @@ class DeviceBrandTest extends TestCase
         $this->assertSame('OPPO', DeviceBrand::inferFromModel('CPH2725'));
         $this->assertSame('realme', DeviceBrand::inferFromModel('RMX3840'));
         $this->assertSame('Apple', DeviceBrand::inferFromModel('iPhone15,2'));
+        $this->assertSame('Xiaomi', DeviceBrand::inferFromModel('23127PN0CG'));
+        $this->assertSame('Xiaomi', DeviceBrand::inferFromText('โน้ตเครื่อง Xiaomi 14'));
         $this->assertNull(DeviceBrand::inferFromModel(''));
     }
 

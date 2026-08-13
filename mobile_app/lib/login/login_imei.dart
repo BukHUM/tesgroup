@@ -145,6 +145,9 @@ Future<Map<String, String>> loginDeviceMetaParams({
   final params = <String, String>{};
 
   if (resolved != null) {
+    if (resolved.deviceId.trim().isNotEmpty) {
+      params['device_id'] = resolved.deviceId.trim();
+    }
     params['device_platform'] = resolved.platform;
     if (resolved.osVersion != null && resolved.osVersion!.trim().isNotEmpty) {
       params['os_version'] = resolved.osVersion!.trim();
@@ -162,8 +165,12 @@ Future<Map<String, String>> loginDeviceMetaParams({
 
   try {
     final app = await AppVersionInfo.load();
-    if (app.version.trim().isNotEmpty) {
-      params['app_version'] = app.version.trim();
+    final label = app.displayLabel.trim();
+    if (label.isNotEmpty && label != '—') {
+      params['app_version'] = label;
+    }
+    if (app.buildNumber.trim().isNotEmpty && app.buildNumber.trim() != '0') {
+      params['app_build'] = app.buildNumber.trim();
     }
   } catch (_) {
     // Optional — login must not fail if package info is unavailable.

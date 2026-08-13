@@ -98,6 +98,9 @@ final class DeviceBrand
         if (str_contains($lower, 'redmi') || str_contains($lower, 'poco') || str_contains($lower, 'xiaomi')) {
             return 'Xiaomi';
         }
+        if (preg_match('/^2[0-9]{4}[A-Z0-9]{2,}$/', $upper) === 1) {
+            return 'Xiaomi';
+        }
         if (str_contains($lower, 'iphone') || str_contains($lower, 'ipad') || str_starts_with($upper, 'IPHONE')) {
             return 'Apple';
         }
@@ -109,6 +112,27 @@ final class DeviceBrand
         }
         if (str_contains($lower, 'asus') || str_contains($lower, 'zenfone') || str_contains($lower, 'rog')) {
             return 'ASUS';
+        }
+
+        return null;
+    }
+
+    public static function inferFromText(mixed $text): ?string
+    {
+        $fromModel = self::inferFromModel($text);
+        if ($fromModel !== null) {
+            return $fromModel;
+        }
+
+        $lower = strtolower(trim((string) $text));
+        if ($lower === '') {
+            return null;
+        }
+
+        foreach (self::KNOWN as $needle => $label) {
+            if (str_contains($lower, $needle)) {
+                return $label;
+            }
         }
 
         return null;

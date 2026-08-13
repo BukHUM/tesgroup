@@ -406,7 +406,7 @@ class _LoginState extends State<Login> with WidgetsBindingObserver {
       'uname': _unameController.text.trim(),
       'password': _passwordController.text,
       ...await loginLocationParams(),
-      ...await loginDeviceMetaParams(identity: _deviceIdentity),
+      ...await loginDeviceMetaParams(),
     };
 
     var navigatedAway = false;

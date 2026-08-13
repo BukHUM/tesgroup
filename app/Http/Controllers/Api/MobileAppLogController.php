@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\MobileDeviceLastSeen;
 use App\Support\MobileTokenDeviceMeta;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,6 +35,7 @@ class MobileAppLogController extends Controller
             'events.*.extra' => 'nullable|array',
             'client' => 'nullable|array',
             'client.app_version' => 'nullable|string|max:64',
+            'client.app_build' => 'nullable|string|max:32',
             'client.package_name' => 'nullable|string|max:256',
             'client.uname' => 'nullable|string|max:191',
             'client.device' => 'nullable|array',
@@ -74,14 +76,16 @@ class MobileAppLogController extends Controller
         }
 
         $token = $user?->currentAccessToken();
+        $deviceMeta = MobileTokenDeviceMeta::fromClientPayload(
+            is_array($request->input('client.device')) ? $request->input('client.device') : null,
+            $request->input('client.app_version'),
+            $request->input('client.app_build'),
+        );
         if ($token !== null) {
-            MobileTokenDeviceMeta::applyToToken(
-                $token,
-                MobileTokenDeviceMeta::fromClientPayload(
-                    is_array($request->input('client.device')) ? $request->input('client.device') : null,
-                    $request->input('client.app_version'),
-                ),
-            );
+            MobileTokenDeviceMeta::applyToToken($token, $deviceMeta);
+        }
+        if ($user !== null) {
+            MobileDeviceLastSeen::remember((int) $user->id, $deviceMeta);
         }
 
         return $this->addCorsHeaders(response()->json([

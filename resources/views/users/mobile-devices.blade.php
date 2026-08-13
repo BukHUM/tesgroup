@@ -8,7 +8,7 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">สรุปโทรศัพท์มือถือ</h2>
-                <p class="text-gray-600">รุ่น ยี่ห้อ IMEI/รหัสเครื่อง พนักงานที่ล็อกอิน และเวอร์ชัน Android จากแอป WTMS</p>
+                <p class="text-gray-600">รุ่น ยี่ห้อ รหัสเครื่อง พนักงาน และ Android จากแอป WTMS — รวมคนที่เข้าด้วยรหัสผ่านแม้ยังไม่ผูก IMEI</p>
             </div>
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('users.device-registration-requests') }}"
@@ -35,8 +35,8 @@
         $statCards = [
             ['key' => 'all', 'label' => 'เครื่องทั้งหมด', 'value' => $stats['total'], 'icon' => 'fas fa-mobile-screen'],
             ['key' => 'online', 'label' => 'กำลังล็อกอิน', 'value' => $stats['online'], 'icon' => 'fas fa-signal'],
-            ['key' => 'imei', 'label' => 'มี IMEI / รหัสเครื่อง', 'value' => $stats['with_imei'], 'icon' => 'fas fa-fingerprint'],
-            ['key' => 'no_imei', 'label' => 'ยังไม่ผูก IMEI', 'value' => $stats['total'] - $stats['with_imei'], 'icon' => 'fas fa-unlink'],
+            ['key' => 'bound', 'label' => 'ผูกในโปรไฟล์', 'value' => $stats['bound'] ?? 0, 'icon' => 'fas fa-fingerprint'],
+            ['key' => 'unbound', 'label' => 'เข้าด้วยรหัสผ่าน', 'value' => $stats['unbound'] ?? 0, 'icon' => 'fas fa-unlock-keyhole'],
         ];
     @endphp
 
@@ -54,6 +54,25 @@
         @endforeach
     </div>
 
+    @if(($modelUsage ?? collect())->isNotEmpty())
+        <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
+            <h3 class="text-sm font-semibold text-gray-800 mb-3">รุ่นที่ใช้งานได้</h3>
+            <div class="flex flex-wrap gap-2">
+                @foreach($modelUsage as $usage)
+                    <a href="{{ route('users.mobile-devices', array_filter([
+                            'search' => $usage['model'] !== 'ไม่ทราบรุ่น' ? $usage['model'] : $usage['brand'],
+                            'status' => ($filters['status'] ?? 'all') === 'all' ? null : $filters['status'],
+                        ], fn ($v) => $v !== null && $v !== '')) }}"
+                       class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm text-gray-800 hover:border-primary-300 hover:bg-primary-50">
+                        <span class="font-medium">{{ $usage['brand'] }}</span>
+                        <span>{{ $usage['model'] }}</span>
+                        <span class="rounded-full bg-white px-1.5 text-xs text-gray-500">{{ number_format($usage['count']) }}</span>
+                    </a>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6">
         <form method="GET" action="{{ route('users.mobile-devices') }}" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
             <div class="md:col-span-2">
@@ -67,8 +86,9 @@
                 <select name="status" class="w-full text-sm border-gray-300 rounded-lg">
                     <option value="all" @selected(($filters['status'] ?? 'all') === 'all')>ทั้งหมด</option>
                     <option value="online" @selected(($filters['status'] ?? '') === 'online')>กำลังล็อกอิน</option>
-                    <option value="imei" @selected(($filters['status'] ?? '') === 'imei')>มี IMEI / รหัสเครื่อง</option>
-                    <option value="no_imei" @selected(($filters['status'] ?? '') === 'no_imei')>ยังไม่ผูก IMEI</option>
+                    <option value="bound" @selected(($filters['status'] ?? '') === 'bound')>ผูกในโปรไฟล์</option>
+                    <option value="unbound" @selected(in_array($filters['status'] ?? '', ['unbound', 'no_imei'], true))>เข้าด้วยรหัสผ่าน (ยังไม่ผูก)</option>
+                    <option value="imei" @selected(($filters['status'] ?? '') === 'imei')>มีรหัสเครื่องจากแอป</option>
                 </select>
             </div>
             <div class="flex gap-2">
@@ -106,8 +126,11 @@
                             <td class="px-4 py-3">
                                 @if($row['imei'])
                                     <code class="text-xs bg-gray-50 border border-gray-200 rounded px-1.5 py-0.5">{{ $row['imei'] }}</code>
+                                    @if(empty($row['imei_bound']))
+                                        <div class="text-[11px] text-amber-700 mt-0.5">จากแอป — ยังไม่ผูกในโปรไฟล์</div>
+                                    @endif
                                 @else
-                                    <span class="text-gray-400">ยังไม่ผูก</span>
+                                    <span class="text-gray-400">ยังไม่พบรหัสเครื่อง</span>
                                 @endif
                             </td>
                             <td class="px-4 py-3">
@@ -154,7 +177,7 @@
                             <td colspan="6" class="px-4 py-12 text-center text-gray-500">
                                 <i class="fas fa-mobile-screen-button text-3xl text-gray-300 mb-3"></i>
                                 <p class="font-medium text-gray-800">ยังไม่มีข้อมูลโทรศัพท์มือถือ</p>
-                                <p class="text-sm mt-1">เมื่อพนักงานผูก IMEI หรือล็อกอินจากแอป WTMS รายการจะแสดงที่นี่</p>
+                                <p class="text-sm mt-1">เมื่อพนักงานล็อกอินจากแอป WTMS (รหัสผ่านหรือ IMEI) รายการจะแสดงที่นี่</p>
                             </td>
                         </tr>
                     @endforelse

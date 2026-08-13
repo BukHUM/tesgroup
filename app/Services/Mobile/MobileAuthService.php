@@ -8,10 +8,12 @@ use App\Models\MyUser;
 use App\Models\User;
 use App\Services\Mobile\MobileRemoteConfigService;
 use App\Support\MobileDeviceId;
+use App\Support\MobileDeviceLastSeen;
 use App\Support\MobileLoginMode;
 use App\Support\MobileTokenDeviceMeta;
 use App\Support\OnlineUserStats;
 use App\Support\UserIdentifierNormalizer;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -138,6 +140,11 @@ class MobileAuthService
         ?float $longitude = null,
         ?array $deviceMeta = null,
     ): array {
+        $mergedMeta = MobileDeviceLastSeen::merge(
+            $this->existingMobileDeviceMeta($userModel),
+            is_array($deviceMeta) ? $deviceMeta : [],
+        );
+
         $userModel->tokens()
             ->where('name', OnlineUserStats::MOBILE_TOKEN_NAME)
             ->delete();
@@ -149,8 +156,9 @@ class MobileAuthService
             $loginMethod,
             $latitude,
             $longitude,
-            $deviceMeta,
+            $mergedMeta,
         );
+        MobileDeviceLastSeen::remember((int) $userModel->id, $mergedMeta);
 
         $workRouteIds = $gateUser->workRouteIds();
         $userRows = $this->mobileLoginProfileRows((int) $userModel->id, $gateUser);
@@ -211,6 +219,23 @@ class MobileAuthService
     }
 
     /**
+     * Persist brand/model/device id from the current request onto the Sanctum
+     * token and last-seen snapshot — used by password login restore (getUserLogin).
+     */
+    public function rememberDeviceFromRequest(Request $request): void
+    {
+        $user = $request->user();
+        if ($user === null) {
+            return;
+        }
+
+        $meta = MobileTokenDeviceMeta::fromLoginInput($request->all());
+        $token = $user->currentAccessToken();
+        MobileTokenDeviceMeta::applyToToken($token, $meta);
+        MobileDeviceLastSeen::remember((int) $user->id, $meta);
+    }
+
+    /**
      * @param  array{device_platform?: ?string, os_version?: ?string, os_sdk?: ?int, device_model?: ?string, app_version?: ?string}|null  $deviceMeta
      */
     private function storeLoginMetaOnToken(
@@ -237,6 +262,35 @@ class MobileAuthService
         if (is_array($deviceMeta)) {
             MobileTokenDeviceMeta::applyToToken($tokenRecord, $deviceMeta);
         }
+    }
+
+    /**
+     * @return array{device_id: ?string, device_brand: ?string, device_model: ?string, device_platform: ?string, os_version: ?string, os_sdk: ?int, app_version: ?string}
+     */
+    private function existingMobileDeviceMeta(MyUser $userModel): array
+    {
+        $seen = MobileDeviceLastSeen::forUserIds([(int) $userModel->id]);
+        $fromSeen = $seen[(int) $userModel->id] ?? [];
+
+        $token = $userModel->tokens()
+            ->where('name', OnlineUserStats::MOBILE_TOKEN_NAME)
+            ->orderByDesc('id')
+            ->first();
+
+        $fromToken = [];
+        if ($token !== null) {
+            $fromToken = [
+                'device_id' => SchemaCache::hasColumn('personal_access_tokens', 'device_id') ? ($token->device_id ?? null) : null,
+                'device_brand' => SchemaCache::hasColumn('personal_access_tokens', 'device_brand') ? ($token->device_brand ?? null) : null,
+                'device_model' => SchemaCache::hasColumn('personal_access_tokens', 'device_model') ? ($token->device_model ?? null) : null,
+                'device_platform' => SchemaCache::hasColumn('personal_access_tokens', 'device_platform') ? ($token->device_platform ?? null) : null,
+                'os_version' => SchemaCache::hasColumn('personal_access_tokens', 'os_version') ? ($token->os_version ?? null) : null,
+                'os_sdk' => SchemaCache::hasColumn('personal_access_tokens', 'os_sdk') ? ($token->os_sdk ?? null) : null,
+                'app_version' => SchemaCache::hasColumn('personal_access_tokens', 'app_version') ? ($token->app_version ?? null) : null,
+            ];
+        }
+
+        return MobileDeviceLastSeen::merge($fromSeen, $fromToken);
     }
 
     /**

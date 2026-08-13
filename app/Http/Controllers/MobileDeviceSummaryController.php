@@ -13,7 +13,7 @@ class MobileDeviceSummaryController extends Controller
     {
         $search = trim((string) $request->input('search', ''));
         $status = (string) $request->input('status', 'all');
-        if (! in_array($status, ['all', 'online', 'imei', 'no_imei'], true)) {
+        if (! in_array($status, ['all', 'online', 'imei', 'no_imei', 'bound', 'unbound'], true)) {
             $status = 'all';
         }
 
@@ -32,6 +32,7 @@ class MobileDeviceSummaryController extends Controller
         return view('users.mobile-devices', [
             'rows' => $paginator,
             'stats' => $summary['stats'],
+            'modelUsage' => $summary['model_usage'],
             'filters' => [
                 'search' => $search,
                 'status' => $status,

@@ -82,7 +82,7 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     // Authentication routes
     Route::post('/auth/saveNewPassword', [AuthController::class, 'saveNewPassword']);
     Route::post('/auth/logout', [AuthController::class, 'logout']);
-    Route::get('/auth/getUserLogin', [AuthController::class, 'tokenAuthentication']);
+    Route::match(['get', 'post'], '/auth/getUserLogin', [AuthController::class, 'tokenAuthentication']);
     Route::get('/auth/avatar-image', [AuthController::class, 'avatarImage']);
     Route::get('/mobile/config', [MobileConfigController::class, 'show']);
 
