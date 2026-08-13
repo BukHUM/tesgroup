@@ -714,4 +714,55 @@ class MobileRemoteConfigServiceTest extends TestCase
 
         $this->assertTrue($service->apiPayload($user, false)['flags']['maintenance_enabled']);
     }
+
+    public function test_auth_payload_departure_prerequisites_ignore_stale_cache(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_require_employee_before_departure', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_require_car_before_departure', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_require_equipment_before_departure', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_require_tank_on_truck_before_departure', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        Schema::dropIfExists('tb_checkin');
+        Schema::create('tb_checkin', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id');
+            $table->string('checkin_type', 20)->default('emp');
+            $table->string('shift_direction', 10)->default('in');
+            $table->unsignedBigInteger('update_by')->nullable();
+            $table->unsignedBigInteger('factory_id')->nullable();
+            $table->string('note')->nullable();
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->timestamp('checkin_datetime')->nullable();
+            $table->timestamps();
+        });
+        \App\Support\SchemaCache::reset();
+
+        $user = new User;
+        $user->id = 42;
+
+        $first = $service->apiPayload($user, false);
+        $this->assertFalse($first['departure_prerequisites']['can_depart']);
+        $this->assertSame('car', $first['departure_prerequisites']['missing'][0]['code'] ?? null);
+
+        $now = now();
+        \DB::table('tb_checkin')->insert([
+            'inactive' => 0,
+            'user_id' => 88,
+            'checkin_type' => 'car',
+            'shift_direction' => 'in',
+            'update_by' => 42,
+            'checkin_datetime' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $second = $service->apiPayload($user, false);
+        $this->assertTrue($second['departure_prerequisites']['can_depart']);
+        $this->assertSame([], $second['departure_prerequisites']['missing']);
+    }
 }

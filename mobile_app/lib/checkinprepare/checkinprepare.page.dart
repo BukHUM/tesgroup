@@ -142,9 +142,34 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
   Future<void> _scan(CheckInPrepareChecklistKind kind) async {
     await contrl.scanQr(context, setState, _scanTypeFor(kind));
     if (!mounted) return;
-    await MobileConfigService.instance.refreshFromServer();
+    CheckInPrepareChecklistItem? item;
+    for (final row in _snapshot.items) {
+      if (row.kind == kind) {
+        item = row;
+        break;
+      }
+    }
+    if (item != null && item.isDone) {
+      MobileConfigService.instance.markDepartureItemsSatisfied(
+        [_departureCodeFor(kind)],
+      );
+    }
+    await MobileConfigService.instance.refreshFromServer(force: true);
     if (mounted) {
       setState(() => _expandedKind = kind);
+    }
+  }
+
+  String _departureCodeFor(CheckInPrepareChecklistKind kind) {
+    switch (kind) {
+      case CheckInPrepareChecklistKind.employee:
+        return 'employee';
+      case CheckInPrepareChecklistKind.car:
+        return 'car';
+      case CheckInPrepareChecklistKind.equipment:
+        return 'equipment';
+      case CheckInPrepareChecklistKind.tank:
+        return 'tank_on_truck';
     }
   }
 

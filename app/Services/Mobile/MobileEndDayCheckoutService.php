@@ -155,8 +155,8 @@ class MobileEndDayCheckoutService
                 SchemaCache::hasColumn('tb_checkin', 'data_type') ? 'c.data_type' : null,
                 SchemaCache::hasColumn('tb_checkin', 'equipment_kind') ? 'c.equipment_kind' : null,
                 'c.user_id',
-                'c.factory_id',
-                'c.note',
+                SchemaCache::hasColumn('tb_checkin', 'factory_id') ? 'c.factory_id' : null,
+                SchemaCache::hasColumn('tb_checkin', 'note') ? 'c.note' : null,
             ])));
 
         $guard = app(MobileEquipmentScanGuard::class);

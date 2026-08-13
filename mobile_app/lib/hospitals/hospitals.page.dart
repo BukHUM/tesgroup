@@ -553,7 +553,7 @@ class _HospitalsState extends State<Hospitals> {
     unawaited(_warmHubStatsFromHomeCache());
 
     await Future.wait([
-      MobileConfigService.instance.refreshFromServer(),
+      MobileConfigService.instance.refreshFromServer(force: true),
       getData(),
     ]);
     if (!mounted) return;
@@ -584,7 +584,7 @@ class _HospitalsState extends State<Hospitals> {
   }
 
   Future<void> _reloadConfigAndList({bool forceList = true}) async {
-    final refresh = MobileConfigService.instance.refreshFromServer();
+    final refresh = MobileConfigService.instance.refreshFromServer(force: true);
     if (forceList) {
       await Future.wait([
         refresh,

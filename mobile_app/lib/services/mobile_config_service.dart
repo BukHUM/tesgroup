@@ -180,7 +180,7 @@ class MobileConfigService extends ChangeNotifier {
       _loadedFromDisk = true;
       _lastAuthRefreshAt = DateTime.now();
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefsKey, json.encode(_current.toJson()));
+      await prefs.setString(_prefsKey, json.encode(_persistableConfigJson()));
       notifyListeners();
       return true;
     } catch (e) {
@@ -188,6 +188,48 @@ class MobileConfigService extends ChangeNotifier {
       await _logConfigFetch('GET api/mobile/config', -1, error: e);
       return false;
     }
+  }
+
+  /// Persist flags/requirements but not live scan-missing — กันแบนเนอร์ค้างหลังสแกนแล้ว.
+  Map<String, dynamic> _persistableConfigJson() {
+    final jsonMap = _current.toJson();
+    final prereq = _current.departurePrerequisites;
+    jsonMap['departure_prerequisites'] = <String, dynamic>{
+      'can_depart': true,
+      'missing': <dynamic>[],
+      'requirements': prereq.requirements.toJson(),
+    };
+    return jsonMap;
+  }
+
+  /// หลังสแกนสำเร็จ — ลบรายการที่ขาดในเครื่องทันที ไม่รอ config รอบใหม่
+  void markDepartureItemsSatisfied(Iterable<String> codes) {
+    final wanted = codes.where((c) => c.trim().isNotEmpty).toSet();
+    if (wanted.isEmpty) {
+      return;
+    }
+    final prereq = _current.departurePrerequisites;
+    final missing = prereq.missing
+        .where((item) => !wanted.contains(item.code))
+        .toList(growable: false);
+    if (missing.length == prereq.missing.length) {
+      return;
+    }
+    _current = MobileRemoteConfig(
+      configVersion: _current.configVersion,
+      flags: _current.flags,
+      features: _current.features,
+      messages: _current.messages,
+      userOverrides: _current.userOverrides,
+      homeLayout: _current.homeLayout,
+      departurePrerequisites: MobileDeparturePrerequisites(
+        canDepart: missing.isEmpty,
+        missing: missing,
+        requirements: prereq.requirements,
+      ),
+      signModes: _current.signModes,
+    );
+    notifyListeners();
   }
 
   /// Clears authenticated config only (keeps pre-login public config).

@@ -92,8 +92,9 @@ class MobileDeparturePrerequisiteService
         }
 
         $pending = $this->endDayCheckout->pendingShiftEntities($driverUserId);
+        $carId = $this->pendingCarId($pending);
 
-        if ($requirements['car'] && ! $this->pendingHasType($pending, 'car')) {
+        if ($requirements['car'] && $carId < 1) {
             $missing[] = ['code' => 'car', 'label' => 'สแกนรถ (หน้าเช็คอินเตรียมงาน)'];
         }
 
@@ -101,7 +102,7 @@ class MobileDeparturePrerequisiteService
             $missing[] = ['code' => 'equipment', 'label' => 'สแกนอุปกรณ์ที่นำไป (หน้าเช็คอินเตรียมงาน)'];
         }
 
-        if ($requirements['tank_on_truck'] && ! $this->hasTankOnTruckToday($driverUserId)) {
+        if ($requirements['tank_on_truck'] && ! $this->hasTankOnTruckForDeparture($driverUserId, $carId)) {
             $missing[] = ['code' => 'tank_on_truck', 'label' => 'สแกนถังขึ้นรถ (หน้าเช็คอินเตรียมงาน)'];
         }
 
@@ -118,21 +119,45 @@ class MobileDeparturePrerequisiteService
         );
     }
 
-    private function hasTankOnTruckToday(int $driverUserId): bool
+    /**
+     * @param  Collection<int, array{checkin_type: string, user_id: int, name: string, factory_id: ?int, note: ?string}>  $pending
+     */
+    private function pendingCarId(Collection $pending): int
+    {
+        $car = $pending->first(
+            fn (array $row) => ($row['checkin_type'] ?? '') === 'car'
+        );
+
+        return (int) ($car['user_id'] ?? 0);
+    }
+
+    /**
+     * ถังขึ้นรถที่หน้าเตรียมงานนับได้ = สแกนวันนี้โดยคนขับ หรือถังที่ยังอยู่บนรถคันที่เช็คอิน
+     * (tn_id = -1 ตอนเช็คอินเตรียมงาน — รวมถังค้างที่หน้าเตรียมงานแสดงว่าสแกนแล้ว)
+     */
+    private function hasTankOnTruckForDeparture(int $driverUserId, int $carId): bool
     {
         if (! SchemaCache::hasTable('tb_tank_no_scan')) {
             return false;
         }
 
-        $query = DB::table('tb_tank_no_scan')
+        return DB::table('tb_tank_no_scan')
             ->where('inactive', 0)
             ->where('dt_group', 'car')
-            ->whereDate('created_at', now()->toDateString());
-
-        if (SchemaCache::hasColumn('tb_tank_no_scan', 'update_by')) {
-            $query->where('update_by', $driverUserId);
-        }
-
-        return $query->exists();
+            ->where(function ($query) use ($driverUserId, $carId) {
+                $query->where(function ($today) use ($driverUserId) {
+                    $today->whereDate('created_at', now()->toDateString());
+                    if (SchemaCache::hasColumn('tb_tank_no_scan', 'update_by')) {
+                        $today->where('update_by', $driverUserId);
+                    }
+                });
+                if ($carId > 0) {
+                    $query->orWhere(function ($onCar) use ($carId) {
+                        $onCar->where('group_id', $carId)
+                            ->where('tn_id', -1);
+                    });
+                }
+            })
+            ->exists();
     }
 }

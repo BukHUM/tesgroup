@@ -807,11 +807,44 @@ class MobileRemoteConfigService
         $gen = (int) Cache::get(self::AUTH_PAYLOAD_GEN_KEY, 1);
         $cacheKey = 'mobile_auth_config_payload_v1:'.$gen.':'.$userId.':'.($profileSuperUser ? '1' : '0');
 
-        return Cache::remember(
+        $payload = Cache::remember(
             $cacheKey,
             now()->addSeconds(self::AUTH_PAYLOAD_TTL_SECONDS),
             fn () => $this->buildApiPayload($user, $profileSuperUser),
         );
+
+        // สถานะสแกนก่อนเดินทางเปลี่ยนทุกครั้งที่เช็คอิน — ห้ามเสิร์ฟจาก cache
+        return $this->withLiveDeparturePrerequisites($payload, $user);
+    }
+
+    /**
+     * Overlay live scan/departure state onto a (possibly cached) auth config payload.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function withLiveDeparturePrerequisites(array $payload, User $user): array
+    {
+        $bypassDeparture = $this->shouldBypassDeparturePrerequisitesForUser($user);
+        $departure = app(MobileDeparturePrerequisiteService::class);
+        $requireTankOnTruck = $this->requireTankOnTruckBeforeDepartureForUser($user);
+
+        if (! isset($payload['flags']) || ! is_array($payload['flags'])) {
+            $payload['flags'] = [];
+        }
+
+        $payload['flags']['bypass_departure_prereqs'] = $bypassDeparture;
+        $payload['flags']['require_tank_on_truck_before_departure'] = $requireTankOnTruck;
+        $payload['flags']['skip_tank_on_truck'] = $this->requireTankOnTruckBeforeDeparture() && ! $requireTankOnTruck;
+        $payload['departure_prerequisites'] = $bypassDeparture
+            ? [
+                'requirements' => $departure->requirementFlags((int) $user->id),
+                'can_depart' => true,
+                'missing' => [],
+            ]
+            : $departure->statusForDriver((int) $user->id);
+
+        return $payload;
     }
 
     /**
