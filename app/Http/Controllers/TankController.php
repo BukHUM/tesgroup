@@ -91,6 +91,8 @@ class TankController extends Controller
         $perPage = 20;
         $currentPage = max(1, (int) $request->input('page', 1));
 
+        $parentZoneRoutes = $this->parentZoneRoutesForSelect();
+
         $listTotal = $this->tankIndexPaginatorTotalFromStats($request, $stats);
         if ($listTotal !== null) {
             $items = $query->clone()
@@ -99,6 +101,7 @@ class TankController extends Controller
                 ->orderByDesc('id')
                 ->forPage($currentPage, $perPage)
                 ->get();
+            ParentZoneRouteLookup::hydrateRouteRegionOnHospitalParentZones($items);
             $tanks = new LengthAwarePaginator(
                 $items,
                 $listTotal,
@@ -112,9 +115,8 @@ class TankController extends Controller
                 ->orderByDesc('id')
                 ->paginate($perPage)
                 ->withQueryString();
+            ParentZoneRouteLookup::hydrateRouteRegionOnHospitalParentZones($tanks->getCollection());
         }
-
-        $parentZoneRoutes = $this->parentZoneRoutesForSelect();
         $hospitalsForPrint = Hospital::active()
             ->select('id', 'hospital_name', 'parent_zone_id')
             ->orderBy('hospital_name')

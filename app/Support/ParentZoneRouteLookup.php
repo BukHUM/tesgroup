@@ -61,26 +61,53 @@ class ParentZoneRouteLookup
     }
 
     /**
-     * ผูกภูมิภาคที่โหลดจาก activeRoutes แล้ว — ลด duplicate query บนหน้า index ที่โหลด dropdown สายงานด้วย
+     * ผูกภูมิภาค + จังหวัดจาก activeRoutes ที่โหลดแล้ว — ลด N+1 บนหน้า index อุปกรณ์
      *
      * @param  iterable<mixed>  $items
      */
     public static function hydrateRouteRegionOnHospitalParentZones(iterable $items, string $hospitalRelation = 'hospital'): void
     {
-        $regions = self::routeRegionsById();
-        if ($regions->isEmpty()) {
+        $routes = self::activeRoutes()->keyBy(fn (ParentZone $zone) => (int) $zone->id);
+        if ($routes->isEmpty()) {
             return;
         }
 
         foreach ($items as $item) {
-            $route = $item->{$hospitalRelation}?->parentZone;
-            if (! $route instanceof ParentZone || $route->relationLoaded('parentZone')) {
+            $hospitalRoute = $item->{$hospitalRelation}?->parentZone ?? null;
+            if ($hospitalRoute instanceof ParentZone) {
+                self::copyCachedRouteRelations($hospitalRoute, $routes);
+            }
+
+            if (! $item->relationLoaded('parentZones')) {
                 continue;
             }
 
-            $regionId = (int) $route->parent_id;
-            if ($regionId > 0 && $regions->has($regionId)) {
-                $route->setRelation('parentZone', $regions->get($regionId));
+            foreach ($item->parentZones as $zone) {
+                if ($zone instanceof ParentZone) {
+                    self::copyCachedRouteRelations($zone, $routes);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  Collection<int, ParentZone>  $routes
+     */
+    private static function copyCachedRouteRelations(ParentZone $zone, Collection $routes): void
+    {
+        $cached = $routes->get((int) $zone->id);
+        if (! $cached instanceof ParentZone) {
+            return;
+        }
+
+        if ($cached->relationLoaded('thailandProvinces') && ! $zone->relationLoaded('thailandProvinces')) {
+            $zone->setRelation('thailandProvinces', $cached->thailandProvinces);
+        }
+
+        if ($cached->relationLoaded('parentZone') && ! $zone->relationLoaded('parentZone')) {
+            $region = $cached->parentZone;
+            if ($region instanceof ParentZone) {
+                $zone->setRelation('parentZone', $region);
             }
         }
     }

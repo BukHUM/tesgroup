@@ -13,6 +13,8 @@ class AuditLogRecorder
     protected static array $excludedModels = [
         AuditLog::class,
         \App\Models\MyUser::class,
+        // Timeline ของเคสคือ audit อยู่แล้ว — ไม่ต้องเขียน tb_audit_logs ซ้ำทุกแถว
+        \App\Models\FeedbackTicketActivity::class,
     ];
 
   /** @var list<string> */
@@ -111,8 +113,6 @@ class AuditLogRecorder
         if (! self::canRecordHttp()) {
             return;
         }
-
-        $model->refresh();
 
         self::safe(fn () => AuditLog::logCreate(
             $model,

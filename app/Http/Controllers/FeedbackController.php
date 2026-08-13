@@ -309,27 +309,37 @@ class FeedbackController extends Controller
         $assignFrom = $ticket->assigned_to ? (int) $ticket->assigned_to : null;
         $attachmentFiles = $request->file('attachments', []);
 
-        DB::transaction(function () use ($ticket, $message, $newStatus, $hasFiles, $user, &$statusChanged, $assignmentChanged, $newAssignee, $assignFrom, $attachmentFiles) {
+        DB::transaction(function () use ($ticket, $message, $newStatus, $hasFiles, $user, &$statusChanged, $assignmentChanged, $newAssignee, $assignFrom, $attachmentFiles, $statusFrom) {
             $commentActivity = null;
+            $ticketUpdates = ['updated_by' => $user->id];
 
             if ($newStatus && $newStatus !== $ticket->status) {
-                $from = $ticket->status;
-                $ticket->update([
-                    'status' => $newStatus,
-                    'updated_by' => $user->id,
-                ]);
-                $this->activityService->logStatusChange($ticket, $user, $from, $newStatus);
+                $ticketUpdates['status'] = $newStatus;
                 $statusChanged = true;
+            }
+
+            if ($message !== '' && $user->canManageFeedbackTickets()) {
+                $ticketUpdates['admin_note'] = $message;
+            }
+
+            if ($assignmentChanged) {
+                $ticketUpdates['assigned_to'] = $newAssignee;
+            }
+
+            $needsTicketUpdate = $statusChanged
+                || ($message !== '' && $user->canManageFeedbackTickets())
+                || $assignmentChanged;
+
+            if ($needsTicketUpdate) {
+                $ticket->update($ticketUpdates);
+            }
+
+            if ($statusChanged) {
+                $this->activityService->logStatusChange($ticket, $user, $statusFrom, $newStatus);
             }
 
             if ($message !== '') {
                 $commentActivity = $this->activityService->logComment($ticket, $user, $message);
-                if ($user->canManageFeedbackTickets()) {
-                    $ticket->update([
-                        'admin_note' => $message,
-                        'updated_by' => $user->id,
-                    ]);
-                }
             }
 
             if ($hasFiles) {
@@ -345,16 +355,7 @@ class FeedbackController extends Controller
             }
 
             if ($assignmentChanged) {
-                $ticket->update([
-                    'assigned_to' => $newAssignee,
-                    'updated_by' => $user->id,
-                ]);
                 $this->activityService->logAssigned($ticket, $user, $assignFrom, $newAssignee);
-            }
-
-            if (! $message && ! $newStatus && ! $hasFiles && ! $assignmentChanged) {
-                $ticket->touch();
-                $ticket->update(['updated_by' => $user->id]);
             }
         });
 

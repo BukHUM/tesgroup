@@ -227,7 +227,6 @@ class HospitalFactoryMappingService
         ?array $planMap = null,
         ?array $latestTxnMap = null,
         ?Collection $factoriesById = null,
-        ?Collection $routesById = null,
         ?array $defaultMap = null,
         ?array $routeFactoryCache = null,
     ): array {
@@ -236,7 +235,6 @@ class HospitalFactoryMappingService
         $latestTxnMap ??= $this->latestTransactionFactoryByHospital();
         $defaultMap ??= $this->defaultFactoryIdsByHospital();
         $factoriesById ??= Factory::query()->active()->get(['id', 'full_name', 'shot_name', 'parent_zone_id'])->keyBy('id');
-        $routesById ??= ParentZone::query()->active()->routes()->get()->keyBy('id');
 
         $hospitalId = (int) $hospital->id;
         $contractIds = $contractMap[$hospitalId] ?? [];
@@ -334,7 +332,6 @@ class HospitalFactoryMappingService
                 $planMap,
                 $latestTxnMap,
                 $factoriesById,
-                null,
                 $defaultMap,
                 $routeFactoryCache,
             );

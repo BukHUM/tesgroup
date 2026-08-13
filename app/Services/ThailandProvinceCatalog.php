@@ -15,6 +15,9 @@ class ThailandProvinceCatalog
 
     private const CACHE_SECONDS = 3600;
 
+    /** @var array{region_codes_by_id: array<int, string>, provinces: list<array{id: int, name_th: string, region_code: string}>}|null */
+    private static ?array $routeFormMemo = null;
+
     /**
      * @return array{
      *     province_to_region: array<string, string>,
@@ -37,6 +40,7 @@ class ThailandProvinceCatalog
     public function clearCache(): void
     {
         Cache::forget(self::CACHE_KEY);
+        self::$routeFormMemo = null;
         ThailandProvinceRegionMapper::resetCache();
     }
 
@@ -94,6 +98,10 @@ class ThailandProvinceCatalog
      */
     public function provincesForRouteForm(): array
     {
+        if (self::$routeFormMemo !== null) {
+            return self::$routeFormMemo;
+        }
+
         if (! $this->tableReady()) {
             return ['region_codes_by_id' => [], 'provinces' => []];
         }
@@ -119,10 +127,26 @@ class ThailandProvinceCatalog
             ->values()
             ->all();
 
-        return [
+        return self::$routeFormMemo = [
             'region_codes_by_id' => $regionCodesById,
             'provinces' => $provinces,
         ];
+    }
+
+    public function provinceIdForRegionName(string $regionCode, string $nameTh): ?int
+    {
+        $nameTh = trim($nameTh);
+        if ($regionCode === '' || $nameTh === '') {
+            return null;
+        }
+
+        foreach ($this->provincesForRouteForm()['provinces'] as $province) {
+            if ($province['region_code'] === $regionCode && $province['name_th'] === $nameTh) {
+                return $province['id'];
+            }
+        }
+
+        return null;
     }
 
     private function tableReady(): bool

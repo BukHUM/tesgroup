@@ -283,15 +283,19 @@ class DatabaseQueryLogging
     }
 
     /**
-     * ข้าม duplicate ที่เกิดจาก cache driver = database (ปกติเมื่ออ่านหลาย key ต่อ request)
+     * ข้าม duplicate ที่ไม่ใช่ N+1: คำสั่งเขียนหลายแถว และ cache driver = database
      */
     private function isIgnorableDuplicateQuery(string $sql): bool
     {
+        $normalized = strtolower(preg_replace('/\s+/', ' ', trim($sql)) ?? '');
+
+        if (preg_match('/^(insert|update|delete|replace)\b/', $normalized) === 1) {
+            return true;
+        }
+
         if (config('cache.default') !== 'database') {
             return false;
         }
-
-        $normalized = strtolower(preg_replace('/\s+/', ' ', trim($sql)) ?? '');
 
         return str_contains($normalized, ' from `cache` ')
             || str_contains($normalized, ' from cache ')

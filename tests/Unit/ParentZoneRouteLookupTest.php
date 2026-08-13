@@ -80,4 +80,38 @@ class ParentZoneRouteLookupTest extends TestCase
 
         $this->assertSame($region, $route->parentZone);
     }
+
+    public function test_hydrate_copies_thailand_provinces_onto_bound_parent_zones(): void
+    {
+        $provinces = collect([(object) ['id' => 41, 'name_th' => 'อุดรธานี']]);
+
+        $cachedRoute = new ParentZone([
+            'parent_id' => 2,
+            'parent_zone_code' => 'สาย 05',
+            'parent_zone_name' => 'อุดรธานี',
+        ]);
+        $cachedRoute->id = 130;
+        $cachedRoute->setRelation('thailandProvinces', $provinces);
+
+        $boundRoute = new ParentZone([
+            'parent_id' => 2,
+            'parent_zone_code' => 'สาย 05',
+            'parent_zone_name' => 'อุดรธานี',
+        ]);
+        $boundRoute->id = 130;
+
+        $inverter = new Inverter;
+        $inverter->setRelation('parentZones', collect([$boundRoute]));
+
+        ParentZoneRouteLookup::resetCachedRoutesForTesting();
+
+        $routesProperty = new \ReflectionProperty(ParentZoneRouteLookup::class, 'activeRoutes');
+        $routesProperty->setAccessible(true);
+        $routesProperty->setValue(null, collect([$cachedRoute]));
+
+        ParentZoneRouteLookup::hydrateRouteRegionOnHospitalParentZones([$inverter]);
+
+        $this->assertTrue($boundRoute->relationLoaded('thailandProvinces'));
+        $this->assertSame($provinces, $boundRoute->thailandProvinces);
+    }
 }

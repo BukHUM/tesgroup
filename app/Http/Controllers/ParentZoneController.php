@@ -78,7 +78,6 @@ class ParentZoneController extends Controller
         $listTotal = $this->regionsIndexPaginatorTotalFromStats($request, $stats);
         if ($listTotal !== null) {
             $items = $query->clone()->forPage($currentPage, $perPage)->get();
-            app(RegionTreeEntityCountService::class)->attachHospitalAndFactoryCounts($items);
             $regions = new LengthAwarePaginator(
                 $items,
                 $listTotal,
@@ -1226,20 +1225,16 @@ class ParentZoneController extends Controller
         $names = preg_split('/\s*[,，、]\s*/u', $nameBlob) ?: [];
         $ids = [];
 
+        $catalog = app(ThailandProvinceCatalog::class);
         foreach ($names as $name) {
             $name = trim((string) $name);
             if ($name === '') {
                 continue;
             }
 
-            $id = ThailandProvince::query()
-                ->active()
-                ->where('region_code', $region->parent_zone_code)
-                ->where('name_th', $name)
-                ->value('id');
-
+            $id = $catalog->provinceIdForRegionName((string) $region->parent_zone_code, $name);
             if ($id) {
-                $ids[] = (int) $id;
+                $ids[] = $id;
             }
         }
 

@@ -290,7 +290,9 @@ class HospitalController extends Controller
     {
         $newHospitalThreshold = now()->subMonth();
         $query = Hospital::with([
+            'hospitalType:id,type_name',
             'parentZone.parentZone',
+            'parentZone.thailandProvinces',
             'activeLineRecipients' => fn ($q) => $q
                 ->select('id', 'hospital_id', 'display_name', 'line_user_id')
                 ->orderBy('id')
@@ -572,7 +574,7 @@ class HospitalController extends Controller
         }
 
         try {
-            $hospitals = Hospital::with(['parentZone.parentZone'])
+            $hospitals = Hospital::with(['parentZone.parentZone', 'hospitalType:id,type_name'])
                 ->where('inactive', 0)
                 ->where(function ($q) use ($query) {
                     $q->where('hospital_name', 'like', "%{$query}%")
@@ -839,6 +841,7 @@ class HospitalController extends Controller
     public function show(Hospital $hospital, Request $request, HospitalCollectionStatsService $collectionStats)
     {
         $hospital->load([
+            'hospitalType:id,type_name',
             'parentZone.parentZone',
             'parentZone.thailandProvinces',
             'emails' => fn ($q) => $q->where('inactive', 0)->orderByDesc('is_primary')->orderBy('label'),

@@ -67,6 +67,8 @@ class PrinterController extends Controller
         $perPage = 20;
         $currentPage = max(1, (int) $request->input('page', 1));
 
+        $parentZoneRoutes = $this->parentZoneRoutesForSelect();
+
         $listTotal = $this->printerIndexPaginatorTotalFromStats($request, $stats);
         if ($listTotal !== null) {
             $items = $query->clone()
@@ -75,6 +77,7 @@ class PrinterController extends Controller
                 ->orderByDesc('id')
                 ->forPage($currentPage, $perPage)
                 ->get();
+            ParentZoneRouteLookup::hydrateRouteRegionOnHospitalParentZones($items);
             $printers = new LengthAwarePaginator(
                 $items,
                 $listTotal,
@@ -88,9 +91,8 @@ class PrinterController extends Controller
                 ->orderByDesc('id')
                 ->paginate($perPage)
                 ->withQueryString();
+            ParentZoneRouteLookup::hydrateRouteRegionOnHospitalParentZones($printers->getCollection());
         }
-
-        $parentZoneRoutes = $this->parentZoneRoutesForSelect();
         $hospitalsForPrint = Hospital::active()
             ->select('id', 'hospital_name', 'parent_zone_id')
             ->orderBy('hospital_name')

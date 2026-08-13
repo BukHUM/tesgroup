@@ -67,9 +67,7 @@ class HospitalTypeSyncService
             if (filled($fromFk)) {
                 return (string) $fromFk;
             }
-        }
-
-        if (SchemaCache::hasColumn('tb_hospital', 'hospital_type_id') && SchemaCache::hasTable('tb_hospital_type')) {
+        } elseif (SchemaCache::hasColumn('tb_hospital', 'hospital_type_id') && SchemaCache::hasTable('tb_hospital_type')) {
             $typeId = (int) ($hospital->hospital_type_id ?? 0);
             if ($typeId > 0) {
                 $name = HospitalType::query()->whereKey($typeId)->value('type_name');

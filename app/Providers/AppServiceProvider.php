@@ -241,6 +241,7 @@ class AppServiceProvider extends ServiceProvider
             \App\Models\LinePendingLink::class,
             \App\Models\LineMessageLog::class,
             \App\Models\HospitalLineRecipient::class,
+            \App\Models\FeedbackTicketActivity::class,
         ];
 
         $modelsPath = app_path('Models');

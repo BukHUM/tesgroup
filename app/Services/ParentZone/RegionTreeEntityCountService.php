@@ -22,12 +22,18 @@ class RegionTreeEntityCountService
         private readonly HospitalRegionAssignerService $regionAssigner,
     ) {}
 
+    /** @var array<int, int>|null */
+    private ?array $hospitalCountsByRegionId = null;
+
+    /** @var array<int, int>|null */
+    private ?array $factoryCountsByRegionId = null;
+
     /**
      * @return array<int, int> region_id => count
      */
     public function hospitalCountsByRegionId(): array
     {
-        return $this->mergeRegionCounts(
+        return $this->hospitalCountsByRegionId ??= $this->mergeRegionCounts(
             $this->entityCountsFromParentZone('tb_hospital'),
             $this->hospitalCountsFromGeoFallback(),
         );
@@ -38,7 +44,7 @@ class RegionTreeEntityCountService
      */
     public function factoryCountsByRegionId(): array
     {
-        return $this->mergeRegionCounts(
+        return $this->factoryCountsByRegionId ??= $this->mergeRegionCounts(
             $this->entityCountsFromParentZone('tb_factory'),
             $this->factoryCountsFromGeoFallback(),
         );

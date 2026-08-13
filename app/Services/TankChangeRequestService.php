@@ -373,14 +373,16 @@ class TankChangeRequestService
 
     public function pendingCount(): int
     {
-        if (! SchemaCache::hasTable('tb_request_change')) {
-            return 0;
-        }
+        return once(function () {
+            if (! SchemaCache::hasTable('tb_request_change')) {
+                return 0;
+            }
 
-        return TankChangeRequest::query()
-            ->where('inactive', 0)
-            ->where('status', TankChangeRequest::STATUS_PENDING)
-            ->count();
+            return TankChangeRequest::query()
+                ->where('inactive', 0)
+                ->where('status', TankChangeRequest::STATUS_PENDING)
+                ->count();
+        });
     }
 
     /**
