@@ -502,13 +502,15 @@ class ParentZoneController extends Controller
                 ->with(['departments', 'department']),
         ]);
 
+        $assigner = $parentZone->isRoute() ? app(RouteEntityAssignmentService::class) : null;
+
         $hospitalsList = $parentZone->isRegion()
             ? $parentZone->allHospitalsInRegionTree()
-            : $parentZone->hospitals;
+            : ($assigner !== null ? $assigner->displayedHospitals($parentZone) : $parentZone->hospitals);
 
         $factoriesList = $parentZone->isRegion()
             ? $parentZone->allFactoriesInRegionTree()
-            : $parentZone->factories;
+            : ($assigner !== null ? $assigner->displayedFactories($parentZone) : $parentZone->factories);
 
         $hospitalsPaginator = $this->paginateCollection($hospitalsList, $request, 'hospitals_page');
         $factoriesPaginator = $this->paginateCollection($factoriesList, $request, 'factories_page');
@@ -544,8 +546,7 @@ class ParentZoneController extends Controller
         $selectedHospitalIds = [];
         $selectedFactoryIds = [];
 
-        if ($parentZone->isRoute()) {
-            $assigner = app(RouteEntityAssignmentService::class);
+        if ($parentZone->isRoute() && $assigner !== null) {
             $assignableUsers = $assigner->assignableUsers($parentZone);
             $assignableHospitals = $assigner->assignableHospitals($parentZone);
             $assignableFactories = $assigner->assignableFactories($parentZone);

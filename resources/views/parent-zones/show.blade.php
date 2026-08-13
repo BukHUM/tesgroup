@@ -98,6 +98,7 @@
                             <i class="fas fa-user-plus mr-1"></i>เลือกเจ้าหน้าที่
                         </button>
                     @endslot
+                    <p class="mb-3 text-xs text-gray-500">แสดงตามสายงานที่กำหนดในข้อมูลพนักงาน — เหมือนรถที่ผูกสายงาน</p>
                     @include('parent-zones.partials.route-staff-summary', ['route' => $parentZone])
                 @endcomponent
             @endif
@@ -160,7 +161,9 @@
                 @endif
                 <div class="mb-0 flex flex-col gap-2 border-b border-gray-100 px-4 pb-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 {{ $hospitalsPaginator->total() > 0 ? '' : 'hidden' }}">
                     <p class="text-xs text-gray-500">
-                        {{ $parentZone->isRegion() ? 'ทั้งหมดในภูมิภาค (รวมสายงาน)' : 'ในสายงานนี้' }}
+                        {{ $parentZone->isRegion()
+                            ? 'ทั้งหมดในภูมิภาค (รวมสายงาน)'
+                            : 'ตามสายงานที่กำหนดในข้อมูลโรงพยาบาล' }}
                         — {{ number_format($hospitalsPaginator->total()) }} แห่ง
                     </p>
                     @if($parentZone->isRegion())
@@ -241,7 +244,9 @@
                 @endif
                 <div class="mb-0 flex flex-col gap-2 border-b border-gray-100 px-4 pb-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 {{ $factoriesPaginator->total() > 0 ? '' : 'hidden' }}">
                     <p class="text-xs text-gray-500">
-                        {{ $parentZone->isRegion() ? 'ทั้งหมดในภูมิภาค (รวมสายงาน)' : 'ในสายงานนี้' }}
+                        {{ $parentZone->isRegion()
+                            ? 'ทั้งหมดในภูมิภาค (รวมสายงาน)'
+                            : 'ตามภูมิภาคที่ตั้งในข้อมูลโรงกำจัด' }}
                         — {{ number_format($factoriesPaginator->total()) }} โรง
                     </p>
                     @if($parentZone->isRegion())
@@ -306,23 +311,32 @@
                 @endif
             @endcomponent
 
-            @if($isRoute && $parentZone->cars->isNotEmpty())
+            @if($isRoute)
                 @component('partials.show-section', [
                     'id' => 'zone-show-cars',
                     'title' => 'รถที่ผูกกับสายนี้',
                     'icon' => 'fas fa-truck',
                     'accent' => 'violet',
-                    'bodyClass' => 'p-0 overflow-hidden',
+                    'bodyClass' => $parentZone->cars->isNotEmpty() ? 'p-0 overflow-hidden' : '',
                 ])
-                    <ul class="divide-y divide-gray-100">
-                        @foreach($parentZone->cars as $car)
-                        <li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm hover:bg-gray-50/80">
-                            <span class="font-mono font-medium text-gray-900">{{ $car->car_no }}</span>
-                            <span class="text-gray-600">{{ trim($car->brand.' '.$car->model) ?: '—' }}</span>
-                            <a href="{{ route('vehicles.show', $car) }}" class="text-primary-600 hover:text-primary-900">ดูรถ</a>
-                        </li>
-                        @endforeach
-                    </ul>
+                    @if($parentZone->cars->isNotEmpty())
+                        <ul class="divide-y divide-gray-100">
+                            @foreach($parentZone->cars as $car)
+                            <li class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm hover:bg-gray-50/80">
+                                <span class="font-mono font-medium text-gray-900">{{ $car->car_no }}</span>
+                                <span class="text-gray-600">{{ trim($car->brand.' '.$car->model) ?: '—' }}</span>
+                                <a href="{{ route('vehicles.show', $car) }}" class="text-primary-600 hover:text-primary-900">ดูรถ</a>
+                            </li>
+                            @endforeach
+                        </ul>
+                    @else
+                        <div class="flex flex-col items-center py-8 text-center">
+                            <div class="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-gray-100">
+                                <i class="fas fa-truck text-gray-400"></i>
+                            </div>
+                            <p class="text-sm text-gray-500">ยังไม่มีรถที่ผูกสายงานนี้</p>
+                        </div>
+                    @endif
                 @endcomponent
             @endif
         </div>

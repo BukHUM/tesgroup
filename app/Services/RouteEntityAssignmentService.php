@@ -75,6 +75,57 @@ class RouteEntityAssignmentService
     }
 
     /**
+     * โรงพยาบาลที่แสดงบนหน้าสายงาน — ตามสายที่ตั้งในข้อมูล รพ. + รพ.ในจังหวัดของสายที่ยังผูกแค่ภูมิภาค
+     *
+     * @return Collection<int, Hospital>
+     */
+    public function displayedHospitals(ParentZone $route): Collection
+    {
+        $this->assertRoute($route);
+
+        if ($this->routeProvinceRecords($route)->isNotEmpty()) {
+            return $this->filterHospitalsByRouteProvinces(
+                $route,
+                $this->assignableHospitalQuery($route)
+                    ->with('parentZone:id,parent_id,parent_zone_code,parent_zone_name')
+                    ->orderBy('hospital_name')
+                    ->get()
+            );
+        }
+
+        return Hospital::query()
+            ->where('inactive', 0)
+            ->where('parent_zone_id', $route->id)
+            ->with('parentZone:id,parent_id,parent_zone_code,parent_zone_name')
+            ->orderBy('hospital_name')
+            ->get();
+    }
+
+    /**
+     * โรงกำจัดที่แสดงบนหน้าสายงาน — ตามภูมิภาคที่ตั้งในข้อมูลโรงกำจัด หรือผูกสายนี้โดยตรง (เหมือนรถ)
+     *
+     * @return Collection<int, Factory>
+     */
+    public function displayedFactories(ParentZone $route): Collection
+    {
+        $this->assertRoute($route);
+
+        if ($this->regionIdForRoute($route) === null) {
+            return Factory::query()
+                ->where('inactive', 0)
+                ->where('parent_zone_id', $route->id)
+                ->with('parentZone:id,parent_id,parent_zone_code,parent_zone_name')
+                ->orderBy('shot_name')
+                ->get();
+        }
+
+        return $this->assignableFactoryQuery($route)
+            ->with('parentZone:id,parent_id,parent_zone_code,parent_zone_name')
+            ->orderBy('shot_name')
+            ->get();
+    }
+
+    /**
      * @param  list<int>  $userIds
      */
     public function syncStaff(ParentZone $route, array $userIds): void
