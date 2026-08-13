@@ -8,6 +8,7 @@ use App\Services\Mobile\TransactionCustomerConfirmationService;
 use App\Support\TankQr;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class TransactionCollectionStatusService
 {
@@ -421,6 +422,7 @@ class TransactionCollectionStatusService
             $tankWeight = round(max(0, (float) ($row['tank_weight'] ?? 0)), 2);
             $wasteWeight = round(max(0, (float) ($row['waste_weight'] ?? 0)), 2);
             $totalWeight = round($tankWeight + $wasteWeight, 2);
+            $this->assertWeightWithinColumnLimit($tankWeight, $wasteWeight, $totalWeight, $index);
             $qrcode = trim((string) ($row['qrcode'] ?? ''));
             $tank = $qrcode !== '' ? TankQr::findTankByScan($qrcode) : null;
             $qrId = $tank ? (int) $tank->id : 0;
@@ -509,6 +511,7 @@ class TransactionCollectionStatusService
             }
 
             $wasteWeight = max(0, round($gross - $tankWeight, 2));
+            $this->assertWeightWithinColumnLimit($tankWeight, $wasteWeight, $gross, $index);
 
             $payload = [
                 'seq' => $seq,
@@ -547,5 +550,23 @@ class TransactionCollectionStatusService
                 (int) $updateBy,
             );
         }
+    }
+
+    private function assertWeightWithinColumnLimit(
+        float $tankWeight,
+        float $wasteWeight,
+        float $totalWeight,
+        int $index,
+    ): void {
+        $max = TransactionDtl::WEIGHT_MAX_KG;
+        $over = $tankWeight > $max || $wasteWeight > $max || $totalWeight > $max;
+        if (! $over) {
+            return;
+        }
+
+        $row = $index + 1;
+        throw ValidationException::withMessages([
+            "details.{$index}.tank_weight" => "น้ำหนักถัง/มูลฝอยรายการที่ {$row} เกินขีดจำกัดที่ระบบรองรับ (สูงสุด ".number_format($max, 2).' กก.)',
+        ]);
     }
 }

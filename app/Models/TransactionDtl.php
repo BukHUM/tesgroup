@@ -11,6 +11,9 @@ class TransactionDtl extends Model
 
     protected $table = 'tb_transaction_dtl';
 
+    /** decimal(12,2) — น้ำหนักสูงสุดที่คอลัมน์รองรับ (กก.) */
+    public const WEIGHT_MAX_KG = 99999999.99;
+
     protected $fillable = [
         'id',
         'transaction_id',

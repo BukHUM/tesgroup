@@ -1023,13 +1023,19 @@ class TransactionController extends Controller
             return $this->redirectAfterTransactionCollectionAction($transaction, 'กรุณาเช็คอินก่อนเช็คเอาท์', 'error');
         }
 
+        $weightMax = TransactionDtl::WEIGHT_MAX_KG;
         $request->validate([
             'details' => 'nullable|array|min:1',
             'details.*.qrcode' => 'nullable|string|max:50',
-            'details.*.tank_weight' => 'required_with:details|numeric|min:0',
-            'details.*.waste_weight' => 'required_with:details|numeric|min:0',
-            'tank_weight' => 'nullable|numeric|min:0',
-            'waste_weight' => 'nullable|numeric|min:0',
+            'details.*.tank_weight' => 'required_with:details|numeric|min:0|max:'.$weightMax,
+            'details.*.waste_weight' => 'required_with:details|numeric|min:0|max:'.$weightMax,
+            'tank_weight' => 'nullable|numeric|min:0|max:'.$weightMax,
+            'waste_weight' => 'nullable|numeric|min:0|max:'.$weightMax,
+        ], [
+            'details.*.tank_weight.max' => 'น้ำหนักถังต้องไม่เกิน :max กิโลกรัม',
+            'details.*.waste_weight.max' => 'น้ำหนักมูลฝอยต้องไม่เกิน :max กิโลกรัม',
+            'tank_weight.max' => 'น้ำหนักถังต้องไม่เกิน :max กิโลกรัม',
+            'waste_weight.max' => 'น้ำหนักมูลฝอยต้องไม่เกิน :max กิโลกรัม',
         ]);
 
         $detailRows = null;
@@ -1391,11 +1397,12 @@ class TransactionController extends Controller
      */
     public function addDetail(Request $request, Transaction $transaction)
     {
+        $weightMax = TransactionDtl::WEIGHT_MAX_KG;
         $request->validate([
             'waste_type_id' => 'required|exists:tb_waste_type,id',
             'qr_id' => 'required|integer',
-            'tank_weight' => 'required|numeric|min:0',
-            'waste_weight' => 'required|numeric|min:0',
+            'tank_weight' => 'required|numeric|min:0|max:'.$weightMax,
+            'waste_weight' => 'required|numeric|min:0|max:'.$weightMax,
         ]);
 
         $history = app(TransactionEditHistoryService::class);
@@ -1434,11 +1441,12 @@ class TransactionController extends Controller
      */
     public function updateDetail(Request $request, Transaction $transaction, TransactionDtl $detail)
     {
+        $weightMax = TransactionDtl::WEIGHT_MAX_KG;
         $request->validate([
             'waste_type_id' => 'required|exists:tb_waste_type,id',
             'qr_id' => 'required|integer',
-            'tank_weight' => 'required|numeric|min:0',
-            'waste_weight' => 'required|numeric|min:0',
+            'tank_weight' => 'required|numeric|min:0|max:'.$weightMax,
+            'waste_weight' => 'required|numeric|min:0|max:'.$weightMax,
             'is_scan' => 'nullable|in:Y,N',
         ]);
 
