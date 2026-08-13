@@ -10,11 +10,18 @@
                 <h2 class="text-2xl font-bold text-gray-900 mb-2">คำขอลงทะเบียนเครื่องมือถือ</h2>
                 <p class="text-gray-600">รายการที่พนักงานส่งจากแอป WTMS รอผู้ดูแลระบบผูกรหัสเครื่อง</p>
             </div>
-            <a href="{{ route('users.index') }}"
-               class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
-                <i class="fas fa-users mr-2"></i>
-                ไปหน้าพนักงาน
-            </a>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('users.mobile-devices') }}"
+                   class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    <i class="fas fa-mobile-alt mr-2 text-sky-600"></i>
+                    สรุปโทรศัพท์มือถือ
+                </a>
+                <a href="{{ route('users.index') }}"
+                   class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    <i class="fas fa-users mr-2"></i>
+                    ไปหน้าพนักงาน
+                </a>
+            </div>
         </div>
     </div>
 

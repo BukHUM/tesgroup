@@ -278,6 +278,7 @@ Idempotency-Key: offline-txn:{client_txn_id}:{step}
 
 - **Auth:** ไม่ (สาธารณะ — เทียบเท่า login)
 - **Request:** `device_id` (IMEI บน Android หรือรหัสเครื่องที่ admin ลงทะเบียนบน iOS), `device_platform` (`android` | `ios`)
+- **Request (optional device meta):** `os_version`, `os_sdk`, `device_model`, `device_brand` (ยี่ห้อ เช่น samsung / OPPO), `app_version` — เก็บที่ Sanctum token เพื่อหน้าสรุปโทรศัพท์มือถือ
 - **Logic:** ค้น user ที่ `mobile_device_id` ตรง + active + `canLoginMobile()` + `mobile_login_mode` ∈ {`imei`, `both`}
 - **Response สำเร็จ:** เหมือน §4.1 (`fnsuccess`, `user`, `original_token`, `allpos`, `qr`, `appver`, …)
 - **ข้อความ error:** IMEI ไม่ลงทะเบียน / โหมด username only / inactive — ดู requirement doc §5.2
@@ -323,6 +324,7 @@ Idempotency-Key: offline-txn:{client_txn_id}:{step}
 | มิ.ย. 2026 | ทีม repo | M6: `GET /api/mobile/dashboard/executive` + widget `executive_overview` (กราฟ BI บน Home ผู้บริหาร) |
 | ก.ค. 2026 | ทีม repo | §2.2 Offline/Emergency Sync — ร่าง endpoint ingest + idempotency (ดู [`PLAN_OFFLINE_EMERGENCY_TRANSACTION.md`](./PLAN_OFFLINE_EMERGENCY_TRANSACTION.md)) |
 | ก.ค. 2026 | ทีม repo | `bag-weigh` โหมดถุง `tankcar=N` |
+| ส.ค. 2026 | ทีม repo | login ส่ง `device_brand` (optional) — หน้าสรุปโทรศัพท์มือถือ |
 
 ---
 

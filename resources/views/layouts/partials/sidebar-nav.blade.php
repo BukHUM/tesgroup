@@ -147,6 +147,12 @@
                         @endif
                     </span>
                 </a>
+                <a href="{{ route('users.mobile-devices') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('users.mobile-devices') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="สรุปโทรศัพท์มือถือ">
+                    <i class="fas fa-mobile-alt {{ request()->routeIs('users.mobile-devices') ? '' : 'text-sky-600' }}"></i>
+                    <span class="sidebar-text">สรุปโทรศัพท์มือถือ</span>
+                </a>
                 @endif
                 @if($navUser->canManageRoles())
                 <a href="{{ route('roles.index') }}"
@@ -182,10 +188,16 @@
             </button>
             <div id="hospitalSubmenu" class="tes-nav-submenu {{ $isHospitalsSection ? '' : 'hidden' }}">
                 <a href="{{ route('hospitals.index') }}"
-                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('hospitals.*') && !request()->routeIs('hospital-types.*', 'hospitals.billing-rules*') ? 'tes-nav-link--active' : '' }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('hospitals.*') && !request()->routeIs('hospital-types.*', 'hospitals.billing-rules*', 'hospitals.line-ids') ? 'tes-nav-link--active' : '' }}"
                    data-tooltip="รายการโรงพยาบาล">
-                    <i class="fas fa-list {{ request()->routeIs('hospitals.*') && !request()->routeIs('hospital-types.*', 'hospitals.billing-rules*') ? '' : 'text-pink-500' }}"></i>
+                    <i class="fas fa-list {{ request()->routeIs('hospitals.*') && !request()->routeIs('hospital-types.*', 'hospitals.billing-rules*', 'hospitals.line-ids') ? '' : 'text-pink-500' }}"></i>
                     <span class="sidebar-text">รายการโรงพยาบาล</span>
+                </a>
+                <a href="{{ route('hospitals.line-ids') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('hospitals.line-ids') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="สรุปไลน์ไอดีลูกค้า">
+                    <i class="fab fa-line {{ request()->routeIs('hospitals.line-ids') ? '' : 'text-green-500' }}"></i>
+                    <span class="sidebar-text">สรุปไลน์ไอดีลูกค้า</span>
                 </a>
                 <a href="{{ route('hospital-types.index') }}"
                    class="tes-nav-link tes-nav-link--child {{ request()->routeIs('hospital-types.*') ? 'tes-nav-link--active' : '' }}"

@@ -21,6 +21,7 @@ class MobileTokenDeviceMetaTest extends TestCase
         $this->assertSame('8.1.0', $meta['os_version']);
         $this->assertSame(27, $meta['os_sdk']);
         $this->assertSame('Pixel 2', $meta['device_model']);
+        $this->assertSame('Google', $meta['device_brand']);
         $this->assertSame('1.0.1', $meta['app_version']);
     }
 
@@ -38,7 +39,20 @@ class MobileTokenDeviceMetaTest extends TestCase
         $this->assertSame('16', $meta['os_version']);
         $this->assertSame(36, $meta['os_sdk']);
         $this->assertSame('CPH2725', $meta['device_model']);
+        $this->assertSame('OPPO', $meta['device_brand']);
         $this->assertSame('1.0.1', $meta['app_version']);
+    }
+
+    public function test_from_login_input_uses_explicit_brand(): void
+    {
+        $meta = MobileTokenDeviceMeta::fromLoginInput([
+            'device_platform' => 'android',
+            'device_model' => 'SM-A546E',
+            'device_brand' => 'samsung',
+        ]);
+
+        $this->assertSame('Samsung', $meta['device_brand']);
+        $this->assertSame('SM-A546E', $meta['device_model']);
     }
 
     public function test_display_label_formats_android_and_ios(): void

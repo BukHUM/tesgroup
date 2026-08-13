@@ -15,12 +15,13 @@ class MobileTokenDeviceMeta
         'os_version',
         'os_sdk',
         'device_model',
+        'device_brand',
         'app_version',
     ];
 
     /**
      * @param  array<string, mixed>  $input
-     * @return array{device_platform: ?string, os_version: ?string, os_sdk: ?int, device_model: ?string, app_version: ?string}
+     * @return array{device_platform: ?string, os_version: ?string, os_sdk: ?int, device_model: ?string, device_brand: ?string, app_version: ?string}
      */
     public static function fromLoginInput(array $input): array
     {
@@ -30,6 +31,7 @@ class MobileTokenDeviceMeta
         );
         $osSdk = self::normalizeSdk($input['os_sdk'] ?? $input['sdk_int'] ?? null);
         $model = self::normalizeModel($input['device_model'] ?? $input['model'] ?? null);
+        $brand = DeviceBrand::fromLoginInput($input + ['device_model' => $model]);
         $appVersion = self::normalizeAppVersion($input['app_version'] ?? null);
 
         return [
@@ -37,13 +39,14 @@ class MobileTokenDeviceMeta
             'os_version' => $osVersion,
             'os_sdk' => $osSdk,
             'device_model' => $model,
+            'device_brand' => $brand,
             'app_version' => $appVersion,
         ];
     }
 
     /**
      * @param  array<string, mixed>|null  $device  client.device from mobile logs
-     * @return array{device_platform: ?string, os_version: ?string, os_sdk: ?int, device_model: ?string, app_version: ?string}
+     * @return array{device_platform: ?string, os_version: ?string, os_sdk: ?int, device_model: ?string, device_brand: ?string, app_version: ?string}
      */
     public static function fromClientPayload(?array $device, mixed $appVersion = null): array
     {
@@ -54,6 +57,7 @@ class MobileTokenDeviceMeta
             'os_version' => $device['release'] ?? $device['system_version'] ?? $device['os_version'] ?? null,
             'os_sdk' => $device['sdk_int'] ?? $device['os_sdk'] ?? null,
             'device_model' => $device['model'] ?? null,
+            'device_brand' => $device['brand'] ?? $device['manufacturer'] ?? null,
             'app_version' => $appVersion,
         ]);
     }
@@ -91,7 +95,7 @@ class MobileTokenDeviceMeta
     }
 
     /**
-     * @param  array{device_platform?: ?string, os_version?: ?string, os_sdk?: ?int, device_model?: ?string, app_version?: ?string}  $meta
+     * @param  array{device_platform?: ?string, os_version?: ?string, os_sdk?: ?int, device_model?: ?string, device_brand?: ?string, app_version?: ?string}  $meta
      */
     public static function applyToToken(mixed $tokenRecord, array $meta): void
     {

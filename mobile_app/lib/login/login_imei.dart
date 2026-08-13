@@ -13,6 +13,7 @@ class MobileDeviceIdentity {
     this.osVersion,
     this.osSdk,
     this.deviceModel,
+    this.deviceBrand,
   });
 
   final String deviceId;
@@ -20,6 +21,7 @@ class MobileDeviceIdentity {
   final String? osVersion;
   final int? osSdk;
   final String? deviceModel;
+  final String? deviceBrand;
 }
 
 /// Picks a stable Android device id for server binding.
@@ -113,6 +115,7 @@ Future<MobileDeviceIdentity?> readMobileDeviceIdentity() async {
       osVersion: info.version.release,
       osSdk: info.version.sdkInt,
       deviceModel: info.model,
+      deviceBrand: info.brand.trim().isEmpty ? info.manufacturer : info.brand,
     );
   }
 
@@ -127,6 +130,7 @@ Future<MobileDeviceIdentity?> readMobileDeviceIdentity() async {
       platform: 'ios',
       osVersion: info.systemVersion,
       deviceModel: info.utsname.machine,
+      deviceBrand: 'Apple',
     );
   }
 
@@ -150,6 +154,9 @@ Future<Map<String, String>> loginDeviceMetaParams({
     }
     if (resolved.deviceModel != null && resolved.deviceModel!.trim().isNotEmpty) {
       params['device_model'] = resolved.deviceModel!.trim();
+    }
+    if (resolved.deviceBrand != null && resolved.deviceBrand!.trim().isNotEmpty) {
+      params['device_brand'] = resolved.deviceBrand!.trim();
     }
   }
 

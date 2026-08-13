@@ -12,8 +12,12 @@
                 <p class="text-gray-600">จัดการข้อมูลโรงพยาบาลที่เข้าร่วมโครงการ</p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('line-message-log.index') }}" class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50">
+                <a href="{{ route('hospitals.line-ids') }}" class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50">
                     <i class="fab fa-line mr-2 text-green-600"></i>
+                    สรุปไลน์ไอดี
+                </a>
+                <a href="{{ route('line-message-log.index') }}" class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50">
+                    <i class="fas fa-history mr-2 text-green-600"></i>
                     ประวัติ LINE
                 </a>
                 <a href="{{ route('hospital-types.index') }}" class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50">

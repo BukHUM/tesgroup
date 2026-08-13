@@ -12,10 +12,16 @@
                 <p class="text-gray-600">จัดการข้อมูลผู้ใช้งานในระบบ · บัตร QR ใช้รหัสพนักงาน</p>
             </div>
             @if(auth()->user()->hasWebPermission('users'))
-                <a href="{{ route('users.create') }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
-                    <i class="fas fa-plus mr-2"></i>
-                    เพิ่มผู้ใช้
-                </a>
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ route('users.mobile-devices') }}" class="inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                        <i class="fas fa-mobile-alt mr-2 text-sky-600"></i>
+                        สรุปโทรศัพท์มือถือ
+                    </a>
+                    <a href="{{ route('users.create') }}" class="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors">
+                        <i class="fas fa-plus mr-2"></i>
+                        เพิ่มผู้ใช้
+                    </a>
+                </div>
             @endif
         </div>
     </div>

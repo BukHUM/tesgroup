@@ -103,6 +103,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['web.permission:users,user'])->group(function () {
         Route::get('users/device-registration-requests', [UserController::class, 'deviceRegistrationRequests'])->name('users.device-registration-requests');
+        Route::get('users/mobile-devices', [\App\Http\Controllers\MobileDeviceSummaryController::class, 'index'])->name('users.mobile-devices');
         Route::post('users/device-registration-requests/{deviceRegistrationRequest}/approve', [UserController::class, 'approveDeviceRegistrationRequest'])->name('users.device-registration-requests.approve');
         Route::post('users/device-registration-requests/{deviceRegistrationRequest}/reject', [UserController::class, 'rejectDeviceRegistrationRequest'])->name('users.device-registration-requests.reject');
         Route::get('users/export', [UserController::class, 'export'])->name('users.export');
@@ -135,6 +136,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::middleware(['web.permission:hospitals'])->group(function () {
         Route::get('/line-message-log', [LineMessageLogController::class, 'index'])->name('line-message-log.index');
+        Route::get('hospitals/line-ids', [\App\Http\Controllers\HospitalLineIdSummaryController::class, 'index'])->name('hospitals.line-ids');
         Route::get('hospitals/export', [HospitalController::class, 'export'])->name('hospitals.export');
         Route::get('hospitals/export-factory-mapping', [HospitalController::class, 'exportFactoryMapping'])->name('hospitals.export-factory-mapping');
         Route::post('hospitals/import-factory-mapping/preview', [HospitalController::class, 'importFactoryMappingPreview'])->name('hospitals.import-factory-mapping.preview');
