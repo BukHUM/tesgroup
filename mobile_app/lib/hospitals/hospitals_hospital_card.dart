@@ -23,6 +23,7 @@ class HospitalsHospitalCard extends StatelessWidget {
     required this.onUnload,
     required this.onCollect,
     required this.onReprint,
+    this.onCancelStateChanged,
     this.activeDepartureTransactionId,
     this.selectionMode = false,
     this.selected = false,
@@ -44,6 +45,7 @@ class HospitalsHospitalCard extends StatelessWidget {
   final HospitalCardAction onUnload;
   final HospitalCardAction onCollect;
   final HospitalCardAction onReprint;
+  final VoidCallback? onCancelStateChanged;
   final double? distanceKm;
 
   Widget _distanceBadge() {
@@ -208,6 +210,7 @@ class HospitalsHospitalCard extends StatelessWidget {
                   onUnload: () async => onUnload(d),
                   onCollect: () async => onCollect(d),
                   onReprint: () => onReprint(d),
+                  onCancelStateChanged: onCancelStateChanged,
                 ),
               ],
             ),

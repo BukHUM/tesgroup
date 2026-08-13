@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutterapp/collection/collection_cancel_reason_sheet.dart';
+import 'package:flutterapp/collection/collection_cancel_request.dart';
 import 'package:flutterapp/hospitals/hospital_collection_action_state.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
@@ -26,6 +28,7 @@ class HospitalCollectionDetailActions extends StatefulWidget {
     required this.onUnload,
     required this.onCollect,
     required this.onReprint,
+    this.onCancelStateChanged,
   });
 
   final HospitalsModel d;
@@ -39,6 +42,7 @@ class HospitalCollectionDetailActions extends StatefulWidget {
   final VoidCallback onUnload;
   final VoidCallback onCollect;
   final Future<void> Function() onReprint;
+  final VoidCallback? onCancelStateChanged;
 
   @override
   State<HospitalCollectionDetailActions> createState() =>
@@ -222,6 +226,34 @@ class _HospitalCollectionDetailActionsState
     unawaited(widget.onCheckOut());
   }
 
+  Future<void> _onCancelPressed() async {
+    final picked = await showCollectionCancelReasonSheet(context);
+    if (picked == null || !mounted) return;
+    final txId = int.tryParse(widget.d.id) ?? 0;
+    if (txId < 1) return;
+    final result = await CollectionCancelApi().submit(
+      transactionId: txId,
+      reasonCode: picked.code,
+      reasonNote: picked.note,
+    );
+    if (!mounted) return;
+    await Services().alertOK(
+      context,
+      result.ok ? 'ส่งคำขอแล้ว' : 'ส่งคำขอไม่สำเร็จ',
+      result.message,
+    );
+    if (result.ok) {
+      widget.d.cancelRequest = result.request ??
+          CollectionCancelRequestInfo(
+            id: result.request?.id ?? 0,
+            status: 'pending',
+            reasonCode: picked.code,
+          );
+      widget.onCancelStateChanged?.call();
+      if (mounted) setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ui = _ui;
@@ -322,11 +354,12 @@ class _HospitalCollectionDetailActionsState
               if (ui.showCollect)
                 Expanded(
                   child: HospitalCollectionActionButton(
-                    label: 'เก็บขน',
+                    label: ui.collectLabel ?? 'เก็บขน',
                     subtitle: ui.enableCollect
-                        ? (ui.showCheckOut
-                            ? 'ทำต่อ / ลงชื่อ'
-                            : '${Services().fnnum(d.sumwg, 2)} กก')
+                        ? (ui.collectSubtitle ??
+                            (ui.showCheckOut
+                                ? 'ทำต่อ / ลงชื่อ'
+                                : '${Services().fnnum(d.sumwg, 2)} กก'))
                         : ui.workBlockedHint,
                     icon: HospitalCollectionActionIcons.collect,
                     gradientColors: AppGradients.factory,
@@ -348,6 +381,59 @@ class _HospitalCollectionDetailActionsState
             enabled: ui.enableReprint,
             dense: true,
             onPressed: () => unawaited(widget.onReprint()),
+          ),
+        ],
+        if (ui.cancelPending) ...[
+          const SizedBox(height: AppTheme.gapSm),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFEBEE),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              border: Border.all(color: const Color(0xFFEF9A9A)),
+            ),
+            child: Text(
+              'รอฝ่ายปฏิบัติการโรงอนุมัติยกเลิก'
+              '${widget.d.cancelRequest?.reasonLabel.isNotEmpty == true ? ' — ${widget.d.cancelRequest!.reasonLabel}' : ''}',
+              style: AppTheme.prompt(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFFB71C1C),
+              ),
+            ),
+          ),
+        ],
+        if (widget.d.cancelRequest?.isRejected == true &&
+            !ui.cancelPending) ...[
+          const SizedBox(height: AppTheme.gapSm),
+          Text(
+            'คำขอยกเลิกถูกปฏิเสธ'
+            '${widget.d.cancelRequest!.rejectReason.isNotEmpty ? ': ${widget.d.cancelRequest!.rejectReason}' : ''}',
+            style: AppTheme.prompt(
+              fontSize: 12,
+              color: const Color(0xFFC62828),
+            ),
+          ),
+        ],
+        if (ui.showCancelRequest) ...[
+          const SizedBox(height: AppTheme.gapSm),
+          OutlinedButton.icon(
+            onPressed: ui.enableCancelRequest
+                ? () => unawaited(_onCancelPressed())
+                : null,
+            icon: const Icon(Icons.cancel_outlined, size: 18),
+            label: Text(
+              'ขอยกเลิก',
+              style: AppTheme.prompt(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFC62828),
+              side: const BorderSide(color: Color(0xFFEF9A9A)),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+            ),
           ),
         ],
       ],

@@ -62,7 +62,7 @@ class HospitalWorkStepper extends StatelessWidget {
       done: emp.photosComplete,
       detail: emp.photoCount > 0
           ? '${emp.photoCount}/${emp.photosMax > 0 ? emp.photosMax : 5}'
-          : (isBag ? 'หลักฐานถุง' : null),
+          : (isBag ? 'ถุงแดง/กระเพาะ' : null),
     );
     final steps = <_StepUi>[
       if (!isBag)

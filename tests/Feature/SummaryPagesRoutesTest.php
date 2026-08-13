@@ -17,6 +17,20 @@ class SummaryPagesRoutesTest extends TestCase
         $this->assertContains('users/mobile-devices', $uris);
     }
 
+    public function test_collection_cancel_request_web_and_api_routes_exist(): void
+    {
+        $this->assertTrue(Route::has('collection-cancel-requests.index'));
+        $this->assertTrue(Route::has('collection-cancel-requests.approve'));
+        $this->assertTrue(Route::has('collection-cancel-requests.reject'));
+
+        $uris = collect(Route::getRoutes())->map(fn ($r) => $r->uri())->all();
+        $this->assertContains('collection-cancel-requests', $uris);
+        $this->assertContains('api/mobile/collection-cancel-requests', $uris);
+        $this->assertContains('api/mobile/collection-cancel-requests/{id}/approve', $uris);
+        $this->assertContains('api/mobile/collection-cancel-requests/{id}/reject', $uris);
+        $this->assertContains('api/deltanknoscanqrcode', $uris);
+    }
+
     public function test_get_user_login_accepts_post_for_device_meta(): void
     {
         $match = collect(Route::getRoutes())->first(function ($route) {

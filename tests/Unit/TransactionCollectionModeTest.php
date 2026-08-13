@@ -1,0 +1,33 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Support\TransactionCollectionMode;
+use PHPUnit\Framework\TestCase;
+
+class TransactionCollectionModeTest extends TestCase
+{
+    public function test_is_bag_only_for_n_only(): void
+    {
+        $this->assertTrue(TransactionCollectionMode::isBagOnly('N'));
+        $this->assertFalse(TransactionCollectionMode::isBagOnly('Y'));
+        $this->assertFalse(TransactionCollectionMode::isBagOnly('X'));
+    }
+
+    public function test_requires_departure_tank_scan_only_for_full_load(): void
+    {
+        $this->assertTrue(TransactionCollectionMode::requiresDepartureTankScan('Y'));
+        $this->assertFalse(TransactionCollectionMode::requiresDepartureTankScan('N'));
+        $this->assertFalse(TransactionCollectionMode::requiresDepartureTankScan('X'));
+        $this->assertFalse(TransactionCollectionMode::requiresDepartureTankScan(null));
+    }
+
+    public function test_bag_count_from_label(): void
+    {
+        $this->assertSame('ถุงติดเชื้อ x3', TransactionCollectionMode::bagRoundLabel(3));
+        $this->assertSame(3, TransactionCollectionMode::bagCountFromLabel('ถุงติดเชื้อ x3'));
+        $this->assertSame(1, TransactionCollectionMode::bagCountFromLabel('ถุงติดเชื้อ'));
+        $this->assertSame(1, TransactionCollectionMode::bagCountFromLabel(TransactionCollectionMode::BAG_VIRTUAL_QRCODE));
+        $this->assertSame(0, TransactionCollectionMode::bagCountFromLabel('01-1234567'));
+    }
+}

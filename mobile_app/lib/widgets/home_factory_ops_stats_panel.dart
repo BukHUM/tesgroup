@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/cache/home_stats_cache.dart';
+import 'package:flutterapp/collection/collection_cancel_ops_list_page.dart';
 import 'package:flutterapp/factory_visit/factory_visit_list_page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/widgets/home_collection_stats_grid.dart';
@@ -73,12 +74,21 @@ class _HomeFactoryOpsStatsPanelState extends State<HomeFactoryOpsStatsPanel> {
     );
   }
 
+  void _openCancelQueue() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const CollectionCancelOpsListPage(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final snap = _snap;
     final visits = snap?.pendingFactoryApprovalVisits ?? 0;
     final txs = snap?.pendingFactoryApprovalTransactions ?? 0;
     final approved = snap?.factoryApprovedVisitsToday ?? 0;
+    final cancels = snap?.pendingCollectionCancelRequests ?? 0;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -114,11 +124,11 @@ class _HomeFactoryOpsStatsPanelState extends State<HomeFactoryOpsStatsPanel> {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final cellW =
-                      (constraints.maxWidth - HomeCollectionStatsGrid.gridGap * 2) /
-                          3;
+                      (constraints.maxWidth - HomeCollectionStatsGrid.gridGap) /
+                          2;
                   final aspectRatio = cellW / HomeCollectionStatsGrid.cellHeight;
                   return GridView.count(
-                    crossAxisCount: 3,
+                    crossAxisCount: 2,
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     padding: EdgeInsets.zero,
@@ -129,6 +139,7 @@ class _HomeFactoryOpsStatsPanelState extends State<HomeFactoryOpsStatsPanel> {
                       _cell(
                         label: 'รอบรออนุมัติ',
                         value: visits,
+                        onTap: _openFactoryVisitList,
                         style: const HomeCollectionStatCellStyle(
                           background: Color(0xFFFFCC80),
                           border: AppTheme.warningDark,
@@ -138,6 +149,7 @@ class _HomeFactoryOpsStatsPanelState extends State<HomeFactoryOpsStatsPanel> {
                       _cell(
                         label: 'รายการรออนุมัติ',
                         value: txs,
+                        onTap: _openFactoryVisitList,
                         style: const HomeCollectionStatCellStyle(
                           background: Color(0xFFEF9A9A),
                           border: Color(0xFFC62828),
@@ -145,9 +157,20 @@ class _HomeFactoryOpsStatsPanelState extends State<HomeFactoryOpsStatsPanel> {
                         ),
                       ),
                       _cell(
+                        label: 'ขอยกเลิกเก็บขน',
+                        value: cancels,
+                        onTap: _openCancelQueue,
+                        style: const HomeCollectionStatCellStyle(
+                          background: Color(0xFFFFCCBC),
+                          border: Color(0xFFE64A19),
+                          valueColor: Color(0xFFBF360C),
+                        ),
+                      ),
+                      _cell(
                         label: 'อนุมัติแล้ว',
                         subtitle: 'วันนี้',
                         value: approved,
+                        onTap: _openFactoryVisitList,
                         style: const HomeCollectionStatCellStyle(
                           background: Color(0xFFC5E1A5),
                           border: AppTheme.successDark,
@@ -170,11 +193,12 @@ class _HomeFactoryOpsStatsPanelState extends State<HomeFactoryOpsStatsPanel> {
     String subtitle = '',
     required int value,
     required HomeCollectionStatCellStyle style,
+    required VoidCallback onTap,
   }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: _openFactoryVisitList,
+        onTap: onTap,
         borderRadius: BorderRadius.circular(AppTheme.radiusSm),
         child: Ink(
           decoration: BoxDecoration(

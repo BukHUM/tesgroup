@@ -54,6 +54,9 @@ class HospitalCollectionStatusVisual {
       return _enRouteFactory(d);
     }
     if (status == 'in_progress' || d.hasCheckedIn) {
+      if (d.cancelRequest?.isPending == true) {
+        return _cancelPending(d);
+      }
       return _checkedIn(d);
     }
     if (status == 'departing' || d.hasDeparted) {
@@ -136,6 +139,17 @@ class HospitalCollectionStatusVisual {
       phase: 'in_progress',
       label: 'เช็คอินแล้ว',
       icon: Icons.place_rounded,
+      steps: _flowSteps(d, currentIndex: 2),
+    );
+  }
+
+  static HospitalCollectionStatusVisual _cancelPending(HospitalsModel d) {
+    return _fromStatTone(
+      phase: 'cancel_pending',
+      label: 'รออนุมัติยกเลิก',
+      toneBg: HospitalCollectionStatColors.scheduledDueBg,
+      toneAccent: HospitalCollectionStatColors.scheduledDueAccent,
+      icon: Icons.hourglass_top_rounded,
       steps: _flowSteps(d, currentIndex: 2),
     );
   }

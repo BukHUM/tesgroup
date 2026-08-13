@@ -16,7 +16,7 @@ void main() {
     );
 
     expect(state.canPhotos, isTrue);
-    expect(state.photosSubtitle, contains('อย่างน้อย 1'));
+    expect(state.photosSubtitle, contains('ถุงแดง/กระเพาะ'));
     expect(state.canTesSign, isFalse);
 
     emp.photosComplete = true;
@@ -55,7 +55,7 @@ void main() {
     expect(state.weighLabel, 'ชั่งถุง');
     expect(
       state.weighSubtitle('3 ถุง', 'นน. 25.50 กก.'),
-      contains('จำนวนถุง + ชั่งรวม'),
+      contains('ชั่งได้หลายรอบ'),
     );
     expect(
       state.weighSubtitle('3 ถุง', 'นน. 25.50 กก.'),

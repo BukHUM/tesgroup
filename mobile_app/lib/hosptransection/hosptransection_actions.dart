@@ -267,12 +267,17 @@ class HosptransectionActions {
           parameters: parameters,
           btServices: scanQrBin.btSevices,
           scaleSession: scaleSession,
+          existingLines: session.datas,
         ),
       ),
     );
     if (!isMounted()) return;
-    if (lines == null || lines.isEmpty) {
+    if (lines == null) {
       weighFlowLog('openBagWeigh.cancelled');
+      return;
+    }
+    if (lines.isEmpty) {
+      weighFlowLog('openBagWeigh.empty');
       return;
     }
 

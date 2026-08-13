@@ -45,6 +45,14 @@ class EnsureMobileMenuAccess
             return $next($request);
         }
 
+        // ขอยกเลิกเก็บขน: พนักงานภาคสนามส่ง/ถอนผ่านเมนู collection
+        if ($menuKey === 'factory_visit'
+            && $this->isCollectionCancelFieldStaffPath($request)
+            && $gate->allows($user, 'collection')
+        ) {
+            return $next($request);
+        }
+
         return $gate->denyResponse($menuKey);
     }
 
@@ -78,5 +86,20 @@ class EnsureMobileMenuAccess
             '#^api/mobile/factory-visit/\d+/(approve|cargo-weights|request-weight-edit|reopen)(/|$)#',
             $path,
         );
+    }
+
+    /**
+     * Field staff: POST submit / withdraw. List + approve/reject stay factory_visit.
+     */
+    private function isCollectionCancelFieldStaffPath(Request $request): bool
+    {
+        if (! $request->isMethod('POST')) {
+            return false;
+        }
+
+        $path = trim($request->path(), '/');
+
+        return $path === 'api/mobile/collection-cancel-requests'
+            || (bool) preg_match('#^api/mobile/collection-cancel-requests/\d+/withdraw$#', $path);
     }
 }

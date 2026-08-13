@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use App\Models\TransactionWorker;
+use App\Models\Transaction;
 use App\Services\Mobile\MobileBagWeighService;
 use App\Support\TransactionCollectionMode;
 use Illuminate\Database\Schema\Blueprint;
@@ -99,7 +99,7 @@ class MobileBagWeighServiceTest extends TestCase
         ]);
 
         $tx = (object) DB::table('tb_transaction')->where('id', 10)->first();
-        $transaction = new \App\Models\Transaction((array) $tx);
+        $transaction = new Transaction((array) $tx);
         $transaction->id = 10;
         $transaction->exists = true;
 
@@ -115,6 +115,121 @@ class MobileBagWeighServiceTest extends TestCase
         $this->assertSame('25.50', number_format((float) $row->tank_waste_weight, 2, '.', ''));
         $this->assertStringContainsString('ถุงติดเชื้อ', (string) $row->qrcode);
         $this->assertSame('N', $row->is_scan);
+        $this->assertSame(3, (int) ($result['bag_count'] ?? 0));
+        $this->assertEqualsWithDelta(25.5, (float) ($result['total_weight_kg'] ?? 0), 0.001);
+    }
+
+    public function test_save_appends_second_round_and_sums_qty_and_weight(): void
+    {
+        $now = now();
+
+        DB::table('tb_user')->insert([
+            'id' => 5,
+            'uname' => 'drv',
+            'full_name' => 'Driver',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_tank_qrcde')->insert([
+            'id' => 900,
+            'qrcode' => TransactionCollectionMode::BAG_VIRTUAL_QRCODE,
+            'tank_weight' => 0,
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_transaction')->insert([
+            'id' => 10,
+            'waste_type_id' => 3,
+            'tankcar' => 'N',
+            'qty' => 0,
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $tx = (object) DB::table('tb_transaction')->where('id', 10)->first();
+        $transaction = new Transaction((array) $tx);
+        $transaction->id = 10;
+        $transaction->exists = true;
+
+        $service = app(MobileBagWeighService::class);
+        $first = $service->save($transaction, 3, 25.5, 5);
+        $this->assertTrue($first['ok']);
+
+        $second = $service->save($transaction, 2, 10.25, 5);
+        $this->assertTrue($second['ok']);
+        $this->assertSame(5, (int) ($second['bag_count'] ?? 0));
+        $this->assertEqualsWithDelta(35.75, (float) ($second['total_weight_kg'] ?? 0), 0.001);
+        $this->assertSame(5, (int) DB::table('tb_transaction')->where('id', 10)->value('qty'));
+
+        $active = DB::table('tb_transaction_dtl')
+            ->where('transaction_id', 10)
+            ->where('inactive', 0)
+            ->orderBy('seq')
+            ->get();
+        $this->assertCount(2, $active);
+        $this->assertSame(1, (int) $active[0]->seq);
+        $this->assertSame(2, (int) $active[1]->seq);
+        $this->assertSame('ถุงติดเชื้อ x3', (string) $active[0]->qrcode);
+        $this->assertSame('ถุงติดเชื้อ x2', (string) $active[1]->qrcode);
+        $this->assertSame(0, (int) DB::table('tb_transaction_dtl')->where('transaction_id', 10)->where('inactive', 1)->count());
+    }
+
+    public function test_save_replace_existing_inactivates_prior_rounds(): void
+    {
+        $now = now();
+
+        DB::table('tb_user')->insert([
+            'id' => 5,
+            'uname' => 'drv',
+            'full_name' => 'Driver',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_tank_qrcde')->insert([
+            'id' => 900,
+            'qrcode' => TransactionCollectionMode::BAG_VIRTUAL_QRCODE,
+            'tank_weight' => 0,
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('tb_transaction')->insert([
+            'id' => 10,
+            'waste_type_id' => 3,
+            'tankcar' => 'N',
+            'qty' => 0,
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $tx = (object) DB::table('tb_transaction')->where('id', 10)->first();
+        $transaction = new Transaction((array) $tx);
+        $transaction->id = 10;
+        $transaction->exists = true;
+
+        $service = app(MobileBagWeighService::class);
+        $this->assertTrue($service->save($transaction, 3, 25.5, 5)['ok']);
+        $this->assertTrue($service->save($transaction, 2, 10.0, 5)['ok']);
+
+        $replaced = $service->save($transaction, 4, 40.0, 5, replaceExisting: true);
+        $this->assertTrue($replaced['ok']);
+        $this->assertSame(4, (int) ($replaced['bag_count'] ?? 0));
+        $this->assertEqualsWithDelta(40.0, (float) ($replaced['total_weight_kg'] ?? 0), 0.001);
+        $this->assertSame(4, (int) DB::table('tb_transaction')->where('id', 10)->value('qty'));
+
+        $active = DB::table('tb_transaction_dtl')->where('transaction_id', 10)->where('inactive', 0)->get();
+        $this->assertCount(1, $active);
+        $this->assertSame('ถุงติดเชื้อ x4', (string) $active->first()->qrcode);
+        $this->assertSame(2, (int) DB::table('tb_transaction_dtl')->where('transaction_id', 10)->where('inactive', 1)->count());
     }
 
     public function test_rejects_non_bag_transaction(): void
@@ -131,7 +246,7 @@ class MobileBagWeighServiceTest extends TestCase
         ]);
 
         $tx = (object) DB::table('tb_transaction')->where('id', 11)->first();
-        $transaction = new \App\Models\Transaction((array) $tx);
+        $transaction = new Transaction((array) $tx);
         $transaction->id = 11;
         $transaction->exists = true;
 

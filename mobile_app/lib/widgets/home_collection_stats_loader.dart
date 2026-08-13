@@ -64,6 +64,11 @@ HomeCollectionStatsSnapshot homeCollectionStatsSnapshotFromApiRow(
         0,
     factoryApprovedVisitsToday:
         readHomeCollectionStatsInt(m, 'factory_approved_visits_today') ?? 0,
+    pendingCollectionCancelRequests: readHomeCollectionStatsInt(
+          m,
+          'pending_collection_cancel_requests',
+        ) ??
+        0,
     updatedAt: DateTime.now(),
   );
 }

@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\Concerns\MobileSimpleApiResult;
 use App\Http\Controllers\Api\Concerns\RespondsWithMobileJson;
 use App\Http\Controllers\Controller;
-use App\Services\Mobile\MobileTankNoScanService;
 use App\Services\Mobile\MobileTankForChangeService;
+use App\Services\Mobile\MobileTankNoScanService;
 use App\Services\Mobile\MobileTransactionDtlWriteService;
 use App\Services\Mobile\MobileTransactionEmpService;
 use Illuminate\Http\Request;
@@ -67,6 +67,7 @@ class MobileTransactionDetailController extends Controller
                 'message' => '',
                 'id' => $result['id'],
                 'tank_id' => $result['tank_id'],
+                'tank_code' => $result['tank_code'] ?? '',
                 'tank_weight' => $result['tank_weight'],
                 'qty_scan' => $result['qty_scan'],
                 'bin_fac' => $result['bin_fac'],
@@ -223,6 +224,27 @@ class MobileTransactionDetailController extends Controller
             report($e);
 
             return $this->mobileSimpleResult('false', [], 'ไม่สามารถลบรายการได้');
+        }
+    }
+
+    public function deleteTanknoScanQrcode(Request $request)
+    {
+        try {
+            $rowId = (int) ($request->input('id') ?? 0);
+            $result = $this->tankNoScan->removeHospitalDrop($rowId, (int) ($request->user()?->id ?? 1));
+            if (! ($result['ok'] ?? false)) {
+                return $this->mobileSimpleResult('false', [], (string) ($result['msg'] ?? 'ลบไม่สำเร็จ'));
+            }
+
+            return $this->mobileJsonResponse([
+                'fnsuccess' => 'true',
+                'data' => [],
+                'message' => (string) ($result['msg'] ?? 'ลบถังออกแล้ว'),
+            ]);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->mobileSimpleResult('false', [], 'ไม่สามารถลบถังได้');
         }
     }
 

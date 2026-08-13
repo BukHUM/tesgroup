@@ -1,3 +1,4 @@
+import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/offline/offline_transaction_draft.dart';
 
 /// Builds offline ingest request bodies from local drafts.
@@ -45,7 +46,8 @@ class OfflineTransactionPayloadBuilder {
     var bagCount = 0;
     var total = 0.0;
     for (final line in lines) {
-      bagCount++;
+      final fromLabel = TransactionCollectionMode.bagCountFromLabel(line.qrcode);
+      bagCount += fromLabel > 0 ? fromLabel : 1;
       total += double.tryParse(line.weightKg) ?? 0;
     }
     return {

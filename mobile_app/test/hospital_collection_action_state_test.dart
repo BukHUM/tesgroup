@@ -10,6 +10,7 @@ void main() {
     String sumwg = '0',
     String tankhos = '0',
     String qty = '0',
+    String tankcar = '',
     bool checkoutReady = false,
     String checkoutHint = '',
   }) {
@@ -21,6 +22,7 @@ void main() {
       sumwg: sumwg,
       tankhos: tankhos,
       qty: qty,
+      tankcar: tankcar,
       checkoutReady: checkoutReady,
       checkoutHint: checkoutHint,
     );
@@ -215,18 +217,37 @@ void main() {
     expect(active, '2');
   });
 
-  test('leg finished shows reprint only', () {
+  test('leg finished hides reprint and other actions', () {
     final ui = buildHospitalCollectionActionUi(
       d: row(status: 'en_route_factory'),
       activeDepartureTransactionId: null,
       withinCheckInRadius: false,
       checkingProximity: false,
     );
-    expect(ui.showReprint, isTrue);
-    expect(ui.enableReprint, isTrue);
-    expect(ui.hasAnyAction, isTrue);
+    expect(ui.showReprint, isFalse);
+    expect(ui.hasAnyAction, isFalse);
     expect(ui.showDepart, isFalse);
     expect(ui.showCheckOut, isFalse);
+  });
+
+  test('bag-only atHospital hides unload and labels collect as weigh bags', () {
+    final ui = buildHospitalCollectionActionUi(
+      d: row(
+        status: 'in_progress',
+        checkedInAt: '2026-06-04 10:00',
+        tankcar: 'N',
+        qty: '10',
+        checkoutHint: 'ยังไม่ชั่งน้ำหนัก',
+      ),
+      activeDepartureTransactionId: '1',
+      withinCheckInRadius: true,
+      checkingProximity: false,
+    );
+    expect(ui.showUnload, isFalse);
+    expect(ui.showCollect, isTrue);
+    expect(ui.enableCollect, isTrue);
+    expect(ui.collectLabel, 'ชั่งถุง');
+    expect(ui.collectSubtitle, 'ขยะโยน · เป้า 10 ถุง');
   });
 
   test('readOnlyMonitor hides all actions', () {

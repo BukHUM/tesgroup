@@ -4,6 +4,7 @@ namespace App\Services\Mobile;
 
 use App\Models\Dashboard;
 use App\Models\User;
+use App\Services\CollectionCancelRequestService;
 use App\Support\FactoryVisitStatus;
 use App\Support\SchemaCache;
 use App\Support\TransactionBacklogScope;
@@ -138,6 +139,8 @@ class MobileHomeCollectionStatsService
             'pending_factory_approval_visits' => $factoryOps['visits'],
             'pending_factory_approval_transactions' => $factoryOps['transactions'],
             'factory_approved_visits_today' => $factoryOps['approved_today'],
+            'pending_collection_cancel_requests' => app(CollectionCancelRequestService::class)
+                ->pendingCountForUser($user),
         ];
     }
 
@@ -353,6 +356,7 @@ class MobileHomeCollectionStatsService
             'pending_factory_approval_visits' => 0,
             'pending_factory_approval_transactions' => 0,
             'factory_approved_visits_today' => 0,
+            'pending_collection_cancel_requests' => 0,
         ];
     }
 }

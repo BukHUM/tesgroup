@@ -5,6 +5,7 @@ class TankChangeModel {
   String id;
   String tankid;
   String qr;
+  String tankCode;
   String tankweight;
   String onsite;
   String qtyscan;
@@ -14,10 +15,19 @@ class TankChangeModel {
     this.id = '',
     this.tankid = '',
     this.qr = '',
+    this.tankCode = '',
     this.tankweight = '',
     this.onsite = '',
     this.qtyscan = '',
   });
+
+  String get displayCode {
+    final code = tankCode.trim();
+    if (code.isNotEmpty && code != 'null') {
+      return code;
+    }
+    return qr;
+  }
 
   List<TankChangeModel> toMyLIST(dynamic json, dynamic newData) {
     final List<TankChangeModel> data = <TankChangeModel>[];
@@ -36,6 +46,7 @@ class TankChangeModel {
       id: json['id'].toString(),
       tankid: (json['tank_id'] ?? json['qr_id'])?.toString() ?? '',
       qr: json['qr'].toString(),
+      tankCode: (json['tank_code'] ?? json['qr'])?.toString() ?? '',
       tankweight: json['tank_weight'].toString(),
       onsite: json['onsite']?.toString() ?? '',
       qtyscan: json['qty_scan'].toString(),

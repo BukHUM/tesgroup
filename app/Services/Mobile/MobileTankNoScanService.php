@@ -2,9 +2,8 @@
 
 namespace App\Services\Mobile;
 
-use App\Support\SchemaCache;
-
 use App\Models\User;
+use App\Support\SchemaCache;
 use Illuminate\Support\Facades\DB;
 
 class MobileTankNoScanService
@@ -196,6 +195,7 @@ class MobileTankNoScanService
             'ok' => true,
             'id' => $id,
             'tank_id' => (int) $tank->id,
+            'tank_code' => trim((string) ($tank->tank_code ?? $qr)),
             'tank_weight' => $payload['tank_weight'],
             'qty_scan' => $qtyScan,
             'bin_fac' => $facId > 0
@@ -308,6 +308,51 @@ class MobileTankNoScanService
     }
 
     /**
+     * Soft-delete a hospital drop scan and put the tank back on the truck.
+     *
+     * @return array{ok: bool, msg: string}
+     */
+    public function removeHospitalDrop(int $rowId, int $updateBy): array
+    {
+        if ($rowId < 1 || ! SchemaCache::hasTable('tb_tank_no_scan')) {
+            return ['ok' => false, 'msg' => 'ไม่พบรายการถัง'];
+        }
+
+        $row = DB::table('tb_tank_no_scan')
+            ->where('id', $rowId)
+            ->where('inactive', 0)
+            ->first();
+        if ($row === null) {
+            return ['ok' => false, 'msg' => 'ไม่พบรายการถัง'];
+        }
+        if ((string) $row->dt_group !== 'hos') {
+            return ['ok' => false, 'msg' => 'ลบได้เฉพาะถังที่ลงโรงพยาบาล'];
+        }
+
+        $now = now();
+        DB::table('tb_tank_no_scan')
+            ->where('id', $rowId)
+            ->update(['inactive' => 1, 'updated_at' => $now]);
+
+        $carScan = DB::table('tb_tank_no_scan')
+            ->where('qr_id', (int) $row->qr_id)
+            ->where('dt_group', 'car')
+            ->orderByDesc('id')
+            ->first();
+        if ($carScan !== null) {
+            DB::table('tb_tank_no_scan')
+                ->where('id', $carScan->id)
+                ->update(['inactive' => 0, 'updated_at' => $now]);
+        }
+
+        if ($updateBy > 0) {
+            $this->listCache->forgetForUser($updateBy);
+        }
+
+        return ['ok' => true, 'msg' => 'ลบถังออกแล้ว'];
+    }
+
+    /**
      * Bins for mobiletankforchange (group1 / group2 lists).
      *
      * @return list<array<string, mixed>>
@@ -330,6 +375,7 @@ class MobileTankNoScanService
                 's.id',
                 's.qr_id',
                 's.qr',
+                't.tank_code',
                 's.tank_weight',
                 's.newscan',
                 's.onsite',
@@ -347,11 +393,14 @@ class MobileTankNoScanService
         $out = [];
         $no = count($rows);
         foreach ($rows as $row) {
+            $tankCode = trim((string) ($row->tank_code ?? ''));
+            $qr = trim((string) $row->qr);
             $out[] = [
                 'no' => (string) $no,
                 'id' => (string) $row->id,
                 'qr_id' => (string) $row->qr_id,
-                'qr' => (string) $row->qr,
+                'qr' => $qr,
+                'tank_code' => $tankCode !== '' ? $tankCode : $qr,
                 'tank_weight' => (string) $row->tank_weight,
                 'onsite' => (string) ($row->onsite ?? ''),
                 'newscan' => (string) ($row->newscan ?? '0'),

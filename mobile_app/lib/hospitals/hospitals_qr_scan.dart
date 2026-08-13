@@ -34,8 +34,7 @@ void handleHospitalQrScan({
       if (foundHos == 1 && hos != null) {
         final mustUnloadFirst =
             !MobileAppPolicy.bypassHospitalUnloadRequirement() &&
-                hospitalHasQtyTarget(hos) &&
-                !hospitalUnloadRequirementMet(hos);
+                hospitalRequiresUnloadBeforeCollect(hos);
         if (mustUnloadFirst) {
           actions.gotoChangePage(hos);
         } else {

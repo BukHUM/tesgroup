@@ -89,7 +89,7 @@
             <x-settings.toggle-row
                 name="mobile_require_tank_on_truck_before_departure"
                 label="สแกนถังขึ้นรถ"
-                hint="ต้องสแกนถังขึ้นรถที่หน้าเช็คอินเตรียมงานอย่างน้อย 1 ถังก่อนเดินทาง"
+                hint="ต้องสแกนถังขึ้นรถที่หน้าเช็คอินเตรียมงานอย่างน้อย 1 ถังก่อนเดินทาง — ยกเว้นเมื่องานวันนี้ของทีมเป็นห้ามขนย้ายถัง หรือขนย้ายบางส่วน ทั้งหมด"
                 :checked="$checked('mobile_require_tank_on_truck_before_departure')"
             />
         </div>

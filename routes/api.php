@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\HospitalController;
 use App\Http\Controllers\Api\MobileAppLogController;
 use App\Http\Controllers\Api\MobileAuxiliaryDataController;
 use App\Http\Controllers\Api\MobileBacklogResolutionController;
+use App\Http\Controllers\Api\MobileCollectionCancelRequestController;
 use App\Http\Controllers\Api\MobileCollectionListController;
 use App\Http\Controllers\Api\MobileConfigController;
 use App\Http\Controllers\Api\MobileDamageController;
@@ -156,6 +157,7 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     }
     Route::post('/mobiletankforchange', [MobileTransactionDetailController::class, 'getTankScanForChange']);
     Route::post('/savetanknoscanqrcode', [MobileTransactionDetailController::class, 'saveTanknoScanQrcode']);
+    Route::post('/deltanknoscanqrcode', [MobileTransactionDetailController::class, 'deleteTanknoScanQrcode']);
     foreach (['/transactiondtl/save', '/transectiondtl/save'] as $mobileDtlSavePath) {
         Route::post($mobileDtlSavePath, [MobileTransactionDetailController::class, 'saveTransactionDtl']);
     }
@@ -226,6 +228,12 @@ Route::middleware(['auth:sanctum', 'mobile.maintenance', 'mobile.menu'])->group(
     Route::post('/mobile/transaction/check-out', [MobileLineController::class, 'checkOut']);
     Route::get('/mobile/transactions/backlog-reasons', [MobileBacklogResolutionController::class, 'reasonOptions']);
     Route::post('/mobile/transactions/resolve-backlog', [MobileBacklogResolutionController::class, 'resolve']);
+
+    Route::get('/mobile/collection-cancel-requests', [MobileCollectionCancelRequestController::class, 'index']);
+    Route::post('/mobile/collection-cancel-requests', [MobileCollectionCancelRequestController::class, 'store']);
+    Route::post('/mobile/collection-cancel-requests/{id}/approve', [MobileCollectionCancelRequestController::class, 'approve'])->whereNumber('id');
+    Route::post('/mobile/collection-cancel-requests/{id}/reject', [MobileCollectionCancelRequestController::class, 'reject'])->whereNumber('id');
+    Route::post('/mobile/collection-cancel-requests/{id}/withdraw', [MobileCollectionCancelRequestController::class, 'withdraw'])->whereNumber('id');
     // Alias ให้ตรงสไตล์ path อื่นของแอป (hos/fac) — บาง proxy ที่ staging
     // จัดการ /api/mobile/transactions/* แปลก ทำให้มือถือได้ 502 + body 405
     foreach (['/mobiletransaction/resolve-backlog', '/mobiletransection/resolve-backlog'] as $resolveBacklogPath) {

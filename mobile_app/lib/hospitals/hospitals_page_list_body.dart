@@ -58,6 +58,7 @@ class HospitalsPageListBody extends StatelessWidget {
     this.userLng,
     this.userinfo,
     this.collectionReadOnlyMonitor = false,
+    this.onCancelStateChanged,
   });
 
   final ScrollController scrollController;
@@ -106,6 +107,7 @@ class HospitalsPageListBody extends StatelessWidget {
   final double? userLng;
   final dynamic userinfo;
   final bool collectionReadOnlyMonitor;
+  final VoidCallback? onCancelStateChanged;
 
   double? _distanceFor(HospitalsModel d) {
     final lat = userLat;
@@ -135,6 +137,7 @@ class HospitalsPageListBody extends StatelessWidget {
       onUnload: onUnload,
       onCollect: onCollect,
       onReprint: onReprint,
+      onCancelStateChanged: onCancelStateChanged,
       distanceKm: _distanceFor(d),
     );
   }

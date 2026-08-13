@@ -255,8 +255,7 @@ class HospitalsCollectionActions {
 
   Future<void> gotoEmpScanPage(HospitalsModel parameters) async {
     if (!MobileAppPolicy.bypassHospitalUnloadRequirement(userinfo) &&
-        hospitalHasQtyTarget(parameters) &&
-        !hospitalUnloadRequirementMet(parameters)) {
+        hospitalRequiresUnloadBeforeCollect(parameters)) {
       await Services().alertOK(
         context,
         'ลงถังไม่ครบ!!!',

@@ -69,7 +69,7 @@ class HosptransectionWorkBottomState {
 
   String weighSubtitle(String countLabel, String weightLabel) {
     if (isBagOnly) {
-      return 'จำนวนถุง + ชั่งรวม · $countLabel / $weightLabel';
+      return 'ชั่งได้หลายรอบ · $countLabel / $weightLabel';
     }
     return 'สแกน QR → ชั่ง → ยืนยัน · $countLabel / $weightLabel';
   }
@@ -78,6 +78,9 @@ class HosptransectionWorkBottomState {
     if (!isBagOnly && !hasWeighed) return 'ชั่งก่อน';
     if (photosAtMax) return 'ครบ $photosMax รูป';
     if (photosComplete) return '$photoCount/$photosMax รูป · เพิ่มได้อีก';
+    if (isBagOnly) {
+      return 'ถุงแดง/กระเพาะ ก่อนเช็คเอาท์';
+    }
     return 'อย่างน้อย $minPhotosRequired รูป (สูงสุด $photosMax)';
   }
 

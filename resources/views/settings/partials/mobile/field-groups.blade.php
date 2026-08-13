@@ -123,19 +123,30 @@
 
     <x-settings.toggle-row
         name="mobile_skip_hospital_tank_qr_check"
-        label="ข้ามการตรวจ QR ถังที่วางไว้ที่โรงพยาบาล (โหมดทดสอบ)"
-        hint="ปิด (ค่าเริ่มต้น) = ชั่ง/ขึ้นรถได้เฉพาะถังที่เคยลงที่ รพ. นี้แล้ว · เปิด = ใช้ทดสอบนอกหน้างานได้ (ถังต้องมีในระบบ) · แอปและ API ใช้ค่าเดียวกัน"
+        label="ทดสอบ: สแกนถังที่ไม่ได้วางไว้ที่โรงพยาบาลนี้ได้"
         hint-in-details
         :checked="$checked('mobile_skip_hospital_tank_qr_check')"
-    />
+    >
+        <x-slot:details>
+            <p><span class="font-medium text-gray-800">หมายความว่า</span> — ปกติตอนชั่ง ขึ้นรถ หรือนำถังลงโรงพยาบาล ระบบจะตรวจว่าถังตรง รพ. และยังไม่ถูกสแกนลงซ้ำ เปิดข้อนี้เพื่อข้ามการตรวจนี้ตอนทดสอบ</p>
+            <p><span class="font-medium text-gray-800">ปิด (ค่าเริ่มต้น)</span> — ชั่งหรือขึ้นรถได้เฉพาะถังที่เคยวางไว้ที่ รพ. นี้แล้ว และนำลงซ้ำไม่ได้</p>
+            <p><span class="font-medium text-gray-800">เปิด</span> — ทดสอบนอกหน้างานได้ สแกนถังที่มีในระบบใบไหนก็ได้ รวมสแกนลงซ้ำ · อย่าเปิดบนงานจริง</p>
+        </x-slot:details>
+    </x-settings.toggle-row>
 
     <x-settings.toggle-row
         name="mobile_require_prev_day_tank_on_truck"
-        label="บังคับสแกนถังขึ้นรถเฉพาะชุดที่ทีมรถใช้งานเมื่อวาน"
-        hint="ปิด (ค่าเริ่มต้น) = ขึ้นรถได้ตามเกณฑ์เดิม · เปิด = วันถัดไปโหลดได้เฉพาะถังที่รถคันนี้สแกนขึ้นรถเมื่อวาน · เช้าวันแรกของรถ (ยังไม่เคยมีประวัติก่อนวันนี้) ข้ามล็อกนี้ · โหมดฝึก/ข้ามตรวจ QR ถังจะไม่บังคับ"
+        label="วันนี้ขึ้นรถได้เฉพาะถังที่รถคันนี้ใช้เมื่อวาน"
         hint-in-details
         :checked="$checked('mobile_require_prev_day_tank_on_truck')"
-    />
+    >
+        <x-slot:details>
+            <p><span class="font-medium text-gray-800">หมายความว่า</span> — ให้รถคันเดิมหมุนใช้ถังชุดเดิม ไม่ให้นำถังชุดใหม่ขึ้นรถจนกว่าจะเป็นชุดที่รถคันนี้ใช้เมื่อวาน</p>
+            <p><span class="font-medium text-gray-800">ปิด (ค่าเริ่มต้น)</span> — ขึ้นรถได้ตามเกณฑ์ปกติ</p>
+            <p><span class="font-medium text-gray-800">เปิด</span> — เช้าวันใหม่ต้องเอาถังชุดเดียวกับที่รถคันนี้ขึ้นรถเมื่อวาน</p>
+            <p><span class="font-medium text-gray-800">ไม่บังคับเมื่อ</span> — วันแรกของรถที่ยังไม่มีประวัติ · หรือเปิดโหมดฝึก · หรือเปิดข้อทดสอบด้านบน</p>
+        </x-slot:details>
+    </x-settings.toggle-row>
 
     <x-settings.toggle-row
         name="mobile_allow_cross_route_equipment"
@@ -280,7 +291,7 @@
     <x-settings.toggle-row
         name="mobile_require_tank_on_truck_before_departure"
         label="บังคับสแกนถังขึ้นรถ"
-        hint="ต้องสแกนถังขึ้นรถอย่างน้อย 1 ถังก่อนเดินทาง"
+        hint="ต้องสแกนถังขึ้นรถอย่างน้อย 1 ถังก่อนเดินทาง — ยกเว้นเมื่องานวันนี้ของทีมเป็นห้ามขนย้ายถัง หรือขนย้ายบางส่วน ทั้งหมด"
         hint-in-details
         :checked="$checked('mobile_require_tank_on_truck_before_departure')"
     />

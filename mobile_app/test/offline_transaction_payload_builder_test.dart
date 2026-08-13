@@ -44,6 +44,23 @@ void main() {
     expect(body['total_weight_kg'], 18.5);
   });
 
+  test('bagWeightsBody sums bag counts from round labels', () {
+    final body = OfflineTransactionPayloadBuilder.bagWeightsBody([
+      OfflineDraftLine(
+        qrcode: 'ถุงติดเชื้อ x3',
+        qrId: '0',
+        weightKg: '25.5',
+      ),
+      OfflineDraftLine(
+        qrcode: 'ถุงติดเชื้อ x2',
+        qrId: '0',
+        weightKg: '10.25',
+      ),
+    ]);
+    expect(body['bag_count'], 5);
+    expect(body['total_weight_kg'], 35.75);
+  });
+
   test('weightsBody builds tank lines for normal mode', () {
     final draft = OfflineTransactionDraft(
       clientTxnId: '550e8400-e29b-41d4-a716-446655440000',

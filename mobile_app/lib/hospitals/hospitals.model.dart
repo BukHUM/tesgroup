@@ -1,3 +1,5 @@
+import 'package:flutterapp/collection/collection_cancel_request.dart';
+import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/utils/transaction_ref_no.dart';
 
 class HospitalsModel {
@@ -47,6 +49,7 @@ class HospitalsModel {
     String checkoutHint;
     /// ชั่งทั้งคัน (gross → นำถังลง → tare) เสร็จแล้ว — ปิดปุ่มชั่งทั้งคัน/นำถังลง
     bool factoryWeighingComplete;
+    CollectionCancelRequestInfo? cancelRequest;
 
     HospitalsModel({
       this.id = '',
@@ -88,6 +91,7 @@ class HospitalsModel {
       this.checkoutReady = false,
       this.checkoutHint = '',
       this.factoryWeighingComplete = false,
+      this.cancelRequest,
     });
 
     bool isAssignedToUser(int userId) {
@@ -145,7 +149,7 @@ class HospitalsModel {
       timeout: json['time_out'].toString(),
       carid: json['car_id'].toString(),
       carno: json['car_no'].toString(),
-      tankcar: json['tankcar'].toString(),
+      tankcar: TransactionCollectionMode.normalize(json['tankcar']?.toString()),
       qty: json['qty'].toString(),
       transactionQty: json['transaction_qty']?.toString() ?? '',
       zoneid: json['zone_id'].toString(),
@@ -162,6 +166,7 @@ class HospitalsModel {
       checkoutReady: _parseBool(json['checkout_ready']),
       checkoutHint: json['checkout_hint']?.toString() ?? '',
       factoryWeighingComplete: _parseBool(json['factory_weighing_complete']),
+      cancelRequest: CollectionCancelRequestInfo.tryParse(json['cancel_request']),
     );
   }
 
@@ -231,6 +236,9 @@ class HospitalsModel {
       data['checkout_ready']=checkoutReady;
       data['checkout_hint']=checkoutHint;
       data['factory_weighing_complete']=factoryWeighingComplete;
+      if (cancelRequest != null) {
+        data['cancel_request'] = cancelRequest!.toJson();
+      }
     return data;
   }
 
@@ -271,7 +279,7 @@ class HospitalsModel {
       timeout: json['time_out']?.toString() ?? '',
       carid: json['car_id']?.toString() ?? '',
       carno: json['car_no']?.toString() ?? '',
-      tankcar: json['tankcar']?.toString() ?? '',
+      tankcar: TransactionCollectionMode.normalize(json['tankcar']?.toString()),
       qty: json['qty']?.toString() ?? '',
       transactionQty: json['transaction_qty']?.toString() ?? '',
       zoneid: json['zone_id']?.toString() ?? '',
@@ -287,6 +295,7 @@ class HospitalsModel {
       checkoutReady: _parseBool(json['checkout_ready']),
       checkoutHint: json['checkout_hint']?.toString() ?? '',
       factoryWeighingComplete: _parseBool(json['factory_weighing_complete']),
+      cancelRequest: CollectionCancelRequestInfo.tryParse(json['cancel_request']),
     );
   }
 

@@ -6,6 +6,7 @@ import 'package:flutterapp/change/change.model.dart';
 import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutterapp/debug/debug_log_page.dart';
@@ -118,6 +119,7 @@ class _ChangeState extends State<Change> {
             AppTheme.primary600,
             AppTheme.primary500,
             fullWidth: true,
+            showDelete: true,
           ),
         ],
       ),
@@ -325,6 +327,7 @@ class _ChangeState extends State<Change> {
     Color headColor,
     Color dataColor, {
     bool fullWidth = false,
+    bool showDelete = false,
   }) {
     int i = 1;
     List<TankChangeModel> dataGroup = <TankChangeModel>[];
@@ -336,23 +339,28 @@ class _ChangeState extends State<Change> {
       }
     }
 
+    final rowH = showDelete ? 36.0 : 28.0;
     return SizedBox(
       width: double.infinity,
       child: DataTable(
         horizontalMargin: 0.0,
         headingRowHeight: 28.0,
-        dataRowMinHeight: 28,
-        dataRowMaxHeight: 28,
+        dataRowMinHeight: rowH,
+        dataRowMaxHeight: rowH,
         columnSpacing: 0,
         columns: [
           DataColumn(
-            label: Text('คิวอาร์โค้ด', style: AppTheme.prompt(color: headColor, fontSize: 11)),
+            label: Text('รหัสถัง', style: AppTheme.prompt(color: headColor, fontSize: 11)),
             numeric: false,
           ),
           DataColumn(
             label: Text('นน.ถัง(กก.)', style: AppTheme.prompt(color: headColor, fontSize: 11)),
             numeric: true,
           ),
+          if (showDelete)
+            DataColumn(
+              label: Text('ลบ', style: AppTheme.prompt(color: headColor, fontSize: 11)),
+            ),
         ],
         rows: dataGroup
             .map(
@@ -362,12 +370,13 @@ class _ChangeState extends State<Change> {
                     Container(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        (data.id == '0' ? '(?)   ' : '${data.no}.  ') + data.qr,
+                        (data.id == '0' ? '(?)   ' : '${data.no}.  ') +
+                            data.displayCode,
                         style: AppTheme.prompt(color: dataColor, fontSize: 11.0),
                       ),
                     ),
                     onTap: () {
-                      appDebugLog('Selected ${data.qr}');
+                      appDebugLog('Selected ${data.displayCode}');
                     },
                   ),
                   DataCell(
@@ -382,6 +391,18 @@ class _ChangeState extends State<Change> {
                       appDebugLog('Selected ${data.tankweight}');
                     },
                   ),
+                  if (showDelete)
+                    DataCell(
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                        color: AppTheme.error,
+                        tooltip: 'ลบถัง',
+                        onPressed: () => unawaited(_onDeleteDroppedTank(data)),
+                      ),
+                    ),
                 ],
               ),
             )
@@ -458,10 +479,15 @@ class _ChangeState extends State<Change> {
         widget.parameters,
         dataGroup2,
         gps,
+        alreadyDropped: dataGroup1,
       );
       if (!mounted || res == null) return;
 
       final qr = res.qr;
+      if (!MobileAppPolicy.skipHospitalTankQrCheck() &&
+          TankChangeService().hasQrCode(qr, dataGroup1)) {
+        return;
+      }
       final tmpDataGroup = dataGroup2.where((tmp) => tmp.qr != qr).toList();
       setState(() {
         dataGroup1.add(res);
@@ -545,6 +571,35 @@ class _ChangeState extends State<Change> {
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _onDeleteDroppedTank(TankChangeModel tank) async {
+    final confirmed = await Services().showDialogConfirm(
+      context,
+      'ลบถัง',
+      'ยืนยันลบถัง「${tank.displayCode}」ออกจากรายการนี้?',
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    setState(() => _isScanning = true);
+    try {
+      final ok = await TankChangeService().removeHospitalDrop(
+        context: context,
+        tank: tank,
+      );
+      if (!mounted || !ok) {
+        return;
+      }
+      setState(() {
+        dataGroup1 = dataGroup1.where((t) => t.id != tank.id).toList();
+        qty = _countBins(dataGroup1).toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isScanning = false);
       }
     }
   }

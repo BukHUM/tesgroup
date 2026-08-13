@@ -285,6 +285,79 @@ class MobileTankDownScanGuardTest extends TestCase
         $this->assertTrue($carResult['ok'] ?? false);
     }
 
+    public function test_hos_duplicate_allowed_when_skip_hospital_qr_check_enabled(): void
+    {
+        DB::table('tb_app_settings')->insert([
+            'key' => 'mobile_skip_hospital_tank_qr_check',
+            'value' => '1',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $tankId = $this->seedTank('GUARD-TEST-SKIP-DUP');
+        $now = now();
+
+        DB::table('tb_tank_no_scan')->insert([
+            'inactive' => 0,
+            'qr_id' => $tankId,
+            'qr' => 'GUARD-TEST-SKIP-DUP',
+            'tn_id' => 7001,
+            'dt_group' => 'hos',
+            'group_id' => 1,
+            'tank_weight' => 10,
+            'newscan' => '1',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $result = app(MobileTankNoScanService::class)->save([
+            'qr' => 'GUARD-TEST-SKIP-DUP',
+            'tn_id' => 7001,
+            'dt_group' => 'hos',
+            'group_id' => 1,
+        ], 1);
+
+        $this->assertTrue($result['ok'] ?? false, (string) ($result['msg'] ?? ''));
+    }
+
+    public function test_remove_hospital_drop_restores_tank_onto_truck(): void
+    {
+        $tankId = $this->seedTank('GUARD-TEST-REMOVE');
+        $now = now();
+
+        $carId = (int) DB::table('tb_tank_no_scan')->insertGetId([
+            'inactive' => 1,
+            'qr_id' => $tankId,
+            'qr' => 'GUARD-TEST-REMOVE',
+            'tn_id' => 8001,
+            'dt_group' => 'car',
+            'group_id' => 44,
+            'tank_weight' => 10,
+            'newscan' => '1',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $hosId = (int) DB::table('tb_tank_no_scan')->insertGetId([
+            'inactive' => 0,
+            'qr_id' => $tankId,
+            'qr' => 'GUARD-TEST-REMOVE',
+            'tn_id' => 8001,
+            'dt_group' => 'hos',
+            'group_id' => 1,
+            'tank_weight' => 10,
+            'newscan' => '1',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $result = app(MobileTankNoScanService::class)->removeHospitalDrop($hosId, 1);
+
+        $this->assertTrue($result['ok'], $result['msg'] ?? '');
+        $this->assertSame(1, (int) DB::table('tb_tank_no_scan')->where('id', $hosId)->value('inactive'));
+        $this->assertSame(0, (int) DB::table('tb_tank_no_scan')->where('id', $carId)->value('inactive'));
+    }
+
     public function test_down_scan_guard_allows_fac_scan_when_fac_row_still_active(): void
     {
         $tankId = $this->seedTank('GUARD-TEST-FAC2');

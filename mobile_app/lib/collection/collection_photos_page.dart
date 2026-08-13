@@ -4,6 +4,7 @@ import 'package:flutterapp/collection/collection_photo_capture.dart';
 import 'package:flutterapp/collection/sign_confirm_flow.dart';
 import 'package:flutterapp/utils/mobile_sign_mode_policy.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/widgets/tes_shell.dart';
@@ -117,6 +118,14 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
           const SizedBox(height: 12),
           if (_loading || _uploading)
             const LinearProgressIndicator(),
+          if (TransactionCollectionMode.isBagOnly(widget.parameters.tankcar))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'ถ่ายรูปถุงขยะแดง / กระเพาะก่อนเช็คเอาท์ — อย่างน้อย 1 รูป',
+                style: AppTheme.prompt(fontSize: 14, color: AppTheme.gray700, height: 1.4),
+              ),
+            ),
           Text(
             'รูปที่อัปโหลด: $_photoCount / $_photosMax (อย่างน้อย 1 รูป)',
             style: AppTheme.prompt(fontSize: 14),

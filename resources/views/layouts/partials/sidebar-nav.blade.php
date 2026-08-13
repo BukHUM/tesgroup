@@ -2,7 +2,7 @@
     $navUser = Auth::user();
     $canStaffAdminMenu = $navUser->hasWebPermission('users') || $navUser->canManageRoles();
     $isUserAdminSection = request()->routeIs('users.*') || request()->routeIs('roles.*');
-    $isTransactionsSection = request()->routeIs('transactions.*', 'collection-satisfaction.*', 'factory-visits.*');
+    $isTransactionsSection = request()->routeIs('transactions.*', 'collection-satisfaction.*', 'factory-visits.*', 'collection-cancel-requests.*');
     $isHospitalsSection = request()->routeIs('hospitals.*', 'hospital-types.*', 'hospitals.billing-rules*');
     $isParentZonesSection = request()->routeIs('parent-zones.regions.*')
         || request()->routeIs('parent-zones.routes.*')
@@ -106,6 +106,12 @@
                    data-tooltip="รายการที่โรงกำจัด">
                     <i class="fas fa-weight {{ request()->routeIs('factory-visits.*') ? '' : 'text-indigo-500' }}"></i>
                     <span class="sidebar-text">รายการที่โรงกำจัด</span>
+                </a>
+                <a href="{{ route('collection-cancel-requests.index') }}"
+                   class="tes-nav-link tes-nav-link--child {{ request()->routeIs('collection-cancel-requests.*') ? 'tes-nav-link--active' : '' }}"
+                   data-tooltip="ขอยกเลิกเก็บขน">
+                    <i class="fas fa-ban {{ request()->routeIs('collection-cancel-requests.*') ? '' : 'text-rose-500' }}"></i>
+                    <span class="sidebar-text">ขอยกเลิกเก็บขน</span>
                 </a>
             </div>
         </div>

@@ -17,6 +17,7 @@ class HomeCollectionStatsSnapshot {
     this.pendingFactoryApprovalVisits = 0,
     this.pendingFactoryApprovalTransactions = 0,
     this.factoryApprovedVisitsToday = 0,
+    this.pendingCollectionCancelRequests = 0,
   });
 
   final String statDate;
@@ -34,6 +35,7 @@ class HomeCollectionStatsSnapshot {
   final int pendingFactoryApprovalVisits;
   final int pendingFactoryApprovalTransactions;
   final int factoryApprovedVisitsToday;
+  final int pendingCollectionCancelRequests;
 
   bool get isCacheable =>
       isMobileSuperUser || (isEmployeeScoped && userId > 0);
@@ -58,6 +60,7 @@ class HomeCollectionStatsSnapshot {
         'pending_factory_approval_transactions':
             pendingFactoryApprovalTransactions,
         'factory_approved_visits_today': factoryApprovedVisitsToday,
+        'pending_collection_cancel_requests': pendingCollectionCancelRequests,
       };
 
   factory HomeCollectionStatsSnapshot.fromMap(
@@ -87,6 +90,7 @@ class HomeCollectionStatsSnapshot {
       pendingFactoryApprovalTransactions:
           i('pending_factory_approval_transactions'),
       factoryApprovedVisitsToday: i('factory_approved_visits_today'),
+      pendingCollectionCancelRequests: i('pending_collection_cancel_requests'),
       updatedAt: updatedAt,
     );
   }

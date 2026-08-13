@@ -1,3 +1,4 @@
+import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
@@ -32,6 +33,11 @@ class HospitalCollectionActionUi {
     this.departLabel,
     this.departSubtitle,
     this.workBlockedHint,
+    this.collectLabel,
+    this.collectSubtitle,
+    this.showCancelRequest = false,
+    this.enableCancelRequest = false,
+    this.cancelPending = false,
   });
 
   final HospitalCardActionPhase phase;
@@ -54,6 +60,12 @@ class HospitalCollectionActionUi {
   final String? departSubtitle;
   /// คำอธิบายเมื่อนำถังลง/เก็บขนยังกดไม่ได้
   final String? workBlockedHint;
+  /// ปุ่มหลักหลังเช็คอิน — โหมดถุงเป็น「ชั่งถุง」
+  final String? collectLabel;
+  final String? collectSubtitle;
+  final bool showCancelRequest;
+  final bool enableCancelRequest;
+  final bool cancelPending;
 
   bool get hasAnyAction =>
       showDepart ||
@@ -62,7 +74,9 @@ class HospitalCollectionActionUi {
       showUnload ||
       showCollect ||
       showCheckOut ||
-      showReprint;
+      showReprint ||
+      showCancelRequest ||
+      cancelPending;
 }
 
 /// รายการที่ยังเปิดขาเดินทาง (ยังไม่เช็คเอาท์จาก รพ.)
@@ -211,14 +225,15 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableCollect: false,
         showCheckOut: false,
         enableCheckOut: false,
-        showReprint: true,
-        enableReprint: true,
       );
     case HospitalCardActionPhase.atHospital:
       final readyCheckout = isHospitalWorkReadyForCheckout(d);
+      final cancelPending = d.cancelRequest?.isPending == true;
+      final workEnabled = !cancelPending;
       // ยังอยู่ที่ รพ. — เปิด「เก็บขน」เสมอให้ทำต่อได้ (เช่น ลงชื่อ TES)
       // เช็คเอาท์โชว์เมื่อชั่ง/รูป/PIN พร้อมแล้ว แต่ไม่บังคับให้จบจากหน้านี้ทันที
-      // เก็บถุง (tankcar=N) — ไม่แสดงนำถังลง
+      // เก็บถุง (tankcar=N) — ไม่แสดงนำถังลง · ปุ่มหลักเป็นชั่งถุง
+      // รออนุมัติยกเลิก — บล็อกเก็บขน/เช็คเอาท์
       return HospitalCollectionActionUi(
         phase: phase,
         showDepart: false,
@@ -228,12 +243,26 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         showCheckIn: false,
         enableCheckIn: false,
         showUnload: showUnloadForCard,
-        enableUnload: showUnloadForCard,
+        enableUnload: showUnloadForCard && workEnabled,
         showCollect: true,
-        enableCollect: true,
+        enableCollect: workEnabled,
+        collectLabel: isBagOnly ? 'ชั่งถุง' : 'เก็บขน',
+        collectSubtitle: isBagOnly && workEnabled
+            ? (hospitalPlannedBagCount(d) > 0
+                ? 'ขยะโยน · เป้า ${hospitalPlannedBagCount(d)} ถุง'
+                : 'ขยะโยน · ไม่สแกนถัง')
+            : null,
         showCheckOut: readyCheckout,
-        enableCheckOut: readyCheckout,
-        checkOutSubtitle: checkoutSubtitleFor(d),
+        enableCheckOut: readyCheckout && workEnabled,
+        checkOutSubtitle: cancelPending
+            ? 'รออนุมัติยกเลิก'
+            : checkoutSubtitleFor(d),
+        workBlockedHint: cancelPending
+            ? 'รอฝ่ายปฏิบัติการโรงอนุมัติการยกเลิก'
+            : null,
+        showCancelRequest: !cancelPending,
+        enableCancelRequest: !cancelPending,
+        cancelPending: cancelPending,
       );
     case HospitalCardActionPhase.enRoute:
       return HospitalCollectionActionUi(
@@ -250,8 +279,9 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableUnload: false,
         showCollect: true,
         enableCollect: false,
+        collectLabel: isBagOnly ? 'ชั่งถุง' : 'เก็บขน',
         workBlockedHint: isBagOnly
-            ? 'เช็คอินที่ รพ. ก่อนเก็บขน'
+            ? 'เช็คอินที่ รพ. ก่อนชั่งถุง'
             : 'เช็คอินที่ รพ. ก่อนนำถังลงหรือเก็บขน',
         showCheckOut: false,
         enableCheckOut: false,
@@ -285,6 +315,7 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         enableUnload: false,
         showCollect: true,
         enableCollect: false,
+        collectLabel: isBagOnly ? 'ชั่งถุง' : 'เก็บขน',
         workBlockedHint: 'กด「กำลังเดินทาง」และเช็คอินที่ รพ. ก่อน',
         showCheckOut: false,
         enableCheckOut: false,

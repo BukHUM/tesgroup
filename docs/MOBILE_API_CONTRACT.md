@@ -110,6 +110,10 @@ OpenAPI: [`openapi.yaml`](./openapi.yaml)
 | `mobile/transaction/{id}/bag-weigh` | POST | เดียวกัน | โหมด `tankcar=N` — บันทึก `bag_count` + `total_weight_kg` (แถวเดียว `01-0000000`) |
 | `checkin/checkout` | POST | `UserController::checkOutQrCode` | สแกนบัตรออกงาน (`shift_direction=out`) |
 | `mobile/factory-visit/*` | ต่างๆ | `MobileFactoryVisitController` | ชั่ง gross/tare ทั้งคัน (มีแล้ว) |
+| `mobile/collection-cancel-requests` | POST | `MobileCollectionCancelRequestController` | พนักงานถึงหน้างานแล้วขอยกเลิก + เหตุผล → pending |
+| `mobile/collection-cancel-requests` | GET | เดียวกัน | คิวฝ่ายปฏิบัติการโรง (สายงานตน) |
+| `mobile/collection-cancel-requests/{id}/approve` | POST | เดียวกัน | อนุมัติ → `tb_transaction.inactive=1` |
+| `mobile/collection-cancel-requests/{id}/reject` | POST | เดียวกัน | ปฏิเสธ — พนักงานทำรายการต่อได้ |
 | Portal `transactions/{id}/confirm` | POST | `PortalTransactionConfirmController` | ลูกค้ายืนยัน PIN |
 | Portal `transactions/{id}/receipt` | GET | เดียวกัน | ดู/พิมพ์ใบเสร็จหลังยืนยัน |
 

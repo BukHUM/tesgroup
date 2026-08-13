@@ -218,8 +218,9 @@ class TankChangeService {
     String dtGroup,
     HospitalsModel transection,
     List<TankChangeModel> dataGroup12,
-    Position pos,
-  ) async {
+    Position pos, {
+    List<TankChangeModel> alreadyDropped = const <TankChangeModel>[],
+  }) async {
     await changeFlowLog('scanQr start dt=$dtGroup txn=${transection.id} truckList=${dataGroup12.length}');
     try {
       if (!context.mounted) return null;
@@ -252,6 +253,16 @@ class TankChangeService {
       }
 
       final isHospitalDrop = transection.dtgroup == 'hos';
+      if (isHospitalDrop &&
+          !MobileAppPolicy.skipHospitalTankQrCheck() &&
+          hasQrCode(qrcode, alreadyDropped)) {
+        await showChangeScanAlert(
+          context,
+          'สแกนถังซ้ำ',
+          'ถังนี้สแกนลงโรงพยาบาลแล้วในรายการนี้ — ไม่สามารถสแกนซ้ำได้',
+        );
+        return null;
+      }
       if (!isHospitalDrop && !hasQrCode(qrcode, dataGroup12)) {
         await showChangeScanAlert(
           context,
@@ -345,6 +356,7 @@ class TankChangeService {
         'id': body['id']?.toString() ?? '',
         'tank_weight': body['tank_weight']?.toString() ?? '',
         'tank_id': body['tank_id']?.toString() ?? '',
+        'tank_code': body['tank_code']?.toString() ?? qrcode,
         'qr': qrcode,
         'qty_scan': body['qty_scan']?.toString() ?? '0',
       };
@@ -362,12 +374,41 @@ class TankChangeService {
   }
 
   bool hasQrCode(String qr, List<TankChangeModel> dataGroup12) {
+    final needle = qr.trim().toLowerCase();
+    if (needle.isEmpty) {
+      return false;
+    }
     for (final d in dataGroup12) {
-      if (d.qr == qr) {
+      if (d.qr.trim().toLowerCase() == needle) {
+        return true;
+      }
+      if (d.displayCode.trim().toLowerCase() == needle) {
         return true;
       }
     }
     return false;
+  }
+
+  Future<bool> removeHospitalDrop({
+    required BuildContext context,
+    required TankChangeModel tank,
+  }) async {
+    final id = int.tryParse(tank.id) ?? 0;
+    if (id < 1) {
+      await showChangeScanAlert(context, 'ลบไม่ได้', 'ไม่พบรหัสรายการถัง');
+      return false;
+    }
+    final sv = Services()..showLoading = true;
+    sv.apiUrl = 'api/deltanknoscanqrcode';
+    final envelope = await sv.postEnvelope({'id': id}, context);
+    if (!envelope.success) {
+      final msg = envelope.userMessage.trim().isNotEmpty
+          ? envelope.userMessage.trim()
+          : 'ลบถังไม่สำเร็จ';
+      await showChangeScanAlert(context, 'ลบไม่สำเร็จ', msg);
+      return false;
+    }
+    return true;
   }
 
   bool hasQrCodeOnSite(

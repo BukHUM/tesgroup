@@ -2,6 +2,7 @@
 
 namespace App\Services\Mobile;
 
+use App\Services\CollectionCancelRequestService;
 use App\Support\HospitalCollectionSchedule;
 
 /**
@@ -68,9 +69,9 @@ class MobileHospitalCollectionListBuilder
 
                 return $da <=> $db;
             }
-            : static function (array $a, array $b): int {
-                return strcmp((string) ($a['doc_date'] ?? ''), (string) ($b['doc_date'] ?? ''));
-            };
+        : static function (array $a, array $b): int {
+            return strcmp((string) ($a['doc_date'] ?? ''), (string) ($b['doc_date'] ?? ''));
+        };
 
         usort($scheduled, $sortFn);
         usort($todayRows, $sortFn);
@@ -83,6 +84,7 @@ class MobileHospitalCollectionListBuilder
         }
 
         $this->attachCheckoutStatus($out);
+        $this->attachCancelRequest($out);
 
         return $out;
     }
@@ -119,6 +121,35 @@ class MobileHospitalCollectionListBuilder
             ];
             $item->checkout_ready = (bool) ($st['checkout_ready'] ?? false);
             $item->checkout_hint = (string) ($st['checkout_hint'] ?? '');
+        }
+    }
+
+    /**
+     * @param  array<int, object>  $out
+     */
+    private function attachCancelRequest(array $out): void
+    {
+        if ($out === []) {
+            return;
+        }
+
+        $txIds = [];
+        foreach ($out as $item) {
+            $id = (int) ($item->id ?? 0);
+            if ($id > 0) {
+                $txIds[] = $id;
+            }
+        }
+        if ($txIds === []) {
+            return;
+        }
+
+        $byTx = app(CollectionCancelRequestService::class)
+            ->latestByTransactionIds($txIds);
+
+        foreach ($out as $item) {
+            $id = (int) ($item->id ?? 0);
+            $item->cancel_request = $byTx[$id] ?? null;
         }
     }
 

@@ -2,14 +2,13 @@
 
 namespace App\Services\Mobile;
 
-use App\Support\SchemaCache;
-
 use App\Models\Car;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\TransactionEditHistoryService;
 use App\Services\TransactionPersonnelService;
 use App\Support\OfflineTransactionSyncStatus;
+use App\Support\SchemaCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -135,13 +134,14 @@ class OfflineTransactionIngestService
             return $transaction;
         }
         /** @var Transaction $transaction */
-
         if (filter_var($input['bag_mode'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             $result = $this->bagWeigh->save(
                 $transaction,
                 (int) ($input['bag_count'] ?? 0),
                 (float) ($input['total_weight_kg'] ?? 0),
                 $actorId,
+                $input,
+                replaceExisting: true,
             );
             if (! ($result['ok'] ?? false)) {
                 return $this->fail((string) ($result['message'] ?? 'บันทึกน้ำหนักไม่สำเร็จ'), 422);
@@ -268,7 +268,6 @@ class OfflineTransactionIngestService
             return $transaction;
         }
         /** @var Transaction $transaction */
-
         $result = $this->photos->saveFromBase64($transaction, $input, $actorId);
         if (! ($result['ok'] ?? false)) {
             return $this->fail((string) ($result['message'] ?? 'บันทึกรูปไม่สำเร็จ'), 422);
@@ -294,7 +293,6 @@ class OfflineTransactionIngestService
             return $transaction;
         }
         /** @var Transaction $transaction */
-
         $signImage = trim((string) ($input['sign_image'] ?? $input['base64'] ?? ''));
         $signName = trim((string) ($input['sign_name'] ?? ''));
         $signTypeRaw = $input['sign_type'] ?? '';
@@ -507,7 +505,6 @@ class OfflineTransactionIngestService
     }
 
     /**
-     * @param  mixed  $workers
      * @return array<int, int>
      */
     private function normalizeWorkers(mixed $workers): array

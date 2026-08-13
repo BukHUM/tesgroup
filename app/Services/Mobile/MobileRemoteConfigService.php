@@ -2,13 +2,12 @@
 
 namespace App\Services\Mobile;
 
-use App\Support\SchemaCache;
-
 use App\Models\User;
-use App\Support\BacklogResolutionPolicy;
-use App\Support\TransactionCollectionMode;
 use App\Services\AppSettingService;
+use App\Support\BacklogResolutionPolicy;
 use App\Support\MobileHomeLayoutDefinition;
+use App\Support\SchemaCache;
+use App\Support\TransactionCollectionMode;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -452,7 +451,7 @@ class MobileRemoteConfigService
     /**
      * งานเก็บขนวันนี้ของพนักงานบังคับสแกนถังขึ้นรถหรือไม่
      *
-     * @return bool|null true = มีงาน Y/X ต้องขึ้นถัง, false = งานวันนี้เป็นขยะโยน (N) อย่างเดียว, null = ไม่มีงานวันนี้
+     * @return bool|null true = มีงาน Y ต้องนำถังขึ้นรถ, false = งานวันนี้เป็น N/X ทั้งหมด, null = ไม่มีงานวันนี้
      */
     public function todayJobsRequireTankOnTruck(User $user): ?bool
     {
@@ -474,7 +473,7 @@ class MobileRemoteConfigService
         }
 
         foreach ($tankcars as $tankcar) {
-            if (! TransactionCollectionMode::isBagOnly(is_string($tankcar) ? $tankcar : null)) {
+            if (TransactionCollectionMode::requiresDepartureTankScan(is_string($tankcar) ? $tankcar : null)) {
                 return true;
             }
         }
@@ -484,7 +483,7 @@ class MobileRemoteConfigService
 
     /**
      * บังคับสแกนถังขึ้นรถก่อนเดินทาง —
-     * 1) ดูงานเก็บขนวันนี้ของพนักงานก่อน (Y/X บังคับ, N อย่างเดียวไม่บังคับ)
+     * 1) ดูงานเก็บขนวันนี้ของพนักงานก่อน (Y บังคับ, N/X ทั้งวันไม่บังคับ)
      * 2) ถ้าไม่มีงานวันนี้ ใช้ธงสายงานขยะโยน
      */
     public function requireTankOnTruckBeforeDepartureForUser(?User $user): bool

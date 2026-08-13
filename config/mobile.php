@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\EnsureMobileMaintenanceMode;
+
 /**
  * Remote config keys for WTMS mobile app (stored in tb_app_settings).
  *
@@ -143,8 +145,8 @@ return [
         'mobile_factory_ops_require_employee_checkin' => 'ฝ่ายปฏิบัติการโรงกำจัด — บังคับสแกนบัตรพนักงาน',
         'mobile_block_today_when_backlog_pending' => 'เคลียร์งานค้างก่อนวันนี้',
         'mobile_block_today_when_scheduled_due_pending' => 'เคลียร์งานตามกำหนดก่อนอื่น',
-        'mobile_skip_hospital_tank_qr_check' => 'ข้ามตรวจ QR ถังโรงพยาบาล (ทดสอบ)',
-        'mobile_require_prev_day_tank_on_truck' => 'บังคับถังขึ้นรถต้องเป็นชุดเมื่อวาน (ข้ามรอบแรกของรถ)',
+        'mobile_skip_hospital_tank_qr_check' => 'ทดสอบ: สแกนถังที่ไม่ได้วางไว้ที่โรงพยาบาลนี้ได้',
+        'mobile_require_prev_day_tank_on_truck' => 'วันนี้ขึ้นรถได้เฉพาะถังที่รถคันนี้ใช้เมื่อวาน',
         'mobile_allow_cross_route_equipment' => 'อนุญาตใช้อุปกรณ์/รถ/ถังข้ามสายงาน',
         'mobile_allow_outside_factory_checkin' => 'เช็คอินนอกพื้นที่โรงกำจัด',
         'mobile_show_all_start_work_factories' => 'แสดงโรงกำจัดทั้งหมด',
@@ -218,6 +220,8 @@ return [
             'api/mobile/factory-visit/open',
             'api/mobile/factory-visit',
             'api/mobile/factory-visit/*',
+            'api/mobile/collection-cancel-requests',
+            'api/mobile/collection-cancel-requests/*',
         ],
         'first_weight' => [
             'api/firstweight/*',
@@ -235,7 +239,7 @@ return [
     /**
      * API paths still allowed for authenticated users during maintenance shutdown.
      *
-     * @see App\Http\Middleware\EnsureMobileMaintenanceMode
+     * @see EnsureMobileMaintenanceMode
      */
     'maintenance_exempt_api_patterns' => [
         'api/mobile/config',
@@ -288,7 +292,7 @@ return [
             'caption' => 'แสดงที่เมนูรวมรายการเก็บขน และขั้นตอนยืนยันตัวตน',
             'impacts' => [
                 'บังคับเคลียร์งานค้าง / ตามกำหนด → ซ่อนรายการวันนี้จนกว่าจะเคลียร์',
-                'ข้าม QR ถัง → ข้ามตรวจถังตอนชั่ง/ขึ้นรถ',
+                'ทดสอบสแกนถังที่ รพ. → ชั่ง/ขึ้นรถได้แม้ถังไม่ได้วางที่ รพ. นี้',
                 'วิธียืนยัน TES / ลูกค้า / โรงกำจัด → หน้าลายเซ็นหรือ PIN',
             ],
         ],
@@ -315,7 +319,7 @@ return [
             'alt' => 'เงื่อนไขก่อนกดเดินทาง',
             'caption' => 'แสดงข้อความบล็อกก่อนกด「เดินทาง」ที่หน้าเช็คอินเตรียมงาน',
             'impacts' => [
-                'บังคับสแกนพนักงาน / รถ / อุปกรณ์ / ถัง → เงื่อนไขก่อนเดินทาง',
+                'บังคับสแกนพนักงาน / รถ / อุปกรณ์ / ถัง → เงื่อนไขก่อนเดินทาง (ถังยกเว้นถ้างานวันนี้เป็นห้ามขนย้ายหรือขนย้ายบางส่วนทั้งหมด)',
             ],
         ],
         'rules-logging' => [

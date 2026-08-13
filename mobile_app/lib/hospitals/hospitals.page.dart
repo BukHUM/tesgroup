@@ -786,6 +786,9 @@ class _HospitalsState extends State<Hospitals> {
       userinfo: widget.userinfo,
       collectionReadOnlyMonitor:
           MobileAppPolicy.isCollectionMonitorReadOnly(widget.userinfo),
+      onCancelStateChanged: () {
+        if (mounted) setState(() {});
+      },
     );
   }
 

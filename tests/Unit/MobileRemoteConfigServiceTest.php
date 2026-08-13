@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\ParentZone;
 use App\Models\User;
 use App\Services\Mobile\MobileRemoteConfigService;
+use App\Support\SchemaCache;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -553,7 +554,7 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertTrue($service->requireTankOnTruckBeforeDepartureForUser($user));
     }
 
-    public function test_mixed_today_jobs_require_tank_when_any_needs_tank(): void
+    public function test_today_partial_and_bag_jobs_skip_tank_on_truck_requirement(): void
     {
         Schema::dropIfExists('tb_transaction_worker');
         Schema::dropIfExists('tb_transaction');
@@ -588,6 +589,52 @@ class MobileRemoteConfigServiceTest extends TestCase
             [
                 'driver_id' => 23,
                 'tankcar' => 'X',
+                'doc_date' => now()->toDateString(),
+                'inactive' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $this->assertFalse($service->todayJobsRequireTankOnTruck($user));
+        $this->assertFalse($service->requireTankOnTruckBeforeDepartureForUser($user));
+    }
+
+    public function test_mixed_today_jobs_require_tank_when_any_full_load(): void
+    {
+        Schema::dropIfExists('tb_transaction_worker');
+        Schema::dropIfExists('tb_transaction');
+        Schema::create('tb_transaction', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('driver_id')->nullable();
+            $table->string('tankcar', 1)->default('N');
+            $table->date('doc_date')->nullable();
+            $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        $service = app(MobileRemoteConfigService::class);
+
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_require_tank_on_truck_before_departure', 'value' => '1', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 24;
+        $user->setRelation('workRoutes', collect());
+
+        \DB::table('tb_transaction')->insert([
+            [
+                'driver_id' => 24,
+                'tankcar' => 'X',
+                'doc_date' => now()->toDateString(),
+                'inactive' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'driver_id' => 24,
+                'tankcar' => 'Y',
                 'doc_date' => now()->toDateString(),
                 'inactive' => 0,
                 'created_at' => now(),
@@ -740,7 +787,7 @@ class MobileRemoteConfigServiceTest extends TestCase
             $table->timestamp('checkin_datetime')->nullable();
             $table->timestamps();
         });
-        \App\Support\SchemaCache::reset();
+        SchemaCache::reset();
 
         $user = new User;
         $user->id = 42;
