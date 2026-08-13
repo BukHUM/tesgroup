@@ -10,6 +10,11 @@ use Illuminate\Support\Facades\DB;
 
 class PerformanceLogging
 {
+    /** หน้า Laravel ปกติมี auth + sidebar + ข้อมูลหน้า ~15–40 queries */
+    public const HIGH_QUERY_WARNING = 50;
+
+    public const HIGH_QUERY_CRITICAL = 80;
+
     /**
      * Handle an incoming request.
      *
@@ -81,8 +86,8 @@ class PerformanceLogging
             Log::warning('High memory usage detected', $performanceData);
         }
         
-        // Check for too many queries
-        if ($queriesExecuted > 20) {
+        // Check for too many queries (หน้า list/dashboard ปกติอยู่ที่ 20–40)
+        if ($queriesExecuted > self::HIGH_QUERY_WARNING) {
             Log::warning('High query count detected', $performanceData);
         }
 
@@ -98,7 +103,7 @@ class PerformanceLogging
         Log::channel('performance')->info('Request Performance', $data);
         
         // Also log to main log for critical issues
-        if ($data['response_time_ms'] > 5000 || $data['queries_executed'] > 50) {
+        if ($data['response_time_ms'] > 5000 || $data['queries_executed'] > self::HIGH_QUERY_CRITICAL) {
             Log::error('Critical performance issue', $data);
         }
     }
@@ -141,7 +146,7 @@ class PerformanceLogging
             }
             
             // Count high query requests
-            if ($data['queries_executed'] > 20) {
+            if ($data['queries_executed'] > self::HIGH_QUERY_WARNING) {
                 $existingMetrics['high_query_requests']++;
             }
             

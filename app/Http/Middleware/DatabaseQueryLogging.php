@@ -10,6 +10,11 @@ use Illuminate\Support\Facades\DB;
 
 class DatabaseQueryLogging
 {
+    /** SQL ซ้ำ 2 ครั้ง รวมไม่กี่ ms ไม่ถือเป็น N+1 */
+    public const DUPLICATE_WARN_MIN_COUNT = 3;
+
+    public const DUPLICATE_WARN_MIN_MS = 10.0;
+
     /**
      * Handle an incoming request.
      *
@@ -106,7 +111,8 @@ class DatabaseQueryLogging
         if (!empty($duplicateQueries)) {
             $duplicateQueries = array_values(array_filter(
                 $duplicateQueries,
-                fn (array $row): bool => ! $this->isIgnorableDuplicateQuery($row['sql'] ?? ''),
+                fn (array $row): bool => ! $this->isIgnorableDuplicateQuery($row['sql'] ?? '')
+                    && $this->isActionableDuplicate($row),
             ));
         }
 
@@ -301,5 +307,17 @@ class DatabaseQueryLogging
             || str_contains($normalized, ' from cache ')
             || str_contains($normalized, ' into `cache` ')
             || str_contains($normalized, ' into cache ');
+    }
+
+    /**
+     * @param  array{count?: int|float, total_time?: int|float}  $row
+     */
+    private function isActionableDuplicate(array $row): bool
+    {
+        $count = (int) ($row['count'] ?? 0);
+        $totalTime = (float) ($row['total_time'] ?? 0);
+
+        return $count >= self::DUPLICATE_WARN_MIN_COUNT
+            || $totalTime >= self::DUPLICATE_WARN_MIN_MS;
     }
 }
