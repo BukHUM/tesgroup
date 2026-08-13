@@ -11,6 +11,7 @@ use App\Models\Scale;
 use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\ScaleQrCodeGenerator;
 use App\Services\ScaleQrPdfExporter;
+use App\Support\EquipmentInventoryStatus;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,18 +51,14 @@ class ScaleController extends Controller
         }
 
         $statsRow = Scale::query()
-            ->selectRaw("
-                COUNT(*) as total,
-                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active,
-                SUM(CASE WHEN status = 'maintenance' THEN 1 ELSE 0 END) as maintenance,
-                SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) as inactive
-            ")
+            ->selectRaw(EquipmentInventoryStatus::statsSelectSql())
             ->first();
 
         $stats = [
             'total' => (int) ($statsRow->total ?? 0),
             'active' => (int) ($statsRow->active ?? 0),
             'maintenance' => (int) ($statsRow->maintenance ?? 0),
+            'spare' => (int) ($statsRow->spare ?? 0),
             'inactive' => (int) ($statsRow->inactive ?? 0),
         ];
 
@@ -222,7 +219,7 @@ class ScaleController extends Controller
             'scale_type' => 'required|string|max:255',
             'max_capacity' => 'required|numeric|min:0.1',
             'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-            'status' => 'required|in:active,maintenance,inactive',
+            'status' => EquipmentInventoryStatus::validationRule(),
         ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
 
         $routeZoneIds = $this->validatedRouteZoneIds($request);
@@ -277,7 +274,7 @@ class ScaleController extends Controller
             'scale_type' => 'required|string|max:255',
             'max_capacity' => 'required|numeric|min:0.1',
             'hospital_id' => 'nullable|integer|exists:tb_hospital,id',
-            'status' => 'required|in:active,maintenance,inactive',
+            'status' => EquipmentInventoryStatus::validationRule(),
         ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
 
         $routeZoneIds = $this->validatedRouteZoneIds($request);
@@ -322,7 +319,7 @@ class ScaleController extends Controller
     }
 
     /**
-     * @param  array{total: int, active: int, maintenance: int, inactive: int}  $stats
+     * @param  array{total: int, active: int, maintenance: int, spare: int, inactive: int}  $stats
      */
     private function scaleIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
     {
@@ -331,12 +328,7 @@ class ScaleController extends Controller
         }
 
         if ($request->filled('status')) {
-            return match ($request->status) {
-                'active' => $stats['active'],
-                'maintenance' => $stats['maintenance'],
-                'inactive' => $stats['inactive'],
-                default => $stats['total'],
-            };
+            return EquipmentInventoryStatus::paginatorTotal((string) $request->status, $stats);
         }
 
         return $stats['total'];

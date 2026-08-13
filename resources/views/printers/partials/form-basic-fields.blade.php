@@ -75,9 +75,9 @@
         </label>
         <select name="status" id="status" required class="{{ $fc }} @error('status') border-red-500 @enderror">
             <option value="">เลือกสถานะ</option>
-            <option value="active" {{ old('status', $printer->status ?? '') == 'active' ? 'selected' : '' }}>ใช้งาน</option>
-            <option value="maintenance" {{ old('status', $printer->status ?? '') == 'maintenance' ? 'selected' : '' }}>ซ่อมบำรุง</option>
-            <option value="inactive" {{ old('status', $printer->status ?? '') == 'inactive' ? 'selected' : '' }}>หยุดใช้งาน</option>
+            @foreach(\App\Support\EquipmentInventoryStatus::labels() as $value => $label)
+                <option value="{{ $value }}" {{ old('status', $printer->status ?? '') == $value ? 'selected' : '' }}>{{ $label }}</option>
+            @endforeach
         </select>
         @error('status')
             <p class="{{ $fe }}">{{ $message }}</p>

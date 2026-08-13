@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\EquipmentInventoryStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -72,17 +73,22 @@ class Inverter extends Model
     // Scopes
     public function scopeActive($query)
     {
-        return $query->where('status', 'active');
+        return $query->where('status', EquipmentInventoryStatus::ACTIVE);
     }
 
     public function scopeMaintenance($query)
     {
-        return $query->where('status', 'maintenance');
+        return $query->where('status', EquipmentInventoryStatus::MAINTENANCE);
+    }
+
+    public function scopeSpare($query)
+    {
+        return $query->where('status', EquipmentInventoryStatus::SPARE);
     }
 
     public function scopeInactive($query)
     {
-        return $query->where('status', 'inactive');
+        return $query->where('status', EquipmentInventoryStatus::INACTIVE);
     }
 
     public function scopeWithQR($query)
@@ -93,12 +99,7 @@ class Inverter extends Model
     // Accessors
     public function getStatusTextAttribute()
     {
-        return match($this->status) {
-            'active' => 'ใช้งาน',
-            'maintenance' => 'ซ่อมบำรุง',
-            'inactive' => 'หยุดใช้งาน',
-            default => 'ไม่ระบุ'
-        };
+        return EquipmentInventoryStatus::label($this->status);
     }
 
     public function getBrandTextAttribute()
@@ -153,16 +154,21 @@ class Inverter extends Model
 
     public function isActive()
     {
-        return $this->status === 'active';
+        return $this->status === EquipmentInventoryStatus::ACTIVE;
     }
 
     public function isMaintenance()
     {
-        return $this->status === 'maintenance';
+        return $this->status === EquipmentInventoryStatus::MAINTENANCE;
+    }
+
+    public function isSpare()
+    {
+        return $this->status === EquipmentInventoryStatus::SPARE;
     }
 
     public function isInactive()
     {
-        return $this->status === 'inactive';
+        return $this->status === EquipmentInventoryStatus::INACTIVE;
     }
 }

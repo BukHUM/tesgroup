@@ -85,11 +85,7 @@
         </label>
         <select name="status" id="status" required class="{{ $fc }} @error('status') border-red-500 @enderror">
             <option value="">เลือกสถานะ</option>
-            @foreach([
-                'active' => 'ใช้งาน',
-                'maintenance' => 'ซ่อมบำรุง',
-                'inactive' => 'หยุดใช้งาน',
-            ] as $value => $label)
+            @foreach(\App\Support\EquipmentInventoryStatus::labels() as $value => $label)
                 <option value="{{ $value }}" {{ old('status', $scale->status ?? '') == $value ? 'selected' : '' }}>{{ $label }}</option>
             @endforeach
         </select>

@@ -11,6 +11,7 @@ use App\Models\Printer;
 use App\Services\Mobile\EquipmentOperationalStatusService;
 use App\Services\PrinterQrCodeGenerator;
 use App\Services\PrinterQrPdfExporter;
+use App\Support\EquipmentInventoryStatus;
 use App\Support\ParentZoneRouteLookup;
 use App\Support\SearchHighlight;
 use Illuminate\Database\Eloquent\Builder;
@@ -49,18 +50,14 @@ class PrinterController extends Controller
         }
 
         $statsRow = Printer::query()
-            ->selectRaw("
-                COUNT(*) as total,
-                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active,
-                SUM(CASE WHEN status = 'maintenance' THEN 1 ELSE 0 END) as maintenance,
-                SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END) as inactive
-            ")
+            ->selectRaw(EquipmentInventoryStatus::statsSelectSql())
             ->first();
 
         $stats = [
             'total' => (int) ($statsRow->total ?? 0),
             'active' => (int) ($statsRow->active ?? 0),
             'maintenance' => (int) ($statsRow->maintenance ?? 0),
+            'spare' => (int) ($statsRow->spare ?? 0),
             'inactive' => (int) ($statsRow->inactive ?? 0),
         ];
 
@@ -195,7 +192,7 @@ class PrinterController extends Controller
     }
 
     /**
-     * @param  array{total: int, active: int, maintenance: int, inactive: int}  $stats
+     * @param  array{total: int, active: int, maintenance: int, spare: int, inactive: int}  $stats
      */
     private function printerIndexPaginatorTotalFromStats(Request $request, array $stats): ?int
     {
@@ -204,12 +201,7 @@ class PrinterController extends Controller
         }
 
         if ($request->filled('status')) {
-            return match ($request->status) {
-                'active' => $stats['active'],
-                'maintenance' => $stats['maintenance'],
-                'inactive' => $stats['inactive'],
-                default => $stats['total'],
-            };
+            return EquipmentInventoryStatus::paginatorTotal((string) $request->status, $stats);
         }
 
         return $stats['total'];
@@ -367,7 +359,7 @@ class PrinterController extends Controller
             'model' => 'required|string|max:255',
             'serial_number' => 'required|string|max:255|unique:tb_printers,serial_number',
             'printer_type' => 'required|string|max:255',
-            'status' => 'required|in:active,maintenance,inactive',
+            'status' => EquipmentInventoryStatus::validationRule(),
         ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
 
         $routeZoneIds = $this->validatedRouteZoneIds($request);
@@ -421,7 +413,7 @@ class PrinterController extends Controller
             'model' => 'required|string|max:255',
             'serial_number' => 'required|string|max:255|unique:tb_printers,serial_number,'.$printer->id,
             'printer_type' => 'required|string|max:255',
-            'status' => 'required|in:active,maintenance,inactive',
+            'status' => EquipmentInventoryStatus::validationRule(),
         ] + $this->routeZoneValidationRules() + $this->equipmentPhotoValidationRules());
 
         $routeZoneIds = $this->validatedRouteZoneIds($request);

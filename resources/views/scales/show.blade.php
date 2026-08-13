@@ -8,12 +8,7 @@
 
     $hospital = $scale->hospital;
 
-    [$statusLabel, $statusBadgeClass] = match ($scale->status) {
-        'active' => ['ใช้งาน', 'bg-green-100 text-green-800'],
-        'maintenance' => ['ซ่อมบำรุง', 'bg-yellow-100 text-yellow-800'],
-        'inactive' => ['หยุดใช้งาน', 'bg-red-100 text-red-800'],
-        default => ['ไม่ระบุ', 'bg-gray-100 text-gray-800'],
-    };
+    [$statusLabel, $statusBadgeClass] = \App\Support\EquipmentInventoryStatus::showBadge($scale->status);
 
     $displayTypeLabel = match ($scale->display_type) {
         'lcd' => 'LCD',

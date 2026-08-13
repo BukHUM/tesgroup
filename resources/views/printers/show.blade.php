@@ -6,11 +6,7 @@
 @php
     use App\Support\ThaiDateFormatter;
 
-    [$statusLabel, $statusBadgeClass] = match ($printer->status) {
-        'maintenance' => ['ซ่อมบำรุง', 'bg-yellow-100 text-yellow-800'],
-        'inactive' => ['หยุดใช้งาน', 'bg-red-100 text-red-800'],
-        default => ['ใช้งาน', 'bg-green-100 text-green-800'],
-    };
+    [$statusLabel, $statusBadgeClass] = \App\Support\EquipmentInventoryStatus::showBadge($printer->status);
 
     $connectivityLabel = match ($printer->connectivity) {
         'usb' => 'USB',

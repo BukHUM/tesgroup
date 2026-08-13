@@ -19,7 +19,7 @@
     </div>
 
     <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <!-- เครื่องชั่งทั้งหมด -->
         <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
             <div class="flex items-center justify-between">
@@ -58,6 +58,20 @@
                 </div>
                 <div class="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
                     <i class="fas fa-tools text-yellow-600 text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- เครื่องชั่งสำรอง -->
+        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-sm font-medium text-gray-600">เครื่องชั่งสำรอง</p>
+                    <p class="text-2xl font-bold text-gray-900">{{ $stats['spare'] ?? 0 }}</p>
+                    <p class="text-xs text-gray-500 mt-1">เครื่อง</p>
+                </div>
+                <div class="w-12 h-12 bg-sky-100 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-box text-sky-600 text-xl"></i>
                 </div>
             </div>
         </div>
@@ -120,9 +134,9 @@
                     <label for="scale-index-status" class="block text-sm font-medium text-gray-700 mb-1">สถานะ</label>
                     <select id="scale-index-status" name="status" class="{{ $filterInputClass }}">
                         <option value="">ทุกสถานะ</option>
-                        <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>ใช้งาน</option>
-                        <option value="maintenance" {{ request('status') == 'maintenance' ? 'selected' : '' }}>ซ่อมบำรุง</option>
-                        <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>หยุดใช้งาน</option>
+                        @foreach(\App\Support\EquipmentInventoryStatus::labels() as $value => $label)
+                            <option value="{{ $value }}" {{ request('status') == $value ? 'selected' : '' }}>{{ $label }}</option>
+                        @endforeach
                     </select>
                 </div>
 
@@ -246,19 +260,7 @@
                             @endif
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap">
-                            @if($scale->status === 'active')
-                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-success-100 text-success-800">
-                                    ใช้งาน
-                                </span>
-                            @elseif($scale->status === 'maintenance')
-                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-warning-100 text-warning-800">
-                                    ซ่อมบำรุง
-                                </span>
-                            @else
-                                <span class="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
-                                    หยุดใช้งาน
-                                </span>
-                            @endif
+                            @include('partials.equipment-inventory-status-badge', ['status' => $scale->status])
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                             <div class="tes-list-row-actions flex items-center gap-2">

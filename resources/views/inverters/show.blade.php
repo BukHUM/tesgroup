@@ -6,12 +6,7 @@
 @php
     use App\Support\ThaiDateFormatter;
 
-    [$statusLabel, $statusBadgeClass] = match ($inverter->status) {
-        'active' => ['ใช้งาน', 'bg-green-100 text-green-800'],
-        'maintenance' => ['ซ่อมบำรุง', 'bg-yellow-100 text-yellow-800'],
-        'inactive' => ['หยุดใช้งาน', 'bg-red-100 text-red-800'],
-        default => ['ไม่ระบุ', 'bg-gray-100 text-gray-800'],
-    };
+    [$statusLabel, $statusBadgeClass] = \App\Support\EquipmentInventoryStatus::showBadge($inverter->status);
 
     $createdAtThai = ThaiDateFormatter::dateTime($inverter->created_at);
     $updatedAtThai = ThaiDateFormatter::dateTime($inverter->updated_at);
