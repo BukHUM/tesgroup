@@ -15,5 +15,7 @@ class ExampleTest extends TestCase
         $response = $this->get('/');
 
         $response->assertStatus(200);
+        $response->assertSee('เวอร์ชัน '.config('app.version'), false);
+        $this->assertSame('1.0.2', config('app.version'));
     }
 }

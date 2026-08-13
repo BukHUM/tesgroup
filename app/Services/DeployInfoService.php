@@ -68,7 +68,7 @@ class DeployInfoService
             'label_short' => $hasCommit
                 ? trim($branch.'@'.$commitShort, '@')
                 : '—',
-            'app_version' => (string) config('app.version', '1.0.0'),
+            'app_version' => (string) config('app.version', '1.0.2'),
         ];
     }
 
