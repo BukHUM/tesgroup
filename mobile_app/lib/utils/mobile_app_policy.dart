@@ -32,10 +32,10 @@ class MobileAppPolicy {
       isDemoOrTraining(userinfo) || isProfileSuper(userinfo);
 
   static bool _bypassFromConfig(String flagName, dynamic userinfo) {
-    // สายงาน: ไม่ข้ามอัตโนมัติเพราะ Demo Mode — ใช้ค่าจากหลังบ้านเท่านั้น
+    // สายงาน: ไม่ขยายรายการเพราะ Demo ทั้งระบบ / ฝึกอบรมรายคน
     // (Super Admin ไม่ถูกกรองฝั่ง API อยู่แล้วผ่าน bypassesMobileEmployeeScope)
     if (flagName == 'work_route_scope') {
-      return MobileConfigService.instance.config.flags.bypassWorkRouteScope;
+      return false;
     }
 
     if (isDemoOrTraining(userinfo)) {

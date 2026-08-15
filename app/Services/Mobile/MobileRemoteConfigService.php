@@ -1030,13 +1030,8 @@ class MobileRemoteConfigService
 
     public function shouldBypassWorkRouteScope(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
     {
-        // โหมดฝึกอบรมรายคน — ยังขยายขอบเขตได้เพื่อสาธิต
-        if ($trainingMode) {
-            return true;
-        }
-
-        // Demo Mode ไม่ขยายรายการทุกสายงานแล้ว — พนักงาน/ปฏิบัติการ/โรงกำจัด
-        // เห็นเฉพาะงานหรือสายงานของตัวเอง · Super Admin ใช้ bypassesMobileEmployeeScope()
+        // Demo ทั้งระบบ / ฝึกอบรมรายคน ไม่ขยายรายการทุกสายงาน
+        // พนักงานเห็นเฉพาะงานหรือสายงานของตัวเอง · Super Admin ใช้ bypassesMobileEmployeeScope()
         return false;
     }
 

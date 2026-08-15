@@ -42,6 +42,25 @@ class MobileWorkRouteScopeBypassTest extends TestCase
         );
     }
 
+    public function test_per_user_training_mode_never_bypasses_work_route_scope(): void
+    {
+        \DB::table('tb_app_settings')->insert([
+            ['key' => 'mobile_demo_mode_enabled', 'value' => '0', 'created_at' => now(), 'updated_at' => now()],
+        ]);
+
+        $user = new User;
+        $user->id = 161;
+        $user->mobile_training_mode = true;
+        $user->setRelation('active_roles', new EloquentCollection);
+
+        $this->assertFalse(app(MobileRemoteConfigService::class)->shouldBypassWorkRouteScopeForUser($user));
+        $this->assertFalse(
+            app(MobileRemoteConfigService::class)->shouldBypassWorkRouteScope(false, false, true)
+        );
+        $this->assertTrue(app(MobileRemoteConfigService::class)->userInTrainingMode($user));
+        $this->assertTrue(app(MobileRemoteConfigService::class)->effectiveDemoForUser($user));
+    }
+
     public function test_without_demo_work_route_bypass_stays_off(): void
     {
         \DB::table('tb_app_settings')->insert([

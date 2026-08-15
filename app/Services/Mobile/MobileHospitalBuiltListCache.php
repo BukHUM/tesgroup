@@ -74,7 +74,7 @@ final class MobileHospitalBuiltListCache
     {
         $gen = (int) Cache::get($this->generationKey($userId, $today), 0);
 
-        return 'mobile_hos_built:v5:'.$userId.':'.$today.':'.$gpsKey.':g'.$gen;
+        return 'mobile_hos_built:v6:'.$userId.':'.$today.':'.$gpsKey.':g'.$gen;
     }
 
     private function generationKey(int $userId, string $today): string
