@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/cache/home_stats_cache.dart';
+import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/hospitals/hub_today_stats.dart';
 import 'package:flutterapp/widgets/home_collection_stats_display.dart';
 
 void main() {
@@ -30,5 +32,51 @@ void main() {
     expect(display.inProgress, 1);
     expect(display.remaining, 11);
     expect(display.pendingBacklog, 229);
+  });
+
+  test('hub with list items does not inflate from broader API today_stats', () {
+    final display = HomeCollectionStatsDisplay();
+    final listItems = [
+      HospitalsModel(
+        id: '1',
+        docdate: '2026-08-15',
+        status: 'in_progress',
+        checkedInAt: '2026-08-15 10:00',
+        departureStartedAt: '2026-08-15 09:00',
+        sumwg: '0',
+        tankhos: '0',
+        qty: '0',
+        tankcar: '',
+      ),
+      HospitalsModel(
+        id: '2',
+        docdate: '2026-08-15',
+        status: 'in_progress',
+        checkedInAt: '2026-08-15 11:00',
+        departureStartedAt: '2026-08-15 10:30',
+        sumwg: '0',
+        tankhos: '0',
+        qty: '0',
+        tankcar: '',
+      ),
+    ];
+
+    display.applyFromListAndApi(
+      listItems: listItems,
+      serverToday: '2026-08-15',
+      todayStats: const HubTodayStats(
+        total: 9,
+        completed: 2,
+        inProgress: 2,
+        remaining: 5,
+        scheduledDue: 2,
+        pendingBacklog: 2,
+      ),
+    );
+
+    expect(display.inProgress, 2);
+    expect(display.total, lessThanOrEqualTo(4));
+    expect(display.remaining, 0);
+    expect(display.pendingBacklog, 0);
   });
 }

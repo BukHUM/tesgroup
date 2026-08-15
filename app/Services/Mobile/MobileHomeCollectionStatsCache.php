@@ -16,7 +16,7 @@ final class MobileHomeCollectionStatsCache
      */
     public function statsForUser(int $userId, bool $forceRefresh = false): array
     {
-        $key = 'mobile_home_stats:v2:'.$userId.':'.now()->format('Y-m-d');
+        $key = 'mobile_home_stats:v3:'.$userId.':'.now()->format('Y-m-d');
 
         if ($forceRefresh) {
             $this->forgetForUser($userId);
@@ -29,8 +29,10 @@ final class MobileHomeCollectionStatsCache
 
     public function forgetForUser(int $userId): void
     {
-        Cache::forget('mobile_home_stats:v2:'.$userId.':'.now()->format('Y-m-d'));
+        $day = now()->format('Y-m-d');
+        Cache::forget('mobile_home_stats:v3:'.$userId.':'.$day);
+        Cache::forget('mobile_home_stats:v2:'.$userId.':'.$day);
         // Legacy key from before driver-weigh-complete semantics
-        Cache::forget('mobile_home_stats:v1:'.$userId.':'.now()->format('Y-m-d'));
+        Cache::forget('mobile_home_stats:v1:'.$userId.':'.$day);
     }
 }

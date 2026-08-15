@@ -12,7 +12,8 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * สถิติหน้าแรกแอปมือถือ — scope ตาม mobile home layout (employee / work_routes / organization).
+ * สถิติหน้าแรกแอปมือถือ — scope ให้ตรงกับรายการเก็บขน
+ * (employee / work_routes สำหรับโรงกำจัด / organization สำหรับ Super Admin).
  *
  * มุมมองคนขับรถ/เก็บขน: ชั่งทั้งคันเสร็จ (tare / รออนุมัติ) = งานของเค้าเสร็จ → นับใน「เสร็จสิ้น」
  * ไม่นับใน「กำลังดำเนินการ」อีก — ฝ่ายปฏิบัติการดูคิวอนุมัติจาก factory_ops_stats
@@ -255,17 +256,12 @@ class MobileHomeCollectionStatsService
             return self::SCOPE_ORGANIZATION;
         }
 
-        // เจ้าหน้าที่โรงกำจัด — ดูสถิติ/งานค้างตามสายงาน (ไม่ใช่รายการที่ตัวเองเป็นคนขับ)
-        if (app(MobileFactoryOpsUserPolicy::class)->isFactoryOpsUser($user)) {
+        // ให้ตรงกับรายการเก็บขน — โรงกำจัดดูตามสายงาน · คนขับ/ปฏิบัติการตามงานของตัวเอง
+        if (MobileOpenTransactionListQuery::appliesWorkRouteListScope($user)) {
             return self::SCOPE_WORK_ROUTES;
         }
 
-        $code = $this->homeLayout->resolveForUser($user)['code'];
-
-        return match ($code) {
-            Dashboard::CODE_EXECUTIVE, Dashboard::CODE_ADMIN => self::SCOPE_WORK_ROUTES,
-            default => self::SCOPE_EMPLOYEE,
-        };
+        return self::SCOPE_EMPLOYEE;
     }
 
     private function applyScope(Builder $query, User $user, string $scope, string $alias = 'tb_transaction'): void

@@ -32,7 +32,7 @@ class HomeCollectionStatsDisplay {
     pinnedCompletedToday = stats.completed;
   }
 
-  void applyFromListAndApi({
+    void applyFromListAndApi({
     required List<HospitalsModel> listItems,
     required String serverToday,
     HubTodayStats? todayStats,
@@ -55,15 +55,6 @@ class HomeCollectionStatsDisplay {
     total = merged.total;
     scheduledDue = merged.scheduledDue;
     pendingBacklog = merged.pendingBacklog;
-
-    if (api != null) {
-      if (api.scheduledDue > scheduledDue) {
-        scheduledDue = api.scheduledDue;
-      }
-      if (api.pendingBacklog > pendingBacklog) {
-        pendingBacklog = api.pendingBacklog;
-      }
-    }
   }
 
   void applySnapshotThenList({

@@ -102,7 +102,7 @@ class MobileMenuGateTest extends TestCase
         $this->assertFalse(app(MobileMenuGate::class)->allowsWidget($user->fresh(['roles']), 'collection_stats'));
     }
 
-    public function test_executive_layout_uses_work_routes_stats_scope(): void
+    public function test_executive_layout_uses_employee_stats_scope_like_collection_list(): void
     {
         $executive = Dashboard::query()->where('code', Dashboard::CODE_EXECUTIVE)->firstOrFail();
 
@@ -130,10 +130,10 @@ class MobileMenuGateTest extends TestCase
         ]);
         $user->roles()->attach($role->id);
 
-        $scope = app(MobileHomeCollectionStatsService::class)
-            ->resolveStatsScope($user->fresh(['roles']));
+        $fresh = $user->fresh(['roles']);
+        $scope = app(MobileHomeCollectionStatsService::class)->resolveStatsScope($fresh);
 
-        $this->assertSame(MobileHomeCollectionStatsService::SCOPE_WORK_ROUTES, $scope);
+        $this->assertSame(MobileHomeCollectionStatsService::SCOPE_EMPLOYEE, $scope);
     }
 
     public function test_executive_layout_allows_executive_overview_widget(): void
@@ -177,6 +177,8 @@ class MobileMenuGateTest extends TestCase
         Schema::dropIfExists('tb_dashboards');
         Schema::dropIfExists('tb_user_roles');
         Schema::dropIfExists('tb_roles');
+        Schema::dropIfExists('tb_user_department');
+        Schema::dropIfExists('tb_department');
         Schema::dropIfExists('tb_user');
         Schema::dropIfExists('tb_app_settings');
 
@@ -187,6 +189,18 @@ class MobileMenuGateTest extends TestCase
             $table->string('uname')->nullable();
             $table->string('full_name')->nullable();
             $table->integer('inactive')->default(0);
+            $table->timestamps();
+        });
+
+        Schema::create('tb_department', function (Blueprint $table) {
+            $table->string('dep_id', 10)->primary();
+            $table->string('dep_name')->nullable();
+            $table->integer('inactive')->default(0);
+        });
+
+        Schema::create('tb_user_department', function (Blueprint $table) {
+            $table->unsignedBigInteger('user_id');
+            $table->string('dep_id', 10);
             $table->timestamps();
         });
 
