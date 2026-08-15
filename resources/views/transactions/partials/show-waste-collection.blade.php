@@ -26,7 +26,7 @@
     <div class="px-5 py-5 space-y-5 {{ $lineCount > 0 ? 'border-b border-gray-100' : '' }}">
         @if($isBagMode)
             <div class="rounded-lg border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-950">
-                <i class="fas fa-shopping-bag mr-1"></i>โหมดเก็บถุงติดเชื้อ — ชั่งน้ำหนักรวมครั้งเดียว (ไม่สแกน QR ถัง)
+                <i class="fas fa-shopping-bag mr-1"></i>โหมดขยะโยน — ชั่งน้ำหนักรวมได้หลายรอบ (ไม่สแกน QR ถัง)
             </div>
         @endif
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

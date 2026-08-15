@@ -14,9 +14,20 @@ final class TransactionCollectionMode
         return strtoupper(trim((string) $tankcar)) === 'N';
     }
 
+    /** ป้ายสถานะการขนย้ายถังบนเว็บ (tankcar N/Y/X) */
+    public static function webTankcarLabel(?string $tankcar): string
+    {
+        return match (strtoupper(trim((string) $tankcar))) {
+            'N' => 'ขยะโยน',
+            'Y' => 'ต้องนำถังขึ้นรถ',
+            'X' => 'นำถังขึ้นรถ (บางถัง)',
+            default => 'ไม่ระบุ',
+        };
+    }
+
     /**
      * งานที่ต้องนำถังขึ้นรถทั้งคัน (tankcar = Y) — บังคับสแกนถังตอนเช็คอิน
-     * ห้ามขนย้ายถัง (N) และขนย้ายบางส่วน (X) ไม่บังคับ
+     * ขยะโยน (N) และขนย้ายบางส่วน (X) ไม่บังคับ
      */
     public static function requiresDepartureTankScan(?string $tankcar): bool
     {

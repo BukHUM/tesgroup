@@ -94,11 +94,7 @@
                     @include('transactions.partials.create-section-personnel', $formVars)
                 </x-transaction-show-section>
 
-                <div id="qty-field-wrap" class="{{ $txv('tankcar') === 'N' ? '' : 'hidden' }}">
-                    <x-transaction-show-section title="จำนวนถัง" icon="fa-dumpster" tone="orange">
-                        @include('transactions.partials.create-section-qty', $formVars)
-                    </x-transaction-show-section>
-                </div>
+                @include('transactions.partials.create-section-qty', $formVars)
             </div>
 
             <div class="space-y-6 lg:col-span-4">

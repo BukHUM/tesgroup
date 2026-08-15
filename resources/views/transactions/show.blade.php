@@ -65,15 +65,7 @@
                     </x-transaction-show-field>
                     <x-transaction-show-field label="การขนย้ายถังมูลฝอย" icon="fa-dumpster">
                         <p class="font-medium">
-                            @if($transaction->tankcar == 'N')
-                                เก็บถุงติดเชื้อ (ไม่ลงถัง)
-                            @elseif($transaction->tankcar == 'Y')
-                                ต้องนำถังขึ้นรถ
-                            @elseif($transaction->tankcar == 'X')
-                                นำถังขึ้นรถ (บางถัง)
-                            @else
-                                ไม่ระบุ
-                            @endif
+                            {{ \App\Support\TransactionCollectionMode::webTankcarLabel($transaction->tankcar) }}
                         </p>
                     </x-transaction-show-field>
                     @if($transaction->tankcar == 'N' && $transaction->qty > 0)

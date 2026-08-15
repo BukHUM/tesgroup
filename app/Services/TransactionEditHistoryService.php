@@ -1077,12 +1077,7 @@ class TransactionEditHistoryService
         }
 
         if ($field === 'tankcar') {
-            return match ((string) $value) {
-                'N' => 'ห้ามขนย้ายถัง',
-                'Y' => 'ต้องนำถังขึ้นรถ',
-                'X' => 'นำถังขึ้นรถ (บางถัง)',
-                default => (string) $value,
-            };
+            return \App\Support\TransactionCollectionMode::webTankcarLabel((string) $value);
         }
 
         if ($field === 'recurrence_overridden') {

@@ -1,7 +1,2 @@
-<x-transaction-form-field label="จำนวนถุง (เมื่อเก็บถุงติดเชื้อ)" icon="fa-layer-group" :required="true" for="qty">
-    <input type="number" id="qty" name="qty" value="{{ $txv('qty', 0) }}" min="0"
-           class="{{ $fc }} @error('qty') border-red-500 @enderror">
-    @error('qty')
-        <p class="{{ $fe }}">{{ $message }}</p>
-    @enderror
-</x-transaction-form-field>
+{{-- จำนวนถุงล่วงหน้าไม่ใช้แล้วสำหรับขยะโยน — คง input ไว้ใน DOM (ซ่อน) เพื่อไม่ให้กระทบ payload เดิม --}}
+<input type="hidden" id="qty" name="qty" value="{{ (int) $txv('qty', 0) }}">

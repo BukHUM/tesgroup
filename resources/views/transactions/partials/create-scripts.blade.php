@@ -126,24 +126,15 @@ document.addEventListener('DOMContentLoaded', function() {
     syncRepeatUntilMinFromDocDate();
 
     const tankcarSelect = document.getElementById('tankcar');
-    const qtyFieldWrap = document.getElementById('qty-field-wrap');
     const qtyInput = document.getElementById('qty');
-    
+
     function toggleQtyField() {
-        if (!qtyFieldWrap || !qtyInput) return;
-        if (tankcarSelect.value === 'N') {
-            qtyFieldWrap.classList.remove('hidden');
-            qtyInput.required = true;
-        } else {
-            qtyFieldWrap.classList.add('hidden');
-            qtyInput.required = false;
+        if (!qtyInput) return;
+        // ขยะโยนไม่กรอกจำนวนถุงบนเว็บ — คงค่าเดิมถ้ามี ไม่เช่นนั้นเป็น 0
+        if (tankcarSelect && tankcarSelect.value !== 'N') {
             qtyInput.value = 0;
-        }
-        const qtyLabel = qtyFieldWrap ? qtyFieldWrap.querySelector('label') : null;
-        if (qtyLabel) {
-            qtyLabel.textContent = tankcarSelect.value === 'N'
-                ? 'จำนวนถุง (เมื่อเก็บถุงติดเชื้อ)'
-                : 'จำนวนถุง (เมื่อเก็บถุงติดเชื้อ)';
+        } else if (String(qtyInput.value ?? '').trim() === '') {
+            qtyInput.value = 0;
         }
     }
 
@@ -153,12 +144,6 @@ document.addEventListener('DOMContentLoaded', function() {
         if (tc === 'N' || tc === 'Y' || tc === 'X') {
             tankcarSelect.value = tc;
             toggleQtyField();
-        }
-        if (tc === 'N' && qtyInput) {
-            const q = parseInt(String(item.contract_qty ?? ''), 10);
-            if (!Number.isNaN(q) && q > 0) {
-                qtyInput.value = String(q);
-            }
         }
     }
     
@@ -1122,14 +1107,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
 
         if (!tankcarSelect || !String(tankcarSelect.value || '').trim()) {
-            addIssue('สถานะการขนย้ายถัง', 'กรุณาเลือกสถานะการเก็บขน (เก็บถุง / ต้องนำขึ้นรถ / บางถัง)', 'tankcar');
-        }
-
-        if (tankcarSelect && tankcarSelect.value === 'N' && qtyInput) {
-            const qtyVal = String(qtyInput.value ?? '').trim();
-            if (qtyVal === '' || Number.isNaN(parseInt(qtyVal, 10)) || parseInt(qtyVal, 10) < 0) {
-                addIssue('จำนวนถุง', 'เลือกสถานะ «เก็บถุงติดเชื้อ» — กรุณาระบุจำนวนถุง', 'qty');
-            }
+            addIssue('สถานะการขนย้ายถัง', 'กรุณาเลือกสถานะการเก็บขน (ขยะโยน / ต้องนำขึ้นรถ / บางถัง)', 'tankcar');
         }
 
         return {
