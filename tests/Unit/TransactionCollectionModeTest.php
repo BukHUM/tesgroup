@@ -32,10 +32,14 @@ class TransactionCollectionModeTest extends TestCase
 
     public function test_bag_count_from_label(): void
     {
-        $this->assertSame('ถุงติดเชื้อ x3', TransactionCollectionMode::bagRoundLabel(3));
+        $this->assertSame('ขยะโยน', TransactionCollectionMode::bagRoundLabel(1));
+        $this->assertSame('ขยะโยน x3', TransactionCollectionMode::bagRoundLabel(3));
         $this->assertSame(3, TransactionCollectionMode::bagCountFromLabel('ถุงติดเชื้อ x3'));
         $this->assertSame(1, TransactionCollectionMode::bagCountFromLabel('ถุงติดเชื้อ'));
+        $this->assertSame(1, TransactionCollectionMode::bagCountFromLabel('ขยะโยน'));
+        $this->assertSame(1, TransactionCollectionMode::bagCountFromLabel('ถุงติดเชื้อ x1'));
         $this->assertSame(1, TransactionCollectionMode::bagCountFromLabel(TransactionCollectionMode::BAG_VIRTUAL_QRCODE));
         $this->assertSame(0, TransactionCollectionMode::bagCountFromLabel('01-1234567'));
+        $this->assertTrue(TransactionCollectionMode::isBagDetailQrcode('ขยะโยน'));
     }
 }

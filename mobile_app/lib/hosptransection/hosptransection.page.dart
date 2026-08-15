@@ -49,6 +49,7 @@ class _HospTransctionState extends State<HospTransction> {
   final ScanQrBin _scanQrBin = ScanQrBin();
   final CollectionFlowApi _flowApi = CollectionFlowApi();
   final SignConfirmFlow _signFlow = SignConfirmFlow();
+  bool _photoUploading = false;
 
   late final HosptransectionActions _actions;
   late final HospitalsModel _parameters;
@@ -184,6 +185,7 @@ class _HospTransctionState extends State<HospTransction> {
   }
 
   Future<void> _openPhotos() async {
+    if (_photoUploading) return;
     if (!_workBottomState.canPhotos) {
       await _showWorkflowBlocked(_workBottomState.photosSubtitle);
       return;
@@ -199,6 +201,14 @@ class _HospTransctionState extends State<HospTransction> {
       transactionId: txnId,
       api: _flowApi,
       cachedGps: _session.posGPS,
+      onUploadPhaseStarted: () {
+        if (!mounted) return;
+        setState(() => _photoUploading = true);
+      },
+      onUploadPhaseEnded: () {
+        if (!mounted) return;
+        setState(() => _photoUploading = false);
+      },
     );
     if (!mounted) return;
     if (saved) {
@@ -336,7 +346,7 @@ class _HospTransctionState extends State<HospTransction> {
     final bottom = _workBottomState;
     final isBag = TransactionCollectionMode.isBagOnly(_parameters.tankcar);
     final countStats = isBag
-        ? '${Services().fnnum(_parameters.qty.isNotEmpty ? _parameters.qty : _session.datas.length, 0)} ถุง'
+        ? '${Services().fnnum(_session.datas.length, 0)} รายการ'
         : '${Services().fnnum(_session.datas.length, 0)} ถัง';
     final weightStats =
         'นน. ${Services().fnnum(_session.totalWasteWeight, 2)} กก.';
@@ -406,11 +416,15 @@ class _HospTransctionState extends State<HospTransction> {
                   Expanded(
                     child: TesGradientActionButton(
                       height: 44,
-                      label: 'ถ่ายรูป',
-                      subtitle: bottom.photosSubtitle,
-                      enabled: bottom.canPhotos,
-                      gradientColors: AppGradients.homeMenuHospital,
-                      onPressed: _openPhotos,
+                      label: _photoUploading ? 'กำลังอัปโหลด…' : 'ถ่ายรูป',
+                      subtitle: _photoUploading
+                          ? 'กรุณารอสักครู่'
+                          : bottom.photosSubtitle,
+                      enabled: bottom.canPhotos && !_photoUploading,
+                      gradientColors: bottom.hasWeighed
+                          ? AppGradients.hospital
+                          : AppGradients.homeMenuHospital,
+                      onPressed: () => unawaited(_openPhotos()),
                     ),
                   ),
                   const SizedBox(width: 8),

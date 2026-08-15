@@ -4,6 +4,8 @@ class TransactionCollectionMode {
 
   static const bagVirtualQrcode = '01-0000000';
   static const bagDisplayLabel = 'ถุงติดเชื้อ';
+  /// ป้ายแสดงบน UI หน้าชั่ง/ตารางรอบ (ขยะโยน)
+  static const bagUiLabel = 'ขยะโยน';
 
   static String normalize(String? tankcar) {
     final v = (tankcar ?? '').trim().toUpperCase();
@@ -23,15 +25,29 @@ class TransactionCollectionMode {
     final q = (qrcode ?? '').trim();
     return q == bagVirtualQrcode ||
         q == bagDisplayLabel ||
-        q.startsWith(bagDisplayLabel);
+        q == bagUiLabel ||
+        q.startsWith(bagDisplayLabel) ||
+        q.startsWith(bagUiLabel);
   }
 
   static String bagRoundLabel(int bagCount) {
     final n = bagCount < 1 ? 1 : bagCount;
-    return '$bagDisplayLabel x$n';
+    if (n == 1) {
+      return bagUiLabel;
+    }
+    return '$bagUiLabel x$n';
   }
 
-  /// จำนวนถุงจากป้ายรายการ เช่น "ถุงติดเชื้อ x3"
+  /// ป้ายแสดงบน UI — ขยะโยน (รวมข้อมูลเก่า ถุงติดเชื้อ / 01-0000000 / x1)
+  static String bagRoundDisplayLabel(String? label) {
+    final q = (label ?? '').trim();
+    if (q.isEmpty || isBagDetailQrcode(q)) {
+      return bagUiLabel;
+    }
+    return q;
+  }
+
+  /// จำนวนถุงจากป้ายรายการ เช่น "ถุงติดเชื้อ x3" / "ขยะโยน x2"
   static int bagCountFromLabel(String? label) {
     final q = (label ?? '').trim();
     if (q.isEmpty) return 0;

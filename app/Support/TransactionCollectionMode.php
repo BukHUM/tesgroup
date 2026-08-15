@@ -9,6 +9,9 @@ final class TransactionCollectionMode
 
     public const BAG_DISPLAY_LABEL = 'ถุงติดเชื้อ';
 
+    /** ป้ายแสดงบนแอปหน้าชั่งถุง (ขยะโยน) */
+    public const BAG_UI_LABEL = 'ขยะโยน';
+
     public static function isBagOnly(?string $tankcar): bool
     {
         return strtoupper(trim((string) $tankcar)) === 'N';
@@ -40,12 +43,19 @@ final class TransactionCollectionMode
 
         return $qrcode === self::BAG_VIRTUAL_QRCODE
             || $qrcode === self::BAG_DISPLAY_LABEL
-            || str_starts_with($qrcode, 'ถุงติดเชื้อ');
+            || $qrcode === self::BAG_UI_LABEL
+            || str_starts_with($qrcode, 'ถุงติดเชื้อ')
+            || str_starts_with($qrcode, 'ขยะโยน');
     }
 
     public static function bagRoundLabel(int $bagCount): string
     {
-        return self::BAG_DISPLAY_LABEL.' x'.max(1, $bagCount);
+        $n = max(1, $bagCount);
+        if ($n === 1) {
+            return self::BAG_UI_LABEL;
+        }
+
+        return self::BAG_UI_LABEL.' x'.$n;
     }
 
     /** จำนวนถุงจากป้ายรายการ เช่น "ถุงติดเชื้อ x3" */

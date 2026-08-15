@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
+import 'package:flutterapp/hosptransection/bag_collection_lines_table.dart';
 import 'package:flutterapp/hosptransection/bluetooth_services.dart';
+import 'package:flutterapp/hosptransection/hosptransection.controller.dart';
 import 'package:flutterapp/hosptransection/hosptransection.model.dart';
 import 'package:flutterapp/hosptransection/hosptransection_actions.dart';
 import 'package:flutterapp/hosptransection/hosptransection_weigh_live_screen.dart';
@@ -18,11 +20,13 @@ class BagWeighRound {
     required this.label,
     required this.bagCount,
     required this.weightKg,
+    required this.line,
   });
 
   final String label;
   final int bagCount;
   final double weightKg;
+  final HospTransectionModel line;
 }
 
 class BagWeighRoundSummary {
@@ -36,6 +40,8 @@ class BagWeighRoundSummary {
   final int totalBags;
   final double totalWeightKg;
 
+  int get totalRounds => rounds.length;
+
   factory BagWeighRoundSummary.fromLines(List<HospTransectionModel> lines) {
     final rounds = <BagWeighRound>[];
     var bags = 0;
@@ -48,11 +54,10 @@ class BagWeighRoundSummary {
           0;
       rounds.add(
         BagWeighRound(
-          label: line.qrcode.trim().isNotEmpty
-              ? line.qrcode.trim()
-              : TransactionCollectionMode.bagRoundLabel(bagCount),
+          label: TransactionCollectionMode.bagRoundDisplayLabel(line.qrcode),
           bagCount: bagCount,
           weightKg: weight,
+          line: line,
         ),
       );
       bags += bagCount;
@@ -68,63 +73,57 @@ class BagWeighRoundSummary {
 
 /// รายการรอบชั่งที่บันทึกแล้ว + น้ำหนักรวม
 class BagWeighRoundsCard extends StatelessWidget {
-  const BagWeighRoundsCard({super.key, required this.summary});
+  const BagWeighRoundsCard({
+    super.key,
+    required this.summary,
+    this.onDeleteRound,
+    this.deleting = false,
+  });
 
   final BagWeighRoundSummary summary;
+  final Future<void> Function(BagWeighRound round)? onDeleteRound;
+  final bool deleting;
 
   @override
   Widget build(BuildContext context) {
     if (summary.rounds.isEmpty) {
       return const SizedBox.shrink();
     }
+    final lines = summary.rounds.map((r) => r.line).toList(growable: false);
     return Container(
-      padding: const EdgeInsets.all(14),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(8, 12, 4, 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppTheme.gray200),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'รอบที่บันทึกแล้ว ${summary.rounds.length} รอบ',
-            style: AppTheme.prompt(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.primary700,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              'รายการที่บันทึกแล้ว ${summary.totalRounds} รายการ',
+              style: AppTheme.prompt(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppTheme.primary700,
+              ),
             ),
           ),
-          const SizedBox(height: 8),
-          for (var i = 0; i < summary.rounds.length; i++) ...[
-            if (i > 0) const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'รอบ ${i + 1} · ${summary.rounds[i].label}',
-                    style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray800),
-                  ),
-                ),
-                Text(
-                  '${Services().fnnum(summary.rounds[i].weightKg.toString(), 2)} กก.',
-                  style: AppTheme.prompt(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.gray900,
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const Divider(height: 18),
-          Text(
-            'รวม ${summary.totalBags} ถุง · ${Services().fnnum(summary.totalWeightKg.toString(), 2)} กก.',
-            style: AppTheme.prompt(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppTheme.gray900,
-            ),
+          const SizedBox(height: 4),
+          BagCollectionLinesTable(
+            lines: lines,
+            deleting: deleting,
+            showTotalFooter: true,
+            onDelete: onDeleteRound == null
+                ? null
+                : (line) {
+                    final i = lines.indexWhere((l) => identical(l, line));
+                    if (i < 0) return;
+                    unawaited(onDeleteRound!(summary.rounds[i]));
+                  },
           ),
         ],
       ),
@@ -132,7 +131,7 @@ class BagWeighRoundsCard extends StatelessWidget {
   }
 }
 
-/// Bag-only weigh — ชั่งน้ำหนักบนเครื่องชั่ง Bluetooth ทีละรอบ (ไม่สแกน QR / ไม่กรอกจำนวนถุง)
+/// Bag-only weigh — กดยืนยันน้ำหนักแล้วบันทึกลงตารางทันที
 class BagWeighPage extends StatefulWidget {
   const BagWeighPage({
     super.key,
@@ -153,8 +152,8 @@ class BagWeighPage extends StatefulWidget {
 
 class _BagWeighPageState extends State<BagWeighPage> {
   final _flowApi = CollectionFlowApi();
-  bool _saving = false;
-  String? _confirmedWeightKg;
+  bool _busy = false;
+  String? _lastRoundWeightKg;
   late List<HospTransectionModel> _savedLines;
 
   /// หนึ่งรอบชั่ง = 1 ถุง (ไม่ให้กรอกจำนวน)
@@ -164,6 +163,15 @@ class _BagWeighPageState extends State<BagWeighPage> {
   void initState() {
     super.initState();
     _savedLines = List<HospTransectionModel>.from(widget.existingLines);
+    if (_savedLines.isNotEmpty) {
+      final last = _savedLines.last;
+      final w = last.wasteweight.trim().isNotEmpty
+          ? last.wasteweight
+          : last.tankwasteweight;
+      if (w.trim().isNotEmpty) {
+        _lastRoundWeightKg = w.trim();
+      }
+    }
   }
 
   void _popWithLines() {
@@ -171,34 +179,32 @@ class _BagWeighPageState extends State<BagWeighPage> {
   }
 
   Future<void> _openScaleWeigh() async {
+    if (_busy) return;
     final session = widget.scaleSession;
     final weight = await showWeighLiveScreen(
       context,
-      qrCode: TransactionCollectionMode.bagRoundLabel(_bagsPerRound),
+      qrCode: TransactionCollectionMode.bagUiLabel,
       btServices: widget.btServices,
       useLiveBluetooth: session.useLiveBluetooth,
       mockWeightKg: session.mockWeightKg,
       manualEntry: session.manualEntry,
-      title: 'ชั่งถุงติดเชื้อ',
-      subjectLabel: 'ถุงติดเชื้อ (ไม่สแกน QR)',
+      title: 'กรอกน้ำหนัก',
+      subjectLabel: '${TransactionCollectionMode.bagUiLabel} (ไม่สแกน QR)',
       subjectIcon: Icons.shopping_bag_outlined,
       liveHint:
-          'วางถุงบนเครื่องชั่ง รอให้ตัวเลขนิ่งแล้วกด\n「ยืนยันน้ำหนัก」— ไม่ต้องสแกน QR',
+          'วางถุงบนเครื่องชั่ง รอให้ตัวเลขนิ่งแล้วกด\n「ยืนยันน้ำหนัก」— บันทึกลงตารางทันที',
     );
     if (!mounted || weight == null || weight.trim().isEmpty) return;
-
-    setState(() => _confirmedWeightKg = weight.trim());
+    await _saveRound(weight.trim());
   }
 
-  Future<void> _save() async {
-    final weightRaw = _confirmedWeightKg?.trim() ?? '';
+  Future<void> _saveRound(String weightRaw) async {
     final weight = double.tryParse(weightRaw.replaceAll(',', '')) ?? 0;
-
     if (weight <= 0) {
       await Services().alertOK(
         context,
         'น้ำหนัก',
-        'กรุณาชั่งบนเครื่องชั่ง Bluetooth ก่อนบันทึก',
+        'กรุณาระบุน้ำหนักมากกว่า 0',
       );
       return;
     }
@@ -209,7 +215,7 @@ class _BagWeighPageState extends State<BagWeighPage> {
       return;
     }
 
-    setState(() => _saving = true);
+    setState(() => _busy = true);
     try {
       double? lat;
       double? lng;
@@ -248,13 +254,13 @@ class _BagWeighPageState extends State<BagWeighPage> {
       if (!mounted) return;
       setState(() {
         _savedLines = lines.isNotEmpty ? lines : _savedLines;
-        _confirmedWeightKg = null;
+        _lastRoundWeightKg = weightRaw;
       });
       final summary = BagWeighRoundSummary.fromLines(_savedLines);
       Services().flushBarAlert(
         context,
-        'บันทึกรอบนี้แล้ว',
-        'รวม ${summary.totalBags} ถุง · ${Services().fnnum(summary.totalWeightKg.toString(), 2)} กก. — ชั่งรอบถัดไปได้',
+        'บันทึกรายการนี้แล้ว',
+        'รวม ${summary.totalRounds} รายการ · ${Services().fnnum(summary.totalWeightKg.toString(), 2)} กก. — ชั่งรายการถัดไปได้',
         5,
         false,
       );
@@ -262,16 +268,60 @@ class _BagWeighPageState extends State<BagWeighPage> {
       if (!mounted) return;
       await Services().alertOK(context, 'ผิดพลาด', 'ไม่สามารถบันทึกได้ — ลองใหม่อีกครั้ง');
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _deleteRound(BagWeighRound round) async {
+    if (_busy) return;
+    final ok = await Services().showDialogConfirm(
+      context,
+      'ลบรายการชั่ง',
+      'ยืนยันลบรายการนี้หรือไม่?\nน้ำหนัก ${Services().fnnum(round.weightKg.toString(), 2)} กก.',
+    );
+    if (ok != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      final res = await HospTransctionCtrl().deleteAndinsertTransectionDTL(
+        context,
+        round.line.transectionid.isNotEmpty
+            ? round.line.transectionid
+            : widget.parameters.id,
+        round.line.seq,
+        round.line.qrcode,
+      );
+      if (!mounted) return;
+      if (res == null) {
+        await Services().alertOK(
+          context,
+          'ลบไม่สำเร็จ',
+          'ลองใหม่อีกครั้ง',
+        );
+        return;
+      }
+      setState(() {
+        _savedLines = res;
+        if (_savedLines.isEmpty) {
+          _lastRoundWeightKg = null;
+        } else {
+          final last = _savedLines.last;
+          _lastRoundWeightKg = last.wasteweight.trim().isNotEmpty
+              ? last.wasteweight.trim()
+              : last.tankwasteweight.trim();
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasWeight = (_confirmedWeightKg ?? '').isNotEmpty;
-    final weightLabel = hasWeight
-        ? '${Services().fnnum(_confirmedWeightKg!, 2)} กก.'
-        : 'ยังไม่ได้ชั่ง';
+    final hasLastWeight = (_lastRoundWeightKg ?? '').isNotEmpty;
+    final weightLabel = hasLastWeight
+        ? '${Services().fnnum(_lastRoundWeightKg!, 2)} กก.'
+        : 'ยังไม่มีรายการชั่ง';
     final summary = BagWeighRoundSummary.fromLines(_savedLines);
 
     return PopScope(
@@ -285,7 +335,7 @@ class _BagWeighPageState extends State<BagWeighPage> {
         onRefresh: () async => setState(() {}),
         body: ListView(
           physics: tesRefreshScrollPhysics,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(8, 16, 8, 16),
           children: [
             Text(
               widget.parameters.hospitalname,
@@ -297,11 +347,15 @@ class _BagWeighPageState extends State<BagWeighPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              'ขยะโยน · ชั่งได้หลายรอบแล้วรวมน้ำหนัก — ไม่ต้องสแกนถัง',
+              'ขยะโยน · ชั่งได้หลายรายการแล้วรวมน้ำหนัก — ไม่ต้องสแกนถัง',
               style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600, height: 1.4),
             ),
             const SizedBox(height: 16),
-            BagWeighRoundsCard(summary: summary),
+            BagWeighRoundsCard(
+              summary: summary,
+              deleting: _busy,
+              onDeleteRound: _deleteRound,
+            ),
             if (summary.rounds.isNotEmpty) const SizedBox(height: 20),
             Container(
               padding: const EdgeInsets.all(14),
@@ -309,14 +363,14 @@ class _BagWeighPageState extends State<BagWeighPage> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: hasWeight ? AppTheme.success : AppTheme.gray200,
+                  color: hasLastWeight ? AppTheme.success : AppTheme.gray200,
                 ),
               ),
               child: Row(
                 children: [
                   Icon(
-                    hasWeight ? Icons.bluetooth_connected : Icons.scale_rounded,
-                    color: hasWeight ? AppTheme.success : AppTheme.primary600,
+                    hasLastWeight ? Icons.bluetooth_connected : Icons.scale_rounded,
+                    color: hasLastWeight ? AppTheme.success : AppTheme.primary600,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -324,7 +378,7 @@ class _BagWeighPageState extends State<BagWeighPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'น้ำหนักจากเครื่องชั่ง',
+                          'น้ำหนักรอบล่าสุด',
                           style: AppTheme.prompt(
                             fontSize: 12,
                             color: AppTheme.gray500,
@@ -336,7 +390,9 @@ class _BagWeighPageState extends State<BagWeighPage> {
                           style: AppTheme.prompt(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
-                            color: hasWeight ? AppTheme.gray900 : AppTheme.gray500,
+                            color: hasLastWeight
+                                ? AppTheme.gray900
+                                : AppTheme.gray500,
                           ),
                         ),
                       ],
@@ -348,31 +404,26 @@ class _BagWeighPageState extends State<BagWeighPage> {
             const SizedBox(height: 20),
             TesGradientActionButton(
               height: 48,
-              label: hasWeight ? 'ชั่งใหม่บนเครื่องชั่ง' : 'ชั่งบนเครื่องชั่ง Bluetooth',
+              label: _busy
+                  ? 'กำลังบันทึก…'
+                  : (hasLastWeight
+                      ? 'ชั่งรอบถัดไป'
+                      : 'ชั่งบนเครื่องชั่ง Bluetooth'),
               subtitle: widget.scaleSession.manualEntry
-                  ? 'โหมดฝึกอบรม — กรอกน้ำหนักได้'
-                  : 'วางถุงบนเครื่องชั่ง · ไม่สแกน QR',
-              enabled: !_saving,
+                  ? 'โหมดฝึกอบรม — กรอกน้ำหนักได้ · กดยืนยันแล้วเข้าตารางทันที'
+                  : 'วางถุงบนเครื่องชั่ง · กดยืนยันแล้วเข้าตารางทันที',
+              enabled: !_busy,
               gradientColors: AppGradients.homeMenuFirstWeight,
               onPressed: () => unawaited(_openScaleWeigh()),
             ),
             const SizedBox(height: 12),
             TesGradientActionButton(
               height: 48,
-              label: _saving ? 'กำลังบันทึก…' : 'บันทึกรอบนี้',
-              subtitle: hasWeight ? weightLabel : 'ต้องชั่งบนเครื่องชั่งก่อน',
-              enabled: !_saving && hasWeight,
-              gradientColors: AppGradients.hospital,
-              onPressed: () => unawaited(_save()),
-            ),
-            const SizedBox(height: 12),
-            TesGradientActionButton(
-              height: 48,
-              label: 'เสร็จแล้ว กลับหน้างาน',
+              label: 'เสร็จแล้ว',
               subtitle: summary.rounds.isEmpty
-                  ? 'ยังไม่มีรอบชั่ง'
-                  : 'รวม ${summary.totalBags} ถุง · ${Services().fnnum(summary.totalWeightKg.toString(), 2)} กก.',
-              enabled: !_saving,
+                  ? 'ยังไม่มีรายการชั่ง'
+                  : 'รวม ${summary.totalRounds} รายการ · ${Services().fnnum(summary.totalWeightKg.toString(), 2)} กก.',
+              enabled: !_busy,
               gradientColors: AppGradients.factory,
               onPressed: _popWithLines,
             ),

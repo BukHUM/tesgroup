@@ -23,39 +23,74 @@ void main() {
 
     expect(summary.rounds, hasLength(2));
     expect(summary.totalBags, 5);
+    expect(summary.totalRounds, 2);
     expect(summary.totalWeightKg, 35.75);
-    expect(summary.rounds.first.label, 'ถุงติดเชื้อ x3');
+    expect(summary.rounds.first.label, 'ขยะโยน');
   });
 
-  testWidgets('BagWeighRoundsCard shows saved rounds and totals', (tester) async {
+  test('BagWeighRoundSummary shows ขยะโยน for virtual tank and x1 labels', () {
     final summary = BagWeighRoundSummary.fromLines([
       HospTransectionModel(
-        qrcode: 'ถุงติดเชื้อ x3',
-        wasteweight: '25.50',
-        tankwasteweight: '25.50',
+        qrcode: '01-0000000',
+        wasteweight: '4.20',
+        tankwasteweight: '4.20',
       ),
       HospTransectionModel(
-        qrcode: 'ถุงติดเชื้อ x2',
+        qrcode: 'ถุงติดเชื้อ x1',
+        wasteweight: '3.10',
+        tankwasteweight: '3.10',
+      ),
+    ]);
+
+    expect(summary.totalBags, 2);
+    expect(summary.totalRounds, 2);
+    expect(summary.rounds.map((r) => r.label), ['ขยะโยน', 'ขยะโยน']);
+  });
+
+  testWidgets('BagWeighRoundsCard shows rounds totals and delete affordance', (
+    tester,
+  ) async {
+    final summary = BagWeighRoundSummary.fromLines([
+      HospTransectionModel(
+        qrcode: '01-0000000',
+        wasteweight: '25.50',
+        tankwasteweight: '25.50',
+        seq: '1',
+        transectionid: '10',
+      ),
+      HospTransectionModel(
+        qrcode: 'ขยะโยน',
         wasteweight: '10.25',
         tankwasteweight: '10.25',
+        seq: '2',
+        transectionid: '10',
       ),
     ]);
 
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: BagWeighRoundsCard(summary: summary),
+          body: BagWeighRoundsCard(
+            summary: summary,
+            onDeleteRound: (_) async {},
+          ),
         ),
       ),
     );
 
-    expect(find.textContaining('รอบที่บันทึกแล้ว 2 รอบ'), findsOneWidget);
-    expect(find.textContaining('ถุงติดเชื้อ x3'), findsOneWidget);
-    expect(find.textContaining('ถุงติดเชื้อ x2'), findsOneWidget);
-    expect(find.textContaining('รวม 5 ถุง'), findsOneWidget);
+    expect(find.textContaining('รายการที่บันทึกแล้ว 2 รายการ'), findsOneWidget);
+    expect(find.textContaining('ขยะโยน'), findsWidgets);
+    expect(find.textContaining('01-0000000'), findsNothing);
+    expect(find.text('รอบ 1 · ขยะโยน'), findsOneWidget);
+    expect(find.text('รอบ 2 · ขยะโยน'), findsOneWidget);
+    expect(find.textContaining('รวม 2 รายการ'), findsOneWidget);
+    expect(find.textContaining('ถุง'), findsNothing);
+    expect(find.byIcon(Icons.delete_forever), findsNWidgets(2));
+    expect(find.text('รายการ'), findsOneWidget);
+    expect(find.text('น้ำหนักรวม'), findsOneWidget);
   });
 
-  testWidgets('BagWeighPage stays for next round without bag-count field', (
+  testWidgets('BagWeighPage confirms into table without separate save button', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(400, 1400));
@@ -77,7 +112,7 @@ void main() {
           ),
           existingLines: [
             HospTransectionModel(
-              qrcode: 'ถุงติดเชื้อ x3',
+              qrcode: '01-0000000',
               wasteweight: '25.50',
               tankwasteweight: '25.50',
             ),
@@ -87,11 +122,15 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('เสร็จแล้ว กลับหน้างาน'), findsOneWidget);
+    expect(find.text('เสร็จแล้ว'), findsOneWidget);
+    expect(find.textContaining('กลับหน้างาน'), findsNothing);
+    expect(find.text('บันทึกรอบนี้'), findsNothing);
+    expect(find.text('น้ำหนักรอบล่าสุด'), findsOneWidget);
+    expect(find.textContaining('น้ำหนักจากเครื่องชั่ง'), findsNothing);
     expect(find.textContaining('ขยะโยน'), findsWidgets);
-    expect(find.textContaining('รอบที่บันทึกแล้ว 1 รอบ'), findsOneWidget);
+    expect(find.textContaining('รายการที่บันทึกแล้ว 1 รายการ'), findsOneWidget);
+    expect(find.text('รอบ 1 · ขยะโยน'), findsOneWidget);
     expect(find.text('จำนวนถุงรอบนี้'), findsNothing);
     expect(find.byType(TextField), findsNothing);
-    expect(find.textContaining('ถ่ายรูปถุงขยะแดง'), findsNothing);
   });
 }

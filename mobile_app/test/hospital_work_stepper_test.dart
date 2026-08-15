@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/empscan/empscan.model.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/hospital_work_stepper.dart';
+import 'package:flutterapp/models/mobile_remote_config.dart';
 
 void main() {
   test('unload step done when tankhos meets planned qty', () {
@@ -51,5 +52,33 @@ void main() {
     expect(find.byIcon(Icons.photo_camera_outlined), findsOneWidget);
     expect(find.byIcon(Icons.pin_outlined), findsOneWidget);
     expect(find.byIcon(Icons.circle), findsNothing);
+  });
+
+  testWidgets('bag mode order is weigh then photo then sign', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HospitalWorkStepper(
+            parameters: HospitalsModel(tankcar: 'N'),
+            emp: ResultTransectionEMP(
+              customerSignMode: MobileSignModes.modeSignature,
+            ),
+            weighedTankCount: 0,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('ชั่งถุง'), findsOneWidget);
+    expect(find.text('ถ่ายรูป'), findsOneWidget);
+    expect(find.text('ลงชื่อ'), findsOneWidget);
+    expect(find.text('ไม่บังคับ'), findsNothing);
+    expect(find.byIcon(Icons.move_down_rounded), findsNothing);
+
+    final weigh = tester.getTopLeft(find.text('ชั่งถุง'));
+    final photo = tester.getTopLeft(find.text('ถ่ายรูป'));
+    final sign = tester.getTopLeft(find.text('ลงชื่อ'));
+    expect(weigh.dx, lessThan(photo.dx));
+    expect(photo.dx, lessThan(sign.dx));
   });
 }

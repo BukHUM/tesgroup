@@ -53,11 +53,11 @@ class HospitalWorkStepper extends StatelessWidget {
       icon: Icons.scale_rounded,
       done: weighDone(emp, weighedTankCount),
       detail: weighedTankCount > 0
-          ? '${isBag ? parameters.qty.isNotEmpty ? parameters.qty : weighedTankCount : weighedTankCount} ${isBag ? 'ถุง' : 'ถัง'}'
+          ? '$weighedTankCount ${isBag ? 'รายการ' : 'ถัง'}'
           : null,
     );
     final photoStep = _StepUi(
-      label: 'รูป',
+      label: isBag ? 'ถ่ายรูป' : 'รูป',
       icon: Icons.photo_camera_outlined,
       done: emp.photosComplete,
       detail: emp.photoCount > 0
@@ -72,16 +72,13 @@ class HospitalWorkStepper extends StatelessWidget {
           done: unloadDone(parameters),
           detail: hospitalTankCountLabel(parameters),
         ),
-      // ถุง: ถ่ายรูปก่อนชั่ง — ถัง: ชั่งก่อนถ่ายรูป
-      if (isBag) photoStep else weighStep,
-      if (isBag) weighStep else photoStep,
+      // ชั่ง → ถ่ายรูป → ลงชื่อ (ทั้งโหมดถุงและถัง)
+      weighStep,
+      photoStep,
       _StepUi(
         label: _customerStepLabel(),
         icon: _customerStepIcon(),
         done: MobileSignModePolicy.customerStepComplete(emp),
-        detail: isBag && !MobileSignModePolicy.customerStepComplete(emp)
-            ? 'ไม่บังคับ'
-            : null,
       ),
     ];
 

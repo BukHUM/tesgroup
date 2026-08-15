@@ -1,0 +1,167 @@
+import 'package:flutter/material.dart';
+import 'package:flutterapp/hosptransection/hosptransection.model.dart';
+import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
+import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/services.dart';
+
+/// ตารางรายการชั่งถุง — ใช้ร่วมหน้างานรพ. และหน้าชั่งถุง
+class BagCollectionLinesTable extends StatelessWidget {
+  const BagCollectionLinesTable({
+    super.key,
+    required this.lines,
+    this.onDelete,
+    this.deleting = false,
+    this.showTotalFooter = false,
+  });
+
+  final List<HospTransectionModel> lines;
+  final void Function(HospTransectionModel line)? onDelete;
+  final bool deleting;
+  final bool showTotalFooter;
+
+  static const Color rowDivider = AppTheme.gray700;
+  static const double headerFontSize = 13.0;
+  static const double dataFontSize = 13.0;
+
+  static String rowLabel(int index, HospTransectionModel line) {
+    final name = TransactionCollectionMode.bagRoundDisplayLabel(line.qrcode);
+    return 'รอบ ${index + 1} · $name';
+  }
+
+  static String weightText(HospTransectionModel line) {
+    final raw = line.tankwasteweight.trim().isNotEmpty
+        ? line.tankwasteweight
+        : line.wasteweight;
+    return Services().fnnum(raw, 2);
+  }
+
+  static double totalWeightKg(List<HospTransectionModel> lines) {
+    var kg = 0.0;
+    for (final line in lines) {
+      kg += double.tryParse(weightText(line).replaceAll(',', '')) ?? 0;
+    }
+    return double.parse(kg.toStringAsFixed(2));
+  }
+
+  static String totalFooterText(List<HospTransectionModel> lines) {
+    return 'รวม ${lines.length} รายการ · '
+        '${Services().fnnum(totalWeightKg(lines).toString(), 2)} กก.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (lines.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final divider = const BorderSide(color: rowDivider, width: 1);
+
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Table(
+            columnWidths: const {
+              0: FlexColumnWidth(2.4),
+              1: FlexColumnWidth(1.4),
+              2: FixedColumnWidth(44),
+            },
+            border: TableBorder(
+              horizontalInside: divider,
+              bottom: divider,
+            ),
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              TableRow(
+                children: [
+                  _headerCell('รายการ', align: TextAlign.left),
+                  _headerCell('น้ำหนักรวม', align: TextAlign.right),
+                  const SizedBox.shrink(),
+                ],
+              ),
+              for (var i = 0; i < lines.length; i++)
+                TableRow(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 4,
+                      ),
+                      child: Text(
+                        rowLabel(i, lines[i]),
+                        textAlign: TextAlign.left,
+                        style: AppTheme.prompt(fontSize: dataFontSize),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 4,
+                      ),
+                      child: Text(
+                        weightText(lines[i]),
+                        textAlign: TextAlign.right,
+                        style: AppTheme.prompt(
+                          fontSize: dataFontSize,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.center,
+                      child: onDelete == null
+                          ? const SizedBox(width: 40, height: 32)
+                          : IconButton(
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 40,
+                                minHeight: 32,
+                              ),
+                              tooltip: 'ลบรายการนี้',
+                              onPressed: deleting
+                                  ? null
+                                  : () => onDelete!(lines[i]),
+                              icon: Icon(
+                                Icons.delete_forever,
+                                color: deleting
+                                    ? AppTheme.gray400
+                                    : AppTheme.error,
+                                size: 25,
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          if (showTotalFooter)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+              child: Text(
+                totalFooterText(lines),
+                style: AppTheme.prompt(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.gray900,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _headerCell(String text, {required TextAlign align}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      child: Text(
+        text,
+        textAlign: align,
+        style: AppTheme.prompt(
+          fontSize: headerFontSize,
+          color: AppTheme.primary600,
+        ),
+      ),
+    );
+  }
+}

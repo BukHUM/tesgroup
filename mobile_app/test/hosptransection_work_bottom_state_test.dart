@@ -16,7 +16,8 @@ void main() {
     );
 
     expect(state.canPhotos, isTrue);
-    expect(state.photosSubtitle, contains('ถุงแดง'));
+    expect(state.photosSubtitle, 'ถุงแดง');
+    expect(state.photosSubtitle, isNot(contains('ก่อนเช็คเอาท์')));
     expect(state.photosSubtitle, isNot(contains('กระเพาะ')));
     expect(state.canTesSign, isFalse);
 
@@ -55,11 +56,15 @@ void main() {
 
     expect(state.weighLabel, 'ชั่งถุง');
     expect(
-      state.weighSubtitle('3 ถุง', 'นน. 25.50 กก.'),
-      contains('ชั่งได้หลายรอบ'),
+      state.weighSubtitle('5 รายการ', 'นน. 177.50 กก.'),
+      'จำนวน : 5 รายการ / นน. 177.50 กก.',
     );
     expect(
-      state.weighSubtitle('3 ถุง', 'นน. 25.50 กก.'),
+      state.weighSubtitle('5 รายการ', 'นน. 177.50 กก.'),
+      isNot(contains('ชั่งได้หลายรอบ')),
+    );
+    expect(
+      state.weighSubtitle('5 รายการ', 'นน. 177.50 กก.'),
       isNot(contains('สแกน QR')),
     );
   });

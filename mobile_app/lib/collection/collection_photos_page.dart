@@ -80,6 +80,12 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
         context,
         transactionId: widget.transactionId,
         api: _api,
+        onUploadPhaseStarted: () {
+          if (mounted) setState(() => _uploading = true);
+        },
+        onUploadPhaseEnded: () {
+          if (mounted) setState(() => _uploading = false);
+        },
       );
       if (!mounted || !ok) return;
       await _load();
@@ -116,13 +122,38 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
         children: [
           Text(widget.parameters.hospitalname, style: AppTheme.prompt(fontSize: 16, color: AppTheme.primary600)),
           const SizedBox(height: 12),
-          if (_loading || _uploading)
+          if (_loading || _uploading) ...[
             const LinearProgressIndicator(),
+            if (_uploading)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: Row(
+                  children: [
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'กำลังอัปโหลดรูป… กรุณารอสักครู่',
+                        style: AppTheme.prompt(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.primary700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
           if (TransactionCollectionMode.isBagOnly(widget.parameters.tankcar))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'ถ่ายรูปถุงขยะแดงก่อนเช็คเอาท์ — อย่างน้อย 1 รูป',
+                'ถ่ายรูปถุงขยะแดง — อย่างน้อย 1 รูป',
                 style: AppTheme.prompt(fontSize: 14, color: AppTheme.gray700, height: 1.4),
               ),
             ),
@@ -142,10 +173,12 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
             ),
           const SizedBox(height: 24),
           TesGradientActionButton(
-            label: _atMax ? 'ถ่ายครบแล้ว' : 'ถ่ายรูป',
+            label: _uploading
+                ? 'กำลังอัปโหลด…'
+                : (_atMax ? 'ถ่ายครบแล้ว' : 'ถ่ายรูป'),
             onPressed: _capture,
             enabled: !_uploading && !_atMax,
-            gradientColors: AppGradients.homeMenuHospital,
+            gradientColors: AppGradients.hospital,
           ),
           const SizedBox(height: 12),
           TesGradientActionButton(
