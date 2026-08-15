@@ -308,15 +308,6 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
   }
 
   Future<void> _finishDay() async {
-    if (_requireEquipmentReturn && !_canEndDay) {
-      await Services().alertOK(
-        context,
-        'ยังคืนอุปกรณ์ไม่ครบ',
-        'ต้องสแกนคืนอุปกรณ์/รถที่เช็คอินตอนเริ่มงานให้ครบก่อนจบวัน',
-      );
-      return;
-    }
-
     final gps = await _currentGpsPayload();
     if (gps == null) {
       await Services().alertOK(
@@ -370,10 +361,9 @@ class _EndOfDayPageState extends State<EndOfDayPage> {
 
   @override
   Widget build(BuildContext context) {
-    final endDayEnabled = !_submitting && (!_requireEquipmentReturn || _canEndDay);
-    final equipmentSubtitle = _requireEquipmentReturn
-        ? 'สแกนคืนรถ ชั่ง เครื่องพิมพ์ ฯลฯ ให้ครบก่อนจบวัน'
-        : 'สแกนคืนรถ ชั่ง เครื่องพิมพ์ ฯลฯ (ไม่บังคับ — จบวันจะเช็คเอาท์ให้อัตโนมัติ)';
+    final endDayEnabled = !_submitting;
+    const equipmentSubtitle =
+        'สแกนคืนทีละรายการได้ หรือกดจบวันเพื่อคืนอุปกรณ์/รถทั้งหมดอัตโนมัติ';
 
     return TesScreenScaffold(
       title: 'ปิดงาน / คืนอุปกรณ์',

@@ -49,6 +49,8 @@ return [
         'mobile_require_car_before_departure' => '1',
         'mobile_require_equipment_before_departure' => '0',
         'mobile_require_tank_on_truck_before_departure' => '0',
+        // แสดงข้อความในแอปว่าส่ง/จะส่ง LINE ถึงลูกค้า (เริ่มงาน/เช็คอิน/เช็คเอาท์)
+        'mobile_show_line_customer_notices' => '0',
 
         // Sign / confirm modes: signature | pin (customer only) | none
         'mobile_sign_mode_tes' => 'signature',
@@ -151,11 +153,12 @@ return [
         'mobile_allow_outside_factory_checkin' => 'เช็คอินนอกพื้นที่โรงกำจัด',
         'mobile_show_all_start_work_factories' => 'แสดงโรงกำจัดทั้งหมด',
         'mobile_checkin_prepare_factory_selector_enabled' => 'กล่องเลือกโรงกำจัดหน้าเช็คอิน',
-        'mobile_require_equipment_return_before_end_day' => 'บังคับคืนอุปกรณ์ก่อนจบวัน',
+        'mobile_require_equipment_return_before_end_day' => 'บังคับคืนอุปกรณ์ก่อนจบวัน (เลิกใช้ — จบวันคืนให้อัตโนมัติ)',
         'mobile_require_employee_before_departure' => 'บังคับสแกนพนักงานก่อนเดินทาง',
         'mobile_require_car_before_departure' => 'บังคับสแกนรถก่อนเดินทาง',
         'mobile_require_equipment_before_departure' => 'บังคับสแกนอุปกรณ์ก่อนเดินทาง',
         'mobile_require_tank_on_truck_before_departure' => 'บังคับสแกนถังขึ้นรถก่อนเดินทาง',
+        'mobile_show_line_customer_notices' => 'แจ้งพนักงานในแอปเมื่อส่ง LINE ถึงลูกค้า',
         'mobile_maintenance_enabled' => 'ปิดปรับปรุงแอป',
         'mobile_login_emergency_enabled' => 'เมนูทำรายการฉุกเฉินบนหน้า login',
         'mobile_client_logging_enabled' => 'ส่ง log แอปขึ้นเซิร์ฟเวอร์',

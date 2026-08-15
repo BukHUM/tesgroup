@@ -21,7 +21,7 @@ mixin CheckInPrepareComponentActions on CheckInPrepareComponentTables {
       child: FilledButton.icon(
         onPressed: enabled
             ? () async {
-                await contrl.scanQr(context, setState, scanType);
+                await contrl.scanAllPrepareContinuous(context, setState);
               }
             : null,
         icon: Icon(icon, size: 20),

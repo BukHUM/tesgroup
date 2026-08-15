@@ -40,3 +40,41 @@ String? validateQrOnSite({
   }
   return null;
 }
+
+/// ตรวจ QR ก่อนเข้าคิวชั่ง (รวมซ้ำในรายการที่บันทึกแล้ว / ในคิวรอบนี้)
+String? validateQrForWeighQueue({
+  required String qrCode,
+  required List<Map<String, dynamic>> tankhos,
+  required String zoneid,
+  required String tankcar,
+  required List<String> alreadyQueued,
+  required bool Function(String qr) isDuplicateInSavedLines,
+  bool skipHospitalChecks = false,
+}) {
+  final qr = qrCode.trim();
+  if (qr.isEmpty) {
+    return 'คิวอาร์ว่าง';
+  }
+
+  final needle = qr.toLowerCase();
+  for (final queued in alreadyQueued) {
+    if (queued.trim().toLowerCase() == needle) {
+      return 'ถังนี้อยู่ในคิวชั่งแล้ว';
+    }
+  }
+
+  if (isDuplicateInSavedLines(qr)) {
+    return 'ถังนี้ชั่งบันทึกแล้วในรายการนี้';
+  }
+
+  if (skipHospitalChecks) {
+    return null;
+  }
+
+  return validateQrOnSite(
+    qrCode: qr,
+    tankhos: tankhos,
+    zoneid: zoneid,
+    tankcar: tankcar,
+  );
+}

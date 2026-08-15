@@ -156,7 +156,8 @@ void main() {
       ),
     );
 
-    expect(find.text('สแกนบัตรพนักงานและอุปกรณ์'), findsOneWidget);
+    expect(find.text('สแกนบัตรพนักงานและอุปกรณ์'), findsNothing);
+    expect(find.text('กรุณาสแกนรายการด้านล่างให้ครบก่อนไปเก็บขน'), findsNothing);
     expect(find.text('ยังสแกนไม่ครบ'), findsOneWidget);
     expect(find.text('• บัตรพนักงาน'), findsOneWidget);
     expect(

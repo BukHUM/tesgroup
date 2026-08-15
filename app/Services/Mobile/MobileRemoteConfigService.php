@@ -219,6 +219,10 @@ class MobileRemoteConfigService
             'mobile_require_tank_on_truck_before_departure',
             $this->boolToStored($input['mobile_require_tank_on_truck_before_departure'] ?? false),
         );
+        $this->settings->set(
+            'mobile_show_line_customer_notices',
+            $this->boolToStored($input['mobile_show_line_customer_notices'] ?? false),
+        );
 
         app(MobileSignModeService::class)->saveFromInput($input);
     }
@@ -668,6 +672,15 @@ class MobileRemoteConfigService
         return $this->requireEquipmentReturnBeforeEndDay();
     }
 
+    /**
+     * แสดงข้อความในแอปมือถือว่ามีการแจ้ง/ส่ง LINE ถึงลูกค้า
+     * (เริ่มเดินทาง / เช็คอิน / เช็คเอาท์) — ไม่กระทบการส่ง LINE จริง
+     */
+    public function showLineCustomerNotices(): bool
+    {
+        return $this->getBool('mobile_show_line_customer_notices', false);
+    }
+
     public function blockTodayWhenBacklogPending(): bool
     {
         return $this->getBool('mobile_block_today_when_backlog_pending', true);
@@ -918,6 +931,7 @@ class MobileRemoteConfigService
                 'require_tank_on_truck_before_departure' => $requireTankOnTruck,
                 'skip_tank_on_truck' => $this->requireTankOnTruckBeforeDeparture() && ! $requireTankOnTruck,
                 'show_checkin_prepare_factory_selector' => $this->showCheckinPrepareFactorySelector(),
+                'show_line_customer_notices' => $this->showLineCustomerNotices(),
                 'client_logging_enabled' => app(MobileAppLoggingService::class)->clientLoggingEnabled(),
             ],
             'departure_prerequisites' => $bypassDeparture

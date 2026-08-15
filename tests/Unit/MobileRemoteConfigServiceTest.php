@@ -298,6 +298,42 @@ class MobileRemoteConfigServiceTest extends TestCase
         $this->assertSame('first_checkin_today', \DB::table('tb_app_settings')->where('key', 'mobile_checkin_gate_mode')->value('value'));
     }
 
+    public function test_api_payload_includes_show_line_customer_notices_flag(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        $user = new User;
+        $user->id = 61;
+
+        $payload = $service->apiPayload($user, false);
+        $this->assertFalse($payload['flags']['show_line_customer_notices']);
+
+        $service->saveFromFormTab([
+            'mobile_show_line_customer_notices' => '1',
+        ], 'rules');
+
+        $payload = $service->apiPayload($user, false);
+        $this->assertTrue($payload['flags']['show_line_customer_notices']);
+    }
+
+    public function test_save_rules_tab_persists_show_line_customer_notices(): void
+    {
+        $service = app(MobileRemoteConfigService::class);
+
+        $service->saveFromFormTab([
+            'mobile_show_line_customer_notices' => '1',
+        ], 'rules');
+
+        $this->assertTrue($service->showLineCustomerNotices());
+        $this->assertSame(
+            '1',
+            \DB::table('tb_app_settings')->where('key', 'mobile_show_line_customer_notices')->value('value'),
+        );
+
+        $service->saveFromFormTab([], 'rules');
+        $this->assertFalse($service->showLineCustomerNotices());
+    }
+
     public function test_save_rules_tab_persists_skip_hospital_tank_qr_check(): void
     {
         $service = app(MobileRemoteConfigService::class);

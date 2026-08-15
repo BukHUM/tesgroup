@@ -14,6 +14,8 @@ import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/mobile_training_mocks.dart';
 import 'package:flutterapp/utils/services.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
+import 'package:flutterapp/scan/continuous_tank_scan_models.dart';
+import 'package:flutterapp/scan/continuous_tank_scan_page.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutterapp/utils/app_debug_log.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
@@ -237,130 +239,20 @@ class TankChangeService {
       }
       await changeFlowLog('scanQr got qr=$qrcode');
 
-      if (!MobileAppPolicy.bypassHardwareScan()) {
-        final status = await EquipmentOperationalStatusApi().fetch(context, qrcode);
-        if (!context.mounted) return null;
-        final proceed = await confirmEquipmentOperationalStatusIfNeeded(
-          context,
-          status,
-          title: 'สถานะถังขยะ',
-        );
-        if (!proceed) {
-          return null;
-        }
-      } else if (!context.mounted) {
-        return null;
-      }
-
-      final isHospitalDrop = transection.dtgroup == 'hos';
-      if (isHospitalDrop &&
-          !MobileAppPolicy.skipHospitalTankQrCheck() &&
-          hasQrCode(qrcode, alreadyDropped)) {
-        await showChangeScanAlert(
-          context,
-          'สแกนถังซ้ำ',
-          'ถังนี้สแกนลงโรงพยาบาลแล้วในรายการนี้ — ไม่สามารถสแกนซ้ำได้',
-        );
-        return null;
-      }
-      if (!isHospitalDrop && !hasQrCode(qrcode, dataGroup12)) {
-        await showChangeScanAlert(
-          context,
-          'ผิดพลาด!!!',
-          'ไม่มีคิวอาร์โค้ดชุดนี้ในรถ!!!',
-        );
-        return null;
-      }
-
-      if (!isHospitalDrop &&
-          transection.dtgroup != 'fac' &&
-          !hasQrCodeOnSite(qrcode, dataGroup12, transection.zoneid)) {
-        await showChangeScanAlert(
-          context,
-          'คิวอาร์โค้ดผิดพลาด!!!',
-          'คิวอาร์โค้ดนี้ไม่ตรงสาย โปรดตรวจสอบข้อมูล!!!',
-        );
-        return null;
-      }
-
-      final carId = await resolveCarId(transactionCarId: transection.carid);
-      var saveDtGroup = dtGroup;
-      String groupid;
-      if (saveDtGroup == 'car') {
-        if (carId.isEmpty) {
-          await showChangeScanAlert(
-            context,
-            'ทะเบียนรถผิดพลาด',
-            'โปรดสแกนทะเบียนรถ!!!',
-          );
-          return null;
-        }
-        groupid = carId;
-      } else {
-        saveDtGroup = transection.dtgroup;
-        if (saveDtGroup == 'hos') {
-          groupid = transection.hospitalid;
-        } else if (saveDtGroup == 'fac') {
-          groupid = transection.factoryid;
-        } else {
-          groupid = '';
-        }
-      }
-
-      final svSave = Services()..showLoading = false;
-      final params = <String, String>{
-        'id': '',
-        'inactive': '0',
-        'qr': qrcode,
-        'tn_id': transection.id,
-        'dt_group': saveDtGroup,
-        'group_id': groupid,
-        'lat': pos.latitude.toString(),
-        'lng': pos.longitude.toString(),
-      };
-      appDebugLog('params: $params');
-      await changeFlowLog('scanQr save params=$params');
-      svSave.apiUrl = 'api/savetanknoscanqrcode';
-
-      final postCtx = refreshCheckInPrepareDialogContext(context);
-      if (postCtx == null) {
-        await changeFlowLog('scanQr page context unmounted before save — retry alert after API', level: 'W');
-      }
-
-      final envelope = await svSave.postEnvelope(params, postCtx);
-      await changeFlowLog(
-        'scanQr save http=${envelope.httpStatus} ok=${envelope.success} msg=${envelope.message}',
+      final item = await saveDropQrSilent(
+        context: context,
+        qrcode: qrcode,
+        dtGroup: dtGroup,
+        transection: transection,
+        truckBins: dataGroup12,
+        alreadyDropped: alreadyDropped,
+        pos: pos,
+        showAlerts: true,
       );
-
-      if (!envelope.ok) {
-        final msg = envelope.userMessage.trim().isNotEmpty
-            ? envelope.userMessage.trim()
-            : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้';
-        await changeFlowLog('scanQr save transport fail: $msg', level: 'W');
-        await showChangeScanAlert(context, changeScanFailTitle(msg), msg);
-        return null;
-      }
-
-      if (!envelope.success) {
-        final msg = envelope.userMessage.trim().isNotEmpty
-            ? envelope.userMessage.trim()
-            : 'บันทึกไม่สำเร็จ';
-        await changeFlowLog('scanQr save fail: $msg', level: 'W');
-        await showChangeScanAlert(context, changeScanFailTitle(msg), msg);
-        return null;
-      }
-
-      final body = envelope.raw;
-      await changeFlowLog('scanQr save ok id=${body['id']} qr=$qrcode');
-      final tmp = <String, dynamic>{
-        'id': body['id']?.toString() ?? '',
-        'tank_weight': body['tank_weight']?.toString() ?? '',
-        'tank_id': body['tank_id']?.toString() ?? '',
-        'tank_code': body['tank_code']?.toString() ?? qrcode,
-        'qr': qrcode,
-        'qty_scan': body['qty_scan']?.toString() ?? '0',
-      };
-      return TankChangeModel.fromJson(tmp);
+      if (!item.success) return null;
+      return item.payload is TankChangeModel
+          ? item.payload as TankChangeModel
+          : null;
     } catch (e, st) {
       appDebugLog('err ScanQr(): $e');
       await changeFlowLog('scanQr error: $e\n$st', level: 'E');
@@ -371,6 +263,173 @@ class TankChangeService {
       );
       return null;
     }
+  }
+
+  /// Continuous drop scan (hospital / factory) — camera stays open.
+  Future<ContinuousTankScanSessionResult?> scanDropsContinuous({
+    required BuildContext context,
+    required String dtGroup,
+    required HospitalsModel transection,
+    required List<TankChangeModel> truckBins,
+    required List<TankChangeModel> alreadyDropped,
+    required Position pos,
+    required void Function(TankChangeModel saved) onSaved,
+  }) {
+    final isHos = transection.dtgroup == 'hos';
+    return openContinuousTankScan(
+      context,
+      title: isHos ? 'สแกนถังลงโรงพยาบาล' : 'สแกนถังลงโรงกำจัด',
+      hint: 'สแกนถังต่อเนื่องได้ — ระบบบันทึกอัตโนมัติ',
+      mockQrProvider: () => MobileTrainingMocks.nextBinOntoCarQr(),
+      processQr: (qr) async {
+        final item = await saveDropQrSilent(
+          context: context,
+          qrcode: qr,
+          dtGroup: dtGroup,
+          transection: transection,
+          truckBins: truckBins,
+          alreadyDropped: alreadyDropped,
+          pos: pos,
+          showAlerts: false,
+        );
+        if (item.success && item.payload is TankChangeModel) {
+          onSaved(item.payload as TankChangeModel);
+        }
+        return item;
+      },
+    );
+  }
+
+  /// Save one drop QR without opening the camera.
+  Future<ContinuousTankScanItem> saveDropQrSilent({
+    required BuildContext context,
+    required String qrcode,
+    required String dtGroup,
+    required HospitalsModel transection,
+    required List<TankChangeModel> truckBins,
+    required List<TankChangeModel> alreadyDropped,
+    required Position pos,
+    bool showAlerts = false,
+  }) async {
+    final qr = qrcode.trim();
+    if (qr.isEmpty) {
+      return ContinuousTankScanItem.fail(qrcode, 'คิวอาร์ว่าง');
+    }
+
+    Future<ContinuousTankScanItem> fail(String message) async {
+      if (showAlerts && context.mounted) {
+        await showChangeScanAlert(context, changeScanFailTitle(message), message);
+      }
+      return ContinuousTankScanItem.fail(qr, message);
+    }
+
+    if (!MobileAppPolicy.bypassHardwareScan()) {
+      try {
+        final status = await EquipmentOperationalStatusApi().fetch(context, qr);
+        if (status != null && status.needsAttention) {
+          if (showAlerts && context.mounted) {
+            final proceed = await confirmEquipmentOperationalStatusIfNeeded(
+              context,
+              status,
+              title: 'สถานะถังขยะ',
+            );
+            if (!proceed) {
+              return ContinuousTankScanItem.fail(qr, 'ยกเลิกจากสถานะถัง');
+            }
+          } else {
+            final label = status.statusLabel.trim().isNotEmpty
+                ? status.statusLabel.trim()
+                : status.status;
+            return ContinuousTankScanItem.fail(
+              qr,
+              status.isHardBlock
+                  ? 'ถังใช้ไม่ได้ ($label)'
+                  : 'ข้าม — สถานะถังต้องตรวจ ($label)',
+            );
+          }
+        }
+      } catch (_) {}
+    }
+
+    final isHospitalDrop = transection.dtgroup == 'hos';
+    if (isHospitalDrop &&
+        !MobileAppPolicy.skipHospitalTankQrCheck() &&
+        hasQrCode(qr, alreadyDropped)) {
+      return fail('ถังนี้สแกนลงโรงพยาบาลแล้วในรายการนี้ — ไม่สามารถสแกนซ้ำได้');
+    }
+    if (!isHospitalDrop && !hasQrCode(qr, truckBins)) {
+      return fail('ไม่มีคิวอาร์โค้ดชุดนี้ในรถ!!!');
+    }
+
+    if (!isHospitalDrop &&
+        transection.dtgroup != 'fac' &&
+        !hasQrCodeOnSite(qr, truckBins, transection.zoneid)) {
+      return fail('คิวอาร์โค้ดนี้ไม่ตรงสาย โปรดตรวจสอบข้อมูล!!!');
+    }
+
+    final carId = await resolveCarId(transactionCarId: transection.carid);
+    var saveDtGroup = dtGroup;
+    String groupid;
+    if (saveDtGroup == 'car') {
+      if (carId.isEmpty) {
+        return fail('โปรดสแกนทะเบียนรถ!!!');
+      }
+      groupid = carId;
+    } else {
+      saveDtGroup = transection.dtgroup;
+      if (saveDtGroup == 'hos') {
+        groupid = transection.hospitalid;
+      } else if (saveDtGroup == 'fac') {
+        groupid = transection.factoryid;
+      } else {
+        groupid = '';
+      }
+    }
+
+    final svSave = Services()..showLoading = false;
+    final params = <String, String>{
+      'id': '',
+      'inactive': '0',
+      'qr': qr,
+      'tn_id': transection.id,
+      'dt_group': saveDtGroup,
+      'group_id': groupid,
+      'lat': pos.latitude.toString(),
+      'lng': pos.longitude.toString(),
+    };
+    await changeFlowLog('saveDropQrSilent params=$params');
+    svSave.apiUrl = 'api/savetanknoscanqrcode';
+
+    final postCtx = refreshCheckInPrepareDialogContext(context);
+    final envelope = await svSave.postEnvelope(params, postCtx);
+    await changeFlowLog(
+      'saveDropQrSilent http=${envelope.httpStatus} ok=${envelope.success} msg=${envelope.message}',
+    );
+
+    if (!envelope.ok) {
+      final msg = envelope.userMessage.trim().isNotEmpty
+          ? envelope.userMessage.trim()
+          : 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้';
+      return fail(msg);
+    }
+    if (!envelope.success) {
+      final msg = envelope.userMessage.trim().isNotEmpty
+          ? envelope.userMessage.trim()
+          : 'บันทึกไม่สำเร็จ';
+      return fail(msg);
+    }
+
+    final body = envelope.raw;
+    final tmp = <String, dynamic>{
+      'id': body['id']?.toString() ?? '',
+      'tank_weight': body['tank_weight']?.toString() ?? '',
+      'tank_id': body['tank_id']?.toString() ?? '',
+      'tank_code': body['tank_code']?.toString() ?? qr,
+      'qr': qr,
+      'qty_scan': body['qty_scan']?.toString() ?? '0',
+    };
+    final model = TankChangeModel.fromJson(tmp);
+    return ContinuousTankScanItem.ok(qr, message: 'บันทึกแล้ว', payload: model);
   }
 
   bool hasQrCode(String qr, List<TankChangeModel> dataGroup12) {

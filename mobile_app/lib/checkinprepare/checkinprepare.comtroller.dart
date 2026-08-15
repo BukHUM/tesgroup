@@ -22,6 +22,9 @@ import 'package:flutterapp/utils/mobile_training_mocks.dart';
 import 'package:flutterapp/utils/progress_dialog_compat.dart';
 import 'package:flutterapp/utils/qr_scan.dart';
 import 'package:flutterapp/utils/services.dart';
+import 'package:flutterapp/scan/continuous_tank_scan_models.dart';
+import 'package:flutterapp/scan/continuous_tank_scan_page.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_qr_kind.dart';
 
 export 'checkinprepare_tank_models.dart';
 
@@ -646,6 +649,429 @@ class CheckInPrepareController {
     }
 
     await saveDATA(qrcode, activeCtx, setState, typeProcess);
+  }
+
+  /// Continuous scan onto truck — camera stays open; saves in background.
+  Future<ContinuousTankScanSessionResult?> scanTanksOntoCarContinuous(
+    BuildContext context,
+    void Function(void Function()) setState,
+  ) async {
+    if (!context.mounted) return null;
+    await _scanLog('scanTanksOntoCarContinuous start facID=$facID carID=$carID');
+
+    if (facID == '') {
+      await _showMessage(context, 'เลือกโรงกำจัด', 'โปรดเลือกโรงกำจัดก่อน');
+      return null;
+    }
+    if (carID == '') {
+      await _showMessage(
+        context,
+        'ทะเบียนรถ',
+        'โปรดสแกนรถที่ปุ่ม «สแกนรถ» ก่อน แล้วค่อยสแกนถังขึ้นรถ',
+      );
+      return null;
+    }
+    if (dataBin.group1.isEmpty) {
+      await getDTchange(setState, context, facID);
+    }
+
+    String latitude;
+    String longitude;
+    try {
+      final pos = await GeoLocateServices().getPositionForCheckIn();
+      latitude = pos.position?.latitude.toString() ?? '13.7563';
+      longitude = pos.position?.longitude.toString() ?? '100.5018';
+      if (pos.position == null && !MobileAppPolicy.bypassGps(userinfo)) {
+        await _showMessage(
+          context,
+          'GPS',
+          'ไม่สามารถระบุพิกัดได้ — เปิด GPS แล้วลองใหม่',
+        );
+        return null;
+      }
+    } catch (e, st) {
+      await _scanLog('continuous tank GPS error: $e\n$st', level: 'E');
+      if (!MobileAppPolicy.bypassGps(userinfo)) {
+        await _showMessage(
+          context,
+          'GPS',
+          'ไม่สามารถอ่านพิกัดได้ — เปิด GPS แล้วลองใหม่\n($e)',
+        );
+        return null;
+      }
+      latitude = '13.7563';
+      longitude = '100.5018';
+    }
+
+    if (!context.mounted) return null;
+    return openContinuousTankScan(
+      context,
+      title: carNo.trim().isEmpty
+          ? 'สแกนถังขึ้นรถ'
+          : 'สแกนถังขึ้นรถ $carNo',
+      hint: 'สแกนถังต่อเนื่องได้ — ระบบบันทึกขึ้นรถอัตโนมัติ',
+      userinfo: userinfo,
+      mockQrProvider: () => MobileTrainingMocks.nextBinOntoCarQr(),
+      processQr: (qr) => saveTankOntoCarSilent(
+        qr,
+        context,
+        setState,
+        latitude: latitude,
+        longitude: longitude,
+      ),
+    );
+  }
+
+  /// Silent single-tank save for continuous mode (no success/fail dialogs).
+  Future<ContinuousTankScanItem> saveTankOntoCarSilent(
+    String qrcode,
+    BuildContext context,
+    void Function(void Function()) setState, {
+    required String latitude,
+    required String longitude,
+  }) async {
+    final qr = qrcode.trim();
+    if (qr.isEmpty) {
+      return ContinuousTankScanItem.fail(qrcode, 'คิวอาร์ว่าง');
+    }
+    if (checkInPrepareBinInCar(this, qr)) {
+      return ContinuousTankScanItem.fail(qr, 'ถังนี้อยู่ในรถแล้ว');
+    }
+
+    if (!MobileAppPolicy.bypassHardwareScan(userinfo)) {
+      try {
+        final status =
+            await EquipmentOperationalStatusApi().fetch(context, qr);
+        if (status != null && status.needsAttention) {
+          final label = status.statusLabel.trim().isNotEmpty
+              ? status.statusLabel.trim()
+              : status.status;
+          return ContinuousTankScanItem.fail(
+            qr,
+            status.isHardBlock
+                ? 'ถังใช้ไม่ได้ ($label)'
+                : 'ข้าม — สถานะถังต้องตรวจ ($label)',
+          );
+        }
+      } catch (_) {
+        // Status check is best-effort; proceed to save.
+      }
+    }
+
+    final sv = Services()..showLoading = false;
+    sv.apiUrl = 'api/savetanknoscanqrcode';
+    final param = <String, dynamic>{
+      'id': '',
+      'inactive': '0',
+      'qr': qr,
+      'tn_id': '-1',
+      'dt_group': 'car',
+      'group_id': carID,
+      'lat': latitude,
+      'lng': longitude,
+      'fac_id': facID,
+    };
+
+    try {
+      final res = await sv.postData(param, context, null);
+      await _scanLog(
+        'saveTankOntoCarSilent qr=$qr status=${res['statusCode']}',
+      );
+      if (res['statusCode'].toString() != '200') {
+        return ContinuousTankScanItem.fail(
+          qr,
+          'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (${res['statusCode']})',
+        );
+      }
+      final body = jsonDecode(res['body']);
+      if (!checkInPrepareApiSuccess(body)) {
+        return ContinuousTankScanItem.fail(
+          qr,
+          checkInPrepareApiMessage(
+            body,
+            fallback: 'ไม่พบถังในระบบ หรือถังไม่อยู่ในโรงกำจัดที่เลือก',
+          ),
+        );
+      }
+
+      final saved = await _results.applyTankSaveToBin(
+        res,
+        context,
+        setState,
+        scannedQr: qr,
+        silent: true,
+      );
+      if (!saved) {
+        return ContinuousTankScanItem.fail(qr, 'บันทึกไม่สำเร็จ');
+      }
+      return ContinuousTankScanItem.ok(qr, message: 'ขึ้นรถแล้ว');
+    } catch (e, st) {
+      await _scanLog('saveTankOntoCarSilent error: $e\n$st', level: 'E');
+      return ContinuousTankScanItem.fail(qr, e.toString());
+    }
+  }
+
+  /// Continuous scan for emp / car / equip / tank — server (or prefix) classifies.
+  Future<ContinuousTankScanSessionResult?> scanAllPrepareContinuous(
+    BuildContext context,
+    void Function(void Function()) setState,
+  ) async {
+    if (!context.mounted) return null;
+    await _scanLog('scanAllPrepareContinuous start facID=$facID carID=$carID');
+
+    if (facID == '') {
+      await _showMessage(context, 'เลือกโรงกำจัด', 'โปรดเลือกโรงกำจัดก่อน');
+      return null;
+    }
+    if (!canRemovePrepareScans) {
+      await _showMessage(
+        context,
+        'สแกนไม่ได้',
+        'เริ่มเก็บขนแล้ว — ไม่สามารถสแกนเพิ่มได้',
+      );
+      return null;
+    }
+
+    String latitude;
+    String longitude;
+    try {
+      final pos = await GeoLocateServices().getPositionForCheckIn();
+      latitude = pos.position?.latitude.toString() ?? '13.7563';
+      longitude = pos.position?.longitude.toString() ?? '100.5018';
+      if (pos.position == null && !MobileAppPolicy.bypassGps(userinfo)) {
+        await _showMessage(
+          context,
+          'GPS',
+          'ไม่สามารถระบุพิกัดได้ — เปิด GPS แล้วลองใหม่',
+        );
+        return null;
+      }
+    } catch (e, st) {
+      await _scanLog('scanAll GPS error: $e\n$st', level: 'E');
+      if (!MobileAppPolicy.bypassGps(userinfo)) {
+        await _showMessage(
+          context,
+          'GPS',
+          'ไม่สามารถอ่านพิกัดได้ — เปิด GPS แล้วลองใหม่\n($e)',
+        );
+        return null;
+      }
+      latitude = '13.7563';
+      longitude = '100.5018';
+    }
+
+    if (dataBin.group1.isEmpty && carID.isNotEmpty) {
+      await getDTchange(setState, context, facID);
+    }
+
+    if (!context.mounted) return null;
+    var mockIdx = 0;
+    return openContinuousTankScan(
+      context,
+      title: 'สแกนเตรียมงาน',
+      hint: 'สแกนบัตร / รถ / อุปกรณ์ / ถัง — ระบบแยกประเภทให้อัตโนมัติ',
+      doneButtonLabel: 'เสร็จ / ดูสรุป',
+      userinfo: userinfo,
+      mockQrProvider: () {
+        mockIdx++;
+        switch (mockIdx % 4) {
+          case 1:
+            return MobileTrainingMocks.forCheckinPrepareType(
+              'checkin_emp',
+              userinfo: userinfo,
+            );
+          case 2:
+            return MobileTrainingMocks.forCheckinPrepareType('checkin_car');
+          case 3:
+            return MobileTrainingMocks.nextEquipmentQr();
+          default:
+            return MobileTrainingMocks.nextBinOntoCarQr();
+        }
+      },
+      processQr: (qr) => processPrepareQrAutoSilent(
+        qr,
+        context,
+        setState,
+        latitude: latitude,
+        longitude: longitude,
+      ),
+    );
+  }
+
+  /// Auto-route one QR to check-in or tank-on-car (no success dialogs).
+  Future<ContinuousTankScanItem> processPrepareQrAutoSilent(
+    String qrcode,
+    BuildContext context,
+    void Function(void Function()) setState, {
+    required String latitude,
+    required String longitude,
+  }) async {
+    final qr = qrcode.trim();
+    if (qr.isEmpty) {
+      return ContinuousTankScanItem.fail(qrcode, 'คิวอาร์ว่าง');
+    }
+
+    if (looksLikeTankPrepareQr(qr)) {
+      if (carID.isEmpty) {
+        return ContinuousTankScanItem.fail(
+          qr,
+          'สแกนรถก่อน แล้วค่อยสแกนถังขึ้นรถ',
+        );
+      }
+      return saveTankOntoCarSilent(
+        qr,
+        context,
+        setState,
+        latitude: latitude,
+        longitude: longitude,
+      );
+    }
+
+    final checkin = await saveCheckinAutoSilent(
+      qr,
+      context,
+      setState,
+      latitude: latitude,
+      longitude: longitude,
+    );
+    if (checkin.success) {
+      return checkin;
+    }
+
+    if (isPrepareQrNotFoundMessage(checkin.message)) {
+      if (carID.isEmpty) {
+        return ContinuousTankScanItem.fail(
+          qr,
+          checkin.message.isNotEmpty
+              ? checkin.message
+              : 'ไม่พบรหัส QR ในระบบ',
+        );
+      }
+      return saveTankOntoCarSilent(
+        qr,
+        context,
+        setState,
+        latitude: latitude,
+        longitude: longitude,
+      );
+    }
+
+    return checkin;
+  }
+
+  Future<ContinuousTankScanItem> saveCheckinAutoSilent(
+    String qrcode,
+    BuildContext context,
+    void Function(void Function()) setState, {
+    required String latitude,
+    required String longitude,
+  }) async {
+    final qr = qrcode.trim();
+    if (qr.isEmpty) {
+      return ContinuousTankScanItem.fail(qrcode, 'คิวอาร์ว่าง');
+    }
+
+    final carBlock = blockSecondCarScanMessage();
+    // Soft hint only after we know it's a car — still allow server to decide.
+    // Client still blocks obvious second-car when already have car and QR looks like car.
+    if (carBlock != null &&
+        guessPrepareQrKind(qr) == CheckInPrepareQrKind.car) {
+      return ContinuousTankScanItem.fail(qr, carBlock);
+    }
+
+    if (!MobileAppPolicy.bypassHardwareScan(userinfo) &&
+        guessPrepareQrKind(qr) == CheckInPrepareQrKind.equipment) {
+      try {
+        final status =
+            await EquipmentOperationalStatusApi().fetch(context, qr);
+        if (status != null && status.needsAttention) {
+          final label = status.statusLabel.trim().isNotEmpty
+              ? status.statusLabel.trim()
+              : status.status;
+          return ContinuousTankScanItem.fail(
+            qr,
+            status.isHardBlock
+                ? 'อุปกรณ์ใช้ไม่ได้ ($label)'
+                : 'ข้าม — สถานะอุปกรณ์ต้องตรวจ ($label)',
+          );
+        }
+      } catch (_) {}
+    }
+
+    final sv = Services()..showLoading = false;
+    sv.apiUrl = 'api/checkin';
+    final param = <String, dynamic>{
+      'qrcode': qr,
+      'factory_id': facID,
+      'latitude': latitude,
+      'longitude': longitude,
+      'chk_address': 'โหมดสแกนรวด',
+      // omit checkin_mode → server auto-classifies emp/car/equip
+    };
+
+    try {
+      final res = await sv.postData(param, context, null);
+      await _scanLog(
+        'saveCheckinAutoSilent qr=$qr status=${res['statusCode']}',
+      );
+      if (res['statusCode'].toString() != '200') {
+        return ContinuousTankScanItem.fail(
+          qr,
+          'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (${res['statusCode']})',
+        );
+      }
+      final body = jsonDecode(res['body']);
+      if (!checkInPrepareApiSuccess(body)) {
+        return ContinuousTankScanItem.fail(
+          qr,
+          checkInPrepareApiMessage(
+            body,
+            fallback: 'ไม่พบรหัส QR ในระบบ',
+          ),
+        );
+      }
+
+      await _results.applyCheckInList(
+        res,
+        context,
+        setState,
+        showOutsideFactoryAlert: false,
+        replaceAll: false,
+        expectRows: false,
+        silentErrors: true,
+      );
+
+      final typeLabel = _checkinTypeLabelFromBody(body);
+      return ContinuousTankScanItem.ok(
+        qr,
+        message: typeLabel.isEmpty ? 'บันทึกแล้ว' : 'บันทึก$typeLabelแล้ว',
+      );
+    } catch (e, st) {
+      await _scanLog('saveCheckinAutoSilent error: $e\n$st', level: 'E');
+      return ContinuousTankScanItem.fail(qr, e.toString());
+    }
+  }
+
+  String _checkinTypeLabelFromBody(dynamic body) {
+    if (body is! Map) return '';
+    final checkin = body['checkin'];
+    if (checkin is! List || checkin.isEmpty) return '';
+    final last = checkin.last;
+    if (last is! Map) return '';
+    final t = last['data_type']?.toString() ?? '';
+    switch (t) {
+      case 'emp':
+        return 'พนักงาน';
+      case 'car':
+        return 'รถ';
+      case 'other':
+      case 'scale':
+      case 'printer':
+      case 'inverter':
+        return 'อุปกรณ์';
+      default:
+        return '';
+    }
   }
 
   Future<void> saveDATA(

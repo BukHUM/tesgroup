@@ -115,7 +115,7 @@ class MobileEndDayCheckoutServiceTest extends TestCase
         $this->assertEqualsWithDelta(13.72, (float) $car->last_mobile_latitude, 0.001);
     }
 
-    public function test_cannot_end_day_when_equipment_return_required(): void
+    public function test_end_day_works_even_when_equipment_return_setting_on(): void
     {
         DB::table('tb_app_settings')->insert([
             'key' => 'mobile_require_equipment_return_before_end_day',
@@ -127,12 +127,12 @@ class MobileEndDayCheckoutServiceTest extends TestCase
         $service = app(MobileEndDayCheckoutService::class);
         $status = $service->statusForDriver(100);
 
-        $this->assertTrue($status['require_equipment_return_scan']);
-        $this->assertFalse($status['can_end_day']);
+        $this->assertFalse($status['require_equipment_return_scan']);
+        $this->assertTrue($status['can_end_day']);
         $this->assertSame(1, $status['pending_equipment_count']);
 
-        $this->expectException(\RuntimeException::class);
-        $service->executeEndDay(100, 13.7, 100.5, 'test');
+        $result = $service->executeEndDay(100, 13.7, 100.5, 'test');
+        $this->assertSame(2, $result['checked_out_count']);
     }
 
     public function test_record_checkin_scan_location_updates_car_master(): void

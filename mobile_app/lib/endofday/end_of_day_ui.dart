@@ -100,9 +100,7 @@ class EndOfDayStatusSummary extends StatelessWidget {
       parts.add('พนักงาน $pendingEmployees');
     }
 
-    final hint = requireEquipmentReturn && !canEndDay
-        ? 'ต้องสแกนคืนอุปกรณ์/รถให้ครบก่อนกดจบวัน'
-        : 'สแกนคืนหรือกดจบวันเพื่อเช็คเอาท์อัตโนมัติ';
+    final hint = 'สแกนคืนทีละรายการได้ หรือกดจบวันเพื่อเช็คเอาท์อัตโนมัติ';
 
     return EndOfDaySectionCard(
       title: 'รายการค้างเช็คเอาท์',

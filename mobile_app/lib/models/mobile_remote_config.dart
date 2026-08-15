@@ -138,6 +138,7 @@ class MobileRemoteConfigFlags {
     required this.requireEquipmentReturnBeforeEndDay,
     required this.showCheckinPrepareFactorySelector,
     required this.clientLoggingEnabled,
+    this.showLineCustomerNotices = false,
     this.bypassHardwareScan = false,
     this.bypassManualWeight = false,
     this.bypassDeparturePrereqs = false,
@@ -169,6 +170,7 @@ class MobileRemoteConfigFlags {
   final bool requireEquipmentReturnBeforeEndDay;
   final bool showCheckinPrepareFactorySelector;
   final bool clientLoggingEnabled;
+  final bool showLineCustomerNotices;
   final bool bypassHardwareScan;
   final bool bypassManualWeight;
   final bool bypassDeparturePrereqs;
@@ -201,6 +203,7 @@ class MobileRemoteConfigFlags {
       requireEquipmentReturnBeforeEndDay: false,
       showCheckinPrepareFactorySelector: true,
       clientLoggingEnabled: true,
+      showLineCustomerNotices: false,
     );
   }
 
@@ -254,6 +257,9 @@ class MobileRemoteConfigFlags {
         json['client_logging_enabled'],
         defaultValue: true,
       ),
+      showLineCustomerNotices: _parseBool(
+        json['show_line_customer_notices'],
+      ),
       bypassHardwareScan: _parseBool(json['bypass_hardware_scan']),
       bypassManualWeight: _parseBool(json['bypass_manual_weight']),
       bypassDeparturePrereqs: _parseBool(json['bypass_departure_prereqs']),
@@ -291,6 +297,7 @@ class MobileRemoteConfigFlags {
         'show_checkin_prepare_factory_selector':
             showCheckinPrepareFactorySelector,
         'client_logging_enabled': clientLoggingEnabled,
+        'show_line_customer_notices': showLineCustomerNotices,
         'bypass_hardware_scan': bypassHardwareScan,
         'bypass_manual_weight': bypassManualWeight,
         'bypass_departure_prereqs': bypassDeparturePrereqs,

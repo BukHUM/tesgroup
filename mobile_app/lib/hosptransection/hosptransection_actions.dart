@@ -11,11 +11,13 @@ import 'package:flutterapp/hosptransection/hosptransection_list_loader.dart';
 import 'package:flutterapp/hosptransection/hosptransection_tank_change_host.dart';
 import 'package:flutterapp/hosptransection/hosptransection_session.dart';
 import 'package:flutterapp/hosptransection/hosptransection_qr_validation.dart';
-import 'package:flutterapp/hosptransection/hosptransection_weigh_dialog.dart';
 import 'package:flutterapp/hosptransection/hosptransection_weigh_live_screen.dart';
 import 'package:flutterapp/hosptransection/hosptransectionenterdata.page.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
+import 'package:flutterapp/hosptransection/scan_qr_bin_duplicate.dart';
 import 'package:flutterapp/hosptransection/bluetooth_permission.dart';
+import 'package:flutterapp/scan/continuous_tank_scan_models.dart';
+import 'package:flutterapp/scan/continuous_tank_scan_page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/services.dart';
@@ -294,70 +296,79 @@ class HosptransectionActions {
     );
   }
 
-  /// สแกน QR → ชั่ง → ยืนยัน → บันทึก (ทำซ้ำได้ถ้ามีถังถัดไป)
+  /// สแกนถังเข้าคิวก่อน → ชั่งทีละใบจากคิว → บันทึก
   Future<void> _runWeighTankLoop() async {
+    weighFlowLog('weigh_loop.queue_collect_start');
+    final queue = await _collectWeighScanQueue();
+    if (!isMounted()) return;
+    if (queue == null) {
+      weighFlowLog('weigh_loop.queue_cancelled');
+      return;
+    }
+    if (queue.isEmpty) {
+      weighFlowLog('weigh_loop.queue_empty');
+      if (context.mounted) {
+        await Services().alertOK(
+          context,
+          'ยังไม่มีถังในคิว',
+          'สแกนถังอย่างน้อย 1 ใบก่อนไปชั่งน้ำหนัก',
+        );
+      }
+      return;
+    }
+
+    weighFlowLog('weigh_loop.queue_ready', '${queue.length} tanks');
+
+    ScaleWeighSession? scaleSession;
     while (isMounted()) {
-      weighFlowLog('weigh_loop.scan_start');
-      final qr = await scanQrBin.scan(context, session.datas, parameters);
-      if (!isMounted()) return;
-      if (qr.isEmpty) {
-        weighFlowLog('weigh_loop.scan_cancelled');
+      scaleSession = await _prepareScaleSession();
+      if (scaleSession != null) break;
+      if (!isMounted() || !context.mounted) return;
+      final retry = await Services().showDialogConfirm(
+        context,
+        'เชื่อมต่อเครื่องชั่งไม่สำเร็จ',
+        'ลองเชื่อมต่อ Bluetooth อีกครั้ง หรือยกเลิก?',
+      );
+      if (retry != true) {
+        weighFlowLog('weigh_loop.scale_retry_declined');
         return;
       }
+      weighFlowLog('weigh_loop.scale_retry');
+    }
+    if (!isMounted() || scaleSession == null) return;
 
-      final qrError = _validateQrOnSite(qr);
-      if (qrError != null) {
-        weighFlowWarn(
-          'weigh_loop.qr_rejected',
-          qrError,
-          extra: _weighQrLogContext(qr: qr, reason: qrError),
-        );
-        if (!context.mounted) return;
-        Services().flushBarAlert(
-          context,
-          'QR ไม่ผ่าน',
-          qrError,
-          12,
-          true,
-        );
-        await Services().alertOK(context, 'คิวอาร์โค้ดผิดพลาด!!!', qrError);
-        if (!context.mounted) return;
-        final retry = await Services().showDialogConfirm(
-          context,
-          'สแกนใหม่หรือไม่?',
-          '$qrError\n\nกด「ตกลง」เพื่อสแกนใหม่ หรือ「ยกเลิก」เพื่อออกจากขั้นชั่งน้ำหนัก',
-        );
-        if (retry != true) {
-          weighFlowLog('weigh_loop.qr_rejected_exit', qr);
-          return;
+    var savedCount = 0;
+    var skippedCount = 0;
+    for (var i = 0; i < queue.length; i++) {
+      if (!isMounted()) return;
+      final qr = queue[i];
+      final progress = '${i + 1}/${queue.length}';
+      weighFlowLog('weigh_loop.queue_item', '$progress $qr');
+
+      if (ScanQrBinDuplicate.shouldBlockSave(
+        qr,
+        session.datas,
+        session.qrcodecanover,
+      )) {
+        weighFlowWarn('weigh_loop.queue_dup_skip', qr);
+        skippedCount++;
+        if (context.mounted) {
+          Services().flushBarAlert(
+            context,
+            'ข้ามถัง',
+            'ถัง $qr บันทึกแล้ว — ข้าม ($progress)',
+            6,
+            false,
+          );
         }
-        weighFlowLog('weigh_loop.qr_retry', qr);
         continue;
       }
-      weighFlowLog('weigh_loop.qr_ok', qr);
-      if (!context.mounted) return;
-
-      ScaleWeighSession? scaleSession;
-      while (isMounted()) {
-        scaleSession = await _prepareScaleSession();
-        if (scaleSession != null) break;
-        if (!isMounted() || !context.mounted) return;
-        final retry = await Services().showDialogConfirm(
-          context,
-          'เชื่อมต่อเครื่องชั่งไม่สำเร็จ',
-          'ลองเชื่อมต่อ Bluetooth อีกครั้ง (ถัง $qr) หรือยกเลิก?',
-        );
-        if (retry != true) {
-          weighFlowLog('weigh_loop.scale_retry_declined');
-          return;
-        }
-        weighFlowLog('weigh_loop.scale_retry');
-      }
-      if (!isMounted() || scaleSession == null) return;
 
       final weight = await showWeighLiveScreen(
         context,
         qrCode: qr,
+        title: 'ชั่งน้ำหนัก · $progress',
+        liveHint: 'ถัง $qr',
         btServices: scanQrBin.btSevices,
         useLiveBluetooth: scaleSession.useLiveBluetooth,
         mockWeightKg: scaleSession.mockWeightKg,
@@ -365,34 +376,123 @@ class HosptransectionActions {
       );
       if (!isMounted()) return;
       if (weight == null || weight.isEmpty) {
-        weighFlowLog('weigh_loop.live_cancelled');
-        return;
+        weighFlowLog('weigh_loop.live_cancelled', '$progress $qr');
+        if (!context.mounted) return;
+        final stop = await Services().showDialogConfirm(
+          context,
+          'หยุดชั่งคิวนี้?',
+          'บันทึกแล้ว $savedCount ถัง · คงเหลือ ${queue.length - i} ถังในคิว\n\n'
+              '「ตกลง」= หยุด · 「ยกเลิก」= ข้ามถังนี้แล้วชั่งถัดไป',
+        );
+        if (stop == true) {
+          weighFlowLog('weigh_loop.queue_stopped', 'saved=$savedCount');
+          break;
+        }
+        skippedCount++;
+        continue;
       }
       if ((double.tryParse(weight) ?? 0) <= 0) {
         if (context.mounted) {
           await Services().alertOK(
             context,
             'น้ำหนักไม่ถูกต้อง',
-            'น้ำหนักต้องมากกว่า 0 กก.',
+            'น้ำหนักต้องมากกว่า 0 กก. — ข้ามถัง $qr',
           );
         }
+        skippedCount++;
         continue;
       }
-      weighFlowLog('weigh_loop.weight_ok', weight);
 
-      final weightLabel = Services().fnnum(weight, 2);
+      weighFlowLog('weigh_loop.weight_ok', '$qr=$weight');
       final saved = await _saveTankWeigh(qr, weight);
-      if (!saved || !isMounted()) return;
-
-      weighFlowLog('weigh_loop.saved', qr);
-      if (!context.mounted) return;
-      // ไม่ใช้ flushBarAlert — จะซ้อน sheet กับ dialog ด้านล่าง / เคยโชว์แดง「ไม่สำเร็จ」ผิด
-      final next = await showWeighNextTankDialog(
-        context,
-        detailLine: 'ถัง $qr · $weightLabel กก.',
-      );
-      if (!next || !isMounted()) return;
+      if (!isMounted()) return;
+      if (!saved) {
+        weighFlowWarn('weigh_loop.save_failed_continue', qr);
+        if (!context.mounted) return;
+        final cont = await Services().showDialogConfirm(
+          context,
+          'บันทึกไม่สำเร็จ',
+          'ถัง $qr บันทึกไม่สำเร็จ — ชั่งถังถัดไปในคิวหรือหยุด?',
+        );
+        if (cont != true) {
+          break;
+        }
+        skippedCount++;
+        continue;
+      }
+      savedCount++;
+      weighFlowLog('weigh_loop.saved', '$progress $qr');
     }
+
+    weighFlowLog(
+      'weigh_loop.queue_done',
+      'saved=$savedCount skipped=$skippedCount total=${queue.length}',
+    );
+    if (!isMounted() || !context.mounted) return;
+    await Services().alertOK(
+      context,
+      'จบคิวชั่ง',
+      'บันทึก $savedCount ถัง'
+          '${skippedCount > 0 ? ' · ข้าม $skippedCount' : ''}'
+          ' จากคิว ${queue.length} ใบ',
+    );
+  }
+
+  /// สแกนต่อเนื่องเพื่อสร้างคิวชั่ง (validate อย่างเดียว — ยังไม่บันทึกน้ำหนัก)
+  Future<List<String>?> _collectWeighScanQueue() async {
+    if (!isMounted() || !context.mounted) return null;
+
+    final queued = <String>[];
+    final tanks = session.tankhos
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final skipChecks = MobileAppPolicy.bypassHardwareScan() ||
+        MobileAppPolicy.skipHospitalTankQrCheck();
+    var mockIdx = 0;
+
+    final result = await openContinuousTankScan(
+      context,
+      title: 'สแกนถังเข้าคิวชั่ง',
+      hint: 'สแกนถังทั้งหมดก่อน แล้วค่อยชั่งน้ำหนักทีละใบ',
+      doneButtonLabel: 'ไปชั่งน้ำหนัก',
+      summaryContinueLabel: 'สแกนเพิ่ม',
+      summaryCloseLabel: 'ไปชั่งน้ำหนัก',
+      mockQrProvider: () {
+        mockIdx++;
+        if (skipChecks) {
+          return 'BIN-WEIGH-MOCK-$mockIdx';
+        }
+        return MobileTrainingMocks.weighBinQr;
+      },
+      processQr: (qr) async {
+        final error = validateQrForWeighQueue(
+          qrCode: qr,
+          tankhos: tanks,
+          zoneid: parameters.zoneid,
+          tankcar: parameters.tankcar,
+          alreadyQueued: queued,
+          isDuplicateInSavedLines: (code) => ScanQrBinDuplicate.shouldBlockSave(
+            code,
+            session.datas,
+            session.qrcodecanover,
+          ),
+          skipHospitalChecks: skipChecks,
+        );
+        if (error != null) {
+          weighFlowWarn(
+            'weigh_queue.qr_rejected',
+            error,
+            extra: _weighQrLogContext(qr: qr, reason: error),
+          );
+          return ContinuousTankScanItem.fail(qr, error);
+        }
+        queued.add(qr.trim());
+        return ContinuousTankScanItem.ok(qr, message: 'เข้าคิวแล้ว');
+      },
+    );
+
+    if (result == null) return null;
+    return result.successes.map((e) => e.qr.trim()).where((e) => e.isNotEmpty).toList();
   }
 
   /// เตรียมเชื่อมต่อเครื่องชั่งก่อนเปิดหน้าจอ real-time

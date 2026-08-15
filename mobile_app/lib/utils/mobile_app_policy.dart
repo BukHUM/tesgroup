@@ -157,6 +157,10 @@ class MobileAppPolicy {
     return MobileConfigService.instance.config.flags.bypassManualWeight;
   }
 
+  /// แสดงข้อความในแอปว่าส่ง/จะส่ง LINE ถึงลูกค้า (เริ่มงาน/เช็คอิน/เช็คเอาท์)
+  static bool showLineCustomerNotices() =>
+      MobileConfigService.instance.config.flags.showLineCustomerNotices;
+
   /// Whether the app should block until GPS is enabled.
   static bool shouldEnforceGps(dynamic userinfo) {
     if (bypassGps(userinfo)) {

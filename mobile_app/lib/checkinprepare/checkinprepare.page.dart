@@ -126,38 +126,21 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
         userinfo: widget.userinfo,
       );
 
-  String _scanTypeFor(CheckInPrepareChecklistKind kind) {
-    switch (kind) {
-      case CheckInPrepareChecklistKind.employee:
-        return 'checkin_emp';
-      case CheckInPrepareChecklistKind.car:
-        return 'checkin_car';
-      case CheckInPrepareChecklistKind.equipment:
-        return 'checkin_equip';
-      case CheckInPrepareChecklistKind.tank:
-        return 'tanktocar';
-    }
-  }
-
-  Future<void> _scan(CheckInPrepareChecklistKind kind) async {
-    await contrl.scanQr(context, setState, _scanTypeFor(kind));
+  Future<void> _scanAll() async {
+    await contrl.scanAllPrepareContinuous(context, setState);
     if (!mounted) return;
-    CheckInPrepareChecklistItem? item;
-    for (final row in _snapshot.items) {
-      if (row.kind == kind) {
-        item = row;
-        break;
+    final snap = _snapshot;
+    final satisfied = <String>[];
+    for (final row in snap.items) {
+      if (row.isDone) {
+        satisfied.add(_departureCodeFor(row.kind));
       }
     }
-    if (item != null && item.isDone) {
-      MobileConfigService.instance.markDepartureItemsSatisfied(
-        [_departureCodeFor(kind)],
-      );
+    if (satisfied.isNotEmpty) {
+      MobileConfigService.instance.markDepartureItemsSatisfied(satisfied);
     }
     await MobileConfigService.instance.refreshFromServer(force: true);
-    if (mounted) {
-      setState(() => _expandedKind = kind);
-    }
+    if (mounted) setState(() {});
   }
 
   String _departureCodeFor(CheckInPrepareChecklistKind kind) {
@@ -174,29 +157,9 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
   }
 
   void _onRowPrimaryAction(CheckInPrepareChecklistItem item) {
-    if (item.isDone) {
-      setState(() {
-        _expandedKind =
-            _expandedKind == item.kind ? null : item.kind;
-      });
-      return;
-    }
-    // Optional or missing → open scan (car blocked if already have one).
-    if (item.kind == CheckInPrepareChecklistKind.car &&
-        contrl.hasActiveCarInSession) {
-      setState(() => _expandedKind = item.kind);
-      return;
-    }
-    if (item.kind == CheckInPrepareChecklistKind.tank &&
-        contrl.carID.isEmpty) {
-      setState(() => _expandedKind = item.kind);
-      return;
-    }
-    if (!contrl.canRemovePrepareScans) {
-      setState(() => _expandedKind = item.kind);
-      return;
-    }
-    unawaited(_scan(item.kind));
+    setState(() {
+      _expandedKind = _expandedKind == item.kind ? null : item.kind;
+    });
   }
 
   Widget _detailFor(CheckInPrepareChecklistKind kind) {
@@ -209,11 +172,6 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
             contrl: contrl,
             setState: setState,
           ),
-          scanLabel: 'สแกนบัตรพนักงาน',
-          scanIcon: Icons.badge_outlined,
-          scanColor: const Color(0xFFE65100),
-          scanEnabled: contrl.canRemovePrepareScans,
-          onScan: () => _scan(kind),
         );
       case CheckInPrepareChecklistKind.car:
         return _expandedSection(
@@ -223,17 +181,6 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
             contrl: contrl,
             setState: setState,
           ),
-          scanLabel: contrl.hasActiveCarInSession
-              ? () {
-                  final plate = contrl.activeCarPlateLabel();
-                  return plate.isEmpty ? 'มีรถในงานแล้ว' : 'รถ $plate';
-                }()
-              : 'สแกนทะเบียนรถ',
-          scanIcon: Icons.local_shipping_outlined,
-          scanColor: AppTheme.primary700,
-          scanEnabled: contrl.canRemovePrepareScans &&
-              !contrl.hasActiveCarInSession,
-          onScan: () => _scan(kind),
         );
       case CheckInPrepareChecklistKind.equipment:
         return _expandedSection(
@@ -243,28 +190,10 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
             contrl: contrl,
             setState: setState,
           ),
-          scanLabel: 'สแกนอุปกรณ์ (UPS / ชั่ง / พิมพ์)',
-          scanIcon: Icons.precision_manufacturing_outlined,
-          scanColor: const Color(0xFF00695C),
-          scanEnabled: contrl.canRemovePrepareScans,
-          onScan: () => _scan(kind),
         );
       case CheckInPrepareChecklistKind.tank:
         return _expandedSection(
           list: compnt.dataTableBIN(contrl, setState, context),
-          scanLabel: contrl.carID.isEmpty
-              ? 'สแกนถังขึ้นรถ (สแกนรถก่อน)'
-              : () {
-                  final plate = compnt.carLabelForTank(contrl);
-                  return plate.isEmpty
-                      ? 'สแกนถังขึ้นรถ'
-                      : 'สแกนถังขึ้นรถ $plate';
-                }(),
-          scanIcon: Icons.inventory_2_outlined,
-          scanColor: AppTheme.successDark,
-          scanEnabled:
-              contrl.canRemovePrepareScans && contrl.carID.isNotEmpty,
-          onScan: () => _scan(kind),
           secondaryLabel: contrl.carID.isNotEmpty &&
                   contrl.canRemovePrepareScans
               ? 'ลบถังทั้งหมดบนรถ'
@@ -279,11 +208,6 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
 
   Widget _expandedSection({
     required Widget list,
-    required String scanLabel,
-    required IconData scanIcon,
-    required Color scanColor,
-    required bool scanEnabled,
-    required VoidCallback onScan,
     String? secondaryLabel,
     VoidCallback? onSecondary,
   }) {
@@ -291,29 +215,6 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         list,
-        const SizedBox(height: AppTheme.gapMd),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: scanEnabled ? onScan : null,
-            icon: Icon(scanIcon, size: 18),
-            label: Text(
-              scanLabel,
-              style: AppTheme.prompt(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: scanEnabled ? scanColor : AppTheme.gray400,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-              ),
-            ),
-          ),
-        ),
         if (secondaryLabel != null && onSecondary != null) ...[
           const SizedBox(height: AppTheme.gapSm),
           SizedBox(
@@ -344,6 +245,35 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
     );
   }
 
+  Widget _scanAllButton() {
+    final enabled = contrl.canRemovePrepareScans && contrl.facID.isNotEmpty;
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        key: const Key('checkin_prepare_scan_all'),
+        onPressed: enabled ? () => unawaited(_scanAll()) : null,
+        icon: const Icon(Icons.qr_code_scanner_rounded, size: 22),
+        label: Text(
+          'สแกนทั้งหมด (บัตร / รถ / อุปกรณ์ / ถัง)',
+          style: AppTheme.prompt(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: enabled ? AppTheme.primary700 : AppTheme.gray300,
+          foregroundColor: enabled ? Colors.white : AppTheme.gray600,
+          disabledBackgroundColor: AppTheme.gray300,
+          disabledForegroundColor: AppTheme.gray600,
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final showFactorySelector = MobileConfigService
@@ -360,7 +290,7 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
         Navigator.of(context).pop(_exitResultForParent());
       },
       child: TesScreenScaffold(
-        title: 'สแกนบัตรพนักงานและอุปกรณ์',
+        title: 'เช็คอินเตรียมงาน',
         onRefresh: getData,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -408,6 +338,8 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
                     ),
                     const SizedBox(height: AppTheme.gapMd),
                   ],
+                  _scanAllButton(),
+                  const SizedBox(height: AppTheme.gapMd),
                   CheckInPrepareChecklistPanel(
                     snapshot: snapshot,
                     expandedKind: _expandedKind,

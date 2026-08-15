@@ -248,23 +248,28 @@ class CheckInPrepareApplyResults {
     dynamic context,
     void Function(void Function()) setState, {
     String scannedQr = '',
+    bool silent = false,
   }) async {
     if (res['statusCode'].toString() != '200') {
-      await showCheckInPrepareAlert(
-        context,
-        'สแกนถังไม่สำเร็จ',
-        'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ (รหัส ${res['statusCode']})',
-      );
+      if (!silent) {
+        await showCheckInPrepareAlert(
+          context,
+          'สแกนถังไม่สำเร็จ',
+          'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ (รหัส ${res['statusCode']})',
+        );
+      }
       return false;
     }
 
     final body = json.decode(res['body']);
     if (!checkInPrepareApiSuccess(body)) {
-      final msg = checkInPrepareApiMessage(
-        body,
-        fallback: 'ไม่พบถังในระบบ หรือถังไม่อยู่ในโรงกำจัดที่เลือก',
-      );
-      await showCheckInPrepareAlert(context, 'สแกนถังไม่สำเร็จ', msg);
+      if (!silent) {
+        final msg = checkInPrepareApiMessage(
+          body,
+          fallback: 'ไม่พบถังในระบบ หรือถังไม่อยู่ในโรงกำจัดที่เลือก',
+        );
+        await showCheckInPrepareAlert(context, 'สแกนถังไม่สำเร็จ', msg);
+      }
       return false;
     }
 

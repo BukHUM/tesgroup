@@ -2,6 +2,7 @@ import 'package:flutterapp/hospitals/hospital_tank_count_label.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/transaction_collection_mode.dart';
 import 'package:flutterapp/services/driver_location_track_service.dart';
+import 'package:flutterapp/utils/mobile_app_policy.dart';
 
 /// ระยะปุ่มในการ์ด — สอดคล้อง [docs/MOBILE_HOSPITAL_CARD_ACTIONS.md]
 enum HospitalCardActionPhase {
@@ -164,7 +165,10 @@ bool isHospitalWorkReadyForCheckout(HospitalsModel d) {
 
 String checkoutSubtitleFor(HospitalsModel d) {
   if (isHospitalWorkReadyForCheckout(d)) {
-    return 'แจ้ง LINE ประเมิน';
+    if (MobileAppPolicy.showLineCustomerNotices()) {
+      return 'แจ้ง LINE ประเมิน';
+    }
+    return 'พร้อมเช็คเอาท์';
   }
   if (d.checkoutHint.trim().isNotEmpty) {
     return d.checkoutHint.trim();

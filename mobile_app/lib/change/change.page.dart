@@ -473,27 +473,27 @@ class _ChangeState extends State<Change> {
     setState(() => _isScanning = true);
     try {
       if (!mounted) return;
-      final res = await TankChangeService().scanQr(
-        context,
-        'hos_fac',
-        widget.parameters,
-        dataGroup2,
-        gps,
+      await TankChangeService().scanDropsContinuous(
+        context: context,
+        dtGroup: 'hos_fac',
+        transection: widget.parameters,
+        truckBins: dataGroup2,
         alreadyDropped: dataGroup1,
+        pos: gps,
+        onSaved: (res) {
+          if (!mounted) return;
+          final qr = res.qr;
+          if (!MobileAppPolicy.skipHospitalTankQrCheck() &&
+              TankChangeService().hasQrCode(qr, dataGroup1)) {
+            return;
+          }
+          setState(() {
+            dataGroup1.add(res);
+            dataGroup2.removeWhere((tmp) => tmp.qr == qr);
+            qty = _countBins(dataGroup1).toString();
+          });
+        },
       );
-      if (!mounted || res == null) return;
-
-      final qr = res.qr;
-      if (!MobileAppPolicy.skipHospitalTankQrCheck() &&
-          TankChangeService().hasQrCode(qr, dataGroup1)) {
-        return;
-      }
-      final tmpDataGroup = dataGroup2.where((tmp) => tmp.qr != qr).toList();
-      setState(() {
-        dataGroup1.add(res);
-        dataGroup2 = tmpDataGroup;
-        qty = _countBins(dataGroup1).toString();
-      });
     } finally {
       if (mounted) {
         setState(() => _isScanning = false);

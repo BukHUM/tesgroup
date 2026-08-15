@@ -4,7 +4,6 @@ namespace App\Services\Mobile;
 
 use App\Support\SchemaCache;
 
-use App\Models\User;
 use App\Support\CheckinTimeColumns;
 use App\Support\GeoDistance;
 use Illuminate\Support\Collection;
@@ -15,10 +14,6 @@ use Illuminate\Support\Facades\DB;
  */
 class MobileEndDayCheckoutService
 {
-    public function __construct(
-        private readonly MobileRemoteConfigService $mobileConfig,
-    ) {}
-
     /**
      * @return array{
      *   require_equipment_return_scan: bool,
@@ -31,10 +26,6 @@ class MobileEndDayCheckoutService
      */
     public function statusForDriver(int $driverUserId): array
     {
-        $user = User::query()->find($driverUserId);
-        $requireEquipment = $user instanceof User
-            ? $this->mobileConfig->requireEquipmentReturnBeforeEndDayForUser($user)
-            : $this->mobileConfig->requireEquipmentReturnBeforeEndDay();
         $pending = $this->pendingShiftEntities($driverUserId);
 
         $pendingEquipment = $pending->filter(
@@ -44,11 +35,11 @@ class MobileEndDayCheckoutService
             app(MobileTeamCheckoutService::class)->pendingEmployeesForDriver($driverUserId)
         );
 
-        $canEndDay = ! $requireEquipment || $pendingEquipment->isEmpty();
-
+        // กด「จบวัน」ได้เสมอ — executeEndDay จะเช็คเอาท์อุปกรณ์/รถ/พนักงานที่ค้างให้อัตโนมัติ
+        // สแกนคืนทีละรายการยังทำได้เป็นทางเลือก
         return [
-            'require_equipment_return_scan' => $requireEquipment,
-            'can_end_day' => $canEndDay,
+            'require_equipment_return_scan' => false,
+            'can_end_day' => true,
             'pending_equipment_count' => $pendingEquipment->count(),
             'pending_employee_count' => $pendingEmployees->count(),
             'pending_equipment' => $pendingEquipment->map(fn ($row) => $this->mapPendingRow($row))->all(),
@@ -69,13 +60,6 @@ class MobileEndDayCheckoutService
         ?float $longitude,
         string $locationText,
     ): array {
-        $status = $this->statusForDriver($driverUserId);
-        if (! $status['can_end_day']) {
-            throw new \RuntimeException(
-                'ยังสแกนคืนอุปกรณ์ไม่ครบ — เหลืออีก '.$status['pending_equipment_count'].' รายการ'
-            );
-        }
-
         $pending = $this->pendingShiftEntities($driverUserId);
         $checkedOut = [];
         $now = now();

@@ -115,7 +115,9 @@ class _HospitalsState extends State<Hospitals> {
               data[i].sumwg = result.sumWg;
               if (result.checkoutReady) {
                 data[i].checkoutReady = true;
-                data[i].checkoutHint = 'แจ้ง LINE ประเมิน';
+                data[i].checkoutHint = MobileAppPolicy.showLineCustomerNotices()
+                    ? 'แจ้ง LINE ประเมิน'
+                    : 'พร้อมเช็คเอาท์';
               }
               break;
             }

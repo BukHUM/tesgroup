@@ -122,10 +122,12 @@ class CollectionStatusService {
 
     final lineSent = body['line_sent'] == true || body['line_sent']?.toString() == 'true';
     var msg = body['message']?.toString() ?? 'จบงานที่ $hospitalName แล้ว';
-    if (!lineSent) {
-      msg += '\n\n(ลูกค้าอาจยังไม่ได้รับ LINE ประเมิน)';
-    } else {
-      msg += '\n\nส่ง LINE ประเมินให้ลูกค้าแล้ว';
+    if (MobileAppPolicy.showLineCustomerNotices()) {
+      if (!lineSent) {
+        msg += '\n\n(ลูกค้าอาจยังไม่ได้รับ LINE ประเมิน)';
+      } else {
+        msg += '\n\nส่ง LINE ประเมินให้ลูกค้าแล้ว';
+      }
     }
 
     return StatusActionResult.ok(title: 'เช็คเอาท์แล้ว', message: msg);

@@ -115,10 +115,14 @@ class HospitalsCollectionActions {
     }
 
     var detail = result.serverMessage;
-    if (!result.lineSent) {
-      detail += '\n\n(ลูกค้าอาจยังไม่ได้ผูก LINE หรือปิดการแจ้งเตือน)';
-    } else if (result.trackUrl != null && result.trackUrl!.isNotEmpty) {
-      detail += '\n\nลิงก์ติดตามถูกส่งใน LINE แล้ว';
+    if (MobileAppPolicy.showLineCustomerNotices()) {
+      if (!result.lineSent) {
+        detail += '\n\n(ลูกค้าอาจยังไม่ได้ผูก LINE หรือปิดการแจ้งเตือน)';
+      } else if (result.trackUrl != null && result.trackUrl!.isNotEmpty) {
+        detail += '\n\nลิงก์ติดตามถูกส่งใน LINE แล้ว';
+      }
+    } else {
+      detail = 'บันทึกการเดินทางแล้ว';
     }
 
     final name = result.hospitalName.trim().isNotEmpty
@@ -193,7 +197,9 @@ class HospitalsCollectionActions {
           style: AppTheme.prompt(fontWeight: FontWeight.w700),
         ),
         content: Text(
-          'จบงานที่ ${d.hospitalname} และส่ง LINE ประเมินให้ลูกค้า?',
+          MobileAppPolicy.showLineCustomerNotices()
+              ? 'จบงานที่ ${d.hospitalname} และส่ง LINE ประเมินให้ลูกค้า?'
+              : 'จบงานที่ ${d.hospitalname}?',
           style: AppTheme.prompt(),
         ),
         actions: [

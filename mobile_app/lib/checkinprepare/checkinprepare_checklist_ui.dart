@@ -25,27 +25,6 @@ class CheckInPrepareChecklistPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'สแกนบัตรพนักงานและอุปกรณ์',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.prompt(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.gray900,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'กรุณาสแกนรายการด้านล่างให้ครบก่อนไปเก็บขน',
-          textAlign: TextAlign.center,
-          style: GoogleFonts.prompt(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: AppTheme.gray600,
-            height: 1.35,
-          ),
-        ),
-        const SizedBox(height: AppTheme.gapLg),
         Material(
           color: Colors.white,
           elevation: 0,

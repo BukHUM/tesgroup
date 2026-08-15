@@ -156,6 +156,19 @@
         :checked="$checked('mobile_allow_cross_route_equipment')"
     />
 
+    <x-settings.toggle-row
+        name="mobile_show_line_customer_notices"
+        label="แจ้งพนักงานในแอปเมื่อส่ง LINE ถึงลูกค้า"
+        hint-in-details
+        :checked="$checked('mobile_show_line_customer_notices')"
+    >
+        <x-slot:details>
+            <p><span class="font-medium text-gray-800">หมายความว่า</span> — ตอนเริ่มเดินทาง / เช็คอิน / เช็คเอาท์ แอปจะบอกพนักงานว่ามีการแจ้งหรือส่ง LINE ถึงลูกค้าหรือไม่</p>
+            <p><span class="font-medium text-gray-800">ปิด (ค่าเริ่มต้น)</span> — ไม่แสดงข้อความเรื่อง LINE ในแอป (ระบบยังส่ง LINE ถึงลูกค้าตามปกติ)</p>
+            <p><span class="font-medium text-gray-800">เปิด</span> — แสดงข้อความยืนยัน / คำเตือนเกี่ยวกับ LINE ให้พนักงานเห็น</p>
+        </x-slot:details>
+    </x-settings.toggle-row>
+
     @php
         $signModeLabels = (array) config('mobile.sign_mode_labels', []);
         $signModeSections = [
@@ -252,8 +265,8 @@
         >
     <x-settings.toggle-row
         name="mobile_require_equipment_return_before_end_day"
-        label="บังคับสแกนคืนอุปกรณ์ก่อนจบวัน"
-        hint="ต้องสแกนคืนรถ/อุปกรณ์ครบก่อนกด「จบวัน」— ปิด = จบวันได้เลย"
+        label="บังคับสแกนคืนอุปกรณ์ก่อนจบวัน (เลิกใช้)"
+        hint="ไม่บังคับแล้ว — กด「จบวัน」จะเช็คเอาท์คืนอุปกรณ์/รถทั้งหมดให้อัตโนมัติ สแกนคืนทีละรายการยังทำได้เป็นทางเลือก"
         hint-in-details
         :checked="$checked('mobile_require_equipment_return_before_end_day')"
     />
