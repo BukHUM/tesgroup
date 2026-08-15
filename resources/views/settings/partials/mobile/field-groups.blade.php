@@ -163,9 +163,9 @@
         :checked="$checked('mobile_show_line_customer_notices')"
     >
         <x-slot:details>
-            <p><span class="font-medium text-gray-800">หมายความว่า</span> — ตอนเริ่มเดินทาง / เช็คอิน / เช็คเอาท์ แอปจะบอกพนักงานว่ามีการแจ้งหรือส่ง LINE ถึงลูกค้าหรือไม่</p>
-            <p><span class="font-medium text-gray-800">ปิด (ค่าเริ่มต้น)</span> — ไม่แสดงข้อความเรื่อง LINE ในแอป (ระบบยังส่ง LINE ถึงลูกค้าตามปกติ)</p>
-            <p><span class="font-medium text-gray-800">เปิด</span> — แสดงข้อความยืนยัน / คำเตือนเกี่ยวกับ LINE ให้พนักงานเห็น</p>
+            <p><span class="font-medium text-gray-800">หมายความว่า</span> — หลังแจ้งเดินทาง / เช็คเอาท์ แอปจะโชว์กรอบหรือข้อความเรื่องการส่ง LINE ถึงลูกค้าให้พนักงานเห็น</p>
+            <p><span class="font-medium text-gray-800">ปิด (ค่าเริ่มต้น)</span> — ไม่โชว์กรอบแจ้งเตือนหลังแจ้งเดินทาง และไม่แสดงข้อความเรื่อง LINE ในแอป (ระบบยังส่ง LINE ถึงลูกค้าตามปกติ)</p>
+            <p><span class="font-medium text-gray-800">เปิด</span> — โชว์กรอบยืนยันหลังแจ้งเดินทาง พร้อมข้อความยืนยัน / คำเตือนเกี่ยวกับ LINE</p>
         </x-slot:details>
     </x-settings.toggle-row>
 
@@ -252,23 +252,6 @@
         hint="ปิด = ใช้โรงกำจัดหลักจากแผนงานอัตโนมัติ"
         hint-in-details
         :checked="$checked('mobile_checkin_prepare_factory_selector_enabled')"
-    />
-</x-settings.field-subsection>
-
-        <x-settings.field-subsection
-            id="rules-end-day"
-            title="จบวัน"
-            description="เงื่อนไขก่อนกดปิดงาน"
-            icon="fa-moon"
-            icon-bg="bg-indigo-100"
-            icon-color="text-indigo-600"
-        >
-    <x-settings.toggle-row
-        name="mobile_require_equipment_return_before_end_day"
-        label="บังคับสแกนคืนอุปกรณ์ก่อนจบวัน (เลิกใช้)"
-        hint="ไม่บังคับแล้ว — กด「จบวัน」จะเช็คเอาท์คืนอุปกรณ์/รถทั้งหมดให้อัตโนมัติ สแกนคืนทีละรายการยังทำได้เป็นทางเลือก"
-        hint-in-details
-        :checked="$checked('mobile_require_equipment_return_before_end_day')"
     />
 </x-settings.field-subsection>
 

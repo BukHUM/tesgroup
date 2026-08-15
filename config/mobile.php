@@ -153,7 +153,6 @@ return [
         'mobile_allow_outside_factory_checkin' => 'เช็คอินนอกพื้นที่โรงกำจัด',
         'mobile_show_all_start_work_factories' => 'แสดงโรงกำจัดทั้งหมด',
         'mobile_checkin_prepare_factory_selector_enabled' => 'กล่องเลือกโรงกำจัดหน้าเช็คอิน',
-        'mobile_require_equipment_return_before_end_day' => 'บังคับคืนอุปกรณ์ก่อนจบวัน (เลิกใช้ — จบวันคืนให้อัตโนมัติ)',
         'mobile_require_employee_before_departure' => 'บังคับสแกนพนักงานก่อนเดินทาง',
         'mobile_require_car_before_departure' => 'บังคับสแกนรถก่อนเดินทาง',
         'mobile_require_equipment_before_departure' => 'บังคับสแกนอุปกรณ์ก่อนเดินทาง',
@@ -307,14 +306,6 @@ return [
                 'บังคับ GPS → ขอเปิด GPS ก่อนเข้าเมนู',
                 'เช็คอินนอกพื้นที่ / แสดงโรงทั้งหมด → รายการและระยะเช็คอิน',
                 'กล่องเลือกโรงกำจัด → หน้าสแกนเข้างาน',
-            ],
-        ],
-        'rules-end-day' => [
-            'image' => 'images/mobile-settings/previews/rules-end-day.jpg',
-            'alt' => 'หน้าปิดงาน / คืนอุปกรณ์',
-            'caption' => 'แสดงที่เมนูปิดงาน / คืนอุปกรณ์',
-            'impacts' => [
-                'บังคับคืนอุปกรณ์ → ต้องสแกนคืนครบก่อนกดจบวัน',
             ],
         ],
         'rules-departure' => [

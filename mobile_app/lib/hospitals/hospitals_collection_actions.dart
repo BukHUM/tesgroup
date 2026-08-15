@@ -16,6 +16,26 @@ import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
 import 'package:flutterapp/utils/services.dart';
 
+/// ข้อความในกรอบสำเร็จหลังแจ้งเดินทาง — `null` = ไม่โชว์กรอบ
+/// (เมื่อปิด「แจ้งพนักงานในแอปเมื่อส่ง LINE ถึงลูกค้า」)
+String? departureSuccessNoticeDetail({
+  required bool showLineCustomerNotices,
+  required String serverMessage,
+  required bool lineSent,
+  String? trackUrl,
+}) {
+  if (!showLineCustomerNotices) {
+    return null;
+  }
+  var detail = serverMessage;
+  if (!lineSent) {
+    detail += '\n\n(ลูกค้าอาจยังไม่ได้ผูก LINE หรือปิดการแจ้งเตือน)';
+  } else if (trackUrl != null && trackUrl.isNotEmpty) {
+    detail += '\n\nลิงก์ติดตามถูกส่งใน LINE แล้ว';
+  }
+  return detail.trim().isEmpty ? 'บันทึกการเดินทางแล้ว' : detail;
+}
+
 /// การกระทำบนการ์ดรายการเก็บขน (เดินทาง / เช็คอิน / นำทาง / เปลี่ยนหน้า)
 class HospitalsCollectionActions {
   HospitalsCollectionActions({
@@ -114,25 +134,22 @@ class HospitalsCollectionActions {
       return;
     }
 
-    var detail = result.serverMessage;
-    if (MobileAppPolicy.showLineCustomerNotices()) {
-      if (!result.lineSent) {
-        detail += '\n\n(ลูกค้าอาจยังไม่ได้ผูก LINE หรือปิดการแจ้งเตือน)';
-      } else if (result.trackUrl != null && result.trackUrl!.isNotEmpty) {
-        detail += '\n\nลิงก์ติดตามถูกส่งใน LINE แล้ว';
-      }
-    } else {
-      detail = 'บันทึกการเดินทางแล้ว';
-    }
-
-    final name = result.hospitalName.trim().isNotEmpty
-        ? result.hospitalName
-        : d.hospitalname;
-    await Services().alertOK(
-      context,
-      'แจ้งการเดินไปยัง $name',
-      detail.trim().isEmpty ? 'บันทึกการเดินทางแล้ว' : detail,
+    final detail = departureSuccessNoticeDetail(
+      showLineCustomerNotices: MobileAppPolicy.showLineCustomerNotices(),
+      serverMessage: result.serverMessage,
+      lineSent: result.lineSent,
+      trackUrl: result.trackUrl,
     );
+    if (detail != null) {
+      final name = result.hospitalName.trim().isNotEmpty
+          ? result.hospitalName
+          : d.hospitalname;
+      await Services().alertOK(
+        context,
+        'แจ้งการเดินไปยัง $name',
+        detail,
+      );
+    }
 
     onStatusChanged(d.id, 'departing');
   }

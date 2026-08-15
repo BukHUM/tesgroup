@@ -54,13 +54,6 @@
             :checked="$checked('mobile_checkin_prepare_factory_selector_enabled')"
         />
 
-        <x-settings.toggle-row
-            name="mobile_require_equipment_return_before_end_day"
-            label="บังคับสแกนคืนอุปกรณ์ก่อนจบวัน (เลิกใช้)"
-            hint="ไม่บังคับแล้ว — กด「จบวัน」จะเช็คเอาท์คืนอุปกรณ์/รถทั้งหมดให้อัตโนมัติ สแกนคืนทีละรายการยังทำได้เป็นทางเลือก"
-            :checked="$checked('mobile_require_equipment_return_before_end_day')"
-        />
-
         <div class="rounded-lg border border-blue-100 bg-blue-50/70 p-4 sm:p-5 space-y-3">
             <div>
                 <h4 class="text-sm font-semibold text-gray-900">บังคับสแกนก่อนกด「เดินทาง」</h4>

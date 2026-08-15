@@ -200,10 +200,6 @@ class MobileRemoteConfigService
             $this->boolToStored($input['mobile_checkin_prepare_factory_selector_enabled'] ?? true),
         );
         $this->settings->set(
-            'mobile_require_equipment_return_before_end_day',
-            $this->boolToStored($input['mobile_require_equipment_return_before_end_day'] ?? false),
-        );
-        $this->settings->set(
             'mobile_require_employee_before_departure',
             $this->boolToStored($input['mobile_require_employee_before_departure'] ?? true),
         );
@@ -665,11 +661,8 @@ class MobileRemoteConfigService
      */
     public function requireEquipmentReturnBeforeEndDayForUser(User $user): bool
     {
-        if ($this->shouldBypassEndDayEquipmentForUser($user)) {
-            return false;
-        }
-
-        return $this->requireEquipmentReturnBeforeEndDay();
+        // Deprecated: จบวันคืนอุปกรณ์ให้อัตโนมัติ — ไม่บังคับสแกนคืนอีกต่อไป
+        return false;
     }
 
     /**
@@ -741,7 +734,8 @@ class MobileRemoteConfigService
 
     public function requireEquipmentReturnBeforeEndDay(): bool
     {
-        return $this->getBool('mobile_require_equipment_return_before_end_day', false);
+        // Deprecated setting removed from admin UI — always off.
+        return false;
     }
 
     public function requireEmployeeBeforeDeparture(): bool

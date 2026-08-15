@@ -34,7 +34,7 @@ php scripts/resize-mobile-settings-previews.php
 
 ## Section IDs
 
-`rules-checkin-gate`, `rules-collection`, `rules-start-work`, `rules-end-day`, `rules-departure`, `rules-logging`, `rules-maintenance`, `home-global-menus`, `home-by-role`, `demo-mode`, `demo-bypass`, `demo-banner`
+`rules-checkin-gate`, `rules-collection`, `rules-start-work`, `rules-departure`, `rules-logging`, `rules-maintenance`, `home-global-menus`, `home-by-role`, `demo-mode`, `demo-bypass`, `demo-banner`
 
 ถ้าไฟล์รูปหาย Component จะแสดง phone-frame placeholder แทน — หน้า settings ไม่พัง
 

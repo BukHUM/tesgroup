@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/hospitals/hospital_collection_action_state.dart';
+import 'package:flutterapp/hospitals/hospitals_collection_actions.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/models/mobile_remote_config.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
@@ -66,5 +67,37 @@ void main() {
       configWith(showLineNotices: true),
     );
     expect(checkoutSubtitleFor(readyRow()), 'แจ้ง LINE ประเมิน');
+  });
+
+  test('departure success sheet skipped when LINE notices disabled', () {
+    expect(
+      departureSuccessNoticeDetail(
+        showLineCustomerNotices: false,
+        serverMessage: 'ส่ง LINE แล้ว',
+        lineSent: true,
+        trackUrl: 'https://example.com',
+      ),
+      isNull,
+    );
+  });
+
+  test('departure success sheet includes LINE detail when notices enabled', () {
+    expect(
+      departureSuccessNoticeDetail(
+        showLineCustomerNotices: true,
+        serverMessage: 'บันทึกแล้ว',
+        lineSent: true,
+        trackUrl: 'https://example.com',
+      ),
+      contains('ลิงก์ติดตามถูกส่งใน LINE แล้ว'),
+    );
+    expect(
+      departureSuccessNoticeDetail(
+        showLineCustomerNotices: true,
+        serverMessage: 'บันทึกแล้ว',
+        lineSent: false,
+      ),
+      contains('ลูกค้าอาจยังไม่ได้ผูก LINE'),
+    );
   });
 }

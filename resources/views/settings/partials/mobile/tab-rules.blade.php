@@ -3,7 +3,6 @@
         ['id' => 'rules-checkin-gate', 'label' => 'เช็คอิน & ล็อกเมนู', 'icon' => 'fa-id-card'],
         ['id' => 'rules-collection', 'label' => 'งานเก็บขน', 'icon' => 'fa-hospital'],
         ['id' => 'rules-start-work', 'label' => 'เริ่มงาน & โรงกำจัด', 'icon' => 'fa-industry'],
-        ['id' => 'rules-end-day', 'label' => 'จบวัน', 'icon' => 'fa-moon'],
         ['id' => 'rules-logging', 'label' => 'Log แอป', 'icon' => 'fa-file-lines'],
         ['id' => 'rules-maintenance', 'label' => 'ปิดปรับปรุงแอป', 'icon' => 'fa-screwdriver-wrench'],
     ];

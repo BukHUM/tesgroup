@@ -100,7 +100,6 @@ class SettingsMobileController extends Controller
                 'mobile_allow_outside_factory_checkin' => ['nullable', 'boolean'],
                 'mobile_show_all_start_work_factories' => ['nullable', 'boolean'],
                 'mobile_checkin_prepare_factory_selector_enabled' => ['nullable', 'boolean'],
-                'mobile_require_equipment_return_before_end_day' => ['nullable', 'boolean'],
                 'mobile_require_employee_before_departure' => ['nullable', 'boolean'],
                 'mobile_require_car_before_departure' => ['nullable', 'boolean'],
                 'mobile_require_equipment_before_departure' => ['nullable', 'boolean'],
