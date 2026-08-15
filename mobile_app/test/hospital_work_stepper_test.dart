@@ -72,6 +72,7 @@ void main() {
     expect(find.text('ชั่งถุง'), findsOneWidget);
     expect(find.text('ถ่ายรูป'), findsOneWidget);
     expect(find.text('ลงชื่อ'), findsOneWidget);
+    expect(find.text('ลูกค้า/เจ้าหน้าที่'), findsOneWidget);
     expect(find.text('ไม่บังคับ'), findsNothing);
     expect(find.byIcon(Icons.move_down_rounded), findsNothing);
 

@@ -57,6 +57,7 @@ class _SignaturePageState extends State<SignaturePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isCustomerSign = widget.signatueType == 'hos';
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) {
@@ -68,15 +69,51 @@ class _SignaturePageState extends State<SignaturePage> {
         onRefresh: () async => setState(() {}),
         body: ListView(
           physics: tesRefreshScrollPhysics,
+          padding: const EdgeInsets.only(bottom: 24),
           children: <Widget>[
             if (_isSaving)
               const InlineLoadingBanner(message: 'กำลังบันทึกลายเซ็น…'),
             Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Text(
-                widget.parameters.hospitalname,
-                textAlign: TextAlign.center,
-                style: AppTheme.prompt(fontSize: 14, color: AppTheme.primary600),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    isCustomerSign
+                        ? Icons.local_hospital_outlined
+                        : Icons.business_outlined,
+                    size: 28,
+                    color: AppTheme.primary600,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.parameters.hospitalname,
+                          style: AppTheme.prompt(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.primary700,
+                            height: 1.25,
+                          ),
+                        ),
+                        if (isCustomerSign) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'ลูกค้า/เจ้าหน้าที่',
+                            style: AppTheme.prompt(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.gray600,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
             Signature(
@@ -131,13 +168,14 @@ class _SignaturePageState extends State<SignaturePage> {
                 ],
               ),
             ),
-            SignaturePreviewList(
-              signatueType: widget.signatueType,
-              dataImageTES: dataImageTES,
-              dataImageHOS: dataImageHOS,
-              dataImageFAC: dataImageFAC,
-            ),
-            const SizedBox(height: 35.0),
+            // หน้าเซ็นลูกค้า — ไม่โชว์พรีวิวลายเซ็นซ้ำด้านล่าง
+            if (!isCustomerSign)
+              SignaturePreviewList(
+                signatueType: widget.signatueType,
+                dataImageTES: dataImageTES,
+                dataImageHOS: dataImageHOS,
+                dataImageFAC: dataImageFAC,
+              ),
           ],
         ),
         floatingActionButton: SignaturePrintSpeedDial(

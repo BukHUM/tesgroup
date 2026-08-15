@@ -275,7 +275,7 @@ HospitalCollectionActionUi buildHospitalCollectionActionUi({
         collectLabel: isBagOnly ? 'ชั่งถุง' : 'เก็บขน',
         collectSubtitle: isBagOnly && workEnabled
             ? (hospitalPlannedBagCount(d) > 0
-                ? 'ขยะโยน · เป้า ${hospitalPlannedBagCount(d)} ถุง'
+                ? 'ขยะโยน · จำนวน ${hospitalPlannedBagCount(d)} ถุง'
                 : 'ขยะโยน · ไม่สแกนถัง')
             : null,
         showCheckOut: readyCheckout,

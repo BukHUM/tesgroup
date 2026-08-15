@@ -79,6 +79,7 @@ class HospitalWorkStepper extends StatelessWidget {
         label: _customerStepLabel(),
         icon: _customerStepIcon(),
         done: MobileSignModePolicy.customerStepComplete(emp),
+        detail: 'ลูกค้า/เจ้าหน้าที่',
       ),
     ];
 

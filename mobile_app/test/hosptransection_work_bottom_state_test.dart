@@ -83,7 +83,8 @@ void main() {
 
     expect(state.customerConfirmRequired, isFalse);
     expect(state.canPin, isTrue);
-    expect(state.pinSubtitle, 'ไม่บังคับ');
+    expect(state.pinSubtitle, 'ลูกค้า');
+    expect(state.pinSubtitle, isNot(contains('ไม่บังคับ')));
     expect(state.canTesSign, isTrue);
     expect(state.readyForCheckout, isFalse);
     expect(state.tesSubtitle, 'TES');

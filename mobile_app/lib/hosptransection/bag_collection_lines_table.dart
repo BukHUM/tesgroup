@@ -19,7 +19,7 @@ class BagCollectionLinesTable extends StatelessWidget {
   final bool deleting;
   final bool showTotalFooter;
 
-  static const Color rowDivider = AppTheme.gray700;
+  static const Color rowDivider = AppTheme.gray300;
   static const double headerFontSize = 13.0;
   static const double dataFontSize = 13.0;
 
@@ -84,18 +84,21 @@ class BagCollectionLinesTable extends StatelessWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                        vertical: 8,
+                        vertical: 4,
                         horizontal: 4,
                       ),
                       child: Text(
                         rowLabel(i, lines[i]),
                         textAlign: TextAlign.left,
-                        style: AppTheme.prompt(fontSize: dataFontSize),
+                        style: AppTheme.prompt(
+                          fontSize: dataFontSize,
+                          height: 1.2,
+                        ),
                       ),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                        vertical: 8,
+                        vertical: 4,
                         horizontal: 4,
                       ),
                       child: Text(
@@ -104,18 +107,20 @@ class BagCollectionLinesTable extends StatelessWidget {
                         style: AppTheme.prompt(
                           fontSize: dataFontSize,
                           fontWeight: FontWeight.w600,
+                          height: 1.2,
                         ),
                       ),
                     ),
                     Align(
                       alignment: Alignment.center,
                       child: onDelete == null
-                          ? const SizedBox(width: 40, height: 32)
+                          ? const SizedBox(width: 36, height: 28)
                           : IconButton(
                               padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
                               constraints: const BoxConstraints(
-                                minWidth: 40,
-                                minHeight: 32,
+                                minWidth: 36,
+                                minHeight: 28,
                               ),
                               tooltip: 'ลบรายการนี้',
                               onPressed: deleting
@@ -126,7 +131,7 @@ class BagCollectionLinesTable extends StatelessWidget {
                                 color: deleting
                                     ? AppTheme.gray400
                                     : AppTheme.error,
-                                size: 25,
+                                size: 22,
                               ),
                             ),
                     ),
@@ -153,13 +158,14 @@ class BagCollectionLinesTable extends StatelessWidget {
 
   Widget _headerCell(String text, {required TextAlign align}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       child: Text(
         text,
         textAlign: align,
         style: AppTheme.prompt(
           fontSize: headerFontSize,
           color: AppTheme.primary600,
+          height: 1.2,
         ),
       ),
     );

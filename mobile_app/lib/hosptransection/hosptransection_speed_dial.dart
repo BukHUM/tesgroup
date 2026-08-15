@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:flutterapp/theme/app_theme.dart';
-import 'package:flutterapp/utils/app_debug_log.dart';
 
-/// FAB speed dial: print documents after both signatures are complete.
+/// FAB พิมพ์เอกสารหลังลงชื่อครบ (กดแล้วพิมพ์ทันที — ไม่ใช้เมนูซ้อน)
 class HosptransectionSpeedDial extends StatelessWidget {
   const HosptransectionSpeedDial({
     super.key,
@@ -16,48 +14,18 @@ class HosptransectionSpeedDial extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 18, bottom: 20),
-      child: SpeedDial(
-        animatedIcon: AnimatedIcons.menu_close,
-        animatedIconTheme: const IconThemeData(size: 22),
-        closeManually: false,
-        curve: Curves.bounceIn,
-        overlayColor: Colors.black,
-        overlayOpacity: 0.5,
-        onOpen: () => appDebugLog('OPENING DIAL'),
-        onClose: () => appDebugLog('DIAL CLOSED'),
-        tooltip: 'Speed Dial',
-        heroTag: 'hosptransection-speed-dial',
-        backgroundColor: AppTheme.success,
-        foregroundColor: Colors.white,
-        elevation: 8,
-        shape: const CircleBorder(),
-        children: _children(),
-      ),
-    );
-  }
-
-  List<SpeedDialChild> _children() {
     if (signCount < 2) {
-      return [];
+      return const SizedBox.shrink();
     }
-    return [_printChild()];
-  }
 
-  SpeedDialChild _printChild() {
-    return SpeedDialChild(
-      child: Image.asset('images/print_black.png'),
-      backgroundColor: Colors.white,
-      labelWidget: Container(
-        padding: const EdgeInsets.fromLTRB(15, 5, 15, 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          color: Colors.white,
-        ),
-        child: const Text('พิมพ์เอกสาร'),
-      ),
-      onTap: onPrintDocuments,
+    return FloatingActionButton(
+      heroTag: 'hosptransection-print-fab',
+      tooltip: 'พิมพ์เอกสาร',
+      backgroundColor: AppTheme.success,
+      foregroundColor: Colors.white,
+      elevation: 6,
+      onPressed: onPrintDocuments,
+      child: const Icon(Icons.print_rounded, size: 28),
     );
   }
 }

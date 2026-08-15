@@ -91,7 +91,7 @@ class HosptransectionWorkBottomState {
     if (!hasWeighed) return 'ชั่งก่อน';
     if (!photosComplete) return 'ถ่ายรูปก่อน';
     if (pinComplete) return 'ลูกค้ายืนยัน';
-    if (isBagOnly) return 'ไม่บังคับ';
+    if (isBagOnly) return 'ลูกค้า';
     return 'ถัดไป';
   }
 

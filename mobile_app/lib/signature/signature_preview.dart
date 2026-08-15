@@ -20,7 +20,7 @@ class SignaturePreviewList extends StatelessWidget {
 
   static String typeDisplayName(String signatueType) {
     if (signatueType == 'tes') return 'พนักงานขับรถ.TES';
-    if (signatueType == 'hos') return 'เจ้าหน้าที่โรงพยาบาล';
+    if (signatueType == 'hos') return 'ลูกค้า/เจ้าหน้าที่';
     if (signatueType == 'fac') return 'เจ้าหน้าที่โรงกำจัด';
     return '';
   }

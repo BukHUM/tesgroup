@@ -279,7 +279,7 @@ void main() {
     expect(ui.showCollect, isTrue);
     expect(ui.enableCollect, isTrue);
     expect(ui.collectLabel, 'ชั่งถุง');
-    expect(ui.collectSubtitle, 'ขยะโยน · เป้า 10 ถุง');
+    expect(ui.collectSubtitle, 'ขยะโยน · จำนวน 10 ถุง');
   });
 
   test('readOnlyMonitor hides all actions', () {
