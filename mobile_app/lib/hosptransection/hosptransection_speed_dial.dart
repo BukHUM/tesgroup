@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 
-/// FAB พิมพ์เอกสารหลังลงชื่อครบ (กดแล้วพิมพ์ทันที — ไม่ใช้เมนูซ้อน)
+/// FAB พิมพ์สลิปหลังลงชื่อครบ — กดแล้วถาม พิมพ์สลิป / ไม่พิมพ์สลิป
+/// แล้วไปหน้าพิมพ์ฉบับย่อโดยตรง (ไม่ผ่านรายการพิมพ์เอกสาร A5)
 class HosptransectionSpeedDial extends StatelessWidget {
   const HosptransectionSpeedDial({
     super.key,
@@ -10,7 +11,7 @@ class HosptransectionSpeedDial extends StatelessWidget {
   });
 
   final int signCount;
-  final VoidCallback onPrintDocuments;
+  final Future<void> Function() onPrintDocuments;
 
   @override
   Widget build(BuildContext context) {
@@ -20,11 +21,14 @@ class HosptransectionSpeedDial extends StatelessWidget {
 
     return FloatingActionButton(
       heroTag: 'hosptransection-print-fab',
-      tooltip: 'พิมพ์เอกสาร',
+      tooltip: 'พิมพ์สลิป',
       backgroundColor: AppTheme.success,
       foregroundColor: Colors.white,
       elevation: 6,
-      onPressed: onPrintDocuments,
+      onPressed: () {
+        // ignore: discarded_futures
+        onPrintDocuments();
+      },
       child: const Icon(Icons.print_rounded, size: 28),
     );
   }

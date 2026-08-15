@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutterapp/documents/imagesdoca5/imagesdoca5.page.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/bag_weigh_page.dart';
 import 'package:flutterapp/hosptransection/hosptransection.controller.dart';
@@ -16,6 +15,7 @@ import 'package:flutterapp/hosptransection/hosptransectionenterdata.page.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin.dart';
 import 'package:flutterapp/hosptransection/scan_qr_bin_duplicate.dart';
 import 'package:flutterapp/hosptransection/bluetooth_permission.dart';
+import 'package:flutterapp/printpos/receipt_print_nav.dart';
 import 'package:flutterapp/scan/continuous_tank_scan_models.dart';
 import 'package:flutterapp/scan/continuous_tank_scan_page.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -180,15 +180,15 @@ class HosptransectionActions {
     }
   }
 
-  void openPrintDocuments() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ImagesDocA5Page(
-          docno: parameters.id,
-          docname: 'doc011,doc012',
-        ),
-      ),
-    );
+  Future<void> openPrintDocuments() async {
+    final shouldPrint = await confirmPrintSlipChoice(context);
+    if (!shouldPrint || !context.mounted) return;
+
+    // ไปหน้าพิมพ์สลิปฉบับย่อทันที — ไม่ผ่านหน้ารายการพิมพ์เอกสาร A5
+    final docno = parameters.refno.trim().isNotEmpty
+        ? parameters.refno.trim()
+        : parameters.id.trim();
+    await openMobileReceiptPrint(context, docno: docno);
   }
 
   Future<void> openScanQr() async {

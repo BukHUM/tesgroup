@@ -10,7 +10,9 @@ void main() {
         home: Scaffold(
           floatingActionButton: HosptransectionSpeedDial(
             signCount: 2,
-            onPrintDocuments: () => pressed = true,
+            onPrintDocuments: () async {
+              pressed = true;
+            },
           ),
         ),
       ),
@@ -19,6 +21,7 @@ void main() {
     expect(find.byIcon(Icons.print_rounded), findsOneWidget);
     expect(find.byIcon(Icons.menu), findsNothing);
     await tester.tap(find.byType(FloatingActionButton));
+    await tester.pump();
     expect(pressed, isTrue);
   });
 
@@ -28,7 +31,7 @@ void main() {
         home: Scaffold(
           floatingActionButton: HosptransectionSpeedDial(
             signCount: 1,
-            onPrintDocuments: () {},
+            onPrintDocuments: () async {},
           ),
         ),
       ),

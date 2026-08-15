@@ -82,7 +82,7 @@ void main() {
       'TES_EMP_NAME': 'พขร.',
       'HOS_EMP_NAME': 'รพ.',
       'FAC_NAME': 'ศูนย์กำจัด',
-      'QR_LINK': '',
+      'QR_LINK': 'https://example.test/portal/transactions/42/receipt',
     });
 
     expect(bytes, isNotEmpty);
@@ -170,5 +170,105 @@ void main() {
     // must still have ink on the right half of the paper.
     expect(leftInk, greaterThan(0));
     expect(rightInk, greaterThan(0));
+  });
+
+  test('buildBytes includes portal QR raster and drops caption', () async {
+    final bytes = await ThermalReceiptTicket.buildBytes({
+      'HOS_NAME': 'โรงพยาบาลทดสอบ',
+      'DOC_DATE': '07/07/2026',
+      'DOC_NO': '42',
+      'CAR_NO': '51-5030',
+      'DRIVER_NAME': 'คนขับ',
+      'WORKER2_NAME': '',
+      'WORKER3_NAME': '',
+      'WORKER4_NAME': '',
+      'WORKER5_NAME': '',
+      'WORKER6_NAME': '',
+      'IS_BAG_MODE': 'Y',
+      'BAG_COUNT': '3',
+      'DETAIL_WEIGHT': [
+        {
+          'SEQ': 1,
+          'QRCODE': 'ถุงติดเชื้อ',
+          'BAG_COUNT': '3',
+          'TANK_WEIGHT': '0.00',
+          'WASTE_WEIGHT': '25.50',
+          'TANK_WASTE_WEIGHT': '25.50',
+        },
+      ],
+      'BASE64TES': '',
+      'BASE64HOS': '',
+      'TES_EMP_NAME': 'พขร.',
+      'HOS_EMP_NAME': 'รพ.',
+      'FAC_NAME': 'ศูนย์กำจัด',
+      'QR_LINK': 'https://example.test/portal/transactions/42/receipt',
+    });
+
+    expect(bytes, isNotEmpty);
+    final asLatin = String.fromCharCodes(
+      bytes.where((b) => b >= 32 && b < 127),
+    );
+    expect(asLatin.contains('QR'), isFalse);
+
+    var rasterCount = 0;
+    for (var i = 0; i < bytes.length - 2; i++) {
+      if (bytes[i] == 0x1D && bytes[i + 1] == 0x76 && bytes[i + 2] == 0x30) {
+        rasterCount++;
+      }
+    }
+    expect(rasterCount, greaterThanOrEqualTo(3));
+  });
+
+  test('buildBytes wakes printer before ESC @ so a lone @ is not printed', () async {
+    final bytes = await ThermalReceiptTicket.buildBytes({
+      'HOS_NAME': 'โรงพยาบาลทดสอบ',
+      'DOC_DATE': '15/08/2026',
+      'DOC_NO': '10',
+      'CAR_NO': '50-2936',
+      'DRIVER_NAME': 'คนขับ',
+      'WORKER2_NAME': '',
+      'WORKER3_NAME': '',
+      'WORKER4_NAME': '',
+      'WORKER5_NAME': '',
+      'WORKER6_NAME': '',
+      'IS_BAG_MODE': 'Y',
+      'BAG_COUNT': '3',
+      'DETAIL_WEIGHT': [
+        {
+          'SEQ': 1,
+          'QRCODE': 'ถุงติดเชื้อ',
+          'BAG_COUNT': '3',
+          'TANK_WEIGHT': '0.00',
+          'WASTE_WEIGHT': '148.15',
+          'TANK_WASTE_WEIGHT': '148.15',
+        },
+      ],
+      'BASE64TES': '',
+      'BASE64HOS': '',
+      'TES_EMP_NAME': 'พขร.',
+      'HOS_EMP_NAME': 'รพ.',
+      'FAC_NAME': 'ศูนย์กำจัด',
+      'QR_LINK':
+          'https://ing.wtms.thaien.co.th/portal/transactions/75889399/receipt',
+    });
+
+    expect(bytes.length, greaterThan(8));
+    expect(bytes[0], 0x00);
+    expect(bytes[1], 0x00);
+    expect(bytes[2], 0x0A);
+    expect(bytes[3], 0x1B);
+    expect(bytes[4], 0x40);
+    // Two settle feeds after init before any raster.
+    expect(bytes[5], 0x0A);
+    expect(bytes[6], 0x0A);
+
+    // Several line feeds before GS V cut so the QR clears the blade.
+    final cutAt = bytes.lastIndexOf(0x56);
+    expect(cutAt, greaterThan(0));
+    final feedsBeforeCut = bytes
+        .sublist((cutAt - 12).clamp(0, cutAt), cutAt)
+        .where((b) => b == 0x0A)
+        .length;
+    expect(feedsBeforeCut, greaterThanOrEqualTo(4));
   });
 }

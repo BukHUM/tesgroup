@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Transaction;
-use App\Services\Mobile\MobileDocA5PngService;
+use App\Services\Mobile\ThermalReceiptPngService;
 use App\Services\Mobile\TransactionCustomerConfirmationService;
 use App\Services\Portal\CustomerPortalQueryService;
 use App\Services\Portal\PortalCollectionConfirmPresenter;
@@ -21,7 +21,7 @@ class PortalTransactionConfirmController extends Controller
     public function __construct(
         private readonly CustomerPortalQueryService $portalQuery,
         private readonly TransactionCustomerConfirmationService $confirmation,
-        private readonly MobileDocA5PngService $docA5,
+        private readonly ThermalReceiptPngService $receiptPng,
         private readonly PortalCollectionConfirmPresenter $confirmPresenter,
     ) {}
 
@@ -94,12 +94,9 @@ class PortalTransactionConfirmController extends Controller
             ]);
         }
 
-        $previewB64 = $this->receiptPreviewBase64($row);
-        $hasImage = $previewB64 !== '';
-
         return view('portal.transactions.receipt', $shared + [
-            'imageUrl' => $hasImage ? route('portal.transactions.receipt.image', $transaction) : null,
-            'downloadUrl' => $hasImage ? route('portal.transactions.receipt.download', $transaction) : null,
+            'imageUrl' => route('portal.transactions.receipt.image', $transaction),
+            'downloadUrl' => route('portal.transactions.receipt.download', $transaction),
         ]);
     }
 
@@ -138,30 +135,11 @@ class PortalTransactionConfirmController extends Controller
 
     private function receiptPreviewBinary(Transaction $row): ?string
     {
-        $previewB64 = $this->receiptPreviewBase64($row);
-        if ($previewB64 === '') {
+        $txn = $this->receiptPng->resolveTransaction((string) ($row->ref_no ?? $row->id));
+        if ($txn === null) {
             return null;
         }
 
-        $binary = base64_decode($previewB64, true);
-
-        return $binary !== false ? $binary : null;
-    }
-
-    private function receiptPreviewBase64(Transaction $row): string
-    {
-        $txn = $this->docA5->resolveTransaction((string) ($row->ref_no ?? $row->id));
-        if ($txn === null) {
-            return '';
-        }
-
-        $manifest = $this->docA5->renderManifest($txn, 'receipt');
-        foreach ($manifest as $item) {
-            if (($item['DOC'] ?? '') === 'receipt' || isset($item['URL'])) {
-                return (string) ($item['URL'] ?? '');
-            }
-        }
-
-        return '';
+        return $this->receiptPng->renderPngBinary($txn);
     }
 }

@@ -7,7 +7,12 @@ import 'package:image/image.dart' as img;
 /// Minimal ESC/POS builder for 58mm thermal printers (Thai font lines + QR + bitmap).
 class ThermalEscPosBuilder {
   ThermalEscPosBuilder() {
-    _bytes.addAll(const [0x1B, 0x40]); // init
+    // Wake + init. Some Bluetooth stacks drop the first ESC so a bare
+    // `ESC @` (0x1B 0x40) prints as a lone `@` at the top of the slip.
+    _bytes.addAll(const [0x00, 0x00, 0x0A, 0x1B, 0x40]);
+    // Let the printer finish reset before the first GS v 0 — otherwise the
+    // logo raster payload is printed as GBK garbage on many 58mm heads.
+    _bytes.addAll(const [0x0A, 0x0A]);
   }
 
   final List<int> _bytes = [];
@@ -43,14 +48,19 @@ class ThermalEscPosBuilder {
     if (newLine) _bytes.add(0x0A);
   }
 
-  /// Print a line with THSarabunNew when Thai is present; ASCII otherwise.
-  Future<void> textLine(String text, {double fontSize = 26}) async {
+  /// Print a line with Noto Sans Thai Regular when Thai is present; ASCII otherwise.
+  Future<void> textLine(
+    String text, {
+    double fontSize = ThermalThaiLineImage.bodyFontSize,
+  }) async {
     final value = text;
-    if (!_containsThai(value)) {
+    if (!_containsThai(value) && !_emphasize) {
       textAscii(value);
       return;
     }
-    final size = _emphasize ? fontSize * 1.35 : fontSize;
+    // Keep body size stable — ignore double-size flag for raster Thai
+    // so titles match table labels (จำนวนถุง / น้ำหนักรวม).
+    final size = fontSize;
     final image = await ThermalThaiLineImage.render(
       value,
       fontSize: size,
@@ -64,7 +74,7 @@ class ThermalEscPosBuilder {
   /// values share the same alignment.
   Future<void> columnsLine(
     List<ThermalColumnCell> columns, {
-    double fontSize = 20,
+    double fontSize = ThermalThaiLineImage.bodyFontSize,
   }) async {
     final image = await ThermalThaiLineImage.renderColumns(
       columns,
@@ -78,7 +88,7 @@ class ThermalEscPosBuilder {
   Future<void> labelValueLine(
     String label,
     String value, {
-    double fontSize = 22,
+    double fontSize = ThermalThaiLineImage.bodyFontSize,
   }) async {
     final image = await ThermalThaiLineImage.renderLabelValue(
       label,
@@ -89,18 +99,32 @@ class ThermalEscPosBuilder {
     imageRaster(image, maxWidth: ThermalThaiLineImage.paperWidthPx);
   }
 
+  /// 8×2 white GS v 0 strip — primes graphics mode before a real image.
+  ///
+  /// On many Chinese 58mm printers the first raster after `ESC @` is ignored
+  /// or dumped as text; a blank strip absorbs that without visible output.
+  void primeRaster() {
+    final blank = img.Image(width: 8, height: 2);
+    img.fill(blank, color: img.ColorRgb8(255, 255, 255));
+    imageRaster(blank, maxWidth: 8, maxStripHeight: 2, darkThreshold: 128);
+  }
+
   /// Print a portrait image as 1-bit raster (GS v 0).
+  ///
+  /// Strip height stays ≤ 200 so cheap printers that ignore the height high
+  /// byte still print every strip (QR used to clip when height > 255 / buffer).
   void imageRaster(
     img.Image src, {
     int maxWidth = 384,
-    int maxStripHeight = 240,
+    int maxStripHeight = 200,
+    int darkThreshold = 150,
   }) {
     var image = src;
     if (image.width > maxWidth) {
       image = img.copyResize(
         image,
         width: maxWidth,
-        interpolation: img.Interpolation.average,
+        interpolation: img.Interpolation.linear,
       );
     }
 
@@ -125,12 +149,16 @@ class ThermalEscPosBuilder {
         width: widthPx,
         height: stripHeight,
       );
-      _appendGsV0Raster(strip, widthBytes);
+      _appendGsV0Raster(strip, widthBytes, darkThreshold: darkThreshold);
       y += stripHeight;
     }
   }
 
-  void _appendGsV0Raster(img.Image image, int widthBytes) {
+  void _appendGsV0Raster(
+    img.Image image,
+    int widthBytes, {
+    int darkThreshold = 150,
+  }) {
     final height = image.height;
     final data = <int>[];
     for (var row = 0; row < height; row++) {
@@ -139,8 +167,7 @@ class ThermalEscPosBuilder {
         for (var bit = 0; bit < 8; bit++) {
           final x = xByte * 8 + bit;
           final pixel = image.getPixel(x, row);
-          // Darker threshold keeps anti-aliased Thai glyphs readable, not blotchy.
-          if (pixel.luminance < 140) {
+          if (pixel.luminance < darkThreshold) {
             packed |= 0x80 >> bit;
           }
         }
@@ -207,9 +234,18 @@ class ThermalEscPosBuilder {
   ///
   /// Avoids ESC * column bit-image which many Chinese printers treat as text
   /// (garbled Chinese glyphs instead of a logo/signature).
-  void image(img.Image src, {bool center = true, int maxWidth = 384}) {
+  void image(
+    img.Image src, {
+    bool center = true,
+    int maxWidth = 384,
+    int darkThreshold = 150,
+  }) {
     if (center) alignCenter();
-    imageRaster(src, maxWidth: maxWidth);
+    imageRaster(
+      src,
+      maxWidth: maxWidth,
+      darkThreshold: darkThreshold,
+    );
   }
 
   static bool _containsThai(String text) {

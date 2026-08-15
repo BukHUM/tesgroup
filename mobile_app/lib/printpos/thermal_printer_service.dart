@@ -114,11 +114,16 @@ class ThermalPrinterService {
 
         connection.output.add(Uint8List.fromList(bytes));
         await connection.output.allSent;
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        // `allSent` only means the bytes left the phone — the printer still
+        // drains its own SPP buffer afterwards. Closing too early leaves the
+        // tail (portal QR) in the buffer, which then prints at the TOP of the
+        // next receipt as a ghost. Budget ~6 KB/s (slow BT SPP) to be safe.
+        final waitMs = (1200 + (bytes.length ~/ 6)).clamp(1200, 15000);
+        await Future<void>.delayed(Duration(milliseconds: waitMs));
 
         printFlowLog(
           'print_ok',
-          'attempt=$attempt',
+          'attempt=$attempt waitMs=$waitMs',
           'I',
           {
             'address': address,

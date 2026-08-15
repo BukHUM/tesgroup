@@ -1,7 +1,58 @@
 import 'package:flutter/material.dart';
 import 'package:flutterapp/printpos/print_flow_log.dart';
 import 'package:flutterapp/printpos/printreceipt.dart';
+import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/services.dart';
+
+/// ถามว่าจะพิมพ์สลิปฉบับย่อหรือไม่ — true = พิมพ์สลิป
+Future<bool> confirmPrintSlipChoice(BuildContext context) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(
+        'พิมพ์สลิป?',
+        style: AppTheme.prompt(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: AppTheme.gray900,
+        ),
+      ),
+      content: Text(
+        'ต้องการพิมพ์สลิปฉบับย่อให้ลูกค้าตอนนี้หรือไม่',
+        style: AppTheme.prompt(
+          fontSize: 14,
+          color: AppTheme.gray700,
+          height: 1.4,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(
+            'ไม่พิมพ์สลิป',
+            style: AppTheme.prompt(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.gray600,
+            ),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: Text(
+            'พิมพ์สลิป',
+            style: AppTheme.prompt(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.primary700,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+  return result == true;
+}
 
 /// เปิดหน้าพิมพ์/พิมพ์ซ้ำสลิปใบเสร็จจากเลขธุรกรรม
 Future<void> openMobileReceiptPrint(

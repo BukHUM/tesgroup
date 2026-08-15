@@ -17,13 +17,19 @@ class ThermalColumnCell {
   final TextAlign align;
 }
 
-/// Renders one receipt line with THSarabunNew for ESC/POS raster print.
+/// Renders one receipt line as a bitmap for ESC/POS raster print.
+///
+/// Uses **Noto Sans Thai Regular** — size matched to bag-table labels
+/// (`จำนวนถุง` / `น้ำหนักรวม`) so body text is readable but not oversized.
 class ThermalThaiLineImage {
   ThermalThaiLineImage._();
 
-  static const fontFamily = 'THSarabunThermalPrint';
-  static const assetPath = 'images/fonts/THSarabunNew.ttf';
+  static const fontFamily = 'NotoSansThaiThermalPrint';
+  static const assetPath = 'images/fonts/NotoSansThai-Regular.ttf';
   static const paperWidthPx = 384;
+
+  /// Baseline size used by bag table headers (จำนวนถุง / น้ำหนักรวม).
+  static const double bodyFontSize = 20;
 
   static bool _fontReady = false;
 
@@ -38,7 +44,7 @@ class ThermalThaiLineImage {
   /// [align]: 0=left, 1=center, 2=right (ESC/POS style).
   static Future<img.Image> render(
     String text, {
-    double fontSize = 26,
+    double fontSize = bodyFontSize,
     int maxWidth = paperWidthPx,
     int align = 0,
   }) async {
@@ -63,7 +69,7 @@ class ThermalThaiLineImage {
   /// Fixed-width columns so headers and values stay on one line and align.
   static Future<img.Image> renderColumns(
     List<ThermalColumnCell> columns, {
-    double fontSize = 20,
+    double fontSize = bodyFontSize,
     int maxWidth = paperWidthPx,
   }) async {
     await ensureFontLoaded();
@@ -102,7 +108,7 @@ class ThermalThaiLineImage {
   static Future<img.Image> renderLabelValue(
     String label,
     String value, {
-    double fontSize = 22,
+    double fontSize = bodyFontSize,
     int maxWidth = paperWidthPx,
   }) async {
     await ensureFontLoaded();
@@ -154,7 +160,7 @@ class ThermalThaiLineImage {
       ui.ParagraphStyle(
         fontFamily: fontFamily,
         fontSize: fontSize,
-        height: 1.12,
+        height: 1.15,
         textAlign: textAlign,
         maxLines: maxLines,
         ellipsis: '…',
@@ -165,7 +171,7 @@ class ThermalThaiLineImage {
           color: const Color(0xFF000000),
           fontFamily: fontFamily,
           fontSize: fontSize,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w400,
         ),
       )
       ..addText(line);
