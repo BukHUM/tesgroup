@@ -55,6 +55,53 @@ void main() {
     expect(MobileAppPolicy.bypassHardwareScan(user), isTrue);
     expect(MobileAppPolicy.useManualWeightEntry(user), isTrue);
     expect(MobileAppPolicy.skipHospitalTankQrCheck(), isTrue);
+    // Demo ไม่ขยายรายการทุกสายงาน — ใช้ flag จากหลังบ้านเท่านั้น
+    expect(MobileAppPolicy.bypassWorkRouteScope(user), isTrue);
+  });
+
+  test('demo mode keeps work route scope when remote flag is off', () {
+    MobileConfigService.instance.replaceConfigForTesting(
+      MobileRemoteConfig(
+        configVersion: 1,
+        flags: const MobileRemoteConfigFlags(
+          demoModeActive: true,
+          maintenanceEnabled: false,
+          requireGps: true,
+          hospitalCheckinRadiusKm: 1,
+          factoryCheckinRadiusKm: 1,
+          checkinStaleHours: 15,
+          checkinGateMode: 'last_active_hours',
+          showEnvironmentBanner: false,
+          bypassGps: true,
+          bypassProximity: true,
+          allowOutsideFactoryCheckin: true,
+          showAllStartWorkFactories: false,
+          bypassCheckinGate: true,
+          bypassBacklogGate: false,
+          bypassScheduledDueGate: false,
+          bypassWorkRouteScope: false,
+          requireEquipmentReturnBeforeEndDay: false,
+          blockTodayWhenBacklogPending: true,
+          blockTodayWhenScheduledDuePending: true,
+          skipHospitalTankQrCheck: false,
+          showCheckinPrepareFactorySelector: true,
+          clientLoggingEnabled: true,
+          bypassHardwareScan: true,
+          bypassManualWeight: true,
+        ),
+        features: MobileRemoteConfigFeatures.defaults(),
+        messages: MobileRemoteConfigMessages.defaults(),
+        userOverrides: MobileRemoteConfigUserOverrides.defaults(),
+        homeLayout: MobileHomeLayout.defaults(),
+        departurePrerequisites: MobileDeparturePrerequisites.defaults(),
+        signModes: MobileSignModes.defaults(),
+      ),
+    );
+
+    const user = {'mobile_super_user': 0};
+    expect(MobileAppPolicy.isDemoModeActive(), isTrue);
+    expect(MobileAppPolicy.bypassWorkRouteScope(user), isFalse);
+    expect(MobileAppPolicy.bypassGps(user), isTrue);
   });
 
   test('without demo, bypass backlog disables only backlog gate', () {

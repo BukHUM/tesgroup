@@ -105,7 +105,6 @@ class MobileRemoteConfigService
             'mobile_demo_bypass_checkin_gate',
             'mobile_demo_bypass_backlog_gate',
             'mobile_demo_bypass_scheduled_due_gate',
-            'mobile_demo_bypass_work_route_scope',
             'mobile_demo_bypass_hardware_scan',
             'mobile_demo_bypass_manual_weight',
             'mobile_demo_bypass_departure_prereqs',
@@ -118,6 +117,9 @@ class MobileRemoteConfigService
                 $this->boolToStored($demoEnabled && filter_var($input[$key] ?? false, FILTER_VALIDATE_BOOLEAN)),
             );
         }
+
+        // เลิกใช้ — Demo Mode ต้องกรองตามงาน/สายงานของพนักงานเสมอ
+        $this->settings->set('mobile_demo_bypass_work_route_scope', '0');
 
         $showBanner = $demoEnabled && filter_var($input['mobile_show_environment_banner'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $this->settings->set('mobile_show_environment_banner', $this->boolToStored($showBanner));
@@ -1028,15 +1030,14 @@ class MobileRemoteConfigService
 
     public function shouldBypassWorkRouteScope(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool
     {
+        // โหมดฝึกอบรมรายคน — ยังขยายขอบเขตได้เพื่อสาธิต
         if ($trainingMode) {
             return true;
         }
-        $demo = $demoGlobal ?? $this->isDemoModeEnabled();
-        if (! $demo) {
-            return false;
-        }
 
-        return $this->getBool('mobile_demo_bypass_work_route_scope', true);
+        // Demo Mode ไม่ขยายรายการทุกสายงานแล้ว — พนักงาน/ปฏิบัติการ/โรงกำจัด
+        // เห็นเฉพาะงานหรือสายงานของตัวเอง · Super Admin ใช้ bypassesMobileEmployeeScope()
+        return false;
     }
 
     public function shouldBypassHardwareScan(bool $profileSuperUser, ?bool $demoGlobal = null, bool $trainingMode = false): bool

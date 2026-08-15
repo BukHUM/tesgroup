@@ -79,7 +79,7 @@ class HosptransectionWorkBottomState {
     if (photosAtMax) return 'ครบ $photosMax รูป';
     if (photosComplete) return '$photoCount/$photosMax รูป · เพิ่มได้อีก';
     if (isBagOnly) {
-      return 'ถุงแดง/กระเพาะ ก่อนเช็คเอาท์';
+      return 'ถุงแดง ก่อนเช็คเอาท์';
     }
     return 'อย่างน้อย $minPhotosRequired รูป (สูงสุด $photosMax)';
   }

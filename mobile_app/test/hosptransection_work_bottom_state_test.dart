@@ -16,7 +16,8 @@ void main() {
     );
 
     expect(state.canPhotos, isTrue);
-    expect(state.photosSubtitle, contains('ถุงแดง/กระเพาะ'));
+    expect(state.photosSubtitle, contains('ถุงแดง'));
+    expect(state.photosSubtitle, isNot(contains('กระเพาะ')));
     expect(state.canTesSign, isFalse);
 
     emp.photosComplete = true;

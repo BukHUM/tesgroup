@@ -80,7 +80,6 @@ class SettingsMobileController extends Controller
                 'mobile_demo_bypass_checkin_gate' => ['nullable', 'boolean'],
                 'mobile_demo_bypass_backlog_gate' => ['nullable', 'boolean'],
                 'mobile_demo_bypass_scheduled_due_gate' => ['nullable', 'boolean'],
-                'mobile_demo_bypass_work_route_scope' => ['nullable', 'boolean'],
                 'mobile_demo_bypass_hardware_scan' => ['nullable', 'boolean'],
                 'mobile_demo_bypass_manual_weight' => ['nullable', 'boolean'],
                 'mobile_demo_bypass_departure_prereqs' => ['nullable', 'boolean'],

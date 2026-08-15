@@ -7,7 +7,9 @@ List<HospitalsModel> filterHospitalListForLoggedInUser(
   required dynamic userinfo,
   bool apiEmployeeScoped = false,
 }) {
-  if (apiEmployeeScoped || MobileAppPolicy.bypassWorkRouteScope(userinfo)) {
+  if (apiEmployeeScoped ||
+      MobileAppPolicy.isProfileSuper(userinfo) ||
+      MobileAppPolicy.bypassWorkRouteScope(userinfo)) {
     return items;
   }
   final userId = _userId(userinfo);

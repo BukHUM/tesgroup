@@ -108,7 +108,7 @@
 | `mobile_demo_bypass_checkin_gate` | bool | ข้ามล็อกเมนูเมื่อไม่เช็คอิน | `true` เมื่อเปิด demo |
 | `mobile_demo_bypass_backlog_gate` | bool | ข้ามบังคับเคลียร์งานค้าง | `false` |
 | `mobile_demo_bypass_scheduled_due_gate` | bool | ข้ามบังคับเคลียร์ตามกำหนด | `false` |
-| `mobile_demo_bypass_work_route_scope` | bool | เห็น รพ. ทุกสาย | `false` |
+| `mobile_demo_bypass_work_route_scope` | bool | **เลิกใช้** — Demo Mode ไม่ขยายทุกสายงานแล้ว (Super Admin ยังเห็นทั้งหมด) | `false` |
 | `mobile_demo_bypass_hardware_scan` | bool | ข้ามกล้อง / mock QR | `true` เมื่อเปิด demo |
 | `mobile_demo_bypass_manual_weight` | bool | กรอกน้ำหนักมือ | `true` เมื่อเปิด demo |
 | `mobile_demo_bypass_departure_prereqs` | bool | ข้ามเงื่อนไขก่อนเดินทาง | `true` เมื่อเปิด demo |

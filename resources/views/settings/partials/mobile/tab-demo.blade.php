@@ -103,7 +103,6 @@
                 'mobile_demo_bypass_checkin_gate' => [$withScope('ข้ามล็อกเมนูเมื่อไม่เช็คอิน', 'app'), 'เข้าเมนูหลักได้โดยไม่สแกนบัตรเข้างาน'],
                 'mobile_demo_bypass_backlog_gate' => [$withScope('ข้ามบังคับเคลียร์งานค้าง', 'app'), 'ทำรายการวันนี้ได้แม้ยังมีงานเก็บขนค้าง'],
                 'mobile_demo_bypass_scheduled_due_gate' => [$withScope('ข้ามบังคับเคลียร์ตามกำหนด', 'app'), 'ทำรายการวันนี้ได้แม้ยังมีงานต้องเข้าตามกำหนด'],
-                'mobile_demo_bypass_work_route_scope' => [$withScope('เห็นรายการ รพ. ทุกสายงาน', 'server'), 'ไม่กรองตามสายงานของพนักงาน'],
             ] as $field => [$label, $hint])
                 <x-settings.toggle-row
                     :name="$field"

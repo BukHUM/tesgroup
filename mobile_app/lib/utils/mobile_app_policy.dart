@@ -32,19 +32,21 @@ class MobileAppPolicy {
       isDemoOrTraining(userinfo) || isProfileSuper(userinfo);
 
   static bool _bypassFromConfig(String flagName, dynamic userinfo) {
+    // สายงาน: ไม่ข้ามอัตโนมัติเพราะ Demo Mode — ใช้ค่าจากหลังบ้านเท่านั้น
+    // (Super Admin ไม่ถูกกรองฝั่ง API อยู่แล้วผ่าน bypassesMobileEmployeeScope)
+    if (flagName == 'work_route_scope') {
+      return MobileConfigService.instance.config.flags.bypassWorkRouteScope;
+    }
+
     if (isDemoOrTraining(userinfo)) {
       return true;
     }
 
     final flags = MobileConfigService.instance.config.flags;
 
-    // Proximity / work-route scope: backend config only (not Admin auto-bypass).
-    if (flagName == 'proximity' || flagName == 'work_route_scope') {
-      return switch (flagName) {
-        'proximity' => flags.bypassProximity,
-        'work_route_scope' => flags.bypassWorkRouteScope,
-        _ => false,
-      };
+    // Proximity: backend config only (not Admin auto-bypass).
+    if (flagName == 'proximity') {
+      return flags.bypassProximity;
     }
 
     if (isProfileSuper(userinfo)) {

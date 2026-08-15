@@ -122,7 +122,7 @@ class _CollectionPhotosPageState extends State<CollectionPhotosPage> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'ถ่ายรูปถุงขยะแดง / กระเพาะก่อนเช็คเอาท์ — อย่างน้อย 1 รูป',
+                'ถ่ายรูปถุงขยะแดงก่อนเช็คเอาท์ — อย่างน้อย 1 รูป',
                 style: AppTheme.prompt(fontSize: 14, color: AppTheme.gray700, height: 1.4),
               ),
             ),

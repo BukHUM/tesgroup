@@ -187,7 +187,6 @@ function initDemoPanels() {
             'mobile_demo_bypass_checkin_gate',
             'mobile_demo_bypass_backlog_gate',
             'mobile_demo_bypass_scheduled_due_gate',
-            'mobile_demo_bypass_work_route_scope',
             'mobile_demo_bypass_departure_prereqs',
             'mobile_demo_bypass_tank_qr',
             'mobile_demo_force_sign_modes_none',
