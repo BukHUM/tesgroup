@@ -254,4 +254,69 @@ class MobileBagWeighServiceTest extends TestCase
 
         $this->assertFalse($result['ok']);
     }
+
+    public function test_save_works_when_dtl_has_no_qrcode_column(): void
+    {
+        Schema::dropIfExists('tb_transaction_dtl');
+        Schema::create('tb_transaction_dtl', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('transaction_id');
+            $table->unsignedTinyInteger('inactive')->default(0);
+            $table->unsignedTinyInteger('seq')->default(1);
+            $table->unsignedBigInteger('waste_type_id')->nullable();
+            $table->unsignedBigInteger('qr_id')->nullable();
+            $table->decimal('tank_weight', 10, 2)->default(0);
+            $table->decimal('waste_weight', 10, 2)->default(0);
+            $table->decimal('tank_waste_weight', 10, 2)->default(0);
+            $table->string('is_scan', 1)->default('N');
+            $table->unsignedBigInteger('update_by')->nullable();
+            $table->timestamp('delete_at')->nullable();
+            $table->timestamps();
+        });
+        \App\Support\SchemaCache::reset();
+
+        $now = now();
+        DB::table('tb_user')->insert([
+            'id' => 5,
+            'uname' => 'drv',
+            'full_name' => 'Driver',
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('tb_tank_qrcde')->insert([
+            'id' => 900,
+            'qrcode' => TransactionCollectionMode::BAG_VIRTUAL_QRCODE,
+            'tank_weight' => 0,
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        DB::table('tb_transaction')->insert([
+            'id' => 12,
+            'waste_type_id' => 3,
+            'tankcar' => 'N',
+            'qty' => 0,
+            'inactive' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $tx = (object) DB::table('tb_transaction')->where('id', 12)->first();
+        $transaction = new Transaction((array) $tx);
+        $transaction->id = 12;
+        $transaction->exists = true;
+
+        $service = app(MobileBagWeighService::class);
+        $first = $service->save($transaction, 1, 3.84, 5);
+        $this->assertTrue($first['ok'], $first['message'] ?? 'first save failed');
+        $this->assertSame(1, (int) ($first['bag_count'] ?? 0));
+        $this->assertEqualsWithDelta(3.84, (float) ($first['total_weight_kg'] ?? 0), 0.001);
+
+        $second = $service->save($transaction, 1, 2.16, 5);
+        $this->assertTrue($second['ok'], $second['message'] ?? 'second save failed');
+        $this->assertSame(2, (int) ($second['bag_count'] ?? 0));
+        $this->assertEqualsWithDelta(6.0, (float) ($second['total_weight_kg'] ?? 0), 0.001);
+        $this->assertSame(2, (int) DB::table('tb_transaction')->where('id', 12)->value('qty'));
+    }
 }

@@ -55,7 +55,7 @@ void main() {
     expect(find.textContaining('รวม 5 ถุง'), findsOneWidget);
   });
 
-  testWidgets('BagWeighPage stays for next round and does not seed old qty', (
+  testWidgets('BagWeighPage stays for next round without bag-count field', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(400, 1400));
@@ -90,11 +90,8 @@ void main() {
     expect(find.text('เสร็จแล้ว กลับหน้างาน'), findsOneWidget);
     expect(find.textContaining('ขยะโยน'), findsWidgets);
     expect(find.textContaining('รอบที่บันทึกแล้ว 1 รอบ'), findsOneWidget);
-    expect(find.text('จำนวนถุงรอบนี้'), findsOneWidget);
-    expect(find.textContaining('ถ่ายรูปถุงขยะแดง'), findsOneWidget);
-
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.controller?.text, isEmpty);
-    expect(field.controller?.text, isNot('9'));
+    expect(find.text('จำนวนถุงรอบนี้'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.textContaining('ถ่ายรูปถุงขยะแดง'), findsNothing);
   });
 }

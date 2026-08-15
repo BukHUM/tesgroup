@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutterapp/collection/collection_flow_api.dart';
 import 'package:flutterapp/hospitals/hospitals.model.dart';
 import 'package:flutterapp/hosptransection/bluetooth_services.dart';
@@ -133,22 +132,19 @@ class BagWeighRoundsCard extends StatelessWidget {
   }
 }
 
-/// Bag-only weigh — จำนวนถุง + ชั่งน้ำหนักบนเครื่องชั่ง Bluetooth (ไม่สแกน QR)
+/// Bag-only weigh — ชั่งน้ำหนักบนเครื่องชั่ง Bluetooth ทีละรอบ (ไม่สแกน QR / ไม่กรอกจำนวนถุง)
 class BagWeighPage extends StatefulWidget {
   const BagWeighPage({
     super.key,
     required this.parameters,
     required this.btServices,
     required this.scaleSession,
-    this.defaultBagCount,
     this.existingLines = const [],
   });
 
   final HospitalsModel parameters;
   final BluetoothServices btServices;
   final ScaleWeighSession scaleSession;
-  /// จำนวนถุงรอบนี้เท่านั้น — ไม่ใช้ qty รวมของรายการ
-  final int? defaultBagCount;
   final List<HospTransectionModel> existingLines;
 
   @override
@@ -156,43 +152,29 @@ class BagWeighPage extends StatefulWidget {
 }
 
 class _BagWeighPageState extends State<BagWeighPage> {
-  final _bagCountCtrl = TextEditingController();
   final _flowApi = CollectionFlowApi();
   bool _saving = false;
   String? _confirmedWeightKg;
   late List<HospTransectionModel> _savedLines;
 
+  /// หนึ่งรอบชั่ง = 1 ถุง (ไม่ให้กรอกจำนวน)
+  static const int _bagsPerRound = 1;
+
   @override
   void initState() {
     super.initState();
     _savedLines = List<HospTransectionModel>.from(widget.existingLines);
-    final roundDefault = widget.defaultBagCount ?? 0;
-    _bagCountCtrl.text = roundDefault > 0 ? '$roundDefault' : '';
   }
-
-  @override
-  void dispose() {
-    _bagCountCtrl.dispose();
-    super.dispose();
-  }
-
-  int get _bagCount => int.tryParse(_bagCountCtrl.text.trim()) ?? 0;
 
   void _popWithLines() {
     Navigator.of(context).pop(_savedLines);
   }
 
   Future<void> _openScaleWeigh() async {
-    final bagCount = _bagCount;
-    if (bagCount < 1) {
-      await Services().alertOK(context, 'จำนวนถุง', 'กรุณาระบุจำนวนถุงอย่างน้อย 1');
-      return;
-    }
-
     final session = widget.scaleSession;
     final weight = await showWeighLiveScreen(
       context,
-      qrCode: '× $bagCount ถุง',
+      qrCode: TransactionCollectionMode.bagRoundLabel(_bagsPerRound),
       btServices: widget.btServices,
       useLiveBluetooth: session.useLiveBluetooth,
       mockWeightKg: session.mockWeightKg,
@@ -209,14 +191,9 @@ class _BagWeighPageState extends State<BagWeighPage> {
   }
 
   Future<void> _save() async {
-    final bagCount = _bagCount;
     final weightRaw = _confirmedWeightKg?.trim() ?? '';
     final weight = double.tryParse(weightRaw.replaceAll(',', '')) ?? 0;
 
-    if (bagCount < 1) {
-      await Services().alertOK(context, 'จำนวนถุง', 'กรุณาระบุจำนวนถุงอย่างน้อย 1');
-      return;
-    }
     if (weight <= 0) {
       await Services().alertOK(
         context,
@@ -245,7 +222,7 @@ class _BagWeighPageState extends State<BagWeighPage> {
       }
       final envelope = await _flowApi.bagWeigh(
         txnId,
-        bagCount: bagCount,
+        bagCount: _bagsPerRound,
         totalWeightKg: weight,
         latitude: lat,
         longitude: lng,
@@ -272,7 +249,6 @@ class _BagWeighPageState extends State<BagWeighPage> {
       setState(() {
         _savedLines = lines.isNotEmpty ? lines : _savedLines;
         _confirmedWeightKg = null;
-        _bagCountCtrl.text = '';
       });
       final summary = BagWeighRoundSummary.fromLines(_savedLines);
       Services().flushBarAlert(
@@ -327,24 +303,6 @@ class _BagWeighPageState extends State<BagWeighPage> {
             const SizedBox(height: 16),
             BagWeighRoundsCard(summary: summary),
             if (summary.rounds.isNotEmpty) const SizedBox(height: 20),
-            Text(
-              'จำนวนถุงรอบนี้',
-              style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray700),
-            ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _bagCountCtrl,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-                hintText: '1',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              onChanged: (_) => setState(() => _confirmedWeightKg = null),
-            ),
-            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -402,9 +360,7 @@ class _BagWeighPageState extends State<BagWeighPage> {
             TesGradientActionButton(
               height: 48,
               label: _saving ? 'กำลังบันทึก…' : 'บันทึกรอบนี้',
-              subtitle: hasWeight
-                  ? '× ${_bagCountCtrl.text} ถุง · $weightLabel'
-                  : 'ต้องชั่งบนเครื่องชั่งก่อน',
+              subtitle: hasWeight ? weightLabel : 'ต้องชั่งบนเครื่องชั่งก่อน',
               enabled: !_saving && hasWeight,
               gradientColors: AppGradients.hospital,
               onPressed: () => unawaited(_save()),
@@ -419,11 +375,6 @@ class _BagWeighPageState extends State<BagWeighPage> {
               enabled: !_saving,
               gradientColors: AppGradients.factory,
               onPressed: _popWithLines,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'ถ่ายรูปถุงขยะแดง / กระเพาะได้ที่หน้างาน ก่อนเช็คเอาท์',
-              style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray500, height: 1.4),
             ),
           ],
         ),

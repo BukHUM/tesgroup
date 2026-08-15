@@ -177,19 +177,29 @@ class MobileBagWeighService
      */
     public function activeBagTotals(int $transactionId): array
     {
+        $select = ['waste_weight', 'tank_waste_weight'];
+        $hasQrcode = $this->dtlHasQrcodeColumn();
+        if ($hasQrcode) {
+            array_unshift($select, 'qrcode');
+        }
+
         $rows = DB::table('tb_transaction_dtl')
             ->where('transaction_id', $transactionId)
             ->where('inactive', 0)
             ->orderBy('seq')
-            ->get(['qrcode', 'waste_weight', 'tank_waste_weight']);
+            ->get($select);
 
         $bagCount = 0;
         $weight = 0.0;
         foreach ($rows as $row) {
-            $fromLabel = TransactionCollectionMode::bagCountFromLabel(
-                (string) ($row->qrcode ?? ''),
-            );
-            $bagCount += $fromLabel > 0 ? $fromLabel : 1;
+            if ($hasQrcode) {
+                $fromLabel = TransactionCollectionMode::bagCountFromLabel(
+                    (string) ($row->qrcode ?? ''),
+                );
+                $bagCount += $fromLabel > 0 ? $fromLabel : 1;
+            } else {
+                $bagCount += 1;
+            }
             $lineKg = (float) ($row->waste_weight ?? $row->tank_waste_weight ?? 0);
             $weight += $lineKg;
         }

@@ -262,14 +262,35 @@ class FactoryVisitService
         ?string $visitDate = null,
     ): array {
         $visitDate = $visitDate ?? now()->format('Y-m-d');
+        $requestedIds = array_values(array_unique(array_filter(
+            array_map('intval', $transactionIds),
+            static fn (int $id): bool => $id > 0,
+        )));
 
+        // Prefer today's open visit; otherwise resume any unfinished weigh for this car+factory
+        // (backlog / prior visit_date) so repeat「ชั่งทั้งคัน」does not 422 as "busy".
         $existingOpen = FactoryVisit::query()
             ->where('inactive', 0)
             ->where('car_id', $carId)
             ->where('factory_id', $factoryId)
-            ->whereDate('visit_date', $visitDate)
             ->whereIn('status', FactoryVisitStatus::openStatuses())
+            ->orderByRaw('CASE WHEN DATE(visit_date) = ? THEN 0 ELSE 1 END', [$visitDate])
+            ->orderByDesc('id')
             ->first();
+
+        if ($existingOpen === null && $requestedIds !== []) {
+            $existingOpen = FactoryVisit::query()
+                ->where('inactive', 0)
+                ->where('car_id', $carId)
+                ->where('factory_id', $factoryId)
+                ->whereIn('status', FactoryVisitStatus::openStatuses())
+                ->whereHas(
+                    'visitTransactions',
+                    static fn ($q) => $q->whereIn('transaction_id', $requestedIds)
+                )
+                ->orderByDesc('id')
+                ->first();
+        }
 
         if ($existingOpen) {
             $this->syncEligibleTransactions($existingOpen, $carId, $factoryId, $visitDate);
@@ -282,7 +303,7 @@ class FactoryVisitService
             ];
         }
 
-        $transactions = $this->loadEligibleTransactions($carId, $factoryId, $visitDate, $transactionIds);
+        $transactions = $this->loadEligibleTransactions($carId, $factoryId, $visitDate, $requestedIds);
         if ($transactions->isEmpty()) {
             return [
                 'ok' => false,
@@ -600,43 +621,49 @@ class FactoryVisitService
             throw new \InvalidArgumentException('รายการไม่ตรงกับรถที่เลือก');
         }
 
+        $busyIds = FactoryVisitTransaction::query()
+            ->whereIn('transaction_id', $transactions->pluck('id')->all())
+            ->whereHas('visit', fn ($q) => $q->where('inactive', 0)->whereIn('status', FactoryVisitStatus::openStatuses()))
+            ->pluck('transaction_id')
+            ->map(static fn ($id) => (int) $id)
+            ->all();
+        $busyLookup = array_fill_keys($busyIds, true);
+
+        $kept = collect();
         foreach ($transactions as $transaction) {
             if ((int) $transaction->inactive === 1) {
-                throw new \InvalidArgumentException('มีรายการที่ถูกยกเลิก');
+                continue;
             }
             $docDate = Carbon::parse($transaction->doc_date)->format('Y-m-d');
             if ($docDate > $visitDate) {
-                throw new \InvalidArgumentException('รายการ #'.$transaction->id.' มีวันที่ในอนาคต — ไม่สามารถเปิดรอบรับรถได้');
+                continue;
             }
             if (! $transaction->hospital_checked_out_at) {
-                throw new \InvalidArgumentException(
-                    'รายการ #'.$transaction->id.' ยังเก็บขนไม่เสร็จ — '
-                    .'ต้องเช็คเอาท์จากโรงพยาบาลก่อนเปิดชั่งที่โรงกำจัด'
-                );
+                continue;
             }
-            if ($transaction->completed_at) {
-                throw new \InvalidArgumentException(
-                    'รายการ #'.$transaction->id.' รับมอบที่โรงกำจัดแล้ว — เปิดรอบชั่งซ้ำไม่ได้'
-                );
+            if ($transaction->completed_at || TransactionListStatus::hasCompleted($transaction)) {
+                continue;
             }
-            if (TransactionListStatus::hasCompleted($transaction)) {
-                throw new \InvalidArgumentException(
-                    'รายการ #'.$transaction->id.' เสร็จสิ้นแล้ว — เปิดรอบชั่งซ้ำไม่ได้'
-                );
+            if (isset($busyLookup[(int) $transaction->id])) {
+                continue;
             }
+            $kept->push($transaction);
         }
 
-        $matchingIds = $transactions->pluck('id')->map(static fn ($id) => (int) $id)->all();
+        if ($kept->isEmpty()) {
+            if ($busyIds !== []) {
+                throw new \InvalidArgumentException(
+                    'รายการเหล่านี้อยู่ในรอบรับรถที่เปิดอยู่แล้ว — '
+                    .'เปิดจากรายการรอบชั่งที่ค้าง หรือปิดรอบเดิมก่อน'
+                );
+            }
 
-        $busy = FactoryVisitTransaction::query()
-            ->whereIn('transaction_id', $matchingIds)
-            ->whereHas('visit', fn ($q) => $q->where('inactive', 0)->whereIn('status', FactoryVisitStatus::openStatuses()))
-            ->exists();
-
-        if ($busy) {
-            throw new \InvalidArgumentException('มีรายการอยู่ในรอบรับรถที่เปิดอยู่แล้ว');
+            throw new \InvalidArgumentException(
+                'ไม่พบรายการที่พร้อมรับเข้าโรงกำจัด — '
+                .'ตรวจว่าเก็บขนและเช็คเอาท์จากโรงพยาบาลครบแล้วหรือยัง'
+            );
         }
 
-        return $transactions;
+        return $kept->values();
     }
 }

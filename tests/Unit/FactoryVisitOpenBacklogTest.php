@@ -83,7 +83,7 @@ class FactoryVisitOpenBacklogTest extends TestCase
         ]);
 
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('อนาคต');
+        $this->expectExceptionMessage('พร้อมรับเข้าโรงกำจัด');
 
         app(FactoryVisitService::class)->openVisit(
             1,
@@ -124,6 +124,41 @@ class FactoryVisitOpenBacklogTest extends TestCase
         $second = $service->openVisit(1, 1, [(int) $transaction->id], 99, '2026-07-05');
         $this->assertTrue($second['ok'], $second['message'] ?? 'resume open failed');
         $this->assertSame($visitId, (int) ($second['visit']['id'] ?? 0));
+    }
+
+    public function test_open_visit_resumes_prior_visit_date_instead_of_busy_422(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-07-05 10:00:00'));
+
+        $transaction = Transaction::create([
+            'inactive' => 0,
+            'doc_date' => '2026-07-04',
+            'ref_no' => 'TN-2607040099',
+            'hospital_id' => 1,
+            'route_parent_zone_id' => 1,
+            'factory_id' => 1,
+            'driver_id' => 1,
+            'car_id' => 1,
+            'waste_type_id' => 1,
+            'created_by' => 1,
+            'tankcar' => 'N',
+            'qty' => 0,
+            'time_in' => '080000',
+            'hospital_checked_out_at' => Carbon::parse('2026-07-04 18:00:00'),
+        ]);
+
+        $service = app(FactoryVisitService::class);
+        $first = $service->openVisit(1, 1, [(int) $transaction->id], 99, '2026-07-04');
+        $this->assertTrue($first['ok'], $first['message'] ?? 'first open failed');
+        $visitId = (int) ($first['visit']['id'] ?? 0);
+        $this->assertGreaterThan(0, $visitId);
+
+        Carbon::setTestNow(Carbon::parse('2026-07-05 16:30:00'));
+
+        $second = $service->openVisit(1, 1, [(int) $transaction->id], 99, '2026-07-05');
+        $this->assertTrue($second['ok'], $second['message'] ?? 'resume prior visit failed');
+        $this->assertSame($visitId, (int) ($second['visit']['id'] ?? 0));
+        $this->assertStringContainsString('รอบที่เปิดอยู่', (string) ($second['message'] ?? ''));
     }
 
     public function test_open_visit_ignores_transactions_from_other_cars(): void

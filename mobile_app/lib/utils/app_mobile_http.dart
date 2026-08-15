@@ -328,9 +328,16 @@ class AppMobileHttp {
     final ok = code == 200 || code == '200';
     final level = ok ? 'I' : 'W';
     final isMaintenance = MaintenanceSessionGuard.transportIndicatesMaintenance(msg);
+    var line = '$method $apiUrl → $code';
+    if (!ok) {
+      final snippet = _remoteErrorSnippet(msg['body']);
+      if (snippet.isNotEmpty) {
+        line = '$line | $snippet';
+      }
+    }
     unawaited(
       AppFileLogger.instance.log(
-        '$method $apiUrl → $code',
+        line,
         level: level,
         enqueueRemote: ok || !isMaintenance,
       ),
@@ -347,5 +354,38 @@ class AppMobileHttp {
         ),
       );
     }
+  }
+
+  /// Compact server error text for remote mobile logs (status alone is not enough).
+  String _remoteErrorSnippet(dynamic body) {
+    final text = body is String ? body : body?.toString() ?? '';
+    if (text.isEmpty || text.startsWith('error!!!')) {
+      return '';
+    }
+    try {
+      final decoded = json.decode(text);
+      if (decoded is Map) {
+        for (final key in ['message', 'msg']) {
+          final m = decoded[key]?.toString().trim() ?? '';
+          if (m.isNotEmpty) {
+            return redactSensitiveLogText(m.length > 180 ? '${m.substring(0, 180)}…' : m);
+          }
+        }
+        final errors = decoded['errors'];
+        if (errors is Map && errors.isNotEmpty) {
+          final first = errors.values.first;
+          final detail = first is List && first.isNotEmpty
+              ? first.first.toString()
+              : first.toString();
+          final clipped = detail.trim();
+          if (clipped.isNotEmpty) {
+            return redactSensitiveLogText(
+              clipped.length > 180 ? '${clipped.substring(0, 180)}…' : clipped,
+            );
+          }
+        }
+      }
+    } catch (_) {}
+    return '';
   }
 }
