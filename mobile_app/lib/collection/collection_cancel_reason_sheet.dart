@@ -47,9 +47,11 @@ class _CollectionCancelReasonSheetState
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    // viewInsets = คีย์บอร์ด · viewPadding = แถบนำทาง Android (edge-to-edge)
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottom),
+      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + keyboard + safeBottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
