@@ -149,6 +149,28 @@
                             );
                         @endphp
                         <span class="{{ $listStatus['badge_class'] }}">{{ $listStatus['label'] }}</span>
+                        @php
+                            $cancelBadge = \App\Support\CollectionCancelStatus::indexListBadge(
+                                is_array($transaction->cancel_request ?? null) ? $transaction->cancel_request : null
+                            );
+                        @endphp
+                        @if($cancelBadge)
+                            <div class="mt-1">
+                                @if(($cancelBadge['key'] ?? '') === \App\Support\CollectionCancelStatus::PENDING
+                                    && Route::has('collection-cancel-requests.index'))
+                                    <a href="{{ route('collection-cancel-requests.index', ['status' => 'pending']) }}"
+                                       class="{{ $cancelBadge['badge_class'] }} hover:underline"
+                                       title="{{ $cancelBadge['title'] ?? 'ไปหน้ารายการขอยกเลิก' }}">
+                                        <i class="fas fa-ban mr-0.5"></i>{{ $cancelBadge['label'] }}
+                                    </a>
+                                @else
+                                    <span class="{{ $cancelBadge['badge_class'] }}"
+                                          @if(!empty($cancelBadge['title'])) title="{{ $cancelBadge['title'] }}" @endif>
+                                        <i class="fas fa-ban mr-0.5"></i>{{ $cancelBadge['label'] }}
+                                    </span>
+                                @endif
+                            </div>
+                        @endif
                         @if($seriesNote)
                             <div class="mt-1 text-xs text-violet-700" title="ชุดรายการล่วงหน้า">
                                 <i class="fas fa-layer-group mr-0.5"></i>{{ $seriesNote }}

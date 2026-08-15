@@ -14,6 +14,10 @@ use Illuminate\Support\Collection;
 
 class TransactionIndexRowHydrator
 {
+    public function __construct(
+        private readonly CollectionCancelRequestService $cancelRequests,
+    ) {}
+
     public function hydrate(LengthAwarePaginator $transactions, bool $liveOnly = false): void
     {
         $items = collect($transactions->items());
@@ -45,6 +49,9 @@ class TransactionIndexRowHydrator
         $usersById = User::whereIn('id', $userIds)->get(['id', 'full_name', 'uname'])->keyBy('id');
 
         $zonesById = $this->loadRouteZonesById($items);
+        $cancelByTx = $this->cancelRequests->latestByTransactionIds(
+            $items->pluck('id')->map(fn ($id) => (int) $id)->filter()->values()->all()
+        );
 
         foreach ($transactions as $row) {
             $row->hospital = (object) ['hospital_name' => $row->hospital_name ?? null];
@@ -62,6 +69,7 @@ class TransactionIndexRowHydrator
             $row->is_archived = $liveOnly ? false : ! $liveIdSet->has($row->id);
             $row->collectionSatisfaction = $satisfactionsByTx->get($row->id);
             $row->route_display_label = $this->resolveRouteDisplayLabel($row, $zonesById);
+            $row->cancel_request = $cancelByTx[(int) $row->id] ?? null;
         }
     }
 
