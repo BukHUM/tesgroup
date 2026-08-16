@@ -180,7 +180,7 @@
     "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-v4compatibility.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DcS5Qxl5.css",
+    "file": "assets/app-CsKrove2.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "names": [
@@ -188,7 +188,7 @@
     ]
   },
   "resources/css/corporate.css": {
-    "file": "assets/corporate-DNJ0urV_.css",
+    "file": "assets/corporate-Dkya0__l.css",
     "src": "resources/css/corporate.css",
     "isEntry": true,
     "names": [
@@ -204,7 +204,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-DxnM2dB4.js",
+    "file": "assets/app-B27-PD1D.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

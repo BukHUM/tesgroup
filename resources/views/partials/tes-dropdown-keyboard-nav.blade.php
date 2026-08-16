@@ -73,7 +73,9 @@
                 if (key === 'ArrowDown' && typeof cfg.onOpen === 'function') {
                     e.preventDefault();
                     cfg.onOpen();
-                    requestAnimationFrame(function () { setActive(0); });
+                    requestAnimationFrame(function () {
+                        requestAnimationFrame(function () { setActive(0); });
+                    });
                 }
                 return;
             }

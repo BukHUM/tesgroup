@@ -624,12 +624,34 @@ function initializeSearchSystem() {
     
     // Event listeners
     searchInput.addEventListener('click', () => searchDropdown.classList.remove('hidden'));
+
+    const txSearchKbNav = typeof window.tesAttachDropdownKeyboardNav === 'function'
+        ? window.tesAttachDropdownKeyboardNav({
+            searchInput: searchInput,
+            dropdown: searchDropdown,
+            getOptions: () => Array.from(searchSuggestions.querySelectorAll(':scope > .cursor-pointer'))
+                .concat(Array.from(searchDropdown.querySelectorAll('.sticky button, .sticky [data-tes-dd-option], [data-search-value=""]'))),
+            isOpen: () => !searchDropdown.classList.contains('hidden'),
+            onOpen: () => {
+                searchDropdown.classList.remove('hidden');
+                const term = searchInput.value.trim();
+                if (term.length > 0) {
+                    performSearch(term.toLowerCase());
+                }
+            },
+            onClose: () => {
+                searchDropdown.classList.add('hidden');
+                searchSuggestions.innerHTML = '';
+            },
+        })
+        : null;
     
     // Hide dropdown when clicking outside
     document.addEventListener('click', (event) => {
         if (!searchInput.contains(event.target) && !searchDropdown.contains(event.target)) {
             searchDropdown.classList.add('hidden');
             searchSuggestions.innerHTML = '';
+            if (txSearchKbNav) txSearchKbNav.reset();
         }
     });
 
@@ -644,6 +666,7 @@ function initializeSearchSystem() {
         
         clearTimeout(transactionsSearchDebounceTimer);
         searchSuggestions.innerHTML = '';
+        if (txSearchKbNav) txSearchKbNav.reset();
         
         if (searchTerm.length === 0) return;
         
@@ -779,10 +802,12 @@ function initializeSearchSystem() {
             } else {
                 showNoResults();
             }
+            if (txSearchKbNav) txSearchKbNav.reset();
             
         } catch (error) {
             console.error('Search error:', error);
             showError();
+            if (txSearchKbNav) txSearchKbNav.reset();
         }
     }
     

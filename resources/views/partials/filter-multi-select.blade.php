@@ -152,9 +152,29 @@
                 if (search) {
                     search.addEventListener('input', function () {
                         filterMultiSelectOptions(root, search.value);
+                        if (multiKbNav) multiKbNav.reset();
                     });
+                    var panel = root.querySelector('[data-filter-multi-select-panel]');
+                    var multiKbNav = typeof window.tesAttachDropdownKeyboardNav === 'function' && panel
+                        ? window.tesAttachDropdownKeyboardNav({
+                            searchInput: search,
+                            dropdown: panel,
+                            getOptions: function () {
+                        return Array.from(root.querySelectorAll('[data-filter-multi-select-item]:not(.hidden)'));
+                    },
+                    isOpen: function () { return panel && !panel.classList.contains('hidden'); },
+                    onOpen: function () {
+                        document.querySelectorAll('[data-filter-multi-select]').forEach(function (other) {
+                            if (other !== root) closeMultiSelect(other);
+                        });
+                        openMultiSelect(root);
+                    },
+                    onClose: function () { closeMultiSelect(root); },
+                    activeClass: 'tes-dd-active bg-primary-50 ring-1 ring-inset ring-primary-200',
+                })
+                : null;
                     search.addEventListener('keydown', function (e) {
-                        if (e.key === 'Escape') {
+                        if (e.key === 'Escape' && !multiKbNav) {
                             closeMultiSelect(root);
                         }
                     });

@@ -677,11 +677,33 @@ document.addEventListener('DOMContentLoaded', function() {
         // ไม่ต้องแสดง suggestions เมื่อคลิกครั้งแรก
     });
 
+    const userKbNav = typeof window.tesAttachDropdownKeyboardNav === 'function'
+        ? window.tesAttachDropdownKeyboardNav({
+            searchInput: userSearchInput,
+            dropdown: userDropdown,
+            getOptions: function () {
+                const sticky = Array.from(userDropdown.querySelectorAll('.sticky button, .sticky [data-tes-dd-option], [data-user-id=""]'));
+                const rows = Array.from(userSuggestions.querySelectorAll(':scope > .cursor-pointer'));
+                return sticky.concat(rows);
+            },
+            isOpen: function () { return !userDropdown.classList.contains('hidden'); },
+            onOpen: function () {
+                userDropdown.classList.remove('hidden');
+                userSearchInput.dispatchEvent(new Event('input'));
+            },
+            onClose: function () {
+                userDropdown.classList.add('hidden');
+                userSuggestions.innerHTML = '';
+            },
+        })
+        : null;
+
     // ซ่อน dropdown เมื่อคลิกข้างนอก
     document.addEventListener('click', function(event) {
         if (!userSearchInput.contains(event.target) && !userDropdown.contains(event.target)) {
             userDropdown.classList.add('hidden');
             userSuggestions.innerHTML = '';
+            if (userKbNav) userKbNav.reset();
         }
     });
 
@@ -694,6 +716,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         if (searchTerm.length === 0) {
             // ถ้าไม่มีคำค้นหา ให้ซ่อน suggestions
+            if (userKbNav) userKbNav.reset();
             return;
         }
         
@@ -760,6 +783,7 @@ document.addEventListener('DOMContentLoaded', function() {
             `;
             userSuggestions.appendChild(noResultsDiv);
         }
+        if (userKbNav) userKbNav.reset();
     });
 
     // เลือก "ทุกผู้ใช้"

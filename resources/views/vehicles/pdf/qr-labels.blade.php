@@ -20,14 +20,14 @@
 
         @page {
             size: A4 portrait;
-            margin: 10mm 8mm 10mm 8mm;
+            margin: 8mm;
         }
 
         * {
             box-sizing: border-box;
         }
 
-        body {
+        html, body {
             font-family: sarabun, sans-serif;
             font-size: 8pt;
             color: #111;
@@ -37,6 +37,7 @@
 
         .sheet {
             page-break-after: always;
+            page-break-inside: avoid;
         }
 
         .sheet:last-child {
@@ -44,8 +45,8 @@
         }
 
         .sheet-header {
-            margin-bottom: 3mm;
-            padding-bottom: 2mm;
+            margin: 0 0 1.5mm;
+            padding: 0 0 1.2mm;
             border-bottom: 0.3mm solid #d1d5db;
         }
 
@@ -69,22 +70,24 @@
         }
 
         .company-logo {
-            max-width: 52mm;
-            max-height: 14mm;
+            max-width: 48mm;
+            max-height: 11mm;
             width: auto;
             height: auto;
         }
 
         .sheet-header h1 {
-            font-size: 11pt;
+            font-size: 10pt;
             font-weight: bold;
-            margin: 0 0 1mm;
+            margin: 0 0 0.6mm;
+            line-height: 1.2;
         }
 
         .sheet-header p {
             margin: 0;
-            line-height: 1.4;
+            line-height: 1.25;
             color: #374151;
+            font-size: 7.5pt;
         }
 
         .route-title {
@@ -101,35 +104,40 @@
             width: {{ 100 / $cols }}%;
             vertical-align: middle;
             text-align: center;
-            padding: 1.5mm 1mm;
-            border: 0.15mm dashed #e5e7eb;
+            padding: 0.6mm 0.4mm;
+            border: 0.12mm dashed #e5e7eb;
+            overflow: hidden;
         }
 
         .label-inner {
-            display: inline-block;
-            max-width: 100%;
+            display: block;
+            width: 100%;
+            overflow: hidden;
+            text-align: center;
         }
 
         .label-inner img {
-            width: {{ $qrMm }}mm;
-            height: {{ $qrMm }}mm;
             display: block;
-            margin: 0 auto 1mm;
+            margin: 0 auto 0.6mm;
         }
 
         .display-code {
-            font-size: 8.5pt;
+            font-size: 8pt;
             font-weight: bold;
-            line-height: 1.2;
+            line-height: 1.15;
+            max-height: 6.5mm;
+            overflow: hidden;
             word-break: break-all;
         }
 
         .subtitle-line,
         .route-line {
-            font-size: 6.5pt;
+            font-size: 6pt;
             color: #1f2937;
-            margin-top: 0.6mm;
-            line-height: 1.2;
+            margin-top: 0.4mm;
+            line-height: 1.1;
+            max-height: 4.5mm;
+            overflow: hidden;
             word-break: break-word;
         }
 
@@ -137,14 +145,19 @@
             text-align: right;
             font-size: 7pt;
             color: #6b7280;
-            margin-top: 2mm;
+            margin: 0.8mm 0 0;
+            line-height: 1;
+            height: 3mm;
         }
     </style>
 </head>
 <body>
 @foreach($pages as $pageIndex => $pageItems)
+    @php
+        extract(\App\Support\QrLabelSheetLayout::forPage((int) $pageIndex, $pageItems, (int) $cols, (int) $rows, (float) $qrMm, count($pages)));
+    @endphp
     <div class="sheet">
-        @if($pageIndex === 0)
+        @if($hasHeader)
             <div class="sheet-header">
                 <table class="sheet-header-table">
                     <tr>
@@ -163,35 +176,15 @@
             </div>
         @endif
 
-        @php
-            $itemsOnPage = count($pageItems);
-            $rowCount = max(1, (int) ceil($itemsOnPage / $cols));
-            $rowsData = array_chunk($pageItems, $cols);
-            foreach ($rowsData as &$gridRow) {
-                while (count($gridRow) < $cols) {
-                    $gridRow[] = null;
-                }
-            }
-            unset($gridRow);
-
-            $pageUsableMm = 277;
-            $headerMm = $pageIndex === 0 ? 22 : 0;
-            $footerMm = 5;
-            $gridMm = $pageUsableMm - $headerMm - $footerMm;
-            $cellHeightMm = min(48, $gridMm / $rowCount);
-            $minCellMm = $qrMm + 11;
-            if ($cellHeightMm < $minCellMm) {
-                $cellHeightMm = $minCellMm;
-            }
-        @endphp
         <table class="grid">
             @foreach($rowsData as $row)
                 <tr>
                     @foreach($row as $item)
-                        <td style="height: {{ number_format($cellHeightMm, 1, '.', '') }}mm;">
+                        <td style="height: {{ number_format($cellHeightMm, 2, '.', '') }}mm;">
                             @if($item)
-                                <div class="label-inner">
-                                    <img src="{{ $item['qr_src'] }}" alt="">
+                                <div class="label-inner" style="max-height: {{ number_format($cellHeightMm - 1.2, 2, '.', '') }}mm;">
+                                    <img src="{{ $item['qr_src'] }}" alt=""
+                                         style="width: {{ number_format($qrDisplayMm, 2, '.', '') }}mm; height: {{ number_format($qrDisplayMm, 2, '.', '') }}mm;">
                                     <div class="display-code">{{ $item['display_code'] }}</div>
                                     @if(!empty($item['subtitle']))
                                         <div class="subtitle-line">{{ $item['subtitle'] }}</div>
@@ -205,7 +198,7 @@
             @endforeach
         </table>
 
-        @if(count($pages) > 1)
+        @if($showPageNo)
             <div class="page-no">หน้า {{ $pageIndex + 1 }} / {{ count($pages) }}</div>
         @endif
     </div>

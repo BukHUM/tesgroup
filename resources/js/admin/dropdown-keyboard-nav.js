@@ -88,15 +88,17 @@ export function attachDropdownKeyboardNav(cfg) {
             return;
         }
 
-        if (!isOpen()) {
-            if (key === 'ArrowDown' && typeof cfg.onOpen === 'function') {
-                e.preventDefault();
-                cfg.onOpen();
-                // Highlight first option after open/render.
-                requestAnimationFrame(() => setActive(0));
+            if (!isOpen()) {
+                if (key === 'ArrowDown' && typeof cfg.onOpen === 'function') {
+                    e.preventDefault();
+                    cfg.onOpen();
+                    // Highlight first option after open/render (double rAF covers nested open+render).
+                    requestAnimationFrame(function () {
+                        requestAnimationFrame(function () { setActive(0); });
+                    });
+                }
+                return;
             }
-            return;
-        }
 
         const opts = optionEls();
         if (key === 'Escape') {

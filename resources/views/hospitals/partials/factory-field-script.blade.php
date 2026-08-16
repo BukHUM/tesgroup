@@ -121,10 +121,26 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    let factoryKbNav = null;
+
     function openDropdown() {
         renderSuggestions(searchInput.value);
         dropdown.classList.remove('hidden');
+        if (factoryKbNav) factoryKbNav.reset();
     }
+
+    factoryKbNav = typeof window.tesAttachDropdownKeyboardNav === 'function'
+        ? window.tesAttachDropdownKeyboardNav({
+            searchInput: searchInput,
+            dropdown: dropdown,
+            getOptions: function () {
+                return Array.from(suggestions.querySelectorAll(':scope > button'));
+            },
+            isOpen: function () { return !dropdown.classList.contains('hidden'); },
+            onOpen: openDropdown,
+            onClose: function () { dropdown.classList.add('hidden'); },
+        })
+        : null;
 
     searchInput.addEventListener('focus', openDropdown);
     searchInput.addEventListener('input', openDropdown);

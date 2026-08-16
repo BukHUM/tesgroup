@@ -1988,6 +1988,28 @@ document.addEventListener('DOMContentLoaded', function() {
             return typeof dataSource === 'function' ? dataSource() : dataSource;
         }
 
+        function openAndRenderSuggestions() {
+            if (searchInput.disabled) return;
+            showSearchableDropdown(dropdown, searchInput);
+            searchInput.dispatchEvent(new Event('input'));
+            floatSearchableDropdown(dropdown, searchInput);
+        }
+
+        const kbNav = typeof window.tesAttachDropdownKeyboardNav === 'function'
+            ? window.tesAttachDropdownKeyboardNav({
+                searchInput: searchInput,
+                dropdown: dropdown,
+                getOptions: function () {
+                    const sticky = Array.from(dropdown.querySelectorAll('.sticky button, .sticky [data-tes-dd-option]'));
+                    const rows = Array.from(suggestions.querySelectorAll(':scope > .cursor-pointer'));
+                    return sticky.concat(rows);
+                },
+                isOpen: function () { return !dropdown.classList.contains('hidden'); },
+                onOpen: openAndRenderSuggestions,
+                onClose: function () { hideSearchableDropdown(dropdown, suggestions); },
+            })
+            : null;
+
         // Show dropdown on focus — แสดงรายการทั้งหมดที่กรองแล้วเมื่อยังไม่พิมพ์ (dropdown + search)
         searchInput.addEventListener('focus', function() {
             if (searchInput.disabled) return;
@@ -1996,6 +2018,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 requestAnimationFrame(function() {
                     searchInput.dispatchEvent(new Event('input'));
                     floatSearchableDropdown(dropdown, searchInput);
+                    if (kbNav) kbNav.reset();
                 });
             }
         });
@@ -2257,6 +2280,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!dropdown.classList.contains('hidden')) {
                 floatSearchableDropdown(dropdown, searchInput);
             }
+            if (kbNav) kbNav.reset();
         });
     }
 
