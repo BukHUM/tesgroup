@@ -148,7 +148,7 @@ return [
         'mobile_factory_ops_require_employee_checkin' => 'ฝ่ายปฏิบัติการโรงกำจัด — บังคับสแกนบัตรพนักงาน',
         'mobile_block_today_when_backlog_pending' => 'เคลียร์งานค้างก่อนวันนี้',
         'mobile_block_today_when_scheduled_due_pending' => 'เคลียร์งานตามกำหนดก่อนอื่น',
-        'mobile_skip_hospital_tank_qr_check' => 'ทดสอบ: สแกนถังที่ไม่ได้วางไว้ที่โรงพยาบาลนี้ได้',
+        'mobile_skip_hospital_tank_qr_check' => 'สแกนถังที่ไม่ได้วางไว้ที่โรงพยาบาลนี้ได้',
         'mobile_require_prev_day_tank_on_truck' => 'วันนี้ขึ้นรถได้เฉพาะถังที่รถคันนี้ใช้เมื่อวาน',
         'mobile_allow_cross_route_equipment' => 'อนุญาตใช้อุปกรณ์/รถ/ถังข้ามสายงาน',
         'mobile_allow_outside_factory_checkin' => 'เช็คอินนอกพื้นที่โรงกำจัด',

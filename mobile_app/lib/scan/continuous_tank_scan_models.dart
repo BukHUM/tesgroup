@@ -8,6 +8,7 @@ class ContinuousTankScanItem {
     required this.success,
     this.message = '',
     this.payload,
+    this.kind,
   });
 
   final String qr;
@@ -17,24 +18,34 @@ class ContinuousTankScanItem {
   /// Caller-specific payload (e.g. [TankChangeModel]).
   final Object? payload;
 
+  /// Optional prepare-scan category: emp / car / equip / tank.
+  final String? kind;
+
   factory ContinuousTankScanItem.ok(
     String qr, {
     String message = '',
     Object? payload,
+    String? kind,
   }) {
     return ContinuousTankScanItem(
       qr: qr,
       success: true,
       message: message,
       payload: payload,
+      kind: kind,
     );
   }
 
-  factory ContinuousTankScanItem.fail(String qr, String message) {
+  factory ContinuousTankScanItem.fail(
+    String qr,
+    String message, {
+    String? kind,
+  }) {
     return ContinuousTankScanItem(
       qr: qr,
       success: false,
       message: message,
+      kind: kind,
     );
   }
 }

@@ -244,12 +244,22 @@ class CheckInPrepareController {
         .toList();
   }
 
-  /// ถังขึ้นรถที่แสดง/ลบได้ (รวมที่โหลดจากเซิร์ฟเวอร์)
+  /// ถังขึ้นรถที่แสดง/ลบได้ (รวมที่โหลดจากเซิร์ฟเวอร์ + ที่เพิ่งสแกนแม้ id ยังว่าง)
   List<TankChangeServiceModel> get prepareTanksOnCar {
-    return dataBin.group2
-        .where((row) => row.id.trim().isNotEmpty && row.id != '0')
-        .toList();
+    return dataBin.group2.where((row) {
+      final id = row.id.trim();
+      if (id.isNotEmpty && id != '0') {
+        return true;
+      }
+      final newlyScanned =
+          row.newscan != '0' && row.newscan.trim().isNotEmpty;
+      return newlyScanned && row.qr.trim().isNotEmpty;
+    }).toList();
   }
+
+  /// ถังที่รับไว้ก่อนมีรถ (ยังไม่ขึ้นรถจริง)
+  List<String> get pendingTanksForDisplay =>
+      List<String>.unmodifiable(pendingTankQrsBeforeCar);
 
   void syncNewscanCount() {
     newscan = tanksScannedOntoCarThisSession.length.toString();
@@ -724,10 +734,18 @@ class CheckInPrepareController {
   }) async {
     final qr = qrcode.trim();
     if (qr.isEmpty) {
-      return ContinuousTankScanItem.fail(qrcode, 'คิวอาร์ว่าง');
+      return ContinuousTankScanItem.fail(
+        qrcode,
+        'คิวอาร์ว่าง',
+        kind: CheckInPrepareQrKind.tank,
+      );
     }
     if (checkInPrepareBinInCar(this, qr)) {
-      return ContinuousTankScanItem.fail(qr, 'ถังนี้อยู่ในรถแล้ว');
+      return ContinuousTankScanItem.fail(
+        qr,
+        'ถังนี้อยู่ในรถแล้ว',
+        kind: CheckInPrepareQrKind.tank,
+      );
     }
 
     if (!MobileAppPolicy.bypassHardwareScan(userinfo)) {
@@ -743,6 +761,7 @@ class CheckInPrepareController {
             status.isHardBlock
                 ? 'ถังใช้ไม่ได้ ($label)'
                 : 'ข้าม — สถานะถังต้องตรวจ ($label)',
+            kind: CheckInPrepareQrKind.tank,
           );
         }
       } catch (_) {
@@ -773,6 +792,7 @@ class CheckInPrepareController {
         return ContinuousTankScanItem.fail(
           qr,
           'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ (${res['statusCode']})',
+          kind: CheckInPrepareQrKind.tank,
         );
       }
       final body = jsonDecode(res['body']);
@@ -783,6 +803,7 @@ class CheckInPrepareController {
             body,
             fallback: 'ไม่พบถังในระบบ หรือถังไม่อยู่ในโรงกำจัดที่เลือก',
           ),
+          kind: CheckInPrepareQrKind.tank,
         );
       }
 
@@ -794,12 +815,24 @@ class CheckInPrepareController {
         silent: true,
       );
       if (!saved) {
-        return ContinuousTankScanItem.fail(qr, 'บันทึกไม่สำเร็จ');
+        return ContinuousTankScanItem.fail(
+          qr,
+          'บันทึกไม่สำเร็จ',
+          kind: CheckInPrepareQrKind.tank,
+        );
       }
-      return ContinuousTankScanItem.ok(qr, message: 'ขึ้นรถแล้ว');
+      return ContinuousTankScanItem.ok(
+        qr,
+        message: 'ขึ้นรถแล้ว',
+        kind: CheckInPrepareQrKind.tank,
+      );
     } catch (e, st) {
       await _scanLog('saveTankOntoCarSilent error: $e\n$st', level: 'E');
-      return ContinuousTankScanItem.fail(qr, e.toString());
+      return ContinuousTankScanItem.fail(
+        qr,
+        e.toString(),
+        kind: CheckInPrepareQrKind.tank,
+      );
     }
   }
 
@@ -861,8 +894,10 @@ class CheckInPrepareController {
     return openContinuousTankScan(
       context,
       title: 'สแกนเตรียมงาน',
-      hint: 'สแกนบัตร / รถ / อุปกรณ์ / ถัง — ระบบแยกประเภทให้อัตโนมัติ',
+      hint: '',
+      showPrepareCategoryStats: true,
       doneButtonLabel: 'เสร็จ',
+      duplicateDebounce: const Duration(milliseconds: 900),
       userinfo: userinfo,
       mockQrProvider: () {
         mockIdx++;
@@ -936,6 +971,7 @@ class CheckInPrepareController {
           return ContinuousTankScanItem.ok(
             qr,
             message: '${checkin.message} · ขึ้นรถอัตโนมัติ $flushed ถัง',
+            kind: checkin.kind ?? CheckInPrepareQrKind.car,
           );
         }
       }
@@ -966,10 +1002,18 @@ class CheckInPrepareController {
       return ContinuousTankScanItem.fail(qrcode, 'คิวอาร์ว่าง');
     }
     if (checkInPrepareBinInCar(this, qr)) {
-      return ContinuousTankScanItem.fail(qr, 'ถังนี้อยู่ในรถแล้ว');
+      return ContinuousTankScanItem.fail(
+        qr,
+        'ถังนี้อยู่ในรถแล้ว',
+        kind: CheckInPrepareQrKind.tank,
+      );
     }
     if (pendingTankQrsBeforeCar.contains(qr)) {
-      return ContinuousTankScanItem.fail(qr, 'ถังนี้รอขึ้นรถอยู่แล้ว');
+      return ContinuousTankScanItem.fail(
+        qr,
+        'ถังนี้รอขึ้นรถอยู่แล้ว',
+        kind: CheckInPrepareQrKind.tank,
+      );
     }
     pendingTankQrsBeforeCar.add(qr);
     unawaited(_scanLog(
@@ -979,6 +1023,7 @@ class CheckInPrepareController {
     return ContinuousTankScanItem.ok(
       qr,
       message: 'รับไว้แล้ว — สแกนรถแล้วจะขึ้นรถอัตโนมัติ',
+      kind: CheckInPrepareQrKind.tank,
     );
   }
 
@@ -1111,6 +1156,34 @@ class CheckInPrepareController {
       }
       final body = jsonDecode(res['body']);
       if (!checkInPrepareApiSuccess(body)) {
+        // รถ/อุปกรณ์ที่เช็คอินไว้แล้ว — เซิร์ฟเวอร์อาจส่ง already_checked_in + แถว checkin
+        if (body is Map &&
+            body['already_checked_in'] == true &&
+            body['checkin'] is List &&
+            (body['checkin'] as List).isNotEmpty) {
+          await _results.applyCheckInList(
+            res,
+            context,
+            setState,
+            showOutsideFactoryAlert: false,
+            replaceAll: false,
+            expectRows: false,
+            silentErrors: true,
+          );
+          final typeLabel = _checkinTypeLabelFromBody(body);
+          final kind = _checkinKindFromBody(body) ??
+              (() {
+                final guessed = guessPrepareQrKind(qr);
+                return guessed == CheckInPrepareQrKind.unknown ? null : guessed;
+              })();
+          return ContinuousTankScanItem.ok(
+            qr,
+            message: typeLabel.isEmpty
+                ? 'มีในงานแล้ว'
+                : 'มี$typeLabelในงานแล้ว',
+            kind: kind,
+          );
+        }
         return ContinuousTankScanItem.fail(
           qr,
           checkInPrepareApiMessage(
@@ -1131,9 +1204,15 @@ class CheckInPrepareController {
       );
 
       final typeLabel = _checkinTypeLabelFromBody(body);
+      final kind = _checkinKindFromBody(body) ??
+          (() {
+            final guessed = guessPrepareQrKind(qr);
+            return guessed == CheckInPrepareQrKind.unknown ? null : guessed;
+          })();
       return ContinuousTankScanItem.ok(
         qr,
         message: typeLabel.isEmpty ? 'บันทึกแล้ว' : 'บันทึก$typeLabelแล้ว',
+        kind: kind,
       );
     } catch (e, st) {
       await _scanLog('saveCheckinAutoSilent error: $e\n$st', level: 'E');
@@ -1161,6 +1240,15 @@ class CheckInPrepareController {
       default:
         return '';
     }
+  }
+
+  String? _checkinKindFromBody(dynamic body) {
+    if (body is! Map) return null;
+    final checkin = body['checkin'];
+    if (checkin is! List || checkin.isEmpty) return null;
+    final last = checkin.last;
+    if (last is! Map) return null;
+    return prepareKindFromCheckinDataType(last['data_type']?.toString());
   }
 
   Future<void> saveDATA(

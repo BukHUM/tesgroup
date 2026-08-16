@@ -37,6 +37,28 @@ void main() {
         isIn(MobileTrainingMocks.equipmentQrCodes),
       );
     });
+
+    test('nextWeighBinQrFromPool cycles real QRs and skips queued', () {
+      final a = MobileTrainingMocks.nextWeighBinQrFromPool(
+        pool: const ['BIN-REAL-1', 'BIN-REAL-2'],
+        exclude: const [],
+      );
+      final b = MobileTrainingMocks.nextWeighBinQrFromPool(
+        pool: const ['BIN-REAL-1', 'BIN-REAL-2'],
+        exclude: [a],
+      );
+      expect(a, isIn(['BIN-REAL-1', 'BIN-REAL-2']));
+      expect(b, isIn(['BIN-REAL-1', 'BIN-REAL-2']));
+      expect(b, isNot(a));
+
+      expect(
+        MobileTrainingMocks.nextWeighBinQrFromPool(
+          pool: const ['BIN-REAL-1'],
+          exclude: const ['BIN-REAL-1'],
+        ),
+        MobileTrainingMocks.weighBinQr,
+      );
+    });
   });
 
   group('MobileAppPolicy training hardware bypass', () {

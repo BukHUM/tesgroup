@@ -304,13 +304,48 @@ mixin CheckInPrepareComponentTables {
     void Function(VoidCallback) setState,
     BuildContext context,
   ) {
-    return _tankList(
-      context: context,
-      rows: _numberedTankRows(contrl.prepareTanksOnCar),
-      accentColor: AppTheme.primary600,
-      highlightNewScans: true,
-      contrl: contrl,
-      setState: setState,
+    final pending = contrl.pendingTanksForDisplay;
+    final onCar = _numberedTankRows(contrl.prepareTanksOnCar);
+    if (onCar.isEmpty && pending.isEmpty) {
+      return _emptyTablePlaceholder();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (pending.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              'รอขึ้นรถ (${pending.length}) — สแกนรถแล้วจะบันทึกอัตโนมัติ',
+              style: AppTheme.prompt(fontSize: 12, color: AppTheme.warningDark),
+            ),
+          ),
+          for (var i = 0; i < pending.length; i++)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: Text(
+                '${i + 1}',
+                style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray600),
+              ),
+              title: Text(pending[i], style: AppTheme.prompt(fontSize: 13)),
+              subtitle: Text(
+                'รอสแกนรถ',
+                style: AppTheme.prompt(fontSize: 11, color: AppTheme.warningDark),
+              ),
+            ),
+          if (onCar.isNotEmpty) const SizedBox(height: 8),
+        ],
+        if (onCar.isNotEmpty)
+          _tankList(
+            context: context,
+            rows: onCar,
+            accentColor: AppTheme.primary600,
+            highlightNewScans: true,
+            contrl: contrl,
+            setState: setState,
+          ),
+      ],
     );
   }
 

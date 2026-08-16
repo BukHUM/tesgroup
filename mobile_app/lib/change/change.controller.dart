@@ -37,13 +37,65 @@ String changeScanFailTitle(String message) {
   if (msg.contains('สแกนลงแล้ว') || msg.contains('สแกนซ้ำ')) {
     return 'สแกนถังซ้ำ';
   }
-  if (msg.contains('โรงพยาบาล')) {
+  if (msg.contains('โรงพยาบาล') &&
+      (msg.contains('ไม่ตรง') || msg.contains('ไม่ใช่'))) {
     return 'ถังไม่ตรงโรงพยาบาล';
   }
-  if (msg.contains('ไม่อยู่ในรถ') || msg.contains('ขึ้นรถ')) {
-    return 'ถังไม่อยู่ในรถ';
+  if (msg.contains('ไม่ได้สแกนขึ้นรถ') ||
+      msg.contains('ไม่อยู่บนรถ') ||
+      msg.contains('ไม่อยู่ในรถ')) {
+    return 'ถังไม่ได้ขึ้นรถ';
+  }
+  if (msg.contains('สายอื่น') || msg.contains('ไม่ตรงสาย')) {
+    return 'ถังของสายอื่น';
+  }
+  if (msg.contains('ทีมอื่น') || msg.contains('ถูกทีม')) {
+    return 'ถังทีมอื่นถืออยู่';
+  }
+  if (msg.contains('ซ่อม') || msg.contains('หยุดใช้งาน') || msg.contains('ใช้ไม่ได้')) {
+    return 'ถังใช้ไม่ได้';
+  }
+  if (msg.contains('ลูกค้า') || msg.contains('หน้างานแล้ว')) {
+    return 'ถังอยู่ที่หน้างานแล้ว';
+  }
+  if (msg.contains('โรงกำจัด')) {
+    return 'ถังอยู่ที่โรงกำจัด';
   }
   return 'สแกนถังไม่สำเร็จ';
+}
+
+/// ข้อความบล็อกตอนสแกนถังลง รพ./โรงกำจัด จากสถานะปฏิบัติการ
+///
+/// คืน `null` เมื่อสถานะโอเคให้บันทึกต่อได้ (เช่น อยู่บนรถ)
+String? tankDropOperationalBlockMessage(EquipmentOperationalStatus status) {
+  switch (status.status) {
+    case 'on_truck':
+      // ถังอยู่บนรถ = พร้อมนำไปลงหน้างาน/โรงกำจัด
+      return null;
+    case 'available':
+      return 'ถังนี้ไม่ได้สแกนขึ้นรถ — สแกนขึ้นรถที่หน้าเช็คอินเตรียมงานก่อน';
+    case 'at_customer':
+      return 'ถังนี้อยู่ที่ลูกค้า/หน้างานแล้ว — ไม่สามารถสแกนลงซ้ำได้';
+    case 'at_factory':
+      return 'ถังนี้คืนโรงกำจัดแล้ว — ไม่ใช่ถังบนรถเที่ยวนี้';
+    case 'held_by_team':
+      final who = (status.holderName ?? '').trim();
+      return who.isEmpty
+          ? 'ถังนี้ถูกทีมอื่นถืออยู่ — ไม่ใช่ถังของเที่ยวนี้'
+          : 'ถังนี้ถูกทีมอื่นถืออยู่ ($who)';
+    case 'maintenance':
+      return 'ถังนี้อยู่ระหว่างซ่อมบำรุง — ใช้ไม่ได้';
+    case 'inactive':
+      return 'ถังนี้หยุดใช้งาน — ใช้ไม่ได้';
+    default:
+      if (!status.needsAttention) {
+        return null;
+      }
+      final label = status.statusLabel.trim().isNotEmpty
+          ? status.statusLabel.trim()
+          : status.status;
+      return 'ถังนี้ยังใช้ลงหน้างานไม่ได้ ($label)';
+  }
 }
 
 /// แจ้งเตือนหลังกล้อง/API — bottom sheet มาตรฐาน
@@ -326,26 +378,29 @@ class TankChangeService {
     if (!MobileAppPolicy.bypassHardwareScan()) {
       try {
         final status = await EquipmentOperationalStatusApi().fetch(context, qr);
-        if (status != null && status.needsAttention) {
-          if (showAlerts && context.mounted) {
-            final proceed = await confirmEquipmentOperationalStatusIfNeeded(
-              context,
-              status,
-              title: 'สถานะถังขยะ',
-            );
-            if (!proceed) {
-              return ContinuousTankScanItem.fail(qr, 'ยกเลิกจากสถานะถัง');
+        if (status != null) {
+          final block = tankDropOperationalBlockMessage(status);
+          if (block != null) {
+            if (showAlerts && context.mounted) {
+              if (status.isHardBlock) {
+                await showChangeScanAlert(
+                  context,
+                  changeScanFailTitle(block),
+                  block,
+                );
+                return ContinuousTankScanItem.fail(qr, block);
+              }
+              final proceed = await confirmEquipmentOperationalStatusIfNeeded(
+                context,
+                status,
+                title: 'สถานะถังขยะ',
+              );
+              if (!proceed) {
+                return ContinuousTankScanItem.fail(qr, block);
+              }
+            } else {
+              return ContinuousTankScanItem.fail(qr, block);
             }
-          } else {
-            final label = status.statusLabel.trim().isNotEmpty
-                ? status.statusLabel.trim()
-                : status.status;
-            return ContinuousTankScanItem.fail(
-              qr,
-              status.isHardBlock
-                  ? 'ถังใช้ไม่ได้ ($label)'
-                  : 'ข้าม — สถานะถังต้องตรวจ ($label)',
-            );
           }
         }
       } catch (_) {}
@@ -358,13 +413,13 @@ class TankChangeService {
       return fail('ถังนี้สแกนลงโรงพยาบาลแล้วในรายการนี้ — ไม่สามารถสแกนซ้ำได้');
     }
     if (!isHospitalDrop && !hasQrCode(qr, truckBins)) {
-      return fail('ไม่มีคิวอาร์โค้ดชุดนี้ในรถ!!!');
+      return fail('ถังนี้ไม่ได้สแกนขึ้นรถ — ไม่พบในรายการถังบนรถ');
     }
 
     if (!isHospitalDrop &&
         transection.dtgroup != 'fac' &&
         !hasQrCodeOnSite(qr, truckBins, transection.zoneid)) {
-      return fail('คิวอาร์โค้ดนี้ไม่ตรงสาย โปรดตรวจสอบข้อมูล!!!');
+      return fail('ถังของสายอื่น — ไม่ตรงสายงานของรายการนี้');
     }
 
     final carId = await resolveCarId(transactionCarId: transection.carid);

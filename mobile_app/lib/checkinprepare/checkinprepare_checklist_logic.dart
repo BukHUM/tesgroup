@@ -90,6 +90,8 @@ class CheckInPrepareChecklistLogic {
         contrl.datas.where((d) => d.isEquipmentCheckin).toList(growable: false);
     final hasCar = contrl.hasActiveCarInSession;
     final tanks = contrl.prepareTanksOnCar;
+    final pendingTanks = contrl.pendingTanksForDisplay;
+    final tankDone = tanks.isNotEmpty || pendingTanks.isNotEmpty;
     final bypass = MobileAppPolicy.bypassDeparturePrerequisites(userinfo);
 
     final items = <CheckInPrepareChecklistItem>[
@@ -124,8 +126,8 @@ class CheckInPrepareChecklistLogic {
         kind: CheckInPrepareChecklistKind.tank,
         title: 'ถังมูลฝอยขึ้นรถ',
         requiredByConfig: req.tankOnTruck,
-        done: tanks.isNotEmpty,
-        detailWhenDone: '${tanks.length} ถัง',
+        done: tankDone,
+        detailWhenDone: _tankDetail(tanks.length, pendingTanks.length),
         bypass: bypass,
       ),
     ];
@@ -152,6 +154,19 @@ class CheckInPrepareChecklistLogic {
       return employees.first.fullname;
     }
     return '${employees.first.fullname} (+${employees.length - 1})';
+  }
+
+  static String _tankDetail(int onCarCount, int pendingCount) {
+    if (onCarCount > 0 && pendingCount > 0) {
+      return '$onCarCount ถัง · รอขึ้นรถ $pendingCount';
+    }
+    if (onCarCount > 0) {
+      return '$onCarCount ถัง';
+    }
+    if (pendingCount > 0) {
+      return 'รอขึ้นรถ $pendingCount ถัง';
+    }
+    return '';
   }
 
   static CheckInPrepareChecklistItem _item({

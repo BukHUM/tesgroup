@@ -133,6 +133,59 @@ void main() {
     expect(state.failCount, 1);
   });
 
+  testWidgets('prepare category stats count by kind', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: ContinuousTankScanPage(
+          title: 'สแกนเตรียมงาน',
+          showPrepareCategoryStats: true,
+          hint: '',
+          processQr: (qr) async {
+            if (qr.startsWith('EMP')) {
+              return ContinuousTankScanItem.ok(qr, kind: 'emp');
+            }
+            if (qr.startsWith('CAR')) {
+              return ContinuousTankScanItem.ok(qr, kind: 'car');
+            }
+            if (qr.startsWith('BIN')) {
+              return ContinuousTankScanItem.ok(qr, kind: 'tank');
+            }
+            return ContinuousTankScanItem.ok(qr, kind: 'equip');
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('ทีมงาน'), findsOneWidget);
+    expect(find.text('รถเก็บขน'), findsOneWidget);
+    expect(find.text('ถัง'), findsOneWidget);
+    expect(find.text('อุปกรณ์'), findsOneWidget);
+    expect(find.text('สำเร็จ'), findsNothing);
+    expect(
+      find.textContaining('ระบบแยกประเภทให้อัตโนมัติ'),
+      findsNothing,
+    );
+
+    final state = tester.state<ContinuousTankScanPageState>(
+      find.byType(ContinuousTankScanPage),
+    );
+    await state.enqueueQr('EMP-1');
+    await tester.pump();
+    await state.enqueueQr('CAR-1');
+    await tester.pump();
+    await state.enqueueQr('BIN-1');
+    await tester.pump();
+    await state.enqueueQr('INV-1');
+    await tester.pump();
+
+    expect(state.countPrepareKind('emp'), 1);
+    expect(state.countPrepareKind('car'), 1);
+    expect(state.countPrepareKind('tank'), 1);
+    expect(state.countPrepareKind('equip'), 1);
+  });
+
   test('session result counts successes and failures', () {
     const result = ContinuousTankScanSessionResult(
       items: [

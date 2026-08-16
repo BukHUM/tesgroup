@@ -123,7 +123,7 @@
 
     <x-settings.toggle-row
         name="mobile_skip_hospital_tank_qr_check"
-        label="ทดสอบ: สแกนถังที่ไม่ได้วางไว้ที่โรงพยาบาลนี้ได้"
+        label="สแกนถังที่ไม่ได้วางไว้ที่โรงพยาบาลนี้ได้"
         hint-in-details
         :checked="$checked('mobile_skip_hospital_tank_qr_check')"
     >
@@ -144,7 +144,7 @@
             <p><span class="font-medium text-gray-800">หมายความว่า</span> — ให้รถคันเดิมหมุนใช้ถังชุดเดิม ไม่ให้นำถังชุดใหม่ขึ้นรถจนกว่าจะเป็นชุดที่รถคันนี้ใช้เมื่อวาน</p>
             <p><span class="font-medium text-gray-800">ปิด (ค่าเริ่มต้น)</span> — ขึ้นรถได้ตามเกณฑ์ปกติ</p>
             <p><span class="font-medium text-gray-800">เปิด</span> — เช้าวันใหม่ต้องเอาถังชุดเดียวกับที่รถคันนี้ขึ้นรถเมื่อวาน</p>
-            <p><span class="font-medium text-gray-800">ไม่บังคับเมื่อ</span> — วันแรกของรถที่ยังไม่มีประวัติ · หรือเปิดโหมดฝึก · หรือเปิดข้อทดสอบด้านบน</p>
+            <p><span class="font-medium text-gray-800">ไม่บังคับเมื่อ</span> — วันแรกของรถที่ยังไม่มีประวัติ · หรือเปิดโหมดฝึก · หรือเปิดข้อด้านบน</p>
         </x-slot:details>
     </x-settings.toggle-row>
 

@@ -6,6 +6,7 @@ class MobileTrainingMocks {
 
   static int _equipIdx = 0;
   static int _binOntoCarIdx = 0;
+  static int _weighBinIdx = 0;
 
   /// Special tank QR accepted by on-site validation without hospital tank list.
   static const String weighBinQr = '01-0000000';
@@ -51,6 +52,29 @@ class MobileTrainingMocks {
   static String nextBinOntoCarQr() {
     final code = binOntoCarQrCodes[_binOntoCarIdx % binOntoCarQrCodes.length];
     _binOntoCarIdx++;
+    return code;
+  }
+
+  /// สุ่ม/วน QR ถังจริงจากรายการ (เช่น ถังที่ลง รพ. แล้ว) — ข้ามรหัสที่คิวไว้แล้ว
+  static String nextWeighBinQrFromPool({
+    required List<String> pool,
+    List<String> exclude = const <String>[],
+    String fallback = weighBinQr,
+  }) {
+    final excluded = exclude
+        .map((e) => e.trim().toLowerCase())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    final candidates = pool
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .where((e) => !excluded.contains(e.toLowerCase()))
+        .toList(growable: false);
+    if (candidates.isEmpty) {
+      return fallback;
+    }
+    final code = candidates[_weighBinIdx % candidates.length];
+    _weighBinIdx++;
     return code;
   }
 

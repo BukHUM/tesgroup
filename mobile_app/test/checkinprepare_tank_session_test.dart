@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare_apply_results.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_tank_models.dart';
 
 void main() {
   test('applyTankSaveToBin appends only scanned tank not full server list', () async {
@@ -69,5 +70,24 @@ void main() {
 
     expect(controller.tanksScannedOntoCarThisSession.length, 1);
     expect(controller.tanksScannedOntoCarThisSession.first.qr, 'BIN-NEW');
+  });
+
+  test('prepareTanksOnCar includes newly scanned tanks without server id', () {
+    final controller = CheckInPrepareController()
+      ..dataBin.group2 = <TankChangeServiceModel>[
+        TankChangeServiceModel(qr: 'BIN-NO-ID', newscan: '1'),
+        TankChangeServiceModel(id: '0', qr: 'BIN-ZERO', newscan: '1'),
+        TankChangeServiceModel(id: '12', qr: 'BIN-OK', newscan: '0'),
+        TankChangeServiceModel(qr: 'BIN-STALE', newscan: '0'),
+      ];
+
+    expect(
+      controller.prepareTanksOnCar.map((t) => t.qr).toList(),
+      containsAll(<String>['BIN-NO-ID', 'BIN-ZERO', 'BIN-OK']),
+    );
+    expect(
+      controller.prepareTanksOnCar.any((t) => t.qr == 'BIN-STALE'),
+      isFalse,
+    );
   });
 }

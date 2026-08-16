@@ -45,6 +45,23 @@ class MobileTransactionDtlWriteService
         if ($tank === null && TransactionCollectionMode::isBagDetailQrcode($qrcode)) {
             $tank = $this->tanks->ensureActiveVirtualBagTank();
         }
+        $demoFallback = false;
+        if ($tank === null) {
+            $gateUserForDemo = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+            $allowDemo = $this->remoteConfig->isDemoModeEnabled()
+                || ($gateUserForDemo instanceof User
+                    && ($this->remoteConfig->shouldBypassHardwareScanForUser($gateUserForDemo)
+                        || $this->remoteConfig->shouldBypassTankQrForUser($gateUserForDemo)
+                        || $this->remoteConfig->skipHospitalTankQrCheckForUser($gateUserForDemo)));
+            if ($allowDemo) {
+                $txHospitalId = (int) ($tx->hospital_id ?? 0);
+                $tank = $this->tanks->pickActiveForDemo(
+                    $gateUserForDemo instanceof User ? $gateUserForDemo : null,
+                    $txHospitalId > 0 ? $txHospitalId : null,
+                );
+                $demoFallback = $tank !== null;
+            }
+        }
         if ($tank === null) {
             $this->logWeighReject('tank_not_found', $transactionId, $qrcode, $updateBy);
 
@@ -56,6 +73,11 @@ class MobileTransactionDtlWriteService
         $skipHospitalChecks = $gateUser instanceof User
             ? $this->remoteConfig->skipHospitalTankQrCheckForUser($gateUser)
             : $this->remoteConfig->skipHospitalTankQrCheck();
+        // Demo remapped QR ไปถังจริง — ข้ามตรวจโรงพยาบาลของถังที่สุ่มมา
+        if ($demoFallback) {
+            $skipHospitalChecks = true;
+            $qrcode = trim((string) ($tank->qrcode ?? $tank->tank_code ?? $qrcode));
+        }
         if ($txHospitalId > 0 && ! $skipHospitalChecks) {
             $hosMsg = $this->hospitalGuard->assertMatchesHospitalForDownScan(
                 $gateUser,

@@ -194,11 +194,7 @@ class HospitalsCollectionActions {
       );
       return;
     }
-    await Services().alertOK(
-      context,
-      result.title ?? 'สำเร็จ',
-      result.message ?? '',
-    );
+    // ไม่โชว์ป๊อปอัปสำเร็จ — การ์ดอัปเดตสถานะพอ
     onStatusChanged(d.id, 'in_progress');
   }
 

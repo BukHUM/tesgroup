@@ -29,6 +29,26 @@ String guessPrepareQrKind(String raw) {
 bool looksLikeTankPrepareQr(String raw) =>
     guessPrepareQrKind(raw) == CheckInPrepareQrKind.tank;
 
+/// Map server check-in `data_type` to [CheckInPrepareQrKind].
+String? prepareKindFromCheckinDataType(String? dataType) {
+  switch ((dataType ?? '').trim()) {
+    case 'emp':
+      return CheckInPrepareQrKind.employee;
+    case 'car':
+      return CheckInPrepareQrKind.car;
+    case 'other':
+    case 'scale':
+    case 'printer':
+    case 'inverter':
+    case 'equip':
+      return CheckInPrepareQrKind.equipment;
+    case 'tank':
+      return CheckInPrepareQrKind.tank;
+    default:
+      return null;
+  }
+}
+
 bool isPrepareQrNotFoundMessage(String message) {
   final m = message.trim();
   if (m.isEmpty) return false;

@@ -74,6 +74,27 @@ void main() {
       );
     });
 
+    test('pending tanks before car count as scanned on checklist', () {
+      final contrl = CheckInPrepareController()
+        ..pendingTankQrsBeforeCar.addAll(['BIN-A', 'BIN-B']);
+
+      final snap = CheckInPrepareChecklistLogic.build(
+        contrl: contrl,
+        userinfo: const <String, dynamic>{},
+        requirements: const MobileDepartureRequirements(
+          employee: false,
+          car: false,
+          equipment: false,
+          tankOnTruck: true,
+        ),
+      );
+
+      final tank = snap.items
+          .firstWhere((e) => e.kind == CheckInPrepareChecklistKind.tank);
+      expect(tank.statusLabel, 'สแกนแล้ว');
+      expect(tank.detail, contains('รอขึ้นรถ 2'));
+    });
+
     test('bypass marks missing required rows as optional and unlocks CTA', () {
       final contrl = CheckInPrepareController();
       final snap = CheckInPrepareChecklistLogic.build(

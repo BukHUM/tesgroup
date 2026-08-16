@@ -38,6 +38,29 @@ class MobileTankNoScanService
         }
 
         $tank = $this->tanks->findActiveByQrcode($qr);
+        $demoFallback = false;
+        if ($tank === null) {
+            $gateUserForDemo = SchemaCache::hasTable('tb_user') ? User::query()->find($updateBy) : null;
+            $allowDemo = $this->remoteConfig->isDemoModeEnabled()
+                || ($gateUserForDemo instanceof User
+                    && ($this->remoteConfig->shouldBypassHardwareScanForUser($gateUserForDemo)
+                        || $this->remoteConfig->shouldBypassTankQrForUser($gateUserForDemo)
+                        || $this->remoteConfig->skipHospitalTankQrCheckForUser($gateUserForDemo)));
+            if ($allowDemo) {
+                $preferHospitalId = null;
+                if ($dtGroup === 'hos' && $groupId > 0) {
+                    $preferHospitalId = $groupId;
+                }
+                $tank = $this->tanks->pickActiveForDemo(
+                    $gateUserForDemo instanceof User ? $gateUserForDemo : null,
+                    $preferHospitalId,
+                );
+                $demoFallback = $tank !== null;
+                if ($demoFallback) {
+                    $qr = trim((string) ($tank->qrcode ?? $tank->tank_code ?? $qr));
+                }
+            }
+        }
         if ($tank === null) {
             return ['ok' => false, 'msg' => 'ไม่พบถังในระบบ'];
         }
@@ -46,6 +69,9 @@ class MobileTankNoScanService
         $skipHospitalChecks = $gateUser instanceof User
             ? $this->remoteConfig->skipHospitalTankQrCheckForUser($gateUser)
             : $this->remoteConfig->skipHospitalTankQrCheck();
+        if ($demoFallback) {
+            $skipHospitalChecks = true;
+        }
         if ($dtGroup === 'car') {
             if (! $skipHospitalChecks) {
                 $hosMsg = $this->hospitalGuard->assertCanLoadOntoTruck($gateUser, $updateBy, $tank);
@@ -60,7 +86,7 @@ class MobileTankNoScanService
                 (int) $tank->id,
                 trim((string) ($tank->qrcode ?? $qr)),
             );
-            if ($routeMsg !== null) {
+            if ($routeMsg !== null && ! $demoFallback) {
                 return ['ok' => false, 'msg' => $routeMsg];
             }
 

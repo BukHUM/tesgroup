@@ -448,7 +448,10 @@ class HosptransectionActions {
         .toList();
     final skipChecks = MobileAppPolicy.bypassHardwareScan() ||
         MobileAppPolicy.skipHospitalTankQrCheck();
-    var mockIdx = 0;
+    final droppedQrPool = tanks
+        .map((row) => row['qr']?.toString().trim() ?? '')
+        .where((qr) => qr.isNotEmpty)
+        .toList(growable: false);
 
     final result = await openContinuousTankScan(
       context,
@@ -458,11 +461,12 @@ class HosptransectionActions {
       summaryContinueLabel: 'สแกนเพิ่ม',
       summaryCloseLabel: 'ไปชั่งน้ำหนัก',
       mockQrProvider: () {
-        mockIdx++;
-        if (skipChecks) {
-          return 'BIN-WEIGH-MOCK-$mockIdx';
-        }
-        return MobileTrainingMocks.weighBinQr;
+        // Demo: ใช้ QR ถังจริงที่ลง รพ. แล้ว — ไม่สร้าง BIN-WEIGH-MOCK ปลอม
+        return MobileTrainingMocks.nextWeighBinQrFromPool(
+          pool: droppedQrPool,
+          exclude: queued,
+          fallback: MobileTrainingMocks.weighBinQr,
+        );
       },
       processQr: (qr) async {
         final error = validateQrForWeighQueue(

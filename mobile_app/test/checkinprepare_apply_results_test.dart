@@ -89,6 +89,66 @@ void main() {
     expect(controller.datas, isEmpty);
   });
 
+  test('incremental multi-row response merges every checkin type', () async {
+    final controller = CheckInPrepareController();
+    final results = CheckInPrepareApplyResults(controller);
+
+    await results.applyCheckInList(
+      const <String, dynamic>{
+        'statusCode': 200,
+        'body': '''
+{
+  "fnsuccess": "true",
+  "checkin": [
+    {"full_name": "พนักงาน A", "checkin": "08:00", "data_type": "emp", "user_id": "1"},
+    {"full_name": "51-5030", "checkin": "08:01", "data_type": "car", "user_id": "99"},
+    {"full_name": "UPS-01", "checkin": "08:02", "data_type": "equip", "user_id": "4"}
+  ],
+  "tankcar": []
+}
+''',
+      },
+      null,
+      (fn) => fn(),
+    );
+
+    expect(controller.datas.length, 3);
+    expect(controller.datas.any((d) => d.dataType == 'car'), isTrue);
+    expect(controller.carID, '99');
+    expect(controller.carNo, '51-5030');
+    expect(controller.hasActiveCarInSession, isTrue);
+  });
+
+  test('already_checked_in car row still sets car session', () async {
+    final controller = CheckInPrepareController();
+    final results = CheckInPrepareApplyResults(controller);
+
+    await results.applyCheckInList(
+      const <String, dynamic>{
+        'statusCode': 200,
+        'body': '''
+{
+  "fnsuccess": "false",
+  "already_checked_in": true,
+  "message": "มีรถในงานแล้ว",
+  "checkin": [
+    {"full_name": "51-5030", "checkin": "08:01", "data_type": "car", "user_id": "99"}
+  ],
+  "tankcar": []
+}
+''',
+      },
+      null,
+      (fn) => fn(),
+      silentErrors: true,
+    );
+
+    expect(controller.datas.any((d) => d.dataType == 'car'), isTrue);
+    expect(controller.carID, '99');
+    expect(controller.carNo, '51-5030');
+    expect(controller.hasActiveCarInSession, isTrue);
+  });
+
   test('equip scan with expectRows still applies the scanned row', () async {
     final controller = CheckInPrepareController();
     final results = CheckInPrepareApplyResults(controller);

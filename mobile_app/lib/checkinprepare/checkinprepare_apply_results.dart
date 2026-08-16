@@ -70,7 +70,11 @@ class CheckInPrepareApplyResults {
     }
 
     final dataChkin = json.decode(res['body']);
-    if (!checkInPrepareApiSuccess(dataChkin)) {
+    final alreadyCheckedIn = dataChkin is Map &&
+        dataChkin['already_checked_in'] == true &&
+        dataChkin['checkin'] is List &&
+        (dataChkin['checkin'] as List).isNotEmpty;
+    if (!checkInPrepareApiSuccess(dataChkin) && !alreadyCheckedIn) {
       final msg = checkInPrepareApiMessage(
         dataChkin,
         fallback: 'ไม่พบ QR นี้ในระบบ หรือไม่ตรงประเภทที่เลือกสแกน',
@@ -165,17 +169,16 @@ class CheckInPrepareApplyResults {
       );
     }
 
-    var rowsToApply = incoming;
-    if (!replaceAll && rowsToApply.length > 1) {
-      rowsToApply = <MapDataLocalCheckIN>[rowsToApply.last];
-    }
+    // เดิมเก็บแค่แถวสุดท้ายเมื่อ API ส่งทั้งกะ — ทำให้รถ/พนักงานหายจากรายการ
+    // โหมด incremental ต้อง merge ทุกแถวที่ตอบกลับ
+    final rowsToApply = incoming;
 
     setState(() {
       if (dataChkin.containsKey('collection_locked')) {
         controller.collectionLocked = dataChkin['collection_locked'] == true;
       }
       controller.datas = replaceAll
-          ? rowsToApply
+          ? List<MapDataLocalCheckIN>.from(rowsToApply)
           : _mergeCheckinRows(
               List<MapDataLocalCheckIN>.from(controller.datas),
               rowsToApply,
@@ -186,14 +189,30 @@ class CheckInPrepareApplyResults {
       final row = checkin[i];
       if (row is! Map) continue;
       if ('${row['data_type'] ?? ''}' == 'car') {
+        final nextCarId = '${row['user_id'] ?? ''}'.trim();
+        final nextCarNo = '${row['full_name'] ?? ''}'.trim();
         setState(() {
-          controller.carID = '${row['user_id'] ?? ''}';
-          controller.carNo = '${row['full_name'] ?? ''}';
+          if (nextCarId.isNotEmpty) {
+            controller.carID = nextCarId;
+          }
+          if (nextCarNo.isNotEmpty) {
+            controller.carNo = nextCarNo;
+          }
         });
+        // กันกรณี carID ว่างแต่มีแถวรถในรายการ — ยังถือว่ามีรถในงาน
+        if (controller.carID.trim().isEmpty) {
+          final fromDatas = controller.datas.where((d) => d.dataType == 'car');
+          for (final d in fromDatas) {
+            if (d.userId.trim().isNotEmpty) {
+              setState(() => controller.carID = d.userId.trim());
+              break;
+            }
+          }
+        }
         controller.syncCarNoFromDatas();
         final sv = Services();
         final userKey = '${controller.sessionUserKey ?? ''}'.trim();
-        if (userKey.isNotEmpty) {
+        if (userKey.isNotEmpty && controller.carID.trim().isNotEmpty) {
           await sv.setGlobalVariable(
             CheckInPrepareSessionCache.carIdStorageKey(userKey),
             controller.carID,

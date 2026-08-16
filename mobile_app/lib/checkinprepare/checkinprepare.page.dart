@@ -8,6 +8,7 @@ import 'package:flutterapp/checkinprepare/checkinprepare.comtroller.dart';
 import 'package:flutterapp/checkinprepare/checkinprepare.model.dart';
 import 'package:flutterapp/services/mobile_config_service.dart';
 import 'package:flutterapp/theme/app_theme.dart';
+import 'package:flutterapp/utils/geolocate.services.dart';
 import 'package:flutterapp/utils/mobile_cache_user_key.dart';
 import 'package:flutterapp/utils/services_models.dart';
 import 'package:flutterapp/widgets/employee_profile_card.dart';
@@ -128,6 +129,34 @@ class _CheckInPrepareState extends State<CheckInPrepare> {
 
   Future<void> _scanAll() async {
     await contrl.scanAllPrepareContinuous(context, setState);
+    if (!mounted) return;
+    // ดึงสถานะจากเซิร์ฟเวอร์ + ถังบนรถ หลังปิดหน้าสแกน — กัน UI ค้างรายการเก่า
+    await contrl.syncPendingShiftFromServer(
+      context,
+      setState,
+      silentErrors: true,
+    );
+    if (!mounted) return;
+    if (contrl.carID.isNotEmpty && contrl.facID.isNotEmpty) {
+      await contrl.getDTchange(setState, context, contrl.facID, silentErrors: true);
+    }
+    if (!mounted) return;
+    if (contrl.carID.isNotEmpty &&
+        contrl.pendingTankQrsBeforeCar.isNotEmpty) {
+      try {
+        final pos = await GeoLocateServices().getPositionForCheckIn();
+        final lat = pos.position?.latitude.toString() ?? '13.7563';
+        final lng = pos.position?.longitude.toString() ?? '100.5018';
+        await contrl.flushPendingTanksAfterCar(
+          context,
+          setState,
+          latitude: lat,
+          longitude: lng,
+        );
+      } catch (_) {
+        // best-effort — คิวยังอยู่ใน session
+      }
+    }
     if (!mounted) return;
     final snap = _snapshot;
     final satisfied = <String>[];

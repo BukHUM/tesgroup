@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutterapp/checkinprepare/checkinprepare_qr_kind.dart';
 import 'package:flutterapp/scan/continuous_tank_scan_models.dart';
 import 'package:flutterapp/scan/scan_beep.dart';
 import 'package:flutterapp/theme/app_theme.dart';
@@ -23,6 +25,7 @@ Future<ContinuousTankScanSessionResult?> openContinuousTankScan(
   String Function()? mockQrProvider,
   Duration duplicateDebounce = const Duration(milliseconds: 1500),
   dynamic userinfo,
+  bool showPrepareCategoryStats = false,
   // Kept for call-site compatibility (summary UI removed).
   String summaryContinueLabel = '',
   String summaryCloseLabel = '',
@@ -37,6 +40,7 @@ Future<ContinuousTankScanSessionResult?> openContinuousTankScan(
         mockQrProvider: mockQrProvider,
         duplicateDebounce: duplicateDebounce,
         userinfo: userinfo,
+        showPrepareCategoryStats: showPrepareCategoryStats,
       ),
     ),
   );
@@ -52,6 +56,7 @@ class ContinuousTankScanPage extends StatefulWidget {
     this.mockQrProvider,
     this.duplicateDebounce = const Duration(milliseconds: 1500),
     this.userinfo,
+    this.showPrepareCategoryStats = false,
   });
 
   final String title;
@@ -61,6 +66,7 @@ class ContinuousTankScanPage extends StatefulWidget {
   final String Function()? mockQrProvider;
   final Duration duplicateDebounce;
   final dynamic userinfo;
+  final bool showPrepareCategoryStats;
 
   @override
   State<ContinuousTankScanPage> createState() => ContinuousTankScanPageState();
@@ -80,7 +86,8 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
   String? _bannerMessage;
   Color? _bannerColor;
   Timer? _bannerTimer;
-  final TextEditingController _manualQrController = TextEditingController();
+  Offset? _focusIndicator;
+  Timer? _focusIndicatorTimer;
 
   bool get bypassHardwareScan =>
       MobileAppPolicy.bypassHardwareScan(widget.userinfo);
@@ -89,17 +96,32 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
   int get failCount => _items.where((e) => !e.success).length;
   int get pendingCount => _pending.length + (_processing ? 1 : 0);
 
+  int countPrepareKind(String kind) => _items
+      .where((e) => e.success && _resolvedKind(e) == kind)
+      .length;
+
+  String _resolvedKind(ContinuousTankScanItem e) {
+    final k = (e.kind ?? '').trim();
+    if (k.isNotEmpty) return k;
+    return guessPrepareQrKind(e.qr);
+  }
+
   List<ContinuousTankScanItem> get itemsForTest =>
       List<ContinuousTankScanItem>.unmodifiable(_items);
 
   MobileScannerController get _scanner {
-    return _controller ??= MobileScannerController();
+    return _controller ??= MobileScannerController(
+      detectionSpeed: DetectionSpeed.unrestricted,
+      detectionTimeoutMs: 0,
+      formats: const [BarcodeFormat.qrCode],
+      autoZoom: true,
+    );
   }
 
   @override
   void dispose() {
     _bannerTimer?.cancel();
-    _manualQrController.dispose();
+    _focusIndicatorTimer?.cancel();
     _controller?.dispose();
     super.dispose();
   }
@@ -206,9 +228,10 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
           );
         } else {
           unawaited(ScanBeep.playFail());
+          final msg = item.message.isNotEmpty ? item.message : item.qr;
           _notify(
-            title: 'ไม่สำเร็จ',
-            message: item.message.isNotEmpty ? item.message : item.qr,
+            title: _failBannerTitle(msg),
+            message: msg,
             background: AppTheme.error,
           );
           _seenThisSession.remove(qr);
@@ -252,11 +275,38 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
     await enqueueQr(provider());
   }
 
-  Future<void> _addManualQr() async {
-    final qr = _manualQrController.text.trim();
-    if (qr.isEmpty) return;
-    _manualQrController.clear();
-    await enqueueQr(qr);
+  String _failBannerTitle(String message) {
+    final msg = message.trim();
+    if (msg.contains('สแกนลงแล้ว') || msg.contains('สแกนซ้ำ')) {
+      return 'สแกนถังซ้ำ';
+    }
+    if (msg.contains('ไม่ได้สแกนขึ้นรถ') ||
+        msg.contains('ไม่อยู่บนรถ') ||
+        msg.contains('ไม่อยู่ในรถ')) {
+      return 'ถังไม่ได้ขึ้นรถ';
+    }
+    if (msg.contains('สายอื่น') || msg.contains('ไม่ตรงสาย')) {
+      return 'ถังของสายอื่น';
+    }
+    if (msg.contains('ทีมอื่น') || msg.contains('ถูกทีม')) {
+      return 'ถังทีมอื่นถืออยู่';
+    }
+    if (msg.contains('ซ่อม') ||
+        msg.contains('หยุดใช้งาน') ||
+        msg.contains('ใช้ไม่ได้')) {
+      return 'ถังใช้ไม่ได้';
+    }
+    if (msg.contains('ลูกค้า') || msg.contains('หน้างานแล้ว')) {
+      return 'ถังอยู่ที่หน้างานแล้ว';
+    }
+    if (msg.contains('โรงกำจัด')) {
+      return 'ถังอยู่ที่โรงกำจัด';
+    }
+    if (msg.contains('โรงพยาบาล') &&
+        (msg.contains('ไม่ตรง') || msg.contains('ไม่ใช่'))) {
+      return 'ถังไม่ตรงโรงพยาบาล';
+    }
+    return 'ไม่สำเร็จ';
   }
 
   Rect _scanFrameRect(Size size) {
@@ -265,6 +315,35 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
     final left = (size.width - frameSize) / 2;
     final top = (size.height - frameSize) / 2 - 48;
     return Rect.fromLTWH(left, top, frameSize, frameSize);
+  }
+
+  Future<void> _focusAtLocalPoint(Offset local, Size viewSize) async {
+    if (viewSize.width <= 0 || viewSize.height <= 0) return;
+    final nx = (local.dx / viewSize.width).clamp(0.0, 1.0);
+    final ny = (local.dy / viewSize.height).clamp(0.0, 1.0);
+    try {
+      await _scanner.setFocusPoint(Offset(nx, ny));
+      HapticFeedback.selectionClick();
+    } catch (e, st) {
+      unawaited(
+        AppFileLogger.instance.log(
+          'continuous-tank-scan focus error: $e\n$st',
+          level: 'W',
+          enqueueRemote: false,
+        ),
+      );
+    }
+    if (!mounted) return;
+    _focusIndicatorTimer?.cancel();
+    setState(() => _focusIndicator = local);
+    _focusIndicatorTimer = Timer(const Duration(milliseconds: 700), () {
+      if (!mounted) return;
+      setState(() => _focusIndicator = null);
+    });
+  }
+
+  Future<void> _focusScanFrameCenter(Size viewSize, Rect scanRect) {
+    return _focusAtLocalPoint(scanRect.center, viewSize);
   }
 
   @override
@@ -353,26 +432,105 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
   }
 
   Widget _statusBar() {
+    final hint = widget.hint.trim();
     return Material(
       color: AppTheme.gray50,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        padding: EdgeInsets.fromLTRB(
+          12,
+          widget.showPrepareCategoryStats || hint.isEmpty ? 8 : 10,
+          12,
+          8,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!widget.showPrepareCategoryStats && hint.isNotEmpty) ...[
+              Text(
+                hint,
+                style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray700),
+              ),
+              const SizedBox(height: 8),
+            ],
+            if (widget.showPrepareCategoryStats)
+              Row(
+                children: [
+                  _categoryChip(
+                    icon: Icons.badge_outlined,
+                    label: 'ทีมงาน',
+                    count: countPrepareKind(CheckInPrepareQrKind.employee),
+                    color: AppTheme.primary700,
+                  ),
+                  const SizedBox(width: 6),
+                  _categoryChip(
+                    icon: Icons.local_shipping_outlined,
+                    label: 'รถเก็บขน',
+                    count: countPrepareKind(CheckInPrepareQrKind.car),
+                    color: const Color(0xFF0369A1),
+                  ),
+                  const SizedBox(width: 6),
+                  _categoryChip(
+                    icon: Icons.delete_outline,
+                    label: 'ถัง',
+                    count: countPrepareKind(CheckInPrepareQrKind.tank),
+                    color: AppTheme.successDark,
+                  ),
+                  const SizedBox(width: 6),
+                  _categoryChip(
+                    icon: Icons.build_outlined,
+                    label: 'อุปกรณ์',
+                    count: countPrepareKind(CheckInPrepareQrKind.equipment),
+                    color: const Color(0xFFB45309),
+                  ),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  _countChip('สำเร็จ', successCount, AppTheme.successDark),
+                  const SizedBox(width: 8),
+                  _countChip('ไม่สำเร็จ', failCount, AppTheme.error),
+                  const SizedBox(width: 8),
+                  _countChip('รอบันทึก', pendingCount, AppTheme.primary700),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _categoryChip({
+    required IconData icon,
+    required String label,
+    required int count,
+    required Color color,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(height: 2),
             Text(
-              widget.hint,
-              style: AppTheme.prompt(fontSize: 13, color: AppTheme.gray700),
+              '$count',
+              style: AppTheme.prompt(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                _countChip('สำเร็จ', successCount, AppTheme.successDark),
-                const SizedBox(width: 8),
-                _countChip('ไม่สำเร็จ', failCount, AppTheme.error),
-                const SizedBox(width: 8),
-                _countChip('รอบันทึก', pendingCount, AppTheme.primary700),
-              ],
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.prompt(fontSize: 10, color: color),
             ),
           ],
         ),
@@ -416,7 +574,7 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'โหมดทดสอบ — ไม่เปิดกล้อง',
+            'ไม่เปิดกล้อง — กดสุ่มถังในระบบได้',
             style: AppTheme.prompt(
               fontSize: 15,
               fontWeight: FontWeight.w600,
@@ -427,23 +585,8 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
             FilledButton.icon(
               onPressed: () => unawaited(_addMockQr()),
               icon: const Icon(Icons.qr_code_2),
-              label: const Text('เพิ่มถังจำลอง'),
+              label: const Text('สุ่มถังในระบบ'),
             ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _manualQrController,
-            decoration: const InputDecoration(
-              labelText: 'กรอก QR ถัง',
-              border: OutlineInputBorder(),
-            ),
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => unawaited(_addManualQr()),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () => unawaited(_addManualQr()),
-            child: const Text('บันทึก QR ที่กรอก'),
-          ),
           const SizedBox(height: 16),
           Expanded(child: _recentList()),
         ],
@@ -490,12 +633,45 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
                 size: size,
               ),
             ),
+            Positioned.fromRect(
+              rect: scanRect,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (details) {
+                  // Tap inside frame → focus at that point (center of frame if near middle).
+                  final globalInView = Offset(
+                    scanRect.left + details.localPosition.dx,
+                    scanRect.top + details.localPosition.dy,
+                  );
+                  unawaited(_focusAtLocalPoint(globalInView, size));
+                },
+                onDoubleTap: () {
+                  unawaited(_focusScanFrameCenter(size, scanRect));
+                },
+                child: const ColoredBox(color: Colors.transparent),
+              ),
+            ),
+            if (_focusIndicator != null)
+              Positioned(
+                left: _focusIndicator!.dx - 28,
+                top: _focusIndicator!.dy - 28,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.white, width: 1.5),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ),
             Positioned(
               left: 24,
               right: 24,
               top: scanRect.bottom + 16,
               child: Text(
-                'เลื่อน QR ให้อยู่ในกรอบ — สแกนต่อได้เลยโดยไม่ต้องกดซ้ำ',
+                'เลื่อน QR ให้อยู่ในกรอบ — แตะกลางกรอบเพื่อโฟกัส',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.prompt(
                   color: Colors.white,

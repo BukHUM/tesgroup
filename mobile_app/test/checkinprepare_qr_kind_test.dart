@@ -17,4 +17,15 @@ void main() {
     expect(isPrepareQrNotFoundMessage('ไม่พบถังในระบบ'), isTrue);
     expect(isPrepareQrNotFoundMessage('ถังนี้อยู่ในรถแล้ว'), isFalse);
   });
+
+  test('maps check-in data_type to prepare kind', () {
+    expect(prepareKindFromCheckinDataType('emp'), CheckInPrepareQrKind.employee);
+    expect(prepareKindFromCheckinDataType('car'), CheckInPrepareQrKind.car);
+    expect(
+      prepareKindFromCheckinDataType('printer'),
+      CheckInPrepareQrKind.equipment,
+    );
+    expect(prepareKindFromCheckinDataType('tank'), CheckInPrepareQrKind.tank);
+    expect(prepareKindFromCheckinDataType('nope'), isNull);
+  });
 }
