@@ -30,6 +30,14 @@ class TransactionCollectionModeTest extends TestCase
         $this->assertSame('ไม่ระบุ', TransactionCollectionMode::webTankcarLabel(null));
     }
 
+    public function test_index_list_tankcar_label_is_short(): void
+    {
+        $this->assertSame('ขยะโยน', TransactionCollectionMode::indexListTankcarLabel('N'));
+        $this->assertSame('นำถังขึ้นรถ', TransactionCollectionMode::indexListTankcarLabel('Y'));
+        $this->assertSame('นำถังขึ้นรถบางถัง', TransactionCollectionMode::indexListTankcarLabel('X'));
+        $this->assertSame('ไม่ระบุ', TransactionCollectionMode::indexListTankcarLabel(''));
+    }
+
     public function test_bag_count_from_label(): void
     {
         $this->assertSame('ขยะโยน', TransactionCollectionMode::bagRoundLabel(1));

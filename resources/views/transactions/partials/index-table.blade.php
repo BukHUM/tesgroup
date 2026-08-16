@@ -83,6 +83,12 @@
                     @endif
                     <td class="whitespace-nowrap px-6 py-4">
                         <div class="text-sm font-medium text-gray-900">{{ $transaction->display_ref_no }}</div>
+                        @php
+                            $tankcarLabel = \App\Support\TransactionCollectionMode::indexListTankcarLabel($transaction->tankcar ?? null);
+                        @endphp
+                        @if($tankcarLabel !== 'ไม่ระบุ')
+                            <div class="mt-0.5 text-xs text-slate-600">{{ $tankcarLabel }}</div>
+                        @endif
                         @if(!empty($transaction->is_archived))
                             <div class="mt-0.5 text-xs text-slate-500">Archive</div>
                         @endif

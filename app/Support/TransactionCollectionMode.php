@@ -28,6 +28,17 @@ final class TransactionCollectionMode
         };
     }
 
+    /** ป้ายสั้นในคอลัมน์รหัสรายการบนหน้ารายการขนส่ง */
+    public static function indexListTankcarLabel(?string $tankcar): string
+    {
+        return match (strtoupper(trim((string) $tankcar))) {
+            'N' => 'ขยะโยน',
+            'Y' => 'นำถังขึ้นรถ',
+            'X' => 'นำถังขึ้นรถบางถัง',
+            default => 'ไม่ระบุ',
+        };
+    }
+
     /**
      * งานที่ต้องนำถังขึ้นรถทั้งคัน (tankcar = Y) — บังคับสแกนถังตอนเช็คอิน
      * ขยะโยน (N) และขนย้ายบางส่วน (X) ไม่บังคับ
