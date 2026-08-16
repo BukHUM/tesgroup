@@ -37,6 +37,7 @@ dependencies:
   permission_handler: ^12.0.1
   flutter_bluetooth_serial: ^0.4.0
   qr: ^3.0.2
+  audioplayers: ^6.5.0
   # S4.3 supply-chain: `scoped_model` is legacy; `flutter_bluetooth_serial` is lightly maintained.
   # Review `mobile_app/tool/pub_outdated_snapshot.txt` + advisories before major releases.
   scoped_model: ^2.0.0
@@ -92,3 +93,4 @@ flutter:
     - images/fonts/THSarabunNew.ttf
     - images/fonts/NotoSansThai-Regular.ttf
     - images/fonts/NotoSansThai-Bold.ttf
+    - assets/sounds/scan_beep.wav

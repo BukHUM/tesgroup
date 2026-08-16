@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutterapp/scan/continuous_tank_scan_models.dart';
+import 'package:flutterapp/scan/scan_beep.dart';
 import 'package:flutterapp/theme/app_theme.dart';
 import 'package:flutterapp/utils/app_file_logger.dart';
 import 'package:flutterapp/utils/mobile_app_policy.dart';
@@ -19,12 +19,13 @@ Future<ContinuousTankScanSessionResult?> openContinuousTankScan(
   required String title,
   required ContinuousTankScanProcessor processQr,
   String hint = 'สแกนถังต่อเนื่องได้ — ระบบบันทึกอัตโนมัติ',
-  String doneButtonLabel = 'เสร็จ / ดูสรุป',
-  String summaryContinueLabel = 'สแกนต่อ',
-  String summaryCloseLabel = 'ปิด',
+  String doneButtonLabel = 'เสร็จ',
   String Function()? mockQrProvider,
   Duration duplicateDebounce = const Duration(milliseconds: 1500),
   dynamic userinfo,
+  // Kept for call-site compatibility (summary UI removed).
+  String summaryContinueLabel = '',
+  String summaryCloseLabel = '',
 }) {
   return Navigator.of(context).push<ContinuousTankScanSessionResult>(
     MaterialPageRoute(
@@ -33,8 +34,6 @@ Future<ContinuousTankScanSessionResult?> openContinuousTankScan(
         hint: hint,
         processQr: processQr,
         doneButtonLabel: doneButtonLabel,
-        summaryContinueLabel: summaryContinueLabel,
-        summaryCloseLabel: summaryCloseLabel,
         mockQrProvider: mockQrProvider,
         duplicateDebounce: duplicateDebounce,
         userinfo: userinfo,
@@ -49,9 +48,7 @@ class ContinuousTankScanPage extends StatefulWidget {
     required this.title,
     required this.processQr,
     this.hint = 'สแกนถังต่อเนื่องได้ — ระบบบันทึกอัตโนมัติ',
-    this.doneButtonLabel = 'เสร็จ / ดูสรุป',
-    this.summaryContinueLabel = 'สแกนต่อ',
-    this.summaryCloseLabel = 'ปิด',
+    this.doneButtonLabel = 'เสร็จ',
     this.mockQrProvider,
     this.duplicateDebounce = const Duration(milliseconds: 1500),
     this.userinfo,
@@ -61,8 +58,6 @@ class ContinuousTankScanPage extends StatefulWidget {
   final String hint;
   final ContinuousTankScanProcessor processQr;
   final String doneButtonLabel;
-  final String summaryContinueLabel;
-  final String summaryCloseLabel;
   final String Function()? mockQrProvider;
   final Duration duplicateDebounce;
   final dynamic userinfo;
@@ -80,10 +75,11 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
   final Map<String, DateTime> _lastSeenAt = <String, DateTime>{};
 
   bool _processing = false;
-  bool _showingSummary = false;
   bool _closing = false;
-  String? _flashMessage;
-  Timer? _flashTimer;
+  String? _bannerTitle;
+  String? _bannerMessage;
+  Color? _bannerColor;
+  Timer? _bannerTimer;
   final TextEditingController _manualQrController = TextEditingController();
 
   bool get bypassHardwareScan =>
@@ -102,31 +98,33 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
 
   @override
   void dispose() {
-    _flashTimer?.cancel();
+    _bannerTimer?.cancel();
     _manualQrController.dispose();
     _controller?.dispose();
     super.dispose();
   }
 
-  void _flash(String message) {
-    _flashTimer?.cancel();
-    setState(() => _flashMessage = message);
-    _flashTimer = Timer(const Duration(milliseconds: 1200), () {
-      if (mounted) setState(() => _flashMessage = null);
+  /// In-page banner (same visual language as app Flushbar) — ไม่เปิด route ใหม่
+  void _notify({
+    required String title,
+    required String message,
+    required Color background,
+  }) {
+    _bannerTimer?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _bannerTitle = title;
+      _bannerMessage = message;
+      _bannerColor = background;
     });
-  }
-
-  Future<void> _feedbackOk() async {
-    try {
-      HapticFeedback.lightImpact();
-      SystemSound.play(SystemSoundType.click);
-    } catch (_) {}
-  }
-
-  Future<void> _feedbackFail() async {
-    try {
-      HapticFeedback.mediumImpact();
-    } catch (_) {}
+    _bannerTimer = Timer(const Duration(milliseconds: 1800), () {
+      if (!mounted) return;
+      setState(() {
+        _bannerTitle = null;
+        _bannerMessage = null;
+        _bannerColor = null;
+      });
+    });
   }
 
   Future<void>? _activeDrain;
@@ -134,7 +132,7 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
   /// Enqueue a raw QR for background save (used by camera + tests + mock).
   Future<void> enqueueQr(String raw) async {
     final qr = raw.trim();
-    if (qr.isEmpty || _closing || _showingSummary) return;
+    if (qr.isEmpty || _closing) return;
 
     final now = DateTime.now();
     final last = _lastSeenAt[qr];
@@ -144,8 +142,12 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
     _lastSeenAt[qr] = now;
 
     if (_seenThisSession.contains(qr)) {
-      unawaited(_feedbackFail());
-      _flash('สแกนซ้ำแล้ว: $qr');
+      unawaited(ScanBeep.playFail());
+      _notify(
+        title: 'สแกนซ้ำ',
+        message: qr,
+        background: const Color(0xFFB45309),
+      );
       return;
     }
 
@@ -196,12 +198,19 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
         if (!mounted) return;
         _items.add(item);
         if (item.success) {
-          unawaited(_feedbackOk());
-          _flash('บันทึกแล้ว · ${item.qr}');
+          unawaited(ScanBeep.playSuccess());
+          _notify(
+            title: 'สำเร็จ',
+            message: item.qr,
+            background: AppTheme.successDark,
+          );
         } else {
-          unawaited(_feedbackFail());
-          _flash(item.message.isNotEmpty ? item.message : 'ไม่สำเร็จ: ${item.qr}');
-          // Allow re-scan later if failed (e.g. transient network).
+          unawaited(ScanBeep.playFail());
+          _notify(
+            title: 'ไม่สำเร็จ',
+            message: item.message.isNotEmpty ? item.message : item.qr,
+            background: AppTheme.error,
+          );
           _seenThisSession.remove(qr);
           _lastSeenAt.remove(qr);
         }
@@ -219,31 +228,22 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
     }
   }
 
-  Future<void> _onDonePressed() async {
-    await _waitForIdle();
-    if (!mounted) return;
-    setState(() => _showingSummary = true);
-  }
-
-  void _continueScanning() {
-    setState(() => _showingSummary = false);
-  }
-
   void _closeWithResult() {
     _closing = true;
+    _bannerTimer?.cancel();
+    if (_items.isEmpty) {
+      Navigator.of(context).pop();
+      return;
+    }
     Navigator.of(context).pop(
       ContinuousTankScanSessionResult(items: List.unmodifiable(_items)),
     );
   }
 
-  Future<void> _onBack() async {
+  Future<void> _finishAndReturn() async {
     await _waitForIdle();
     if (!mounted) return;
-    if (_items.isEmpty) {
-      Navigator.of(context).pop();
-      return;
-    }
-    setState(() => _showingSummary = true);
+    _closeWithResult();
   }
 
   Future<void> _addMockQr() async {
@@ -272,47 +272,71 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) unawaited(_onBack());
+        if (!didPop) unawaited(_finishAndReturn());
       },
       child: TesScreenScaffold(
         title: widget.title,
         onRefresh: () async => setState(() {}),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => unawaited(_onBack()),
+          onPressed: () => unawaited(_finishAndReturn()),
         ),
-        body: _showingSummary ? _buildSummary() : _buildScannerBody(),
-        bottomNavigationBar: _showingSummary
-            ? TesBottomBar(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: _continueScanning,
-                        child: Text(widget.summaryContinueLabel),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: _closeWithResult,
-                        child: Text(widget.summaryCloseLabel),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            : TesBottomBar(
-                child: FilledButton.icon(
-                  onPressed: () => unawaited(_onDonePressed()),
-                  icon: const Icon(Icons.check_circle_outline),
-                  label: Text(
-                    pendingCount > 0
-                        ? '${widget.doneButtonLabel} (รอ $pendingCount)'
-                        : widget.doneButtonLabel,
-                  ),
+        body: Stack(
+          children: [
+            _buildScannerBody(),
+            if (_bannerTitle != null) _feedbackBanner(),
+          ],
+        ),
+        bottomNavigationBar: TesBottomBar(
+          child: FilledButton.icon(
+            onPressed: () => unawaited(_finishAndReturn()),
+            icon: const Icon(Icons.check_circle_outline),
+            label: Text(
+              pendingCount > 0
+                  ? '${widget.doneButtonLabel} (รอ $pendingCount)'
+                  : widget.doneButtonLabel,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _feedbackBanner() {
+    return Positioned(
+      left: AppTheme.screenPaddingH,
+      right: AppTheme.screenPaddingH,
+      top: 8,
+      child: Material(
+        elevation: 6,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        color: _bannerColor ?? AppTheme.primary700,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _bannerTitle ?? '',
+                style: AppTheme.prompt(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
                 ),
               ),
+              if ((_bannerMessage ?? '').isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  _bannerMessage!,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.prompt(color: Colors.white, fontSize: 13),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -350,19 +374,6 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
                 _countChip('รอบันทึก', pendingCount, AppTheme.primary700),
               ],
             ),
-            if (_flashMessage != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _flashMessage!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTheme.prompt(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.gray900,
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -497,75 +508,6 @@ class ContinuousTankScanPageState extends State<ContinuousTankScanPage> {
           ],
         );
       },
-    );
-  }
-
-  Widget _buildSummary() {
-    final failures = _items.where((e) => !e.success).toList();
-    final successes = _items.where((e) => e.success).toList();
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(
-          'สรุปรอบสแกน',
-          style: AppTheme.prompt(fontSize: 18, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'สำเร็จ $successCount · ไม่สำเร็จ $failCount',
-          style: AppTheme.prompt(fontSize: 14, color: AppTheme.gray700),
-        ),
-        const SizedBox(height: 16),
-        if (successes.isNotEmpty) ...[
-          Text(
-            'สำเร็จ',
-            style: AppTheme.prompt(
-              fontWeight: FontWeight.w600,
-              color: AppTheme.successDark,
-            ),
-          ),
-          const SizedBox(height: 8),
-          ...successes.take(40).map(
-                (e) => ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.check_circle, color: Colors.green),
-                  title: Text(e.qr, style: AppTheme.prompt(fontSize: 13)),
-                ),
-              ),
-          if (successes.length > 40)
-            Text(
-              '… และอีก ${successes.length - 40} รายการ',
-              style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
-            ),
-          const SizedBox(height: 12),
-        ],
-        if (failures.isNotEmpty) ...[
-          Text(
-            'ไม่สำเร็จ',
-            style: AppTheme.prompt(
-              fontWeight: FontWeight.w600,
-              color: AppTheme.error,
-            ),
-          ),
-          const SizedBox(height: 8),
-          ...failures.map(
-            (e) => ListTile(
-              dense: true,
-              leading: Icon(Icons.error_outline, color: AppTheme.error),
-              title: Text(e.qr, style: AppTheme.prompt(fontSize: 13)),
-              subtitle: Text(
-                e.message,
-                style: AppTheme.prompt(fontSize: 12, color: AppTheme.gray600),
-              ),
-            ),
-          ),
-        ],
-        if (_items.isEmpty)
-          Text(
-            'ยังไม่มีรายการในรอบนี้',
-            style: AppTheme.prompt(color: AppTheme.gray600),
-          ),
-      ],
     );
   }
 

@@ -42,18 +42,44 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('continuous scan queues unique QRs and shows summary',
+  testWidgets('continuous scan queues unique QRs and done returns to previous',
       (tester) async {
     final processed = <String>[];
+    ContinuousTankScanSessionResult? popped;
 
-    await pumpPage(
-      tester,
-      processQr: (qr) async {
-        processed.add(qr);
-        return ContinuousTankScanItem.ok(qr);
-      },
-      mockQrProvider: () => 'BIN-MOCK',
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: Builder(
+          builder: (context) {
+            return Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () async {
+                    popped = await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ContinuousTankScanPage(
+                          title: 'ทดสอบสแกนต่อเนื่อง',
+                          processQr: (qr) async {
+                            processed.add(qr);
+                            return ContinuousTankScanItem.ok(qr);
+                          },
+                          mockQrProvider: () => 'BIN-MOCK',
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
 
     final state = tester.state<ContinuousTankScanPageState>(
       find.byType(ContinuousTankScanPage),
@@ -70,12 +96,12 @@ void main() {
     expect(state.successCount, 2);
     expect(state.failCount, 0);
 
-    await tester.tap(find.textContaining('เสร็จ'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('เสร็จ'));
+    await tester.pumpAndSettle();
 
-    expect(find.text('สรุปรอบสแกน'), findsOneWidget);
-    expect(find.textContaining('สำเร็จ 2'), findsOneWidget);
+    expect(find.text('สรุปรอบสแกน'), findsNothing);
+    expect(find.byType(ContinuousTankScanPage), findsNothing);
+    expect(popped?.successCount, 2);
   });
 
   testWidgets('failed QR can be retried', (tester) async {

@@ -870,7 +870,7 @@ class CheckInPrepareController {
       context,
       title: 'สแกนเตรียมงาน',
       hint: 'สแกนบัตร / รถ / อุปกรณ์ / ถัง — ระบบแยกประเภทให้อัตโนมัติ',
-      doneButtonLabel: 'เสร็จ / ดูสรุป',
+      doneButtonLabel: 'เสร็จ',
       userinfo: userinfo,
       mockQrProvider: () {
         mockIdx++;

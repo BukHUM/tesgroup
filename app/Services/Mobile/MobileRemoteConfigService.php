@@ -389,7 +389,13 @@ class MobileRemoteConfigService
 
     public function shouldBypassProximityForUser(User $user): bool
     {
-        return $this->allowOutsideFactoryCheckinForUser($user);
+        // ข้ามตรวจระยะเฉพาะโหมดฝึก/ทดสอบ — ไม่ผูกกับ「อนุญาตเช็คอินนอกโรงกำจัด」
+        // (ค่านั้นใช้ soft-allow เช็คอินเริ่มงานโรงกำจัดเท่านั้น ไม่ใช่เช็คอิน รพ.)
+        return $this->shouldBypassProximity(
+            $user->bypassesMobileEmployeeScope(),
+            $this->isDemoModeEnabled(),
+            $this->userInTrainingMode($user),
+        );
     }
 
     /**

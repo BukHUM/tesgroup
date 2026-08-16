@@ -264,15 +264,21 @@ class UserController extends Controller
                 $guard = app(MobileMutationGuard::class);
                 $mobileConfig = app(MobileRemoteConfigService::class);
                 $proximityAlert = $guard->factoryStartCheckInProximityAlert($factory, $parsedLat, $parsedLng);
-                if ($violation = $guard->validateFactoryStartCheckIn($gateUser, $factory, $parsedLat, $parsedLng)) {
-                    return response()->json(array_merge($violation, [
-                        'checkin' => [],
-                        'tankcar' => [],
-                        'appver' => $this->getAppVersion(),
-                    ]), 200);
-                }
+                $allowOutsideFactory = $mobileConfig->allowOutsideFactoryCheckinForUser($gateUser);
 
-                if ($proximityAlert !== null && $mobileConfig->allowOutsideFactoryCheckinForUser($gateUser)) {
+                if ($violation = $guard->validateFactoryStartCheckIn($gateUser, $factory, $parsedLat, $parsedLng)) {
+                    // Soft-allow: นโยบายอนุญาตนอกโรงกำจัด — บันทึกได้พร้อมเตือน
+                    if ($allowOutsideFactory && $proximityAlert !== null) {
+                        $fieldAlert = $proximityAlert;
+                        $guard->auditOutsideFactoryCheckIn($gateUser, $proximityAlert);
+                    } else {
+                        return response()->json(array_merge($violation, [
+                            'checkin' => [],
+                            'tankcar' => [],
+                            'appver' => $this->getAppVersion(),
+                        ]), 200);
+                    }
+                } elseif ($proximityAlert !== null && $allowOutsideFactory) {
                     $fieldAlert = $proximityAlert;
                     $guard->auditOutsideFactoryCheckIn($gateUser, $proximityAlert);
                 }
